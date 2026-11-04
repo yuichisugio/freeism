@@ -1,3 +1,6 @@
+import { env } from "cloudflare:workers";
+import { drizzle } from "drizzle-orm/d1";
+import { nanoid } from "nanoid";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -7,6 +10,9 @@ import {
   signInWith,
 } from "../../test/support/oauth-login";
 import type { TestBrowser } from "../../test/support/test-browser";
+import { insertUser } from "../../test/support/user-rows";
+import { organization } from "../db/schema/auth";
+import { getAuth } from "./auth";
 
 /**
  * 退会済み（`CLOSED`）の本人が使える認証の経路を確かめる。
@@ -58,5 +64,29 @@ describe("退会済みの本人の認証", () => {
 
     expect(response.status).toBe(403);
     expect(await response.json()).toMatchObject({ code: "ACCOUNT_CLOSED" });
+  });
+});
+
+/**
+ * HTTPの要求を伴わない、サーバーからの`auth.api`の呼び出しが、退会済みの確認で止まらないことを確かめる。
+ */
+describe("サーバーからのBetter Authの呼び出し", () => {
+  it("経路を持たない`addMember`で、管理者を追加できる", async () => {
+    const userId = await insertUser();
+    const organizationId = nanoid();
+    await drizzle(env.DB)
+      .insert(organization)
+      .values({
+        id: organizationId,
+        name: "evaluation-criterion",
+        slug: `evaluation-criterion-${organizationId}`,
+        createdAt: new Date(),
+      });
+
+    const member = await getAuth(env).api.addMember({
+      body: { userId, organizationId, role: "evaluationCriterionAdmin" },
+    });
+
+    expect(member).toMatchObject({ userId, organizationId, role: "evaluationCriterionAdmin" });
   });
 });

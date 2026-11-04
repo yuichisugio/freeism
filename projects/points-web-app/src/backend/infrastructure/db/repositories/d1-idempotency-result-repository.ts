@@ -1,6 +1,7 @@
 import { and, asc, eq, gt, inArray, isNull, lte, or } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 
+import { createPrefixedId } from "../../../domain/ids/prefixed-id";
 import type {
   IdempotencyOwner,
   IdempotencyResult,
@@ -66,7 +67,7 @@ export function saveIdempotencyResultQueries(db: DrizzleD1Database, result: Idem
       .delete(idempotencyResult)
       .where(and(scopeCondition(result.scope), lte(idempotencyResult.expiresAt, result.createdAt))),
     db.insert(idempotencyResult).values({
-      id: `idem_${crypto.randomUUID()}`,
+      id: createPrefixedId("idem"),
       ...ownerColumns(result.scope.owner),
       operation: result.scope.operation,
       idempotencyKey: result.scope.idempotencyKey,

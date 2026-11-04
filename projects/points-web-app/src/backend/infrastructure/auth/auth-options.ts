@@ -7,7 +7,11 @@ import { oAuthProxy } from "better-auth/plugins/oauth-proxy";
 import { organization } from "better-auth/plugins/organization";
 import { nanoid } from "nanoid";
 
-import { APP_ADMIN_ROLE } from "../../domain/users/app-admin";
+import {
+  APP_ADMIN_ROLE,
+  isOperableUser,
+  type UserAvailability,
+} from "../../domain/users/app-admin";
 import { INITIAL_PROFILE } from "../../domain/users/points-user";
 import { structuredLogWriter } from "../observability/structured-log-writer";
 import { adminAccess, organizationAccess } from "./access-control";
@@ -94,6 +98,11 @@ export function createAuthOptions(config: AuthConfig) {
     ac: organizationAccess.ac,
     roles: organizationAccess.roles,
     membershipLimit: 20,
+    organizationHooks: {
+      // フックに渡るUserは、Pointsの追加列とAdminプラグインの列を含む全列を持つ。
+      beforeAddMember: async ({ user }) =>
+        rejectUnavailableAdminTarget({ pointsStatus: user.pointsStatus, banned: user.banned }),
+    },
   });
   // `disabledPaths`は経路の完全一致で照合するため、Organizationの経路を持つ標準のAPIを集める。
   const organizationPaths = Object.values(organizationPlugin.endpoints).flatMap((endpoint) =>
@@ -293,6 +302,21 @@ function isAllowedForClosedAccount(path: string): boolean {
 }
 
 /**
+ * 管理者の追加先が操作できる利用者（Pointsの状態が`ACTIVE`で、ログイン停止中ではない）でなければ、`409 ADMIN_TARGET_UNAVAILABLE`で拒否する。
+ * 標準の`addMember`は、利用者の存在・既存の所属・人数の上限を、このフックより先に判定する。
+ * このため、既に管理者の利用者の扱いは、`addMember`を呼ぶ前にPointsのサーバーで決める。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#権限
+ */
+function rejectUnavailableAdminTarget(user: UserAvailability): void {
+  if (!isOperableUser(user)) {
+    throw new APIError("CONFLICT", {
+      code: "ADMIN_TARGET_UNAVAILABLE",
+      message: "The user cannot be added as an administrator",
+    });
+  }
+}
+
+/**
  * 認証元の本人情報を引き継がず、初回登録で保存する本人の情報を返す。
  * 実メールの代わりに、本人識別と通知に使わない代用メールを入れる。
  */
@@ -346,8 +370,9 @@ async function createSubstituteEmail(
 /**
  * User以外の標準モデルのIDを、Better Auth標準と同じ英数字32文字で作る。
  * Better Authは標準の生成関数を公開していないため、同じ規則を`better-auth/crypto`で作る。
+ * 標準の処理を通さずにOrganization・`member`の行を入れるときにも使う。
  */
-function generateStandardId(): string {
+export function generateStandardId(): string {
   return generateRandomString(32, "a-z", "A-Z", "0-9");
 }
 

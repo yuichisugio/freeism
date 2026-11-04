@@ -3,6 +3,7 @@ import { requestId } from "hono/request-id";
 import { secureHeaders } from "hono/secure-headers";
 
 import { createSecureHeadersOptions } from "../../../shared/utils/security-headers";
+import { createPrefixedId } from "../../domain/ids/prefixed-id";
 import type { ApiEnv } from "../api-env";
 
 /**
@@ -13,7 +14,7 @@ import type { ApiEnv } from "../api-env";
  */
 export const issueRequestId = requestId({
   headerName: "",
-  generator: () => `req_${crypto.randomUUID()}`,
+  generator: () => createPrefixedId("req"),
 });
 
 /**
