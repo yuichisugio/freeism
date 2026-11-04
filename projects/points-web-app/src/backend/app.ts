@@ -4,9 +4,17 @@ import { Hono } from "hono";
 import { createApiApp } from "./http/api-app";
 import type { V1Env } from "./http/api-env";
 import { createAccountClosureRoutes } from "./http/routes/account-closure-routes";
+import { createEvaluationCriterionAdminRoutes } from "./http/routes/evaluation-criterion-admin-routes";
+import {
+  createEvaluationCriterionRoutes,
+  type EvaluationCriterionRouteDependencies,
+} from "./http/routes/evaluation-criterion-routes";
 import { createSearchRoutes } from "./http/routes/search-routes";
 import { createUserProfileRoutes } from "./http/routes/user-profile-routes";
+import { getAuth } from "./infrastructure/auth/auth";
+import { BetterAuthTargetAdminRepository } from "./infrastructure/auth/better-auth-target-admin-repository";
 import { D1AuthVerificationRepository } from "./infrastructure/db/repositories/d1-auth-verification-repository";
+import { D1EvaluationCriterionRepository } from "./infrastructure/db/repositories/d1-evaluation-criterion-repository";
 import { D1IdempotencyResultRepository } from "./infrastructure/db/repositories/d1-idempotency-result-repository";
 import { D1ProfileSectionRepository } from "./infrastructure/db/repositories/d1-profile-section-repository";
 import { D1SearchRepository } from "./infrastructure/db/repositories/d1-search-repository";
@@ -26,6 +34,15 @@ const DAILY_DELETION_LIMIT = 1_000;
  */
 export function createApp() {
   const createUserRepository = (env: Env) => new D1UserRepository(drizzle(env.DB));
+  const evaluationCriterionDependencies: EvaluationCriterionRouteDependencies = {
+    createEvaluationCriterionRepository: (env) =>
+      new D1EvaluationCriterionRepository(drizzle(env.DB)),
+    createTargetAdminRepository: (env, headers) =>
+      new BetterAuthTargetAdminRepository(drizzle(env.DB), getAuth(env), headers),
+    createUserRepository,
+    createIdempotencyResultRepository: (env) => new D1IdempotencyResultRepository(drizzle(env.DB)),
+    logWriter: structuredLogWriter,
+  };
   const v1Routes = new Hono<V1Env>()
     .route(
       "/",
@@ -43,7 +60,9 @@ export function createApp() {
       createSearchRoutes({
         createSearchRepository: (env) => new D1SearchRepository(drizzle(env.DB)),
       }),
-    );
+    )
+    .route("/", createEvaluationCriterionRoutes(evaluationCriterionDependencies))
+    .route("/", createEvaluationCriterionAdminRoutes(evaluationCriterionDependencies));
   return createApiApp(v1Routes, { logWriter: structuredLogWriter });
 }
 

@@ -1,5 +1,5 @@
 import type { AppAdmin } from "../../domain/users/app-admin";
-import type { PointsUser, ProfileSettings } from "../../domain/users/points-user";
+import type { PersonProfile, PointsUser, ProfileSettings } from "../../domain/users/points-user";
 
 /**
  * Pointsの利用者の保存先。
@@ -11,6 +11,12 @@ export interface UserRepository {
    * 利用者がいなければ`null`を返す。
    */
   findPointsUser(userId: string): Promise<PointsUser | null>;
+
+  /**
+   * 更新者などとして表示する人物を、ユーザーIDごとに返す。
+   * 存在しない利用者は含めない。
+   */
+  findPeople(userIds: readonly string[]): Promise<Map<string, PersonProfile>>;
 
   /**
    * 指定した表示名・説明・公開設定だけを1つの原子処理で上書きし、保存後の利用者を返す。

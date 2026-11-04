@@ -1,9 +1,10 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 
 import { type AppAdmin, APP_ADMIN_ROLE, USER_ROLE } from "../../../domain/users/app-admin";
 import {
   INITIAL_PROFILE,
+  type PersonProfile,
   type PointsUser,
   type ProfileSettings,
 } from "../../../domain/users/points-user";
@@ -27,6 +28,17 @@ const pointsUserColumns = {
 };
 
 /**
+ * 更新者・管理者などの人物として読む、`user`の列。
+ */
+export const personProfileColumns = {
+  userId: user.id,
+  name: user.name,
+  pointsStatus: user.pointsStatus,
+  isProfilePublic: user.isProfilePublic,
+  isBasicInfoPublic: user.isBasicInfoPublic,
+};
+
+/**
  * Better Authの標準の`user`・`session`を保存先とする、Pointsの利用者の保存先。
  * @see ../../../../../docs/specification/v0.2.1/details/all.ja.md#テーブルデータ構造
  */
@@ -36,6 +48,14 @@ export class D1UserRepository implements UserRepository {
   async findPointsUser(userId: string): Promise<PointsUser | null> {
     const row = await this.db.select(pointsUserColumns).from(user).where(eq(user.id, userId)).get();
     return row ?? null;
+  }
+
+  async findPeople(userIds: readonly string[]): Promise<Map<string, PersonProfile>> {
+    const rows = await this.db
+      .select(personProfileColumns)
+      .from(user)
+      .where(inArray(user.id, [...userIds]));
+    return new Map(rows.map((row) => [row.userId, row]));
   }
 
   async updateProfileSettings(

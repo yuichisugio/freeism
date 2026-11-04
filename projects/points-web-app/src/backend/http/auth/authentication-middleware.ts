@@ -113,7 +113,7 @@ export const rejectClosedAccount = createMiddleware<V1Env>(
  * 本人認証を求める経路で、確かめた本人を返す。
  * `requireSessionUser`を通過した経路だけで使う。
  */
-export function sessionUserOf(c: Context<V1Env>): SessionUser {
+export function sessionUserOf<E extends V1Env>(c: Context<E>): SessionUser {
   // `requireSessionUser`が本人のいない要求を拒否するため、必ず本人がいる。
   return c.var.sessionUser!;
 }

@@ -1,0 +1,70 @@
+import { sValidator } from "@hono/standard-validator";
+import { Hono } from "hono";
+import * as v from "valibot";
+
+import { addEvaluationCriterionAdmin } from "../../usecases/evaluation-criteria/add-evaluation-criterion-admin";
+import { removeEvaluationCriterionAdmin } from "../../usecases/evaluation-criteria/remove-evaluation-criterion-admin";
+import type { V1Env } from "../api-env";
+import { auditContextOf } from "../audit-context";
+import { sessionUserOf } from "../auth/authentication-middleware";
+import { jsonBody, validationHook } from "../middleware/json-body-middleware";
+import { successResponse } from "../success-response";
+import type { EvaluationCriterionRouteDependencies } from "./evaluation-criterion-routes";
+
+/**
+ * 管理者の追加が受け付ける本文。
+ */
+const addAdminSchema = v.object({ userId: v.pipe(v.string(), v.nonEmpty()) });
+
+/**
+ * 評価軸の管理者の追加・解除・退出の経路を作る。
+ * どの経路も、その軸の管理者または`appAdmin`が行い、`Idempotency-Key`・`version`を使わない。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#post-apiv1evaluation-criteriaevaluationcriterionidadmins
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#delete-apiv1evaluation-criteriaevaluationcriterionidadminsuserid
+ * @see ./evaluation-criterion-admin-routes.worker.test.ts
+ */
+export function createEvaluationCriterionAdminRoutes({
+  createEvaluationCriterionRepository,
+  createTargetAdminRepository,
+  logWriter,
+}: Pick<
+  EvaluationCriterionRouteDependencies,
+  "createEvaluationCriterionRepository" | "createTargetAdminRepository" | "logWriter"
+>) {
+  const dependenciesOf = (env: Env, headers: Headers) => ({
+    criteria: createEvaluationCriterionRepository(env),
+    admins: createTargetAdminRepository(env, headers),
+    logWriter,
+  });
+  return (
+    new Hono<V1Env>()
+      // operationId: addEvaluationCriterionAdmin
+      .post(
+        "/evaluation-criteria/:evaluationCriterionId/admins",
+        jsonBody(),
+        sValidator("json", addAdminSchema, validationHook),
+        async (c) => {
+          const { admin, created } = await addEvaluationCriterionAdmin(
+            dependenciesOf(c.env, c.req.raw.headers),
+            {
+              id: c.req.param("evaluationCriterionId"),
+              actorId: sessionUserOf(c).id,
+              userId: c.req.valid("json").userId,
+              audit: auditContextOf(c),
+            },
+          );
+          return successResponse(c, admin, created ? 201 : 200);
+        },
+      )
+      // operationId: removeEvaluationCriterionAdmin
+      .delete("/evaluation-criteria/:evaluationCriterionId/admins/:userId", async (c) => {
+        await removeEvaluationCriterionAdmin(dependenciesOf(c.env, c.req.raw.headers), {
+          id: c.req.param("evaluationCriterionId"),
+          actorId: sessionUserOf(c).id,
+          userId: c.req.param("userId"),
+          audit: auditContextOf(c),
+        });
+        return c.body(null, 204);
+      })
+  );
+}

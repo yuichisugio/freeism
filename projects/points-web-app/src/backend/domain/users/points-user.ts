@@ -54,3 +54,33 @@ export const INITIAL_PROFILE = {
 export function canViewProfile(user: PointsUser, viewerId: string | null): boolean {
   return user.pointsStatus === "ACTIVE" && (user.isProfilePublic || user.id === viewerId);
 }
+
+/**
+ * 管理者・更新者などとして表示する人物の、表示名と公開の判定に使う状態。
+ */
+export interface PersonProfile {
+  userId: string;
+  name: string;
+  pointsStatus: PointsStatus;
+  isProfilePublic: boolean;
+  isBasicInfoPublic: boolean;
+}
+
+/**
+ * 応答で示す人物。
+ * 表示できない人物は、名前とユーザーIDを隠す。
+ */
+export type PersonView = { hidden: false; userId: string; name: string } | { hidden: true };
+
+/**
+ * 人物を、閲覧者に表示できる形にする。
+ * 利用中で、プロフィール全体と基本情報区画が公開の人物を表示する。
+ * 対象の管理者・`appAdmin`が閲覧する管理用の範囲（`revealsPrivate`）では、非公開の人物も表示する。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#評価軸のプロフィール画面
+ */
+export function describePerson(person: PersonProfile, revealsPrivate: boolean): PersonView {
+  const visible =
+    revealsPrivate ||
+    (person.pointsStatus === "ACTIVE" && person.isProfilePublic && person.isBasicInfoPublic);
+  return visible ? { hidden: false, userId: person.userId, name: person.name } : { hidden: true };
+}

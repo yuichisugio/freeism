@@ -1,5 +1,4 @@
 import { sValidator } from "@hono/standard-validator";
-import type { Context } from "hono";
 import { Hono } from "hono";
 import { deleteCookie } from "hono/cookie";
 import * as v from "valibot";
@@ -8,9 +7,10 @@ import { findAccountSessionCookies } from "../../infrastructure/auth/session-coo
 import { closeAccount } from "../../usecases/account-closure/close-account";
 import { previewAccountClosure } from "../../usecases/account-closure/preview-account-closure";
 import { reopenAccount } from "../../usecases/account-closure/reopen-account";
-import type { AuditContext, LogWriter } from "../../usecases/ports/log-writer";
+import type { LogWriter } from "../../usecases/ports/log-writer";
 import type { UserRepository } from "../../usecases/ports/user-repository";
 import type { V1Env } from "../api-env";
+import { auditContextOf } from "../audit-context";
 import { sessionUserOf } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
 import { successResponse } from "../success-response";
@@ -75,13 +75,4 @@ export function createAccountClosureRoutes({
         ),
       )
   );
-}
-
-// --------------------------------------------------
-
-/**
- * 監査を記録する要求の、実行環境と通信IDを返す。
- */
-function auditContextOf(c: Context<V1Env>): AuditContext {
-  return { environment: c.env.APP_ENV, requestId: c.var.requestId };
 }

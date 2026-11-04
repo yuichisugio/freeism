@@ -27,18 +27,18 @@ export function successResponse<E extends RequestIdEnv, TData>(
 }
 
 /**
- * 一覧の1ページを、成功の本文`{ data, meta }`で返す。
+ * 一覧の1ページ、または一覧を含む単一の対象を、成功の本文`{ data, meta }`で返す。
  * `meta`には通信IDに加えて、現在のページ・1ページの件数・前後のページの有無を入れる。
  * 2ページ目以降は、前のページがあるものとする。
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#成功時の応答
  */
-export function pageResponse<E extends RequestIdEnv, TItem>(
+export function pageResponse<E extends RequestIdEnv, TData>(
   c: Context<E>,
-  items: readonly TItem[],
+  data: TData,
   { page, pageSize, hasNext }: PageInfo,
 ) {
   return c.json({
-    data: items,
+    data,
     meta: { requestId: c.var.requestId, page, pageSize, hasPrevious: page > 1, hasNext },
   });
 }
