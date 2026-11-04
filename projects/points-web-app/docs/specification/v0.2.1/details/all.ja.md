@@ -557,6 +557,7 @@ flowchart TD
 
 - 説明
   - 送った項目だけを上書きし、省いた項目は変えない。部分更新のため、HTTPの`PATCH`を使う。[RFC 5789](https://www.rfc-editor.org/rfc/rfc5789)
+  - operationId は`updatePointsUser`。
   - 項目は取得APIの応答と同じ入れ子の形とし、取得した値の一部を変えて送れるようにする。
   - 認証・権限は、本人認証（Cookieセッション、または`points:edit` scopeのOAuth認証）とする。`userId`は認証本人のIDに限る。
   - 一つの要求の更新は、一つのD1原子処理で保存する。
@@ -5234,7 +5235,8 @@ flowchart TD
   - CLIで認証スキーマを生成するため、`src/backend/infrastructure/auth/auth-cli.ts`で認証インスタンスをエクスポートする。
     - 実行時と同じ認証インスタンス生成処理と共通設定を使う。
     - Pointsのプロジェクト直下で、`pnpm exec auth generate --config src/backend/infrastructure/auth/auth-cli.ts --adapter drizzle --dialect sqlite --output src/backend/infrastructure/db/schema/auth.ts --yes`を実行する。
-  - 更新時は一時ファイルへ認証スキーマを生成して差分を確認し、必要なD1マイグレーションへ既存のindexと独自制約を引き継ぐ。
+  - 独自の索引はBetter Authのプラグインの`schema`の`indexes`で宣言し、`auth generate`でDrizzleのスキーマへ出力する。[公式資料](https://better-auth.com/docs/concepts/plugins#schema)
+    - D1マイグレーションは、出力したスキーマからDrizzle Kitで生成する。
 
 - secretと`Env`の型は`cf`の標準機能で管理する。
   - secretは`cloudflare.config.ts`で`bindings.secret()`として宣言する。
@@ -5271,17 +5273,17 @@ flowchart TD
   - Vite+は導入済みとし、コミット前検査とテスト構成の整備は導入予定とする。
   - 整形はOxfmt、静的解析はOxlintをVite+から実行する。
   - コミット前検査は、Vite+標準のフック管理と`vp staged`で行う。[公式資料](https://viteplus.dev/guide/commit-hooks)を参照する。
-  - 手動で依存を書き換える前に、元のロックファイルと導入済みパッケージを残した状態で、ワークスペースルートから公式の`vp migrate`を実行する。[公式移行手順](https://viteplus.dev/guide/vitest-v5#before-you-migrate)
+  - 公式の`vp migrate`はモノレポ全体を移すため、Pointsの依存だけを更新するときは実行しない。[公式移行手順](https://viteplus.dev/guide/migrate)
   - Vite+の更新時は`vite`のaliasも同じバージョンの`@voidzero-dev/vite-plus-core`へそろえる。
-  - pnpmの`overrides`で、`vite@*`をこのaliasへ、`vitest@*`を`vp toolchain vitest`で確認した、Vite+に同梱されたバージョンへそろえる。
-  - 生成された`overrides`と`peerDependencyRules`を含め、共有設定への変更内容をレビューする。[依存設定の公式資料](https://viteplus.dev/guide/local-cli)
+  - pnpmの`overrides`では、Pointsの`@cloudflare/vitest-plugin`が使う`vitest`を、`vp toolchain vitest`で確認したVite+同梱のバージョンへ固定する。[依存設定の公式資料](https://viteplus.dev/guide/local-cli)
+    - MarketsとAccountsのVitest 4と、main-web-appのVite 7を置き換えないよう、固定する対象をこの`vitest`に絞る。
 
 - 開発時とCIの書式の検査・静的解析・型検査には、`vp check`を使う。
   - ワークスペースルートの`vite.config.ts`の`lint.options`に、`typeAware: true`と`typeCheck: true`を設定する。
   - `typeAware`は型情報を使う静的解析、`typeCheck`は型検査を有効にする。[Vite+公式資料](https://viteplus.dev/guide/check)
 
 - 開発端末のNode.jsとpnpmは、Vite+のグローバルCLIにある`vp env`で管理する。
-  - Node.jsは採用するツールに対応する最新LTSを使う。2026-10-23時点では`24.22.1`を採用する。[公式リリース](https://nodejs.org/en/blog/release/v24.22.1)
+  - Node.jsは採用するツールに対応する最新LTSを使う。2026-10-28にActive LTSとなった`26.13.0`を採用する。[公式リリース](https://nodejs.org/en/blog/release/v26.13.0)
   - `@types/node`は、採用するNode.jsと同じメジャーバージョンの中で最新のバージョンを使う。
   - Node.jsのバージョンは`.node-version`、pnpmのバージョンは`package.json`の`packageManager`へ記載する。
   - 開発端末とCIは、採用するVite+に対応する同じバージョンを使う。[環境管理の公式資料](https://viteplus.dev/guide/env)
@@ -5308,7 +5310,7 @@ flowchart TD
   - ストレージはテストファイルごとに分離されるため、同じファイル内の各テストに必要な初期状態を用意する。[分離の仕様](https://developers.cloudflare.com/workers/testing/vitest-integration/isolation-and-concurrency/)
 
 - アプリ全体は、Wrangler標準の`createTestHarness()`による結合テストで検証する。
-  - `createTestHarness()`には、テスト用の`wrangler.jsonc`を指定する。`cf build`の成果物を読めるかは、実装時に確認する。
+  - `createTestHarness()`には、`vp build`が出力する`dist/server/wrangler.json`を指定する。`cf build`の成果物を読めるかは、実装時に確認する。
   - テストコードはNode.js上の`vp test`で実行し、Worker本体は`workerd`内で動かす。
   - `server.listen()`で起動し、`server.fetch()`でHTTP要求を送り、終了時に`server.close()`で閉じる。[Cloudflare公式の結合テスト手順](https://developers.cloudflare.com/workers/testing/test-harness/get-started/)
   - APIの応答とD1への保存結果から、認証・権限・原子的な確定・失敗時の全件未反映を確認する。
@@ -6707,6 +6709,7 @@ flowchart TD
     - `removeMember`は対象のOrganizationに所属する管理者だけが使える。所属していない`appAdmin`が解除するときは、Pointsのサーバーが標準の`member`行を削除する。
     - 標準の`/organization/*`のHTTP経路は、[Better Auth共通設定](#better-auth共通設定)の`disabledPaths`で止める。
   - 全体管理者（`appAdmin`）の付与・解除と、利用者のログイン停止・再開は、Adminプラグインの標準API（`/admin/set-role`・`/admin/ban-user`・`/admin/unban-user`）とフックで行う。
+    - フックは、操作できない追加先への付与を`409 ADMIN_TARGET_UNAVAILABLE`、20人に達した後の付与を`409 ADMIN_LIMIT_REACHED`、操作できる`appAdmin`がいなくなる解除を`409 ADMIN_CHANGE_LAST_ADMIN`で拒否する。
   - 全体管理者とログイン停止中の利用者の一覧は、Adminプラグインの標準`/admin/list-users`で、`filterField`に`role`または`banned`を指定して取得する。
 
 ```mermaid
@@ -7008,7 +7011,7 @@ flowchart TD
 ```
 
 - 共通のエラーコードを定める。
-  - `MALFORMED_REQUEST`、`AUTHENTICATION_REQUIRED`、`INVALID_ACCESS_TOKEN`、`INSUFFICIENT_SCOPE`、`PERMISSION_DENIED`、`ACCOUNT_CLOSED`、`REQUEST_ORIGIN_REJECTED`、`RESOURCE_NOT_FOUND`、`CONTENT_TYPE_UNSUPPORTED`、`REQUEST_BODY_TOO_LARGE`、`VALIDATION_FAILED`、`VERSION_CONFLICT`、`CONFIRMATION_CHANGED`、`IDEMPOTENCY_KEY_REQUIRED`、`IDEMPOTENCY_KEY_REUSED`、`RATE_LIMITED`、`INTERNAL_ERROR`、`DEPENDENCY_UNAVAILABLE`とする。
+  - `MALFORMED_REQUEST`、`AUTHENTICATION_REQUIRED`、`INVALID_ACCESS_TOKEN`、`INSUFFICIENT_SCOPE`、`PERMISSION_DENIED`、`ACCOUNT_CLOSED`、`REQUEST_ORIGIN_REJECTED`、`RESOURCE_NOT_FOUND`、`METHOD_NOT_ALLOWED`、`CONTENT_TYPE_UNSUPPORTED`、`REQUEST_BODY_TOO_LARGE`、`VALIDATION_FAILED`、`VERSION_CONFLICT`、`CONFIRMATION_CHANGED`、`IDEMPOTENCY_KEY_REQUIRED`、`IDEMPOTENCY_KEY_REUSED`、`RATE_LIMITED`、`INTERNAL_ERROR`、`DEPENDENCY_UNAVAILABLE`とする。
   - `403 PERMISSION_DENIED`は、認証済みだが対象の権限がない場合とする。閲覧できない非公開の対象では、`404 RESOURCE_NOT_FOUND`を返す。
   - `403 ACCOUNT_CLOSED`は、退会済みの本人が業務APIを呼んだ場合とする。
   - `409 VERSION_CONFLICT`は、要求の`expectedVersion`が現在の`version`と違う場合とする。
@@ -7044,7 +7047,8 @@ flowchart TD
   - 残高不足は`409 INSUFFICIENT_BALANCE`とする。
   - `405`では、利用できるメソッドを`Allow`応答ヘッダーへ返す。
   - `401`では、要求先で利用できる認証方式のチャレンジを`WWW-Authenticate`応答ヘッダーへ返す。
-  - DPoPで保護するAPIではDPoPチャレンジを返し、Better Auth標準APIは標準の応答形式と認証ヘッダーを維持する。
+    - Points独自APIは、OAuth認証を受け付ける経路では`DPoP algs="EdDSA"`、Cookieセッションだけで受け付ける経路では`Cookie realm="Points"`を返す。
+  - Better Auth標準APIは標準の応答形式と認証ヘッダーを維持する。
   - 外部障害で待ち時間が分かる場合も、`Retry-After`で案内する。
   - `Retry-After`はHTTP標準の秒数またはHTTP日時で扱う。
   - 外部サービスの制限を`503`として返す操作では、取得した待ち時間も引き継ぐ。
@@ -7211,7 +7215,8 @@ flowchart TD
 - CSPでは、配信する最終HTML内のインラインスクリプトについて、ハッシュが一致するものだけを許可する。
   - 静的生成したページとSPAの初期HTMLを含む、最終成果物の全HTMLを対象とする。
   - 全対象のHTML出力が確定してから、インラインスクリプトのハッシュを集約する。
-  - 静的配信とWorkerのCSPへ同じ値を設定する。
+  - WorkerのCSPは集約したハッシュを除いて、静的配信と同じ値にする。
+    - ハッシュはビルドのたびに変わり、Workerの応答はインラインスクリプトを含まないため、Workerには入れない。
   - `{artifactInlineScriptHashes}`は、この集約したハッシュを表す。
   - `{appHost}`は、対象アプリのstagingまたはproductionのホストを表す。
 
@@ -8648,7 +8653,7 @@ points-web-app/
     - 外側をつなぐのは`backend/app.ts`だけとする。
 
   - 依存してよい先
-    - `http/`は、`usecases/`・`shared/contracts/`・`shared/schemas/`と、認証の確認・回数の計数のための`infrastructure/auth/`・`infrastructure/ratelimit/`を読み込む。
+    - `http/`は、`usecases/`・`shared/contracts/`・`shared/schemas/`・`shared/utils/`と、認証の確認・回数の計数のための`infrastructure/auth/`・`infrastructure/ratelimit/`を読み込む。
     - `usecases/`は、`domain/`・`usecases/ports/`・`shared/utils/`を読み込む。
     - `domain/`は、`shared/utils/`だけを読み込む。
     - `infrastructure/`は、実装する`usecases/ports/`と、変換に使う`domain/`の型を読み込む。
@@ -11021,7 +11026,7 @@ flowchart TD
   - ログの実際の保持設定は、提供前に仕様との一致を確認する。
   - 開発サーバーのD1（`.cloudflare/state/`）へマイグレーションと初期データを入れる方法は、実装時に確認する。
 
-- 実行用・開発用のライブラリとツールは互換性がある最新の安定バージョンへ更新する。安定バージョンのない`cf`とCloudflare Vite plugin v2は、ベータバージョンを固定する。Node.jsは最新LTSを採用し、2026-10-23時点では`24.22.1`とする。関連パッケージの同時更新、pnpmの設定移行、認証フローへの影響確認を行う。
+- 実行用・開発用のライブラリとツールは互換性がある最新の安定バージョンへ更新する。安定バージョンのない`cf`とCloudflare Vite plugin v2は、ベータバージョンを固定する。Node.jsは最新LTSを採用し、`26.13.0`とする。関連パッケージの同時更新、pnpmの設定移行、認証フローへの影響確認を行う。
   - Vitest本体はVite+同梱のバージョンを使い、外部プラグインの依存解決とIstanbulのカバレッジ用パッケージも同梱のバージョンへそろえる。
   - Honoは2026-10-23時点の最新の安定バージョン`4.13.13`へ更新する。[配布情報](https://registry.npmjs.org/hono/4.13.13)
     - 更新後の`methodNotAllowed()`で405と`Allow`を扱い、`app.query()`でQUERYの経路を定義する。
