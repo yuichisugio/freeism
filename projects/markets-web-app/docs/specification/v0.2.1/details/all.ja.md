@@ -4,7 +4,6 @@
   - [言語](#言語)
   - [v0.2.1：実装する理由](#v021実装する理由)
   - [v0.2.1：基本方針](#v021基本方針)
-    - [優先すること](#優先すること)
     - [設計原則](#設計原則)
     - [PointsとMarketsの独立](#pointsとmarketsの独立)
     - [Marketsの責務](#marketsの責務)
@@ -215,13 +214,6 @@
 
 ## v0.2.1：基本方針
 
-### 優先すること
-
-- `v0.2.1`は「実用性」・「移植性」・「仕様理解の簡単さ」を優先する。
-  - 本質的な機能のみ実装する。
-  - `ver0.1`はポートフォリオとしていろいろな機能を実装したが、`v0.2.1`は本質的な機能だけを残す。
-  - 他者がコードを読んで、無料主義の仕様としたいことを理解できるようにする。
-
 ### 設計原則
 
 - 疎結合にする。
@@ -230,74 +222,45 @@
   - 計算ルールとDB・HTTPの処理を分離し、DB操作は差し替え可能なインターフェースを通して使う。
 
 - 可読性を保つ。
-  - シェルスクリプトはファイルを分ける。
 
 - 簡潔にする。
-  - より多くの人に理解してもらうため、堅牢性を求めず、簡単にすぐ理解できる短い必要最小限のコードにする。
   - リッチな機能やリッチなUIは提供せず、すぐ理解できるシンプルな機能だけにする。
-  - アプリとして実用するのではなく、どんなサービスかを体験してもらうためのものとする。
 
 - 各パラメータは定数ファイルで管理し、すぐに変更できるようにする。
 
 - サーバー負荷と、データベースやストレージの保存容量をできる限り削減する。
 
-### PointsとMarketsの独立
+- 後方互換とデータ移行
+  - v0.2.1は本番リリース前のテスト環境として扱い、後方互換性とデータ移行は不要とする。
+  - Supabaseなどからの業務データ移行を行わない。
+  - 後方互換URL、旧API、旧DB schema、旧Session、SSE fallback、Prisma互換層を作らない。
 
-- PointsとMarketsは独立したアプリとして運用する。
-  - 別のアプリとして、同じようなアプリとも連携できる前提で設計したいためである。
-  - 疎結合にする対象は「UIとAPI」ではなく「PointsとMarkets」である。
-  - Pointsは`points.freeism.app`、Marketsは`markets.freeism.app`で公開する。
-  - Marketsのフロントエンドとバックエンドは`projects/markets-web-app`で一体管理し、Worker名は`markets-worker`とする。
-
-- 連携の詳細はPoints連携の章とPoints–Markets連携契約の章に書く。
-
-### Marketsの責務
-
-- Marketsは商材情報を含むAuctionの作成、入札、配分、精算進行、落札証明を管理する。
-  - 現在のAuction関連機能はすべてMarketsが持つ。
-  - Taskを作成せず、評価軸、FIX、ポイント残高を所有しない。
-
-- Marketsが持つものは次のとおりである。
-  - Marketsユーザーと、Pointsから独立したBetter Authセッション
-  - 商材情報とAuction設定を統合した現在のAuctionレコード、競売作成時のパッケージ情報と公開snapshot
-  - bid command、bid sequence、AutoBid状態、watchlist
-  - AuctionRoom Durable Objectの接続状態と配信用状態
-  - Auctionの終了判定、winner計算、落札価格
-  - Settlement Workflow、outbox、精算saga状態
-  - 落札証明、取引完了証明、seller/buyer相互評価
-
-### 販売方法
-
-- 販売方法はオークションだけとする。
-  - オークションに即決価格の機能を入れることで、通常の販売機能も内包できるためである。
-  - オークションに絞ることで管理コストを減らせるためである。
-  - オークションが無料主義の根幹の仕組みであるためである。
-
-- 出品で選べる購入方式は「消費」だけとする。
-  - 一番ニーズがありそうなためである。
-  - 落札時に保有ポイントから差し引き、出品者へポイントを渡さない。
+-  文書の範囲
+  - この仕様はMarketsの責務だけを書き、Pointsの内部仕様は書かない。
+  - 仕様・制約・状態機械・採用しない理由は`docs`に書き、実行作業と順序は各アプリの`plan`に書く。
 
 ### 機能範囲
 
-- Marketsには次の機能を入れる。
-  - 出品、入札、自動入札
+- Marketsに入れる主な機能
+  - 出品
+  - 入札
+    - 通常入札
+    - 自動入札
+    - 即決価格
+  - 落札商品の管理
+  - 評価軸ポイントの精算
+  - 落札証明
   - GoogleとGitHubによるログインと、Pointsとの明示的な連携
-  - Better Authの`user.role`に`admin`を含む利用者による管理操作
-  - 複数のポイント管理サービスとの連携
-    - 出品時に提供先を選び、1つの競売は1つの提供先に固定する。
-  - 作成したAuction・入札・落札の履歴と、watchlist
-  - 公開・永続の落札証明と、seller/buyerの相互評価
-  - 外部EC用の落札証明トークン
-  - 対面決済、QR決済、店舗履歴
-  - OSSライセンスのページ
+  - ウォッチリスト
+  - 売主と買主の相互評価
+  - 対面決済
+    - QR決済
 
-- Markets自身はECを運営せず、外部ECと連携できるようにする。
-
-- 商品の発送や住所の管理はしない。
-  - モノの発送が必要な場合は、他のサービスを使う。
-  - 発送の証拠はアプリ内のレビュー画面に記載するだけとする。
-
-- 次の機能は実装しない。
+- Marketsに入れない機能
+  - 評価軸・ポイント残高の情報の保持
+  - 商品の発送や住所の管理
+    - モノの発送が必要な場合は、他のサービスを使う。
+    - 発送の証拠はアプリ内のレビュー画面に記載するだけとする。
   - Task、Group、一般コミュニティメンバー管理、draft評価
   - 通知基盤、メール、Web Push、アプリ内通知、予約通知、watchlist通知
     - 操作結果を示す短命のtoastはUI部品として残す。
@@ -316,20 +279,6 @@
   - 誰かが条件を満たしたときだけ、別の人の代わりに購入する機能
     - 必要なら、このアプリの外で扱う。
 
-### 後方互換とデータ移行
-
-- v0.2.1は本番リリース前のテスト環境として扱い、後方互換性とデータ移行は不要とする。
-  - Supabaseなどからの業務データ移行を行わない。
-  - 後方互換URL、旧API、旧DB schema、旧Session、SSE fallback、Prisma互換層を作らない。
-
-- この仕様に記載していない仕様は、無料主義アプリv0.1と同じとする。
-
-### 文書の範囲
-
-- この仕様はMarketsの責務だけを書き、Pointsの内部仕様は書かない。
-
-- 仕様・制約・状態機械・採用しない理由は`docs`に書き、実行作業と順序は各アプリの`plan`に書く。
-
 ## 出品とAuction作成
 
 - 「出品」は商材情報を含むAuctionを作成して公開予定にする利用者操作を指す。
@@ -337,6 +286,12 @@
   - 作成・開始前の編集・取消・検索・履歴・proofは、Auction ID・`auctionVersion`・Auction commandだけを使う。
   - 再出品は既存Auctionを再利用せず、新しいAuction IDで作成する。
   - Auction IDは標準Nano IDとする。
+
+- 販売方法
+  - 販売方法はオークションだけとする。
+    - オークションに即決価格の機能を入れることで、通常の販売機能も内包できる。
+  - 出品で選べる購入方式は「消費」だけとする。
+    - 落札時に保有ポイントから差し引き、出品者へポイントを渡さない。
 
 ### 作成方式
 
@@ -352,20 +307,22 @@
 
 ### 入力項目
 
+- 複数のポイント管理サービスとの連携
+  - 出品時に提供先を選び、1つの競売は1つの提供先に固定する。
 - Auctionには次の項目を保存する。
   - 文字数はUTF-16 code unitではなく、NFC正規化後のUnicode code pointで数える。
   - bytesは保存する正規化済みUTF-8で別に検査する。
   - CSV、出品フォーム、PATCH API、client previewは同じshared validatorを使い、emoji・結合文字・4-byte文字でも境界を変えない。
 
-| 項目 | 条件 |
-| --- | --- |
-| title | NFC正規化・前後空白除去後に1〜120 code point、UTF-8で最大480 bytes。改行とcontrol文字を許可しない |
-| description | NFC正規化・CRLFをLFへ統一した後に1〜4,000 code point、UTF-8で最大16,000 bytes。LFとtab以外のcontrol文字を許可しない |
-| 外部参照URL | Auctionごとにちょうど1件。UTF-8で最大2,048 bytes。`https`だけを許可し、userinfo・fragment・control文字を拒否する |
-| 販売数量 | 1〜1,000の安全整数 |
-| 開始・終了時刻 | `startsAt`、`endAt`。UTCで保存する |
-| 即決価格 | 任意。作成時に取得した全構成軸が即決を許可する場合だけ設定できる |
-| 終了延長rule | 任意。`extensionThresholdSeconds`・`extensionDurationSeconds`・`maxExtensions`を開始前に固定する。延長する場合は3つすべて必須 |
+| 項目           | 条件                                                                                                                          |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| title          | NFC正規化・前後空白除去後に1〜120 code point、UTF-8で最大480 bytes。改行とcontrol文字を許可しない                             |
+| description    | NFC正規化・CRLFをLFへ統一した後に1〜4,000 code point、UTF-8で最大16,000 bytes。LFとtab以外のcontrol文字を許可しない           |
+| 外部参照URL    | Auctionごとにちょうど1件。UTF-8で最大2,048 bytes。`https`だけを許可し、userinfo・fragment・control文字を拒否する              |
+| 販売数量       | 1〜1,000の安全整数                                                                                                            |
+| 開始・終了時刻 | `startsAt`、`endAt`。UTCで保存する                                                                                            |
+| 即決価格       | 任意。作成時に取得した全構成軸が即決を許可する場合だけ設定できる                                                              |
+| 終了延長rule   | 任意。`extensionThresholdSeconds`・`extensionDurationSeconds`・`maxExtensions`を開始前に固定する。延長する場合は3つすべて必須 |
 
 - 外部参照URLは標準URL parserで正規化して保存する。
   - schemeとIDNA変換後のhostは小文字にし、default portを除く。
@@ -437,10 +394,10 @@
   - 対象は`startsAt`の到来、同時編集、同時取消、初回bidとの競合である。
   - 条件付きUPDATEが0行の場合を成功として扱わない。
 
-| 状況 | 応答 |
-| --- | --- |
-| version競合 | `409 AUCTION_VERSION_CONFLICT` |
-| 開始済み | `409 AUCTION_ALREADY_STARTED` |
+| 状況                                 | 応答                                                                  |
+| ------------------------------------ | --------------------------------------------------------------------- |
+| version競合                          | `409 AUCTION_VERSION_CONFLICT`                                        |
+| 開始済み                             | `409 AUCTION_ALREADY_STARTED`                                         |
 | bid・AutoBid・buy-now holdがある取消 | `409 AUCTION_CANCELLATION_BLOCKED`。画面上でAuctionを取消済みにしない |
 
 ### CSV出品
@@ -651,10 +608,10 @@
 
 ```json
 {
-	"expectedAuctionVersion": 42,
-	"quantity": 2,
-	"priceTickCount": "15",
-	"autoBidMaxTickCount": "30"
+  "expectedAuctionVersion": 42,
+  "quantity": 2,
+  "priceTickCount": "15",
+  "autoBidMaxTickCount": "30"
 }
 ```
 
@@ -665,31 +622,31 @@
 
 ```json
 {
-	"data": {
-		"commandId": "Uakgb_J5m9g-0JDMbcJqL",
-		"auctionVersion": 43,
-		"bidSeq": 108,
-		"acceptedPriceTickCount": "16",
-		"quantity": 2
-	},
-	"meta": {
-		"requestId": "req_V1StGXR8_Z5jdHi6B-myT"
-	}
+  "data": {
+    "commandId": "Uakgb_J5m9g-0JDMbcJqL",
+    "auctionVersion": 43,
+    "bidSeq": 108,
+    "acceptedPriceTickCount": "16",
+    "quantity": 2
+  },
+  "meta": {
+    "requestId": "req_V1StGXR8_Z5jdHi6B-myT"
+  }
 }
 ```
 
 - 主なerrorは次のとおりとする。
 
-| status | code |
-| --- | --- |
-| 401 | `AUTHENTICATION_REQUIRED` |
-| 403 | `POINTS_LINK_REQUIRED` |
-| 403 | `SELLER_CANNOT_BID` |
-| 409 | `AUCTION_VERSION_CONFLICT` |
-| 409 | `AUCTION_NOT_OPEN` |
-| 409 | `IDEMPOTENCY_KEY_REUSED` |
-| 422 | `INVALID_QUANTITY` |
-| 422 | `INVALID_PRICE_TICK` |
+| status | code                       |
+| ------ | -------------------------- |
+| 401    | `AUTHENTICATION_REQUIRED`  |
+| 403    | `POINTS_LINK_REQUIRED`     |
+| 403    | `SELLER_CANNOT_BID`        |
+| 409    | `AUCTION_VERSION_CONFLICT` |
+| 409    | `AUCTION_NOT_OPEN`         |
+| 409    | `IDEMPOTENCY_KEY_REUSED`   |
+| 422    | `INVALID_QUANTITY`         |
+| 422    | `INVALID_PRICE_TICK`       |
 
 ### 順位
 
@@ -1450,24 +1407,24 @@ GitHub連携の決済は検討中のアイデアであり、仕様は確定し�
   - 各optionはtop-levelへ置かず、Better Authの`account`／`account.accountLinking`配下へ設定する。
 
 ```ts
-const socialProviderIds = ['google', 'github'];
+const socialProviderIds = ["google", "github"];
 
 betterAuth({
-	// Workers Secretsから組み立てる。先頭がcurrent、残りがdecrypt-only。
-	secrets: versionedBetterAuthSecrets,
-	account: {
-		encryptOAuthTokens: true,
-		storeStateStrategy: 'database',
-		storeAccountCookie: false,
-		accountLinking: {
-			enabled: true,
-			disableImplicitLinking: true,
-			trustedProviders: [...socialProviderIds],
-			allowDifferentEmails: true,
-			updateUserInfoOnLink: false,
-			allowUnlinkingAll: false
-		}
-	}
+  // Workers Secretsから組み立てる。先頭がcurrent、残りがdecrypt-only。
+  secrets: versionedBetterAuthSecrets,
+  account: {
+    encryptOAuthTokens: true,
+    storeStateStrategy: "database",
+    storeAccountCookie: false,
+    accountLinking: {
+      enabled: true,
+      disableImplicitLinking: true,
+      trustedProviders: [...socialProviderIds],
+      allowDifferentEmails: true,
+      updateUserInfoOnLink: false,
+      allowUnlinkingAll: false,
+    },
+  },
 });
 ```
 
@@ -1727,16 +1684,14 @@ flowchart TD
   - 商品1個の価格をXへ60％、Yへ40％に分ける。
   - 両方の必要額が各軸の最小単位に合うよう、価格の刻みを決める。
 
-  | 商品1個の価格 | Xの必要額（60％） | Yの必要額（40％） | 最小単位に合うか |
-  | -------------: | -----------------: | -----------------: | ---------------- |
-  |           0.25 |               0.15 |               0.10 | Xが0.1の倍数ではない |
-  |           0.50 |               0.30 |               0.20 | 両方とも合う |
-  |           1.00 |               0.60 |               0.40 | 両方とも合う |
-
+  | 商品1個の価格 | Xの必要額（60％） | Yの必要額（40％） | 最小単位に合うか     |
+  | ------------: | ----------------: | ----------------: | -------------------- |
+  |          0.25 |              0.15 |              0.10 | Xが0.1の倍数ではない |
+  |          0.50 |              0.30 |              0.20 | 両方とも合う         |
+  |          1.00 |              0.60 |              0.40 | 両方とも合う         |
   - この条件では、両方の最小単位に合う最小の正の価格刻みは0.5となる。
   - この刻みの整数個分を価格にすれば、各軸の必要額を丸めずに計算できる。
   - `amountUnit = 0.0001`の場合は、次の順で求める。
-
   1. 各軸の最小単位を、`amountUnit`の整数個分で表す。
      - Xの`unitCount`は`0.1 / 0.0001 = 1000`、Yは`0.05 / 0.0001 = 500`となる。
   2. 価格を`amountUnit`何個分で表すかを考え、各軸の条件を満たす価格の刻み数を求める。`totalWeight = 3 + 2 = 5`、Xの`weight`は3、Yは2とする。
@@ -1763,7 +1718,7 @@ flowchart TD
   | 変数                    | 意味                                                    | 具体例の値               |
   | ----------------------- | ------------------------------------------------------- | ------------------------ |
   | `priceTickCount`        | 精算に使う商品1個の確定価格が、価格刻み何個分に当たるか | 20,000個分               |
-  | `amountUnit`            | 競売作成時に保存したシステムの金額刻み | `"0.0001"`               |
+  | `amountUnit`            | 競売作成時に保存したシステムの金額刻み                  | `"0.0001"`               |
   | `packageTick`           | 商品1個の価格刻み                                       | `"0.0005"`               |
   | `price`                 | 商品1個の価格                                           | `"10"`                   |
   | `quantity`              | 落札した商品の数量                                      | 2個                      |
@@ -1812,6 +1767,9 @@ flowchart TD
 
 ### 境界
 
+- PointsとMarketsは独立したアプリとして運用する。
+  - 別のアプリとして、同じようなアプリとも連携できる前提で設計したいためである。
+  - 疎結合にする対象は「UIとAPI」ではなく「PointsとMarkets」である。
 - MarketsはSettlement Orchestratorとして、Pointsと次の境界で連携する。
   - DB、session、Secret、domain model、runtime型を共有しない。
   - Markets Workerから、登録済みのPoints originへ素の`fetch()`で要求する。
@@ -1854,10 +1812,10 @@ flowchart TD
 
 ### Endpoint
 
-| Method／path | operationId | 成功 | 本文 | 冪等キー |
-| --- | --- | --- | --- | --- |
-| `GET /api/v1/me/point-balances` | `listPointBalances` | 200 | なし | 不要 |
-| `POST /api/v1/settlement-debits` | `debitPointSettlement` | 200 | 上限1,048,576バイト | 必須 |
+| Method／path                     | operationId            | 成功 | 本文                | 冪等キー |
+| -------------------------------- | ---------------------- | ---- | ------------------- | -------- |
+| `GET /api/v1/me/point-balances`  | `listPointBalances`    | 200  | なし                | 不要     |
+| `POST /api/v1/settlement-debits` | `debitPointSettlement` | 200  | 上限1,048,576バイト | 必須     |
 
 ### 残高の取得
 
@@ -2040,10 +1998,10 @@ flowchart TD
 
 ### retry budget
 
-| 個別処理 | 1 attempt timeout | 総attempt | 初期delay／backoff | 最大経過 | 上限時reason |
-| --- | ---: | ---: | --- | ---: | --- |
-| 全落札者の一括引き落とし | 10秒 | 5 | 2秒／exponential | 2分 | `POINTS_DEBIT_RETRY_EXHAUSTED` |
-| Markets D1のforward finalize | 10秒 | 3 | 1秒／exponential | 1分 | `MARKETS_FINALIZE_RETRY_EXHAUSTED` |
+| 個別処理                     | 1 attempt timeout | 総attempt | 初期delay／backoff | 最大経過 | 上限時reason                       |
+| ---------------------------- | ----------------: | --------: | ------------------ | -------: | ---------------------------------- |
+| 全落札者の一括引き落とし     |              10秒 |         5 | 2秒／exponential   |      2分 | `POINTS_DEBIT_RETRY_EXHAUSTED`     |
+| Markets D1のforward finalize |              10秒 |         3 | 1秒／exponential   |      1分 | `MARKETS_FINALIZE_RETRY_EXHAUSTED` |
 
 - `step.do`とHTTP callのtimeout・attempt・deadlineを明示する。
   - D1の開始時刻とdeadlineを、retryでresetしない。
@@ -2188,12 +2146,12 @@ Browser
 
 ```json
 {
-	"type": "auction.updated",
-	"auctionId": "V1StGXR8_Z5jdHi6B-myT",
-	"auctionVersion": 43,
-	"bidSeq": 108,
-	"occurredAt": "2026-07-11T12:00:00.000Z",
-	"data": {}
+  "type": "auction.updated",
+  "auctionId": "V1StGXR8_Z5jdHi6B-myT",
+  "auctionVersion": 43,
+  "bidSeq": 108,
+  "occurredAt": "2026-07-11T12:00:00.000Z",
+  "data": {}
 }
 ```
 
@@ -2304,10 +2262,10 @@ Browser
 
 ```json
 {
-	"data": {},
-	"meta": {
-		"requestId": "req_01..."
-	}
+  "data": {},
+  "meta": {
+    "requestId": "req_01..."
+  }
 }
 ```
 
@@ -2324,14 +2282,14 @@ Browser
 
 ```json
 {
-	"type": "https://markets.freeism.app/problems/auction-version-conflict",
-	"title": "Auction version conflict",
-	"status": 409,
-	"detail": "Reload the auction snapshot and retry.",
-	"instance": "/api/auctions/V1StGXR8_Z5jdHi6B-myT/bids",
-	"code": "AUCTION_VERSION_CONFLICT",
-	"requestId": "req_01...",
-	"currentAuctionVersion": 43
+  "type": "https://markets.freeism.app/problems/auction-version-conflict",
+  "title": "Auction version conflict",
+  "status": 409,
+  "detail": "Reload the auction snapshot and retry.",
+  "instance": "/api/auctions/V1StGXR8_Z5jdHi6B-myT/bids",
+  "code": "AUCTION_VERSION_CONFLICT",
+  "requestId": "req_01...",
+  "currentAuctionVersion": 43
 }
 ```
 
@@ -2349,22 +2307,22 @@ Browser
 
 ### status
 
-| status | 用途 |
-| --- | --- |
-| `200` | readの成功、またはoperationの形式で200と定めたcommandの成功 |
-| `201` | resourceの作成 |
-| `202` | Workflowなどの非同期処理の開始 |
-| `204` | 本文なしの成功 |
-| `400` | 形式の不正な要求 |
-| `401` | sessionやbearerがない、または無効 |
-| `403` | 認証済みだが権限やscopeが足りない |
-| `404` | resourceの存在を開示できない場合を含むnot found |
-| `409` | version、冪等性、状態、残高の競合 |
-| `413` | 本文やfileの上限超過 |
-| `415` | Content-TypeやMIMEの不正 |
-| `422` | fieldやdomainのvalidation |
-| `429` | rate limit。`Retry-After`を必須とする |
-| `500` | 想定外の内部error |
+| status              | 用途                                                                 |
+| ------------------- | -------------------------------------------------------------------- |
+| `200`               | readの成功、またはoperationの形式で200と定めたcommandの成功          |
+| `201`               | resourceの作成                                                       |
+| `202`               | Workflowなどの非同期処理の開始                                       |
+| `204`               | 本文なしの成功                                                       |
+| `400`               | 形式の不正な要求                                                     |
+| `401`               | sessionやbearerがない、または無効                                    |
+| `403`               | 認証済みだが権限やscopeが足りない                                    |
+| `404`               | resourceの存在を開示できない場合を含むnot found                      |
+| `409`               | version、冪等性、状態、残高の競合                                    |
+| `413`               | 本文やfileの上限超過                                                 |
+| `415`               | Content-TypeやMIMEの不正                                             |
+| `422`               | fieldやdomainのvalidation                                            |
+| `429`               | rate limit。`Retry-After`を必須とする                                |
+| `500`               | 想定外の内部error                                                    |
 | `502`、`503`、`504` | 外部依存の失敗、一時的な利用不能、timeout。retryできるかをcodeで示す |
 
 - 残高不足は再計算できる経済状態の競合なので`409 INSUFFICIENT_BALANCE`とする。
@@ -2416,14 +2374,14 @@ upgrade-insecure-requests
 
 共通のheaderは次のとおりとする。
 
-| Header | staging | production |
-| --- | --- | --- |
-| `Content-Security-Policy` | 上記のstaging host版 | 上記のproduction host版 |
-| `X-Content-Type-Options` | `nosniff` | `nosniff` |
-| `Referrer-Policy` | `no-referrer` | `no-referrer` |
-| `Permissions-Policy` | `camera=(), microphone=(), geolocation=(), payment=(), usb=()` | 同左 |
-| `X-Frame-Options` | `DENY` | `DENY` |
-| `Strict-Transport-Security` | `max-age=86400` | `max-age=31536000; includeSubDomains` |
+| Header                      | staging                                                        | production                            |
+| --------------------------- | -------------------------------------------------------------- | ------------------------------------- |
+| `Content-Security-Policy`   | 上記のstaging host版                                           | 上記のproduction host版               |
+| `X-Content-Type-Options`    | `nosniff`                                                      | `nosniff`                             |
+| `Referrer-Policy`           | `no-referrer`                                                  | `no-referrer`                         |
+| `Permissions-Policy`        | `camera=(), microphone=(), geolocation=(), payment=(), usb=()` | 同左                                  |
+| `X-Frame-Options`           | `DENY`                                                         | `DENY`                                |
+| `Strict-Transport-Security` | `max-age=86400`                                                | `max-age=31536000; includeSubDomains` |
 
 - localhostとtest runtimeでは、HSTSと`upgrade-insecure-requests`を付けない。
 
@@ -2458,16 +2416,16 @@ upgrade-insecure-requests
 
 - 初期値はOAuth、bid、WebSocket、CSV、Settlement retryの操作ごとに、Actor＋resource単位で設定する。
 
-| 操作 | key | limit |
-| --- | --- | --- |
-| Better Auth OAuth（Google・GitHubのOAuth開始） | IP、provider、session | Better AuthのD1 rate limit＋Cloudflare WAFのmanaged rule |
-| Points連携の開始 | user | user単位のD1 rate limit＋WAF |
-| bid | user＋Auction | 10秒5回 |
-| bid全体 | user | 1分30回 |
-| WebSocket upgrade | user | 1分10回 |
-| WebSocket upgrade | IP | 1分30回 |
-| Auction CSV | Markets user＋operation | 1分2回、1時間10回 |
-| Settlementの手動retry | Markets ADMIN＋Auction | 1時間5回、single-flight、冪等性 |
+| 操作                                           | key                     | limit                                                    |
+| ---------------------------------------------- | ----------------------- | -------------------------------------------------------- |
+| Better Auth OAuth（Google・GitHubのOAuth開始） | IP、provider、session   | Better AuthのD1 rate limit＋Cloudflare WAFのmanaged rule |
+| Points連携の開始                               | user                    | user単位のD1 rate limit＋WAF                             |
+| bid                                            | user＋Auction           | 10秒5回                                                  |
+| bid全体                                        | user                    | 1分30回                                                  |
+| WebSocket upgrade                              | user                    | 1分10回                                                  |
+| WebSocket upgrade                              | IP                      | 1分30回                                                  |
+| Auction CSV                                    | Markets user＋operation | 1分2回、1時間10回                                        |
+| Settlementの手動retry                          | Markets ADMIN＋Auction  | 1時間5回、single-flight、冪等性                          |
 
 - Points連携のOAuth開始、callback、Token要求にも、Better Authのrate limitとWAFを併用する。
 
@@ -2583,13 +2541,13 @@ upgrade-insecure-requests
 
 初期のalert条件は次のとおりとする。継続時間はD1とserverの時刻で判定し、metricが1回欠けただけではalertを閉じない。
 
-| Alert | OPEN条件 | RESOLVED条件 |
-| --- | --- | --- |
-| Auction transition delay | `startsAt`・`endAt`から2分を超えても期待するstateへ遷移していない | 対応するstateのCASが確定した |
+| Alert                        | OPEN条件                                                                            | RESOLVED条件                                   |
+| ---------------------------- | ----------------------------------------------------------------------------------- | ---------------------------------------------- |
+| Auction transition delay     | `startsAt`・`endAt`から2分を超えても期待するstateへ遷移していない                   | 対応するstateのCASが確定した                   |
 | WebSocket lease／gap anomaly | expiryから2分を超えたleaseがある、または5分窓のgap resync率が5%を超え、かつ20件以上 | 期限切れのleaseが0件で、直近5分がthreshold未満 |
-| Workflow／outbox／saga stuck | 進捗のない状態が5分を超えた、または仕様のretry上限に達した | terminalになった |
-| reconciliation mismatch | plan、引き落としの受領証（debit receipt）、proofが1件でも一致しない | full reconciliationが一致した |
-| alert delivery failure | Email bindingの送信に失敗した | 保留していた通知の送信receiptが確定した |
+| Workflow／outbox／saga stuck | 進捗のない状態が5分を超えた、または仕様のretry上限に達した                          | terminalになった                               |
+| reconciliation mismatch      | plan、引き落としの受領証（debit receipt）、proofが1件でも一致しない                 | full reconciliationが一致した                  |
+| alert delivery failure       | Email bindingの送信に失敗した                                                       | 保留していた通知の送信receiptが確定した        |
 
 ### 確認すること
 
@@ -2762,14 +2720,14 @@ upgrade-insecure-requests
 
 オークションに出品される商品の情報を入れる。
 
-| 列 | 型 | 説明 |
-| --- | --- | --- |
-| `id` | 標準Nano ID | tableのID |
-| `startsAt` | DateTime | 開始日時 |
-| `endAt` | DateTime | 終了日時 |
-| `status` | Enum（`DRAFT`、`SCHEDULED`、`OPEN`、`CLOSING`、`CANCELLED`） | オークションの状態 |
-| `createdAt` | DateTime | 作成日時 |
-| `updatedAt` | DateTime | 更新日時 |
+| 列          | 型                                                           | 説明               |
+| ----------- | ------------------------------------------------------------ | ------------------ |
+| `id`        | 標準Nano ID                                                  | tableのID          |
+| `startsAt`  | DateTime                                                     | 開始日時           |
+| `endAt`     | DateTime                                                     | 終了日時           |
+| `status`    | Enum（`DRAFT`、`SCHEDULED`、`OPEN`、`CLOSING`、`CANCELLED`） | オークションの状態 |
+| `createdAt` | DateTime                                                     | 作成日時           |
+| `updatedAt` | DateTime                                                     | 更新日時           |
 
 - リレーションは次のとおりとする。
   - `bids`との1:N。不変のbid eventであり、落札後も更新しない。
@@ -2780,12 +2738,12 @@ upgrade-insecure-requests
 
 入札のeventを保存する。
 
-| 列 | 型 | 説明 |
-| --- | --- | --- |
-| `userId` | 標準Nano ID | 入札した利用者のID |
-| `priceTickCount` | 十進数文字列（`packageTick`の個数） | 入札価格の刻み数 |
-| `bidAt` | DateTime | 入札日時 |
-| `bidType` | Enum（`MANUAL`／`AUTO`） | 入札の種類 |
+| 列               | 型                                  | 説明               |
+| ---------------- | ----------------------------------- | ------------------ |
+| `userId`         | 標準Nano ID                         | 入札した利用者のID |
+| `priceTickCount` | 十進数文字列（`packageTick`の個数） | 入札価格の刻み数   |
+| `bidAt`          | DateTime                            | 入札日時           |
+| `bidType`        | Enum（`MANUAL`／`AUTO`）            | 入札の種類         |
 
 - 監査、取消、オークションの`id`（FK）など、実装時に必要な項目を加える。
 
@@ -2793,11 +2751,11 @@ upgrade-insecure-requests
 
 自動入札の設定を保存する。
 
-| 列 | 型 | 説明 |
-| --- | --- | --- |
-| `userId` | 標準Nano ID | 設定した利用者のID |
-| `auctionId` | 標準Nano ID | 対象のオークション（`auctions.id`） |
-| `autoBidMaxTickCount` | 十進数文字列（`packageTick`の個数） | 自動入札の上限 |
+| 列                    | 型                                  | 説明                                |
+| --------------------- | ----------------------------------- | ----------------------------------- |
+| `userId`              | 標準Nano ID                         | 設定した利用者のID                  |
+| `auctionId`           | 標準Nano ID                         | 対象のオークション（`auctions.id`） |
+| `autoBidMaxTickCount` | 十進数文字列（`packageTick`の個数） | 自動入札の上限                      |
 
 - 有効フラグ、更新日時などの推奨項目を加える。
 
@@ -2805,18 +2763,18 @@ upgrade-insecure-requests
 
 オークションの取引後に、出品者と落札者が相互に付ける評価を保存する。
 
-| 列 | 型 | 説明 |
-| --- | --- | --- |
-| `id` | 標準Nano ID（PK） | tableのID |
-| `auctionId` | 標準Nano ID（`auctions`へのFK） | 対象のオークションの`id` |
-| `reviewerId` | 標準Nano ID | 評価した利用者のID |
-| `revieweeId` | 標準Nano ID | 評価される利用者のID |
-| `rating` | Integer（1〜5） | 星の評価 |
-| `comment` | Text（空を許す） | 評価のコメント。任意であり、空を許す |
-| `completionProofUrl` | String（Nullable） | 完了証明として添付するURL |
-| `isSellerReview` | Boolean | 出品者による評価か、買い手による評価か |
-| `createdAt` | DateTime | 作成日時 |
-| `updatedAt` | DateTime | 更新日時 |
+| 列                   | 型                              | 説明                                   |
+| -------------------- | ------------------------------- | -------------------------------------- |
+| `id`                 | 標準Nano ID（PK）               | tableのID                              |
+| `auctionId`          | 標準Nano ID（`auctions`へのFK） | 対象のオークションの`id`               |
+| `reviewerId`         | 標準Nano ID                     | 評価した利用者のID                     |
+| `revieweeId`         | 標準Nano ID                     | 評価される利用者のID                   |
+| `rating`             | Integer（1〜5）                 | 星の評価                               |
+| `comment`            | Text（空を許す）                | 評価のコメント。任意であり、空を許す   |
+| `completionProofUrl` | String（Nullable）              | 完了証明として添付するURL              |
+| `isSellerReview`     | Boolean                         | 出品者による評価か、買い手による評価か |
+| `createdAt`          | DateTime                        | 作成日時                               |
+| `updatedAt`          | DateTime                        | 更新日時                               |
 
 - `(auctionId, reviewerId, revieweeId)`にunique制約を付ける。
 
