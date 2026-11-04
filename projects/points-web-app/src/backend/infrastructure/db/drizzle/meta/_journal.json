@@ -36,6 +36,13 @@
       "when": 1793804825621,
       "tag": "0004_distribution-weights",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1793807108609,
+      "tag": "0005_follow-up-indexes",
+      "breakpoints": true
     }
   ]
 }

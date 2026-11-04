@@ -1,0 +1,2 @@
+DROP INDEX `idempotency_result_follow_up_pending_created_at_idx`;--> statement-breakpoint
+CREATE INDEX `ledger_follow_up_idempotency_result_idx` ON `ledger_follow_up` (`idempotency_result_id`,`reference_at`,`origin_ledger_entry_id`);

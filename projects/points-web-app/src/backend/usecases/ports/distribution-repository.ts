@@ -65,6 +65,12 @@ export type DistributionCommitOutcome = "COMMITTED" | "ACCOUNT_CONFLICT" | "DUPL
  */
 export interface DistributionRepository {
   /**
+   * 続きが残る元取引のIDを、位置`(referenceAt, originLedgerEntryId)`の古い順に上限件数まで返す。
+   * `idempotencyResultId`を指定すると、その結果の元取引だけを返す。
+   */
+  listFollowUpOrigins(filter: { idempotencyResultId?: string; limit: number }): Promise<string[]>;
+
+  /**
    * 続きが残る元取引と、その確定済みの分配の行を返す。
    * 続きの行がない（全段階を確定済みの）元取引は`null`とする。
    */

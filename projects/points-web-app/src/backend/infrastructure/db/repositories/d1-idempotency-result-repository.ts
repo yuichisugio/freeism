@@ -6,6 +6,7 @@ import type {
   IdempotencyOwner,
   IdempotencyResult,
   IdempotencyScope,
+  StoredIdempotencyResult,
 } from "../../../domain/idempotency/idempotency-result";
 import type { IdempotencyResultRepository } from "../../../usecases/ports/idempotency-result-repository";
 import { idempotencyResult } from "../schema/idempotency-result";
@@ -20,7 +21,7 @@ export class D1IdempotencyResultRepository implements IdempotencyResultRepositor
   async findActive<TData>(
     scope: IdempotencyScope,
     now: number,
-  ): Promise<IdempotencyResult<TData> | null> {
+  ): Promise<StoredIdempotencyResult<TData> | null> {
     const row = await this.db
       .select()
       .from(idempotencyResult)
@@ -33,6 +34,7 @@ export class D1IdempotencyResultRepository implements IdempotencyResultRepositor
       .get();
     if (row === undefined) return null;
     return {
+      id: row.id,
       scope,
       requestHash: row.requestHash,
       status: row.resultStatus,

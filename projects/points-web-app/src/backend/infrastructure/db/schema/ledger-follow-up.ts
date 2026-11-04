@@ -30,6 +30,12 @@ export const ledgerFollowUp = sqliteTable(
   },
   (table) => [
     index("ledger_follow_up_reference_at_idx").on(table.referenceAt, table.originLedgerEntryId),
+    // 再送で同じ結果の続きを選び、最後の続きを終えたかを確かめる。
+    index("ledger_follow_up_idempotency_result_idx").on(
+      table.idempotencyResultId,
+      table.referenceAt,
+      table.originLedgerEntryId,
+    ),
     check(
       "ledger_follow_up_affects_evaluation_total_check",
       isBooleanInteger(table.affectsEvaluationTotal),

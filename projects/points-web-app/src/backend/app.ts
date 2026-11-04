@@ -23,7 +23,9 @@ import { createUserProfileRoutes } from "./http/routes/user-profile-routes";
 import { getAuth } from "./infrastructure/auth/auth";
 import { BetterAuthTargetAdminRepository } from "./infrastructure/auth/better-auth-target-admin-repository";
 import { D1AuthVerificationRepository } from "./infrastructure/db/repositories/d1-auth-verification-repository";
+import { d1CallBudgetOf } from "./infrastructure/db/counting-d1-database";
 import { D1AutoDistributionSettingRepository } from "./infrastructure/db/repositories/d1-auto-distribution-setting-repository";
+import { D1DistributionRepository } from "./infrastructure/db/repositories/d1-distribution-repository";
 import { D1EvaluationCriterionRepository } from "./infrastructure/db/repositories/d1-evaluation-criterion-repository";
 import { D1ExchangeRateRepository } from "./infrastructure/db/repositories/d1-exchange-rate-repository";
 import { D1IdempotencyResultRepository } from "./infrastructure/db/repositories/d1-idempotency-result-repository";
@@ -35,6 +37,7 @@ import { D1SearchRepository } from "./infrastructure/db/repositories/d1-search-r
 import { D1UserRepository } from "./infrastructure/db/repositories/d1-user-repository";
 import { structuredLogWriter } from "./infrastructure/observability/structured-log-writer";
 import { deleteExpiredRecords } from "./usecases/delete-expired-records";
+import { continueAllFollowUps } from "./usecases/distribution/continue-follow-ups";
 
 /**
  * 日次Cronの1回で、表ごとに消す期限切れの行の上限件数。
@@ -117,8 +120,10 @@ export function createApp() {
 
 /**
  * Cron Triggersの日次の処理を実行する。
- * 期限切れの冪等性の結果と、Better Authの期限切れの検証情報を消す。
+ * 期限切れの冪等性の結果と、Better Authの期限切れの検証情報を消した後、分配・訂正の続きを、その実行のD1の呼び出しの予算の残りで進める。
+ * `env.DB`は、配信入口が呼び出しを数えるD1へ替えたものとする。
  * @see ../../docs/specification/v0.2.1/details/all.ja.md#通信idと二重処理防止
+ * @see ./usecases/distribution/continue-follow-ups.worker.test.ts
  */
 export async function runDailyJobs(env: Env, scheduledTime: number): Promise<void> {
   const db = drizzle(env.DB);
@@ -128,5 +133,15 @@ export async function runDailyJobs(env: Env, scheduledTime: number): Promise<voi
       authVerifications: new D1AuthVerificationRepository(db),
     },
     { now: scheduledTime, limit: DAILY_DELETION_LIMIT },
+  );
+  await continueAllFollowUps(
+    {
+      distributions: new D1DistributionRepository(db),
+      pointPackages: new D1PointPackageRepository(db),
+      logWriter: structuredLogWriter,
+      logContext: { environment: env.APP_ENV },
+    },
+    d1CallBudgetOf(env.DB),
+    scheduledTime,
   );
 }

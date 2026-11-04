@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, lte, type SQL, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lte, type SQL, sql } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 import { alias, type AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 
@@ -47,6 +47,26 @@ import {
  */
 export class D1DistributionRepository implements DistributionRepository {
   constructor(private readonly db: DrizzleD1Database) {}
+
+  async listFollowUpOrigins({
+    idempotencyResultId,
+    limit,
+  }: {
+    idempotencyResultId?: string;
+    limit: number;
+  }): Promise<string[]> {
+    const rows = await this.db
+      .select({ originLedgerEntryId: ledgerFollowUp.originLedgerEntryId })
+      .from(ledgerFollowUp)
+      .where(
+        idempotencyResultId === undefined
+          ? undefined
+          : eq(ledgerFollowUp.idempotencyResultId, idempotencyResultId),
+      )
+      .orderBy(asc(ledgerFollowUp.referenceAt), asc(ledgerFollowUp.originLedgerEntryId))
+      .limit(limit);
+    return rows.map(({ originLedgerEntryId }) => originLedgerEntryId);
+  }
 
   async findOrigin(originLedgerEntryId: string): Promise<DistributionOrigin | null> {
     const [followUps, rows] = await this.db.batch([

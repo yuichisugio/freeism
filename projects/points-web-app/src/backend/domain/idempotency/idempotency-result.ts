@@ -63,6 +63,14 @@ export interface IdempotencyResult<TData = unknown> {
 }
 
 /**
+ * 保存済みの結果。
+ * `id`は、続きの行が結果を参照するIDとする。
+ */
+export interface StoredIdempotencyResult<TData = unknown> extends IdempotencyResult<TData> {
+  id: string;
+}
+
+/**
  * 確定した操作の結果を作る。
  * 完了した結果は確定から24時間有効とし、未完了の結果は期限を持たない。
  * `followUpPending`は、確定済みの操作から続く分配・訂正が残るかを表す。

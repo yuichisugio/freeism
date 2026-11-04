@@ -1,6 +1,6 @@
 import type {
-  IdempotencyResult,
   IdempotencyScope,
+  StoredIdempotencyResult,
 } from "../../domain/idempotency/idempotency-result";
 
 /**
@@ -13,7 +13,10 @@ export interface IdempotencyResultRepository {
    * 同じ識別範囲の有効な結果を返す。
    * 有効な結果は、未完了の結果と、現在時刻が有効期限より前の結果とする。
    */
-  findActive<TData>(scope: IdempotencyScope, now: number): Promise<IdempotencyResult<TData> | null>;
+  findActive<TData>(
+    scope: IdempotencyScope,
+    now: number,
+  ): Promise<StoredIdempotencyResult<TData> | null>;
 
   /**
    * 現在時刻で期限切れの結果を、有効期限の古い順に上限件数まで消す。

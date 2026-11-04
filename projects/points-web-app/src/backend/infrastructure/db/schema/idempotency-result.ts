@@ -34,10 +34,6 @@ export const idempotencyResult = sqliteTable(
       .on(table.clientId, table.operation, table.idempotencyKey)
       .where(sql`${table.clientId} IS NOT NULL`),
     index("idempotency_result_expires_at_idx").on(table.expiresAt),
-    // 日次Cronが、続きの残る結果を確定の古い順に選ぶ。
-    index("idempotency_result_follow_up_pending_created_at_idx")
-      .on(table.createdAt)
-      .where(sql`${table.followUpPending} = 1`),
     check(
       "idempotency_result_owner_check",
       sql`(${table.userId} IS NULL) <> (${table.clientId} IS NULL)`,
