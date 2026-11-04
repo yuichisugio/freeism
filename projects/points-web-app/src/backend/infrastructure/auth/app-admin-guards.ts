@@ -1,5 +1,7 @@
 import type { BetterAuthPlugin, GenericEndpointContext } from "better-auth";
 import { APIError, createAuthMiddleware, getSessionFromCtx, isAPIError } from "better-auth/api";
+import { tryGetContext } from "hono/context-storage";
+import type { RequestIdVariables } from "hono/request-id";
 
 import {
   type AppAdmin,
@@ -13,12 +15,11 @@ import type { PointsStatus } from "../../domain/users/points-user";
 import type { AuditEntry, LogWriter } from "../../usecases/ports/log-writer";
 
 /**
- * `/admin/list-users`で、絞り込み・検索・並べ替えに使える列。
+ * `/admin/list-users`で、一覧の中の検索・並べ替えに使える列。
  * 応答に含まれない非公開の列で利用者を探れないよう、全体管理者とログイン停止中の利用者の一覧に要る列に限る。
- * 標準は列を指定しない絞り込み・検索をメールで行うため、列の指定も求める。
+ * 標準は列を指定しない検索をメールで行うため、列の指定も求める。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#権限
  */
-const LIST_USERS_FILTER_FIELDS: readonly unknown[] = ["role", "banned"];
 const LIST_USERS_SEARCH_FIELDS: readonly unknown[] = ["name"];
 const LIST_USERS_SORT_FIELDS: readonly unknown[] = ["name", "createdAt"];
 
@@ -48,6 +49,7 @@ export function appAdminGuards({
 }) {
   /**
    * 付与・解除とログイン停止・再開の結果を、監査ログへ記録する。
+   * 通信IDは、Better Authを呼んだHonoの要求の文脈から読む。
    */
   function audit(
     ctx: GenericEndpointContext,
@@ -55,6 +57,7 @@ export function appAdminGuards({
   ): void {
     logWriter.audit({
       environment,
+      requestId: tryGetContext<{ Variables: RequestIdVariables }>()?.var.requestId,
       operation: auditOperationOf(ctx),
       resourceType: "USER",
       ...entry,
@@ -151,13 +154,17 @@ async function guardBanUser(ctx: GenericEndpointContext): Promise<void> {
 }
 
 /**
- * 利用者の一覧で、許した列だけを絞り込み・検索・並べ替えに使わせる。
- * 標準と同じ条件で、絞り込み・検索を行う要求かを判定する。
+ * 利用者の一覧を、全体管理者（`role`が`appAdmin`）とログイン停止中（`banned`が`true`）の2つに限る。
+ * 一覧の中の検索・並べ替えには、許した列だけを使わせる。
+ * 同じ名前を繰り返したクエリは配列になるため、値は文字列との厳密な一致で比べる。
+ * 検索は、標準と同じく`searchValue`があるときに行う要求と判定する。
  */
 async function guardListUsers(ctx: GenericEndpointContext): Promise<void> {
   const query = ctx.query ?? {};
-  if (query.filterValue !== undefined && !LIST_USERS_FILTER_FIELDS.includes(query.filterField)) {
-    throw validationError("filterField must be role or banned");
+  const listsAppAdmins = query.filterField === "role" && query.filterValue === APP_ADMIN_ROLE;
+  const listsBannedUsers = query.filterField === "banned" && query.filterValue === "true";
+  if (!(listsAppAdmins || listsBannedUsers) || (query.filterOperator ?? "eq") !== "eq") {
+    throw validationError("filter must be role=appAdmin or banned=true");
   }
   if (query.searchValue && !LIST_USERS_SEARCH_FIELDS.includes(query.searchField)) {
     throw validationError("searchField must be name");

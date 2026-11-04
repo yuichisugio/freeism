@@ -3,7 +3,7 @@
  * 再送で延長しない。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#通信idと二重処理防止
  */
-export const IDEMPOTENCY_RESULT_TTL_MS = 86_400_000;
+const IDEMPOTENCY_RESULT_TTL_MS = 86_400_000;
 
 /**
  * `Idempotency-Key`を要求する操作の種別。

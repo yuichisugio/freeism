@@ -3,26 +3,13 @@ import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { nanoid } from "nanoid";
 
+import type { ProfileSettings } from "../../domain/users/points-user";
 import { user } from "../../infrastructure/db/schema/auth";
-
-/**
- * D1へ直接入れる、利用者の表示名・説明と公開設定。
- */
-export interface ProfileRowSettings {
-  name?: string;
-  description?: string;
-  isProfilePublic?: boolean;
-  isBasicInfoPublic?: boolean;
-  isPointListPublic?: boolean;
-  isPointPackagesPublic?: boolean;
-  isConnectionsPublic?: boolean;
-  isHistoryPublic?: boolean;
-}
 
 /**
  * D1へ直接入れる利用者の状態。
  */
-export interface UserRowState extends ProfileRowSettings {
+export interface UserRowState extends Partial<ProfileSettings> {
   id?: string;
   role?: "user" | "appAdmin";
   banned?: boolean;
@@ -65,13 +52,13 @@ export function insertPublicUser(state: UserRowState = {}): Promise<string> {
 }
 
 /**
- * ログインした本人などの、表示名・説明と公開設定をD1で直接変える。
+ * ログインした本人などの、ロール・状態・表示名・説明・公開設定をD1で直接変える。
  */
-export async function updateProfileRow(
+export async function updateUserRow(
   userId: string,
-  settings: ProfileRowSettings,
+  changes: Omit<UserRowState, "id">,
 ): Promise<void> {
-  await drizzle(env.DB).update(user).set(settings).where(eq(user.id, userId));
+  await drizzle(env.DB).update(user).set(changes).where(eq(user.id, userId));
 }
 
 /**

@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { except } from "hono/combine";
+import { contextStorage } from "hono/context-storage";
 import { csrf } from "hono/csrf";
 import { methodNotAllowed } from "hono/method-not-allowed";
 import { prettyJSON } from "hono/pretty-json";
@@ -36,11 +37,13 @@ import {
  * Points APIのHonoアプリを組み立てる。
  * Better Authの認証APIは`/api/auth`、Points独自のAPIは`/api/v1`の配下へ置き、`v1Routes`を`/api/v1`へ加える。
  * すべての応答に通信ID・セキュリティヘッダーを付け、`/api/*`の応答は保存させない。
+ * Better Authのフックが通信IDを監査ログへ入れられるよう、要求の文脈を`contextStorage()`で保つ。
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#httpリクエストhttpレスポンス
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#各領域の役割と依存関係
  */
 export function createApiApp(v1Routes: Hono<V1Env>, { logWriter }: { logWriter: LogWriter }) {
   return new Hono<ApiEnv>()
+    .use(contextStorage())
     .use(issueRequestId)
     .use(exposeRequestId)
     .use(securityHeaders)

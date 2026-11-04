@@ -6,7 +6,6 @@ import { describe, expect, it } from "vite-plus/test";
 import { hashCanonicalJson } from "../../../shared/utils/canonical-json-hash";
 import {
   createIdempotencyResult,
-  IDEMPOTENCY_RESULT_TTL_MS,
   type IdempotencyResult,
 } from "../../domain/idempotency/idempotency-result";
 import {
@@ -99,10 +98,7 @@ describe("Idempotency-Keyによる二重処理の防止", () => {
   it("有効期限ちょうどの要求は、保存した結果を返さずに新しい操作として実行する", async () => {
     const { userId } = await signInAsNewUser(probeWorker);
     const request = await requestOf(userId, "boundary-key", { text: "a" });
-    await commitNote(
-      userId,
-      noteResult(request, { committedAt: request.now - IDEMPOTENCY_RESULT_TTL_MS }),
-    );
+    await commitNote(userId, noteResult(request, { committedAt: request.now - 86_400_000 }));
 
     await executeIdempotently(repository(), request, () => commitNote(userId, noteResult(request)));
 

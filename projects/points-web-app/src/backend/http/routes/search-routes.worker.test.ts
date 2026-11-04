@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { signInAsAppAdmin, signInAsNewUser } from "../../test/support/oauth-login";
 import { createTestBrowser, type TestBrowser } from "../../test/support/test-browser";
-import { insertPublicUser, insertUser, updateProfileRow } from "../../test/support/user-rows";
+import { insertPublicUser, insertUser, updateUserRow } from "../../test/support/user-rows";
 
 /**
  * 検索の応答の本文。
@@ -191,7 +191,7 @@ describe("フィルターと編集権限", () => {
 
   it("ログイン中の本人だけを編集できる利用者とし、EDITABLE・NOT_EDITABLEで絞り込む", async () => {
     const owner = await signInAsNewUser();
-    await updateProfileRow(owner.userId, {
+    await updateUserRow(owner.userId, {
       name: "a",
       isProfilePublic: true,
       isBasicInfoPublic: true,

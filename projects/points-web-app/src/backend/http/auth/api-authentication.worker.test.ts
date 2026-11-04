@@ -5,7 +5,7 @@ import { createTestBrowser } from "../../test/support/test-browser";
 
 /**
  * Points独自APIの、既定の本人認証・認証方式のチャレンジ・公開の取得の例外・退会済みの本人の拒否・要求元の検査を確かめる。
- * まだ業務の経路がないため、認証の後の404で認証を通過したことを確かめる。
+ * 未作成の経路への要求の404で、認証を通過したことを確かめる。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#管理操作の認証権限
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#http状態コード
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#cookiecsrforigin

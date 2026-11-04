@@ -41,6 +41,7 @@ describe("全体管理者の付与", () => {
         event: "AUDIT",
         operation: "grantAppAdmin",
         outcome: "SUCCESS",
+        requestId: response.headers.get("x-request-id"),
       }),
     );
   });
@@ -109,9 +110,10 @@ describe("全体管理者の付与", () => {
 });
 
 describe("全体管理者の解除", () => {
-  it("操作できる最後のappAdminが自分を解除すると、409 ADMIN_CHANGE_LAST_ADMIN で拒否する", async () => {
+  it("操作できる最後のappAdminが自分を解除すると、409 ADMIN_CHANGE_LAST_ADMIN で拒否し、拒否を1件だけ監査ログへ記録する", async () => {
     const admin = await signInAsAppAdmin();
     await insertUser({ role: "appAdmin", banned: true });
+    const logOutput = vi.spyOn(console, "info").mockImplementation(() => {});
 
     const response = await admin.browser.postJson("/api/auth/admin/set-role", {
       userId: admin.userId,
@@ -121,6 +123,15 @@ describe("全体管理者の解除", () => {
     expect(response.status).toBe(409);
     expect(await response.json()).toMatchObject({ code: "ADMIN_CHANGE_LAST_ADMIN" });
     expect(await findUserState(admin.userId)).toMatchObject({ role: "appAdmin" });
+    const audits = logOutput.mock.calls.flat().filter((log) => log?.event === "AUDIT");
+    expect(audits).toEqual([
+      expect.objectContaining({
+        operation: "revokeAppAdmin",
+        outcome: "REJECTED",
+        code: "ADMIN_CHANGE_LAST_ADMIN",
+        requestId: response.headers.get("x-request-id"),
+      }),
+    ]);
   });
 
   it("操作できる別のappAdminがいれば、自分を解除できる", async () => {
@@ -183,18 +194,57 @@ describe("全体管理者・ログイン停止中の利用者の一覧", () => {
     expect(users.map((user) => user.id).sort()).toEqual([admin.userId, otherAdminId].sort());
   });
 
-  it.each([
-    ["許していない列での絞り込み", { filterField: "description", filterValue: "x" }],
-    ["列を指定しない絞り込み", { filterValue: "x" }],
-    ["許していない列での並べ替え", { sortBy: "description" }],
-    ["許していない列での検索", { searchField: "email", searchValue: "x" }],
-    ["列を指定しない検索", { searchValue: "x" }],
-  ])("%sは、400 VALIDATION_ERROR で拒否する", async (_, params) => {
+  it("全体管理者の一覧は、limit・offsetで分けて取得できる", async () => {
     const admin = await signInAsAppAdmin();
+    await insertUser({ role: "appAdmin" });
 
     const response = await admin.browser.fetch(
-      `/api/auth/admin/list-users?${new URLSearchParams(params)}`,
+      "/api/auth/admin/list-users?filterField=role&filterOperator=eq&filterValue=appAdmin&limit=1&offset=1",
     );
+
+    expect(response.status).toBe(200);
+    const { users, total } = await response.json<{ users: unknown[]; total: number }>();
+    expect({ count: users.length, total }).toEqual({ count: 1, total: 2 });
+  });
+
+  it("bannedで絞り込んで、ログイン停止中の利用者の一覧を取得できる", async () => {
+    const admin = await signInAsAppAdmin();
+    const bannedId = await insertUser({ banned: true });
+    const activeId = await insertUser();
+
+    const response = await admin.browser.fetch(
+      "/api/auth/admin/list-users?filterField=banned&filterValue=true",
+    );
+
+    expect(response.status).toBe(200);
+    const { users } = await response.json<{ users: { id: string; banned: boolean }[] }>();
+    const ids = users.map((user) => user.id);
+    expect(ids).toContain(bannedId);
+    expect(ids).not.toContain(activeId);
+    expect(users.every((user) => user.banned)).toBe(true);
+  });
+
+  it.each([
+    ["絞り込みのない一覧", ""],
+    ["絞り込みのない並べ替え", "sortBy=name"],
+    ["絞り込みのない検索", "searchField=name&searchValue=x"],
+    ["eq以外の演算子", "filterField=role&filterOperator=ne&filterValue=appAdmin"],
+    ["一般の利用者の一覧", "filterField=role&filterValue=user"],
+    ["ログイン停止していない利用者の一覧", "filterField=banned&filterValue=false"],
+    ["小文字のtrue以外の値", "filterField=banned&filterValue=TRUE"],
+    ["値の配列", "filterField=role&filterValue=appAdmin&filterValue=user"],
+    ["許していない列での絞り込み", "filterField=description&filterValue=x"],
+    ["列を指定しない絞り込み", "filterValue=x"],
+    ["許していない列での並べ替え", "filterField=role&filterValue=appAdmin&sortBy=description"],
+    [
+      "許していない列での検索",
+      "filterField=role&filterValue=appAdmin&searchField=email&searchValue=x",
+    ],
+    ["列を指定しない検索", "filterField=role&filterValue=appAdmin&searchValue=x"],
+  ])("%sは、400 VALIDATION_ERROR で拒否する", async (_, query) => {
+    const admin = await signInAsAppAdmin();
+
+    const response = await admin.browser.fetch(`/api/auth/admin/list-users?${query}`);
 
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({ code: "VALIDATION_ERROR" });

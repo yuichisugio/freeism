@@ -10,7 +10,12 @@ import {
   signInWith,
 } from "../../test/support/oauth-login";
 import { createTestBrowser, type TestBrowser } from "../../test/support/test-browser";
-import { insertUser, removeAllAppAdmins, type UserRowState } from "../../test/support/user-rows";
+import {
+  insertUser,
+  removeAllAppAdmins,
+  updateUserRow,
+  type UserRowState,
+} from "../../test/support/user-rows";
 
 beforeEach(removeAllAppAdmins);
 
@@ -45,15 +50,17 @@ function findUserRow(userId: string) {
 /**
  * 利用者の表示名・説明・公開設定を、初期値と違う値にする。
  */
-async function fillProfile(userId: string): Promise<void> {
-  await env.DB.prepare(
-    `UPDATE user SET name = '登録した名前', description = '説明', is_profile_public = 1,
-      is_basic_info_public = 1, is_point_list_public = 1, is_point_packages_public = 1,
-      is_connections_public = 1, is_history_public = 1
-    WHERE id = ?`,
-  )
-    .bind(userId)
-    .run();
+function fillProfile(userId: string): Promise<void> {
+  return updateUserRow(userId, {
+    name: "登録した名前",
+    description: "説明",
+    isProfilePublic: true,
+    isBasicInfoPublic: true,
+    isPointListPublic: true,
+    isPointPackagesPublic: true,
+    isConnectionsPublic: true,
+    isHistoryPublic: true,
+  });
 }
 
 /**
@@ -122,7 +129,7 @@ describe("退会の確定", () => {
     await signInWith(createTestBrowser(), login);
     const userId = await findLoginOwnerId(login);
     await fillProfile(userId);
-    await env.DB.prepare("UPDATE user SET role = 'appAdmin' WHERE id = ?").bind(userId).run();
+    await updateUserRow(userId, { role: "appAdmin" });
     await insertUser({ role: "appAdmin" });
 
     const response = await sendEmptyJson(browser, "POST", "/api/v1/me/closure");

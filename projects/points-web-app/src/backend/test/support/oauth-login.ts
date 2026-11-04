@@ -9,6 +9,7 @@ import {
 } from "../fixtures/oauth-profiles";
 import { outboundNetwork } from "./outbound-network";
 import { createTestBrowser, type TestBrowser, type TestWorker } from "./test-browser";
+import { updateUserRow } from "./user-rows";
 
 /**
  * 認証元の画面で本人が選ぶGoogleのアカウント。
@@ -82,9 +83,7 @@ export async function signInAsNewUser(
  */
 export async function signInAsClosedUser(): Promise<{ browser: TestBrowser; userId: string }> {
   const user = await signInAsNewUser();
-  await env.DB.prepare("UPDATE user SET points_status = 'CLOSED' WHERE id = ?")
-    .bind(user.userId)
-    .run();
+  await updateUserRow(user.userId, { pointsStatus: "CLOSED" });
   return user;
 }
 
@@ -94,7 +93,7 @@ export async function signInAsClosedUser(): Promise<{ browser: TestBrowser; user
  */
 export async function signInAsAppAdmin(): Promise<{ browser: TestBrowser; userId: string }> {
   const user = await signInAsNewUser();
-  await env.DB.prepare("UPDATE user SET role = 'appAdmin' WHERE id = ?").bind(user.userId).run();
+  await updateUserRow(user.userId, { role: "appAdmin" });
   return user;
 }
 

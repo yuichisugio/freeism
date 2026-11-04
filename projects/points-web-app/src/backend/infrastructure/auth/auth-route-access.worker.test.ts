@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vite-plus/test";
 
-import { signInAsNewUser } from "../../test/support/oauth-login";
+import { signInAsAppAdmin, signInAsNewUser } from "../../test/support/oauth-login";
 
 /**
  * Points独自APIへ置き換えた標準の経路の無効化と、Adminプラグインの権限を確かめる。
@@ -22,21 +22,20 @@ describe("Points独自APIへ置き換えた標準の経路", () => {
 });
 
 describe("Adminプラグインの権限", () => {
-  it("appAdminは利用者の一覧を取得できるが、利用者を削除できない", async () => {
-    const admin = await signInAsNewUser();
-    await env.DB.prepare("UPDATE user SET role = 'appAdmin' WHERE id = ?").bind(admin.userId).run();
+  it("appAdminは全体管理者の一覧を取得できるが、利用者を削除できない", async () => {
+    const admin = await signInAsAppAdmin();
     const target = await signInAsNewUser();
 
-    const list = await admin.browser.fetch("/api/auth/admin/list-users");
+    const list = await admin.browser.fetch(
+      "/api/auth/admin/list-users?filterField=role&filterValue=appAdmin",
+    );
     const removal = await admin.browser.postJson("/api/auth/admin/remove-user", {
       userId: target.userId,
     });
 
     expect(list.status).toBe(200);
     const { users } = await list.json<{ users: { id: string }[] }>();
-    expect(users.map((user) => user.id)).toEqual(
-      expect.arrayContaining([admin.userId, target.userId]),
-    );
+    expect(users.map((user) => user.id)).toEqual([admin.userId]);
     expect(removal.status).toBe(403);
     const remaining = await env.DB.prepare("SELECT id FROM user WHERE id = ?")
       .bind(target.userId)

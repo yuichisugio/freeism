@@ -102,11 +102,14 @@ export function createAuthOptions(config: AuthConfig) {
   const previewOrigins = config.PREVIEW_WORKERS_SUBDOMAIN
     ? [`https://points-pr-*-points-worker-staging.${config.PREVIEW_WORKERS_SUBDOMAIN}.workers.dev`]
     : [];
+  const secrets = parseBetterAuthSecrets(config.BETTER_AUTH_SECRETS);
+  // `parseBetterAuthSecrets`は1件以上を返し、先頭が現在の鍵になる。
+  const currentSecret = secrets[0]!.value;
 
   return {
     baseURL: config.APP_ORIGIN,
     trustedOrigins: [config.APP_ORIGIN, ...previewOrigins],
-    secrets: parseBetterAuthSecrets(config.BETTER_AUTH_SECRETS),
+    secrets,
     disabledPaths: ["/update-user", ...organizationPaths],
     session: {
       expiresIn: 604800,
@@ -175,14 +178,14 @@ export function createAuthOptions(config: AuthConfig) {
         clientSecret: config.GOOGLE_CLIENT_SECRET,
         prompt: "select_account",
         overrideUserInfoOnSignIn: false,
-        mapProfileToUser: (profile) => toInitialUser("google", profile.sub),
+        mapProfileToUser: (profile) => toInitialUser(currentSecret, "google", profile.sub),
       },
       github: {
         clientId: config.GITHUB_CLIENT_ID,
         clientSecret: config.GITHUB_CLIENT_SECRET,
         prompt: "select_account",
         overrideUserInfoOnSignIn: false,
-        mapProfileToUser: (profile) => toInitialUser("github", String(profile.id)),
+        mapProfileToUser: (profile) => toInitialUser(currentSecret, "github", String(profile.id)),
       },
     },
     databaseHooks: {
@@ -293,28 +296,50 @@ function isAllowedForClosedAccount(path: string): boolean {
  * 認証元の本人情報を引き継がず、初回登録で保存する本人の情報を返す。
  * 実メールの代わりに、本人識別と通知に使わない代用メールを入れる。
  */
-async function toInitialUser(providerId: LoginProviderId, accountId: string) {
+async function toInitialUser(secret: string, providerId: LoginProviderId, accountId: string) {
   return {
     name: INITIAL_PROFILE.name,
-    email: await createSubstituteEmail(providerId, accountId),
+    email: await createSubstituteEmail(secret, providerId, accountId),
     image: undefined,
     emailVerified: false,
   };
 }
 
 /**
- * 認証元の種類と不変のアカウントIDから、`.invalid`ドメインの代用メールを決定的に作る。
- * 同じ認証元アカウントでは同じ値になり、異なる認証元アカウントでは区別される。
+ * 認証元の種類と不変のアカウントIDから、`.invalid`ドメインの代用メールを作る。
+ * 現在の鍵からHKDFで導いた代用メール専用の鍵で、HMAC-SHA256を求める。
+ * 同じ鍵と認証元アカウントでは同じ値になり、鍵を知らなければアカウントIDへ戻せない。
+ * 初回登録で保存した値は、鍵を更新しても変えない。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#oauthログイン
+ * @see ./auth-options.test.ts
  */
 async function createSubstituteEmail(
+  secret: string,
   providerId: LoginProviderId,
   accountId: string,
 ): Promise<string> {
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(`${providerId}:${accountId}`),
+  const encoder = new TextEncoder();
+  const secretKey = await crypto.subtle.importKey("raw", encoder.encode(secret), "HKDF", false, [
+    "deriveKey",
+  ]);
+  const emailKey = await crypto.subtle.deriveKey(
+    {
+      name: "HKDF",
+      hash: "SHA-256",
+      salt: new Uint8Array(),
+      info: encoder.encode("points-substitute-email"),
+    },
+    secretKey,
+    { name: "HMAC", hash: "SHA-256", length: 256 },
+    false,
+    ["sign"],
   );
-  const hex = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0"));
+  const mac = await crypto.subtle.sign(
+    "HMAC",
+    emailKey,
+    encoder.encode(`${providerId}:${accountId}`),
+  );
+  const hex = Array.from(new Uint8Array(mac), (byte) => byte.toString(16).padStart(2, "0"));
   return `${hex.join("")}@users.points.invalid`;
 }
 
