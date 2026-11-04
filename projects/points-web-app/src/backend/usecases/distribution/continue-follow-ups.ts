@@ -1,19 +1,10 @@
 import type { D1CallBudget } from "../ports/d1-call-budget";
-import type { LogEntry, LogWriter } from "../ports/log-writer";
 import {
   advanceDistribution,
   type AdvanceDistributionDependencies,
   type DistributionCompletion,
+  writeFollowUpFailure,
 } from "./advance-distribution";
-
-/**
- * 続きを進める処理が使う、分配のエンジンの依存と、失敗を書く構造化ログ。
- * `logContext`は、要求の続きなら実行環境と通信ID、日次Cronなら実行環境だけとする。
- */
-export interface ContinueFollowUpsDependencies extends AdvanceDistributionDependencies {
-  logWriter: LogWriter;
-  logContext: Pick<LogEntry, "environment" | "requestId">;
-}
 
 /**
  * 冪等性の結果に残る続きを、元取引の位置`(referenceAt, originLedgerEntryId)`の順に進める。
@@ -25,7 +16,7 @@ export interface ContinueFollowUpsDependencies extends AdvanceDistributionDepend
  * @see ./continue-follow-ups.worker.test.ts
  */
 export async function continueFollowUpsOfResult(
-  deps: ContinueFollowUpsDependencies,
+  deps: AdvanceDistributionDependencies,
   idempotencyResultId: string,
   budget: D1CallBudget,
   now: number,
@@ -37,7 +28,7 @@ export async function continueFollowUpsOfResult(
     }
     return "COMPLETED";
   } catch {
-    writeFailure(deps);
+    writeFollowUpFailure(deps, "INTERNAL_ERROR");
     return "INCOMPLETE";
   }
 }
@@ -52,7 +43,7 @@ export async function continueFollowUpsOfResult(
  * @see ./continue-follow-ups.worker.test.ts
  */
 export async function continueAllFollowUps(
-  deps: ContinueFollowUpsDependencies,
+  deps: AdvanceDistributionDependencies,
   budget: D1CallBudget,
   now: number,
 ): Promise<void> {
@@ -60,7 +51,7 @@ export async function continueAllFollowUps(
     try {
       await advanceDistribution(deps, { originLedgerEntryId }, budget, now);
     } catch {
-      writeFailure(deps);
+      writeFollowUpFailure(deps, "INTERNAL_ERROR");
     }
   }
 }
@@ -73,28 +64,12 @@ export async function continueAllFollowUps(
  * 読んだ全件を確定できたなら、読み残しはない。
  */
 function listOrigins(
-  { distributions }: ContinueFollowUpsDependencies,
+  { distributions }: AdvanceDistributionDependencies,
   budget: D1CallBudget,
   idempotencyResultId?: string,
 ): Promise<string[]> {
   return distributions.listFollowUpOrigins({
     idempotencyResultId,
     limit: budget.remainingCalls(),
-  });
-}
-
-/**
- * 続きの失敗を構造化ログへ書く。
- * 例外の`message`には生のSQLが含まれ得るため、書かない。
- * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#監査ログ
- */
-function writeFailure({ logWriter, logContext }: ContinueFollowUpsDependencies): void {
-  logWriter.write({
-    level: "error",
-    event: "FOLLOW_UP_FAILED",
-    ...logContext,
-    operation: "continueFollowUps",
-    outcome: "FAILED",
-    code: "INTERNAL_ERROR",
   });
 }

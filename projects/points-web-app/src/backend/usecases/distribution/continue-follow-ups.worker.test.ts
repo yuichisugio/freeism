@@ -17,7 +17,8 @@ import { insertUser } from "../../test/support/user-rows";
 import worker from "../../test/support/worker-entry";
 import { executeIdempotently } from "../idempotency/execute-idempotently";
 import type { LogEntry, LogWriter } from "../ports/log-writer";
-import { continueAllFollowUps, type ContinueFollowUpsDependencies } from "./continue-follow-ups";
+import type { AdvanceDistributionDependencies } from "./advance-distribution";
+import { continueAllFollowUps } from "./continue-follow-ups";
 
 const REFERENCE_AT = Date.UTC(2026, 8, 1, 9, 0, 0, 125);
 const NOW = REFERENCE_AT + 60_000;
@@ -292,7 +293,7 @@ function followUpDependenciesOf(
     distributionsOf = (database) => new D1DistributionRepository(database),
     logWriter = new RecordingLogWriter(),
   }: FollowUpOptions,
-): ContinueFollowUpsDependencies {
+): AdvanceDistributionDependencies {
   const database = drizzle(db);
   return {
     distributions: distributionsOf(database),
@@ -413,18 +414,28 @@ async function insertUserEvaluation(evaluation: {
 }
 
 /**
+ * 元取引にする評価の額と確定日時。
+ * 確定日時は、指定しなければ基準時刻にする。
+ */
+interface OriginInput {
+  amount: string;
+  createdAt?: number;
+}
+
+/**
  * 本人への1つの評価軸の評価を元取引として入れ、操作本体の確定と同じく、1つの冪等性の結果と続きの行を登録する。
  * 本人の口座には、元取引の合計を入れる。
  */
 async function startOperation(
   userId: string,
   criterionId: string,
-  origins: { amount: string; createdAt?: number }[],
+  origins: [OriginInput, ...OriginInput[]],
 ): Promise<{ scope: IdempotencyScope; originIds: string[] }> {
-  const originIds = [];
-  for (const { amount, createdAt = REFERENCE_AT } of origins) {
-    originIds.push(await insertEvaluationEntry({ userId, criterionId, amount, createdAt }));
-  }
+  const insertOrigin = ({ amount, createdAt = REFERENCE_AT }: OriginInput) =>
+    insertEvaluationEntry({ userId, criterionId, amount, createdAt });
+  const [first, ...rest] = origins;
+  const originIds: [string, ...string[]] = [await insertOrigin(first)];
+  for (const origin of rest) originIds.push(await insertOrigin(origin));
   const total = String(origins.reduce((sum, { amount }) => sum + Number(amount), 0));
   await insertPointAccount({
     userId,
@@ -442,7 +453,7 @@ async function startOperation(
     scope,
     requestHash: REQUEST_HASH,
     status: 201,
-    resultId: originIds[0]!,
+    resultId: originIds[0],
     data: { completion: "INCOMPLETE" },
     committedAt: Math.max(...origins.map(({ createdAt = REFERENCE_AT }) => createdAt)),
     originLedgerEntryIds: originIds,

@@ -104,9 +104,10 @@ export function childNodeOf(
  * 1つの元取引の段階を、処理する順に1つずつ返す。
  * 同じ深さの全節を処理してから次の深さへ進み、深さの中は`compareNodes`の順とする。
  * 本人が分からない宛先と本人への割当は再分配せず、同じ経路で同じ人に戻った節は循環の規則で止める。
- * 再開では、確定済みの行を持つ最も深い分配元の深さから、処理順で最後のその分配元（分割の途中かもしれない）以降だけを計算する。
+ * 再開では、`resumedDistributorOf`の分配元（分割の途中かもしれない）以降だけを計算し、最初の段階をその分配元の段階にする。
  * それより前の分配元は計算し直さず、確定済みの子の節を使う。
- * 計算し直した段階でも、確定済みの子の節は同じ節を返す。
+ * 計算し直した分配元が成立なら、確定済みの子がある受取先は、その子の節を返す。
+ * 再開の時点の設定と重みで計算し直すため、確定済みの行と合うかは、呼び出し側が`matchesCommittedRows`で照らす。
  * 途中でやめるときは、呼び出し側が反復をやめる。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#再分配と循環
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#分割確定と再開
@@ -121,17 +122,15 @@ export async function* traverseDistributionTree(
     nodes.filter((node) => node.parent !== null),
     (node) => node.parent!,
   );
-  const startDepth = [...startedDistributors].reduce((max, node) => Math.max(max, node.depth), 0);
+  const resumed = resumedDistributorOf({ startedDistributors });
+  const startDepth = resumed?.depth ?? 0;
   let known = nodes
     .filter((node) => node.depth <= startDepth)
     .toSorted((left, right) => left.depth - right.depth || compareNodes(left, right));
   let current = known.filter((node) => node.depth === startDepth);
   for (let depth = startDepth; current.length > 0; depth += 1) {
     const frontier = current.filter((node) => redistributes(node, options.mode));
-    const resumeIndex = Math.max(
-      0,
-      frontier.findLastIndex((node) => startedDistributors.has(node)),
-    );
+    const resumeIndex = resumed === null ? 0 : Math.max(0, frontier.indexOf(resumed));
     const nextNodes = frontier
       .slice(0, resumeIndex)
       .flatMap((node) => committedChildren.get(node) ?? []);
@@ -152,6 +151,28 @@ export async function* traverseDistributionTree(
     current = nextNodes.toSorted(compareNodes);
     known = [...known, ...current];
   }
+}
+
+/**
+ * 再開で計算し直す分配元を返し、まだ何も確定していなければ`null`を返す。
+ * 確定済みの行を持つ最も深い分配元のうち、処理順で最後のものとする。
+ * 1つの分配は確定の回をまたぐことがあるため、この分配元だけは途中まで確定しているかもしれない。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#分割確定と再開
+ */
+export function resumedDistributorOf({
+  startedDistributors,
+}: Pick<DistributionResumePoint, "startedDistributors">): DistributionNode | null {
+  let resumed: DistributionNode | null = null;
+  for (const node of startedDistributors) {
+    if (
+      resumed === null ||
+      node.depth > resumed.depth ||
+      (node.depth === resumed.depth && compareNodes(node, resumed) > 0)
+    ) {
+      resumed = node;
+    }
+  }
+  return resumed;
 }
 
 /**

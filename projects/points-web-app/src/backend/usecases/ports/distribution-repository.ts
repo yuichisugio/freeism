@@ -13,6 +13,7 @@ import type { NewLedgerEntry } from "../../domain/points/point-ledger-entry";
  * 続きが残る元取引の、分配の計算に使う確定済みの情報。
  * `referenceAt`は元取引の初回行の確定日時（分配の基準時刻）とし、位置は`(referenceAt, originLedgerEntryId)`とする。
  * 根は元取引の受取とし、評価が起点なら元取引の行、譲渡が起点なら受取人への加算の行とする。
+ * `evaluationMonth`は分配の行の対象月とし、評価が起点なら元取引の対象月、譲渡が起点なら基準時刻のUTCの年月（`YYYY-MM`）とする。
  * 配る軸の分配方式と最小単位は、基準時刻のバージョンとする。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#分配を始める時点
  */
@@ -24,11 +25,11 @@ export interface DistributionOrigin {
   evaluationCriterionId: string;
   mode: AutoDistributionMode;
   unitTicks: bigint;
+  evaluationMonth: string;
   root: {
     ledgerEntryId: string;
     recipientKey: string;
     receivedTicks: bigint;
-    evaluationMonth: string;
   };
   committedRows: CommittedDistributionRow[];
 }
@@ -72,7 +73,7 @@ export interface DistributionRepository {
 
   /**
    * 続きが残る元取引と、その確定済みの分配の行を返す。
-   * 続きの行がない（全段階を確定済みの）元取引は`null`とする。
+   * 続きの行がない（全段階を確定済みの）元取引と、基準時刻以下の配る軸のバージョンがない元取引は`null`とする。
    */
   findOrigin(originLedgerEntryId: string): Promise<DistributionOrigin | null>;
 

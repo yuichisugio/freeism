@@ -41,14 +41,14 @@ export interface CommittedDistributionRow {
  * 確定済みの行から組み直した、1つの元取引の進み具合。
  * `nodes`と`startedDistributors`は、そのまま走査の起点に渡す。
  * `ledgerEntryIds`は節の行IDとし、新しい行を確定するときに、受取の行の子の節を足していく。
- * `committedRowKeys`は組み直した時点の確定済みの行で、確定しても足さない。
+ * `committedRows`は組み直した時点の確定済みの行を、分配元の節ごとに`(種別, 受取先キー)`から額（ticks）へ引けるようにしたもので、確定しても足さない。
  * そのため、確定した後の続きは`takeCommitUnit`の`rest`から取り、同じ段階を`uncommittedRowsOf`へ再び通さない。
  */
 export interface DistributionProgress extends DistributionResumePoint {
   nodes: DistributionNode[];
   startedDistributors: Set<DistributionNode>;
   ledgerEntryIds: Map<DistributionNode, string>;
-  committedRowKeys: Set<string>;
+  committedRows: Map<DistributionNode, Map<string, bigint>>;
 }
 
 /**
@@ -114,15 +114,18 @@ export function rebuildDistributionProgress(
     nodes: [rootNode],
     startedDistributors: new Set(),
     ledgerEntryIds: new Map([[rootNode, root.ledgerEntryId]]),
-    committedRowKeys: new Set(),
+    committedRows: new Map(),
   };
   // 節を足しながら同じ配列をたどり、根から深さの順に子の行を読む。
   for (const node of progress.nodes) {
-    const parentLedgerEntryId = progress.ledgerEntryIds.get(node)!;
-    const childRows = rowsByParent.get(parentLedgerEntryId) ?? [];
-    if (childRows.length > 0) progress.startedDistributors.add(node);
+    const childRows = rowsByParent.get(progress.ledgerEntryIds.get(node)!) ?? [];
+    if (childRows.length === 0) continue;
+    progress.startedDistributors.add(node);
+    progress.committedRows.set(
+      node,
+      new Map(childRows.map((row) => [rowKeyOf(row.entryType, row.recipientKey), row.deltaTicks])),
+    );
     for (const row of childRows) {
-      progress.committedRowKeys.add(rowKeyOf(parentLedgerEntryId, row.entryType, row.recipientKey));
       if (row.entryType !== "DISTRIBUTION_CREDIT") continue;
       const child = childNodeOf(node, row.recipientKey, row.deltaTicks);
       progress.nodes.push(child);
@@ -134,7 +137,7 @@ export function rebuildDistributionProgress(
 
 /**
  * 段階を行にし、確定済みの行を除いて、段階ごとの未確定の行を返す。
- * 確定済みの行は、`(親の行ID, 種別, 受取先キー)`で照らす。
+ * 確定済みの行は、`(分配元の節, 種別, 受取先キー)`で照らす。
  * 1つの元取引の訂正でない分配の行では、一意制約の他の列（訂正の契機・評価軸・対象月など）は一定のため、この組で一意になる。
  * 未確定の行が残らない段階は除く。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#分割確定と再開
@@ -142,21 +145,38 @@ export function rebuildDistributionProgress(
 export function uncommittedRowsOf(
   stages: readonly DistributionStage[],
   mode: AutoDistributionMode,
-  {
-    ledgerEntryIds,
-    committedRowKeys,
-  }: Pick<DistributionProgress, "ledgerEntryIds" | "committedRowKeys">,
+  { committedRows }: Pick<DistributionProgress, "committedRows">,
 ): PlannedDistributionRow[][] {
-  const isCommitted = (row: PlannedDistributionRow) => {
-    const parentLedgerEntryId = ledgerEntryIds.get(row.distributor);
-    return (
-      parentLedgerEntryId !== undefined &&
-      committedRowKeys.has(rowKeyOf(parentLedgerEntryId, row.entryType, row.recipientKey))
-    );
-  };
+  const isCommitted = (row: PlannedDistributionRow) =>
+    committedRows.get(row.distributor)?.has(rowKeyOf(row.entryType, row.recipientKey)) ?? false;
   return stages
     .map((stage) => plannedRowsOf(stage, mode).filter((row) => !isCommitted(row)))
     .filter((rows) => rows.length > 0);
+}
+
+/**
+ * 再開で計算し直した分配元の段階が、その分配元の確定済みの行と、鍵`(種別, 受取先キー)`と額で合うかを判定する。
+ * 確定済みの行がすべて同じ額で段階の行にあれば合うとし、まだ確定していない行は問わない。
+ * `stage`が別の分配元の段階か`null`なら、計算し直した分配元は分配を始めなくなったため、合わないとする。
+ * 合わないまま確定すると、引き落としや受取を重ねて確定するため、呼び出し側は確定せずに止める。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#分割確定と再開
+ * @see ./commit-units.test.ts
+ */
+export function matchesCommittedRows(
+  distributor: DistributionNode,
+  stage: DistributionStage | null,
+  mode: AutoDistributionMode,
+  { committedRows }: Pick<DistributionProgress, "committedRows">,
+): boolean {
+  const plannedTicks = new Map(
+    (stage?.distributor === distributor ? plannedRowsOf(stage, mode) : []).map((row) => [
+      rowKeyOf(row.entryType, row.recipientKey),
+      row.deltaTicks,
+    ]),
+  );
+  return [...(committedRows.get(distributor) ?? [])].every(
+    ([key, ticks]) => plannedTicks.get(key) === ticks,
+  );
 }
 
 /**
@@ -193,14 +213,10 @@ export function takeCommitUnit(stages: readonly PlannedDistributionRow[][]): {
 // --------------------------------------------------
 
 /**
- * 1つの元取引の中で行を一意に表す、`(親の行ID, 種別, 受取先キー)`のキーを作る。
+ * 1つの分配元の中で行を一意に表す、`(種別, 受取先キー)`のキーを作る。
  */
-function rowKeyOf(
-  parentLedgerEntryId: string,
-  entryType: DistributionEntryType,
-  recipientKey: string,
-): string {
-  return JSON.stringify([parentLedgerEntryId, entryType, recipientKey]);
+function rowKeyOf(entryType: DistributionEntryType, recipientKey: string): string {
+  return JSON.stringify([entryType, recipientKey]);
 }
 
 /**

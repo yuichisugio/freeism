@@ -98,25 +98,26 @@ export class D1PointHistoryRepository implements PointHistoryRepository {
         criterionName: evaluationCriterion.name,
         deltaAmount: entry.deltaAmount,
         receivedAt: target.receivedAt,
-        // 対象月は行ごとに持つ（譲渡を起点とする分配では、元取引の譲渡の行にはなく分配の行にある）。
+        // 対象月は行ごとに持つ（譲渡を起点とする分配では、元取引の譲渡の行にはなく、分配の行に譲渡を確定したUTCの年月がある）。
         evaluationMonth: entry.evaluationMonth,
         evaluationAt: origin.evaluationAt,
         counterpartyUserId: this.counterpartyUserId(),
       })
       .from(page)
-      .innerJoin(
-        entry,
-        and(
-          eq(entry.createdAt, page.createdAt),
-          eq(entry.originLedgerEntryId, page.originLedgerEntryId),
-          eq(entry.isCorrection, page.isCorrection),
-          eq(historyKindOfEntry, page.kind),
-        ),
-      )
+      // SQLiteは`CROSS JOIN`の左右を入れ替えないため、本人の全部の行ではなく、ページの実行単位から元取引の索引で行を読む。
+      .crossJoin(entry)
       .innerJoin(target, eq(target.id, entry.targetLedgerEntryId))
       .innerJoin(evaluationCriterion, eq(evaluationCriterion.id, entry.evaluationCriterionId))
       .innerJoin(origin, eq(origin.id, entry.originLedgerEntryId))
-      .where(conditions)
+      .where(
+        and(
+          eq(entry.originLedgerEntryId, page.originLedgerEntryId),
+          eq(entry.createdAt, page.createdAt),
+          eq(entry.isCorrection, page.isCorrection),
+          eq(historyKindOfEntry, page.kind),
+          conditions,
+        ),
+      )
       .orderBy(
         desc(page.createdAt),
         desc(page.originLedgerEntryId),

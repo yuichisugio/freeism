@@ -4,6 +4,7 @@ import type {
 } from "../../domain/distribution/calculate-distribution";
 import {
   type DistributionProgress,
+  matchesCommittedRows,
   type PlannedDistributionRow,
   rebuildDistributionProgress,
   takeCommitUnit,
@@ -14,11 +15,12 @@ import {
   type DistributionDepthContext,
   type DistributionDepthRequest,
   type DistributionNode,
+  resumedDistributorOf,
   traverseDistributionTree,
 } from "../../domain/distribution/distribution-tree";
 import {
   parseRecipientKey,
-  type Recipient,
+  recipientColumnsOf,
   recipientKeyOf,
 } from "../../domain/distribution/recipient-key";
 import { createPrefixedId } from "../../domain/ids/prefixed-id";
@@ -35,6 +37,7 @@ import type {
   DistributionRepository,
   RegisteredDistributorSetting,
 } from "../ports/distribution-repository";
+import type { LogEntry, LogWriter } from "../ports/log-writer";
 import { PointPackageVersionCache } from "./point-package-version-cache";
 
 /**
@@ -44,12 +47,21 @@ import { PointPackageVersionCache } from "./point-package-version-cache";
 export type DistributionCompletion = "COMPLETED" | "INCOMPLETE";
 
 /**
- * 分配のエンジンが使う保存先と、子パッケージのバージョンと構成の読み出し先。
+ * 分配のエンジンが使う保存先と、子パッケージのバージョンと構成の読み出し先と、続きの失敗を書く構造化ログ。
+ * `logContext`は、要求の続きなら実行環境と通信ID、日次Cronなら実行環境だけとする。
  */
 export interface AdvanceDistributionDependencies {
   distributions: DistributionRepository;
   pointPackages: PointPackageVersionSource;
+  logWriter: LogWriter;
+  logContext: Pick<LogEntry, "environment" | "requestId">;
 }
+
+/**
+ * 続きの失敗の構造化ログの`code`。
+ * `DISTRIBUTION_RESUME_MISMATCH`は、再開で計算し直した分配元が確定済みの行と食い違った場合とする。
+ */
+export type FollowUpFailureCode = "INTERNAL_ERROR" | "DISTRIBUTION_RESUME_MISMATCH";
 
 /**
  * 元取引と確定済みの行の読み出し（1回のbatch）の呼び出し回数。
@@ -82,7 +94,9 @@ const COMMIT_CALLS = 2;
  * 元取引の基準時刻の設定で木を組み直し、受取段階が1回の上限に満ちるごとに1回のbatchで確定する。
  * 全段階を確定した回では、同じbatchで続きの行を消し、冪等性の結果を完了にする。
  * D1の呼び出しが予算に届きそうなとき、位置が前の未完了の元取引を待つとき、確定に失敗したときは、確定済みの回までで`INCOMPLETE`を返す。
- * 続きの行がない元取引は、全段階を確定済みとして`COMPLETED`を返す。
+ * 再開では、確定済みの行を持つ最後の分配元を、その実行で読んだ設定と重みで計算し直す。
+ * 計算し直した結果が確定済みの行と鍵と額で食い違ったら、重ねて確定しないよう、何も確定せずに構造化ログへ書いて`INCOMPLETE`を返す。
+ * 続きの行がない元取引と、基準時刻以下の配る軸のバージョンがない元取引は、`findOrigin`が`null`を返すため、何も確定せずに`COMPLETED`を返す。
  * `now`は確定の時刻とし、元取引の基準時刻より前なら基準時刻を使う。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#分配再分配訂正の共通ルール
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#分割確定と再開
@@ -108,11 +122,17 @@ export async function advanceDistribution(
     Math.max(now, origin.referenceAt),
   );
 
+  // 再開では、最初の段階が、確定済みの行を持つ最後の分配元を計算し直した段階になる。
+  let resumed = resumedDistributorOf(progress);
   let pending: PlannedDistributionRow[][] = [];
   let pendingCredits = 0;
   for await (const stage of traverseDistributionTree(progress, { mode, unitTicks }, (request) =>
     loader.load(request),
   )) {
+    if (resumed !== null) {
+      if (!matchesCommittedRows(resumed, stage, mode, progress)) return stopOnResumeMismatch(deps);
+      resumed = null;
+    }
     const stageRows = uncommittedRowsOf([stage], mode, progress);
     pending.push(...stageRows);
     pendingCredits += countCredits(stageRows.flat());
@@ -125,17 +145,48 @@ export async function advanceDistribution(
     }
   }
   const completes = !loader.stopped;
+  // 最後まで走査して段階が返らなかったなら、計算し直した分配元は分配を始めなくなった。
+  if (resumed !== null && completes) return stopOnResumeMismatch(deps);
   const rows = pending.flat();
   if (rows.length === 0 && !completes) return "INCOMPLETE";
   const committed = await committer.commit(rows, completes);
   return committed && completes ? "COMPLETED" : "INCOMPLETE";
 }
 
+/**
+ * 続きの失敗を構造化ログへ書く。
+ * 例外の`message`には生のSQLが含まれ得るため、書かない。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#監査ログ
+ */
+export function writeFollowUpFailure(
+  { logWriter, logContext }: Pick<AdvanceDistributionDependencies, "logWriter" | "logContext">,
+  code: FollowUpFailureCode,
+): void {
+  logWriter.write({
+    level: "error",
+    event: "FOLLOW_UP_FAILED",
+    ...logContext,
+    operation: "continueFollowUps",
+    outcome: "FAILED",
+    code,
+  });
+}
+
 // --------------------------------------------------
 
 /**
+ * 再開で計算し直した分配元が確定済みの行と食い違ったことを構造化ログへ書き、何も確定せずに`INCOMPLETE`を返す。
+ * 続きの行は残すため、次の再送と日次Cronでも同じ照合で止まる。
+ */
+function stopOnResumeMismatch(deps: AdvanceDistributionDependencies): DistributionCompletion {
+  writeFollowUpFailure(deps, "DISTRIBUTION_RESUME_MISMATCH");
+  return "INCOMPLETE";
+}
+
+/**
  * 1つの元取引の深さごとに、元取引の基準時刻の本人設定と、元取引の位置での計算元の軸の重みを読む。
- * パッケージのバージョンと構成、計算元の軸の重みと利用状態は、元取引の中で変わらないため、読んだものを全段階で使い回す。
+ * パッケージのバージョンと構成、計算元の軸の重みと利用状態は、1回の実行の中で読んだものを全段階で使い回す。
+ * 実行ごとに読み直すため、再開までの間に位置が前の行や設定が確定すると、前の実行と変わり得る。
  */
 class DepthLoader {
   /**
@@ -342,7 +393,7 @@ class UnitCommitter {
     const id = createPrefixedId("ledger");
     const parentLedgerEntryId = this.progress.ledgerEntryIds.get(row.distributor)!;
     if (row.child !== null) this.progress.ledgerEntryIds.set(row.child, id);
-    const { originLedgerEntryId, evaluationCriterionId, affectsEvaluationTotal, root } =
+    const { originLedgerEntryId, evaluationCriterionId, affectsEvaluationTotal, evaluationMonth } =
       this.origin;
     return {
       id,
@@ -350,12 +401,12 @@ class UnitCommitter {
       evaluationCriterionId,
       deltaAmount: fromTicks(row.deltaTicks),
       affectsEvaluationTotal: affectsEvaluationTotal && row.entryType === "DISTRIBUTION_CREDIT",
-      evaluationMonth: root.evaluationMonth,
+      evaluationMonth,
       originLedgerEntryId,
       targetLedgerEntryId: id,
       parentLedgerEntryId,
       recipientKey: row.recipientKey,
-      ...recipientColumnsOf(parseRecipientKey(row.recipientKey), this.committedAt),
+      ...recipientColumnsOf(row.recipientKey, this.committedAt),
     };
   }
 }
@@ -388,36 +439,6 @@ function budgetedSourceOf(
       return source.listComponents(versionIds, limit);
     },
   };
-}
-
-/**
- * 受取先から、ポイント増減履歴の本人または宛先の列を作る。
- */
-function recipientColumnsOf(recipient: Recipient, receivedAt: number): Partial<NewLedgerEntry> {
-  switch (recipient.type) {
-    case "USER":
-      return { userId: recipient.userId, receivedAt };
-    case "URL":
-      return { recipientType: recipient.type, recipientProfileUrls: [...recipient.profileUrls] };
-    case "ACCOUNTS_USER":
-      return {
-        recipientType: recipient.type,
-        recipientAccountsOrigin: recipient.accountsOrigin,
-        recipientAccountsUserId: recipient.accountsUserId,
-      };
-    case "PROVIDER_ACCOUNT":
-      return {
-        recipientType: recipient.type,
-        recipientProvider: recipient.provider,
-        recipientProviderAccountId: recipient.providerAccountId,
-      };
-    case "PROVIDER_USERNAME":
-      return {
-        recipientType: recipient.type,
-        recipientProvider: recipient.provider,
-        recipientProviderUsername: recipient.providerUsername,
-      };
-  }
 }
 
 /**

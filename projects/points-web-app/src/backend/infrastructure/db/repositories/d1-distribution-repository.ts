@@ -132,6 +132,9 @@ export class D1DistributionRepository implements DistributionRepository {
       originLedgerEntryId,
       ...settings,
       unitTicks: toTicks(minimumUnit),
+      // 評価の初回行は対象月を持ち、対象月を持たない譲渡では、譲渡を確定したUTCの年月にする。
+      evaluationMonth:
+        originRow.evaluationMonth ?? new Date(settings.referenceAt).toISOString().slice(0, 7),
       root: {
         ledgerEntryId: rootRow.id,
         // 後から受領した根は、受領した本人として分配する。
@@ -140,7 +143,6 @@ export class D1DistributionRepository implements DistributionRepository {
             ? rootRow.recipientKey!
             : recipientKeyOf({ type: "USER", userId: rootRow.userId }),
         receivedTicks: toTicks(rootRow.deltaAmount),
-        evaluationMonth: rootRow.evaluationMonth!,
       },
       committedRows,
     };
@@ -248,13 +250,17 @@ export class D1DistributionRepository implements DistributionRepository {
           .from(pointAccount)
           .where(isCalculationCriterion(pointAccount.evaluationCriterionId)),
         // 本人が未確定の宛先の行の合計。
+        // 統計のないD1は`(user_id, created_at)`の索引で全部の軸の行を読むため、この条件の部分索引を指定する。
+        // drizzleは索引の指定を書けないため`from`を文で書き、選ぶ列も文にする。
         this.db
           .select({
-            evaluationCriterionId: entry.evaluationCriterionId,
-            recipientKey: entry.recipientKey,
+            evaluationCriterionId: sql<string>`${entry.evaluationCriterionId}`,
+            recipientKey: sql<string | null>`${entry.recipientKey}`,
             amounts,
           })
-          .from(entry)
+          .from(
+            sql`${pointLedgerEntry} AS ${entry} INDEXED BY point_ledger_entry_unclaimed_evaluation_recipient_idx`,
+          )
           .where(
             and(
               isCalculationCriterion(entry.evaluationCriterionId),

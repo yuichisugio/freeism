@@ -4,6 +4,7 @@ import {
   compareRecipientKeys,
   parseRecipientKey,
   type Recipient,
+  recipientColumnsOf,
   recipientKeyOf,
 } from "./recipient-key";
 
@@ -90,5 +91,47 @@ describe("受取先キー", () => {
 
   it("同じキーは同順位とする", () => {
     expect(compareRecipientKeys('URL:["https://a.example"]', 'URL:["https://a.example"]')).toBe(0);
+  });
+});
+
+/**
+ * 受取先キーから、ポイント増減履歴の本人または宛先の列を作ることを確かめる。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#分配結果と計算記録の保存
+ */
+describe("受取先の行の列", () => {
+  const RECEIVED_AT = Date.UTC(2026, 8, 1);
+
+  it.each<[string, Record<string, unknown>]>([
+    ["USER:usr_1", { userId: "usr_1", receivedAt: RECEIVED_AT }],
+    [
+      'URL:["https://a.example","https://b.example"]',
+      { recipientType: "URL", recipientProfileUrls: ["https://a.example", "https://b.example"] },
+    ],
+    [
+      'ACCOUNTS_USER:["https://accounts.example","u1"]',
+      {
+        recipientType: "ACCOUNTS_USER",
+        recipientAccountsOrigin: "https://accounts.example",
+        recipientAccountsUserId: "u1",
+      },
+    ],
+    [
+      'PROVIDER_ACCOUNT:["github","12345"]',
+      {
+        recipientType: "PROVIDER_ACCOUNT",
+        recipientProvider: "github",
+        recipientProviderAccountId: "12345",
+      },
+    ],
+    [
+      'PROVIDER_USERNAME:["github","alice"]',
+      {
+        recipientType: "PROVIDER_USERNAME",
+        recipientProvider: "github",
+        recipientProviderUsername: "alice",
+      },
+    ],
+  ])("%s は、本人なら受領済み、宛先なら宛先の種類と識別情報の列にする", (key, columns) => {
+    expect(recipientColumnsOf(key, RECEIVED_AT)).toEqual(columns);
   });
 });

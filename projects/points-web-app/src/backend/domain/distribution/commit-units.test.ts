@@ -10,6 +10,7 @@ import {
 import {
   type CommittedDistributionRow,
   type DistributionProgress,
+  matchesCommittedRows,
   plannedRowsOf,
   type PlannedDistributionRow,
   rebuildDistributionProgress,
@@ -389,6 +390,38 @@ describe("確定済みの行", () => {
     expect(uncommitted.map((rows) => rows.map(describeRow))).toEqual([
       [`DISTRIBUTION_DEBIT ${C} -10`, `DISTRIBUTION_CREDIT ${D} 10`],
     ]);
+  });
+
+  describe("再開で計算し直した段階と確定済みの行の照合", () => {
+    // 根Aの分配を、引き落としとBへの受取まで確定し、Cへの受取を残したところで止めた。
+    const progress = rebuildDistributionProgress(ROOT_ROW, [
+      { id: "l_a", parentLedgerEntryId: "ledger_root", ...debit("DISTRIBUTION_DEBIT", A, "-30") },
+      { id: "l_b", parentLedgerEntryId: "ledger_root", ...credit(B, "15") },
+    ]);
+    const [root, nodeB] = progress.nodes as [DistributionNode, DistributionNode];
+
+    it("確定済みの行がすべて同じ額で段階にあれば一致とし、まだ確定していない行は問わない", () => {
+      const stage = stageOf(root, settingOf("PERCENT", "30"), weightsOf({ [B]: "1", [C]: "1" }));
+
+      expect(matchesCommittedRows(root, stage, "OWN_SHARE", progress)).toBe(true);
+    });
+
+    it.each([
+      ["確定済みの受取の額が変わる", weightsOf({ [B]: "1", [C]: "2" })],
+      ["受取先が増え、引き落としの額が変わる", weightsOf({ [B]: "1", [C]: "1", [D]: "1" })],
+      ["不成立に変わる", weightsOf({ [B]: "1", [C]: "999" })],
+    ])("%s段階は、食い違いとする", (_, evaluationWeights) => {
+      const stage = stageOf(root, settingOf("PERCENT", "30"), evaluationWeights);
+
+      expect(matchesCommittedRows(root, stage, "OWN_SHARE", progress)).toBe(false);
+    });
+
+    it("分配を始めなくなり、別の分配元の段階が先に返るか、段階が返らなければ、食い違いとする", () => {
+      const stageOfB = stageOf(nodeB, settingOf("FIXED_AMOUNT", "10"), weightsOf({ [D]: "1" }));
+
+      expect(matchesCommittedRows(root, stageOfB, "OWN_SHARE", progress)).toBe(false);
+      expect(matchesCommittedRows(root, null, "OWN_SHARE", progress)).toBe(false);
+    });
   });
 
   describe("確定と再開を繰り返す", () => {

@@ -12,6 +12,7 @@ import { insertEvaluationCriterion } from "../../test/support/evaluation-criteri
 import { insertLedgerEntry, insertPointAccount } from "../../test/support/point-ledger";
 import { insertPointPackage } from "../../test/support/point-packages";
 import { insertUser } from "../../test/support/user-rows";
+import type { LogEntry } from "../ports/log-writer";
 import { advanceDistribution } from "./advance-distribution";
 
 const REFERENCE_AT = Date.UTC(2026, 8, 1, 9, 0, 0, 125);
@@ -21,8 +22,14 @@ const DAY_MS = 86_400_000;
 
 let actorId: string;
 
+/**
+ * エンジンが書いた構造化ログ。
+ */
+let logEntries: LogEntry[];
+
 beforeEach(async () => {
   actorId = await insertUser();
+  logEntries = [];
 });
 
 /**
@@ -408,6 +415,142 @@ describe("分配のエンジン", () => {
     }
   });
 
+  it("譲渡が起点の分配は、受取人への加算の行から配り、行の対象月を基準時刻のUTCの年月にし、累計評価額へ反映しない", async () => {
+    const transferredAt = Date.UTC(2026, 7, 31, 23, 59, 59, 999);
+    const x = await insertCriterion();
+    const y = await insertCriterion();
+    const [sender, a, c] = [await insertUser(), await insertUser(), await insertUser()];
+    await insertUserEvaluation({
+      userId: c,
+      criterionId: x,
+      amount: "40",
+      createdAt: transferredAt - 1_000,
+    });
+    await registerSetting(a, "30", [await insertAxesPackage([x])]);
+    const transfer = {
+      evaluationCriterionId: y,
+      affectsEvaluationTotal: false,
+      evaluationMonth: null,
+    };
+    const debitId = await insertLedgerEntry({
+      ...transfer,
+      entryType: "TRANSFER_DEBIT",
+      deltaAmount: "-100",
+      createdAt: transferredAt,
+      userId: sender,
+      receivedAt: transferredAt,
+    });
+    const creditId = await insertLedgerEntry({
+      ...transfer,
+      entryType: "TRANSFER_CREDIT",
+      deltaAmount: "100",
+      createdAt: transferredAt,
+      originLedgerEntryId: debitId,
+      userId: a,
+      receivedAt: transferredAt,
+    });
+    await insertPointAccount({ userId: a, evaluationCriterionId: y, balance: "100" });
+    await startFollowUps(sender, [debitId], transferredAt);
+
+    expect((await advance(debitId)).completion).toBe("COMPLETED");
+
+    expect(
+      (await distributionRowsOf(debitId)).map((row) => ({
+        entry_type: row.entry_type,
+        user_id: row.user_id,
+        delta_amount: row.delta_amount,
+        affects_evaluation_total: row.affects_evaluation_total,
+        parent_ledger_entry_id: row.parent_ledger_entry_id,
+        evaluation_month: row.evaluation_month,
+      })),
+    ).toEqual([
+      {
+        entry_type: "DISTRIBUTION_CREDIT",
+        user_id: c,
+        delta_amount: "30",
+        affects_evaluation_total: 0,
+        parent_ledger_entry_id: creditId,
+        evaluation_month: "2026-08",
+      },
+      {
+        entry_type: "DISTRIBUTION_DEBIT",
+        user_id: a,
+        delta_amount: "-30",
+        affects_evaluation_total: 0,
+        parent_ledger_entry_id: creditId,
+        evaluation_month: "2026-08",
+      },
+    ]);
+    expect(await accountOf(a, y)).toEqual({ balance: "70", evaluation_total: "0" });
+    expect(await accountOf(c, y)).toEqual({ balance: "30", evaluation_total: "0" });
+  });
+
+  it.each([
+    ["不成立に変わっても、不成立の行で重ねて引き落とさない", "100000"],
+    ["受取先が増えても、確定済みの引き落としを超えて受取を足さない", "1001"],
+  ])(
+    "1,001人への分配を分けて確定する間に、位置が前の評価が後から確定して重みが変わり、%s",
+    async (_, addedAmount) => {
+      const x = await insertCriterion();
+      const y = await insertCriterion();
+      const a = await insertUser();
+      await insertUsersWithEvaluation(x, 1_001);
+      await registerSetting(a, "100", [await insertAxesPackage([x])]);
+      const { originId } = await startOrigin({ userId: a, criterionId: y, amount: "2002" });
+      // 1回目の確定の後に、2回目の確定の呼び出しが残らない上限にする。
+      expect((await advance(originId, { limit: 8 })).completion).toBe("INCOMPLETE");
+      const firstRows = await distributionRowsOf(originId);
+      expect(firstRows).toHaveLength(1_001);
+      await insertUserEvaluation({
+        userId: await insertUser(),
+        criterionId: x,
+        amount: addedAmount,
+      });
+
+      expect((await advance(originId)).completion).toBe("INCOMPLETE");
+
+      expect(await distributionRowsOf(originId)).toEqual(firstRows);
+      expect(await accountOf(a, y)).toEqual({ balance: "0", evaluation_total: "2002" });
+      expect(await followUpOf(originId)).not.toBeNull();
+      expect(logEntries).toEqual([RESUME_MISMATCH_LOG]);
+    },
+  );
+
+  it("位置が前の未完了の元取引を待って止めた後の再開で重みが変わったら、確定済みの受取の額が食い違うため、何も確定せずに止める", async () => {
+    const x = await insertCriterion();
+    const y = await insertCriterion();
+    const z = await insertCriterion();
+    const [a, c, d] = [await insertUser(), await insertUser(), await insertUser()];
+    await insertUserEvaluation({ userId: c, criterionId: x, amount: "40" });
+    await registerSetting(a, "30", [await insertAxesPackage([x])]);
+    await registerSetting(c, "50", [await insertAxesPackage([z])]);
+    const earlier = await startOrigin({
+      userId: d,
+      criterionId: z,
+      amount: "10",
+      createdAt: REFERENCE_AT - 1,
+    });
+    const { originId } = await startOrigin({ userId: a, criterionId: y, amount: "100" });
+    // Cの再分配の深さで、Zを配る先の元取引を待って止める。
+    expect((await advance(originId)).completion).toBe("INCOMPLETE");
+    const firstRows = await distributionRowsOf(originId);
+    expect(amountsOf(firstRows)).toEqual({
+      [`DISTRIBUTION_CREDIT USER:${c}`]: "30",
+      [`DISTRIBUTION_DEBIT USER:${a}`]: "-30",
+    });
+    // 待つ間に、位置が前のXの評価が後から確定し、先の元取引は完了した。
+    await insertUserEvaluation({ userId: await insertUser(), criterionId: x, amount: "40" });
+    await env.DB.prepare("DELETE FROM ledger_follow_up WHERE origin_ledger_entry_id = ?")
+      .bind(earlier.originId)
+      .run();
+
+    expect((await advance(originId)).completion).toBe("INCOMPLETE");
+
+    expect(await distributionRowsOf(originId)).toEqual(firstRows);
+    expect(await accountOf(c, y)).toEqual({ balance: "30", evaluation_total: "30" });
+    expect(logEntries).toEqual([RESUME_MISMATCH_LOG]);
+  });
+
   it("パッケージの入れ子が深くても、読むたびに予算を確かめ、上限を超えずに未完了を返す", async () => {
     const x = await insertCriterion();
     const y = await insertCriterion();
@@ -431,6 +574,16 @@ describe("分配のエンジン", () => {
 });
 
 // --------------------------------------------------
+
+/**
+ * 再開で計算し直した分配元が確定済みの行と食い違ったときの構造化ログ。
+ */
+const RESUME_MISMATCH_LOG = expect.objectContaining({
+  level: "error",
+  event: "FOLLOW_UP_FAILED",
+  outcome: "FAILED",
+  code: "DISTRIBUTION_RESUME_MISMATCH",
+});
 
 /**
  * 確定のbatchの前に、指定した処理を挟むD1。
@@ -466,6 +619,8 @@ async function advance(
     {
       distributions: new D1DistributionRepository(database),
       pointPackages: new D1PointPackageRepository(database),
+      logWriter: { write: (entry) => logEntries.push(entry), audit: () => {} },
+      logContext: { environment: "local" },
     },
     { originLedgerEntryId },
     d1CallBudgetOf(db, limit),
@@ -624,7 +779,7 @@ async function startOrigin({
  */
 async function startFollowUps(
   userId: string,
-  originLedgerEntryIds: string[],
+  originLedgerEntryIds: [string, ...string[]],
   committedAt = REFERENCE_AT,
 ): Promise<void> {
   const db = drizzle(env.DB);
@@ -636,7 +791,7 @@ async function startFollowUps(
     },
     requestHash: "0".repeat(64),
     status: 201,
-    resultId: originLedgerEntryIds[0]!,
+    resultId: originLedgerEntryIds[0],
     data: { completion: "INCOMPLETE" },
     committedAt,
     originLedgerEntryIds,
@@ -660,7 +815,14 @@ async function distributionRowsOf(originLedgerEntryId: string) {
       entry_type: string;
       recipient_key: string;
       user_id: string | null;
+      received_at: number | null;
       delta_amount: string;
+      affects_evaluation_total: number;
+      recipient_type: string | null;
+      recipient_profile_urls: string | null;
+      parent_ledger_entry_id: string;
+      evaluation_month: string | null;
+      created_at: number;
     }>();
   return results;
 }

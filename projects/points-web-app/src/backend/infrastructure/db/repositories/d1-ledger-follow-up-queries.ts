@@ -36,7 +36,7 @@ export function startLedgerFollowUpQueries<TData>(
     resultId: string | null;
     data: TData;
     committedAt: number;
-    originLedgerEntryIds: readonly string[];
+    originLedgerEntryIds: readonly [string, ...string[]];
   },
 ): { result: IdempotencyResult<TData>; queries: [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]] } {
   const pending = createIdempotencyResult({

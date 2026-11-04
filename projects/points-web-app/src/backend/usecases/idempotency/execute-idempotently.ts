@@ -3,10 +3,8 @@ import type {
   IdempotencyScope,
   StoredIdempotencyResult,
 } from "../../domain/idempotency/idempotency-result";
-import {
-  continueFollowUpsOfResult,
-  type ContinueFollowUpsDependencies,
-} from "../distribution/continue-follow-ups";
+import type { AdvanceDistributionDependencies } from "../distribution/advance-distribution";
+import { continueFollowUpsOfResult } from "../distribution/continue-follow-ups";
 import type { D1CallBudget } from "../ports/d1-call-budget";
 import type { IdempotencyResultRepository } from "../ports/idempotency-result-repository";
 import { UsecaseError } from "../usecase-error";
@@ -25,7 +23,7 @@ export interface IdempotentRequest {
  * 未完了の結果の再送で、続きを進めるための依存と、その要求のD1の呼び出しの予算。
  */
 export interface FollowUpContinuation {
-  dependencies: ContinueFollowUpsDependencies;
+  dependencies: AdvanceDistributionDependencies;
   budget: D1CallBudget;
 }
 
@@ -67,7 +65,7 @@ export async function executeIdempotently<TData>(
 
 /**
  * 保存済みの結果を、同じ内容の要求の再送として返す。
- * 続きが残る結果は、続きを進めて、状態コードと`data.completion`を更新した結果を読み直して返す。
+ * 続きが残る結果は、続きを進めて、`data.completion`を更新した結果を読み直して返す。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#分割確定と再開
  */
 async function replay<TData>(
