@@ -2,6 +2,15 @@ import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
+  findAutoDistributionVersions,
+  putAutoDistributionSetting,
+} from "../../test/support/auto-distribution";
+import {
+  adminUserIdsOf,
+  createEvaluationCriterion,
+  insertAdminMember,
+} from "../../test/support/evaluation-criteria";
+import {
   findLoginOwnerId,
   googleLogin,
   signInAsAppAdmin,
@@ -9,6 +18,12 @@ import {
   signInAsNewUser,
   signInWith,
 } from "../../test/support/oauth-login";
+import {
+  axisOf,
+  createPointPackage,
+  insertPackageAdminMember,
+  packageOrganizationIdOf,
+} from "../../test/support/point-packages";
 import { createTestBrowser, type TestBrowser } from "../../test/support/test-browser";
 import {
   insertUser,
@@ -117,6 +132,85 @@ describe("退会の確認", () => {
     expect(await response.json()).toMatchObject({
       data: { closable, adminMemberships: [{ targetType: "APP", targetId: null, name: null }] },
     });
+  });
+});
+
+describe("退会の確認の管理者所属", () => {
+  it("appAdmin・評価軸・パッケージの順に、解除する管理者所属を対象の種類・ID・名前で返す", async () => {
+    const admin = await signInAsAppAdmin();
+    await insertUser({ role: "appAdmin" });
+    const other = await signInAsNewUser();
+    const criterion = await createEvaluationCriterion(other.browser, { name: "軸" });
+    const pointPackage = await createPointPackage(other.browser, [axisOf(criterion)], {
+      name: "パッケージ",
+    });
+    await insertAdminMember(criterion, admin.userId);
+    await insertPackageAdminMember(pointPackage, admin.userId);
+
+    const response = await sendEmptyJson(admin.browser, "QUERY", "/api/v1/me/closure/preview");
+
+    expect(response.status).toBe(200);
+    expect((await response.json<{ data: unknown }>()).data).toEqual({
+      closable: true,
+      adminMemberships: [
+        { targetType: "APP", targetId: null, name: null },
+        { targetType: "EVALUATION_CRITERION", targetId: criterion, name: "軸" },
+        { targetType: "POINT_PACKAGE", targetId: pointPackage, name: "パッケージ" },
+      ],
+    });
+  });
+});
+
+/**
+ * パッケージの管理者のユーザーIDをD1から読む。
+ */
+async function packageAdminUserIdsOf(pointPackageId: string): Promise<string[]> {
+  const { results } = await env.DB.prepare("SELECT user_id FROM member WHERE organization_id = ?")
+    .bind(await packageOrganizationIdOf(pointPackageId))
+    .all<{ user_id: string }>();
+  return results.map((row) => row.user_id);
+}
+
+describe("退会の確定の管理者所属と自動分配", () => {
+  it("最後の1人でも評価軸・パッケージの管理者所属を解除し、自動分配を登録0件・無効のバージョンで解除する", async () => {
+    const { browser, userId } = await signInAsNewUser();
+    const criterion = await createEvaluationCriterion(browser);
+    const pointPackage = await createPointPackage(browser, [axisOf(criterion)]);
+    await putAutoDistributionSetting(browser, {
+      enabled: true,
+      distributionBasis: "PERCENT",
+      distributionValue: "10",
+      targets: [{ pointPackageId: pointPackage, weight: 1 }],
+    });
+
+    const response = await sendEmptyJson(browser, "POST", "/api/v1/me/closure");
+
+    expect(response.status).toBe(200);
+    expect(await adminUserIdsOf(criterion)).toEqual([]);
+    expect(await packageAdminUserIdsOf(pointPackage)).toEqual([]);
+    const versions = await findAutoDistributionVersions(userId);
+    expect(versions).toHaveLength(2);
+    expect(versions[0]!.targets).toHaveLength(1);
+    expect(versions[1]).toMatchObject({
+      enabled: 0,
+      distribution_basis: null,
+      distribution_value: null,
+      targets: [],
+    });
+  });
+
+  it.each([
+    ["自動分配を設定していない", null],
+    ["登録0件で無効にした", { enabled: false, targets: [] }],
+  ])("%s本人の退会では、自動分配のバージョンを足さない", async (_, setting) => {
+    const { browser, userId } = await signInAsNewUser();
+    if (setting !== null) await putAutoDistributionSetting(browser, setting);
+    const before = await findAutoDistributionVersions(userId);
+
+    const response = await sendEmptyJson(browser, "POST", "/api/v1/me/closure");
+
+    expect(response.status).toBe(200);
+    expect(await findAutoDistributionVersions(userId)).toEqual(before);
   });
 });
 

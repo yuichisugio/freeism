@@ -9,7 +9,7 @@ let idempotencyKeyCount = 0;
  */
 export function sendJson(
   browser: TestBrowser,
-  method: "QUERY" | "POST" | "PATCH",
+  method: "QUERY" | "POST" | "PATCH" | "PUT",
   path: string,
   body: unknown,
   headers: Record<string, string> = {},

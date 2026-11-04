@@ -1,4 +1,10 @@
-import type { SearchQuery, SearchSort, UserSearchScope } from "../../domain/search/search-request";
+import type {
+  SearchItemType,
+  SearchQuery,
+  SearchSort,
+  TargetSearchScope,
+  UserSearchScope,
+} from "../../domain/search/search-request";
 
 /**
  * 保存先で絞り込み・並べ替え・ページ分けを行う、検索の条件。
@@ -9,6 +15,7 @@ export interface SearchCriteria {
   query: SearchQuery | null;
   ids: readonly string[] | null;
   users: UserSearchScope | null;
+  targets: TargetSearchScope | null;
   viewerId: string | null;
   sort: SearchSort;
   page: number;
@@ -16,29 +23,26 @@ export interface SearchCriteria {
 }
 
 /**
- * 利用者の検索結果。
- * 利用者は公開で稼働中の項目とし、評価軸だけが持つ項目は`null`とする。
+ * 検索結果の1件。
+ * 利用者は公開で稼働中の項目とし、評価軸だけが持つ項目は評価軸以外で`null`とする。
+ * 評価軸の最小単位と分配方式は、最新のバージョンの値とする。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#query-apiv1search
  */
-export interface UserSearchResult {
-  type: "USER";
+export interface SearchResultItem {
+  type: SearchItemType;
   id: string;
   name: string;
-  isPublic: true;
-  status: "ACTIVE";
+  isPublic: boolean;
+  status: "ACTIVE" | "INACTIVE";
   editable: boolean;
-  description: string;
+  description: string | null;
   createdAt: string;
-  minimumUnit: null;
-  transferEnabled: null;
-  exchangeEnabled: null;
-  buyNowEnabled: null;
-  autoDistributionMode: null;
+  minimumUnit: string | null;
+  transferEnabled: boolean | null;
+  exchangeEnabled: boolean | null;
+  buyNowEnabled: boolean | null;
+  autoDistributionMode: "OWN_SHARE" | "ADDITIONAL_ISSUANCE" | null;
 }
-
-/**
- * 検索結果の1件。
- */
-export type SearchResultItem = UserSearchResult;
 
 /**
  * 検索結果の1ページと、次のページの有無。

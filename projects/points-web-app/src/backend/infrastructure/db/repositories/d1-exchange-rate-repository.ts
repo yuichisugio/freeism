@@ -1,4 +1,4 @@
-import { and, desc, eq, exists, or, type SQL, sql } from "drizzle-orm";
+import { and, desc, eq, or, type SQL, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 import { alias } from "drizzle-orm/sqlite-core";
@@ -8,15 +8,14 @@ import type {
   ExchangeRateChange,
   ExchangeRatePair,
 } from "../../../domain/exchange-rates/exchange-rate";
-import { APP_ADMIN_ROLE } from "../../../domain/users/app-admin";
 import type {
   ExchangeRateCriterion,
   ExchangeRateListing,
   ExchangeRateRepository,
 } from "../../../usecases/ports/exchange-rate-repository";
-import { member, user } from "../schema/auth";
 import { evaluationCriterion } from "../schema/evaluation-criterion";
 import { exchangeRate } from "../schema/exchange-rate";
+import { manageableBy } from "./manageable-sql";
 
 /**
  * D1の`exchange_rate`を保存先とする、交換倍率の保存先。
@@ -113,28 +112,7 @@ export class D1ExchangeRateRepository implements ExchangeRateRepository {
    * 未ログインの閲覧者は、どの軸も管理できない。
    */
   private criterionColumns(criterion: CriterionAlias, viewerId: string | null) {
-    const manageable =
-      viewerId === null
-        ? sql<boolean>`0`
-        : sql<boolean>`(${or(
-            exists(
-              this.db
-                .select({ id: user.id })
-                .from(user)
-                .where(and(eq(user.id, viewerId), eq(user.role, APP_ADMIN_ROLE))),
-            ),
-            exists(
-              this.db
-                .select({ id: member.id })
-                .from(member)
-                .where(
-                  and(
-                    eq(member.organizationId, criterion.organizationId),
-                    eq(member.userId, viewerId),
-                  ),
-                ),
-            ),
-          )})`;
+    const manageable = manageableBy(this.db, viewerId, criterion.organizationId);
     return {
       id: criterion.id,
       name: criterion.name,

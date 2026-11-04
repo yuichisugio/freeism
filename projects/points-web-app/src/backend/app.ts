@@ -4,6 +4,7 @@ import { Hono } from "hono";
 import { createApiApp } from "./http/api-app";
 import type { V1Env } from "./http/api-env";
 import { createAccountClosureRoutes } from "./http/routes/account-closure-routes";
+import { createAutoDistributionSettingRoutes } from "./http/routes/auto-distribution-setting-routes";
 import { createEvaluationCriterionAdminRoutes } from "./http/routes/evaluation-criterion-admin-routes";
 import {
   createEvaluationCriterionRoutes,
@@ -20,6 +21,7 @@ import { createUserProfileRoutes } from "./http/routes/user-profile-routes";
 import { getAuth } from "./infrastructure/auth/auth";
 import { BetterAuthTargetAdminRepository } from "./infrastructure/auth/better-auth-target-admin-repository";
 import { D1AuthVerificationRepository } from "./infrastructure/db/repositories/d1-auth-verification-repository";
+import { D1AutoDistributionSettingRepository } from "./infrastructure/db/repositories/d1-auto-distribution-setting-repository";
 import { D1EvaluationCriterionRepository } from "./infrastructure/db/repositories/d1-evaluation-criterion-repository";
 import { D1ExchangeRateRepository } from "./infrastructure/db/repositories/d1-exchange-rate-repository";
 import { D1IdempotencyResultRepository } from "./infrastructure/db/repositories/d1-idempotency-result-repository";
@@ -64,7 +66,7 @@ export function createApp() {
       "/",
       createUserProfileRoutes({
         createUserRepository,
-        createProfileSectionRepository: () => new D1ProfileSectionRepository(),
+        createProfileSectionRepository: (env) => new D1ProfileSectionRepository(drizzle(env.DB)),
       }),
     )
     .route(
@@ -77,6 +79,15 @@ export function createApp() {
     .route("/", createEvaluationCriterionAdminRoutes(evaluationCriterionDependencies))
     .route("/", createPointPackageRoutes(pointPackageDependencies))
     .route("/", createPointPackageAdminRoutes(pointPackageDependencies))
+    .route(
+      "/",
+      createAutoDistributionSettingRoutes({
+        createAutoDistributionSettingRepository: (env) =>
+          new D1AutoDistributionSettingRepository(drizzle(env.DB)),
+        createPointPackageRepository: pointPackageDependencies.createPointPackageRepository,
+        logWriter: structuredLogWriter,
+      }),
+    )
     .route(
       "/",
       createExchangeRateRoutes({

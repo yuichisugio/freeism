@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { createEvaluationCriterion, sendJson } from "../../test/support/evaluation-criteria";
 import { signInAsAppAdmin, signInAsNewUser } from "../../test/support/oauth-login";
+import { axisOf, createPointPackage } from "../../test/support/point-packages";
 import { createTestBrowser, type TestBrowser } from "../../test/support/test-browser";
 import { insertPublicUser, insertUser, updateUserRow } from "../../test/support/user-rows";
 
@@ -42,7 +44,7 @@ function uniqueWord(): string {
 
 /**
  * 検索語の照合・公開条件・並び順・ページ・フィルター・入力の検証を、利用者の検索で確かめる。
- * 評価軸とパッケージは、まだ検索の対象を持たない。
+ * 評価軸とパッケージの公開範囲・編集権限・応答の項目は、「評価軸とパッケージ」で確かめる。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#検索api
  */
 describe("検索語の照合", () => {
@@ -250,6 +252,164 @@ describe("応答の項目", () => {
         editable: false,
         description: "説明",
         createdAt: "2026-04-01T09:30:15.123Z",
+        minimumUnit: null,
+        transferEnabled: null,
+        exchangeEnabled: null,
+        buyNowEnabled: null,
+        autoDistributionMode: null,
+      },
+    ]);
+  });
+});
+
+/**
+ * 1人の管理者が、名前に同じ語を含む公開・非公開の評価軸とパッケージを作る。
+ * 名前の末尾の英字で、名前順の並びを決める。
+ */
+async function createManagedItems(word: string) {
+  const admin = await signInAsNewUser();
+  const publicAxis = await createEvaluationCriterion(admin.browser, {
+    name: `${word} a`,
+    isPublic: true,
+    status: "ACTIVE",
+  });
+  const privateAxis = await createEvaluationCriterion(admin.browser, { name: `${word} b` });
+  const publicPackage = await createPointPackage(admin.browser, [axisOf(privateAxis)], {
+    name: `${word} c`,
+    isPublic: true,
+  });
+  const privatePackage = await createPointPackage(admin.browser, [axisOf(privateAxis)], {
+    name: `${word} d`,
+    status: "ACTIVE",
+  });
+  return { admin, publicAxis, privateAxis, publicPackage, privatePackage };
+}
+
+describe("評価軸とパッケージ", () => {
+  it("公開の項目は誰でも、非公開の項目は編集できる対象の管理者とappAdminだけが検索でき、公開範囲と編集権限で絞り込む", async () => {
+    const word = uniqueWord();
+    const { admin, publicAxis, privateAxis, publicPackage, privatePackage } =
+      await createManagedItems(word);
+    const all = [publicAxis, privateAxis, publicPackage, privatePackage];
+    const publicItems = [publicAxis, publicPackage];
+    const privateItems = [privateAxis, privatePackage];
+    const other = await signInAsNewUser();
+    const appAdmin = await signInAsAppAdmin();
+    const anonymous = createTestBrowser();
+    const searchOf = (browser: TestBrowser, filters: object = {}) =>
+      searchIds(browser, { q: word, sort: "NAME", ...filters });
+
+    expect(await searchOf(anonymous)).toEqual(publicItems);
+    expect(await searchOf(anonymous, { visibilityFilter: "PRIVATE" })).toEqual([]);
+    expect(await searchOf(anonymous, { permissionFilter: "EDITABLE" })).toEqual([]);
+    expect(await searchOf(other.browser)).toEqual(publicItems);
+    expect(await searchOf(other.browser, { permissionFilter: "NOT_EDITABLE" })).toEqual(
+      publicItems,
+    );
+    expect(await searchOf(other.browser, { visibilityFilter: "PRIVATE" })).toEqual([]);
+    for (const { browser } of [admin, appAdmin]) {
+      expect(await searchOf(browser)).toEqual(all);
+      expect(await searchOf(browser, { visibilityFilter: "PUBLIC" })).toEqual(publicItems);
+      expect(await searchOf(browser, { visibilityFilter: "PRIVATE" })).toEqual(privateItems);
+      expect(await searchOf(browser, { permissionFilter: "EDITABLE" })).toEqual(all);
+      expect(await searchOf(browser, { permissionFilter: "NOT_EDITABLE" })).toEqual([]);
+    }
+    const response = await search(admin.browser, { q: word, sort: "NAME" });
+    expect((await response.json<SearchBody>()).data.map((item) => item.editable)).toEqual([
+      true,
+      true,
+      true,
+      true,
+    ]);
+  });
+
+  it("利用状態と種類で絞り込む", async () => {
+    const word = uniqueWord();
+    const { admin, publicAxis, privateAxis, publicPackage, privatePackage } =
+      await createManagedItems(word);
+    const searchOf = (filters: object) =>
+      searchIds(admin.browser, { q: word, sort: "NAME", ...filters });
+
+    expect(await searchOf({ statusFilter: "ACTIVE" })).toEqual([publicAxis, privatePackage]);
+    expect(await searchOf({ statusFilter: "INACTIVE" })).toEqual([privateAxis, publicPackage]);
+    expect(await searchOf({ types: ["POINT_PACKAGE"] })).toEqual([publicPackage, privatePackage]);
+    expect(await searchOf({ types: ["USER", "EVALUATION_CRITERION"] })).toEqual([
+      publicAxis,
+      privateAxis,
+    ]);
+  });
+
+  it("名前が同じなら、利用者・評価軸・パッケージの順に並べる", async () => {
+    const word = uniqueWord();
+    const admin = await signInAsNewUser();
+    const userId = await insertPublicUser({ name: word });
+    const pointPackage = await createPointPackage(
+      admin.browser,
+      [axisOf(await createEvaluationCriterion(admin.browser, { name: "別の名前" }))],
+      { name: word, isPublic: true },
+    );
+    const criterion = await createEvaluationCriterion(admin.browser, {
+      name: word,
+      isPublic: true,
+    });
+
+    for (const sort of ["RELEVANCE", "NAME"]) {
+      expect(await searchIds(createTestBrowser(), { q: word, sort })).toEqual([
+        userId,
+        criterion,
+        pointPackage,
+      ]);
+    }
+  });
+
+  it("評価軸は説明・作成日時と最新のバージョンの最小単位・分配方式を返し、パッケージは評価軸だけが持つ項目をnullにする", async () => {
+    const word = uniqueWord();
+    const admin = await signInAsNewUser();
+    const criterion = await createEvaluationCriterion(admin.browser, {
+      name: `${word} a`,
+      description: "軸の説明",
+      isPublic: true,
+      transferEnabled: false,
+      autoDistributionMode: "ADDITIONAL_ISSUANCE",
+    });
+    await sendJson(admin.browser, "PATCH", `/api/v1/evaluation-criteria/${criterion}`, {
+      expectedVersion: 1,
+      minimumUnit: "0.5",
+    });
+    const pointPackage = await createPointPackage(admin.browser, [axisOf(criterion)], {
+      name: `${word} b`,
+      isPublic: true,
+      status: "ACTIVE",
+    });
+
+    const response = await search(createTestBrowser(), { q: word, sort: "NAME" });
+
+    expect(response.status).toBe(200);
+    expect((await response.json<SearchBody>()).data).toEqual([
+      {
+        type: "EVALUATION_CRITERION",
+        id: criterion,
+        name: `${word} a`,
+        isPublic: true,
+        status: "INACTIVE",
+        editable: false,
+        description: "軸の説明",
+        createdAt: expect.stringMatching(/Z$/),
+        minimumUnit: "0.5",
+        transferEnabled: false,
+        exchangeEnabled: true,
+        buyNowEnabled: true,
+        autoDistributionMode: "ADDITIONAL_ISSUANCE",
+      },
+      {
+        type: "POINT_PACKAGE",
+        id: pointPackage,
+        name: `${word} b`,
+        isPublic: true,
+        status: "ACTIVE",
+        editable: false,
+        description: null,
+        createdAt: expect.stringMatching(/Z$/),
         minimumUnit: null,
         transferEnabled: null,
         exchangeEnabled: null,

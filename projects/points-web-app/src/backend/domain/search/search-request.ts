@@ -45,6 +45,19 @@ export interface UserSearchScope {
 }
 
 /**
+ * 評価軸・パッケージを検索するときの範囲。
+ * `status`が`null`なら利用状態で絞り込まない。
+ * 公開範囲と編集権限は、閲覧者がその対象を管理できるか（対象の管理者か`appAdmin`か）で判定する。
+ */
+export interface TargetSearchScope {
+  includesCriteria: boolean;
+  includesPackages: boolean;
+  status: "ACTIVE" | "INACTIVE" | null;
+  visibility: SearchRequest["visibilityFilter"];
+  permission: SearchRequest["permissionFilter"];
+}
+
+/**
  * 検索語を、全角・半角の空白で区切った語へ分ける。
  * 検索語が空なら`null`を返す。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#検索対象と表示範囲
@@ -71,4 +84,29 @@ export function userSearchScope(
   }
   if (permissionFilter === "NOT_EDITABLE") return { onlyUserId: null, excludedUserId: viewerId };
   return { onlyUserId: null, excludedUserId: null };
+}
+
+/**
+ * 検索の条件と閲覧者から、評価軸・パッケージを検索する範囲を決める。
+ * 未ログインの閲覧者はどの対象も管理できないため、`PRIVATE`・`EDITABLE`では対象にしない。
+ * 評価軸もパッケージも対象にしない場合は`null`を返す。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#検索画面の一覧と絞り込み
+ */
+export function targetSearchScope(
+  { types, statusFilter, visibilityFilter, permissionFilter }: SearchRequest,
+  viewerId: string | null,
+): TargetSearchScope | null {
+  const includesCriteria = types === undefined || types.includes("EVALUATION_CRITERION");
+  const includesPackages = types === undefined || types.includes("POINT_PACKAGE");
+  if (!includesCriteria && !includesPackages) return null;
+  if (viewerId === null && (visibilityFilter === "PRIVATE" || permissionFilter === "EDITABLE")) {
+    return null;
+  }
+  return {
+    includesCriteria,
+    includesPackages,
+    status: statusFilter === "ALL" ? null : statusFilter,
+    visibility: visibilityFilter,
+    permission: permissionFilter,
+  };
 }

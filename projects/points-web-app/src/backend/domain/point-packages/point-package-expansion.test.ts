@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import type { PointPackageComponent, PointPackageStatus } from "./point-package";
 import {
   expandPointPackage,
+  expandRegisteredPointPackages,
   type PointPackageVersionComponent,
   type PointPackageVersionHeader,
   type PointPackageVersionSource,
@@ -312,5 +313,78 @@ describe("expandPointPackage", () => {
     );
 
     expect(result).toEqual({ ok: true, weights: [] });
+  });
+});
+
+/**
+ * 本人が登録した全パッケージをまとめて展開した評価軸の割合を確かめる。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#分配結果と計算記録の保存
+ */
+describe("expandRegisteredPointPackages", () => {
+  it("登録したパッケージの配分割合を掛けて同じ軸を合算する", async () => {
+    const { source } = sourceOf({
+      Q: [{ components: [axis("X", 1)] }],
+      R: [{ components: [axis("X", 1), axis("Y", 1)] }],
+    });
+
+    const result = await expandRegisteredPointPackages(
+      source,
+      [
+        { pointPackageId: "Q", weight: 1 },
+        { pointPackageId: "R", weight: 2 },
+      ],
+      now,
+    );
+
+    expect(result).toEqual({
+      ok: true,
+      weights: [
+        { evaluationCriterionId: "X", weight: 2 },
+        { evaluationCriterionId: "Y", weight: 1 },
+      ],
+    });
+  });
+
+  it("登録が0件なら、空の割合を返す", async () => {
+    const { source } = sourceOf({});
+
+    expect(await expandRegisteredPointPackages(source, [], now)).toEqual({ ok: true, weights: [] });
+  });
+
+  it("登録の行は数えず、登録したパッケージから辿る構成行を重複を除いて1,000件まで許す", async () => {
+    const { source } = sourceOf({
+      Q: [{ components: [child("S", 1)] }],
+      R: [{ components: [child("S", 1)] }],
+      S: [{ components: axes("X", 998) }],
+    });
+
+    const result = await expandRegisteredPointPackages(
+      source,
+      [
+        { pointPackageId: "Q", weight: 1 },
+        { pointPackageId: "R", weight: 1 },
+      ],
+      now,
+    );
+
+    expect(result.ok).toBe(true);
+  });
+
+  it("登録したパッケージから辿る構成行が1,000件を超えると、LIMIT_EXCEEDED とする", async () => {
+    const { source } = sourceOf({
+      Q: [{ components: axes("X", 1_000) }],
+      R: [{ components: [axis("Y", 1)] }],
+    });
+
+    const result = await expandRegisteredPointPackages(
+      source,
+      [
+        { pointPackageId: "Q", weight: 1 },
+        { pointPackageId: "R", weight: 1 },
+      ],
+      now,
+    );
+
+    expect(result).toEqual({ ok: false, reason: "LIMIT_EXCEEDED" });
   });
 });

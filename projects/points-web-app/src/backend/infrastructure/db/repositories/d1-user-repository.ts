@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 
 import { type AppAdmin, APP_ADMIN_ROLE, USER_ROLE } from "../../../domain/users/app-admin";
@@ -8,8 +8,12 @@ import {
   type PointsUser,
   type ProfileSettings,
 } from "../../../domain/users/points-user";
+import type { AdminMembership } from "../../../usecases/account-closure/preview-account-closure";
 import type { UserRepository } from "../../../usecases/ports/user-repository";
-import { session, user } from "../schema/auth";
+import { member, session, user } from "../schema/auth";
+import { evaluationCriterion } from "../schema/evaluation-criterion";
+import { pointPackage } from "../schema/point-package";
+import { clearAutoDistributionQuery } from "./d1-auto-distribution-setting-repository";
 
 /**
  * Pointsの利用者として読む、`user`の列。
@@ -80,12 +84,36 @@ export class D1UserRepository implements UserRepository {
     return rows.map((row) => ({ ...row, banned: row.banned === true }));
   }
 
-  async closeAccount(userId: string): Promise<void> {
+  async listAdminMemberships(userId: string): Promise<AdminMembership[]> {
+    const targetsOf = (
+      targetType: "EVALUATION_CRITERION" | "POINT_PACKAGE",
+      table: typeof evaluationCriterion | typeof pointPackage,
+    ) =>
+      this.db
+        .select({
+          targetType: sql<typeof targetType>`${targetType}`.as("target_type"),
+          targetId: table.id,
+          name: table.name,
+        })
+        .from(member)
+        .innerJoin(table, eq(table.organizationId, member.organizationId))
+        .where(eq(member.userId, userId))
+        .orderBy(asc(table.name), asc(table.id));
+    const [criteria, packages] = await this.db.batch([
+      targetsOf("EVALUATION_CRITERION", evaluationCriterion),
+      targetsOf("POINT_PACKAGE", pointPackage),
+    ]);
+    return [...criteria, ...packages];
+  }
+
+  async closeAccount(userId: string, now: number): Promise<void> {
     await this.db.batch([
       this.db
         .update(user)
         .set({ ...INITIAL_PROFILE, pointsStatus: "CLOSED", role: USER_ROLE })
         .where(eq(user.id, userId)),
+      this.db.delete(member).where(eq(member.userId, userId)),
+      clearAutoDistributionQuery(this.db, userId, now),
       this.db.delete(session).where(eq(session.userId, userId)),
     ]);
   }

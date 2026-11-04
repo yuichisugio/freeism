@@ -1,9 +1,17 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vite-plus/test";
 
+import { putAutoDistributionSetting } from "../../test/support/auto-distribution";
+import { createEvaluationCriterion, sendJson } from "../../test/support/evaluation-criteria";
 import { signInAsAppAdmin, signInAsNewUser } from "../../test/support/oauth-login";
+import { axisOf, createPointPackage } from "../../test/support/point-packages";
 import { createTestBrowser, type TestBrowser } from "../../test/support/test-browser";
-import { insertPublicUser, insertUser, type UserRowState } from "../../test/support/user-rows";
+import {
+  insertPublicUser,
+  insertUser,
+  updateUserRow,
+  type UserRowState,
+} from "../../test/support/user-rows";
 
 /**
  * 利用者の詳細を、本文`{}`のQUERYで取得する。
@@ -164,6 +172,84 @@ describe("利用者の詳細の取得", () => {
 
     expect(response.status).toBe(404);
     expect(await response.json()).toMatchObject({ code: "RESOURCE_NOT_FOUND" });
+  });
+});
+
+/**
+ * 公式パッケージの区画で、登録の表示順と、閲覧できない非公開パッケージの匿名表示を確かめる。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#利用者のプロフィール取得api
+ */
+describe("公式パッケージの区画", () => {
+  it("最新の設定の登録を表示順に返し、閲覧できない非公開パッケージは一覧の位置の匿名名で返し、IDは本人にだけ返す", async () => {
+    const packageAdmin = await signInAsNewUser();
+    const axis = await createEvaluationCriterion(packageAdmin.browser);
+    const publicPackage = await createPointPackage(packageAdmin.browser, [axisOf(axis)], {
+      name: "公開のパッケージ",
+      isPublic: true,
+    });
+    const hiddenPackage = await createPointPackage(packageAdmin.browser, [axisOf(axis)], {
+      name: "非公開にするパッケージ",
+      isPublic: true,
+    });
+    const owner = await signInAsNewUser();
+    await updateUserRow(owner.userId, { isProfilePublic: true, isPointPackagesPublic: true });
+    const saved = await putAutoDistributionSetting(owner.browser, {
+      enabled: true,
+      distributionBasis: "FIXED_AMOUNT",
+      distributionValue: "5.5",
+      targets: [
+        { pointPackageId: publicPackage, weight: 2 },
+        { pointPackageId: hiddenPackage, weight: 4 },
+      ],
+    });
+    const { effectiveAt } = (await saved.json<{ data: { effectiveAt: string } }>()).data;
+    await sendJson(packageAdmin.browser, "PATCH", `/api/v1/point-packages/${hiddenPackage}`, {
+      expectedVersion: 1,
+      isPublic: false,
+    });
+    const section = (items: object[]) => ({
+      isPublic: true,
+      autoDistributionEnabled: true,
+      distributionBasis: "FIXED_AMOUNT",
+      distributionValue: "5.5",
+      effectiveAt,
+      items,
+    });
+    const publicItem = {
+      pointPackageId: publicPackage,
+      anonymized: false,
+      name: "公開のパッケージ",
+      weight: 1,
+    };
+    const pointPackagesOf = async (browser: TestBrowser) =>
+      (await (await queryUser(browser, owner.userId)).json<{ data: { pointPackages: unknown } }>())
+        .data.pointPackages;
+
+    expect(await pointPackagesOf(owner.browser)).toEqual(
+      section([
+        publicItem,
+        { pointPackageId: hiddenPackage, anonymized: true, name: "匿名Bのパッケージ", weight: 2 },
+      ]),
+    );
+    expect(await pointPackagesOf(createTestBrowser())).toEqual(
+      section([
+        publicItem,
+        { pointPackageId: null, anonymized: true, name: "匿名Bのパッケージ", weight: 2 },
+      ]),
+    );
+    for (const { browser } of [packageAdmin, await signInAsAppAdmin()]) {
+      expect(await pointPackagesOf(browser)).toEqual(
+        section([
+          publicItem,
+          {
+            pointPackageId: hiddenPackage,
+            anonymized: false,
+            name: "非公開にするパッケージ",
+            weight: 2,
+          },
+        ]),
+      );
+    }
   });
 });
 

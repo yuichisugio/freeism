@@ -14,7 +14,6 @@ import type {
   PointPackageVersionComponent,
   PointPackageVersionHeader,
 } from "../../../domain/point-packages/point-package-expansion";
-import { APP_ADMIN_ROLE } from "../../../domain/users/app-admin";
 import type {
   ComponentTarget,
   NewPointPackage,
@@ -24,7 +23,7 @@ import type {
 } from "../../../usecases/ports/point-package-repository";
 import { generateStandardId } from "../../auth/auth-options";
 import { isForeignKeyViolation } from "../d1-errors";
-import { member, organization, user } from "../schema/auth";
+import { member, organization } from "../schema/auth";
 import { autoDistributionTargetVersion } from "../schema/auto-distribution-setting";
 import { evaluationCriterion, evaluationCriterionVersion } from "../schema/evaluation-criterion";
 import {
@@ -34,6 +33,7 @@ import {
 } from "../schema/point-package";
 import { latestVersion as latestCriterionVersion } from "./d1-evaluation-criterion-repository";
 import { saveIdempotencyResultQueries } from "./d1-idempotency-result-repository";
+import { manageableBy } from "./manageable-sql";
 
 /**
  * パッケージのOrganizationの`name`。
@@ -318,26 +318,11 @@ export class D1PointPackageRepository implements PointPackageRepository {
   }
 
   /**
-   * 閲覧者が、指定したOrganizationの対象を管理できるか（所属する管理者か`appAdmin`か）を1か0で返す列を作る。
-   * 未ログインの閲覧者は、どの対象も管理できない。
+   * 閲覧者が、指定したOrganizationの対象を管理できるかを1か0で返す列を作る。
    * D1の結果の列の順を保つため、整数のような名前にならないよう別名を付ける。
    */
   private canManage(viewerId: string | null, organizationId: AnySQLiteColumn): SQL.Aliased<number> {
-    if (viewerId === null) return sql<number>`0`.as("manageable");
-    return sql<number>`(${or(
-      exists(
-        this.db
-          .select({ id: member.id })
-          .from(member)
-          .where(and(eq(member.organizationId, organizationId), eq(member.userId, viewerId))),
-      ),
-      exists(
-        this.db
-          .select({ id: user.id })
-          .from(user)
-          .where(and(eq(user.id, viewerId), eq(user.role, APP_ADMIN_ROLE))),
-      ),
-    )})`.as("manageable");
+    return manageableBy(this.db, viewerId, organizationId).as("manageable");
   }
 
   /**

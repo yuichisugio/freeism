@@ -97,7 +97,49 @@ export async function expandPointPackage(
   if (options.excludesInactivePackages && root.status === "INACTIVE") {
     return { ok: true, weights: [] };
   }
-  const graph = await loadGraph(source, root, options);
+  return expandFrom(source, root, options, root.components.length);
+}
+
+/**
+ * 本人が自動分配に登録した全パッケージを、登録の配分割合を掛けてまとめて展開する。
+ * 登録の行は構成行ではないため数えず、登録したパッケージから辿る構成行を重複を除いて数える。
+ * 登録が0件なら、空の割合を返す。
+ * 循環は保存時に拒否しているため、結果は成功か`LIMIT_EXCEEDED`になる。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#分配結果と計算記録の保存
+ * @see ./point-package-expansion.test.ts
+ */
+export async function expandRegisteredPointPackages(
+  source: PointPackageVersionSource,
+  targets: readonly { pointPackageId: string; weight: number }[],
+  options: PointPackageExpansionOptions,
+): Promise<PointPackageExpansion> {
+  if (targets.length === 0) return { ok: true, weights: [] };
+  // 展開元は登録の全体を表す仮のパッケージとし、どのパッケージのIDとも重ならない空文字をIDにする。
+  const root: PointPackageExpansionRoot = {
+    id: "",
+    status: "ACTIVE",
+    components: targets.map(({ pointPackageId, weight }) => ({
+      type: "PACKAGE",
+      id: pointPackageId,
+      weight,
+    })),
+  };
+  return expandFrom(source, root, options, 0);
+}
+
+// --------------------------------------------------
+
+/**
+ * 展開元から子パッケージまで展開する。
+ * `rootRowCount`は、上限の件数に数える展開元の構成行の数とする。
+ */
+async function expandFrom(
+  source: PointPackageVersionSource,
+  root: PointPackageExpansionRoot,
+  options: PointPackageExpansionOptions,
+  rootRowCount: number,
+): Promise<PointPackageExpansion> {
+  const graph = await loadGraph(source, root, options, rootRowCount);
   if (graph === null) return { ok: false, reason: "LIMIT_EXCEEDED" };
 
   const fractions = new Map<string, Fraction | null>();
@@ -132,8 +174,6 @@ export async function expandPointPackage(
   return toIntegerWeights(combine(root.components, children));
 }
 
-// --------------------------------------------------
-
 /**
  * 評価軸ごとの分子と、共通の分母で表した割合。
  */
@@ -151,15 +191,17 @@ type PackageGraph = Map<string, readonly PointPackageComponent[] | null>;
 /**
  * 展開元から辿れる子パッケージの構成を、階層ごとにまとめて読み出す。
  * 展開元は渡された構成を使い、保存済みのバージョンを読まない。
+ * 構成行は、展開元の分を`rootRowCount`件として数え始める。
  * 構成行が上限を超えたら、その時点で読み出しを止めて`null`を返す。
  */
 async function loadGraph(
   source: PointPackageVersionSource,
   root: PointPackageExpansionRoot,
   { referenceAt, excludesInactivePackages }: PointPackageExpansionOptions,
+  rootRowCount: number,
 ): Promise<PackageGraph | null> {
   const graph: PackageGraph = new Map([[root.id, root.components]]);
-  let rowCount = root.components.length;
+  let rowCount = rootRowCount;
   let frontier = childPackageIdsOf(root.components, graph);
   while (rowCount <= POINT_PACKAGE_COMPONENT_LIMIT && frontier.length > 0) {
     const versions = await source.listVersions(frontier);

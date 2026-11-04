@@ -1,4 +1,5 @@
 import type { AppAdmin } from "../../domain/users/app-admin";
+import type { AdminMembership } from "../account-closure/preview-account-closure";
 import type { PersonProfile, PointsUser, ProfileSettings } from "../../domain/users/points-user";
 
 /**
@@ -30,11 +31,18 @@ export interface UserRepository {
   listAppAdmins(): Promise<AppAdmin[]>;
 
   /**
+   * 本人の評価軸・パッケージの管理者所属を、対象の種類・名前・IDの順に返す。
+   * 全体管理者のロールは含めない。
+   */
+  listAdminMemberships(userId: string): Promise<AdminMembership[]>;
+
+  /**
    * 退会を一括確定する。
-   * 固定情報を初期値へ戻し、`CLOSED`にし、全体管理者を解除し、本人の全セッションを削除する。
+   * 固定情報を初期値へ戻し、`CLOSED`にし、全体管理者と全管理者所属を解除し、本人の全セッションを削除する。
+   * 自動分配が有効か登録を持つなら、`now`（Unixミリ秒）から適用する登録0件・無効のバージョンを足して解除する。
    * 失敗した場合は全件を反映しない。
    */
-  closeAccount(userId: string): Promise<void>;
+  closeAccount(userId: string, now: number): Promise<void>;
 
   /**
    * 本人が`CLOSED`の場合だけ、`ACTIVE`への変更と固定情報の初期化を一括確定する。
