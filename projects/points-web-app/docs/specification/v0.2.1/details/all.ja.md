@@ -223,12 +223,8 @@
       - ソースをfrontend・backend・sharedへ分け、各領域内は役割別、その中は付与・分配・交換などの機能別に整理する。
       - 計算ルールとDB・HTTPの処理を分離し、DB操作は差し替え可能なインターフェースを通して使う。
    2. 可読性
-      - 可読性のために、シェルスクリプトはファイルを分ける。
    3. 簡潔さ
-      - より多くの人に理解してもらうために、堅牢性を求めず、簡単にすぐ理解できて短い必要最小限のコードにする
       - リッチな機能は提供せず、簡単に素早く理解できるようにシンプルな機能のみにする
-      - アプリとして実用するのではなく、どんなサービスか体験してもらうだけ
-      - リッチなUIは不要
 3. **定数管理**
    - 説明
      - それぞれのパラメータは、すぐに変更できるように、定数ファイルを作成して管理する
@@ -1315,6 +1311,7 @@ flowchart TD
 
 - 設定する人と管理操作
   - 交換先の評価軸の`evaluationCriterionAdmin`または`appAdmin`が、フォーム・CSVで設定する。
+    - 完全削除は交換元の評価軸の`evaluationCriterionAdmin`も実行できる。
   - A軸からB軸への倍率はB軸の管理者が決め、逆方向はA軸の管理者が別に設定する。
   - 倍率は0.5・1.5のような正の十進数文字列とし、小数部は4桁までとする。交換の有効・無効を別に設定する。複数の交換を経てポイントが増える組合せも許可する。
   - 作成・更新・無効化・再有効化・完全削除に対応する。
@@ -1333,7 +1330,7 @@ flowchart TD
 
 - 倍率の保存と検証
   - 倍率は正規化した十進数文字列`multiplier`で保存する。
-  - サーバーで認証・交換先の管理権限・評価軸・倍率・操作・状態・versionを検証する。
+  - サーバーで認証・交換先の管理権限（完全削除では交換元の管理権限でもよい）・評価軸・倍率・操作・状態・versionを検証する。
   - 確定した設定を保存し、管理操作の監査を記録する。
 
 ```mermaid
@@ -1359,6 +1356,7 @@ flowchart TD
   - 複数の方向の交換倍率を、作成・更新・無効化・再有効化・完全削除する。operationId は`updateExchangeRates`。
   - 送った方向だけを変え、ほかの方向は変えない。部分変更のため、HTTPの`PATCH`を使う。[RFC 5789](https://www.rfc-editor.org/rfc/rfc5789)
   - 認証・権限は、各要素の交換先の軸の`evaluationCriterionAdmin`または`appAdmin`の本人認証（Cookieセッション、または`points:admin` scopeのOAuth認証）とする。
+    - `DELETE`の要素は、交換元の軸の`evaluationCriterionAdmin`も実行できる。
   - `Idempotency-Key`と`validationHash`を使わず、各要素の`expectedVersion`で競合を検査する。
   - 全要素を検証してから、一つのD1原子処理で確定する。一つでも失敗した場合は、どの要素も保存しない。
 
@@ -1394,13 +1392,13 @@ flowchart TD
 
   - 失敗時
 
-    | 状態 | コード               | 起きる場合                                                                                                 |
-    | ---- | -------------------- | ---------------------------------------------------------------------------------------------------------- |
-    | 404  | `RESOURCE_NOT_FOUND` | いずれかの要素で、交換先の軸に権限がなく、その軸が非公開である                                             |
-    | 403  | `PERMISSION_DENIED`  | いずれかの要素で、交換先の軸に権限がなく、その軸が公開である                                               |
-    | 404  | `RESOURCE_NOT_FOUND` | いずれかの要素で、交換元の軸が存在しない、または閲覧できない非公開の軸である。削除する設定がない場合も含む |
-    | 409  | `VERSION_CONFLICT`   | いずれかの要素の`expectedVersion`が現在の値と違う。新規作成で`null`を送ったが設定がある場合も含む          |
-    | 422  | `VALIDATION_FAILED`  | 交換元と交換先が同じ軸である。倍率の誤り・不足、`items`の件数の超過、同じ組の重複も含む                    |
+    | 状態 | コード               | 起きる場合                                                                                                   |
+    | ---- | -------------------- | ------------------------------------------------------------------------------------------------------------ |
+    | 404  | `RESOURCE_NOT_FOUND` | いずれかの要素で、交換先の軸に権限がなく（`DELETE`で交換元の軸を管理できる場合を除く）、その軸が非公開である |
+    | 403  | `PERMISSION_DENIED`  | いずれかの要素で、交換先の軸に権限がなく（`DELETE`で交換元の軸を管理できる場合を除く）、その軸が公開である   |
+    | 404  | `RESOURCE_NOT_FOUND` | いずれかの要素で、交換元の軸が存在しない、または閲覧できない非公開の軸である。削除する設定がない場合も含む   |
+    | 409  | `VERSION_CONFLICT`   | いずれかの要素の`expectedVersion`が現在の値と違う。新規作成で`null`を送ったが設定がある場合も含む            |
+    | 422  | `VALIDATION_FAILED`  | 交換元と交換先が同じ軸である。倍率の誤り・不足、`items`の件数の超過、同じ組の重複も含む                      |
     - 要素に対応する入力エラーは、`errors[].field`へ`items.0.multiplier`のような項目のパスを入れる。
     - 要素に対応する`403`・`404`・`409`の失敗は、該当する要素の位置を補足情報`itemIndexes`（0から始まる`integer`の配列）で返す。
 
@@ -2308,6 +2306,10 @@ flowchart TD
     | ---- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
     | 422  | `VALIDATION_FAILED` | 存在しないパッケージ、新規登録に必要な編集権限がない非公開パッケージ、重複したパッケージ、件数の超過、全登録パッケージの展開で辿る構成行の1,000件超過、`targets`が0件での`enabled: true`、`distributionValue`の範囲外 |
     - 存在しないパッケージと、編集権限がない非公開パッケージは区別しない。
+    - 全登録パッケージの展開で辿る構成行の上限は、`enabled: true`で計算条件が変わる保存のときだけ検査する。上限は分配のときにも検査するため、無効にする保存と並べ替えだけの保存は、登録先の更新で上限を超えていても保存できる。
+    - 登録の誤りでは、`errors[].code`に次の値を入れる。
+      - `AUTO_DISTRIBUTION_TARGET_UNAVAILABLE`は、存在しないパッケージと、新しく登録する編集権限がない非公開パッケージを表す。`field`は`targets.3.pointPackageId`のような項目のパスとする。
+      - `POINT_PACKAGE_LIMIT_EXCEEDED`は、全登録パッケージの展開で辿る構成行の1,000件、または割合の安全整数の範囲を超えた場合を表す。`field`は`targets`とする。
 
 ## 分配・再分配・訂正の共通ルール
 
@@ -4222,7 +4224,7 @@ flowchart TD
   - 認証・権限は、対象の`packageAdmin`または`appAdmin`の本人認証（Cookieセッション、または`points:admin` scopeのOAuth認証）とする。
   - 変更する項目を1項目以上指定する。省略した項目は現在の値を保つ。
   - `components`を指定した場合は全構成を送り、現在の構成を置き換える。
-  - 停止・再開は`status`だけ、公開範囲の変更は`isPublic`だけを送る。
+  - 停止・再開は`status`の変更、公開範囲の変更は`isPublic`の変更で行う。
   - `version`の競合検査で二重反映を防ぎ、`Idempotency-Key`を要求しない。
 
 - リクエスト
@@ -5909,7 +5911,7 @@ flowchart TD
     - `point-packages`：パッケージの作成・更新・削除。operationId は`previewPointPackagesCsv`。認証・権限は、ログインしたPoints利用者。更新・削除の行は、そのパッケージの`packageAdmin`または`appAdmin`とする。OAuthのscopeは`points:edit`とし、更新・削除の行を含む場合は`points:admin`も要求する。
     - `direct-evaluations`：直接評価の登録。operationId は`previewDirectEvaluationsCsv`。認証・権限は、各行の評価軸の`evaluationCriterionAdmin`または`appAdmin`とする。OAuthのscopeは`points:admin`とする。
     - `monthly-evaluation-settings`：月別評価方式の設定・再計算。operationId は`previewMonthlyEvaluationSettingsCsv`。認証・権限は、各行の付与先評価軸の`evaluationCriterionAdmin`または`appAdmin`とする。OAuthのscopeは`points:admin`とする。
-    - `exchange-rates`：交換倍率の設定・削除。operationId は`previewExchangeRatesCsv`。認証・権限は、各行の交換先評価軸の`evaluationCriterionAdmin`または`appAdmin`とする。OAuthのscopeは`points:admin`とする。
+    - `exchange-rates`：交換倍率の設定・削除。operationId は`previewExchangeRatesCsv`。認証・権限は、各行の交換先評価軸の`evaluationCriterionAdmin`または`appAdmin`とする。削除の行は交換元評価軸の`evaluationCriterionAdmin`も可とする。OAuthのscopeは`points:admin`とする。
     - `transfers`：ポイント譲渡。operationId は`previewTransfersCsv`。認証・権限は、送信者の本人だけとする。OAuthのscopeは`points:edit`とする。
     - `exchanges`：ポイント交換。operationId は`previewExchangesCsv`。認証・権限は、交換する本人だけとする。OAuthのscopeは`points:edit`とする。
 
@@ -6703,7 +6705,7 @@ flowchart TD
   - 評価軸とパッケージは`organizationId`、OAuthクライアントは標準の`referenceId`でOrganizationとの対応を一意にする。
   - 管理者所属は、標準モデルの`userId`・`organizationId`・`role`で表す。
   - サーバーは認証本人、対象IDとOrganizationの対応、現在の権限、人数・件数、操作できる`appAdmin`が残ることを検証する。画面の表示も同じ権限に合わせる。
-  - 各対象の管理者所属の追加・解除・退出は、Pointsの独自API（`.../{id}/admins`）で受け付ける。サーバーが操作者の権限を確かめてから、標準のOrganizationの`auth.api.addMember`・`removeMember`・`leaveOrganization`を呼ぶ。[公式資料](https://better-auth.com/docs/plugins/organization#add-member)
+  - 各対象の管理者所属の追加・解除・退出は、Pointsの独自API（`.../{id}/admins`）で受け付ける。サーバーが操作者の権限を確かめてから、標準のOrganizationの`auth.api.addMember`・`removeMember`を呼ぶ。[公式資料](https://better-auth.com/docs/plugins/organization#add-member)
     - `addMember`は経路を持たないサーバー専用のAPIで、操作者の権限を検査しない（Better Auth 1.7.12のソースで確認）。このため、権限はPointsのサーバーで確かめる。
     - 経路は、評価軸・パッケージ・OAuthクライアントの各節のAPIで定める。自分の`userId`を指定した解除は、退出とする。
     - 追加先の状態と本人のOAuthクライアント5件の上限は、標準の`organizationHooks`の`beforeAddMember`で検証する。
@@ -6784,28 +6786,28 @@ flowchart TD
 
 以下の表は、主要操作の認証・権限をまとめたものとする。退会・再開や本人のAccounts連携など、表にない操作の認証・権限と冪等性キーの要否は各機能で定める。
 
-| 操作                                          | 経路・操作方法                                                                                                                                  | 追加条件                                                                                                          |
-| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| 未受領評価・分配の受領                        | `QUERY /api/v1/me/claims/preview`、`POST /api/v1/me/claims`                                                                                     | 本人、本人の連携IDと最新一覧による宛先照合、確定時の`validationHash`の照合と冪等性キー                            |
-| 評価軸の作成                                  | `POST /api/v1/evaluation-criteria`、`POST /api/v1/csv-imports/evaluation-criteria`                                                              | ログインしたPoints利用者、冪等性キー                                                                              |
-| 評価軸の更新・停止・再開・完全削除            | `PATCH`・`DELETE /api/v1/evaluation-criteria/{evaluationCriterionId}`、`POST /api/v1/csv-imports/evaluation-criteria`                           | その評価軸の`evaluationCriterionAdmin`または`appAdmin`、`version`の競合検査、CSV確定の冪等性キー                  |
-| 公式パッケージの作成                          | `POST /api/v1/point-packages`、`POST /api/v1/csv-imports/point-packages`                                                                        | ログインしたPoints利用者、冪等性キー                                                                              |
-| 公式パッケージの更新・停止・再開・完全削除    | `PATCH`・`DELETE /api/v1/point-packages/{pointPackageId}`、`POST /api/v1/csv-imports/point-packages`                                            | そのパッケージの`packageAdmin`または`appAdmin`、`version`の競合検査、CSV確定の冪等性キー                          |
-| OAuthクライアントの登録                       | `POST /api/v1/oauth-clients`                                                                                                                    | ログインしたPoints利用者、本人の管理件数5件                                                                       |
-| OAuthクライアントの更新・一時停止・再開・削除 | `PATCH`・`DELETE /api/v1/oauth-clients/{clientId}`                                                                                              | 対象の`oauthClientAdmin`または`appAdmin`、サーバー側の管理権限検証                                                |
-| 各対象の管理者の追加・解除・退出              | `POST`・`DELETE /api/v1/{evaluation-criteria,point-packages,oauth-clients}/{id}/admins`                                                         | 対象管理者または`appAdmin`、本人の退出、人数・件数                                                                |
-| 全体管理者の追加・解除                        | Adminプラグインの標準`/admin/set-role`                                                                                                          | `appAdmin`、人数、最後の`appAdmin`                                                                                |
-| 利用者のログイン停止・再開                    | Adminプラグインの標準`/admin/ban-user`・`/admin/unban-user`                                                                                     | `appAdmin`、最後の`appAdmin`                                                                                      |
-| 全体管理者・ログイン停止中の利用者の一覧      | Adminプラグインの標準`/admin/list-users`（`role`が`appAdmin`か`banned`が`true`の絞り込み）                                                      | `appAdmin`                                                                                                        |
-| 直接評価の登録の確定                          | `POST /api/v1/direct-evaluations`、`POST /api/v1/csv-imports/direct-evaluations`                                                                | その評価軸の`evaluationCriterionAdmin`または`appAdmin`、`validationHash`の照合、冪等性キー                        |
-| 交換倍率の保存・削除                          | `PATCH /api/v1/exchange-rates`、`POST /api/v1/csv-imports/exchange-rates`                                                                       | 交換先評価軸の`evaluationCriterionAdmin`または`appAdmin`、`version`の競合検査、CSV確定の冪等性キー                |
-| 貢献評価代用の確定・再計算                    | `PATCH /api/v1/evaluation-criteria/{evaluationCriterionId}/monthly-evaluation-settings`、`POST /api/v1/csv-imports/monthly-evaluation-settings` | 付与先評価軸の`evaluationCriterionAdmin`または`appAdmin`、`version`の競合検査、`validationHash`の照合、冪等性キー |
-| ポイント交換の確定                            | `POST /api/v1/me/exchanges`、`POST /api/v1/csv-imports/exchanges`                                                                               | 本人、交換条件・金額・残高の検証、`validationHash`の照合、冪等性キー                                              |
-| ポイント譲渡の確定                            | `POST /api/v1/me/transfers`、`POST /api/v1/csv-imports/transfers`                                                                               | 本人、譲渡条件・宛先・金額・残高の検証、`validationHash`の照合、冪等性キー                                        |
-| 公式パッケージ・自動分配の設定の保存          | `PUT /api/v1/me/auto-distribution-setting`                                                                                                      | 本人、サーバー側検証                                                                                              |
-| JSON設定復元の確認・確定                      | `QUERY /api/v1/me/settings-restores/preview`、`POST /api/v1/me/settings-restores`                                                               | 本人、各設定の管理権限、確定時の`validationHash`の照合と冪等性キー                                                |
-| 管理者のお知らせの確認・送信                  | `QUERY /api/v1/announcements/preview`、`POST /api/v1/announcements`                                                                             | 対象の管理権限、送信範囲・人数・内容の再検証、確定時の`validationHash`の照合と冪等性キー                          |
-| 接続先Accountsの作成・有効化・取り下げ        | `POST /api/v1/admin/accounts-connections`、`PATCH /api/v1/admin/accounts-connections/{accountsConnectionId}`                                    | `appAdmin`、作成は取り下げていない接続先のoriginの一意制約、有効化・取り下げは`version`の競合検査                 |
+| 操作                                          | 経路・操作方法                                                                                                                                  | 追加条件                                                                                                                                                 |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 未受領評価・分配の受領                        | `QUERY /api/v1/me/claims/preview`、`POST /api/v1/me/claims`                                                                                     | 本人、本人の連携IDと最新一覧による宛先照合、確定時の`validationHash`の照合と冪等性キー                                                                   |
+| 評価軸の作成                                  | `POST /api/v1/evaluation-criteria`、`POST /api/v1/csv-imports/evaluation-criteria`                                                              | ログインしたPoints利用者、冪等性キー                                                                                                                     |
+| 評価軸の更新・停止・再開・完全削除            | `PATCH`・`DELETE /api/v1/evaluation-criteria/{evaluationCriterionId}`、`POST /api/v1/csv-imports/evaluation-criteria`                           | その評価軸の`evaluationCriterionAdmin`または`appAdmin`、`version`の競合検査、CSV確定の冪等性キー                                                         |
+| 公式パッケージの作成                          | `POST /api/v1/point-packages`、`POST /api/v1/csv-imports/point-packages`                                                                        | ログインしたPoints利用者、冪等性キー                                                                                                                     |
+| 公式パッケージの更新・停止・再開・完全削除    | `PATCH`・`DELETE /api/v1/point-packages/{pointPackageId}`、`POST /api/v1/csv-imports/point-packages`                                            | そのパッケージの`packageAdmin`または`appAdmin`、`version`の競合検査、CSV確定の冪等性キー                                                                 |
+| OAuthクライアントの登録                       | `POST /api/v1/oauth-clients`                                                                                                                    | ログインしたPoints利用者、本人の管理件数5件                                                                                                              |
+| OAuthクライアントの更新・一時停止・再開・削除 | `PATCH`・`DELETE /api/v1/oauth-clients/{clientId}`                                                                                              | 対象の`oauthClientAdmin`または`appAdmin`、サーバー側の管理権限検証                                                                                       |
+| 各対象の管理者の追加・解除・退出              | `POST`・`DELETE /api/v1/{evaluation-criteria,point-packages,oauth-clients}/{id}/admins`                                                         | 対象管理者または`appAdmin`、本人の退出、人数・件数                                                                                                       |
+| 全体管理者の追加・解除                        | Adminプラグインの標準`/admin/set-role`                                                                                                          | `appAdmin`、人数、最後の`appAdmin`                                                                                                                       |
+| 利用者のログイン停止・再開                    | Adminプラグインの標準`/admin/ban-user`・`/admin/unban-user`                                                                                     | `appAdmin`、最後の`appAdmin`                                                                                                                             |
+| 全体管理者・ログイン停止中の利用者の一覧      | Adminプラグインの標準`/admin/list-users`（`role`が`appAdmin`か`banned`が`true`の絞り込み）                                                      | `appAdmin`                                                                                                                                               |
+| 直接評価の登録の確定                          | `POST /api/v1/direct-evaluations`、`POST /api/v1/csv-imports/direct-evaluations`                                                                | その評価軸の`evaluationCriterionAdmin`または`appAdmin`、`validationHash`の照合、冪等性キー                                                               |
+| 交換倍率の保存・削除                          | `PATCH /api/v1/exchange-rates`、`POST /api/v1/csv-imports/exchange-rates`                                                                       | 交換先評価軸の`evaluationCriterionAdmin`または`appAdmin`（削除は交換元評価軸の`evaluationCriterionAdmin`も可）、`version`の競合検査、CSV確定の冪等性キー |
+| 貢献評価代用の確定・再計算                    | `PATCH /api/v1/evaluation-criteria/{evaluationCriterionId}/monthly-evaluation-settings`、`POST /api/v1/csv-imports/monthly-evaluation-settings` | 付与先評価軸の`evaluationCriterionAdmin`または`appAdmin`、`version`の競合検査、`validationHash`の照合、冪等性キー                                        |
+| ポイント交換の確定                            | `POST /api/v1/me/exchanges`、`POST /api/v1/csv-imports/exchanges`                                                                               | 本人、交換条件・金額・残高の検証、`validationHash`の照合、冪等性キー                                                                                     |
+| ポイント譲渡の確定                            | `POST /api/v1/me/transfers`、`POST /api/v1/csv-imports/transfers`                                                                               | 本人、譲渡条件・宛先・金額・残高の検証、`validationHash`の照合、冪等性キー                                                                               |
+| 公式パッケージ・自動分配の設定の保存          | `PUT /api/v1/me/auto-distribution-setting`                                                                                                      | 本人、サーバー側検証                                                                                                                                     |
+| JSON設定復元の確認・確定                      | `QUERY /api/v1/me/settings-restores/preview`、`POST /api/v1/me/settings-restores`                                                               | 本人、各設定の管理権限、確定時の`validationHash`の照合と冪等性キー                                                                                       |
+| 管理者のお知らせの確認・送信                  | `QUERY /api/v1/announcements/preview`、`POST /api/v1/announcements`                                                                             | 対象の管理権限、送信範囲・人数・内容の再検証、確定時の`validationHash`の照合と冪等性キー                                                                 |
+| 接続先Accountsの作成・有効化・取り下げ        | `POST /api/v1/admin/accounts-connections`、`PATCH /api/v1/admin/accounts-connections/{accountsConnectionId}`                                    | `appAdmin`、作成は取り下げていない接続先のoriginの一意制約、有効化・取り下げは`version`の競合検査                                                        |
 
 ## HTTPリクエスト・HTTPレスポンス
 
@@ -6931,7 +6933,7 @@ flowchart TD
 
 | 対象                 | 容量を数える範囲                                | 上限                           |
 | -------------------- | ----------------------------------------------- | ------------------------------ |
-| 通常のJSON要求       | UTF-8の本文全体                                 | 65,536 bytes（64KiB）          |
+| 通常のJSON要求       | UTF-8の本文全体                                 | 262,144 bytes（256KiB）        |
 | 設定復元の検証・確定 | 設定と`validationHash`を含むUTF-8のJSON本文全体 | 5,242,880 bytes（5MiB）        |
 | 精算の一括引き落とし | UTF-8のJSON本文全体                             | 1,048,576 bytes（1MiB）        |
 | CSVファイル          | `file`のファイル内容                            | 5,242,880 bytes（5MiB）        |
@@ -8660,9 +8662,10 @@ points-web-app/
 
   - 依存してよい先
     - `http/`は、`usecases/`・`shared/contracts/`・`shared/schemas/`・`shared/utils/`と、認証の確認・回数の計数のための`infrastructure/auth/`・`infrastructure/ratelimit/`を読み込む。
+      - 入力の検証に使う列挙値・上限値と、値の変換のために、`domain/`も読み込む。
     - `usecases/`は、`domain/`・`usecases/ports/`・`shared/utils/`を読み込む。
     - `domain/`は、`shared/utils/`だけを読み込む。
-    - `infrastructure/`は、実装する`usecases/ports/`と、変換に使う`domain/`の型を読み込む。
+    - `infrastructure/`は、実装する`usecases/ports/`と、変換に使う`domain/`の型・定数・純粋な関数を読み込む。
     - `frontend/`は`shared/`だけを読み込み、`backend/`は読み込まない。
 
   - 依存してはいけない先
@@ -10795,6 +10798,7 @@ flowchart TD
   - 本人のプロフィール設定（基本情報と、プロフィール全体・各区画・軸別の金額の公開設定）を、取得と同じ経路の`PATCH /api/v1/users/{userId}`にまとめ、送った項目だけを一つのD1原子処理で上書きする。
   - 別タブでアカウントを切り替えたときは、切り替えたタブがBetter Authの`getGlobalBroadcastChannel()`でほかのタブへ知らせ、本人が変わったタブは画面全体を読み込み直す。
   - `version`を持つ対象の完全削除は、URLのクエリ`expectedVersion`で競合を検査する。
+  - 通常のJSON要求の本文の上限を256KiBにし、パッケージの直接の構成1,000件を関連URL・説明とともに1回で送れるようにする。
 
 - Points–Markets連携は複数名義に対応し、Pointsは共通のOAuth・DPoP検証と、一つの競売の全落札者の一括引き落としを担当する。
   - 精算は`POST /api/v1/settlement-debits`とし、要求を落札者ごとのトークン・署名・評価軸IDと必要額に絞る。
