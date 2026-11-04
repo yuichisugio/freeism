@@ -26,8 +26,9 @@ A points management service related to Freeism.
 
 ## Documentation
 
-- [Test environment Basic authentication (Japanese)](docs/operations/test-environment-basic-auth.ja.md)
+- [Test environment authentication and PR previews (Japanese)](docs/specification/v0.2.1/details/all.ja.md#テスト環境の認証とprプレビュー)
 - [v0.1](docs/specification/v0.1/index.ja.md)
 - [v0.2](docs/specification/v0.2/index.ja.md)
+- [v0.2.1](docs/specification/v0.2.1/index.ja.md)
 - [v0.3](docs/specification/v0.3/index.ja.md)
 - [v0.4](docs/specification/v0.4/index.ja.md)

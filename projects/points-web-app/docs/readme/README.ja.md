@@ -35,5 +35,6 @@
 
 - [v0.1](../specification/v0.1/index.ja.md)
 - [v0.2](../specification/v0.2/index.ja.md)
+- [v0.2.1](../specification/v0.2.1/index.ja.md)
 - [v0.3](../specification/v0.3/index.ja.md)
 - [v0.4](../specification/v0.4/index.ja.md)

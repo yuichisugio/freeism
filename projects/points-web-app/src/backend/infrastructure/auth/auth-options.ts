@@ -1,0 +1,331 @@
+import type { BetterAuthOptions, BetterAuthPlugin } from "better-auth";
+import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
+import { generateRandomString } from "better-auth/crypto";
+import { admin } from "better-auth/plugins/admin";
+import { multiSession } from "better-auth/plugins/multi-session";
+import { oAuthProxy } from "better-auth/plugins/oauth-proxy";
+import { organization } from "better-auth/plugins/organization";
+import { nanoid } from "nanoid";
+
+import { APP_ADMIN_ROLE, adminAccess, organizationAccess } from "./access-control";
+
+/**
+ * 認証設定の組み立てに使う環境の値。
+ */
+export type AuthConfig = Pick<
+  Env,
+  | "APP_ORIGIN"
+  | "BETTER_AUTH_SECRETS"
+  | "GOOGLE_CLIENT_ID"
+  | "GOOGLE_CLIENT_SECRET"
+  | "GITHUB_CLIENT_ID"
+  | "GITHUB_CLIENT_SECRET"
+  | "OAUTH_PROXY_PRODUCTION_URL"
+  | "PREVIEW_WORKERS_SUBDOMAIN"
+>;
+
+/**
+ * ログインに使う認証元。
+ * Accounts連携のAccountとは別に、本人との対応を永久に保持する。
+ */
+const LOGIN_PROVIDER_IDS = ["google", "github"] as const;
+
+type LoginProviderId = (typeof LOGIN_PROVIDER_IDS)[number];
+
+/**
+ * 認証元から受け取ったトークンと期限、パスワードを保存しないための値。
+ */
+const UNSTORED_CREDENTIALS = {
+  accessToken: null,
+  refreshToken: null,
+  idToken: null,
+  accessTokenExpiresAt: null,
+  refreshTokenExpiresAt: null,
+  password: null,
+};
+
+/**
+ * `BETTER_AUTH_SECRETS`の`<version>:<secret>`のカンマ区切りを、Better Authの`secrets`へ変換する。
+ * 先頭を現在の鍵とし、残りは復号だけに使う鍵として順序を保つ。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#better-auth共通設定
+ * @see ./auth-options.test.ts
+ */
+export function parseBetterAuthSecrets(value: string): NonNullable<BetterAuthOptions["secrets"]> {
+  if (value.length === 0) {
+    throw new Error("BETTER_AUTH_SECRETS must contain at least one versioned secret");
+  }
+
+  const versions = new Set<number>();
+  return value.split(",").map((entry) => {
+    const separator = entry.indexOf(":");
+    const rawVersion = separator === -1 ? "" : entry.slice(0, separator);
+    const secret = separator === -1 ? "" : entry.slice(separator + 1);
+
+    if (!/^[1-9]\d*$/.test(rawVersion) || secret.length < 32) {
+      throw new Error(
+        "BETTER_AUTH_SECRETS must use version:secret entries with 32+ character secrets",
+      );
+    }
+
+    const version = Number(rawVersion);
+    if (!Number.isSafeInteger(version) || versions.has(version)) {
+      throw new Error("BETTER_AUTH_SECRETS must use unique safe-integer versions");
+    }
+    versions.add(version);
+
+    return { value: secret, version };
+  });
+}
+
+/**
+ * Better Authの設定を組み立てる。
+ * 実行時の認証インスタンスと、スキーマ生成用の`auth-cli.ts`で同じ設定を使う。
+ * DBの接続先は、実行時に呼び出し元が加える。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#oauthログイン
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#複数のpointsアカウントの切り替え
+ */
+export function createAuthOptions(config: AuthConfig) {
+  const organizationPlugin = organization({
+    ac: organizationAccess.ac,
+    roles: organizationAccess.roles,
+    membershipLimit: 20,
+  });
+  // `disabledPaths`は経路の完全一致で照合するため、Organizationの経路を持つ標準のAPIを集める。
+  const organizationPaths = Object.values(organizationPlugin.endpoints).flatMap((endpoint) =>
+    endpoint.path ? [endpoint.path] : [],
+  );
+  const previewOrigins = config.PREVIEW_WORKERS_SUBDOMAIN
+    ? [`https://points-pr-*-points-worker-staging.${config.PREVIEW_WORKERS_SUBDOMAIN}.workers.dev`]
+    : [];
+
+  return {
+    baseURL: config.APP_ORIGIN,
+    trustedOrigins: [config.APP_ORIGIN, ...previewOrigins],
+    secrets: parseBetterAuthSecrets(config.BETTER_AUTH_SECRETS),
+    disabledPaths: ["/update-user", ...organizationPaths],
+    session: {
+      expiresIn: 604800,
+      updateAge: 86400,
+      freshAge: 0,
+    },
+    rateLimit: {
+      enabled: true,
+      storage: "database",
+    },
+    advanced: {
+      cookiePrefix: "points",
+      disableCSRFCheck: false,
+      disableOriginCheck: false,
+      ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] },
+      database: { generateId: ({ model }) => (model === "user" ? nanoid() : generateStandardId()) },
+    },
+    user: {
+      deleteUser: { enabled: false },
+      additionalFields: {
+        pointsStatus: {
+          type: ["ACTIVE", "CLOSED"],
+          required: true,
+          defaultValue: "ACTIVE",
+          input: false,
+          returned: false,
+        },
+        description: {
+          type: "string",
+          required: true,
+          defaultValue: "",
+          input: false,
+          returned: false,
+        },
+        isProfilePublic: privateByDefaultField(),
+        isBasicInfoPublic: privateByDefaultField(),
+        isPointListPublic: privateByDefaultField(),
+        isPointPackagesPublic: privateByDefaultField(),
+        isConnectionsPublic: privateByDefaultField(),
+        isHistoryPublic: privateByDefaultField(),
+      },
+    },
+    account: {
+      storeStateStrategy: "database",
+      storeAccountCookie: false,
+      accountLinking: {
+        enabled: true,
+        disableImplicitLinking: true,
+        trustedProviders: [...LOGIN_PROVIDER_IDS],
+        allowDifferentEmails: true,
+        updateUserInfoOnLink: false,
+      },
+      additionalFields: {
+        externalAccountsJson: { type: "json", required: false, input: false, returned: false },
+        externalAccountsFetchedAt: {
+          type: "date",
+          required: false,
+          input: false,
+          returned: false,
+        },
+      },
+    },
+    socialProviders: {
+      google: {
+        clientId: config.GOOGLE_CLIENT_ID,
+        clientSecret: config.GOOGLE_CLIENT_SECRET,
+        prompt: "select_account",
+        overrideUserInfoOnSignIn: false,
+        mapProfileToUser: (profile) => toInitialUser("google", profile.sub),
+      },
+      github: {
+        clientId: config.GITHUB_CLIENT_ID,
+        clientSecret: config.GITHUB_CLIENT_SECRET,
+        prompt: "select_account",
+        overrideUserInfoOnSignIn: false,
+        mapProfileToUser: (profile) => toInitialUser("github", String(profile.id)),
+      },
+    },
+    databaseHooks: {
+      account: {
+        create: { before: async () => ({ data: UNSTORED_CREDENTIALS }) },
+        update: { before: async () => ({ data: UNSTORED_CREDENTIALS }) },
+        delete: {
+          before: async (account) => {
+            if (LOGIN_PROVIDER_IDS.some((providerId) => providerId === account.providerId)) {
+              throw new APIError("FORBIDDEN", {
+                code: "LOGIN_ACCOUNT_DELETION_FORBIDDEN",
+                message: "Login accounts cannot be removed",
+              });
+            }
+          },
+        },
+      },
+    },
+    hooks: { before: rejectClosedAccount },
+    plugins: [
+      admin({
+        ac: adminAccess.ac,
+        roles: adminAccess.roles,
+        adminRoles: [APP_ADMIN_ROLE],
+        adminUserIds: [],
+      }),
+      organizationPlugin,
+      multiSession({ maximumSessions: 10 }),
+      // stagingとPRプレビューは、stagingのcallbackを共有する。
+      // 本番とローカルは自身のcallbackで受けるため、何もしない。
+      oAuthProxy({ productionURL: config.OAUTH_PROXY_PRODUCTION_URL }),
+      pointsIndexes,
+    ],
+  } satisfies BetterAuthOptions;
+}
+
+// --------------------------------------------------
+
+/**
+ * 標準のテーブルへ、Pointsの独自の一意索引を加える。
+ * `auth generate`がDrizzleのスキーマへ索引を出力する。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#テーブルデータ構造
+ */
+const pointsIndexes = {
+  id: "points-indexes",
+  schema: {
+    account: {
+      fields: {},
+      indexes: [
+        {
+          name: "account_provider_account_uidx",
+          fields: ["providerId", "accountId"],
+          unique: true,
+        },
+      ],
+    },
+    member: {
+      fields: {},
+      indexes: [
+        {
+          name: "member_organization_user_uidx",
+          fields: ["organizationId", "userId"],
+          unique: true,
+        },
+      ],
+    },
+  },
+} satisfies BetterAuthPlugin;
+
+/**
+ * 退会済みの本人には、再開に必要な認証の経路だけを許し、ほかは`403 ACCOUNT_CLOSED`で拒否する。
+ * 利用状態は`returned: false`でセッションに含まれないため、Userから読む。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#退会ボタン
+ */
+const rejectClosedAccount = createAuthMiddleware(async (ctx) => {
+  if (isAllowedForClosedAccount(ctx.path)) return;
+  const session = await getSessionFromCtx(ctx);
+  if (!session) return;
+  const user = await ctx.context.adapter.findOne<{ pointsStatus: string }>({
+    model: "user",
+    where: [{ field: "id", value: session.user.id }],
+    select: ["pointsStatus"],
+  });
+  if (user?.pointsStatus === "CLOSED") {
+    throw new APIError("FORBIDDEN", { code: "ACCOUNT_CLOSED", message: "Account is closed" });
+  }
+});
+
+/**
+ * 退会済みの本人にも許す経路かを判定する。
+ * セッションの確認・ログアウト・アカウントの切替と、ログインの開始・callbackを許す。
+ */
+function isAllowedForClosedAccount(path: string): boolean {
+  return (
+    path === "/get-session" ||
+    path === "/sign-out" ||
+    path === "/sign-in/social" ||
+    path.startsWith("/callback/") ||
+    path.startsWith("/multi-session/")
+  );
+}
+
+/**
+ * 認証元の本人情報を引き継がず、初回登録で保存する本人の情報を返す。
+ * 実メールの代わりに、本人識別と通知に使わない代用メールを入れる。
+ */
+async function toInitialUser(providerId: LoginProviderId, accountId: string) {
+  return {
+    name: "仮ユーザー",
+    email: await createSubstituteEmail(providerId, accountId),
+    image: undefined,
+    emailVerified: false,
+  };
+}
+
+/**
+ * 認証元の種類と不変のアカウントIDから、`.invalid`ドメインの代用メールを決定的に作る。
+ * 同じ認証元アカウントでは同じ値になり、異なる認証元アカウントでは区別される。
+ */
+async function createSubstituteEmail(
+  providerId: LoginProviderId,
+  accountId: string,
+): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(`${providerId}:${accountId}`),
+  );
+  const hex = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0"));
+  return `${hex.join("")}@users.points.invalid`;
+}
+
+/**
+ * User以外の標準モデルのIDを、Better Auth標準と同じ英数字32文字で作る。
+ * Better Authは標準の生成関数を公開していないため、同じ規則を`better-auth/crypto`で作る。
+ */
+function generateStandardId(): string {
+  return generateRandomString(32, "a-z", "A-Z", "0-9");
+}
+
+/**
+ * 初期値を非公開とする、プロフィールの公開設定の追加列。
+ */
+function privateByDefaultField() {
+  return {
+    type: "boolean",
+    required: true,
+    defaultValue: false,
+    input: false,
+    returned: false,
+  } as const;
+}

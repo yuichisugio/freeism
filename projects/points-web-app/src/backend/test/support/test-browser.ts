@@ -1,0 +1,79 @@
+import { exports } from "cloudflare:workers";
+
+/**
+ * テストで使うPointsのorigin。
+ * `wrangler.jsonc`の`APP_ORIGIN`と同じ値にする。
+ */
+export const APP_ORIGIN = "http://localhost:3000";
+
+/**
+ * 1つのブラウザとして、Cookieと接続元IPを保ってPoints Workerへ要求を送る。
+ */
+export class TestBrowser {
+  readonly #cookies = new Map<string, string>();
+
+  constructor(readonly ipAddress: string) {}
+
+  /**
+   * Cookieと接続元IPを付けて要求を送り、応答のCookieを保存する。
+   * リダイレクトは辿らずに、その応答を返す。
+   */
+  async fetch(path: string, init: RequestInit = {}): Promise<Response> {
+    const headers = new Headers(init.headers);
+    headers.set("cf-connecting-ip", this.ipAddress);
+    // ブラウザと同じく、GET以外の要求には要求元のoriginを付ける。
+    if (init.method !== undefined && init.method !== "GET") headers.set("origin", APP_ORIGIN);
+    if (this.#cookies.size > 0) {
+      headers.set(
+        "cookie",
+        [...this.#cookies].map(([name, value]) => `${name}=${value}`).join("; "),
+      );
+    }
+    const response = await exports.default.fetch(new URL(path, APP_ORIGIN), {
+      ...init,
+      headers,
+      redirect: "manual",
+    });
+    this.#saveCookies(response);
+    return response;
+  }
+
+  /**
+   * JSONの本文をPOSTで送る。
+   */
+  postJson(path: string, body: unknown): Promise<Response> {
+    return this.fetch(path, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  }
+
+  /**
+   * 応答の`Set-Cookie`を保存し、期限切れにされたCookieを消す。
+   */
+  #saveCookies(response: Response): void {
+    for (const setCookie of response.headers.getSetCookie()) {
+      const [pair = "", ...attributes] = setCookie.split(";");
+      const separator = pair.indexOf("=");
+      const name = pair.slice(0, separator).trim();
+      const value = pair.slice(separator + 1).trim();
+      const expired =
+        value === "" ||
+        attributes.some((attribute) => attribute.trim().toLowerCase() === "max-age=0");
+      if (expired) this.#cookies.delete(name);
+      else this.#cookies.set(name, value);
+    }
+  }
+}
+
+let browserCount = 0;
+
+/**
+ * 接続元IPが重ならないブラウザを作る。
+ * Better Authの回数制限は接続元IPと経路ごとに数えるため、ブラウザごとにIPを分ける。
+ */
+export function createTestBrowser(): TestBrowser {
+  browserCount += 1;
+  return new TestBrowser(`203.0.113.${browserCount}`);
+}

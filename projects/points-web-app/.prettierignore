@@ -1,4 +1,7 @@
-src/routeTree.gen.ts
+src/frontend/routeTree.gen.ts
+src/backend/infrastructure/db/schema/auth.ts
+src/backend/infrastructure/db/drizzle/
 worker-configuration.d.ts
 dist/
+coverage/
 .wrangler/

@@ -1,16 +1,14 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
+  // トップレベルはローカル開発とテストの設定で、配信先はenv.stagingまたはenv.productionを指定する。
   "name": "points-worker",
-  "main": "./src/server.ts",
+  "main": "./src/backend/server.ts",
   "compatibility_date": "2026-07-12",
-  "compatibility_flags": [
-    "nodejs_compat",
-    "assets_navigation_has_no_effect",
-    "global_fetch_strictly_public",
-  ],
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "workers_dev": false,
   "preview_urls": false,
-  "triggers": { "crons": [] },
+  // 日次の処理を毎日0:00 UTCに起動する。各環境はこの設定を継承する。
+  "triggers": { "crons": ["0 0 * * *"] },
   "vars": {
     "APP_ENV": "local",
     "APP_HOST": "localhost",
@@ -26,31 +24,36 @@
       "ACCOUNTS_KEY_ENCRYPTION_KEY",
     ],
   },
-  "d1_databases": [{ "binding": "DB", "migrations_dir": "drizzle" }],
-  "analytics_engine_datasets": [{ "binding": "OPS_METRICS", "dataset": "points_ops_local" }],
+  "d1_databases": [{ "binding": "DB", "migrations_dir": "src/backend/infrastructure/db/drizzle" }],
+  // APIの共通の回数制限（60秒60回）。namespace_idは環境ごとに分け、Accountsなど他サービスとも重ねない。
+  "ratelimits": [
+    { "name": "RATE_LIMITER", "namespace_id": "2000", "simple": { "limit": 60, "period": 60 } },
+  ],
   "observability": {
     "enabled": true,
     "logs": { "head_sampling_rate": 1 },
     "traces": { "enabled": true, "head_sampling_rate": 1 },
   },
+  // 画面はSPAとし、静的ファイルが無い要求にはWorkerを起動せずindex.htmlを返す。
+  // APIと認証メタデータだけ、Workerを先に実行する。
   "assets": {
     "binding": "ASSETS",
-    "not_found_handling": "none",
+    "not_found_handling": "single-page-application",
     "html_handling": "auto-trailing-slash",
     "run_worker_first": ["/api/*", "/.well-known/*"],
   },
   "env": {
     "staging": {
       "name": "points-worker-staging",
+      // stagingとPRプレビューは、BASIC認証のため静的ファイルの要求もWorkerへ通す。
       "assets": {
         "binding": "ASSETS",
-        "not_found_handling": "none",
+        "not_found_handling": "single-page-application",
         "html_handling": "auto-trailing-slash",
         "run_worker_first": true,
       },
       "workers_dev": false,
       "preview_urls": true,
-      "triggers": { "crons": [] },
       "vars": {
         "APP_ENV": "staging",
         "APP_HOST": "staging.points.freeism.app",
@@ -75,10 +78,12 @@
           "binding": "DB",
           "database_name": "points-staging",
           "database_id": "c3859cf6-2786-4191-bffe-cd04331c228e",
-          "migrations_dir": "drizzle",
+          "migrations_dir": "src/backend/infrastructure/db/drizzle",
         },
       ],
-      "analytics_engine_datasets": [{ "binding": "OPS_METRICS", "dataset": "points_ops_staging" }],
+      "ratelimits": [
+        { "name": "RATE_LIMITER", "namespace_id": "2001", "simple": { "limit": 60, "period": 60 } },
+      ],
       "routes": [{ "pattern": "staging.points.freeism.app", "custom_domain": true }],
       "observability": {
         "enabled": true,
@@ -90,7 +95,6 @@
       "name": "points-worker-production",
       "workers_dev": false,
       "preview_urls": false,
-      "triggers": { "crons": [] },
       "vars": {
         "APP_ENV": "production",
         "APP_HOST": "points.freeism.app",
@@ -112,11 +116,11 @@
           "binding": "DB",
           "database_name": "points-production",
           "database_id": "636cc2cc-0ba3-4b44-88c7-025e83ca4437",
-          "migrations_dir": "drizzle",
+          "migrations_dir": "src/backend/infrastructure/db/drizzle",
         },
       ],
-      "analytics_engine_datasets": [
-        { "binding": "OPS_METRICS", "dataset": "points_ops_production" },
+      "ratelimits": [
+        { "name": "RATE_LIMITER", "namespace_id": "2002", "simple": { "limit": 60, "period": 60 } },
       ],
       "routes": [{ "pattern": "points.freeism.app", "custom_domain": true }],
       "observability": {

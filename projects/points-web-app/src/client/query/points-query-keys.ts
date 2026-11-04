@@ -1,5 +1,0 @@
-export const pointsQueryKeys = {
-  accountReopen: ["points", "account", "reopen"] as const,
-  profile: (pointsUserId: string) => ["points", "profile", pointsUserId] as const,
-  search: (query: string) => ["points", "search", query] as const,
-} as const;
