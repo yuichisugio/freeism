@@ -1,23 +1,40 @@
-import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vite-plus/test";
 
-import { findLoginOwnerId, googleLogin, signInWith } from "../../test/support/oauth-login";
-import { createTestBrowser, type TestBrowser } from "../../test/support/test-browser";
+import { signInAsClosedUser, signInAsNewUser } from "../../test/support/oauth-login";
+import { createTestBrowser } from "../../test/support/test-browser";
 
 /**
- * Points独自APIの、既定の本人認証・公開の取得の例外・退会済みの本人の拒否・要求元の検査を確かめる。
+ * Points独自APIの、既定の本人認証・認証方式のチャレンジ・公開の取得の例外・退会済みの本人の拒否・要求元の検査を確かめる。
  * まだ業務の経路がないため、認証の後の404で認証を通過したことを確かめる。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#管理操作の認証権限
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#http状態コード
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#cookiecsrforigin
  */
 describe("Points独自APIの本人認証", () => {
-  it("未ログインの要求は、401 AUTHENTICATION_REQUIRED と認証方式のチャレンジを返す", async () => {
+  it("未ログインの要求は、401 AUTHENTICATION_REQUIRED とDPoPのチャレンジを返す", async () => {
     const response = await createTestBrowser().fetch("/api/v1/me/settings");
 
     expect(response.status).toBe(401);
-    expect(response.headers.get("www-authenticate")).toBe("DPoP");
+    expect(response.headers.get("www-authenticate")).toBe('DPoP algs="EdDSA"');
     expect(await response.json()).toMatchObject({ code: "AUTHENTICATION_REQUIRED" });
   });
+
+  it.each([
+    ["退会", "POST", "/api/v1/me/closure"],
+    ["OAuthクライアントの更新", "PATCH", "/api/v1/oauth-clients/client-1"],
+  ])(
+    "Cookieセッションだけで受け付ける%sの未ログインの要求は、Cookieのチャレンジを返す",
+    async (_, method, path) => {
+      const response = await createTestBrowser().fetch(path, {
+        method,
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      });
+
+      expect(response.status).toBe(401);
+      expect(response.headers.get("www-authenticate")).toBe('Cookie realm="Points"');
+    },
+  );
 
   it("公開の取得は、未ログインでも本人認証を求めない", async () => {
     const response = await createTestBrowser().fetch("/api/v1/evaluation-criteria/criterion-1", {
@@ -49,10 +66,7 @@ describe("Points独自APIの本人認証", () => {
     ["本人用の取得", "/api/v1/me/settings", "GET"],
     ["公開の取得", "/api/v1/evaluation-criteria/criterion-1", "QUERY"],
   ])("退会済みの本人の%sは、403 ACCOUNT_CLOSED で拒否する", async (_, path, method) => {
-    const { browser, userId } = await signInAsNewUser();
-    await env.DB.prepare("UPDATE user SET points_status = 'CLOSED' WHERE id = ?")
-      .bind(userId)
-      .run();
+    const { browser } = await signInAsClosedUser();
 
     const response = await browser.fetch(path, {
       method,
@@ -98,15 +112,3 @@ describe("Points独自APIの要求元の検査", () => {
     expect(response.status).toBe(404);
   });
 });
-
-// --------------------------------------------------
-
-/**
- * 新しいブラウザで、新しいGoogleアカウントの本人としてログインする。
- */
-async function signInAsNewUser(): Promise<{ browser: TestBrowser; userId: string }> {
-  const browser = createTestBrowser();
-  const login = googleLogin();
-  await signInWith(browser, login);
-  return { browser, userId: await findLoginOwnerId(login) };
-}

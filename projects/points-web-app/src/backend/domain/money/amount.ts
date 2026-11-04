@@ -41,11 +41,11 @@ export function truncateToUnit(amount: BigNumber, unit: BigNumber): BigNumber {
 /**
  * 計算結果が、整数部30桁・小数部4桁の上限に収まるかを判定する。
  * 集計後・保存前・応答前に確かめ、超えた場合はその確定単位を拒否する。
+ * 0での除算などで生じたNaN・Infinityは、上限外とする。
  */
 export function isWithinAmountDigits(amount: BigNumber): boolean {
+  const fractionDigits = amount.decimalPlaces();
+  if (fractionDigits === null) return false;
   const integerDigits = amount.abs().integerValue(BigNumber.ROUND_DOWN).toFixed().length;
-  return (
-    integerDigits <= AMOUNT_MAX_INTEGER_DIGITS &&
-    (amount.decimalPlaces() ?? 0) <= AMOUNT_FRACTION_DIGITS
-  );
+  return integerDigits <= AMOUNT_MAX_INTEGER_DIGITS && fractionDigits <= AMOUNT_FRACTION_DIGITS;
 }

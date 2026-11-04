@@ -20,9 +20,9 @@ describe("金額の計算", () => {
   });
 
   it("負のゼロになる計算結果も、0として文字列にする", () => {
-    const sum = parseAmount("-0.5").plus(parseAmount("0.5"));
+    const truncated = truncateToUnit(parseAmount("-0.01"), parseAmount("0.05"));
 
-    expect(formatAmount(sum)).toBe("0");
+    expect(formatAmount(truncated)).toBe("0");
   });
 
   it.each([
@@ -59,6 +59,16 @@ describe("金額の計算", () => {
 
   it("掛け算で小数部が5桁になる計算結果を拒否する", () => {
     const amount = parseAmount("0.01").times(parseAmount("0.001"));
+
+    expect(isWithinAmountDigits(amount)).toBe(false);
+  });
+
+  it.each([
+    ["0", "0"],
+    ["1", "0"],
+    ["-1", "0"],
+  ])("%s を %s で割った有限でない計算結果を拒否する", (dividend, divisor) => {
+    const amount = parseAmount(dividend).dividedBy(parseAmount(divisor));
 
     expect(isWithinAmountDigits(amount)).toBe(false);
   });

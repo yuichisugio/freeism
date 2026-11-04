@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { googleLogin, signInWith } from "../../test/support/oauth-login";
+import { signInAsNewUser } from "../../test/support/oauth-login";
 import { createTestBrowser, TestBrowser } from "../../test/support/test-browser";
 
 /**
@@ -9,8 +9,8 @@ import { createTestBrowser, TestBrowser } from "../../test/support/test-browser"
  */
 describe("API共通の回数制限", () => {
   it("同じ本人の61回目の要求は、429 RATE_LIMITED と Retry-After: 60 を返し、別の本人は制限しない", async () => {
-    const limited = await signInAsNewUser();
-    const other = await signInAsNewUser();
+    const { browser: limited } = await signInAsNewUser();
+    const { browser: other } = await signInAsNewUser();
     await waitForFreshRateLimitWindow();
 
     const statuses = await sendRepeatedly(60, () => limited.fetch("/api/v1/me/settings"));
@@ -25,7 +25,7 @@ describe("API共通の回数制限", () => {
   }, 30_000);
 
   it("Better Authの管理操作も同じ本人の枠で数え、超過はPointsのProblem Detailsで返す", async () => {
-    const browser = await signInAsNewUser();
+    const { browser } = await signInAsNewUser();
     await waitForFreshRateLimitWindow();
 
     await sendRepeatedly(30, () => browser.fetch("/api/v1/me/settings"));
@@ -75,15 +75,6 @@ describe("Better Authの回数制限", () => {
 });
 
 // --------------------------------------------------
-
-/**
- * 新しいブラウザで、新しいGoogleアカウントの本人としてログインする。
- */
-async function signInAsNewUser(): Promise<TestBrowser> {
-  const browser = createTestBrowser();
-  await signInWith(browser, googleLogin());
-  return browser;
-}
 
 /**
  * 同じ要求を順に送り、応答の状態コードを返す。

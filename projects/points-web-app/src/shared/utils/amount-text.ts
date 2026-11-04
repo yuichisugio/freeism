@@ -39,17 +39,3 @@ export function findAmountTextIssue(text: string): AmountTextIssue | null {
   if (fractionPart.length > AMOUNT_FRACTION_DIGITS) return "TOO_MANY_FRACTION_DIGITS";
   return null;
 }
-
-/**
- * 書式を満たす金額の文字列を、保存・送受信に使う形へそろえる。
- * 小数末尾の不要な0を除き、負のゼロは`"0"`にする。
- * @see ../../../docs/specification/v0.2.1/details/all.ja.md#金額表現
- */
-export function normalizeAmountText(text: string): string {
-  const isNegative = text.startsWith("-");
-  const [integerPart = "", fractionPart = ""] = (isNegative ? text.slice(1) : text).split(".");
-  const significantFraction = fractionPart.replace(/0+$/, "");
-  const unsigned =
-    significantFraction === "" ? integerPart : `${integerPart}.${significantFraction}`;
-  return isNegative && unsigned !== "0" ? `-${unsigned}` : unsigned;
-}

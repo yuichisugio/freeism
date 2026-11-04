@@ -1,8 +1,7 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vite-plus/test";
 
-import { findLoginOwnerId, googleLogin, signInWith } from "../../test/support/oauth-login";
-import { createTestBrowser, type TestBrowser } from "../../test/support/test-browser";
+import { signInAsNewUser } from "../../test/support/oauth-login";
 
 /**
  * Points独自APIへ置き換えた標準の経路の無効化と、Adminプラグインの権限を確かめる。
@@ -14,8 +13,7 @@ describe("Points独自APIへ置き換えた標準の経路", () => {
     ["/api/auth/update-user", { name: "変更した名前" }],
     ["/api/auth/organization/create", { name: "評価軸", slug: "evaluation-criterion-test" }],
   ])("ログイン中でも %s は 404 にする", async (path, body) => {
-    const browser = createTestBrowser();
-    await signInWith(browser, googleLogin());
+    const { browser } = await signInAsNewUser();
 
     const response = await browser.postJson(path, body);
 
@@ -54,15 +52,3 @@ describe("Adminプラグインの権限", () => {
     expect(response.status).toBe(403);
   });
 });
-
-// --------------------------------------------------
-
-/**
- * 新しいブラウザで、新しいGoogleアカウントの本人としてログインする。
- */
-async function signInAsNewUser(): Promise<{ browser: TestBrowser; userId: string }> {
-  const browser = createTestBrowser();
-  const login = googleLogin();
-  await signInWith(browser, login);
-  return { browser, userId: await findLoginOwnerId(login) };
-}

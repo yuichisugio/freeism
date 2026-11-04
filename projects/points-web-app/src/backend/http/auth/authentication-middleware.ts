@@ -1,5 +1,6 @@
 import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
+import { METHOD_NAME_ALL } from "hono/router";
 import { TrieRouter } from "hono/router/trie-router";
 
 import { findSessionUser } from "../../infrastructure/auth/session-user";
@@ -33,6 +34,40 @@ export function isPublicRead(c: Context): boolean {
 }
 
 /**
+ * Cookieセッションだけで受け付け、OAuth認証では受け付けない経路。
+ * OAuthクライアントの管理と、退会と再開が対象で、どのメソッドも含める。
+ * `/api/v1/oauth-clients/*`は、`/api/v1/oauth-clients`にも一致する。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#開発者向けoauthクライアント管理
+ */
+const COOKIE_SESSION_ONLY_PATHS = [
+  "/api/v1/oauth-clients/*",
+  "/api/v1/me/closure",
+  "/api/v1/me/closure/preview",
+  "/api/v1/me/reopening",
+  "/api/v1/me/reopening/preview",
+] as const;
+
+const cookieSessionOnlyRouter = new TrieRouter<true>();
+for (const path of COOKIE_SESSION_ONLY_PATHS) {
+  cookieSessionOnlyRouter.add(METHOD_NAME_ALL, path, true);
+}
+
+/**
+ * 要求先が、Cookieセッションだけで受け付ける経路かを判定する。
+ */
+function isCookieSessionOnly(c: Context): boolean {
+  return cookieSessionOnlyRouter.match(c.req.method, c.req.path)[0].length > 0;
+}
+
+/**
+ * 401の`WWW-Authenticate`で示す認証方式のチャレンジ。
+ * OAuth認証を受け付ける経路はDPoP proofの署名方式を、Cookieセッションだけの経路はCookieを示す。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#http状態コード
+ */
+const DPOP_CHALLENGE = 'DPoP algs="EdDSA"';
+const COOKIE_CHALLENGE = 'Cookie realm="Points"';
+
+/**
  * Cookieセッションがあれば本人を確かめ、`c.var.sessionUser`へ渡す。
  * 公開の取得では任意の本人認証として使い、本人がいなくても拒否しない。
  * @see ./api-authentication.worker.test.ts
@@ -44,13 +79,14 @@ export const authenticate = createMiddleware<V1Env>(async function authenticate(
 
 /**
  * 本人認証がない要求を`401 AUTHENTICATION_REQUIRED`で拒否する。
- * 認証方式のチャレンジを`WWW-Authenticate`で示す。
+ * 要求先で使える認証方式のチャレンジを`WWW-Authenticate`で示す。
+ * @see ./api-authentication.worker.test.ts
  */
 export const requireSessionUser = createMiddleware<V1Env>(
   async function requireSessionUser(c, next) {
     if (c.var.sessionUser === null) {
       throw new ProblemError("AUTHENTICATION_REQUIRED", {
-        headers: { "WWW-Authenticate": "DPoP" },
+        headers: { "WWW-Authenticate": isCookieSessionOnly(c) ? COOKIE_CHALLENGE : DPOP_CHALLENGE },
       });
     }
     await next();

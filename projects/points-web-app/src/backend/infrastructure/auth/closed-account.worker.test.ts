@@ -1,13 +1,12 @@
-import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
   findLoginOwnerId,
-  githubLogin,
   googleLogin,
+  signInAsClosedUser,
   signInWith,
 } from "../../test/support/oauth-login";
-import { createTestBrowser, type TestBrowser } from "../../test/support/test-browser";
+import type { TestBrowser } from "../../test/support/test-browser";
 
 /**
  * 退会済み（`CLOSED`）の本人が使える認証の経路を確かめる。
@@ -61,17 +60,3 @@ describe("退会済みの本人の認証", () => {
     expect(await response.json()).toMatchObject({ code: "ACCOUNT_CLOSED" });
   });
 });
-
-// --------------------------------------------------
-
-/**
- * 新しいブラウザでGitHubからログインし、その本人を退会済みにする。
- */
-async function signInAsClosedUser(): Promise<{ browser: TestBrowser; userId: string }> {
-  const browser = createTestBrowser();
-  const login = githubLogin();
-  await signInWith(browser, login);
-  const userId = await findLoginOwnerId(login);
-  await env.DB.prepare("UPDATE user SET points_status = 'CLOSED' WHERE id = ?").bind(userId).run();
-  return { browser, userId };
-}

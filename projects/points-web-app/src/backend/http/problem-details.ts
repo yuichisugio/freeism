@@ -6,7 +6,6 @@ import type { RequestIdEnv } from "./api-env";
 
 /**
  * Points独自APIの共通のエラーコードと、その状態コード・固定の短い説明。
- * `METHOD_NOT_ALLOWED`は、405のProblem Detailsに使うPointsの追加のコードとする。
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#失敗時の応答
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#http状態コード
  */

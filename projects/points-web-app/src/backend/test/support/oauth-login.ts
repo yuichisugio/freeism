@@ -8,7 +8,7 @@ import {
   type GoogleTestProfile,
 } from "../fixtures/oauth-profiles";
 import { outboundNetwork } from "./outbound-network";
-import type { TestBrowser } from "./test-browser";
+import { createTestBrowser, type TestBrowser, type TestWorker } from "./test-browser";
 
 /**
  * 認証元の画面で本人が選ぶGoogleのアカウント。
@@ -62,6 +62,30 @@ export async function signInWith(browser: TestBrowser, login: TestLogin): Promis
     callbackURL: "/",
   });
   return returnFromProvider(browser, start, login);
+}
+
+/**
+ * 新しいブラウザで、新しいGoogleアカウントの本人としてログインする。
+ * 送り先を指定しない場合は、テスト用の入口`worker-entry.ts`へ送る。
+ */
+export async function signInAsNewUser(
+  worker?: TestWorker,
+): Promise<{ browser: TestBrowser; userId: string }> {
+  const browser = createTestBrowser(worker);
+  const login = googleLogin();
+  await signInWith(browser, login);
+  return { browser, userId: await findLoginOwnerId(login) };
+}
+
+/**
+ * 新しいブラウザでログインし、その本人を退会済み（`CLOSED`）にする。
+ */
+export async function signInAsClosedUser(): Promise<{ browser: TestBrowser; userId: string }> {
+  const user = await signInAsNewUser();
+  await env.DB.prepare("UPDATE user SET points_status = 'CLOSED' WHERE id = ?")
+    .bind(user.userId)
+    .run();
+  return user;
 }
 
 /**

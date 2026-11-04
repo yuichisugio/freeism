@@ -49,8 +49,6 @@ export default defineConfig(({ mode }) => ({
     ],
   },
   test: {
-    // テストがまだないprojectを、失敗として扱わない。
-    passWithNoTests: true,
     coverage: { provider: "istanbul" },
     projects: [
       {

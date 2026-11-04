@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { findAmountTextIssue, normalizeAmountText } from "./amount-text";
+import { findAmountTextIssue } from "./amount-text";
 
 /**
- * 金額の十進数文字列の書式・桁数の判定と、保存・送受信に使う正規化を確かめる。
+ * 金額の十進数文字列の書式・桁数の判定を確かめる。
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#金額表現
  */
 describe("findAmountTextIssue", () => {
@@ -50,19 +50,4 @@ describe("findAmountTextIssue", () => {
       expect(findAmountTextIssue(text)).toBe("TOO_MANY_INTEGER_DIGITS");
     },
   );
-});
-
-describe("normalizeAmountText", () => {
-  it.each([
-    ["1234.5000", "1234.5"],
-    ["0.0001", "0.0001"],
-    ["-1.2500", "-1.25"],
-    ["-0.0000", "0"],
-    ["-0", "0"],
-    ["900719925474.0991", "900719925474.0991"],
-    ["10", "10"],
-    ["1.0", "1"],
-  ])("%s を %s にそろえる", (text, normalized) => {
-    expect(normalizeAmountText(text)).toBe(normalized);
-  });
 });
