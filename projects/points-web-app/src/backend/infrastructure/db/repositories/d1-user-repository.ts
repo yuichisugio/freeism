@@ -2,9 +2,29 @@ import { and, eq } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 
 import { type AppAdmin, APP_ADMIN_ROLE, USER_ROLE } from "../../../domain/users/app-admin";
-import { INITIAL_PROFILE } from "../../../domain/users/points-user";
+import {
+  INITIAL_PROFILE,
+  type PointsUser,
+  type ProfileSettings,
+} from "../../../domain/users/points-user";
 import type { UserRepository } from "../../../usecases/ports/user-repository";
 import { session, user } from "../schema/auth";
+
+/**
+ * Pointsの利用者として読む、`user`の列。
+ */
+const pointsUserColumns = {
+  id: user.id,
+  pointsStatus: user.pointsStatus,
+  name: user.name,
+  description: user.description,
+  isProfilePublic: user.isProfilePublic,
+  isBasicInfoPublic: user.isBasicInfoPublic,
+  isPointListPublic: user.isPointListPublic,
+  isPointPackagesPublic: user.isPointPackagesPublic,
+  isConnectionsPublic: user.isConnectionsPublic,
+  isHistoryPublic: user.isHistoryPublic,
+};
 
 /**
  * Better Authの標準の`user`・`session`を保存先とする、Pointsの利用者の保存先。
@@ -12,6 +32,25 @@ import { session, user } from "../schema/auth";
  */
 export class D1UserRepository implements UserRepository {
   constructor(private readonly db: DrizzleD1Database) {}
+
+  async findPointsUser(userId: string): Promise<PointsUser | null> {
+    const row = await this.db.select(pointsUserColumns).from(user).where(eq(user.id, userId)).get();
+    return row ?? null;
+  }
+
+  async updateProfileSettings(
+    userId: string,
+    changes: Partial<ProfileSettings>,
+  ): Promise<PointsUser> {
+    const row = await this.db
+      .update(user)
+      .set(changes)
+      .where(eq(user.id, userId))
+      .returning(pointsUserColumns)
+      .get();
+    // 存在する利用者だけを指定するため、必ず更新後の行がある。
+    return row!;
+  }
 
   async listAppAdmins(): Promise<AppAdmin[]> {
     const rows = await this.db
