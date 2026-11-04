@@ -1,0 +1,316 @@
+import { describe, expect, it } from "vite-plus/test";
+
+import type { PointPackageComponent, PointPackageStatus } from "./point-package";
+import {
+  expandPointPackage,
+  type PointPackageVersionComponent,
+  type PointPackageVersionHeader,
+  type PointPackageVersionSource,
+} from "./point-package-expansion";
+
+/**
+ * テストで保存済みとする、パッケージの1つのバージョン。
+ */
+interface StoredVersion {
+  status?: PointPackageStatus;
+  effectiveAt?: number;
+  components: PointPackageComponent[];
+}
+
+/**
+ * パッケージIDごとのバージョンから、展開に使う読み出し先を作る。
+ * 読み出したパッケージIDを`loadedPackageIds`へ記録する。
+ */
+function sourceOf(packages: Record<string, StoredVersion[]>) {
+  const loadedPackageIds: string[] = [];
+  const headers: PointPackageVersionHeader[] = [];
+  const components: PointPackageVersionComponent[] = [];
+  for (const [pointPackageId, versions] of Object.entries(packages)) {
+    versions.forEach((version, index) => {
+      const id = `${pointPackageId}-v${index}`;
+      headers.push({
+        id,
+        pointPackageId,
+        status: version.status ?? "ACTIVE",
+        effectiveAt: version.effectiveAt ?? 0,
+      });
+      components.push(
+        ...version.components.map((component) => ({ ...component, pointPackageVersionId: id })),
+      );
+    });
+  }
+  const source: PointPackageVersionSource = {
+    listVersions: async (pointPackageIds) => {
+      loadedPackageIds.push(...pointPackageIds);
+      return headers.filter((header) => pointPackageIds.includes(header.pointPackageId));
+    },
+    listComponents: async (versionIds) =>
+      components.filter((component) => versionIds.includes(component.pointPackageVersionId)),
+  };
+  return { source, loadedPackageIds };
+}
+
+/**
+ * 評価軸の構成要素を作る。
+ */
+function axis(id: string, weight: number): PointPackageComponent {
+  return { type: "AXIS", id, weight };
+}
+
+/**
+ * 子パッケージの構成要素を作る。
+ */
+function child(id: string, weight: number): PointPackageComponent {
+  return { type: "PACKAGE", id, weight };
+}
+
+/**
+ * 指定した件数の、割合1の評価軸の構成要素を作る。
+ */
+function axes(prefix: string, count: number): PointPackageComponent[] {
+  return Array.from({ length: count }, (_, index) => axis(`${prefix}${index}`, 1));
+}
+
+const now = { referenceAt: 1_000, excludesInactivePackages: false };
+
+/**
+ * 子パッケージまで展開した評価軸の割合を確かめる。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#子パッケージの展開と上限
+ */
+describe("expandPointPackage", () => {
+  it("評価軸だけの構成は、割合を最大公約数で正規化し、評価軸IDの順に返す", async () => {
+    const { source } = sourceOf({});
+
+    const result = await expandPointPackage(
+      source,
+      { id: "P", status: "ACTIVE", components: [axis("Y", 6), axis("X", 2)] },
+      now,
+    );
+
+    expect(result).toEqual({
+      ok: true,
+      weights: [
+        { evaluationCriterionId: "X", weight: 1 },
+        { evaluationCriterionId: "Y", weight: 3 },
+      ],
+    });
+  });
+
+  it("Pが「X1・子Q3」、Qが「X1・Y1」なら、経路の割合を掛けて同じ軸を合算し、X:Y＝5:3とする", async () => {
+    const { source } = sourceOf({ Q: [{ components: [axis("X", 1), axis("Y", 1)] }] });
+
+    const result = await expandPointPackage(
+      source,
+      { id: "P", status: "ACTIVE", components: [axis("X", 1), child("Q", 3)] },
+      now,
+    );
+
+    expect(result).toEqual({
+      ok: true,
+      weights: [
+        { evaluationCriterionId: "X", weight: 5 },
+        { evaluationCriterionId: "Y", weight: 3 },
+      ],
+    });
+  });
+
+  it("複数階層の構成は、全階層の割合を掛け合わせる", async () => {
+    const { source } = sourceOf({
+      Q: [{ components: [axis("X", 1), child("R", 1)] }],
+      R: [{ components: [axis("Y", 1), axis("Z", 3)] }],
+    });
+
+    const result = await expandPointPackage(
+      source,
+      { id: "P", status: "ACTIVE", components: [child("Q", 1)] },
+      now,
+    );
+
+    // Xは1/2、Yは1/2×1/4＝1/8、Zは1/2×3/4＝3/8。
+    expect(result).toEqual({
+      ok: true,
+      weights: [
+        { evaluationCriterionId: "X", weight: 4 },
+        { evaluationCriterionId: "Y", weight: 1 },
+        { evaluationCriterionId: "Z", weight: 3 },
+      ],
+    });
+  });
+
+  it("共通の子パッケージは一度だけ読み出し、各経路の割合の計算にはそれぞれ使う", async () => {
+    const { source, loadedPackageIds } = sourceOf({
+      Q: [{ components: [child("S", 1)] }],
+      R: [{ components: [child("S", 1), axis("Y", 1)] }],
+      S: [{ components: [axis("X", 1)] }],
+    });
+
+    const result = await expandPointPackage(
+      source,
+      { id: "P", status: "ACTIVE", components: [child("Q", 1), child("R", 1)] },
+      now,
+    );
+
+    // Xは1/2＋1/2×1/2＝3/4、Yは1/4。
+    expect(result).toEqual({
+      ok: true,
+      weights: [
+        { evaluationCriterionId: "X", weight: 3 },
+        { evaluationCriterionId: "Y", weight: 1 },
+      ],
+    });
+    expect(loadedPackageIds.toSorted()).toEqual(["Q", "R", "S"]);
+  });
+
+  it("辿る構成行は、展開するパッケージ自身の直接の構成を含めて1,000件まで許す", async () => {
+    const { source } = sourceOf({
+      Q: [{ components: axes("X", 997) }],
+      R: [{ components: [axis("Y", 1)] }],
+    });
+
+    const result = await expandPointPackage(
+      source,
+      { id: "P", status: "ACTIVE", components: [child("Q", 1), child("R", 1)] },
+      now,
+    );
+
+    expect(result.ok).toBe(true);
+  });
+
+  it("辿る構成行が1,000件を超えると、LIMIT_EXCEEDED とする", async () => {
+    const { source } = sourceOf({
+      Q: [{ components: axes("X", 997) }],
+      R: [{ components: [axis("Y", 1), axis("Z", 1)] }],
+    });
+
+    const result = await expandPointPackage(
+      source,
+      { id: "P", status: "ACTIVE", components: [child("Q", 1), child("R", 1)] },
+      now,
+    );
+
+    expect(result).toEqual({ ok: false, reason: "LIMIT_EXCEEDED" });
+  });
+
+  it("共通の子パッケージの構成行は、一度だけ数える", async () => {
+    const { source } = sourceOf({
+      Q: [{ components: [child("S", 1)] }],
+      R: [{ components: [child("S", 1)] }],
+      S: [{ components: axes("X", 996) }],
+    });
+
+    const result = await expandPointPackage(
+      source,
+      { id: "P", status: "ACTIVE", components: [child("Q", 1), child("R", 1)] },
+      now,
+    );
+
+    expect(result.ok).toBe(true);
+  });
+
+  it("展開後の割合が安全整数を超えると、LIMIT_EXCEEDED とする", async () => {
+    const { source } = sourceOf({ Q: [{ components: [axis("Y", 1), axis("Z", 2)] }] });
+
+    const result = await expandPointPackage(
+      source,
+      {
+        id: "P",
+        status: "ACTIVE",
+        components: [axis("X", Number.MAX_SAFE_INTEGER - 1), child("Q", 1)],
+      },
+      now,
+    );
+
+    expect(result).toEqual({ ok: false, reason: "LIMIT_EXCEEDED" });
+  });
+
+  it("自己参照は、その直接の構成要素の位置とともに CYCLE_DETECTED とする", async () => {
+    const { source } = sourceOf({});
+
+    const result = await expandPointPackage(
+      source,
+      { id: "P", status: "ACTIVE", components: [axis("X", 1), child("P", 1)] },
+      now,
+    );
+
+    expect(result).toEqual({ ok: false, reason: "CYCLE_DETECTED", componentIndex: 1 });
+  });
+
+  it("子パッケージを経由した間接的な循環は、CYCLE_DETECTED とする", async () => {
+    const { source } = sourceOf({
+      P: [{ components: [axis("X", 1)] }],
+      Q: [{ components: [child("R", 1)] }],
+      R: [{ components: [child("P", 1)] }],
+    });
+
+    const result = await expandPointPackage(
+      source,
+      { id: "P", status: "ACTIVE", components: [axis("X", 1), child("Q", 1)] },
+      now,
+    );
+
+    expect(result).toEqual({ ok: false, reason: "CYCLE_DETECTED", componentIndex: 1 });
+  });
+
+  it("各パッケージは、基準時刻以下で最新のバージョンを使う", async () => {
+    const { source } = sourceOf({
+      Q: [
+        { effectiveAt: 100, components: [axis("X", 1), axis("Y", 1)] },
+        { effectiveAt: 200, components: [axis("X", 1), axis("Y", 4)] },
+      ],
+    });
+    const root = { id: "P", status: "ACTIVE", components: [child("Q", 1)] } as const;
+
+    const before = await expandPointPackage(source, root, { ...now, referenceAt: 199 });
+    const after = await expandPointPackage(source, root, { ...now, referenceAt: 200 });
+
+    expect(before).toMatchObject({
+      weights: [
+        { evaluationCriterionId: "X", weight: 1 },
+        { evaluationCriterionId: "Y", weight: 1 },
+      ],
+    });
+    expect(after).toMatchObject({
+      weights: [
+        { evaluationCriterionId: "X", weight: 1 },
+        { evaluationCriterionId: "Y", weight: 4 },
+      ],
+    });
+  });
+
+  it("停止経路を除外するときは、停止中の子パッケージを通る経路を除き、残りの割合を正規化する", async () => {
+    const { source } = sourceOf({
+      Q: [{ status: "INACTIVE", components: [axis("X", 1), axis("Y", 1)] }],
+    });
+    const root = {
+      id: "P",
+      status: "ACTIVE",
+      components: [axis("X", 1), child("Q", 3)],
+    } as const;
+
+    const excluded = await expandPointPackage(source, root, {
+      ...now,
+      excludesInactivePackages: true,
+    });
+    const included = await expandPointPackage(source, root, now);
+
+    expect(excluded).toEqual({ ok: true, weights: [{ evaluationCriterionId: "X", weight: 1 }] });
+    expect(included).toMatchObject({
+      weights: [
+        { evaluationCriterionId: "X", weight: 5 },
+        { evaluationCriterionId: "Y", weight: 3 },
+      ],
+    });
+  });
+
+  it("停止経路を除外するときは、停止中の展開元のパッケージの全構成を除外する", async () => {
+    const { source } = sourceOf({});
+
+    const result = await expandPointPackage(
+      source,
+      { id: "P", status: "INACTIVE", components: [axis("X", 1)] },
+      { ...now, excludesInactivePackages: true },
+    );
+
+    expect(result).toEqual({ ok: true, weights: [] });
+  });
+});

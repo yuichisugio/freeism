@@ -15,6 +15,7 @@ import type {
   NewEvaluationCriterion,
 } from "../../../usecases/ports/evaluation-criterion-repository";
 import { generateStandardId } from "../../auth/auth-options";
+import { isForeignKeyViolation } from "../d1-errors";
 import { member, organization } from "../schema/auth";
 import { evaluationCriterion, evaluationCriterionVersion } from "../schema/evaluation-criterion";
 import { exchangeRate } from "../schema/exchange-rate";
@@ -29,8 +30,9 @@ const ORGANIZATION_NAME = "evaluation-criterion";
 
 /**
  * 評価軸のバージョンのうち、適用開始時刻が最新のもの。
+ * 評価軸の最新の計算条件を読む他の保存先も使う。
  */
-const latestVersion = sql`(SELECT max(${evaluationCriterionVersion.effectiveAt}) FROM ${evaluationCriterionVersion} WHERE ${evaluationCriterionVersion.evaluationCriterionId} = ${evaluationCriterion.id})`;
+export const latestVersion = sql`(SELECT max(${evaluationCriterionVersion.effectiveAt}) FROM ${evaluationCriterionVersion} WHERE ${evaluationCriterionVersion.evaluationCriterionId} = ${evaluationCriterion.id})`;
 
 /**
  * D1の`evaluation_criterion`・`evaluation_criterion_version`を保存先とする、評価軸の保存先。
@@ -219,15 +221,4 @@ export class D1EvaluationCriterionRepository implements EvaluationCriterionRepos
       .get();
     return row !== undefined;
   }
-}
-
-// --------------------------------------------------
-
-/**
- * D1の外部キー制約の違反による失敗かを判定する。
- * Drizzleは、D1の例外を`cause`に持つ例外で包む。
- */
-function isForeignKeyViolation(error: unknown): boolean {
-  const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
-  return cause instanceof Error && cause.message.includes("FOREIGN KEY constraint failed");
 }

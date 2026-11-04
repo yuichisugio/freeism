@@ -1,6 +1,7 @@
 import type { EvaluationCriterion } from "../../domain/evaluation-criteria/evaluation-criterion";
 import type { EvaluationCriterionRepository } from "../ports/evaluation-criterion-repository";
 import type { TargetAccess, TargetAdminRepository } from "../ports/target-admin-repository";
+import { canManage } from "../target-admins/target-admins";
 import { UsecaseError } from "../usecase-error";
 
 /**
@@ -9,13 +10,6 @@ import { UsecaseError } from "../usecase-error";
 export interface EvaluationCriterionManagementDependencies {
   criteria: EvaluationCriterionRepository;
   admins: TargetAdminRepository;
-}
-
-/**
- * 操作者がその評価軸を管理できるか（対象の管理者か`appAdmin`か）を判定する。
- */
-export function canManage(access: TargetAccess): boolean {
-  return access.isAdmin || access.isAppAdmin;
 }
 
 /**

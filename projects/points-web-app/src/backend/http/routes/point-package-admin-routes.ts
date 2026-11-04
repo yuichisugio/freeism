@@ -1,0 +1,70 @@
+import { sValidator } from "@hono/standard-validator";
+import { Hono } from "hono";
+import * as v from "valibot";
+
+import { addPointPackageAdmin } from "../../usecases/point-packages/add-point-package-admin";
+import { removePointPackageAdmin } from "../../usecases/point-packages/remove-point-package-admin";
+import type { V1Env } from "../api-env";
+import { auditContextOf } from "../audit-context";
+import { sessionUserOf } from "../auth/authentication-middleware";
+import { jsonBody, validationHook } from "../middleware/json-body-middleware";
+import { successResponse } from "../success-response";
+import type { PointPackageRouteDependencies } from "./point-package-routes";
+
+/**
+ * 管理者の追加が受け付ける本文。
+ */
+const addAdminSchema = v.object({ userId: v.pipe(v.string(), v.nonEmpty()) });
+
+/**
+ * パッケージの管理者の追加・解除・退出の経路を作る。
+ * どの経路も、そのパッケージの管理者または`appAdmin`が行い、`Idempotency-Key`・`version`を使わない。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#post-apiv1point-packagespointpackageidadmins
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#delete-apiv1point-packagespointpackageidadminsuserid
+ * @see ./point-package-admin-routes.worker.test.ts
+ */
+export function createPointPackageAdminRoutes({
+  createPointPackageRepository,
+  createTargetAdminRepository,
+  logWriter,
+}: Pick<
+  PointPackageRouteDependencies,
+  "createPointPackageRepository" | "createTargetAdminRepository" | "logWriter"
+>) {
+  const dependenciesOf = (env: Env, headers: Headers) => ({
+    pointPackages: createPointPackageRepository(env),
+    admins: createTargetAdminRepository(env, headers),
+    logWriter,
+  });
+  return (
+    new Hono<V1Env>()
+      // operationId: addPointPackageAdmin
+      .post(
+        "/point-packages/:pointPackageId/admins",
+        jsonBody(),
+        sValidator("json", addAdminSchema, validationHook),
+        async (c) => {
+          const { admin, created } = await addPointPackageAdmin(
+            dependenciesOf(c.env, c.req.raw.headers),
+            {
+              id: c.req.param("pointPackageId"),
+              actorId: sessionUserOf(c).id,
+              userId: c.req.valid("json").userId,
+              audit: auditContextOf(c),
+            },
+          );
+          return successResponse(c, admin, created ? 201 : 200);
+        },
+      )
+      // operationId: removePointPackageAdmin
+      .delete("/point-packages/:pointPackageId/admins/:userId", async (c) => {
+        await removePointPackageAdmin(dependenciesOf(c.env, c.req.raw.headers), {
+          id: c.req.param("pointPackageId"),
+          actorId: sessionUserOf(c).id,
+          userId: c.req.param("userId"),
+          audit: auditContextOf(c),
+        });
+        return c.body(null, 204);
+      })
+  );
+}

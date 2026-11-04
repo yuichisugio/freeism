@@ -3,24 +3,17 @@ import type {
   EvaluationCriterionStatus,
 } from "../../domain/evaluation-criteria/evaluation-criterion";
 import { formatAmount } from "../../domain/money/amount";
+import { toRfc3339 } from "../../domain/time/rfc3339";
 import { describePerson, type PersonView } from "../../domain/users/points-user";
-import type { TargetAdmin } from "../ports/target-admin-repository";
 import type { UserRepository } from "../ports/user-repository";
+import { type AdminView, canManage, describeAdmin } from "../target-admins/target-admins";
 import { UsecaseError } from "../usecase-error";
-import {
-  canManage,
-  type EvaluationCriterionManagementDependencies,
-} from "./find-managed-evaluation-criterion";
+import type { EvaluationCriterionManagementDependencies } from "./find-managed-evaluation-criterion";
 
 /**
  * 月別評価方式の1ページの件数。
  */
 const MONTHLY_EVALUATION_SETTINGS_PAGE_SIZE = 20;
-
-/**
- * 管理者の1人の表示。
- */
-export type AdminView = PersonView & { addedAt: string };
 
 /**
  * 評価軸の詳細の表示。
@@ -138,19 +131,4 @@ export async function getEvaluationCriterion(
     view,
     pageInfo: { page, pageSize: MONTHLY_EVALUATION_SETTINGS_PAGE_SIZE, hasNext: false },
   };
-}
-
-/**
- * 管理者の1人を、閲覧者に表示できる形にする。
- * 対象の管理者・`appAdmin`が閲覧する管理用の範囲（`revealsPrivate`）では、非公開の人物も表示する。
- */
-export function describeAdmin(admin: TargetAdmin, revealsPrivate: boolean): AdminView {
-  return { ...describePerson(admin, revealsPrivate), addedAt: toRfc3339(admin.addedAt) };
-}
-
-/**
- * Unixミリ秒を、RFC 3339のUTCの日時にする。
- */
-function toRfc3339(time: number): string {
-  return new Date(time).toISOString();
 }

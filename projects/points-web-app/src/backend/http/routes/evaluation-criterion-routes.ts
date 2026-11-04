@@ -23,6 +23,7 @@ import { auditContextOf } from "../audit-context";
 import { sessionUserOf } from "../auth/authentication-middleware";
 import { requireIdempotencyKey } from "../middleware/idempotency-key-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
+import { deleteQuerySchema, relatedUrlSchema } from "../request-schemas";
 import { pageResponse, successResponse } from "../success-response";
 
 /**
@@ -39,25 +40,13 @@ export interface EvaluationCriterionRouteDependencies {
 }
 
 /**
- * HTTPSのURLか。
- */
-function isHttpsUrl(text: string): boolean {
-  return new URL(text).protocol === "https:";
-}
-
-/**
  * 名前と説明を除く、作成と更新で共通の設定の項目。
  * どの項目も任意とし、`null`は受け付けない。
  * 最小単位は書式と桁数を検査してから十進数へ変え、正の値に限る。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#post-apiv1evaluation-criteria
  */
 const settingEntries = {
-  relatedUrl: v.optional(
-    v.pipe(
-      v.array(v.pipe(v.string(), v.maxLength(2_048), v.url(), v.check(isHttpsUrl))),
-      v.maxLength(20),
-    ),
-  ),
+  relatedUrl: v.optional(relatedUrlSchema),
   status: v.optional(v.picklist(EVALUATION_CRITERION_STATUSES)),
   isPublic: v.optional(v.boolean()),
   transferEnabled: v.optional(v.boolean()),
@@ -123,13 +112,6 @@ const patchSchema = v.pipe(
 const querySchema = v.object({
   page: v.optional(v.pipe(v.number(), v.safeInteger(), v.minValue(1)), 1),
   evaluationMonth: v.optional(v.pipe(v.string(), v.regex(/^\d{4}-(?:0[1-9]|1[0-2])$/))),
-});
-
-/**
- * 評価軸の完全削除が受け付けるクエリ。
- */
-const deleteQuerySchema = v.object({
-  expectedVersion: v.pipe(v.string(), v.regex(/^[1-9]\d*$/), v.transform(Number), v.safeInteger()),
 });
 
 /**

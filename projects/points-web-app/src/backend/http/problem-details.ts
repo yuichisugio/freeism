@@ -28,6 +28,8 @@ const PROBLEM_TYPES = {
   EVALUATION_CRITERION_IN_USE: { status: 409, title: "Evaluation criterion in use" },
   ADMIN_TARGET_UNAVAILABLE: { status: 409, title: "Admin target unavailable" },
   ADMIN_LIMIT_REACHED: { status: 409, title: "Admin limit reached" },
+  POINT_PACKAGE_IN_USE: { status: 409, title: "Point package in use" },
+  POINT_PACKAGE_LIMIT_EXCEEDED: { status: 409, title: "Point package limit exceeded" },
   REQUEST_BODY_TOO_LARGE: { status: 413, title: "Request body too large" },
   CONTENT_TYPE_UNSUPPORTED: { status: 415, title: "Content type unsupported" },
   VALIDATION_FAILED: { status: 422, title: "Validation failed" },
@@ -52,10 +54,12 @@ export interface ProblemFieldError {
 }
 
 /**
- * Problem Detailsに加える入力エラーと応答ヘッダー。
+ * Problem Detailsに加える入力エラー・各操作で定めた補足情報と、応答ヘッダー。
+ * `itemIndexes`は、まとめての操作で失敗した要素の0から始まる位置とする。
  */
 interface ProblemExtension {
   errors?: ProblemFieldError[];
+  itemIndexes?: number[];
   headers?: Record<string, string>;
 }
 
@@ -81,7 +85,7 @@ export class ProblemError extends HTTPException {
 export function problemResponse<E extends RequestIdEnv>(
   c: Context<E>,
   code: ProblemCode,
-  { errors, headers }: ProblemExtension = {},
+  { headers, ...members }: ProblemExtension = {},
 ): Response {
   const { status, title } = PROBLEM_TYPES[code];
   return c.json(
@@ -91,7 +95,7 @@ export function problemResponse<E extends RequestIdEnv>(
       status,
       code,
       requestId: c.var.requestId,
-      ...(errors === undefined ? {} : { errors }),
+      ...members,
     },
     status,
     { ...headers, "Content-Type": "application/problem+json" },

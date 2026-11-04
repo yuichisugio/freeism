@@ -1,0 +1,288 @@
+import { selectEffectiveVersion } from "../versioning/effective-version";
+import {
+  gcd,
+  POINT_PACKAGE_COMPONENT_LIMIT,
+  type PointPackageComponent,
+  type PointPackageStatus,
+} from "./point-package";
+
+/**
+ * パッケージの1つのバージョンの、構成を除く情報。
+ * 時刻はUnixミリ秒とする。
+ */
+export interface PointPackageVersionHeader {
+  id: string;
+  pointPackageId: string;
+  status: PointPackageStatus;
+  effectiveAt: number;
+}
+
+/**
+ * バージョンに属する、直接の構成要素の1件。
+ */
+export interface PointPackageVersionComponent extends PointPackageComponent {
+  pointPackageVersionId: string;
+}
+
+/**
+ * 子パッケージのバージョンと構成の読み出し先。
+ * どちらも、指定したIDの分をまとめて1回で読む。
+ */
+export interface PointPackageVersionSource {
+  /**
+   * 指定したパッケージの全バージョンを、構成を除いて返す。
+   */
+  listVersions(pointPackageIds: readonly string[]): Promise<PointPackageVersionHeader[]>;
+
+  /**
+   * 指定したバージョンの直接の構成要素を返す。
+   */
+  listComponents(versionIds: readonly string[]): Promise<PointPackageVersionComponent[]>;
+}
+
+/**
+ * 展開を始めるパッケージ。
+ * 保存前の構成を検証するときは、保存する予定の利用状態と全構成を渡す。
+ */
+export interface PointPackageExpansionRoot {
+  id: string;
+  status: PointPackageStatus;
+  components: readonly PointPackageComponent[];
+}
+
+/**
+ * 展開の条件。
+ * 各子パッケージは`referenceAt`以下で最新のバージョンを使う。
+ * `excludesInactivePackages`なら、停止中のパッケージ（展開元を含む）を通る経路を除外する。
+ */
+export interface PointPackageExpansionOptions {
+  referenceAt: number;
+  excludesInactivePackages: boolean;
+}
+
+/**
+ * 展開後の評価軸の1件。
+ * `weight`は、全評価軸の割合を最大公約数で正規化した正の安全整数とする。
+ */
+export interface ExpandedWeight {
+  evaluationCriterionId: string;
+  weight: number;
+}
+
+/**
+ * 展開の結果。
+ * 成功では評価軸ID昇順の割合を返し、停止経路をすべて除外した場合は空にする。
+ * 循環では、循環へ至る展開元の直接の構成要素の位置（0始まり）を返す。
+ * 構成行の件数と割合の安全整数の範囲を超えた場合は`LIMIT_EXCEEDED`とする。
+ */
+export type PointPackageExpansion =
+  | { ok: true; weights: ExpandedWeight[] }
+  | { ok: false; reason: "CYCLE_DETECTED"; componentIndex: number }
+  | { ok: false; reason: "LIMIT_EXCEEDED" };
+
+/**
+ * パッケージを子パッケージまで展開し、経路上の割合を掛けて同じ評価軸の割合を合算する。
+ * 中間値はBigIntの分数で扱い、最後に整数比へ変えて最大公約数で正規化する。
+ * 辿る構成行は、展開元の直接の構成を含めて重複を除いて数え、共通の子パッケージは一度だけ読み出す。
+ * 途中のパッケージごとには比率を変えず、除外した経路の分は最後の正規化で残りの経路へ配る。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#子パッケージの展開と上限
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#配分の計算順序
+ * @see ./point-package-expansion.test.ts
+ */
+export async function expandPointPackage(
+  source: PointPackageVersionSource,
+  root: PointPackageExpansionRoot,
+  options: PointPackageExpansionOptions,
+): Promise<PointPackageExpansion> {
+  if (options.excludesInactivePackages && root.status === "INACTIVE") {
+    return { ok: true, weights: [] };
+  }
+  const graph = await loadGraph(source, root, options);
+  if (graph === null) return { ok: false, reason: "LIMIT_EXCEEDED" };
+
+  const fractions = new Map<string, Fraction | null>();
+  const expanding = new Set<string>([root.id]);
+  /**
+   * パッケージの展開を、評価軸ごとの分数で返す。
+   * 除外したパッケージは`null`、循環を見つけたら`CYCLE_DETECTED`を返す。
+   */
+  const expand = (pointPackageId: string): Fraction | null | "CYCLE_DETECTED" => {
+    if (expanding.has(pointPackageId)) return "CYCLE_DETECTED";
+    const memo = fractions.get(pointPackageId);
+    if (memo !== undefined) return memo;
+    expanding.add(pointPackageId);
+    const node = graph.get(pointPackageId)!;
+    const children = node === null ? [] : node.map((component) => expandComponent(component));
+    expanding.delete(pointPackageId);
+    if (children.includes("CYCLE_DETECTED")) return "CYCLE_DETECTED";
+    const fraction = node === null ? null : combine(node, children as (Fraction | null)[]);
+    fractions.set(pointPackageId, fraction);
+    return fraction;
+  };
+  const expandComponent = (component: PointPackageComponent) =>
+    component.type === "AXIS" ? axisFraction(component.id) : expand(component.id);
+
+  const children: (Fraction | null)[] = [];
+  for (const [componentIndex, component] of root.components.entries()) {
+    const fraction = expandComponent(component);
+    if (fraction === "CYCLE_DETECTED")
+      return { ok: false, reason: "CYCLE_DETECTED", componentIndex };
+    children.push(fraction);
+  }
+  return toIntegerWeights(combine(root.components, children));
+}
+
+// --------------------------------------------------
+
+/**
+ * 評価軸ごとの分子と、共通の分母で表した割合。
+ */
+interface Fraction {
+  numerators: Map<string, bigint>;
+  denominator: bigint;
+}
+
+/**
+ * パッケージIDごとの直接の構成要素。
+ * 停止経路の除外で辿らないパッケージは`null`とする。
+ */
+type PackageGraph = Map<string, readonly PointPackageComponent[] | null>;
+
+/**
+ * 展開元から辿れる子パッケージの構成を、階層ごとにまとめて読み出す。
+ * 展開元は渡された構成を使い、保存済みのバージョンを読まない。
+ * 構成行が上限を超えたら、その時点で読み出しを止めて`null`を返す。
+ */
+async function loadGraph(
+  source: PointPackageVersionSource,
+  root: PointPackageExpansionRoot,
+  { referenceAt, excludesInactivePackages }: PointPackageExpansionOptions,
+): Promise<PackageGraph | null> {
+  const graph: PackageGraph = new Map([[root.id, root.components]]);
+  let rowCount = root.components.length;
+  let frontier = childPackageIdsOf(root.components, graph);
+  while (rowCount <= POINT_PACKAGE_COMPONENT_LIMIT && frontier.length > 0) {
+    const versions = await source.listVersions(frontier);
+    const traversed: PointPackageVersionHeader[] = [];
+    for (const pointPackageId of frontier) {
+      const version = selectEffectiveVersion(
+        versions.filter((header) => header.pointPackageId === pointPackageId),
+        referenceAt,
+      );
+      // 親のバージョンは、作成済みの子パッケージだけを参照する。
+      if (version === null) throw new Error("Child point package has no effective version.");
+      if (excludesInactivePackages && version.status === "INACTIVE") {
+        graph.set(pointPackageId, null);
+      } else {
+        traversed.push(version);
+      }
+    }
+    const components =
+      traversed.length === 0
+        ? []
+        : await source.listComponents(traversed.map((version) => version.id));
+    rowCount += components.length;
+    const loaded: PointPackageComponent[] = [];
+    for (const version of traversed) {
+      const ofVersion = components
+        .filter((component) => component.pointPackageVersionId === version.id)
+        .map(({ type, id, weight }) => ({ type, id, weight }));
+      graph.set(version.pointPackageId, ofVersion);
+      loaded.push(...ofVersion);
+    }
+    frontier = childPackageIdsOf(loaded, graph);
+  }
+  return rowCount <= POINT_PACKAGE_COMPONENT_LIMIT ? graph : null;
+}
+
+/**
+ * 構成要素のうち、まだ読み出していない子パッケージのIDを重複なく返す。
+ */
+function childPackageIdsOf(
+  components: readonly PointPackageComponent[],
+  graph: PackageGraph,
+): string[] {
+  const ids = components
+    .filter((component) => component.type === "PACKAGE" && !graph.has(component.id))
+    .map((component) => component.id);
+  return [...new Set(ids)];
+}
+
+/**
+ * 評価軸1つだけの割合（その軸が100％）を作る。
+ */
+function axisFraction(evaluationCriterionId: string): Fraction {
+  return { numerators: new Map([[evaluationCriterionId, 1n]]), denominator: 1n };
+}
+
+/**
+ * 直接の構成要素の割合と、各要素の展開を掛け合わせ、同じ評価軸を合算する。
+ * 除外した要素（`null`）は合計の割合に含めたまま、分子に加えない。
+ * 分母は、各要素の分母の最小公倍数と合計の割合の積とし、最後に約分する。
+ */
+function combine(
+  components: readonly PointPackageComponent[],
+  children: readonly (Fraction | null)[],
+): Fraction {
+  const totalWeight = components.reduce((sum, component) => sum + BigInt(component.weight), 0n);
+  const commonDenominator = children.reduce(
+    (multiple, child) => (child === null ? multiple : lcm(multiple, child.denominator)),
+    1n,
+  );
+  const numerators = new Map<string, bigint>();
+  components.forEach((component, index) => {
+    const child = children[index];
+    if (child === null || child === undefined) return;
+    const scale = BigInt(component.weight) * (commonDenominator / child.denominator);
+    for (const [evaluationCriterionId, numerator] of child.numerators) {
+      numerators.set(
+        evaluationCriterionId,
+        (numerators.get(evaluationCriterionId) ?? 0n) + numerator * scale,
+      );
+    }
+  });
+  const denominator = totalWeight * commonDenominator;
+  const divisor = [...numerators.values()].reduce(gcd, denominator);
+  for (const [evaluationCriterionId, numerator] of numerators) {
+    numerators.set(evaluationCriterionId, numerator / divisor);
+  }
+  return { numerators, denominator: denominator / divisor };
+}
+
+/**
+ * 評価軸ごとの分子を、最大公約数で正規化した整数比にする。
+ * 各割合と合計が安全整数を超える場合は`LIMIT_EXCEEDED`とする。
+ */
+function toIntegerWeights({ numerators }: Fraction): PointPackageExpansion {
+  const divisor = [...numerators.values()].reduce(gcd, 0n);
+  const weights = [...numerators]
+    .map(([evaluationCriterionId, numerator]) => ({
+      evaluationCriterionId,
+      weight: numerator / divisor,
+    }))
+    .toSorted((left, right) => compareIds(left.evaluationCriterionId, right.evaluationCriterionId));
+  const totalWeight = weights.reduce((sum, { weight }) => sum + weight, 0n);
+  if (totalWeight > BigInt(Number.MAX_SAFE_INTEGER)) return { ok: false, reason: "LIMIT_EXCEEDED" };
+  return {
+    ok: true,
+    weights: weights.map(({ evaluationCriterionId, weight }) => ({
+      evaluationCriterionId,
+      weight: Number(weight),
+    })),
+  };
+}
+
+/**
+ * IDを、UTF-16の符号単位の順で比べる。
+ * IDはASCIIの文字だけを使うため、D1の文字列の比較と同じ順になる。
+ */
+function compareIds(left: string, right: string): number {
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
+/**
+ * 2つの正の整数の最小公倍数を求める。
+ */
+function lcm(left: bigint, right: bigint): bigint {
+  return (left / gcd(left, right)) * right;
+}

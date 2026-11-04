@@ -9,13 +9,21 @@ import {
   createEvaluationCriterionRoutes,
   type EvaluationCriterionRouteDependencies,
 } from "./http/routes/evaluation-criterion-routes";
+import { createExchangeRateRoutes } from "./http/routes/exchange-rate-routes";
+import { createPointPackageAdminRoutes } from "./http/routes/point-package-admin-routes";
+import {
+  createPointPackageRoutes,
+  type PointPackageRouteDependencies,
+} from "./http/routes/point-package-routes";
 import { createSearchRoutes } from "./http/routes/search-routes";
 import { createUserProfileRoutes } from "./http/routes/user-profile-routes";
 import { getAuth } from "./infrastructure/auth/auth";
 import { BetterAuthTargetAdminRepository } from "./infrastructure/auth/better-auth-target-admin-repository";
 import { D1AuthVerificationRepository } from "./infrastructure/db/repositories/d1-auth-verification-repository";
 import { D1EvaluationCriterionRepository } from "./infrastructure/db/repositories/d1-evaluation-criterion-repository";
+import { D1ExchangeRateRepository } from "./infrastructure/db/repositories/d1-exchange-rate-repository";
 import { D1IdempotencyResultRepository } from "./infrastructure/db/repositories/d1-idempotency-result-repository";
+import { D1PointPackageRepository } from "./infrastructure/db/repositories/d1-point-package-repository";
 import { D1ProfileSectionRepository } from "./infrastructure/db/repositories/d1-profile-section-repository";
 import { D1SearchRepository } from "./infrastructure/db/repositories/d1-search-repository";
 import { D1UserRepository } from "./infrastructure/db/repositories/d1-user-repository";
@@ -43,6 +51,10 @@ export function createApp() {
     createIdempotencyResultRepository: (env) => new D1IdempotencyResultRepository(drizzle(env.DB)),
     logWriter: structuredLogWriter,
   };
+  const pointPackageDependencies: PointPackageRouteDependencies = {
+    ...evaluationCriterionDependencies,
+    createPointPackageRepository: (env) => new D1PointPackageRepository(drizzle(env.DB)),
+  };
   const v1Routes = new Hono<V1Env>()
     .route(
       "/",
@@ -62,7 +74,16 @@ export function createApp() {
       }),
     )
     .route("/", createEvaluationCriterionRoutes(evaluationCriterionDependencies))
-    .route("/", createEvaluationCriterionAdminRoutes(evaluationCriterionDependencies));
+    .route("/", createEvaluationCriterionAdminRoutes(evaluationCriterionDependencies))
+    .route("/", createPointPackageRoutes(pointPackageDependencies))
+    .route("/", createPointPackageAdminRoutes(pointPackageDependencies))
+    .route(
+      "/",
+      createExchangeRateRoutes({
+        createExchangeRateRepository: (env) => new D1ExchangeRateRepository(drizzle(env.DB)),
+        logWriter: structuredLogWriter,
+      }),
+    );
   return createApiApp(v1Routes, { logWriter: structuredLogWriter });
 }
 

@@ -1,0 +1,85 @@
+import { toRfc3339 } from "../../domain/time/rfc3339";
+import { isOperableUser } from "../../domain/users/app-admin";
+import { describePerson, type PersonView } from "../../domain/users/points-user";
+import type {
+  TargetAccess,
+  TargetAdmin,
+  TargetAdminRepository,
+  TargetAdminRole,
+} from "../ports/target-admin-repository";
+import { UsecaseError } from "../usecase-error";
+
+/**
+ * 管理者の1人の表示。
+ */
+export type AdminView = PersonView & { addedAt: string };
+
+/**
+ * 操作者がその対象を管理できるか（対象の管理者か`appAdmin`か）を判定する。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#権限
+ */
+export function canManage(access: TargetAccess): boolean {
+  return access.isAdmin || access.isAppAdmin;
+}
+
+/**
+ * 管理者の1人を、閲覧者に表示できる形にする。
+ * 対象の管理者・`appAdmin`が閲覧する管理用の範囲（`revealsPrivate`）では、非公開の人物も表示する。
+ */
+export function describeAdmin(admin: TargetAdmin, revealsPrivate: boolean): AdminView {
+  return { ...describePerson(admin, revealsPrivate), addedAt: toRfc3339(admin.addedAt) };
+}
+
+/**
+ * 対象のOrganizationに管理者を追加し、追加した管理者と、新しく追加したかを返す。
+ * 追加先は、存在し、Pointsの状態が`ACTIVE`で、ログイン停止中ではない利用者に限り、ほかは`ADMIN_TARGET_UNAVAILABLE`とする。
+ * 既に管理者の利用者は、所属を重ねずにその管理者を返す。
+ * 標準の`addMember`は既存の所属と人数をフックより先に判定するため、追加先の条件と既存の所属を先に判定する。
+ * 管理者が20人に達していれば`ADMIN_LIMIT_REACHED`とする。
+ * 操作者の管理権限は、呼び出し元が先に確かめる。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#権限
+ */
+export async function addTargetAdmin(
+  admins: TargetAdminRepository,
+  {
+    organizationId,
+    userId,
+    role,
+  }: { organizationId: string; userId: string; role: TargetAdminRole },
+): Promise<{ admin: AdminView; created: boolean }> {
+  const candidate = await admins.findCandidate(userId);
+  if (candidate === null || !isOperableUser(candidate)) {
+    throw new UsecaseError("ADMIN_TARGET_UNAVAILABLE");
+  }
+  const existing = (await admins.listAdmins(organizationId)).find(
+    (admin) => admin.userId === userId,
+  );
+  if (existing !== undefined) return { admin: describeAdmin(existing, true), created: false };
+  const { addedAt } = await admins.add(organizationId, userId, role);
+  return {
+    admin: { hidden: false, userId, name: candidate.name, addedAt: toRfc3339(addedAt) },
+    created: true,
+  };
+}
+
+/**
+ * 対象のOrganizationの管理者を解除する。
+ * 自分の`userId`の指定は本人の退出とし、最後の管理者の解除・退出も拒否しない。
+ * 指定した利用者がその対象の管理者でなければ`RESOURCE_NOT_FOUND`とする。
+ * 標準の`removeMember`は対象のOrganizationに所属する操作者だけが使えるため、所属していない`appAdmin`は所属の行を直接削除する。
+ * 操作者の管理権限は、呼び出し元が先に確かめる。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#権限
+ */
+export async function removeTargetAdmin(
+  admins: TargetAdminRepository,
+  {
+    organizationId,
+    access,
+    userId,
+  }: { organizationId: string; access: TargetAccess; userId: string },
+): Promise<void> {
+  const target = (await admins.listAdmins(organizationId)).find((admin) => admin.userId === userId);
+  if (target === undefined) throw new UsecaseError("RESOURCE_NOT_FOUND");
+  if (access.isAdmin) await admins.removeAsMember(organizationId, target.memberId);
+  else await admins.delete(target.memberId);
+}
