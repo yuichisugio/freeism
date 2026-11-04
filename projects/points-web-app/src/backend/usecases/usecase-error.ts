@@ -2,7 +2,7 @@
  * ユースケースが業務の条件で処理を止めた理由のコード。
  * HTTPの層が、同じコードのProblem Detailsへ変換する。
  */
-export type UsecaseErrorCode = "IDEMPOTENCY_KEY_REUSED";
+export type UsecaseErrorCode = "IDEMPOTENCY_KEY_REUSED" | "ACCOUNT_CLOSE_LAST_ADMIN";
 
 /**
  * ユースケースが業務の条件で処理を止めたことを表す例外。

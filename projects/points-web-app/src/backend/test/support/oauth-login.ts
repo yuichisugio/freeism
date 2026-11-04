@@ -89,6 +89,16 @@ export async function signInAsClosedUser(): Promise<{ browser: TestBrowser; user
 }
 
 /**
+ * 新しいブラウザでログインし、その本人を全体管理者（`appAdmin`）にする。
+ * 初期の`appAdmin`と同じく、D1を直接更新して登録する。
+ */
+export async function signInAsAppAdmin(): Promise<{ browser: TestBrowser; userId: string }> {
+  const user = await signInAsNewUser();
+  await env.DB.prepare("UPDATE user SET role = 'appAdmin' WHERE id = ?").bind(user.userId).run();
+  return user;
+}
+
+/**
  * ログイン中の本人へGoogle・GitHubを明示連携し、認証元からPointsのcallbackへ戻った応答を返す。
  */
 export async function linkLoginAccount(browser: TestBrowser, login: TestLogin): Promise<Response> {

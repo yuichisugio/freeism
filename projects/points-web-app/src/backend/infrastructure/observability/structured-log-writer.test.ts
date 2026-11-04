@@ -49,6 +49,38 @@ describe("structuredLogWriter", () => {
     });
   });
 
+  it("監査は、重要度info・event AUDIT・処理時点を付けて書く", () => {
+    vi.useFakeTimers({ now: new Date("2026-11-04T09:00:00.000Z") });
+    const infoOutput = vi.spyOn(console, "info").mockImplementation(() => {});
+
+    structuredLogWriter.audit({
+      environment: "local",
+      requestId: "req_550e8400-e29b-41d4-a716-446655440000",
+      operation: "closeAccount",
+      outcome: "SUCCESS",
+      code: "OK",
+      resourceType: "USER",
+      previousStatus: "ACTIVE",
+      nextStatus: "CLOSED",
+    });
+
+    expect(infoOutput).toHaveBeenCalledWith({
+      app: "points",
+      level: "info",
+      event: "AUDIT",
+      environment: "local",
+      requestId: "req_550e8400-e29b-41d4-a716-446655440000",
+      operation: "closeAccount",
+      outcome: "SUCCESS",
+      code: "OK",
+      resourceType: "USER",
+      timestamp: "2026-11-04T09:00:00.000Z",
+      previousStatus: "ACTIVE",
+      nextStatus: "CLOSED",
+    });
+    vi.useRealTimers();
+  });
+
   it("出力先で失敗しても、例外を投げない", () => {
     vi.spyOn(console, "info").mockImplementation(() => {
       throw new Error("log output unavailable");

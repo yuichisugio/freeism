@@ -5,7 +5,8 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { RequestIdEnv } from "./api-env";
 
 /**
- * Points独自APIの共通のエラーコードと、その状態コード・固定の短い説明。
+ * Points独自APIのエラーコードと、その状態コード・固定の短い説明。
+ * 共通のエラーコードと、各操作で定めたエラーコードを含める。
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#失敗時の応答
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#http状態コード
  */
@@ -23,6 +24,7 @@ const PROBLEM_TYPES = {
   VERSION_CONFLICT: { status: 409, title: "Version conflict" },
   CONFIRMATION_CHANGED: { status: 409, title: "Confirmation changed" },
   IDEMPOTENCY_KEY_REUSED: { status: 409, title: "Idempotency key reused" },
+  ACCOUNT_CLOSE_LAST_ADMIN: { status: 409, title: "Last app admin cannot close account" },
   REQUEST_BODY_TOO_LARGE: { status: 413, title: "Request body too large" },
   CONTENT_TYPE_UNSUPPORTED: { status: 415, title: "Content type unsupported" },
   VALIDATION_FAILED: { status: 422, title: "Validation failed" },

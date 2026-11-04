@@ -9,6 +9,7 @@ import type { LogWriter } from "../usecases/ports/log-writer";
 import type { ApiEnv, V1Env } from "./api-env";
 import {
   authenticate,
+  isAccountReopening,
   isPublicRead,
   rejectClosedAccount,
   requireSessionUser,
@@ -58,6 +59,7 @@ export function createApiApp(v1Routes: Hono<V1Env>, { logWriter }: { logWriter: 
 /**
  * Points独自APIの共通の前処理を、`v1Routes`の経路へ掛ける。
  * 要求元を検査し、公開の取得を除いて本人認証を既定で求め、操作主体の枠で回数を数える。
+ * 退会済みの本人は、再開の確認と確定だけを呼べる。
  * 未対応のメソッドは、Better Authの404を405にしないようこのサブアプリだけで判定する。
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#管理操作の認証権限
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#cookiecsrforigin
@@ -69,7 +71,7 @@ function createV1App(v1Routes: Hono<V1Env>): Hono<V1Env> {
     .use(csrf())
     .use(authenticate)
     .use(except(isPublicRead, requireSessionUser))
-    .use(rejectClosedAccount)
+    .use(except(isAccountReopening, rejectClosedAccount))
     .use(rateLimit)
     .route("/", v1Routes);
 }

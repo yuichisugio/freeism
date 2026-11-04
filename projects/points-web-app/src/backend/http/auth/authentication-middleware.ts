@@ -3,7 +3,7 @@ import { createMiddleware } from "hono/factory";
 import { METHOD_NAME_ALL } from "hono/router";
 import { TrieRouter } from "hono/router/trie-router";
 
-import { findSessionUser } from "../../infrastructure/auth/session-user";
+import { findSessionUser, type SessionUser } from "../../infrastructure/auth/session-user";
 import type { V1Env } from "../api-env";
 import { ProblemError } from "../problem-details";
 
@@ -22,16 +22,25 @@ const PUBLIC_READ_ROUTES = [
   ["QUERY", "/api/v1/point-packages/:pointPackageId"],
 ] as const;
 
-const publicReadRouter = new TrieRouter<true>();
-for (const [method, path] of PUBLIC_READ_ROUTES) publicReadRouter.add(method, path, true);
-
 /**
  * 要求が、本人認証を省略できる公開の取得かを判定する。
  * `except()`の除外の条件は同期関数にする必要があるため、Promiseを返さない。
  */
-export function isPublicRead(c: Context): boolean {
-  return publicReadRouter.match(c.req.method, c.req.path)[0].length > 0;
-}
+export const isPublicRead = createRouteMatcher(PUBLIC_READ_ROUTES);
+
+/**
+ * 退会済み（`CLOSED`）の本人も呼べる、再開の確認と確定。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#退会と再開のapi
+ */
+const ACCOUNT_REOPENING_ROUTES = [
+  ["QUERY", "/api/v1/me/reopening/preview"],
+  ["POST", "/api/v1/me/reopening"],
+] as const;
+
+/**
+ * 要求が、退会済みの本人も呼べる再開の確認・確定かを判定する。
+ */
+export const isAccountReopening = createRouteMatcher(ACCOUNT_REOPENING_ROUTES);
 
 /**
  * Cookieセッションだけで受け付け、OAuth認証では受け付けない経路。
@@ -47,17 +56,12 @@ const COOKIE_SESSION_ONLY_PATHS = [
   "/api/v1/me/reopening/preview",
 ] as const;
 
-const cookieSessionOnlyRouter = new TrieRouter<true>();
-for (const path of COOKIE_SESSION_ONLY_PATHS) {
-  cookieSessionOnlyRouter.add(METHOD_NAME_ALL, path, true);
-}
-
 /**
  * 要求先が、Cookieセッションだけで受け付ける経路かを判定する。
  */
-function isCookieSessionOnly(c: Context): boolean {
-  return cookieSessionOnlyRouter.match(c.req.method, c.req.path)[0].length > 0;
-}
+const isCookieSessionOnly = createRouteMatcher(
+  COOKIE_SESSION_ONLY_PATHS.map((path) => [METHOD_NAME_ALL, path] as const),
+);
 
 /**
  * 401の`WWW-Authenticate`で示す認証方式のチャレンジ。
@@ -95,6 +99,7 @@ export const requireSessionUser = createMiddleware<V1Env>(
 
 /**
  * 退会済み（`CLOSED`）の本人の要求を`403 ACCOUNT_CLOSED`で拒否する。
+ * 再開の確認と確定には掛けない。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#退会と再開のapi
  */
 export const rejectClosedAccount = createMiddleware<V1Env>(
@@ -103,3 +108,23 @@ export const rejectClosedAccount = createMiddleware<V1Env>(
     await next();
   },
 );
+
+/**
+ * 本人認証を求める経路で、確かめた本人を返す。
+ * `requireSessionUser`を通過した経路だけで使う。
+ */
+export function sessionUserOf(c: Context<V1Env>): SessionUser {
+  // `requireSessionUser`が本人のいない要求を拒否するため、必ず本人がいる。
+  return c.var.sessionUser!;
+}
+
+// --------------------------------------------------
+
+/**
+ * メソッドと経路の組の一覧から、要求が一致するかを判定する関数を作る。
+ */
+function createRouteMatcher(routes: readonly (readonly [string, string])[]) {
+  const router = new TrieRouter<true>();
+  for (const [method, path] of routes) router.add(method, path, true);
+  return (c: Context): boolean => router.match(c.req.method, c.req.path)[0].length > 0;
+}

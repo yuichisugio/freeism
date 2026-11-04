@@ -1,15 +1,18 @@
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 
+import type { PointsStatus } from "../../domain/users/points-user";
 import { user } from "../db/schema/auth";
 import { getAuth } from "./auth";
 
 /**
  * Cookieセッションで確かめた本人。
+ * `sessionToken`は要求のCookieが指すセッションのトークンで、退会でこのアカウントのCookieを消すときに使う。
  */
 export interface SessionUser {
   id: string;
-  pointsStatus: "ACTIVE" | "CLOSED";
+  pointsStatus: PointsStatus;
+  sessionToken: string;
 }
 
 /**
@@ -30,5 +33,9 @@ export async function findSessionUser(env: Env, headers: Headers): Promise<Sessi
     .where(eq(user.id, session.user.id))
     .get();
   // 有効なセッションの本人のUser行は削除しないため、必ず存在する。
-  return { id: session.user.id, pointsStatus: row!.pointsStatus };
+  return {
+    id: session.user.id,
+    pointsStatus: row!.pointsStatus,
+    sessionToken: session.session.token,
+  };
 }

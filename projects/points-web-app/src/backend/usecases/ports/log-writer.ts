@@ -29,9 +29,26 @@ export interface LogEntry {
 }
 
 /**
+ * 監査で記録する項目。
+ * 重要度・`event`・処理時点の`timestamp`は、書く側が付ける。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#監査ログ
+ */
+export type AuditEntry = Omit<LogEntry, "level" | "event" | "timestamp">;
+
+/**
+ * 監査を記録する要求の、実行環境と通信ID。
+ * HTTPの層が要求ごとに作り、監査を記録するユースケースへ渡す。
+ */
+export type AuditContext = Pick<AuditEntry, "environment" | "requestId">;
+
+/**
  * 構造化ログを書く。
  * 出力に失敗しても、確定した業務結果と応答を保つため例外を投げない。
  */
 export interface LogWriter {
   write(entry: LogEntry): void;
+  /**
+   * 監査の記録を、重要度`info`・`event`の`AUDIT`・処理時点を付けて書く。
+   */
+  audit(entry: AuditEntry): void;
 }

@@ -3,8 +3,10 @@ import { Hono } from "hono";
 
 import { createApiApp } from "./http/api-app";
 import type { V1Env } from "./http/api-env";
+import { createAccountClosureRoutes } from "./http/routes/account-closure-routes";
 import { D1AuthVerificationRepository } from "./infrastructure/db/repositories/d1-auth-verification-repository";
 import { D1IdempotencyResultRepository } from "./infrastructure/db/repositories/d1-idempotency-result-repository";
+import { D1UserRepository } from "./infrastructure/db/repositories/d1-user-repository";
 import { structuredLogWriter } from "./infrastructure/observability/structured-log-writer";
 import { deleteExpiredRecords } from "./usecases/delete-expired-records";
 
@@ -19,7 +21,14 @@ const DAILY_DELETION_LIMIT = 1_000;
  * @see ../../docs/specification/v0.2.1/details/all.ja.md#各領域の役割と依存関係
  */
 export function createApp() {
-  return createApiApp(new Hono<V1Env>(), { logWriter: structuredLogWriter });
+  const v1Routes = new Hono<V1Env>().route(
+    "/",
+    createAccountClosureRoutes({
+      createUserRepository: (env) => new D1UserRepository(drizzle(env.DB)),
+      logWriter: structuredLogWriter,
+    }),
+  );
+  return createApiApp(v1Routes, { logWriter: structuredLogWriter });
 }
 
 /**

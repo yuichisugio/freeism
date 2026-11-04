@@ -1,11 +1,7 @@
 import { createAccessControl } from "better-auth/plugins/access";
 import { defaultStatements as adminStatements } from "better-auth/plugins/admin/access";
 
-/**
- * アプリ全体管理者のロール名。
- * Adminプラグインの`user.role`へ保存する。
- */
-export const APP_ADMIN_ROLE = "appAdmin";
+import { APP_ADMIN_ROLE, USER_ROLE } from "../../domain/users/app-admin";
 
 const adminAccessControl = createAccessControl(adminStatements);
 
@@ -18,7 +14,7 @@ export const adminAccess = {
   ac: adminAccessControl,
   roles: {
     [APP_ADMIN_ROLE]: adminAccessControl.newRole({ user: ["list", "set-role", "ban"] }),
-    user: adminAccessControl.newRole({ user: [], session: [] }),
+    [USER_ROLE]: adminAccessControl.newRole({ user: [], session: [] }),
   },
 };
 

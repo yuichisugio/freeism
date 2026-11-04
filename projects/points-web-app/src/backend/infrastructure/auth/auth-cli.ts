@@ -11,6 +11,7 @@ import { createAuthOptions } from "./auth-options";
  */
 export const auth = betterAuth(
   createAuthOptions({
+    APP_ENV: "local",
     APP_ORIGIN: "http://localhost:3000",
     BETTER_AUTH_SECRETS: "1:schema-generation-secret-at-least-32-characters",
     GOOGLE_CLIENT_ID: "schema-generation-google-client-id",

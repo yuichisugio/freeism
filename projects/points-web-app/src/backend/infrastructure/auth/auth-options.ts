@@ -7,13 +7,18 @@ import { oAuthProxy } from "better-auth/plugins/oauth-proxy";
 import { organization } from "better-auth/plugins/organization";
 import { nanoid } from "nanoid";
 
-import { APP_ADMIN_ROLE, adminAccess, organizationAccess } from "./access-control";
+import { APP_ADMIN_ROLE } from "../../domain/users/app-admin";
+import { INITIAL_PROFILE } from "../../domain/users/points-user";
+import { structuredLogWriter } from "../observability/structured-log-writer";
+import { adminAccess, organizationAccess } from "./access-control";
+import { appAdminGuards } from "./app-admin-guards";
 
 /**
  * 認証設定の組み立てに使う環境の値。
  */
 export type AuthConfig = Pick<
   Env,
+  | "APP_ENV"
   | "APP_ORIGIN"
   | "BETTER_AUTH_SECRETS"
   | "GOOGLE_CLIENT_ID"
@@ -209,6 +214,7 @@ export function createAuthOptions(config: AuthConfig) {
       // stagingとPRプレビューは、stagingのcallbackを共有する。
       // 本番とローカルは自身のcallbackで受けるため、何もしない。
       oAuthProxy({ productionURL: config.OAUTH_PROXY_PRODUCTION_URL }),
+      appAdminGuards({ environment: config.APP_ENV, logWriter: structuredLogWriter }),
       pointsIndexes,
     ],
   } satisfies BetterAuthOptions;
@@ -289,7 +295,7 @@ function isAllowedForClosedAccount(path: string): boolean {
  */
 async function toInitialUser(providerId: LoginProviderId, accountId: string) {
   return {
-    name: "仮ユーザー",
+    name: INITIAL_PROFILE.name,
     email: await createSubstituteEmail(providerId, accountId),
     image: undefined,
     emailVerified: false,
