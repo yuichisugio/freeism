@@ -34,9 +34,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - name: Check Points
-        run: |
-          pnpm --filter @freeism/points-web-app exec vp check --no-fmt
-          pnpm --filter @freeism/points-web-app exec vp fmt src drizzle.config.ts package.json playwright.config.ts tsconfig.json vite.config.ts wrangler.jsonc --check
+        run: pnpm --filter @freeism/points-web-app check
 
       - name: Test Points
         run: pnpm --filter @freeism/points-web-app test

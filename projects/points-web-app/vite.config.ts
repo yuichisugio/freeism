@@ -40,6 +40,14 @@ export default defineConfig(({ mode }) => ({
         ],
   // Google・GitHubのcallbackに登録したローカルのoriginに合わせる。
   server: { port: 3000, strictPort: true },
+  // 実装しない古い版の仕様書は、書かれた当時の書式のまま残す。
+  fmt: {
+    ignorePatterns: [
+      "docs/specification/v0.1/**",
+      "docs/specification/v0.2/**",
+      "docs/specification/v0.4/**",
+    ],
+  },
   test: {
     // テストがまだないprojectを、失敗として扱わない。
     passWithNoTests: true,
