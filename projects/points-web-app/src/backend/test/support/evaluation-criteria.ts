@@ -49,6 +49,46 @@ export async function createEvaluationCriterion(
 }
 
 /**
+ * 評価軸を、標準の処理を通さずにD1へ入れ、そのIDを返す。
+ * 指定しない項目は、公開・利用中・最小単位1にする。
+ * `minimumUnits`は古い順の最小単位とし、i番目をUnixミリ秒iから適用するバージョンにする。
+ * 評価軸の並び順を確かめるため、IDを指定できる。
+ */
+export async function insertEvaluationCriterion({
+  id = `criterion_${crypto.randomUUID()}`,
+  name = "テストの評価軸",
+  status = "ACTIVE",
+  isPublic = true,
+  minimumUnits = ["1"],
+  updatedByUserId,
+}: {
+  id?: string;
+  name?: string;
+  status?: "ACTIVE" | "INACTIVE";
+  isPublic?: boolean;
+  minimumUnits?: string[];
+  updatedByUserId: string;
+}): Promise<string> {
+  const organizationId = crypto.randomUUID();
+  await env.DB.batch([
+    env.DB.prepare(
+      "INSERT INTO organization (id, name, slug, created_at) VALUES (?1, 'evaluation-criterion', 'evaluation-criterion-' || ?1, 0)",
+    ).bind(organizationId),
+    env.DB.prepare(
+      `INSERT INTO evaluation_criterion (id, organization_id, name, description, status, is_public, updated_by_user_id, created_at, updated_at)
+      VALUES (?, ?, ?, '説明', ?, ?, ?, 0, 0)`,
+    ).bind(id, organizationId, name, status, isPublic ? 1 : 0, updatedByUserId),
+    ...minimumUnits.map((minimumUnit, effectiveAt) =>
+      env.DB.prepare(
+        `INSERT INTO evaluation_criterion_version (id, evaluation_criterion_id, auto_distribution_mode, minimum_unit, status, effective_at)
+        VALUES (?, ?, 'OWN_SHARE', ?, ?, ?)`,
+      ).bind(`ecver_${crypto.randomUUID()}`, id, minimumUnit, status, effectiveAt),
+    ),
+  ]);
+  return id;
+}
+
+/**
  * 評価軸のOrganizationのIDをD1から読む。
  */
 export async function organizationIdOf(evaluationCriterionId: string): Promise<string> {

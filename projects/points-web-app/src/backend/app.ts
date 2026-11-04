@@ -11,11 +11,13 @@ import {
   type EvaluationCriterionRouteDependencies,
 } from "./http/routes/evaluation-criterion-routes";
 import { createExchangeRateRoutes } from "./http/routes/exchange-rate-routes";
+import { createPointAccountRoutes } from "./http/routes/point-account-routes";
 import { createPointPackageAdminRoutes } from "./http/routes/point-package-admin-routes";
 import {
   createPointPackageRoutes,
   type PointPackageRouteDependencies,
 } from "./http/routes/point-package-routes";
+import { createPointHistoryRoutes } from "./http/routes/point-history-routes";
 import { createSearchRoutes } from "./http/routes/search-routes";
 import { createUserProfileRoutes } from "./http/routes/user-profile-routes";
 import { getAuth } from "./infrastructure/auth/auth";
@@ -25,6 +27,8 @@ import { D1AutoDistributionSettingRepository } from "./infrastructure/db/reposit
 import { D1EvaluationCriterionRepository } from "./infrastructure/db/repositories/d1-evaluation-criterion-repository";
 import { D1ExchangeRateRepository } from "./infrastructure/db/repositories/d1-exchange-rate-repository";
 import { D1IdempotencyResultRepository } from "./infrastructure/db/repositories/d1-idempotency-result-repository";
+import { D1PointAccountRepository } from "./infrastructure/db/repositories/d1-point-account-repository";
+import { D1PointHistoryRepository } from "./infrastructure/db/repositories/d1-point-history-repository";
 import { D1PointPackageRepository } from "./infrastructure/db/repositories/d1-point-package-repository";
 import { D1ProfileSectionRepository } from "./infrastructure/db/repositories/d1-profile-section-repository";
 import { D1SearchRepository } from "./infrastructure/db/repositories/d1-search-repository";
@@ -44,6 +48,7 @@ const DAILY_DELETION_LIMIT = 1_000;
  */
 export function createApp() {
   const createUserRepository = (env: Env) => new D1UserRepository(drizzle(env.DB));
+  const createPointAccountRepository = (env: Env) => new D1PointAccountRepository(drizzle(env.DB));
   const evaluationCriterionDependencies: EvaluationCriterionRouteDependencies = {
     createEvaluationCriterionRepository: (env) =>
       new D1EvaluationCriterionRepository(drizzle(env.DB)),
@@ -60,13 +65,25 @@ export function createApp() {
   const v1Routes = new Hono<V1Env>()
     .route(
       "/",
-      createAccountClosureRoutes({ createUserRepository, logWriter: structuredLogWriter }),
+      createAccountClosureRoutes({
+        createUserRepository,
+        createPointAccountRepository,
+        logWriter: structuredLogWriter,
+      }),
     )
     .route(
       "/",
       createUserProfileRoutes({
         createUserRepository,
         createProfileSectionRepository: (env) => new D1ProfileSectionRepository(drizzle(env.DB)),
+      }),
+    )
+    .route("/", createPointAccountRoutes({ createUserRepository, createPointAccountRepository }))
+    .route(
+      "/",
+      createPointHistoryRoutes({
+        createUserRepository,
+        createPointHistoryRepository: (env) => new D1PointHistoryRepository(drizzle(env.DB)),
       }),
     )
     .route(

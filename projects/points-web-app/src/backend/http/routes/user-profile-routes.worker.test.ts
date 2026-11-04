@@ -2,8 +2,13 @@ import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vite-plus/test";
 
 import { putAutoDistributionSetting } from "../../test/support/auto-distribution";
-import { createEvaluationCriterion, sendJson } from "../../test/support/evaluation-criteria";
+import {
+  createEvaluationCriterion,
+  insertEvaluationCriterion,
+  sendJson,
+} from "../../test/support/evaluation-criteria";
 import { signInAsAppAdmin, signInAsNewUser } from "../../test/support/oauth-login";
+import { insertAmountVisibility, insertPointAccount } from "../../test/support/point-ledger";
 import { axisOf, createPointPackage } from "../../test/support/point-packages";
 import { createTestBrowser, type TestBrowser } from "../../test/support/test-browser";
 import {
@@ -172,6 +177,161 @@ describe("利用者の詳細の取得", () => {
 
     expect(response.status).toBe(404);
     expect(await response.json()).toMatchObject({ code: "RESOURCE_NOT_FOUND" });
+  });
+});
+
+/**
+ * 利用者の詳細のポイント一覧を取り出す。
+ */
+async function pointsSectionOf(browser: TestBrowser, userId: string) {
+  const response = await queryUser(browser, userId);
+  return (await response.json<{ data: { points: unknown } }>()).data.points;
+}
+
+/**
+ * ポイント一覧の区画で、本人と他人に返す評価軸・金額の違いを確かめる。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#利用者のプロフィール取得api
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#公開する情報と画面の構成
+ */
+describe("ポイント一覧の区画", () => {
+  it("本人には、非公開・停止中の軸と0・負の額を含む全口座を評価軸ID昇順で返し、使える額を最新の最小単位で求める", async () => {
+    const { browser, userId } = await signInAsNewUser();
+    const prefix = `criterion_${crypto.randomUUID()}`;
+    const stopped = await insertEvaluationCriterion({
+      id: `${prefix}-2`,
+      name: "停止中の非公開の軸",
+      status: "INACTIVE",
+      isPublic: false,
+      updatedByUserId: userId,
+    });
+    const unitChanged = await insertEvaluationCriterion({
+      id: `${prefix}-1`,
+      name: "単位を変えた軸",
+      minimumUnits: ["0.01", "0.1"],
+      updatedByUserId: userId,
+    });
+    await insertPointAccount({
+      userId,
+      evaluationCriterionId: stopped,
+      balance: "-1.23",
+      evaluationTotal: "0",
+    });
+    await insertPointAccount({
+      userId,
+      evaluationCriterionId: unitChanged,
+      balance: "1.23",
+      evaluationTotal: "5",
+    });
+    await insertAmountVisibility({
+      userId,
+      evaluationCriterionId: unitChanged,
+      isBalancePublic: true,
+    });
+
+    expect(await pointsSectionOf(browser, userId)).toEqual({
+      isPublic: false,
+      items: [
+        {
+          evaluationCriterionId: unitChanged,
+          name: "単位を変えた軸",
+          status: "ACTIVE",
+          isBalancePublic: true,
+          isEvaluationTotalPublic: false,
+          balance: "1.23",
+          evaluationTotal: "5",
+          minimumUnit: "0.1",
+          spendableBalance: "1.2",
+        },
+        {
+          evaluationCriterionId: stopped,
+          name: "停止中の非公開の軸",
+          status: "INACTIVE",
+          isBalancePublic: false,
+          isEvaluationTotalPublic: false,
+          balance: "-1.23",
+          evaluationTotal: "0",
+          minimumUnit: "1",
+          spendableBalance: "0",
+        },
+      ],
+    });
+  });
+
+  it("他人には、公開の評価軸で金額のどちらかを公開した軸だけを返し、非公開の金額と、残高を返さない軸の使える額を省く", async () => {
+    const userId = await insertUser({ isProfilePublic: true, isPointListPublic: true });
+    const prefix = `criterion_${crypto.randomUUID()}`;
+    const axisWith = async (
+      suffix: string,
+      settings: { isPublic?: boolean; status?: "ACTIVE" | "INACTIVE" },
+      visibility: { isBalancePublic?: boolean; isEvaluationTotalPublic?: boolean } | null,
+    ) => {
+      const id = await insertEvaluationCriterion({
+        id: `${prefix}-${suffix}`,
+        name: `軸${suffix}`,
+        updatedByUserId: userId,
+        ...settings,
+      });
+      await insertPointAccount({
+        userId,
+        evaluationCriterionId: id,
+        balance: "-2",
+        evaluationTotal: "0",
+      });
+      if (visibility !== null) {
+        await insertAmountVisibility({ userId, evaluationCriterionId: id, ...visibility });
+      }
+      return id;
+    };
+    const balanceOnly = await axisWith("1", {}, { isBalancePublic: true });
+    const totalOnly = await axisWith("2", {}, { isEvaluationTotalPublic: true });
+    await axisWith("3", {}, {});
+    await axisWith("4", {}, null);
+    await axisWith(
+      "5",
+      { isPublic: false },
+      { isBalancePublic: true, isEvaluationTotalPublic: true },
+    );
+    const stopped = await axisWith(
+      "6",
+      { status: "INACTIVE" },
+      { isBalancePublic: true, isEvaluationTotalPublic: true },
+    );
+
+    expect(await pointsSectionOf(createTestBrowser(), userId)).toEqual({
+      isPublic: true,
+      items: [
+        {
+          evaluationCriterionId: balanceOnly,
+          name: "軸1",
+          status: "ACTIVE",
+          isBalancePublic: true,
+          isEvaluationTotalPublic: false,
+          balance: "-2",
+          minimumUnit: "1",
+          spendableBalance: "0",
+        },
+        {
+          evaluationCriterionId: totalOnly,
+          name: "軸2",
+          status: "ACTIVE",
+          isBalancePublic: false,
+          isEvaluationTotalPublic: true,
+          evaluationTotal: "0",
+          minimumUnit: "1",
+        },
+        {
+          evaluationCriterionId: stopped,
+          name: "軸6",
+          status: "INACTIVE",
+          isBalancePublic: true,
+          isEvaluationTotalPublic: true,
+          balance: "-2",
+          evaluationTotal: "0",
+          minimumUnit: "1",
+          spendableBalance: "0",
+        },
+      ],
+    });
   });
 });
 
@@ -347,18 +507,79 @@ describe("本人のプロフィールの設定", () => {
     expect(await response.json()).toMatchObject({ code: "VALIDATION_FAILED" });
   });
 
+  it("評価軸の金額の公開設定だけを送ると、送った公開設定だけを上書きし、ほかの設定を保つ", async () => {
+    const { browser, userId } = await signInAsNewUser();
+    const prefix = `criterion_${crypto.randomUUID()}`;
+    const saved = await insertEvaluationCriterion({ id: `${prefix}-1`, updatedByUserId: userId });
+    const fresh = await insertEvaluationCriterion({ id: `${prefix}-2`, updatedByUserId: userId });
+    for (const evaluationCriterionId of [saved, fresh]) {
+      await insertPointAccount({ userId, evaluationCriterionId, balance: "3" });
+    }
+    await insertAmountVisibility({
+      userId,
+      evaluationCriterionId: saved,
+      isBalancePublic: true,
+      isEvaluationTotalPublic: true,
+    });
+
+    const response = await patchUser(browser, userId, {
+      points: {
+        items: [
+          { evaluationCriterionId: saved, isBalancePublic: false },
+          { evaluationCriterionId: fresh, isEvaluationTotalPublic: true },
+        ],
+      },
+    });
+
+    expect(response.status).toBe(200);
+    const { data } = await response.json<{
+      data: { isPublic: boolean; basicInfo: unknown; points: { items: object[] } };
+    }>();
+    const initial = initialOwnerProfile(userId);
+    expect(data.isPublic).toBe(false);
+    expect(data.basicInfo).toEqual(initial.basicInfo);
+    expect(data.points.items).toEqual([
+      expect.objectContaining({
+        evaluationCriterionId: saved,
+        isBalancePublic: false,
+        isEvaluationTotalPublic: true,
+      }),
+      expect.objectContaining({
+        evaluationCriterionId: fresh,
+        isBalancePublic: false,
+        isEvaluationTotalPublic: true,
+      }),
+    ]);
+  });
+
   it("本人がポイントを持たない評価軸を指定すると、404 RESOURCE_NOT_FOUND を返し、ほかの項目も保存しない", async () => {
     const { browser, userId } = await signInAsNewUser();
+    const other = await insertUser();
+    const held = await insertEvaluationCriterion({ updatedByUserId: userId });
+    const notHeld = await insertEvaluationCriterion({ updatedByUserId: userId });
+    await insertPointAccount({ userId, evaluationCriterionId: held });
+    await insertPointAccount({ userId: other, evaluationCriterionId: notHeld });
 
     const response = await patchUser(browser, userId, {
       isPublic: true,
-      points: { items: [{ evaluationCriterionId: "criterion-1", isBalancePublic: true }] },
+      points: {
+        items: [
+          { evaluationCriterionId: held, isBalancePublic: true },
+          { evaluationCriterionId: notHeld, isBalancePublic: true },
+        ],
+      },
     });
 
     expect(response.status).toBe(404);
     expect(await response.json()).toMatchObject({ code: "RESOURCE_NOT_FOUND" });
     const ownerView = await queryUser(browser, userId);
-    expect((await ownerView.json<{ data: unknown }>()).data).toEqual(initialOwnerProfile(userId));
+    expect((await ownerView.json<{ data: { isPublic: boolean } }>()).data.isPublic).toBe(false);
+    const visibilities = await env.DB.prepare(
+      "SELECT count(*) AS count FROM point_amount_visibility WHERE user_id = ?",
+    )
+      .bind(userId)
+      .first<number>("count");
+    expect(visibilities).toBe(0);
   });
 
   it.each([

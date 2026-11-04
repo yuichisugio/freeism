@@ -6,8 +6,10 @@ import * as v from "valibot";
 import { findAccountSessionCookies } from "../../infrastructure/auth/session-cookies";
 import { closeAccount } from "../../usecases/account-closure/close-account";
 import { previewAccountClosure } from "../../usecases/account-closure/preview-account-closure";
+import { previewAccountReopening } from "../../usecases/account-closure/preview-account-reopening";
 import { reopenAccount } from "../../usecases/account-closure/reopen-account";
 import type { LogWriter } from "../../usecases/ports/log-writer";
+import type { PointAccountRepository } from "../../usecases/ports/point-account-repository";
 import type { UserRepository } from "../../usecases/ports/user-repository";
 import type { V1Env } from "../api-env";
 import { auditContextOf } from "../audit-context";
@@ -21,6 +23,7 @@ import { successResponse } from "../success-response";
  */
 export interface AccountClosureRouteDependencies {
   createUserRepository: (env: Env) => UserRepository;
+  createPointAccountRepository: (env: Env) => PointAccountRepository;
   logWriter: LogWriter;
 }
 
@@ -37,6 +40,7 @@ const emptyBodySchema = v.object({});
  */
 export function createAccountClosureRoutes({
   createUserRepository,
+  createPointAccountRepository,
   logWriter,
 }: AccountClosureRouteDependencies) {
   const emptyBody = [jsonBody(), sValidator("json", emptyBodySchema, validationHook)] as const;
@@ -62,8 +66,12 @@ export function createAccountClosureRoutes({
         return successResponse(c, data);
       })
       // operationId: previewAccountReopening
-      // 評価軸ごとの残高・累計評価額を持つ表がまだないため、空の一覧を返す。
-      .query("/me/reopening/preview", ...emptyBody, (c) => successResponse(c, { points: [] }))
+      .query("/me/reopening/preview", ...emptyBody, async (c) =>
+        successResponse(
+          c,
+          await previewAccountReopening(createPointAccountRepository(c.env), sessionUserOf(c).id),
+        ),
+      )
       // operationId: reopenAccount
       .post("/me/reopening", ...emptyBody, async (c) =>
         successResponse(

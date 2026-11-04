@@ -1,3 +1,4 @@
+import type { PointAmountVisibilityChange } from "../../domain/points/point-account";
 import type { AppAdmin } from "../../domain/users/app-admin";
 import type { PersonProfile, PointsUser, ProfileSettings } from "../../domain/users/points-user";
 
@@ -9,6 +10,17 @@ export interface AdminMembership {
   targetType: "APP" | "EVALUATION_CRITERION" | "POINT_PACKAGE" | "OAUTH_CLIENT";
   targetId: string | null;
   name: string | null;
+}
+
+/**
+ * 本人が保存するプロフィールの設定の変更。
+ * `settings`は送った項目だけを持ち、`amountVisibilities`は本人が口座を持つ評価軸だけを重複なく持つ。
+ * `now`は金額の公開設定の更新日時（Unixミリ秒）とする。
+ */
+export interface ProfileSettingsUpdate {
+  settings: Partial<ProfileSettings>;
+  amountVisibilities: readonly PointAmountVisibilityChange[];
+  now: number;
 }
 
 /**
@@ -29,10 +41,11 @@ export interface UserRepository {
   findPeople(userIds: readonly string[]): Promise<Map<string, PersonProfile>>;
 
   /**
-   * 指定した表示名・説明・公開設定だけを1つの原子処理で上書きし、保存後の利用者を返す。
+   * 指定した表示名・説明・公開設定と、評価軸ごとの金額の公開設定だけを1つの原子処理で上書きし、保存後の利用者を返す。
+   * 金額の公開設定の行がない評価軸は、両方とも非公開の行を用意してから上書きする。
    * 存在する利用者だけを指定する。
    */
-  updateProfileSettings(userId: string, changes: Partial<ProfileSettings>): Promise<PointsUser>;
+  updateProfileSettings(userId: string, update: ProfileSettingsUpdate): Promise<PointsUser>;
 
   /**
    * 全体管理者（`appAdmin`）の全員を、操作できるかの判定に使う状態とともに返す。
@@ -48,6 +61,7 @@ export interface UserRepository {
   /**
    * 退会を一括確定する。
    * 固定情報を初期値へ戻し、`CLOSED`にし、全体管理者と全管理者所属を解除し、本人の全セッションを削除する。
+   * 評価軸ごとの金額の公開設定を削除し、残高・累計評価額は残す。
    * 自動分配が有効か登録を持つなら、`now`（Unixミリ秒）から適用する登録0件・無効のバージョンを足して解除する。
    * 失敗した場合は全件を反映しない。
    */

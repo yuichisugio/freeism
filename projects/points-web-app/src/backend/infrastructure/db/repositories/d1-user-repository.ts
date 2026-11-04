@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 
 import { type AppAdmin, APP_ADMIN_ROLE, USER_ROLE } from "../../../domain/users/app-admin";
@@ -8,9 +9,14 @@ import {
   type PointsUser,
   type ProfileSettings,
 } from "../../../domain/users/points-user";
-import type { AdminMembership, UserRepository } from "../../../usecases/ports/user-repository";
+import type {
+  AdminMembership,
+  ProfileSettingsUpdate,
+  UserRepository,
+} from "../../../usecases/ports/user-repository";
 import { member, session, user } from "../schema/auth";
 import { evaluationCriterion } from "../schema/evaluation-criterion";
+import { pointAmountVisibility } from "../schema/point-ledger";
 import { pointPackage } from "../schema/point-package";
 import { clearAutoDistributionQuery } from "./d1-auto-distribution-setting-repository";
 
@@ -61,18 +67,22 @@ export class D1UserRepository implements UserRepository {
     return new Map(rows.map((row) => [row.userId, row]));
   }
 
+  /**
+   * 利用者の列の更新と、金額の公開設定の用意・更新を1つのbatchで確定する。
+   * 利用者の列に変更がなければ、更新せずに読む。
+   * D1の1つの文の引数の上限（100個）を超えないよう、評価軸ごとの公開設定はJSONの配列1つで渡す。
+   * @see ../../../http/routes/user-profile-routes.worker.test.ts
+   */
   async updateProfileSettings(
     userId: string,
-    changes: Partial<ProfileSettings>,
+    { settings, amountVisibilities, now }: ProfileSettingsUpdate,
   ): Promise<PointsUser> {
-    const row = await this.db
-      .update(user)
-      .set(changes)
-      .where(eq(user.id, userId))
-      .returning(pointsUserColumns)
-      .get();
-    // 存在する利用者だけを指定するため、必ず更新後の行がある。
-    return row!;
+    const [rows] = await this.db.batch([
+      this.userSettingsQuery(userId, settings),
+      ...amountVisibilityQueries(this.db, userId, amountVisibilities, now),
+    ]);
+    // 存在する利用者だけを指定するため、必ず保存後の行がある。
+    return rows[0]!;
   }
 
   async listAppAdmins(): Promise<AppAdmin[]> {
@@ -113,6 +123,7 @@ export class D1UserRepository implements UserRepository {
         .where(eq(user.id, userId)),
       this.db.delete(member).where(eq(member.userId, userId)),
       clearAutoDistributionQuery(this.db, userId, now),
+      this.db.delete(pointAmountVisibility).where(eq(pointAmountVisibility.userId, userId)),
       this.db.delete(session).where(eq(session.userId, userId)),
     ]);
   }
@@ -124,4 +135,58 @@ export class D1UserRepository implements UserRepository {
       .where(and(eq(user.id, userId), eq(user.pointsStatus, "CLOSED")));
     return result.meta.changes > 0;
   }
+
+  // --------------------------------------------------
+
+  /**
+   * 利用者の列を更新して保存後の行を返す文を作る。
+   * 値のある項目がなければ、更新せずに今の行を読む文にする。
+   * drizzle-ormは値のない`set()`を拒否するため、更新の文を作らない。
+   */
+  private userSettingsQuery(userId: string, settings: Partial<ProfileSettings>) {
+    const where = eq(user.id, userId);
+    if (Object.values(settings).every((value) => value === undefined)) {
+      return this.db.select(pointsUserColumns).from(user).where(where);
+    }
+    return this.db.update(user).set(settings).where(where).returning(pointsUserColumns);
+  }
+}
+
+// --------------------------------------------------
+
+/**
+ * 評価軸ごとの金額の公開設定を保存する文を作る。
+ * 行のない評価軸に両方とも非公開の行を用意してから、送った公開設定だけを上書きする。
+ * JSONの真偽値は`->>`で1・0になり、送っていない項目は`NULL`になるため今の値を保つ。
+ */
+function amountVisibilityQueries(
+  db: DrizzleD1Database,
+  userId: string,
+  amountVisibilities: ProfileSettingsUpdate["amountVisibilities"],
+  now: number,
+): BatchItem<"sqlite">[] {
+  if (amountVisibilities.length === 0) return [];
+  const items = JSON.stringify(amountVisibilities);
+  return [
+    db
+      .insert(pointAmountVisibility)
+      .select(
+        sql`SELECT ${userId}, value ->> '$.evaluationCriterionId', 0, 0, ${now} FROM json_each(${items}) WHERE true`,
+      )
+      .onConflictDoNothing(),
+    db
+      .update(pointAmountVisibility)
+      .set({
+        isBalancePublic: sql`coalesce(item.value ->> '$.isBalancePublic', ${pointAmountVisibility.isBalancePublic})`,
+        isEvaluationTotalPublic: sql`coalesce(item.value ->> '$.isEvaluationTotalPublic', ${pointAmountVisibility.isEvaluationTotalPublic})`,
+        updatedAt: now,
+      })
+      .from(sql`json_each(${items}) AS item`)
+      .where(
+        and(
+          eq(pointAmountVisibility.userId, userId),
+          sql`${pointAmountVisibility.evaluationCriterionId} = item.value ->> '$.evaluationCriterionId'`,
+        ),
+      ),
+  ];
 }

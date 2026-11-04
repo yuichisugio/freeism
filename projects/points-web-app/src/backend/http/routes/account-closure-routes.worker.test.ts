@@ -9,6 +9,7 @@ import {
   adminUserIdsOf,
   createEvaluationCriterion,
   insertAdminMember,
+  insertEvaluationCriterion,
 } from "../../test/support/evaluation-criteria";
 import {
   findLoginOwnerId,
@@ -18,6 +19,7 @@ import {
   signInAsNewUser,
   signInWith,
 } from "../../test/support/oauth-login";
+import { insertAmountVisibility, insertPointAccount } from "../../test/support/point-ledger";
 import {
   axisOf,
   createPointPackage,
@@ -352,6 +354,68 @@ describe("再開", () => {
         nextStatus: "ACTIVE",
       }),
     );
+  });
+
+  it("退会で金額の公開設定を消して残高・累計評価額を残し、再開の確認で非公開・停止中の軸と0・負の額を評価軸ID昇順で返す", async () => {
+    const login = googleLogin();
+    const firstBrowser = createTestBrowser();
+    await signInWith(firstBrowser, login);
+    const userId = await findLoginOwnerId(login);
+    const prefix = `criterion_${crypto.randomUUID()}`;
+    const stopped = await insertEvaluationCriterion({
+      id: `${prefix}-2`,
+      name: "停止中の非公開の軸",
+      status: "INACTIVE",
+      isPublic: false,
+      updatedByUserId: userId,
+    });
+    const negative = await insertEvaluationCriterion({
+      id: `${prefix}-1`,
+      name: "負の残高の軸",
+      updatedByUserId: userId,
+    });
+    await insertPointAccount({ userId, evaluationCriterionId: stopped });
+    await insertPointAccount({
+      userId,
+      evaluationCriterionId: negative,
+      balance: "-5.5",
+      evaluationTotal: "3",
+    });
+    await insertAmountVisibility({
+      userId,
+      evaluationCriterionId: negative,
+      isBalancePublic: true,
+      isEvaluationTotalPublic: true,
+    });
+
+    await sendEmptyJson(firstBrowser, "POST", "/api/v1/me/closure");
+    const browser = createTestBrowser();
+    await signInWith(browser, login);
+    const response = await sendEmptyJson(browser, "QUERY", "/api/v1/me/reopening/preview");
+
+    const visibilities = await env.DB.prepare(
+      "SELECT count(*) AS count FROM point_amount_visibility WHERE user_id = ?",
+    )
+      .bind(userId)
+      .first<number>("count");
+    expect(visibilities).toBe(0);
+    expect(response.status).toBe(200);
+    expect((await response.json<{ data: unknown }>()).data).toEqual({
+      points: [
+        {
+          evaluationCriterionId: negative,
+          name: "負の残高の軸",
+          balance: "-5.5",
+          evaluationTotal: "3",
+        },
+        {
+          evaluationCriterionId: stopped,
+          name: "停止中の非公開の軸",
+          balance: "0",
+          evaluationTotal: "0",
+        },
+      ],
+    });
   });
 
   it("利用中の本人の再開は、何も変えずに同じ結果を返す", async () => {

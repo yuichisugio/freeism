@@ -1,3 +1,4 @@
+import type { PointAmountVisibilityChange } from "../../domain/points/point-account";
 import { canViewProfile, type ProfileSettings } from "../../domain/users/points-user";
 import { UsecaseError } from "../usecase-error";
 import {
@@ -13,14 +14,7 @@ import {
 export interface UserProfilePatch {
   isPublic?: boolean;
   basicInfo?: { isPublic?: boolean; name?: string; description?: string };
-  points?: {
-    isPublic?: boolean;
-    items?: {
-      evaluationCriterionId: string;
-      isBalancePublic?: boolean;
-      isEvaluationTotalPublic?: boolean;
-    }[];
-  };
+  points?: { isPublic?: boolean; items?: PointAmountVisibilityChange[] };
   pointPackages?: { isPublic?: boolean };
   connections?: { isPublic?: boolean };
   history?: { isPublic?: boolean };
@@ -44,18 +38,21 @@ export async function updateUserProfile(
       target !== null && canViewProfile(target, null) ? "PERMISSION_DENIED" : "RESOURCE_NOT_FOUND",
     );
   }
-  // 評価軸ごとの金額の公開設定は、評価軸ごとの残高の表を作るときに、同じ原子処理で保存するよう加える。
-  const pointItems = patch.points?.items;
+  const amountVisibilities = patch.points?.items ?? [];
   if (
-    pointItems !== undefined &&
+    amountVisibilities.length > 0 &&
     !(await profileSections.holdsPoints(
       userId,
-      pointItems.map((item) => item.evaluationCriterionId),
+      amountVisibilities.map((item) => item.evaluationCriterionId),
     ))
   ) {
     throw new UsecaseError("RESOURCE_NOT_FOUND");
   }
-  const user = await users.updateProfileSettings(userId, toProfileSettings(patch));
+  const user = await users.updateProfileSettings(userId, {
+    settings: toProfileSettings(patch),
+    amountVisibilities,
+    now: Date.now(),
+  });
   return describeUserProfile(profileSections, user, actorId);
 }
 
