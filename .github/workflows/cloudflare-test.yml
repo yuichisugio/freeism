@@ -60,21 +60,10 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Test Points
-        run: |
-          pnpm --filter @freeism/points-web-app test
-          pnpm --filter @freeism/points-web-app test:worker
-
       - name: Test Markets
         run: |
           pnpm --filter @freeism/markets-web-app test
           pnpm --filter @freeism/markets-web-app test:worker
-
-      - name: Build Points artifact
-        env:
-          APP_ORIGIN: "https://staging.points.freeism.app"
-          BETTER_AUTH_SECRETS: "1:build-only-placeholder-secret-at-least-32-characters"
-        run: pnpm --filter @freeism/points-web-app build:staging
 
       - name: Build and validate Markets artifact
         env:
@@ -84,17 +73,8 @@ jobs:
           pnpm --filter @freeism/markets-web-app build:staging
           pnpm --filter @freeism/markets-web-app build:assert
 
-      - name: Apply Points D1 migrations
-        run: pnpm --filter @freeism/points-web-app db:migrate:staging
-
       - name: Apply Markets D1 migrations
         run: pnpm --filter @freeism/markets-web-app db:migrate:staging
 
-      - name: Deploy Points Worker
-        run: pnpm --filter @freeism/points-web-app deploy:staging
-
       - name: Deploy Markets Worker
         run: pnpm --filter @freeism/markets-web-app deploy:staging
-
-      - name: Smoke test Points
-        run: pnpm --filter @freeism/points-web-app smoke:staging

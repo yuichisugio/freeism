@@ -1,0 +1,75 @@
+import { Hono } from "hono";
+import { except } from "hono/combine";
+import { csrf } from "hono/csrf";
+import { methodNotAllowed } from "hono/method-not-allowed";
+import { prettyJSON } from "hono/pretty-json";
+
+import { getAuth } from "../infrastructure/auth/auth";
+import type { LogWriter } from "../usecases/ports/log-writer";
+import type { ApiEnv, V1Env } from "./api-env";
+import {
+  authenticate,
+  isPublicRead,
+  rejectClosedAccount,
+  requireSessionUser,
+} from "./auth/authentication-middleware";
+import {
+  createErrorHandler,
+  handleNotFound,
+  respondMethodNotAllowed,
+} from "./middleware/error-handlers";
+import {
+  AUTH_MANAGEMENT_PATHS,
+  rateLimit,
+  rateLimitAuthManagement,
+  retryAfterForAuthRateLimit,
+} from "./middleware/rate-limit-middleware";
+import {
+  exposeRequestId,
+  issueRequestId,
+  noStore,
+  securityHeaders,
+} from "./middleware/response-headers-middleware";
+
+/**
+ * Points APIのHonoアプリを組み立てる。
+ * Better Authの認証APIは`/api/auth`、Points独自のAPIは`/api/v1`の配下へ置き、`v1Routes`を`/api/v1`へ加える。
+ * すべての応答に通信ID・セキュリティヘッダーを付け、`/api/*`の応答は保存させない。
+ * @see ../../../docs/specification/v0.2.1/details/all.ja.md#httpリクエストhttpレスポンス
+ * @see ../../../docs/specification/v0.2.1/details/all.ja.md#各領域の役割と依存関係
+ */
+export function createApiApp(v1Routes: Hono<V1Env>, { logWriter }: { logWriter: LogWriter }) {
+  return new Hono<ApiEnv>()
+    .use(issueRequestId)
+    .use(exposeRequestId)
+    .use(securityHeaders)
+    .use("/api/*", noStore)
+    .use(except("/api/auth/*", prettyJSON({ force: true })))
+    .use("/api/auth/*", retryAfterForAuthRateLimit)
+    .on(["GET", "POST"], AUTH_MANAGEMENT_PATHS, rateLimitAuthManagement)
+    .on(["GET", "POST"], "/api/auth/*", (c) => getAuth(c.env).handler(c.req.raw))
+    .route("/api/v1", createV1App(v1Routes))
+    .notFound(handleNotFound)
+    .onError(createErrorHandler(logWriter));
+}
+
+// --------------------------------------------------
+
+/**
+ * Points独自APIの共通の前処理を、`v1Routes`の経路へ掛ける。
+ * 要求元を検査し、公開の取得を除いて本人認証を既定で求め、操作主体の枠で回数を数える。
+ * 未対応のメソッドは、Better Authの404を405にしないようこのサブアプリだけで判定する。
+ * @see ../../../docs/specification/v0.2.1/details/all.ja.md#管理操作の認証権限
+ * @see ../../../docs/specification/v0.2.1/details/all.ja.md#cookiecsrforigin
+ */
+function createV1App(v1Routes: Hono<V1Env>): Hono<V1Env> {
+  const v1 = new Hono<V1Env>();
+  return v1
+    .use(methodNotAllowed({ app: v1, onMethodNotAllowed: respondMethodNotAllowed }))
+    .use(csrf())
+    .use(authenticate)
+    .use(except(isPublicRead, requireSessionUser))
+    .use(rejectClosedAccount)
+    .use(rateLimit)
+    .route("/", v1Routes);
+}

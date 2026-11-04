@@ -1,6 +1,6 @@
 import startHandler from "@tanstack/react-start/server-entry";
 
-import { createApp } from "./app";
+import { createApp, runDailyJobs } from "./app";
 
 /**
  * Honoアプリで処理する経路の接頭辞。
@@ -28,5 +28,7 @@ export default {
   /**
    * Cron Triggersの日次の起動を受ける。
    */
-  scheduled() {},
+  scheduled(controller, env) {
+    return runDailyJobs(env, controller.scheduledTime);
+  },
 } satisfies ExportedHandler<Env>;

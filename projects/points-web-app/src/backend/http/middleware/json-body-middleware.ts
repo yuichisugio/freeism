@@ -1,0 +1,75 @@
+import { bodyLimit } from "hono/body-limit";
+import { createMiddleware } from "hono/factory";
+import * as v from "valibot";
+
+import { ProblemError, type ProblemFieldError } from "../problem-details";
+
+/**
+ * 通常のJSON要求の本文全体の上限（64KiB）。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#csvの要求形式と容量上限
+ */
+export const JSON_BODY_MAX_BYTES = 65_536;
+
+/**
+ * パラメーターを付けてもよい`application/json`。
+ * 大文字・小文字を区別せず、`charset`などのパラメーターは解析して読み飛ばす。
+ * JSONはUTF-8で読むため、`charset`の値で受け付けを変えない。
+ * `sValidator('json', ...)`が本文を解析する形式に含まれる書き方に限る。
+ */
+const JSON_CONTENT_TYPE = /^application\/json(?:;\s*[a-zA-Z0-9-]+=[^;]+)*$/i;
+
+/**
+ * JSON本文の形式と容量を、`sValidator('json', ...)`で解析する前に検査するミドルウェアを作る。
+ * `Content-Type`の欠落は400、JSON以外は415、上限を超える本文は解析する前に413で拒否する。
+ * QUERYでは、対応する問い合わせ形式を`Accept-Query`で示す。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#httpメソッドと入力
+ * @see ./json-request.worker.test.ts
+ */
+export function jsonBody(maxSize = JSON_BODY_MAX_BYTES) {
+  const limitBody = bodyLimit({
+    maxSize,
+    onError: () => {
+      throw new ProblemError("REQUEST_BODY_TOO_LARGE");
+    },
+  });
+  return createMiddleware(async function jsonBody(c, next) {
+    if (c.req.method === "QUERY") c.header("Accept-Query", "application/json");
+    const contentType = c.req.header("content-type");
+    if (contentType === undefined) throw new ProblemError("MALFORMED_REQUEST");
+    if (!JSON_CONTENT_TYPE.test(contentType)) throw new ProblemError("CONTENT_TYPE_UNSUPPORTED");
+    return limitBody(c, next);
+  });
+}
+
+/**
+ * `sValidator()`の検証の失敗を、全経路で共通の`422 VALIDATION_FAILED`へ変換する。
+ * 入れ子の項目は`getDotPath()`のパスを`field`へ入れる。
+ * 説明文に入力値を含めないため、Valibotの既定の説明文は使わない。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#失敗時の応答
+ */
+export function validationHook(
+  result: { success: true } | { success: false; error: readonly object[] },
+): void {
+  if (result.success) return;
+  // `sValidator()`は、Valibotの検証で生じた問題をそのまま渡す。
+  const issues = result.error as readonly v.BaseIssue<unknown>[];
+  throw new ProblemError("VALIDATION_FAILED", { errors: issues.map(toFieldError) });
+}
+
+// --------------------------------------------------
+
+/**
+ * Valibotの問題を、入力エラーの1件へ変換する。
+ */
+function toFieldError(issue: v.BaseIssue<unknown>): ProblemFieldError {
+  const field = v.getDotPath(issue);
+  const fieldPart = field === null ? {} : { field };
+  if (issue.kind === "schema" && issue.received === "undefined") {
+    return { ...fieldPart, code: "REQUIRED", message: "Enter a value." };
+  }
+  return {
+    ...fieldPart,
+    code: issue.kind === "schema" ? "INVALID_TYPE" : issue.type.toUpperCase(),
+    message: issue.expected === null ? "Enter a valid value." : `Expected ${issue.expected}.`,
+  };
+}

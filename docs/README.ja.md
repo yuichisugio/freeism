@@ -89,7 +89,6 @@ GitHub Actions のデプロイは、GitHub Environment ごとのシークレッ�
 | Environment          | 使うワークフロー                                                                                             | 起動条件           |
 | -------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------ |
 | `web-app-staging`    | `cloudflare-test.yml`、`main-docs-cloudflare-test.yml`、`main-web-app-cloudflare-test.yml`                   | `test/*` への push |
-| `web-app-staging`    | `points-pr-preview.yml`                                                                                      | プルリクエスト     |
 | `web-app-production` | `cloudflare-production.yml`、`main-docs-cloudflare-production.yml`、`main-web-app-cloudflare-production.yml` | `main` への push   |
 
 ### トークンの作成

@@ -4,24 +4,14 @@ import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import react from "@vitejs/plugin-react";
 import { configDefaults, defineConfig } from "vite-plus";
 
+import { TEST_SECRETS } from "./src/backend/test/support/test-secrets";
+import { staticSecurityHeaders } from "./src/shared/scripts/static-security-headers";
+
 /**
  * D1のマイグレーションの置き場所。
  * `drizzle.config.ts`の`out`と`wrangler.jsonc`の`migrations_dir`も同じ場所にする。
  */
 const D1_MIGRATIONS_DIR = "src/backend/infrastructure/db/drizzle";
-
-/**
- * Workersのテストで使うsecrets。
- * 外部のGoogle・GitHubへの通信はテスト用の応答へ置き換えるため、実際の資格情報は使わない。
- */
-const WORKER_TEST_SECRETS = {
-  BETTER_AUTH_SECRETS: "1:worker-test-secret-value-at-least-32-characters",
-  GOOGLE_CLIENT_ID: "worker-test-google-client-id",
-  GOOGLE_CLIENT_SECRET: "worker-test-google-client-secret",
-  GITHUB_CLIENT_ID: "worker-test-github-client-id",
-  GITHUB_CLIENT_SECRET: "worker-test-github-client-secret",
-  ACCOUNTS_KEY_ENCRYPTION_KEY: "d29ya2VyLXRlc3Qta2V5LWVuY3J5cHRpb24ta2V5LTE=",
-};
 
 /**
  * 開発・ビルド・テストの設定。
@@ -46,6 +36,7 @@ export default defineConfig(({ mode }) => ({
             },
           }),
           react(),
+          staticSecurityHeaders(),
         ],
   // Google・GitHubのcallbackに登録したローカルのoriginに合わせる。
   server: { port: 3000, strictPort: true },
@@ -83,7 +74,7 @@ export default defineConfig(({ mode }) => ({
             wrangler: { configPath: "./wrangler.jsonc" },
             miniflare: {
               bindings: {
-                ...WORKER_TEST_SECRETS,
+                ...TEST_SECRETS,
                 TEST_MIGRATIONS: await readD1Migrations({ migrationsDir: D1_MIGRATIONS_DIR }),
               },
             },

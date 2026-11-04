@@ -66,7 +66,6 @@ GitHub Actions deployments access Cloudflare with the `CLOUDFLARE_API_TOKEN` and
 | Environment          | Workflows                                                                                                    | Trigger          |
 | -------------------- | ------------------------------------------------------------------------------------------------------------ | ---------------- |
 | `web-app-staging`    | `cloudflare-test.yml`, `main-docs-cloudflare-test.yml`, `main-web-app-cloudflare-test.yml`                   | Push to `test/*` |
-| `web-app-staging`    | `points-pr-preview.yml`                                                                                      | Pull request     |
 | `web-app-production` | `cloudflare-production.yml`, `main-docs-cloudflare-production.yml`, `main-web-app-cloudflare-production.yml` | Push to `main`   |
 
 Create an Account API Token in the Cloudflare dashboard under Manage account → Account API tokens, with these two resource scopes.

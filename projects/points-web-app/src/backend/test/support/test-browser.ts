@@ -7,12 +7,25 @@ import { exports } from "cloudflare:workers";
 export const APP_ORIGIN = "http://localhost:3000";
 
 /**
+ * 要求を受け取るWorker。
+ */
+export interface TestWorker {
+  fetch(request: Request): Promise<Response>;
+}
+
+/**
  * 1つのブラウザとして、Cookieと接続元IPを保ってPoints Workerへ要求を送る。
  */
 export class TestBrowser {
   readonly #cookies = new Map<string, string>();
 
-  constructor(readonly ipAddress: string) {}
+  /**
+   * 送り先を指定しない場合は、テスト用の入口`worker-entry.ts`へ送る。
+   */
+  constructor(
+    readonly ipAddress: string,
+    readonly worker: TestWorker = exports.default,
+  ) {}
 
   /**
    * Cookieと接続元IPを付けて要求を送り、応答のCookieを保存する。
@@ -22,18 +35,19 @@ export class TestBrowser {
     const headers = new Headers(init.headers);
     headers.set("cf-connecting-ip", this.ipAddress);
     // ブラウザと同じく、GET以外の要求には要求元のoriginを付ける。
-    if (init.method !== undefined && init.method !== "GET") headers.set("origin", APP_ORIGIN);
+    // 他サイトからの要求を表すテストでは、指定したoriginを使う。
+    if (init.method !== undefined && init.method !== "GET" && !headers.has("origin")) {
+      headers.set("origin", APP_ORIGIN);
+    }
     if (this.#cookies.size > 0) {
       headers.set(
         "cookie",
         [...this.#cookies].map(([name, value]) => `${name}=${value}`).join("; "),
       );
     }
-    const response = await exports.default.fetch(new URL(path, APP_ORIGIN), {
-      ...init,
-      headers,
-      redirect: "manual",
-    });
+    const response = await this.worker.fetch(
+      new Request(new URL(path, APP_ORIGIN), { ...init, headers, redirect: "manual" }),
+    );
     this.#saveCookies(response);
     return response;
   }
@@ -73,7 +87,7 @@ let browserCount = 0;
  * 接続元IPが重ならないブラウザを作る。
  * Better Authの回数制限は接続元IPと経路ごとに数えるため、ブラウザごとにIPを分ける。
  */
-export function createTestBrowser(): TestBrowser {
+export function createTestBrowser(worker?: TestWorker): TestBrowser {
   browserCount += 1;
-  return new TestBrowser(`203.0.113.${browserCount}`);
+  return new TestBrowser(`203.0.113.${browserCount}`, worker);
 }

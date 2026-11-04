@@ -1,0 +1,95 @@
+import type { Context } from "hono";
+import { HTTPException } from "hono/http-exception";
+import type { ContentfulStatusCode } from "hono/utils/http-status";
+
+import type { RequestIdEnv } from "./api-env";
+
+/**
+ * Points独自APIの共通のエラーコードと、その状態コード・固定の短い説明。
+ * `METHOD_NOT_ALLOWED`は、405のProblem Detailsに使うPointsの追加のコードとする。
+ * @see ../../../docs/specification/v0.2.1/details/all.ja.md#失敗時の応答
+ * @see ../../../docs/specification/v0.2.1/details/all.ja.md#http状態コード
+ */
+const PROBLEM_TYPES = {
+  MALFORMED_REQUEST: { status: 400, title: "Malformed request" },
+  IDEMPOTENCY_KEY_REQUIRED: { status: 400, title: "Idempotency key required" },
+  AUTHENTICATION_REQUIRED: { status: 401, title: "Authentication required" },
+  INVALID_ACCESS_TOKEN: { status: 401, title: "Invalid access token" },
+  INSUFFICIENT_SCOPE: { status: 403, title: "Insufficient scope" },
+  PERMISSION_DENIED: { status: 403, title: "Permission denied" },
+  ACCOUNT_CLOSED: { status: 403, title: "Account closed" },
+  REQUEST_ORIGIN_REJECTED: { status: 403, title: "Request origin rejected" },
+  RESOURCE_NOT_FOUND: { status: 404, title: "Resource not found" },
+  METHOD_NOT_ALLOWED: { status: 405, title: "Method not allowed" },
+  VERSION_CONFLICT: { status: 409, title: "Version conflict" },
+  CONFIRMATION_CHANGED: { status: 409, title: "Confirmation changed" },
+  IDEMPOTENCY_KEY_REUSED: { status: 409, title: "Idempotency key reused" },
+  REQUEST_BODY_TOO_LARGE: { status: 413, title: "Request body too large" },
+  CONTENT_TYPE_UNSUPPORTED: { status: 415, title: "Content type unsupported" },
+  VALIDATION_FAILED: { status: 422, title: "Validation failed" },
+  RATE_LIMITED: { status: 429, title: "Rate limited" },
+  INTERNAL_ERROR: { status: 500, title: "Internal error" },
+  DEPENDENCY_UNAVAILABLE: { status: 503, title: "Dependency unavailable" },
+} as const satisfies Record<string, { status: ContentfulStatusCode; title: string }>;
+
+/**
+ * Points独自APIの失敗を表すコード。
+ */
+export type ProblemCode = keyof typeof PROBLEM_TYPES;
+
+/**
+ * 入力エラーの1件。
+ * 項目に対応するエラーは`field`へ項目名を入れる。
+ */
+export interface ProblemFieldError {
+  field?: string;
+  code: string;
+  message: string;
+}
+
+/**
+ * Problem Detailsに加える入力エラーと応答ヘッダー。
+ */
+interface ProblemExtension {
+  errors?: ProblemFieldError[];
+  headers?: Record<string, string>;
+}
+
+/**
+ * Points独自APIの失敗を、応答のコードを持たせて投げる例外。
+ * `app.onError()`が、このコードのProblem Detailsへ変換する。
+ * コードを持たない`HTTPException`（`csrf()`の403など）と区別する。
+ */
+export class ProblemError extends HTTPException {
+  constructor(
+    readonly code: ProblemCode,
+    readonly extension: ProblemExtension = {},
+  ) {
+    super(PROBLEM_TYPES[code].status, { message: code });
+    this.name = "ProblemError";
+  }
+}
+
+/**
+ * Problem Detailsの応答を作る。
+ * `type`は問題の種類を示す安定したHTTPS URI、`requestId`は今回の通信IDとする。
+ */
+export function problemResponse<E extends RequestIdEnv>(
+  c: Context<E>,
+  code: ProblemCode,
+  { errors, headers }: ProblemExtension = {},
+): Response {
+  const { status, title } = PROBLEM_TYPES[code];
+  return c.json(
+    {
+      type: `https://points.freeism.app/problems/${code.toLowerCase().replaceAll("_", "-")}`,
+      title,
+      status,
+      code,
+      requestId: c.var.requestId,
+      ...(errors === undefined ? {} : { errors }),
+    },
+    status,
+    { ...headers, "Content-Type": "application/problem+json" },
+  );
+}

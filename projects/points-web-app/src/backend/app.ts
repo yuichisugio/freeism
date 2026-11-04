@@ -1,17 +1,39 @@
+import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
 
-import { getAuth } from "./infrastructure/auth/auth";
+import { createApiApp } from "./http/api-app";
+import type { V1Env } from "./http/api-env";
+import { D1AuthVerificationRepository } from "./infrastructure/db/repositories/d1-auth-verification-repository";
+import { D1IdempotencyResultRepository } from "./infrastructure/db/repositories/d1-idempotency-result-repository";
+import { structuredLogWriter } from "./infrastructure/observability/structured-log-writer";
+import { deleteExpiredRecords } from "./usecases/delete-expired-records";
 
-type AppEnv = { Bindings: Env };
+/**
+ * 日次Cronの1回で、表ごとに消す期限切れの行の上限件数。
+ */
+const DAILY_DELETION_LIMIT = 1_000;
 
 /**
  * Points APIのHonoアプリを組み立てる。
- * Better Authの認証APIは`/api/auth`、Points独自のAPIは`/api/v1`の配下へ置く。
+ * Points独自のAPIの経路は、各機能の段階で`/api/v1`へ加える。
  * @see ../../docs/specification/v0.2.1/details/all.ja.md#各領域の役割と依存関係
  */
 export function createApp() {
-  const v1 = new Hono<AppEnv>();
-  return new Hono<AppEnv>()
-    .on(["GET", "POST"], "/api/auth/*", (c) => getAuth(c.env).handler(c.req.raw))
-    .route("/api/v1", v1);
+  return createApiApp(new Hono<V1Env>(), { logWriter: structuredLogWriter });
+}
+
+/**
+ * Cron Triggersの日次の処理を実行する。
+ * 期限切れの冪等性の結果と、Better Authの期限切れの検証情報を消す。
+ * @see ../../docs/specification/v0.2.1/details/all.ja.md#通信idと二重処理防止
+ */
+export async function runDailyJobs(env: Env, scheduledTime: number): Promise<void> {
+  const db = drizzle(env.DB);
+  await deleteExpiredRecords(
+    {
+      idempotencyResults: new D1IdempotencyResultRepository(db),
+      authVerifications: new D1AuthVerificationRepository(db),
+    },
+    { now: scheduledTime, limit: DAILY_DELETION_LIMIT },
+  );
 }
