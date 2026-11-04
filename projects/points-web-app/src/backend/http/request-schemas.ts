@@ -1,5 +1,8 @@
 import * as v from "valibot";
 
+import { findAmountTextIssue } from "../../shared/utils/amount-text";
+import { parseAmount } from "../domain/money/amount";
+
 /**
  * HTTPSのURLか。
  */
@@ -25,3 +28,23 @@ export const relatedUrlSchema = v.pipe(
 export const deleteQuerySchema = v.object({
   expectedVersion: v.pipe(v.string(), v.regex(/^[1-9]\d*$/), v.transform(Number), v.safeInteger()),
 });
+
+/**
+ * 金額の文字列。
+ * 書式と桁数（小数4桁まで）を検査してから十進数へ変える。
+ * 符号の条件は、使う側で足す。
+ * @see ../../../docs/specification/v0.2.1/details/all.ja.md#金額表現
+ */
+export const amountSchema = v.pipe(
+  v.string(),
+  v.check((text) => findAmountTextIssue(text) === null),
+  v.transform(parseAmount),
+);
+
+/**
+ * 正の金額の文字列。
+ */
+export const positiveAmountSchema = v.pipe(
+  amountSchema,
+  v.check((amount) => amount.isGreaterThan(0)),
+);

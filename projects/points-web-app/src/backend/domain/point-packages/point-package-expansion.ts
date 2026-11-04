@@ -1,4 +1,3 @@
-import { selectEffectiveVersion } from "../versioning/effective-version";
 import {
   gcd,
   POINT_PACKAGE_COMPONENT_LIMIT,
@@ -30,14 +29,22 @@ export interface PointPackageVersionComponent extends PointPackageComponent {
  */
 export interface PointPackageVersionSource {
   /**
-   * 指定したパッケージの全バージョンを、構成を除いて返す。
+   * 指定したパッケージごとに、適用開始時刻が基準時刻以下で最新のバージョンを、構成を除いて返す。
+   * 基準時刻の時点でバージョンがないパッケージは、結果に含めない。
    */
-  listVersions(pointPackageIds: readonly string[]): Promise<PointPackageVersionHeader[]>;
+  listEffectiveVersions(
+    pointPackageIds: readonly string[],
+    referenceAt: number,
+  ): Promise<PointPackageVersionHeader[]>;
 
   /**
-   * 指定したバージョンの直接の構成要素を返す。
+   * 指定したバージョンの直接の構成要素を、`limit`件まで返す。
+   * 件数を数えて上限を判定するため、どの行を返すかは問わない。
    */
-  listComponents(versionIds: readonly string[]): Promise<PointPackageVersionComponent[]>;
+  listComponents(
+    versionIds: readonly string[],
+    limit: number,
+  ): Promise<PointPackageVersionComponent[]>;
 }
 
 /**
@@ -85,7 +92,7 @@ export type PointPackageExpansion =
  * 中間値はBigIntの分数で扱い、最後に整数比へ変えて最大公約数で正規化する。
  * 辿る構成行は、展開元の直接の構成を含めて重複を除いて数え、共通の子パッケージは一度だけ読み出す。
  * 途中のパッケージごとには比率を変えず、除外した経路の分は最後の正規化で残りの経路へ配る。
- * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#子パッケージの展開と上限
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#公式パッケージの作成更新削除
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#配分の計算順序
  * @see ./point-package-expansion.test.ts
  */
@@ -192,7 +199,7 @@ type PackageGraph = Map<string, readonly PointPackageComponent[] | null>;
  * 展開元から辿れる子パッケージの構成を、階層ごとにまとめて読み出す。
  * 展開元は渡された構成を使い、保存済みのバージョンを読まない。
  * 構成行は、展開元の分を`rootRowCount`件として数え始める。
- * 構成行が上限を超えたら、その時点で読み出しを止めて`null`を返す。
+ * 各階層の構成は上限までの残り＋1件だけ読み、残りを超えたらその時点で`null`を返す。
  */
 async function loadGraph(
   source: PointPackageVersionSource,
@@ -200,41 +207,52 @@ async function loadGraph(
   { referenceAt, excludesInactivePackages }: PointPackageExpansionOptions,
   rootRowCount: number,
 ): Promise<PackageGraph | null> {
+  let remaining = POINT_PACKAGE_COMPONENT_LIMIT - rootRowCount;
+  if (remaining < 0) return null;
   const graph: PackageGraph = new Map([[root.id, root.components]]);
-  let rowCount = rootRowCount;
   let frontier = childPackageIdsOf(root.components, graph);
-  while (rowCount <= POINT_PACKAGE_COMPONENT_LIMIT && frontier.length > 0) {
-    const versions = await source.listVersions(frontier);
+  while (frontier.length > 0) {
+    const versions = new Map(
+      (await source.listEffectiveVersions(frontier, referenceAt)).map((version) => [
+        version.pointPackageId,
+        version,
+      ]),
+    );
     const traversed: PointPackageVersionHeader[] = [];
     for (const pointPackageId of frontier) {
-      const version = selectEffectiveVersion(
-        versions.filter((header) => header.pointPackageId === pointPackageId),
-        referenceAt,
-      );
+      const version = versions.get(pointPackageId);
       // 親のバージョンは、作成済みの子パッケージだけを参照する。
-      if (version === null) throw new Error("Child point package has no effective version.");
+      if (version === undefined) throw new Error("Child point package has no effective version.");
       if (excludesInactivePackages && version.status === "INACTIVE") {
         graph.set(pointPackageId, null);
       } else {
         traversed.push(version);
       }
     }
-    const components =
-      traversed.length === 0
-        ? []
-        : await source.listComponents(traversed.map((version) => version.id));
-    rowCount += components.length;
+    if (traversed.length === 0) break;
+    const components = await source.listComponents(
+      traversed.map((version) => version.id),
+      remaining + 1,
+    );
+    if (components.length > remaining) return null;
+    remaining -= components.length;
+    const componentsByVersion = Map.groupBy(
+      components,
+      (component) => component.pointPackageVersionId,
+    );
     const loaded: PointPackageComponent[] = [];
     for (const version of traversed) {
-      const ofVersion = components
-        .filter((component) => component.pointPackageVersionId === version.id)
-        .map(({ type, id, weight }) => ({ type, id, weight }));
+      const ofVersion = (componentsByVersion.get(version.id) ?? []).map(({ type, id, weight }) => ({
+        type,
+        id,
+        weight,
+      }));
       graph.set(version.pointPackageId, ofVersion);
       loaded.push(...ofVersion);
     }
     frontier = childPackageIdsOf(loaded, graph);
   }
-  return rowCount <= POINT_PACKAGE_COMPONENT_LIMIT ? graph : null;
+  return graph;
 }
 
 /**

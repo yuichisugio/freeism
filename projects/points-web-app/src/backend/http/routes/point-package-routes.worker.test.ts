@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { putAutoDistributionSetting } from "../../test/support/auto-distribution";
 import { createEvaluationCriterion, sendJson } from "../../test/support/evaluation-criteria";
 import { signInAsAppAdmin, signInAsNewUser } from "../../test/support/oauth-login";
 import {
@@ -114,7 +115,7 @@ describe("パッケージの作成", () => {
     const auditLogs = captureAuditLogs();
 
     const response = await postPointPackage(browser, {
-      name: "é のパッケージ",
+      name: "e\u0301 のパッケージ",
       components: [axisOf(publicAxis, 6), axisOf(own, 2)],
     });
 
@@ -227,7 +228,6 @@ describe("パッケージの作成", () => {
   it.each([
     ["31文字の名前", { name: "あ".repeat(31) }],
     ["501文字の説明", { description: "あ".repeat(501) }],
-    ["UTF-8で2,001バイトの説明", { description: "あ".repeat(667) }],
     ["HTTPSでない関連URL", { relatedUrl: ["http://example.com"] }],
     ["空の構成", { components: [] }],
     ["0の割合", { components: [axisOf("x", 0)] }],
@@ -339,6 +339,27 @@ describe("パッケージの作成", () => {
     expect(await errorsOf(overLimit)).toEqual([
       expect.objectContaining({ field: "components", code: "POINT_PACKAGE_LIMIT_EXCEEDED" }),
     ]);
+  });
+
+  it("直接の構成1,000件に、関連URLと説明を最大まで入れた作成も、本文の上限に収まる", async () => {
+    const { browser, userId } = await signInAsNewUser();
+    const axes = await insertPublicAxes(userId, 1_000);
+    // 割合は、1,000件の合計が安全整数に収まる最大の桁数にする。
+    const weight = Math.floor(Number.MAX_SAFE_INTEGER / 1_000);
+    const body = {
+      name: "𠮷".repeat(30),
+      description: "𠮷".repeat(500),
+      relatedUrl: Array.from(
+        { length: 20 },
+        (_, index) => `https://example.com/${String(index).padEnd(2_028, "a")}`,
+      ),
+      components: axes.map((axis) => axisOf(axis, weight)),
+    };
+
+    const response = await postPointPackage(browser, body);
+
+    expect(new TextEncoder().encode(JSON.stringify(body)).length).toBeGreaterThan(131_072);
+    expect(response.status).toBe(201);
   });
 
   it("未ログインの要求は、401 AUTHENTICATION_REQUIRED で拒否する", async () => {
@@ -523,18 +544,24 @@ describe("パッケージの詳細の取得", () => {
     });
   });
 
-  it("子の更新で展開が上限を超えた親の取得は、409 POINT_PACKAGE_LIMIT_EXCEEDED で失敗させる", async () => {
-    const { browser, userId } = await signInAsNewUser();
-    const axes = await insertPublicAxes(userId, 1_000);
-    const child = await insertPublicPackage(userId, axes.slice(0, 1));
-    const parent = await createPointPackage(browser, [packageOf(child)], { isPublic: true });
-    await insertAxisVersion(child, axes, 1);
+  it.each([
+    [999, 200, undefined],
+    [1_000, 409, "POINT_PACKAGE_LIMIT_EXCEEDED"],
+  ])(
+    "子の更新で子の構成が%i件になった親の取得は、展開の合計が1,000件を超えるときだけ失敗させる",
+    async (childCount, status, code) => {
+      const { browser, userId } = await signInAsNewUser();
+      const axes = await insertPublicAxes(userId, childCount);
+      const child = await insertPublicPackage(userId, axes.slice(0, 1));
+      const parent = await createPointPackage(browser, [packageOf(child)], { isPublic: true });
+      await insertAxisVersion(child, axes, 1);
 
-    const response = await queryPackage(browser, parent);
+      const response = await queryPackage(browser, parent);
 
-    expect(response.status).toBe(409);
-    expect(await response.json()).toMatchObject({ code: "POINT_PACKAGE_LIMIT_EXCEEDED" });
-  });
+      expect(response.status).toBe(status);
+      expect((await response.json<{ code?: string }>()).code).toBe(code);
+    },
+  );
 
   it.each([
     ["存在しないパッケージ", "missing", {}, 404],
@@ -620,7 +647,7 @@ describe("パッケージの更新", () => {
     ]);
   });
 
-  it("表示順だけの変更は、バージョンを足さずに最新のバージョンの表示順を書き換え、同じ構成の指定は何も変えない", async () => {
+  it("表示順だけの変更は、バージョンを足さずに最新のバージョンの表示順を書き換え、同じ構成の指定はバージョンと構成を変えずに更新番号だけを増やす", async () => {
     const { browser } = await signInAsNewUser();
     const first = await createEvaluationCriterion(browser);
     const second = await createEvaluationCriterion(browser);
@@ -793,18 +820,17 @@ describe("パッケージの完全削除", () => {
     expect(await findPackageRow(child)).not.toBeNull();
   });
 
-  it("本人設定のバージョンから参照されるパッケージは、409 POINT_PACKAGE_IN_USE で拒否する", async () => {
-    const { browser, userId } = await signInAsNewUser();
+  it("本人設定の過去のバージョンから参照されるパッケージは、409 POINT_PACKAGE_IN_USE で拒否する", async () => {
+    const { browser } = await signInAsNewUser();
     const axis = await createEvaluationCriterion(browser);
     const id = await createPointPackage(browser, [axisOf(axis)]);
-    await env.DB.batch([
-      env.DB.prepare(
-        "INSERT INTO auto_distribution_setting_version (id, user_id, enabled, effective_at) VALUES ('adver_old', ?, 0, 0)",
-      ).bind(userId),
-      env.DB.prepare(
-        "INSERT INTO auto_distribution_target_version (auto_distribution_setting_version_id, point_package_id, weight, display_order) VALUES ('adver_old', ?, 1, 0)",
-      ).bind(id),
-    ]);
+    await putAutoDistributionSetting(browser, {
+      enabled: true,
+      distributionBasis: "PERCENT",
+      distributionValue: "10",
+      targets: [{ pointPackageId: id, weight: 1 }],
+    });
+    await putAutoDistributionSetting(browser, { enabled: false, targets: [] });
 
     const response = await deletePackage(browser, id, 1);
 

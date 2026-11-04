@@ -32,6 +32,12 @@ export interface AdminCandidate extends UserAvailability {
 }
 
 /**
+ * 管理者の追加の結果。
+ * 追加できた場合は、追加日時を持つ。
+ */
+export type TargetAdminAddition = { addedAt: number } | "LIMIT_REACHED" | "TARGET_UNAVAILABLE";
+
+/**
  * 対象ごとのOrganizationの管理者所属の保存先。
  * 追加・解除は、Better Authの標準のOrganizationのAPIで行う。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#権限
@@ -55,9 +61,9 @@ export interface TargetAdminRepository {
 
   /**
    * 標準の`addMember`で管理者を追加し、追加日時を返す。
-   * 人数の上限は`ADMIN_LIMIT_REACHED`、操作できない追加先は`ADMIN_TARGET_UNAVAILABLE`の`UsecaseError`で拒否する。
+   * 人数の上限に達していれば`LIMIT_REACHED`、操作できない追加先なら`TARGET_UNAVAILABLE`を返す。
    */
-  add(organizationId: string, userId: string, role: TargetAdminRole): Promise<{ addedAt: number }>;
+  add(organizationId: string, userId: string, role: TargetAdminRole): Promise<TargetAdminAddition>;
 
   /**
    * 対象のOrganizationに所属する操作者として、標準の`removeMember`で管理者所属を解除する。

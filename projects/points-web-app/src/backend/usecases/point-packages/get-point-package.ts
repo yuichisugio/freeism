@@ -1,8 +1,9 @@
 import type { EvaluationCriterionStatus } from "../../domain/evaluation-criteria/evaluation-criterion";
 import { formatAmount } from "../../domain/money/amount";
 import {
-  anonymousLabelOf,
+  anonymousNameOf,
   componentKeyOf,
+  isAnonymized,
   type PointPackageComponentType,
   type PointPackageStatus,
 } from "../../domain/point-packages/point-package";
@@ -184,18 +185,3 @@ export async function getPointPackage(
  * 評価軸の構成要素の情報。
  */
 type AxisTarget = Extract<ComponentTarget, { type: "AXIS" }>;
-
-/**
- * 構成要素を匿名表示するか（閲覧者が管理できない非公開の要素か）を判定する。
- */
-function isAnonymized(target: ComponentTarget): boolean {
-  return !target.isPublic && !target.manageable;
-}
-
-/**
- * 一覧の位置（0始まり）と種類から、「匿名Bの評価軸」などの匿名名を作る。
- * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#パッケージのプロフィール画面
- */
-function anonymousNameOf(index: number, type: PointPackageComponentType): string {
-  return `匿名${anonymousLabelOf(index)}の${type === "AXIS" ? "評価軸" : "パッケージ"}`;
-}

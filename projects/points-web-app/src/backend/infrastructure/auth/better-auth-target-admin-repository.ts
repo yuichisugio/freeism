@@ -7,21 +7,21 @@ import type {
   AdminCandidate,
   TargetAccess,
   TargetAdmin,
+  TargetAdminAddition,
   TargetAdminRepository,
   TargetAdminRole,
 } from "../../usecases/ports/target-admin-repository";
-import { UsecaseError } from "../../usecases/usecase-error";
 import { personProfileColumns } from "../db/repositories/d1-user-repository";
 import { member, user } from "../db/schema/auth";
 import type { getAuth } from "./auth";
 
 /**
- * 標準の`addMember`の拒否のうち、Pointsのエラーコードへ写すもの。
+ * 標準の`addMember`の拒否のうち、追加の結果へ写すもの。
  * 人数の上限は`membershipLimit`、操作できない追加先は`beforeAddMember`のフックが拒否する。
  */
 const ADD_MEMBER_REJECTIONS = {
-  ORGANIZATION_MEMBERSHIP_LIMIT_REACHED: "ADMIN_LIMIT_REACHED",
-  ADMIN_TARGET_UNAVAILABLE: "ADMIN_TARGET_UNAVAILABLE",
+  ORGANIZATION_MEMBERSHIP_LIMIT_REACHED: "LIMIT_REACHED",
+  ADMIN_TARGET_UNAVAILABLE: "TARGET_UNAVAILABLE",
 } as const;
 
 /**
@@ -70,14 +70,14 @@ export class BetterAuthTargetAdminRepository implements TargetAdminRepository {
     organizationId: string,
     userId: string,
     role: TargetAdminRole,
-  ): Promise<{ addedAt: number }> {
+  ): Promise<TargetAdminAddition> {
     try {
       const added = await this.auth.api.addMember({ body: { userId, organizationId, role } });
       return { addedAt: new Date(added.createdAt).getTime() };
     } catch (error) {
       const code: unknown = isAPIError(error) ? error.body?.code : undefined;
       if (typeof code === "string" && code in ADD_MEMBER_REJECTIONS) {
-        throw new UsecaseError(ADD_MEMBER_REJECTIONS[code as keyof typeof ADD_MEMBER_REJECTIONS]);
+        return ADD_MEMBER_REJECTIONS[code as keyof typeof ADD_MEMBER_REJECTIONS];
       }
       throw error;
     }

@@ -3,12 +3,10 @@ import { Hono } from "hono";
 import * as v from "valibot";
 
 import { hashCanonicalJson } from "../../../shared/utils/canonical-json-hash";
-import { findAmountTextIssue } from "../../../shared/utils/amount-text";
 import {
   AUTO_DISTRIBUTION_MODES,
   EVALUATION_CRITERION_STATUSES,
 } from "../../domain/evaluation-criteria/evaluation-criterion";
-import { parseAmount } from "../../domain/money/amount";
 import { createEvaluationCriterion } from "../../usecases/evaluation-criteria/create-evaluation-criterion";
 import { deleteEvaluationCriterion } from "../../usecases/evaluation-criteria/delete-evaluation-criterion";
 import { getEvaluationCriterion } from "../../usecases/evaluation-criteria/get-evaluation-criterion";
@@ -23,7 +21,7 @@ import { auditContextOf } from "../audit-context";
 import { sessionUserOf } from "../auth/authentication-middleware";
 import { requireIdempotencyKey } from "../middleware/idempotency-key-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
-import { deleteQuerySchema, relatedUrlSchema } from "../request-schemas";
+import { deleteQuerySchema, positiveAmountSchema, relatedUrlSchema } from "../request-schemas";
 import { pageResponse, successResponse } from "../success-response";
 
 /**
@@ -53,14 +51,7 @@ const settingEntries = {
   exchangeEnabled: v.optional(v.boolean()),
   buyNowEnabled: v.optional(v.boolean()),
   autoDistributionMode: v.optional(v.picklist(AUTO_DISTRIBUTION_MODES)),
-  minimumUnit: v.optional(
-    v.pipe(
-      v.string(),
-      v.check((text) => findAmountTextIssue(text) === null),
-      v.transform(parseAmount),
-      v.check((amount) => amount.isGreaterThan(0)),
-    ),
-  ),
+  minimumUnit: v.optional(positiveAmountSchema),
 };
 
 /**

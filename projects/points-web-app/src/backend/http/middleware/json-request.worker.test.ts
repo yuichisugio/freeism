@@ -72,12 +72,12 @@ describe("JSON本文の検査", () => {
     expect(response.status).toBe(201);
   });
 
-  it("64KiBを超える本文は、解析する前に 413 REQUEST_BODY_TOO_LARGE で拒否する", async () => {
+  it("256KiBを超える本文は、解析する前に 413 REQUEST_BODY_TOO_LARGE で拒否する", async () => {
     const { browser } = await signInAsNewUser(probeWorker);
 
     const response = await postNote(
       browser,
-      JSON.stringify({ ...validNote(), text: "a".repeat(65_536) }),
+      JSON.stringify({ ...validNote(), text: "a".repeat(262_144) }),
     );
 
     await expectProblem(response, 413, "REQUEST_BODY_TOO_LARGE");

@@ -2,12 +2,10 @@ import { sValidator } from "@hono/standard-validator";
 import { Hono } from "hono";
 import * as v from "valibot";
 
-import { findAmountTextIssue } from "../../../shared/utils/amount-text";
 import {
   EXCHANGE_RATE_STATUSES,
   type ExchangeRatePair,
 } from "../../domain/exchange-rates/exchange-rate";
-import { parseAmount } from "../../domain/money/amount";
 import { listExchangeRates } from "../../usecases/exchange-rates/list-exchange-rates";
 import { updateExchangeRates } from "../../usecases/exchange-rates/update-exchange-rates";
 import type { ExchangeRateRepository } from "../../usecases/ports/exchange-rate-repository";
@@ -16,6 +14,7 @@ import type { V1Env } from "../api-env";
 import { auditContextOf } from "../audit-context";
 import { sessionUserOf } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
+import { positiveAmountSchema } from "../request-schemas";
 import { pageResponse, successResponse } from "../success-response";
 
 /**
@@ -45,17 +44,6 @@ const criterionIdSchema = v.pipe(v.string(), v.nonEmpty());
 const versionSchema = v.pipe(v.number(), v.safeInteger(), v.minValue(1));
 
 /**
- * 交換倍率。
- * 金額の文字列と同じ書式と桁数（小数4桁まで）を検査してから十進数へ変え、正の値に限る。
- */
-const multiplierSchema = v.pipe(
-  v.string(),
-  v.check((text) => findAmountTextIssue(text) === null),
-  v.transform(parseAmount),
-  v.check((multiplier) => multiplier.isGreaterThan(0)),
-);
-
-/**
  * 変更する1つの方向。
  * `SAVE`は倍率・状態を必須とし、`DELETE`はそれらを受け付けない。
  * 交換元と交換先が同じ軸の誤りは、交換先の項目の誤りとする。
@@ -66,7 +54,8 @@ const itemSchema = v.pipe(
       operation: v.literal("SAVE"),
       sourceEvaluationCriterionId: criterionIdSchema,
       targetEvaluationCriterionId: criterionIdSchema,
-      multiplier: multiplierSchema,
+      // 交換倍率は、金額の文字列と同じ書式と桁数の正の値とする。
+      multiplier: positiveAmountSchema,
       status: v.picklist(EXCHANGE_RATE_STATUSES),
       expectedVersion: v.nullable(versionSchema),
     }),

@@ -55,9 +55,11 @@ export async function addTargetAdmin(
     (admin) => admin.userId === userId,
   );
   if (existing !== undefined) return { admin: describeAdmin(existing, true), created: false };
-  const { addedAt } = await admins.add(organizationId, userId, role);
+  const added = await admins.add(organizationId, userId, role);
+  if (added === "LIMIT_REACHED") throw new UsecaseError("ADMIN_LIMIT_REACHED");
+  if (added === "TARGET_UNAVAILABLE") throw new UsecaseError("ADMIN_TARGET_UNAVAILABLE");
   return {
-    admin: { hidden: false, userId, name: candidate.name, addedAt: toRfc3339(addedAt) },
+    admin: { hidden: false, userId, name: candidate.name, addedAt: toRfc3339(added.addedAt) },
     created: true,
   };
 }

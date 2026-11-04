@@ -212,6 +212,28 @@ describe("退会の確定の管理者所属と自動分配", () => {
     expect(response.status).toBe(200);
     expect(await findAutoDistributionVersions(userId)).toEqual(before);
   });
+
+  it("登録0件で無効でも、分配する額の決め方と値を持つ本人の退会では、それらを消したバージョンを足す", async () => {
+    const { browser, userId } = await signInAsNewUser();
+    await putAutoDistributionSetting(browser, {
+      enabled: false,
+      distributionBasis: "PERCENT",
+      distributionValue: "10",
+      targets: [],
+    });
+
+    const response = await sendEmptyJson(browser, "POST", "/api/v1/me/closure");
+
+    expect(response.status).toBe(200);
+    const versions = await findAutoDistributionVersions(userId);
+    expect(versions).toHaveLength(2);
+    expect(versions[1]).toMatchObject({
+      enabled: 0,
+      distribution_basis: null,
+      distribution_value: null,
+      targets: [],
+    });
+  });
 });
 
 describe("退会の確定", () => {

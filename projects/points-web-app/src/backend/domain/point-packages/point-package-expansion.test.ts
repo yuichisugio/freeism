@@ -20,10 +20,11 @@ interface StoredVersion {
 
 /**
  * パッケージIDごとのバージョンから、展開に使う読み出し先を作る。
- * 読み出したパッケージIDを`loadedPackageIds`へ記録する。
+ * 読み出したパッケージIDを`loadedPackageIds`へ、構成の読み出しの件数の上限を`componentLimits`へ記録する。
  */
 function sourceOf(packages: Record<string, StoredVersion[]>) {
   const loadedPackageIds: string[] = [];
+  const componentLimits: number[] = [];
   const headers: PointPackageVersionHeader[] = [];
   const components: PointPackageVersionComponent[] = [];
   for (const [pointPackageId, versions] of Object.entries(packages)) {
@@ -41,14 +42,26 @@ function sourceOf(packages: Record<string, StoredVersion[]>) {
     });
   }
   const source: PointPackageVersionSource = {
-    listVersions: async (pointPackageIds) => {
+    listEffectiveVersions: async (pointPackageIds, referenceAt) => {
       loadedPackageIds.push(...pointPackageIds);
-      return headers.filter((header) => pointPackageIds.includes(header.pointPackageId));
+      return pointPackageIds.flatMap((pointPackageId) =>
+        headers
+          .filter(
+            (header) =>
+              header.pointPackageId === pointPackageId && header.effectiveAt <= referenceAt,
+          )
+          .toSorted((left, right) => right.effectiveAt - left.effectiveAt)
+          .slice(0, 1),
+      );
     },
-    listComponents: async (versionIds) =>
-      components.filter((component) => versionIds.includes(component.pointPackageVersionId)),
+    listComponents: async (versionIds, limit) => {
+      componentLimits.push(limit);
+      return components
+        .filter((component) => versionIds.includes(component.pointPackageVersionId))
+        .slice(0, limit);
+    },
   };
-  return { source, loadedPackageIds };
+  return { source, loadedPackageIds, componentLimits };
 }
 
 /**
@@ -76,7 +89,7 @@ const now = { referenceAt: 1_000, excludesInactivePackages: false };
 
 /**
  * 子パッケージまで展開した評価軸の割合を確かめる。
- * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#子パッケージの展開と上限
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#公式パッケージの作成更新削除
  */
 describe("expandPointPackage", () => {
   it("評価軸だけの構成は、割合を最大公約数で正規化し、評価軸IDの順に返す", async () => {
@@ -192,6 +205,23 @@ describe("expandPointPackage", () => {
     expect(result).toEqual({ ok: false, reason: "LIMIT_EXCEEDED" });
   });
 
+  it("構成行は上限までの残り＋1件だけ読み出し、残りを超えた時点で LIMIT_EXCEEDED とする", async () => {
+    const { source, componentLimits } = sourceOf({
+      Q: [{ components: [child("R", 1), ...axes("X", 500)] }],
+      R: [{ components: axes("Y", 600) }],
+    });
+
+    const result = await expandPointPackage(
+      source,
+      { id: "P", status: "ACTIVE", components: [child("Q", 1)] },
+      now,
+    );
+
+    // 展開元の1件の後に、Qの501件を読むと、残りは498件になる。
+    expect(componentLimits).toEqual([1_000, 499]);
+    expect(result).toEqual({ ok: false, reason: "LIMIT_EXCEEDED" });
+  });
+
   it("共通の子パッケージの構成行は、一度だけ数える", async () => {
     const { source } = sourceOf({
       Q: [{ components: [child("S", 1)] }],
@@ -250,32 +280,6 @@ describe("expandPointPackage", () => {
     );
 
     expect(result).toEqual({ ok: false, reason: "CYCLE_DETECTED", componentIndex: 1 });
-  });
-
-  it("各パッケージは、基準時刻以下で最新のバージョンを使う", async () => {
-    const { source } = sourceOf({
-      Q: [
-        { effectiveAt: 100, components: [axis("X", 1), axis("Y", 1)] },
-        { effectiveAt: 200, components: [axis("X", 1), axis("Y", 4)] },
-      ],
-    });
-    const root = { id: "P", status: "ACTIVE", components: [child("Q", 1)] } as const;
-
-    const before = await expandPointPackage(source, root, { ...now, referenceAt: 199 });
-    const after = await expandPointPackage(source, root, { ...now, referenceAt: 200 });
-
-    expect(before).toMatchObject({
-      weights: [
-        { evaluationCriterionId: "X", weight: 1 },
-        { evaluationCriterionId: "Y", weight: 1 },
-      ],
-    });
-    expect(after).toMatchObject({
-      weights: [
-        { evaluationCriterionId: "X", weight: 1 },
-        { evaluationCriterionId: "Y", weight: 4 },
-      ],
-    });
   });
 
   it("停止経路を除外するときは、停止中の子パッケージを通る経路を除き、残りの割合を正規化する", async () => {

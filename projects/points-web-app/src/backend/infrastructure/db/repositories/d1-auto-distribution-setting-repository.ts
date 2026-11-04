@@ -101,7 +101,8 @@ export function latestVersionIdOf(userId: string) {
 
 /**
  * 退会で、本人の自動分配を登録0件・無効のバージョンで解除する問い合わせを作る。
- * 最新のバージョンが有効か登録を持つときだけ追加し、設定がない・既に解除済みなら何もしない。
+ * 最新のバージョンが有効か、登録か分配する額の決め方を持つときだけ追加し、設定がない・既に解除済みなら何もしない。
+ * 決め方と値は組で保存するため、決め方だけを見る。
  * 適用開始時刻は`now`とし、最新のバージョンと同じか前のミリ秒になるときは、その1ミリ秒後にする。
  * 退会の他の変更と同じbatchで確定するため、問い合わせを返す。
  * @see ../../../../../docs/specification/v0.2.1/details/all.ja.md#退会ボタン
@@ -111,7 +112,7 @@ export function clearAutoDistributionQuery(db: DrizzleD1Database, userId: string
     sql`SELECT ${createPrefixedId("adver")}, ${userId}, 0, NULL, NULL, max(${now}, latest.effective_at + 1)
     FROM ${autoDistributionSettingVersion} AS latest
     WHERE latest.id = ${latestVersionIdOf(userId)}
-      AND (latest.enabled = 1 OR EXISTS (
+      AND (latest.enabled = 1 OR latest.distribution_basis IS NOT NULL OR EXISTS (
         SELECT 1 FROM ${autoDistributionTargetVersion}
         WHERE ${autoDistributionTargetVersion.autoDistributionSettingVersionId} = latest.id
       ))`,

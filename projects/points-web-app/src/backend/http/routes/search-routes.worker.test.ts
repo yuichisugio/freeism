@@ -362,7 +362,7 @@ describe("評価軸とパッケージ", () => {
     }
   });
 
-  it("評価軸は説明・作成日時と最新のバージョンの最小単位・分配方式を返し、パッケージは評価軸だけが持つ項目をnullにする", async () => {
+  it("評価軸は説明・作成日時と最新のバージョンの最小単位・分配方式を返し、パッケージは説明・作成日時を返して評価軸だけが持つ項目をnullにする", async () => {
     const word = uniqueWord();
     const admin = await signInAsNewUser();
     const criterion = await createEvaluationCriterion(admin.browser, {
@@ -378,6 +378,7 @@ describe("評価軸とパッケージ", () => {
     });
     const pointPackage = await createPointPackage(admin.browser, [axisOf(criterion)], {
       name: `${word} b`,
+      description: "パッケージの説明",
       isPublic: true,
       status: "ACTIVE",
     });
@@ -408,7 +409,7 @@ describe("評価軸とパッケージ", () => {
         isPublic: true,
         status: "ACTIVE",
         editable: false,
-        description: null,
+        description: "パッケージの説明",
         createdAt: expect.stringMatching(/Z$/),
         minimumUnit: null,
         transferEnabled: null,

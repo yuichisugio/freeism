@@ -2,12 +2,10 @@ import { sValidator } from "@hono/standard-validator";
 import { Hono } from "hono";
 import * as v from "valibot";
 
-import { findAmountTextIssue } from "../../../shared/utils/amount-text";
 import {
   AUTO_DISTRIBUTION_TARGET_LIMIT,
   DISTRIBUTION_BASES,
 } from "../../domain/auto-distribution/auto-distribution-setting";
-import { parseAmount } from "../../domain/money/amount";
 import { replaceAutoDistributionSetting } from "../../usecases/auto-distribution/replace-auto-distribution-setting";
 import type { AutoDistributionSettingRepository } from "../../usecases/ports/auto-distribution-setting-repository";
 import type { LogWriter } from "../../usecases/ports/log-writer";
@@ -16,6 +14,7 @@ import type { V1Env } from "../api-env";
 import { auditContextOf } from "../audit-context";
 import { sessionUserOf } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
+import { amountSchema } from "../request-schemas";
 import { successResponse } from "../success-response";
 
 /**
@@ -34,9 +33,7 @@ export interface AutoDistributionSettingRouteDependencies {
  * 割合の上限は、決め方と合わせて検査する。
  */
 const distributionValueSchema = v.pipe(
-  v.string(),
-  v.check((text) => findAmountTextIssue(text) === null),
-  v.transform(parseAmount),
+  amountSchema,
   v.check((value) => value.isGreaterThanOrEqualTo(0)),
 );
 

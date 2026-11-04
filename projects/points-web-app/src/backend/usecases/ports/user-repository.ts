@@ -1,6 +1,15 @@
 import type { AppAdmin } from "../../domain/users/app-admin";
-import type { AdminMembership } from "../account-closure/preview-account-closure";
 import type { PersonProfile, PointsUser, ProfileSettings } from "../../domain/users/points-user";
+
+/**
+ * 退会で解除する管理者所属の1件。
+ * `APP`は全体管理者のロールを表し、対象のIDと名前を持たない。
+ */
+export interface AdminMembership {
+  targetType: "APP" | "EVALUATION_CRITERION" | "POINT_PACKAGE" | "OAUTH_CLIENT";
+  targetId: string | null;
+  name: string | null;
+}
 
 /**
  * Pointsの利用者の保存先。

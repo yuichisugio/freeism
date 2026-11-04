@@ -126,13 +126,17 @@ export class D1ExchangeRateRepository implements ExchangeRateRepository {
    * 1つの方向の作成・更新の文。
    * 行がある場合は、確定の時点の`version`が`expectedVersion`と違えば`version`をNULLにし、NOT NULLの違反でbatch全体を取り消す。
    * 新規作成で行が既にある場合も、同じ違反になる。
-   * 検証の後にほかの要求が消した行の更新は、保存する値と次の`version`で作り直す。
+   * 更新では挿入する`version`を既存の行から求めるため、検証の後にほかの要求が行を消した場合もNULLになり、同じ違反になる。
    */
   private saveQuery(
     change: Extract<ExchangeRateChange, { operation: "SAVE" }>,
     now: number,
   ): BatchItem<"sqlite"> {
     const { multiplier, status, expectedVersion } = change;
+    const insertedVersion =
+      expectedVersion === null
+        ? 1
+        : sql`(SELECT ${expectedVersion + 1} FROM ${exchangeRate} WHERE ${isPairOf(change)})`;
     return this.db
       .insert(exchangeRate)
       .values({
@@ -140,7 +144,7 @@ export class D1ExchangeRateRepository implements ExchangeRateRepository {
         targetEvaluationCriterionId: change.targetEvaluationCriterionId,
         multiplier,
         status,
-        version: (expectedVersion ?? 0) + 1,
+        version: insertedVersion,
         createdAt: now,
         updatedAt: now,
       })
@@ -161,10 +165,7 @@ export class D1ExchangeRateRepository implements ExchangeRateRepository {
   private deleteQueries(
     change: Extract<ExchangeRateChange, { operation: "DELETE" }>,
   ): BatchItem<"sqlite">[] {
-    const isPair = and(
-      eq(exchangeRate.sourceEvaluationCriterionId, change.sourceEvaluationCriterionId),
-      eq(exchangeRate.targetEvaluationCriterionId, change.targetEvaluationCriterionId),
-    );
+    const isPair = isPairOf(change);
     return [
       this.db
         .update(exchangeRate)
@@ -186,6 +187,16 @@ function criterionAlias(name: string) {
 }
 
 type CriterionAlias = ReturnType<typeof criterionAlias>;
+
+/**
+ * 交換倍率の行が、指定した方向の行であるという条件を作る。
+ */
+function isPairOf(pair: ExchangeRatePair): SQL | undefined {
+  return and(
+    eq(exchangeRate.sourceEvaluationCriterionId, pair.sourceEvaluationCriterionId),
+    eq(exchangeRate.targetEvaluationCriterionId, pair.targetEvaluationCriterionId),
+  );
+}
 
 /**
  * 現在の`version`が`expectedVersion`なら次の`version`、違えばNULLになる式。

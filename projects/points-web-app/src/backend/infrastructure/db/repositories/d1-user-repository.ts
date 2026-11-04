@@ -8,8 +8,7 @@ import {
   type PointsUser,
   type ProfileSettings,
 } from "../../../domain/users/points-user";
-import type { AdminMembership } from "../../../usecases/account-closure/preview-account-closure";
-import type { UserRepository } from "../../../usecases/ports/user-repository";
+import type { AdminMembership, UserRepository } from "../../../usecases/ports/user-repository";
 import { member, session, user } from "../schema/auth";
 import { evaluationCriterion } from "../schema/evaluation-criterion";
 import { pointPackage } from "../schema/point-package";

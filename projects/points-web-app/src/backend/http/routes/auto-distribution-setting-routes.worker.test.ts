@@ -13,6 +13,7 @@ import {
 import {
   axisOf,
   createPointPackage,
+  insertAxisVersion,
   insertPublicAxes,
   insertPublicPackage,
 } from "../../test/support/point-packages";
@@ -205,6 +206,22 @@ describe("自動分配の設定の保存", () => {
     });
   });
 
+  it("割合は100ちょうどまで受け付ける", async () => {
+    const { browser } = await signInAsNewUser();
+    const pointPackageId = await createPackage(browser);
+
+    const response = await putAutoDistributionSetting(browser, {
+      ...enabledSetting([{ pointPackageId, weight: 1 }]),
+      distributionValue: "100",
+    });
+
+    expect(response.status).toBe(200);
+    expect((await response.json<{ data: unknown }>()).data).toMatchObject({
+      distributionBasis: "PERCENT",
+      distributionValue: "100",
+    });
+  });
+
   it("固定額は0以上の金額とし、停止中のパッケージも登録できる", async () => {
     const { browser } = await signInAsNewUser();
     const pointPackageId = await createPackage(browser, { status: "INACTIVE" });
@@ -290,7 +307,7 @@ describe("登録するパッケージの検証", () => {
     expect(response.status).toBe(200);
   });
 
-  it("全登録パッケージの展開で辿る構成行は、共通の子を一度だけ数えて1,000件まで許し、超えると 422 VALIDATION_FAILED とする", async () => {
+  it("全登録パッケージの展開で辿る構成行は1,000件まで許し、超えると 422 VALIDATION_FAILED とする", async () => {
     const { browser, userId } = await signInAsNewUser();
     const axes = await insertPublicAxes(userId, 1_000);
     const large = await insertPublicPackage(userId, axes);
@@ -313,6 +330,36 @@ describe("登録するパッケージの検証", () => {
     expect(await errorsOf(overLimit)).toEqual([
       expect.objectContaining({ field: "targets", code: "POINT_PACKAGE_LIMIT_EXCEEDED" }),
     ]);
+  });
+
+  it("登録先の更新で展開が1,000件を超えた後も、並べ替えと無効化の保存はでき、有効のまま計算条件を変える保存は拒否する", async () => {
+    const { browser, userId } = await signInAsNewUser();
+    const axes = await insertPublicAxes(userId, 1_000);
+    const large = await insertPublicPackage(userId, axes.slice(0, 999));
+    const small = await insertPublicPackage(userId, axes.slice(0, 1));
+    const targets = [
+      { pointPackageId: large, weight: 1 },
+      { pointPackageId: small, weight: 1 },
+    ];
+    await putAutoDistributionSetting(browser, enabledSetting(targets));
+    await insertAxisVersion(small, axes.slice(0, 2), 1);
+
+    const reordered = await putAutoDistributionSetting(
+      browser,
+      enabledSetting(targets.toReversed()),
+    );
+    const changed = await putAutoDistributionSetting(browser, {
+      ...enabledSetting(targets),
+      distributionValue: "20",
+    });
+    const disabled = await putAutoDistributionSetting(browser, {
+      ...enabledSetting(targets),
+      enabled: false,
+    });
+
+    expect(reordered.status).toBe(200);
+    expect(changed.status).toBe(422);
+    expect(disabled.status).toBe(200);
   });
 });
 

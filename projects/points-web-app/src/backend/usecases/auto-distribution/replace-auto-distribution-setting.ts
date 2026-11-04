@@ -28,7 +28,8 @@ export interface AutoDistributionSettingDependencies {
 /**
  * 本人の公式パッケージ・自動分配の設定全体を保存し、保存後の設定を返す。
  * 新しく登録できるのは公開のパッケージと本人が編集できる非公開のパッケージとし、最新のバージョンに登録済みのものは非公開でも残せる。
- * 登録は停止中のパッケージも含めて現在の時刻で展開し、辿る構成行の上限を検証する。
+ * 有効にして計算条件が変わる保存では、登録を停止中のパッケージも含めて現在の時刻で展開し、辿る構成行の上限を検証する。
+ * 無効の設定は分配に使わず、並べ替えは計算条件を変えないため、展開を検証しない。
  * 計算条件が変わる保存は新しいバージョンを足し、並べ替えだけなら最新のバージョンの表示順を書き換え、同じ内容なら書き込まない。
  * 保存の競合は検査せず、あとから保存した内容を確定する。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#put-apiv1meauto-distribution-setting
@@ -53,9 +54,13 @@ export async function replaceAutoDistributionSetting(
       const latest = await autoDistributionSettings.findLatest(userId);
       const now = Date.now();
       const next = { ...settings, targets: normalizeTargetWeights(settings.targets) };
-      await validateTargets(pointPackages, { userId, next, latest, now });
+      await validateTargets(pointPackages, { userId, next, latest });
+      const changesCalculation = latest === null || !hasSameCalculation(latest, next);
+      if (next.enabled && changesCalculation) {
+        await validateExpansion(pointPackages, next.targets, now);
+      }
 
-      if (latest === null || !hasSameCalculation(latest, next)) {
+      if (changesCalculation) {
         const effectiveAt = nextEffectiveAt(now, latest?.effectiveAt ?? null);
         return describeAutoDistributionSetting(
           await autoDistributionSettings.addVersion(userId, next, effectiveAt),
@@ -75,7 +80,7 @@ export async function replaceAutoDistributionSetting(
 // --------------------------------------------------
 
 /**
- * 登録するパッケージが使えるかと、全登録の展開の上限を検証する。
+ * 登録するパッケージが使えるかを検証する。
  * 存在しないパッケージと、新しく登録する編集権限のない非公開パッケージは区別せず、`AUTO_DISTRIBUTION_TARGET_UNAVAILABLE`とする。
  */
 async function validateTargets(
@@ -84,12 +89,10 @@ async function validateTargets(
     userId,
     next,
     latest,
-    now,
   }: {
     userId: string;
     next: AutoDistributionSettings;
     latest: AutoDistributionSettingVersion | null;
-    now: number;
   },
 ): Promise<void> {
   const components = next.targets.map(({ pointPackageId }) => ({
@@ -113,8 +116,17 @@ async function validateTargets(
         ];
   });
   if (errors.length > 0) throw new UsecaseError("VALIDATION_FAILED", { errors });
+}
 
-  const expansion = await expandRegisteredPointPackages(pointPackages, next.targets, {
+/**
+ * 全登録を現在の時刻で展開し、辿る構成行と割合の上限を検証する。
+ */
+async function validateExpansion(
+  pointPackages: PointPackageRepository,
+  targets: AutoDistributionSettings["targets"],
+  now: number,
+): Promise<void> {
+  const expansion = await expandRegisteredPointPackages(pointPackages, targets, {
     referenceAt: now,
     excludesInactivePackages: false,
   });

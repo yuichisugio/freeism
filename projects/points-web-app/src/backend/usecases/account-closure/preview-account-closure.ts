@@ -1,15 +1,5 @@
 import { isLastOperableAppAdmin } from "../../domain/users/app-admin";
-import type { UserRepository } from "../ports/user-repository";
-
-/**
- * 退会で解除する管理者所属の1件。
- * `APP`は全体管理者のロールを表し、対象のIDと名前を持たない。
- */
-export interface AdminMembership {
-  targetType: "APP" | "EVALUATION_CRITERION" | "POINT_PACKAGE" | "OAUTH_CLIENT";
-  targetId: string | null;
-  name: string | null;
-}
+import type { AdminMembership, UserRepository } from "../ports/user-repository";
 
 /**
  * 退会の確認の結果。

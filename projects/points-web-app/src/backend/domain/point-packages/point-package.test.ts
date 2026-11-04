@@ -4,7 +4,7 @@ import { anonymousLabelOf, normalizeComponentWeights } from "./point-package";
 
 /**
  * 直接の構成の割合の正規化を確かめる。
- * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#構成する評価軸子パッケージと割合
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#公式パッケージの作成更新削除
  */
 describe("normalizeComponentWeights", () => {
   it("全割合を最大公約数で割る", () => {

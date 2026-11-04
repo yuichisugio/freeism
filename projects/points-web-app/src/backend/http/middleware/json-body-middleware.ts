@@ -5,10 +5,11 @@ import * as v from "valibot";
 import { ProblemError, type ProblemFieldError } from "../problem-details";
 
 /**
- * 通常のJSON要求の本文全体の上限（64KiB）。
+ * 通常のJSON要求の本文全体の上限（256KiB）。
+ * パッケージの直接の構成1,000件を、関連URLと説明を含めて1回で送れる大きさとする。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#csvの要求形式と容量上限
  */
-export const JSON_BODY_MAX_BYTES = 65_536;
+export const JSON_BODY_MAX_BYTES = 262_144;
 
 /**
  * パラメーターを付けてもよい`application/json`。

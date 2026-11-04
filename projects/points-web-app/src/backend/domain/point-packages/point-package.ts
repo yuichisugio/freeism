@@ -24,8 +24,7 @@ export const POINT_PACKAGE_ADMIN_ROLE = "packageAdmin" as const;
 /**
  * 直接の構成要素の最大件数。
  * 子パッケージまで展開して辿る構成行も、同じ件数を上限とする。
- * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#構成する評価軸子パッケージと割合
- * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#子パッケージの展開と上限
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#公式パッケージの作成更新削除
  */
 export const POINT_PACKAGE_COMPONENT_LIMIT = 1_000;
 
@@ -91,7 +90,7 @@ export function componentKeyOf(component: Pick<PointPackageComponent, "type" | "
 /**
  * 全構成の割合を最大公約数で割る。
  * 合計の割合が安全整数を超える場合は`null`を返す。
- * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#構成する評価軸子パッケージと割合
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#公式パッケージの作成更新削除
  * @see ./point-package.test.ts
  */
 export function normalizeComponentWeights(
@@ -135,6 +134,22 @@ export function anonymousLabelOf(index: number): string {
     label = String.fromCharCode(65 + ((rest - 1) % 26)) + label;
   }
   return label;
+}
+
+/**
+ * 一覧の位置（0始まり）と種類から、「匿名Bの評価軸」などの匿名名を作る。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#パッケージのプロフィール画面
+ */
+export function anonymousNameOf(index: number, type: PointPackageComponentType): string {
+  return `匿名${anonymousLabelOf(index)}の${type === "AXIS" ? "評価軸" : "パッケージ"}`;
+}
+
+/**
+ * 評価軸・パッケージを匿名表示するか（閲覧者が管理できない非公開の対象か）を判定する。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#パッケージのプロフィール画面
+ */
+export function isAnonymized(target: { isPublic: boolean; manageable: boolean }): boolean {
+  return !target.isPublic && !target.manageable;
 }
 
 // --------------------------------------------------

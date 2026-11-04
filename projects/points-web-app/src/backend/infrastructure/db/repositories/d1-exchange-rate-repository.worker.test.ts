@@ -68,6 +68,7 @@ describe("交換倍率の確定の競合", () => {
   it.each([
     ["古いversionの更新", (): ExchangeRateChange => save(a, b, 1)],
     ["既にある方向の新規作成", (): ExchangeRateChange => save(a, b, null)],
+    ["検証の後に消された方向の更新", (): ExchangeRateChange => save(b, a, 4)],
     [
       "古いversionの削除",
       (): ExchangeRateChange => ({
@@ -82,12 +83,5 @@ describe("交換倍率の確定の競合", () => {
 
     expect(applied).toBe(false);
     expect(await findRows()).toEqual([{ source: a, target: b, multiplier: "1", version: 2 }]);
-  });
-
-  it("検証の後に消された方向の更新は、保存する値と次のversionで作り直す", async () => {
-    const applied = await repository().apply([save(b, a, 4)], Date.now());
-
-    expect(applied).toBe(true);
-    expect(await findRows()).toContainEqual({ source: b, target: a, multiplier: "3", version: 5 });
   });
 });

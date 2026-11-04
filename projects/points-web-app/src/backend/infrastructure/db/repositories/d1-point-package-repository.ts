@@ -1,6 +1,6 @@
-import { and, asc, desc, eq, exists, notExists, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, exists, lte, notExists, sql, type SQL } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
-import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
+import { alias, type AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 
 import type { IdempotencyResult } from "../../../domain/idempotency/idempotency-result";
 import { createPrefixedId } from "../../../domain/ids/prefixed-id";
@@ -24,7 +24,6 @@ import type {
 import { generateStandardId } from "../../auth/auth-options";
 import { isForeignKeyViolation } from "../d1-errors";
 import { member, organization } from "../schema/auth";
-import { autoDistributionTargetVersion } from "../schema/auto-distribution-setting";
 import { evaluationCriterion, evaluationCriterionVersion } from "../schema/evaluation-criterion";
 import {
   pointPackage,
@@ -47,6 +46,7 @@ const ORGANIZATION_NAME = "point-package";
  * 構成要素は件数によらず1つのパラメーターで渡すため、JSONの配列を`json_each()`で展開する。
  * @see ../../../../../docs/specification/v0.2.1/details/all.ja.md#テーブルデータ構造
  * @see ../../../http/routes/point-package-routes.worker.test.ts
+ * @see ./d1-point-package-repository.worker.test.ts
  */
 export class D1PointPackageRepository implements PointPackageRepository {
   constructor(private readonly db: DrizzleD1Database) {}
@@ -80,7 +80,20 @@ export class D1PointPackageRepository implements PointPackageRepository {
     };
   }
 
-  async listVersions(pointPackageIds: readonly string[]): Promise<PointPackageVersionHeader[]> {
+  async listEffectiveVersions(
+    pointPackageIds: readonly string[],
+    referenceAt: number,
+  ): Promise<PointPackageVersionHeader[]> {
+    // 入力のIDごとに、索引`(point_package_id, effective_at)`で基準時刻以下の最新の1件だけを探す。
+    const effective = alias(pointPackageVersion, "effective");
+    const effectiveVersionId = this.db
+      .select({ id: effective.id })
+      .from(effective)
+      .where(
+        and(eq(effective.pointPackageId, sql`ids.value`), lte(effective.effectiveAt, referenceAt)),
+      )
+      .orderBy(desc(effective.effectiveAt))
+      .limit(1);
     return this.db
       .select({
         id: pointPackageVersion.id,
@@ -88,18 +101,22 @@ export class D1PointPackageRepository implements PointPackageRepository {
         status: pointPackageVersion.status,
         effectiveAt: pointPackageVersion.effectiveAt,
       })
-      .from(pointPackageVersion)
-      .where(isOneOfIds(pointPackageVersion.pointPackageId, pointPackageIds));
+      .from(sql`json_each(${JSON.stringify(pointPackageIds)}) AS ids`)
+      .innerJoin(pointPackageVersion, eq(pointPackageVersion.id, effectiveVersionId));
   }
 
-  async listComponents(versionIds: readonly string[]): Promise<PointPackageVersionComponent[]> {
+  async listComponents(
+    versionIds: readonly string[],
+    limit: number,
+  ): Promise<PointPackageVersionComponent[]> {
     const rows = await this.db
       .select({
         ...componentColumns,
         pointPackageVersionId: pointPackageComponentVersion.pointPackageVersionId,
       })
       .from(pointPackageComponentVersion)
-      .where(isOneOfIds(pointPackageComponentVersion.pointPackageVersionId, versionIds));
+      .where(isOneOfIds(pointPackageComponentVersion.pointPackageVersionId, versionIds))
+      .limit(limit);
     return rows.map((row) => ({
       ...toComponent(row),
       pointPackageVersionId: row.pointPackageVersionId,
@@ -270,7 +287,6 @@ export class D1PointPackageRepository implements PointPackageRepository {
     { id, organizationId }: Pick<PointPackage, "id" | "organizationId">,
     expectedVersion: number,
   ): Promise<PointPackageDeletion> {
-    if (await this.isReferenced(id)) return "IN_USE";
     // 本体を消せた場合だけ、Organizationを参照するパッケージがなくなり、所属とOrganizationを消す。
     const isOrphaned = notExists(
       this.db
@@ -288,7 +304,7 @@ export class D1PointPackageRepository implements PointPackageRepository {
       ]);
       return result.meta.changes > 0 ? "DELETED" : "VERSION_CONFLICT";
     } catch (error) {
-      // 検査の後に参照が加わった場合は、参照元の`RESTRICT`がbatch全体を取り消す。
+      // 参照されている場合は、参照元の`RESTRICT`がbatch全体を取り消す。
       if (isForeignKeyViolation(error)) return "IN_USE";
       throw error;
     }
@@ -323,29 +339,6 @@ export class D1PointPackageRepository implements PointPackageRepository {
    */
   private canManage(viewerId: string | null, organizationId: AnySQLiteColumn): SQL.Aliased<number> {
     return manageableBy(this.db, viewerId, organizationId).as("manageable");
-  }
-
-  /**
-   * パッケージを参照する行があるかを、参照元の一覧から1回の問い合わせで判定する。
-   * 他のパッケージの全バージョンの構成と、全利用者の本人設定の全バージョンを参照元とする。
-   */
-  private async isReferenced(id: string): Promise<boolean> {
-    const references = [
-      this.db
-        .select({ id: pointPackageComponentVersion.id })
-        .from(pointPackageComponentVersion)
-        .where(eq(pointPackageComponentVersion.childPointPackageId, id)),
-      this.db
-        .select({ id: autoDistributionTargetVersion.pointPackageId })
-        .from(autoDistributionTargetVersion)
-        .where(eq(autoDistributionTargetVersion.pointPackageId, id)),
-    ];
-    const row = await this.db
-      .select({ referenced: sql<number>`1` })
-      .from(sql`(SELECT 1)`)
-      .where(or(...references.map((reference) => exists(reference))))
-      .get();
-    return row !== undefined;
   }
 }
 

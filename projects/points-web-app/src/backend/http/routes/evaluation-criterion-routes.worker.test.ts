@@ -9,6 +9,7 @@ import {
   sendJson,
 } from "../../test/support/evaluation-criteria";
 import { signInAsAppAdmin, signInAsNewUser } from "../../test/support/oauth-login";
+import { axisOf, createPointPackage } from "../../test/support/point-packages";
 import { createTestBrowser, type TestBrowser } from "../../test/support/test-browser";
 import { insertPublicUser, removeAllAppAdmins } from "../../test/support/user-rows";
 
@@ -606,23 +607,14 @@ describe("評価軸の完全削除", () => {
   });
 
   it("過去のバージョンを含むパッケージの構成から参照される軸は、409 EVALUATION_CRITERION_IN_USE で拒否する", async () => {
-    const { browser, userId } = await signInAsNewUser();
+    const { browser } = await signInAsNewUser();
     const id = await createEvaluationCriterion(browser);
-    const packageOrganizationId = crypto.randomUUID();
-    await env.DB.batch([
-      env.DB.prepare(
-        "INSERT INTO organization (id, name, slug, created_at) VALUES (?, 'point-package', ?, 0)",
-      ).bind(packageOrganizationId, `point-package-${packageOrganizationId}`),
-      env.DB.prepare(
-        "INSERT INTO point_package (id, organization_id, name, updated_by_user_id, created_at, updated_at) VALUES (?, ?, 'パッケージ', ?, 0, 0)",
-      ).bind(packageOrganizationId, packageOrganizationId, userId),
-      env.DB.prepare(
-        "INSERT INTO point_package_version (id, point_package_id, status, effective_at) VALUES ('pkgver_old', ?, 'INACTIVE', 0), ('pkgver_new', ?, 'INACTIVE', 1)",
-      ).bind(packageOrganizationId, packageOrganizationId),
-      env.DB.prepare(
-        "INSERT INTO point_package_component_version (id, point_package_version_id, component_type, evaluation_criterion_id, weight, display_order) VALUES ('pkgcmp_old', 'pkgver_old', 'AXIS', ?, 1, 0)",
-      ).bind(id),
-    ]);
+    const other = await createEvaluationCriterion(browser);
+    const pointPackage = await createPointPackage(browser, [axisOf(id)]);
+    await sendJson(browser, "PATCH", `/api/v1/point-packages/${pointPackage}`, {
+      expectedVersion: 1,
+      components: [axisOf(other)],
+    });
 
     const response = await deleteCriterion(browser, id, 1);
 

@@ -121,18 +121,19 @@ export async function insertPublicPackage(
 
 /**
  * パッケージに、指定した評価軸を割合1で構成するバージョンを、標準の処理を通さずにD1へ入れる。
- * 子パッケージの更新が確定した後の状態を用意するために使う。
+ * 子パッケージの更新が確定した後の状態や、過去の時刻のバージョンを用意するために使う。
  */
 export async function insertAxisVersion(
   pointPackageId: string,
   evaluationCriterionIds: string[],
   effectiveAt: number,
+  status: "ACTIVE" | "INACTIVE" = "ACTIVE",
 ): Promise<void> {
   const versionId = `pkgver_${crypto.randomUUID()}`;
   await env.DB.batch([
     env.DB.prepare(
-      "INSERT INTO point_package_version (id, point_package_id, status, effective_at) VALUES (?, ?, 'ACTIVE', ?)",
-    ).bind(versionId, pointPackageId, effectiveAt),
+      "INSERT INTO point_package_version (id, point_package_id, status, effective_at) VALUES (?, ?, ?, ?)",
+    ).bind(versionId, pointPackageId, status, effectiveAt),
     env.DB.prepare(
       `INSERT INTO point_package_component_version (id, point_package_version_id, component_type, evaluation_criterion_id, weight, display_order)
       SELECT 'pkgcmp_' || ?1 || '-' || key, ?1, 'AXIS', value, 1, key FROM json_each(?2)`,

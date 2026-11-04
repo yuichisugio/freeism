@@ -2,7 +2,7 @@ import { asc, eq } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 
 import { describeAutoDistributionSetting } from "../../../domain/auto-distribution/auto-distribution-setting";
-import { anonymousLabelOf } from "../../../domain/point-packages/point-package";
+import { anonymousNameOf, isAnonymized } from "../../../domain/point-packages/point-package";
 import type {
   ProfileConnectionItem,
   ProfilePointItem,
@@ -66,11 +66,14 @@ export class D1ProfileSectionRepository implements ProfileSectionRepository {
       distributionValue,
       effectiveAt,
       items: rows.map((row, index) => {
-        const anonymized = !row.isPublic && row.manageable !== 1;
+        const anonymized = isAnonymized({
+          isPublic: row.isPublic,
+          manageable: row.manageable === 1,
+        });
         return {
           pointPackageId: anonymized && viewerId !== userId ? null : row.pointPackageId,
           anonymized,
-          name: anonymized ? `匿名${anonymousLabelOf(index)}のパッケージ` : row.name,
+          name: anonymized ? anonymousNameOf(index, "PACKAGE") : row.name,
           weight: row.weight,
         };
       }),

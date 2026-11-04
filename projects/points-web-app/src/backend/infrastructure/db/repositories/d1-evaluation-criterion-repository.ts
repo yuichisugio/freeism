@@ -1,4 +1,4 @@
-import { and, eq, exists, notExists, or, sql } from "drizzle-orm";
+import { and, eq, notExists, sql } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 
 import {
@@ -18,8 +18,6 @@ import { generateStandardId } from "../../auth/auth-options";
 import { isForeignKeyViolation } from "../d1-errors";
 import { member, organization } from "../schema/auth";
 import { evaluationCriterion, evaluationCriterionVersion } from "../schema/evaluation-criterion";
-import { exchangeRate } from "../schema/exchange-rate";
-import { pointPackageComponentVersion } from "../schema/point-package";
 import { saveIdempotencyResultQueries } from "./d1-idempotency-result-repository";
 
 /**
@@ -168,7 +166,6 @@ export class D1EvaluationCriterionRepository implements EvaluationCriterionRepos
     { id, organizationId }: Pick<EvaluationCriterion, "id" | "organizationId">,
     expectedVersion: number,
   ): Promise<EvaluationCriterionDeletion> {
-    if (await this.isReferenced(id)) return "IN_USE";
     // 本体を消せた場合だけ、Organizationを参照する評価軸がなくなり、所属とOrganizationを消す。
     const isOrphaned = notExists(
       this.db
@@ -188,37 +185,9 @@ export class D1EvaluationCriterionRepository implements EvaluationCriterionRepos
       ]);
       return result.meta.changes > 0 ? "DELETED" : "VERSION_CONFLICT";
     } catch (error) {
-      // 検査の後に参照が加わった場合は、参照元の`RESTRICT`がbatch全体を取り消す。
+      // 参照されている場合は、参照元の`RESTRICT`がbatch全体を取り消す。
       if (isForeignKeyViolation(error)) return "IN_USE";
       throw error;
     }
-  }
-
-  /**
-   * 評価軸を参照する行があるかを、参照元の一覧から1回の問い合わせで判定する。
-   * 参照元の表を加えるときは、この一覧へ加える。
-   */
-  private async isReferenced(id: string): Promise<boolean> {
-    const references = [
-      this.db
-        .select({ id: pointPackageComponentVersion.id })
-        .from(pointPackageComponentVersion)
-        .where(eq(pointPackageComponentVersion.evaluationCriterionId, id)),
-      this.db
-        .select({ id: exchangeRate.sourceEvaluationCriterionId })
-        .from(exchangeRate)
-        .where(
-          or(
-            eq(exchangeRate.sourceEvaluationCriterionId, id),
-            eq(exchangeRate.targetEvaluationCriterionId, id),
-          ),
-        ),
-    ];
-    const row = await this.db
-      .select({ referenced: sql<number>`1` })
-      .from(sql`(SELECT 1)`)
-      .where(or(...references.map((reference) => exists(reference))))
-      .get();
-    return row !== undefined;
   }
 }
