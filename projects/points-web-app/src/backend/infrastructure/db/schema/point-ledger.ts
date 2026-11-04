@@ -1,0 +1,282 @@
+import { type SQL, sql } from "drizzle-orm";
+import {
+  type AnySQLiteColumn,
+  check,
+  index,
+  integer,
+  primaryKey,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
+
+import {
+  DISTRIBUTION_ENTRY_TYPES,
+  EVALUATION_MONTH_ENTRY_TYPES,
+  EXCHANGE_AMOUNT_BASES,
+  LEDGER_ENTRY_TYPES,
+  RECIPIENT_TYPES,
+  RESOLUTION_RESULTS,
+} from "../../../domain/points/point-ledger-entry";
+import { amount } from "../columns/amount-column";
+import { isBooleanInteger, isJsonArray, isOneOf } from "../columns/column-checks";
+import { user } from "./auth";
+import { evaluationCriterion } from "./evaluation-criterion";
+import { monthlyEvaluationSettingVersion } from "./monthly-evaluation-setting";
+
+/**
+ * ポイントの増減を伴う全操作の行を追記するポイント増減履歴。
+ * 確定した入力・金額・参照は変えず、更新してよいのは`user_id`と初回行の受領情報・`version`だけとする。
+ * 行どうしの参照は外部キーにするため、batchでは初回行・親の行を先に挿入する。
+ * @see ../../../../../docs/specification/v0.2.1/details/all.ja.md#テーブルデータ構造
+ * @see ../../../../../docs/specification/v0.2.1/details/all.ja.md#ポイント増減履歴と集計値の保存
+ */
+export const pointLedgerEntry = sqliteTable(
+  "point_ledger_entry",
+  {
+    id: text("id").primaryKey(),
+    entryType: text("entry_type", { enum: LEDGER_ENTRY_TYPES }).notNull(),
+    isCorrection: integer("is_correction", { mode: "boolean" }).notNull().default(false),
+    evaluationCriterionId: text("evaluation_criterion_id")
+      .notNull()
+      .references(() => evaluationCriterion.id, { onDelete: "restrict" }),
+    deltaAmount: amount("delta_amount").notNull(),
+    affectsEvaluationTotal: integer("affects_evaluation_total", { mode: "boolean" }).notNull(),
+    evaluationMonth: text("evaluation_month"),
+    evaluationAt: text("evaluation_at"),
+    createdAt: integer("created_at").notNull(),
+    originLedgerEntryId: text("origin_ledger_entry_id")
+      .notNull()
+      .references((): AnySQLiteColumn => pointLedgerEntry.id),
+    targetLedgerEntryId: text("target_ledger_entry_id")
+      .notNull()
+      .references((): AnySQLiteColumn => pointLedgerEntry.id),
+    previousLedgerEntryId: text("previous_ledger_entry_id").references(
+      (): AnySQLiteColumn => pointLedgerEntry.id,
+    ),
+    parentLedgerEntryId: text("parent_ledger_entry_id").references(
+      (): AnySQLiteColumn => pointLedgerEntry.id,
+    ),
+    substitutionSourceLedgerEntryId: text("substitution_source_ledger_entry_id").references(
+      (): AnySQLiteColumn => pointLedgerEntry.id,
+    ),
+    correctionTriggerLedgerEntryId: text("correction_trigger_ledger_entry_id").references(
+      (): AnySQLiteColumn => pointLedgerEntry.id,
+    ),
+    monthlyEvaluationSettingVersionId: text("monthly_evaluation_setting_version_id").references(
+      () => monthlyEvaluationSettingVersion.id,
+      { onDelete: "restrict" },
+    ),
+    recipientKey: text("recipient_key"),
+    userId: text("user_id").references(() => user.id),
+    recipientType: text("recipient_type", { enum: RECIPIENT_TYPES }),
+    recipientProfileUrls: text("recipient_profile_urls", { mode: "json" }).$type<string[]>(),
+    recipientAccountsOrigin: text("recipient_accounts_origin"),
+    recipientAccountsUserId: text("recipient_accounts_user_id"),
+    recipientProvider: text("recipient_provider"),
+    recipientProviderAccountId: text("recipient_provider_account_id"),
+    recipientProviderUsername: text("recipient_provider_username"),
+    resolutionResult: text("resolution_result", { enum: RESOLUTION_RESULTS }),
+    resolvedAccountsOrigin: text("resolved_accounts_origin"),
+    resolvedAccountsUserId: text("resolved_accounts_user_id"),
+    resolvedAt: integer("resolved_at"),
+    receivedAt: integer("received_at"),
+    receiptAccountsOrigin: text("receipt_accounts_origin"),
+    receiptAccountsUserId: text("receipt_accounts_user_id"),
+    receiptRequestId: text("receipt_request_id"),
+    receiptRepresentativeLedgerEntryId: text("receipt_representative_ledger_entry_id").references(
+      (): AnySQLiteColumn => pointLedgerEntry.id,
+    ),
+    receiptLastLedgerEntryId: text("receipt_last_ledger_entry_id").references(
+      (): AnySQLiteColumn => pointLedgerEntry.id,
+    ),
+    version: integer("version").notNull().default(1),
+    actorUserId: text("actor_user_id").references(() => user.id),
+    requestId: text("request_id"),
+    idempotencyKey: text("idempotency_key"),
+    inputRowNumber: integer("input_row_number"),
+    memo: text("memo"),
+    exchangeAmountBasis: text("exchange_amount_basis", { enum: EXCHANGE_AMOUNT_BASES }),
+    exchangeInputAmount: amount("exchange_input_amount"),
+    settlementClientId: text("settlement_client_id"),
+  },
+  (table) => [
+    uniqueIndex("point_ledger_entry_calculation_uidx").on(
+      table.originLedgerEntryId,
+      emptyIfNull(table.correctionTriggerLedgerEntryId),
+      emptyIfNull(table.monthlyEvaluationSettingVersionId),
+      emptyIfNull(table.parentLedgerEntryId),
+      emptyIfNull(table.substitutionSourceLedgerEntryId),
+      table.entryType,
+      emptyIfNull(table.recipientKey),
+      table.evaluationCriterionId,
+      emptyIfNull(table.evaluationMonth),
+      table.affectsEvaluationTotal,
+    ),
+    uniqueIndex("point_ledger_entry_substitution_initial_uidx")
+      .on(
+        table.monthlyEvaluationSettingVersionId,
+        table.substitutionSourceLedgerEntryId,
+        table.recipientKey,
+        table.evaluationCriterionId,
+      )
+      .where(sql`${table.entryType} = 'SUBSTITUTION_EVALUATION' AND ${table.isCorrection} = 0`),
+    // 値のない行を索引に入れず、書き込む索引の行を減らす。
+    // 列のどれかがNULLの行は一意索引でも重複とみなされないため、部分一意にしても意味は変わらない。
+    uniqueIndex("point_ledger_entry_input_row_uidx")
+      .on(table.actorUserId, table.idempotencyKey, table.inputRowNumber)
+      .where(sql`${table.idempotencyKey} IS NOT NULL`),
+    uniqueIndex("point_ledger_entry_previous_uidx")
+      .on(table.previousLedgerEntryId)
+      .where(sql`${table.previousLedgerEntryId} IS NOT NULL`),
+    index("point_ledger_entry_target_idx").on(table.targetLedgerEntryId),
+    index("point_ledger_entry_origin_idx").on(table.originLedgerEntryId),
+    index("point_ledger_entry_parent_idx").on(table.parentLedgerEntryId),
+    index("point_ledger_entry_user_created_at_idx").on(table.userId, table.createdAt),
+    index("point_ledger_entry_unclaimed_criterion_month_idx")
+      .on(table.evaluationCriterionId, table.evaluationMonth)
+      .where(
+        sql`${table.receivedAt} IS NULL AND ${table.recipientKey} IS NOT NULL AND ${table.id} = ${table.targetLedgerEntryId}`,
+      ),
+    index("point_ledger_entry_criterion_month_idx").on(
+      table.evaluationCriterionId,
+      table.evaluationMonth,
+    ),
+    index("point_ledger_entry_actor_idx")
+      .on(table.actorUserId)
+      .where(sql`${table.actorUserId} IS NOT NULL`),
+    index("point_ledger_entry_request_idx")
+      .on(table.requestId)
+      .where(sql`${table.requestId} IS NOT NULL`),
+    // 分配の重みの計算で、本人が決まっていない宛先への評価の行と、元取引の位置より後の評価の行を引く。
+    index("point_ledger_entry_unclaimed_evaluation_recipient_idx")
+      .on(table.evaluationCriterionId, table.recipientKey)
+      .where(sql`${table.userId} IS NULL AND ${table.affectsEvaluationTotal} = 1`),
+    index("point_ledger_entry_evaluation_created_at_idx")
+      .on(table.evaluationCriterionId, table.createdAt)
+      .where(sql`${table.affectsEvaluationTotal} = 1`),
+    check("point_ledger_entry_entry_type_check", isOneOf(table.entryType, LEDGER_ENTRY_TYPES)),
+    check("point_ledger_entry_is_correction_check", isBooleanInteger(table.isCorrection)),
+    check(
+      "point_ledger_entry_affects_evaluation_total_check",
+      isBooleanInteger(table.affectsEvaluationTotal),
+    ),
+    check("point_ledger_entry_recipient_type_check", isOneOf(table.recipientType, RECIPIENT_TYPES)),
+    check(
+      "point_ledger_entry_resolution_result_check",
+      isOneOf(table.resolutionResult, RESOLUTION_RESULTS),
+    ),
+    check(
+      "point_ledger_entry_exchange_amount_basis_check",
+      isOneOf(table.exchangeAmountBasis, EXCHANGE_AMOUNT_BASES),
+    ),
+    check(
+      "point_ledger_entry_recipient_profile_urls_check",
+      sql`${isJsonArray(table.recipientProfileUrls)} AND json_array_length(${table.recipientProfileUrls}) BETWEEN 1 AND 5`,
+    ),
+    check(
+      "point_ledger_entry_previous_check",
+      sql`(${table.targetLedgerEntryId} = ${table.id}) = (${table.previousLedgerEntryId} IS NULL)`,
+    ),
+    check(
+      "point_ledger_entry_evaluation_month_check",
+      sql`NOT (${isOneOf(table.entryType, EVALUATION_MONTH_ENTRY_TYPES)}) OR ${table.evaluationMonth} IS NOT NULL`,
+    ),
+    check(
+      "point_ledger_entry_parent_check",
+      sql`NOT (${isOneOf(table.entryType, DISTRIBUTION_ENTRY_TYPES)}) OR ${table.parentLedgerEntryId} IS NOT NULL`,
+    ),
+    // 宛先の各列は、その列を使う種類のときだけ値を持つ。
+    check(
+      "point_ledger_entry_recipient_check",
+      sql.join(
+        [
+          sql`(${table.recipientProfileUrls} IS NOT NULL) = (${table.recipientType} IS 'URL')`,
+          sql`(${table.recipientAccountsOrigin} IS NOT NULL) = (${table.recipientType} IS 'ACCOUNTS_USER')`,
+          sql`(${table.recipientAccountsUserId} IS NOT NULL) = (${table.recipientType} IS 'ACCOUNTS_USER')`,
+          sql`(${table.recipientProvider} IS NOT NULL) = (${table.recipientType} IS 'PROVIDER_ACCOUNT' OR ${table.recipientType} IS 'PROVIDER_USERNAME')`,
+          sql`(${table.recipientProviderAccountId} IS NOT NULL) = (${table.recipientType} IS 'PROVIDER_ACCOUNT')`,
+          sql`(${table.recipientProviderUsername} IS NOT NULL) = (${table.recipientType} IS 'PROVIDER_USERNAME')`,
+        ],
+        sql` AND `,
+      ),
+    ),
+  ],
+);
+
+/**
+ * 本人と評価軸の組ごとの、残高と累計評価額。
+ * 本人へ初めて反映するときに、額が0でも行を作る。
+ * Workerが計算した最終値を、ポイント増減履歴と同じbatchで保存する。
+ * @see ../../../../../docs/specification/v0.2.1/details/all.ja.md#テーブルデータ構造
+ * @see ../../../../../docs/specification/v0.2.1/details/all.ja.md#業務変更の一括確定
+ */
+export const pointAccount = sqliteTable(
+  "point_account",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id),
+    evaluationCriterionId: text("evaluation_criterion_id")
+      .notNull()
+      .references(() => evaluationCriterion.id, { onDelete: "restrict" }),
+    balance: amount("balance")
+      .notNull()
+      .default(sql`'0'`),
+    evaluationTotal: amount("evaluation_total")
+      .notNull()
+      .default(sql`'0'`),
+    version: integer("version").notNull().default(1),
+    createdAt: integer("created_at").notNull(),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.evaluationCriterionId] }),
+    index("point_account_criterion_idx").on(table.evaluationCriterionId),
+  ],
+);
+
+/**
+ * 本人と評価軸の組ごとの、残高と累計評価額の公開範囲。
+ * 行がなければ、両方とも非公開とする。
+ * 評価軸の削除では一緒に削除し、退会では本人の行を削除する。
+ * @see ../../../../../docs/specification/v0.2.1/details/all.ja.md#テーブルデータ構造
+ * @see ../../../../../docs/specification/v0.2.1/details/all.ja.md#公開する情報と画面の構成
+ */
+export const pointAmountVisibility = sqliteTable(
+  "point_amount_visibility",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id),
+    evaluationCriterionId: text("evaluation_criterion_id")
+      .notNull()
+      .references(() => evaluationCriterion.id, { onDelete: "cascade" }),
+    isBalancePublic: integer("is_balance_public", { mode: "boolean" }).notNull().default(false),
+    isEvaluationTotalPublic: integer("is_evaluation_total_public", { mode: "boolean" })
+      .notNull()
+      .default(false),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.evaluationCriterionId] }),
+    check(
+      "point_amount_visibility_is_balance_public_check",
+      isBooleanInteger(table.isBalancePublic),
+    ),
+    check(
+      "point_amount_visibility_is_evaluation_total_public_check",
+      isBooleanInteger(table.isEvaluationTotalPublic),
+    ),
+  ],
+);
+
+// --------------------------------------------------
+
+/**
+ * `NULL`を空文字列にして、`NULL`を取り得る列も一意索引で比べられるようにする式。
+ * drizzle-kit 0.31.11は索引の式をカンマで分けて保存するため、`ifnull(列, '')`と同じ意味をカンマのない`CASE`で書く。
+ */
+function emptyIfNull(column: AnySQLiteColumn): SQL {
+  return sql`CASE WHEN ${column} IS NULL THEN '' ELSE ${column} END`;
+}

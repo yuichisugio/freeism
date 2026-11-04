@@ -22,6 +22,13 @@
       "when": 1793787847226,
       "tag": "0002_points-settings",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1793799533705,
+      "tag": "0003_point-ledger",
+      "breakpoints": true
     }
   ]
 }

@@ -9,6 +9,11 @@ import {
   sendJson,
 } from "../../test/support/evaluation-criteria";
 import { signInAsAppAdmin, signInAsNewUser } from "../../test/support/oauth-login";
+import {
+  insertAmountVisibility,
+  insertLedgerEntry,
+  insertPointAccount,
+} from "../../test/support/point-ledger";
 import { axisOf, createPointPackage } from "../../test/support/point-packages";
 import { createTestBrowser, type TestBrowser } from "../../test/support/test-browser";
 import { insertPublicUser, removeAllAppAdmins } from "../../test/support/user-rows";
@@ -604,6 +609,43 @@ describe("評価軸の完全削除", () => {
     expect(response.status).toBe(409);
     expect(await response.json()).toMatchObject({ code: "EVALUATION_CRITERION_IN_USE" });
     expect(await findCriterionRow(id)).not.toBeNull();
+  });
+
+  it.each([
+    [
+      "ポイント増減履歴",
+      (id: string, userId: string) => insertLedgerEntry({ evaluationCriterionId: id, userId }),
+    ],
+    [
+      "残高・累計評価額の口座",
+      (id: string, userId: string) => insertPointAccount({ evaluationCriterionId: id, userId }),
+    ],
+  ])("%sから参照される軸は、409 EVALUATION_CRITERION_IN_USE で拒否する", async (_, insert) => {
+    const { browser, userId } = await signInAsNewUser();
+    const id = await createEvaluationCriterion(browser);
+    await insert(id, userId);
+
+    const response = await deleteCriterion(browser, id, 1);
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ code: "EVALUATION_CRITERION_IN_USE" });
+    expect(await findCriterionRow(id)).not.toBeNull();
+  });
+
+  it("金額の公開設定だけがある軸は削除し、その公開設定も一緒に削除する", async () => {
+    const { browser, userId } = await signInAsNewUser();
+    const id = await createEvaluationCriterion(browser);
+    await insertAmountVisibility({ userId, evaluationCriterionId: id, isBalancePublic: true });
+
+    const response = await deleteCriterion(browser, id, 1);
+
+    expect(response.status).toBe(204);
+    const visibilityCount = await env.DB.prepare(
+      "SELECT count(*) AS count FROM point_amount_visibility WHERE evaluation_criterion_id = ?",
+    )
+      .bind(id)
+      .first("count");
+    expect(visibilityCount).toBe(0);
   });
 
   it("過去のバージョンを含むパッケージの構成から参照される軸は、409 EVALUATION_CRITERION_IN_USE で拒否する", async () => {

@@ -1,0 +1,3123 @@
+{
+  "version": "6",
+  "dialect": "sqlite",
+  "id": "7ffc3cec-7880-434e-a177-f6eccd9061ba",
+  "prevId": "f5198d36-2e79-46f0-bade-ed5e42f10bb2",
+  "tables": {
+    "account": {
+      "name": "account",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "provider_id": {
+          "name": "provider_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "access_token": {
+          "name": "access_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "refresh_token": {
+          "name": "refresh_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "id_token": {
+          "name": "id_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "access_token_expires_at": {
+          "name": "access_token_expires_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "refresh_token_expires_at": {
+          "name": "refresh_token_expires_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "scope": {
+          "name": "scope",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "password": {
+          "name": "password",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsecond') * 1000 as integer))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "external_accounts_json": {
+          "name": "external_accounts_json",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "external_accounts_fetched_at": {
+          "name": "external_accounts_fetched_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "account_provider_account_uidx": {
+          "name": "account_provider_account_uidx",
+          "columns": [
+            "provider_id",
+            "account_id"
+          ],
+          "isUnique": true
+        },
+        "account_userId_idx": {
+          "name": "account_userId_idx",
+          "columns": [
+            "user_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "account_user_id_user_id_fk": {
+          "name": "account_user_id_user_id_fk",
+          "tableFrom": "account",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "invitation": {
+      "name": "invitation",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'pending'"
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsecond') * 1000 as integer))"
+        },
+        "inviter_id": {
+          "name": "inviter_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "invitation_organizationId_idx": {
+          "name": "invitation_organizationId_idx",
+          "columns": [
+            "organization_id"
+          ],
+          "isUnique": false
+        },
+        "invitation_email_idx": {
+          "name": "invitation_email_idx",
+          "columns": [
+            "email"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "invitation_organization_id_organization_id_fk": {
+          "name": "invitation_organization_id_organization_id_fk",
+          "tableFrom": "invitation",
+          "tableTo": "organization",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "invitation_inviter_id_user_id_fk": {
+          "name": "invitation_inviter_id_user_id_fk",
+          "tableFrom": "invitation",
+          "tableTo": "user",
+          "columnsFrom": [
+            "inviter_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "member": {
+      "name": "member",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'member'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "member_organization_user_uidx": {
+          "name": "member_organization_user_uidx",
+          "columns": [
+            "organization_id",
+            "user_id"
+          ],
+          "isUnique": true
+        },
+        "member_organizationId_idx": {
+          "name": "member_organizationId_idx",
+          "columns": [
+            "organization_id"
+          ],
+          "isUnique": false
+        },
+        "member_userId_idx": {
+          "name": "member_userId_idx",
+          "columns": [
+            "user_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "member_organization_id_organization_id_fk": {
+          "name": "member_organization_id_organization_id_fk",
+          "tableFrom": "member",
+          "tableTo": "organization",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "member_user_id_user_id_fk": {
+          "name": "member_user_id_user_id_fk",
+          "tableFrom": "member",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "organization": {
+      "name": "organization",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "slug": {
+          "name": "slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "logo": {
+          "name": "logo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "metadata": {
+          "name": "metadata",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "organization_slug_unique": {
+          "name": "organization_slug_unique",
+          "columns": [
+            "slug"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "rate_limit": {
+      "name": "rate_limit",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "count": {
+          "name": "count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "last_request": {
+          "name": "last_request",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "rate_limit_key_unique": {
+          "name": "rate_limit_key_unique",
+          "columns": [
+            "key"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "session": {
+      "name": "session",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "token": {
+          "name": "token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsecond') * 1000 as integer))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ip_address": {
+          "name": "ip_address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "user_agent": {
+          "name": "user_agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "impersonated_by": {
+          "name": "impersonated_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "active_organization_id": {
+          "name": "active_organization_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "session_token_unique": {
+          "name": "session_token_unique",
+          "columns": [
+            "token"
+          ],
+          "isUnique": true
+        },
+        "session_userId_idx": {
+          "name": "session_userId_idx",
+          "columns": [
+            "user_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "session_user_id_user_id_fk": {
+          "name": "session_user_id_user_id_fk",
+          "tableFrom": "session",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "user": {
+      "name": "user",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "email_verified": {
+          "name": "email_verified",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "image": {
+          "name": "image",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsecond') * 1000 as integer))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsecond') * 1000 as integer))"
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "banned": {
+          "name": "banned",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false,
+          "default": false
+        },
+        "ban_reason": {
+          "name": "ban_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "ban_expires": {
+          "name": "ban_expires",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "points_status": {
+          "name": "points_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'ACTIVE'"
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "''"
+        },
+        "is_profile_public": {
+          "name": "is_profile_public",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "is_basic_info_public": {
+          "name": "is_basic_info_public",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "is_point_list_public": {
+          "name": "is_point_list_public",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "is_point_packages_public": {
+          "name": "is_point_packages_public",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "is_connections_public": {
+          "name": "is_connections_public",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "is_history_public": {
+          "name": "is_history_public",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        }
+      },
+      "indexes": {
+        "user_email_unique": {
+          "name": "user_email_unique",
+          "columns": [
+            "email"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "verification": {
+      "name": "verification",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "identifier": {
+          "name": "identifier",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "value": {
+          "name": "value",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsecond') * 1000 as integer))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsecond') * 1000 as integer))"
+        }
+      },
+      "indexes": {
+        "verification_identifier_idx": {
+          "name": "verification_identifier_idx",
+          "columns": [
+            "identifier"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "auto_distribution_setting_version": {
+      "name": "auto_distribution_setting_version",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "enabled": {
+          "name": "enabled",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "distribution_basis": {
+          "name": "distribution_basis",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "distribution_value": {
+          "name": "distribution_value",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "effective_at": {
+          "name": "effective_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "auto_distribution_setting_version_user_effective_at_uidx": {
+          "name": "auto_distribution_setting_version_user_effective_at_uidx",
+          "columns": [
+            "user_id",
+            "effective_at"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "auto_distribution_setting_version_user_id_user_id_fk": {
+          "name": "auto_distribution_setting_version_user_id_user_id_fk",
+          "tableFrom": "auto_distribution_setting_version",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "auto_distribution_setting_version_enabled_check": {
+          "name": "auto_distribution_setting_version_enabled_check",
+          "value": "\"auto_distribution_setting_version\".\"enabled\" IN (0, 1)"
+        },
+        "auto_distribution_setting_version_distribution_basis_check": {
+          "name": "auto_distribution_setting_version_distribution_basis_check",
+          "value": "\"auto_distribution_setting_version\".\"distribution_basis\" IN ('PERCENT', 'FIXED_AMOUNT')"
+        },
+        "auto_distribution_setting_version_distribution_check": {
+          "name": "auto_distribution_setting_version_distribution_check",
+          "value": "\"auto_distribution_setting_version\".\"enabled\" = 0 OR (\"auto_distribution_setting_version\".\"distribution_basis\" IS NOT NULL AND \"auto_distribution_setting_version\".\"distribution_value\" IS NOT NULL)"
+        }
+      }
+    },
+    "auto_distribution_target_version": {
+      "name": "auto_distribution_target_version",
+      "columns": {
+        "auto_distribution_setting_version_id": {
+          "name": "auto_distribution_setting_version_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "point_package_id": {
+          "name": "point_package_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "weight": {
+          "name": "weight",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "display_order": {
+          "name": "display_order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "auto_distribution_target_version_package_idx": {
+          "name": "auto_distribution_target_version_package_idx",
+          "columns": [
+            "point_package_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "auto_distribution_target_version_auto_distribution_setting_version_id_auto_distribution_setting_version_id_fk": {
+          "name": "auto_distribution_target_version_auto_distribution_setting_version_id_auto_distribution_setting_version_id_fk",
+          "tableFrom": "auto_distribution_target_version",
+          "tableTo": "auto_distribution_setting_version",
+          "columnsFrom": [
+            "auto_distribution_setting_version_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "auto_distribution_target_version_point_package_id_point_package_id_fk": {
+          "name": "auto_distribution_target_version_point_package_id_point_package_id_fk",
+          "tableFrom": "auto_distribution_target_version",
+          "tableTo": "point_package",
+          "columnsFrom": [
+            "point_package_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "auto_distribution_target_version_auto_distribution_setting_version_id_point_package_id_pk": {
+          "columns": [
+            "auto_distribution_setting_version_id",
+            "point_package_id"
+          ],
+          "name": "auto_distribution_target_version_auto_distribution_setting_version_id_point_package_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "auto_distribution_target_version_weight_check": {
+          "name": "auto_distribution_target_version_weight_check",
+          "value": "\"auto_distribution_target_version\".\"weight\" BETWEEN 1 AND 9007199254740991"
+        },
+        "auto_distribution_target_version_display_order_check": {
+          "name": "auto_distribution_target_version_display_order_check",
+          "value": "\"auto_distribution_target_version\".\"display_order\" BETWEEN 0 AND 99"
+        }
+      }
+    },
+    "evaluation_criterion": {
+      "name": "evaluation_criterion",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "related_urls": {
+          "name": "related_urls",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'[]'"
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'INACTIVE'"
+        },
+        "is_public": {
+          "name": "is_public",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "transfer_enabled": {
+          "name": "transfer_enabled",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
+        },
+        "exchange_enabled": {
+          "name": "exchange_enabled",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
+        },
+        "buy_now_enabled": {
+          "name": "buy_now_enabled",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        },
+        "updated_by_user_id": {
+          "name": "updated_by_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status_changed_by_user_id": {
+          "name": "status_changed_by_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "status_changed_at": {
+          "name": "status_changed_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "evaluation_criterion_organization_uidx": {
+          "name": "evaluation_criterion_organization_uidx",
+          "columns": [
+            "organization_id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "evaluation_criterion_organization_id_organization_id_fk": {
+          "name": "evaluation_criterion_organization_id_organization_id_fk",
+          "tableFrom": "evaluation_criterion",
+          "tableTo": "organization",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "evaluation_criterion_updated_by_user_id_user_id_fk": {
+          "name": "evaluation_criterion_updated_by_user_id_user_id_fk",
+          "tableFrom": "evaluation_criterion",
+          "tableTo": "user",
+          "columnsFrom": [
+            "updated_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "evaluation_criterion_status_changed_by_user_id_user_id_fk": {
+          "name": "evaluation_criterion_status_changed_by_user_id_user_id_fk",
+          "tableFrom": "evaluation_criterion",
+          "tableTo": "user",
+          "columnsFrom": [
+            "status_changed_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "evaluation_criterion_related_urls_check": {
+          "name": "evaluation_criterion_related_urls_check",
+          "value": "json_valid(\"evaluation_criterion\".\"related_urls\") AND json_type(\"evaluation_criterion\".\"related_urls\") = 'array'"
+        },
+        "evaluation_criterion_status_check": {
+          "name": "evaluation_criterion_status_check",
+          "value": "\"evaluation_criterion\".\"status\" IN ('ACTIVE', 'INACTIVE')"
+        },
+        "evaluation_criterion_is_public_check": {
+          "name": "evaluation_criterion_is_public_check",
+          "value": "\"evaluation_criterion\".\"is_public\" IN (0, 1)"
+        },
+        "evaluation_criterion_transfer_enabled_check": {
+          "name": "evaluation_criterion_transfer_enabled_check",
+          "value": "\"evaluation_criterion\".\"transfer_enabled\" IN (0, 1)"
+        },
+        "evaluation_criterion_exchange_enabled_check": {
+          "name": "evaluation_criterion_exchange_enabled_check",
+          "value": "\"evaluation_criterion\".\"exchange_enabled\" IN (0, 1)"
+        },
+        "evaluation_criterion_buy_now_enabled_check": {
+          "name": "evaluation_criterion_buy_now_enabled_check",
+          "value": "\"evaluation_criterion\".\"buy_now_enabled\" IN (0, 1)"
+        }
+      }
+    },
+    "evaluation_criterion_version": {
+      "name": "evaluation_criterion_version",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "evaluation_criterion_id": {
+          "name": "evaluation_criterion_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "auto_distribution_mode": {
+          "name": "auto_distribution_mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "minimum_unit": {
+          "name": "minimum_unit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "effective_at": {
+          "name": "effective_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "evaluation_criterion_version_criterion_effective_at_uidx": {
+          "name": "evaluation_criterion_version_criterion_effective_at_uidx",
+          "columns": [
+            "evaluation_criterion_id",
+            "effective_at"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "evaluation_criterion_version_evaluation_criterion_id_evaluation_criterion_id_fk": {
+          "name": "evaluation_criterion_version_evaluation_criterion_id_evaluation_criterion_id_fk",
+          "tableFrom": "evaluation_criterion_version",
+          "tableTo": "evaluation_criterion",
+          "columnsFrom": [
+            "evaluation_criterion_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "evaluation_criterion_version_auto_distribution_mode_check": {
+          "name": "evaluation_criterion_version_auto_distribution_mode_check",
+          "value": "\"evaluation_criterion_version\".\"auto_distribution_mode\" IN ('OWN_SHARE', 'ADDITIONAL_ISSUANCE')"
+        },
+        "evaluation_criterion_version_status_check": {
+          "name": "evaluation_criterion_version_status_check",
+          "value": "\"evaluation_criterion_version\".\"status\" IN ('ACTIVE', 'INACTIVE')"
+        }
+      }
+    },
+    "exchange_rate": {
+      "name": "exchange_rate",
+      "columns": {
+        "source_evaluation_criterion_id": {
+          "name": "source_evaluation_criterion_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "target_evaluation_criterion_id": {
+          "name": "target_evaluation_criterion_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "multiplier": {
+          "name": "multiplier",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'ACTIVE'"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "exchange_rate_target_source_idx": {
+          "name": "exchange_rate_target_source_idx",
+          "columns": [
+            "target_evaluation_criterion_id",
+            "source_evaluation_criterion_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "exchange_rate_source_evaluation_criterion_id_evaluation_criterion_id_fk": {
+          "name": "exchange_rate_source_evaluation_criterion_id_evaluation_criterion_id_fk",
+          "tableFrom": "exchange_rate",
+          "tableTo": "evaluation_criterion",
+          "columnsFrom": [
+            "source_evaluation_criterion_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "exchange_rate_target_evaluation_criterion_id_evaluation_criterion_id_fk": {
+          "name": "exchange_rate_target_evaluation_criterion_id_evaluation_criterion_id_fk",
+          "tableFrom": "exchange_rate",
+          "tableTo": "evaluation_criterion",
+          "columnsFrom": [
+            "target_evaluation_criterion_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "exchange_rate_source_evaluation_criterion_id_target_evaluation_criterion_id_pk": {
+          "columns": [
+            "source_evaluation_criterion_id",
+            "target_evaluation_criterion_id"
+          ],
+          "name": "exchange_rate_source_evaluation_criterion_id_target_evaluation_criterion_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "exchange_rate_direction_check": {
+          "name": "exchange_rate_direction_check",
+          "value": "\"exchange_rate\".\"source_evaluation_criterion_id\" <> \"exchange_rate\".\"target_evaluation_criterion_id\""
+        },
+        "exchange_rate_status_check": {
+          "name": "exchange_rate_status_check",
+          "value": "\"exchange_rate\".\"status\" IN ('ACTIVE', 'DISABLED')"
+        }
+      }
+    },
+    "idempotency_result": {
+      "name": "idempotency_result",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "client_id": {
+          "name": "client_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "operation": {
+          "name": "operation",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "idempotency_key": {
+          "name": "idempotency_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "request_hash": {
+          "name": "request_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "result_status": {
+          "name": "result_status",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "result_id": {
+          "name": "result_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "result_body": {
+          "name": "result_body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "follow_up_pending": {
+          "name": "follow_up_pending",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "idempotency_result_user_operation_key_uidx": {
+          "name": "idempotency_result_user_operation_key_uidx",
+          "columns": [
+            "user_id",
+            "operation",
+            "idempotency_key"
+          ],
+          "isUnique": true,
+          "where": "\"idempotency_result\".\"user_id\" IS NOT NULL"
+        },
+        "idempotency_result_client_operation_key_uidx": {
+          "name": "idempotency_result_client_operation_key_uidx",
+          "columns": [
+            "client_id",
+            "operation",
+            "idempotency_key"
+          ],
+          "isUnique": true,
+          "where": "\"idempotency_result\".\"client_id\" IS NOT NULL"
+        },
+        "idempotency_result_expires_at_idx": {
+          "name": "idempotency_result_expires_at_idx",
+          "columns": [
+            "expires_at"
+          ],
+          "isUnique": false
+        },
+        "idempotency_result_follow_up_pending_created_at_idx": {
+          "name": "idempotency_result_follow_up_pending_created_at_idx",
+          "columns": [
+            "created_at"
+          ],
+          "isUnique": false,
+          "where": "\"idempotency_result\".\"follow_up_pending\" = 1"
+        }
+      },
+      "foreignKeys": {
+        "idempotency_result_user_id_user_id_fk": {
+          "name": "idempotency_result_user_id_user_id_fk",
+          "tableFrom": "idempotency_result",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "idempotency_result_owner_check": {
+          "name": "idempotency_result_owner_check",
+          "value": "(\"idempotency_result\".\"user_id\" IS NULL) <> (\"idempotency_result\".\"client_id\" IS NULL)"
+        },
+        "idempotency_result_operation_check": {
+          "name": "idempotency_result_operation_check",
+          "value": "\"idempotency_result\".\"operation\" IN ('EVALUATION_CRITERION_CREATE', 'POINT_PACKAGE_CREATE', 'DIRECT_EVALUATION_COMMIT', 'MONTHLY_EVALUATION_SETTING_COMMIT', 'TRANSFER_COMMIT', 'EXCHANGE_COMMIT', 'CLAIM_COMMIT', 'EVALUATION_CRITERION_CSV_COMMIT', 'POINT_PACKAGE_CSV_COMMIT', 'DIRECT_EVALUATION_CSV_COMMIT', 'MONTHLY_EVALUATION_SETTING_CSV_COMMIT', 'EXCHANGE_RATE_CSV_COMMIT', 'TRANSFER_CSV_COMMIT', 'EXCHANGE_CSV_COMMIT', 'ANNOUNCEMENT_SEND', 'SETTINGS_RESTORE_COMMIT', 'SETTLEMENT_DEBIT')"
+        },
+        "idempotency_result_idempotency_key_check": {
+          "name": "idempotency_result_idempotency_key_check",
+          "value": "length(\"idempotency_result\".\"idempotency_key\") BETWEEN 1 AND 255"
+        },
+        "idempotency_result_request_hash_check": {
+          "name": "idempotency_result_request_hash_check",
+          "value": "length(\"idempotency_result\".\"request_hash\") = 64 AND \"idempotency_result\".\"request_hash\" NOT GLOB '*[^0-9a-f]*'"
+        },
+        "idempotency_result_result_status_check": {
+          "name": "idempotency_result_result_status_check",
+          "value": "\"idempotency_result\".\"result_status\" BETWEEN 100 AND 599"
+        },
+        "idempotency_result_result_body_check": {
+          "name": "idempotency_result_result_body_check",
+          "value": "json_valid(\"idempotency_result\".\"result_body\")"
+        },
+        "idempotency_result_follow_up_pending_check": {
+          "name": "idempotency_result_follow_up_pending_check",
+          "value": "\"idempotency_result\".\"follow_up_pending\" IN (0, 1)"
+        }
+      }
+    },
+    "ledger_follow_up": {
+      "name": "ledger_follow_up",
+      "columns": {
+        "origin_ledger_entry_id": {
+          "name": "origin_ledger_entry_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "idempotency_result_id": {
+          "name": "idempotency_result_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "evaluation_criterion_id": {
+          "name": "evaluation_criterion_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "affects_evaluation_total": {
+          "name": "affects_evaluation_total",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "reference_at": {
+          "name": "reference_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ledger_follow_up_reference_at_idx": {
+          "name": "ledger_follow_up_reference_at_idx",
+          "columns": [
+            "reference_at",
+            "origin_ledger_entry_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "ledger_follow_up_origin_ledger_entry_id_point_ledger_entry_id_fk": {
+          "name": "ledger_follow_up_origin_ledger_entry_id_point_ledger_entry_id_fk",
+          "tableFrom": "ledger_follow_up",
+          "tableTo": "point_ledger_entry",
+          "columnsFrom": [
+            "origin_ledger_entry_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "ledger_follow_up_idempotency_result_id_idempotency_result_id_fk": {
+          "name": "ledger_follow_up_idempotency_result_id_idempotency_result_id_fk",
+          "tableFrom": "ledger_follow_up",
+          "tableTo": "idempotency_result",
+          "columnsFrom": [
+            "idempotency_result_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "ledger_follow_up_evaluation_criterion_id_evaluation_criterion_id_fk": {
+          "name": "ledger_follow_up_evaluation_criterion_id_evaluation_criterion_id_fk",
+          "tableFrom": "ledger_follow_up",
+          "tableTo": "evaluation_criterion",
+          "columnsFrom": [
+            "evaluation_criterion_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ledger_follow_up_affects_evaluation_total_check": {
+          "name": "ledger_follow_up_affects_evaluation_total_check",
+          "value": "\"ledger_follow_up\".\"affects_evaluation_total\" IN (0, 1)"
+        }
+      }
+    },
+    "monthly_evaluation_setting": {
+      "name": "monthly_evaluation_setting",
+      "columns": {
+        "target_evaluation_criterion_id": {
+          "name": "target_evaluation_criterion_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "evaluation_month": {
+          "name": "evaluation_month",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "monthly_evaluation_setting_target_evaluation_criterion_id_evaluation_criterion_id_fk": {
+          "name": "monthly_evaluation_setting_target_evaluation_criterion_id_evaluation_criterion_id_fk",
+          "tableFrom": "monthly_evaluation_setting",
+          "tableTo": "evaluation_criterion",
+          "columnsFrom": [
+            "target_evaluation_criterion_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "monthly_evaluation_setting_target_evaluation_criterion_id_evaluation_month_pk": {
+          "columns": [
+            "target_evaluation_criterion_id",
+            "evaluation_month"
+          ],
+          "name": "monthly_evaluation_setting_target_evaluation_criterion_id_evaluation_month_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "monthly_evaluation_setting_version": {
+      "name": "monthly_evaluation_setting_version",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "target_evaluation_criterion_id": {
+          "name": "target_evaluation_criterion_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "evaluation_month": {
+          "name": "evaluation_month",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "evaluation_mode": {
+          "name": "evaluation_mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "source_evaluation_criterion_id": {
+          "name": "source_evaluation_criterion_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "coefficient": {
+          "name": "coefficient",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "actor_user_id": {
+          "name": "actor_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "request_id": {
+          "name": "request_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "idempotency_key": {
+          "name": "idempotency_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "csv_row_number": {
+          "name": "csv_row_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "effective_at": {
+          "name": "effective_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "monthly_evaluation_setting_version_setting_effective_at_uidx": {
+          "name": "monthly_evaluation_setting_version_setting_effective_at_uidx",
+          "columns": [
+            "target_evaluation_criterion_id",
+            "evaluation_month",
+            "effective_at"
+          ],
+          "isUnique": true
+        },
+        "monthly_evaluation_setting_version_request_uidx": {
+          "name": "monthly_evaluation_setting_version_request_uidx",
+          "columns": [
+            "actor_user_id",
+            "idempotency_key",
+            "target_evaluation_criterion_id",
+            "evaluation_month"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "monthly_evaluation_setting_version_source_evaluation_criterion_id_evaluation_criterion_id_fk": {
+          "name": "monthly_evaluation_setting_version_source_evaluation_criterion_id_evaluation_criterion_id_fk",
+          "tableFrom": "monthly_evaluation_setting_version",
+          "tableTo": "evaluation_criterion",
+          "columnsFrom": [
+            "source_evaluation_criterion_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "monthly_evaluation_setting_version_actor_user_id_user_id_fk": {
+          "name": "monthly_evaluation_setting_version_actor_user_id_user_id_fk",
+          "tableFrom": "monthly_evaluation_setting_version",
+          "tableTo": "user",
+          "columnsFrom": [
+            "actor_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "monthly_evaluation_setting_version_setting_fk": {
+          "name": "monthly_evaluation_setting_version_setting_fk",
+          "tableFrom": "monthly_evaluation_setting_version",
+          "tableTo": "monthly_evaluation_setting",
+          "columnsFrom": [
+            "target_evaluation_criterion_id",
+            "evaluation_month"
+          ],
+          "columnsTo": [
+            "target_evaluation_criterion_id",
+            "evaluation_month"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "monthly_evaluation_setting_version_evaluation_mode_check": {
+          "name": "monthly_evaluation_setting_version_evaluation_mode_check",
+          "value": "\"monthly_evaluation_setting_version\".\"evaluation_mode\" IN ('DIRECT', 'SUBSTITUTION')"
+        },
+        "monthly_evaluation_setting_version_substitution_check": {
+          "name": "monthly_evaluation_setting_version_substitution_check",
+          "value": "(\"monthly_evaluation_setting_version\".\"evaluation_mode\" = 'DIRECT' AND \"monthly_evaluation_setting_version\".\"source_evaluation_criterion_id\" IS NULL AND \"monthly_evaluation_setting_version\".\"coefficient\" IS NULL) OR (\"monthly_evaluation_setting_version\".\"evaluation_mode\" = 'SUBSTITUTION' AND \"monthly_evaluation_setting_version\".\"source_evaluation_criterion_id\" IS NOT NULL AND \"monthly_evaluation_setting_version\".\"coefficient\" IS NOT NULL AND \"monthly_evaluation_setting_version\".\"source_evaluation_criterion_id\" <> \"monthly_evaluation_setting_version\".\"target_evaluation_criterion_id\")"
+        }
+      }
+    },
+    "point_account": {
+      "name": "point_account",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "evaluation_criterion_id": {
+          "name": "evaluation_criterion_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "balance": {
+          "name": "balance",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'0'"
+        },
+        "evaluation_total": {
+          "name": "evaluation_total",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'0'"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "point_account_criterion_idx": {
+          "name": "point_account_criterion_idx",
+          "columns": [
+            "evaluation_criterion_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "point_account_user_id_user_id_fk": {
+          "name": "point_account_user_id_user_id_fk",
+          "tableFrom": "point_account",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "point_account_evaluation_criterion_id_evaluation_criterion_id_fk": {
+          "name": "point_account_evaluation_criterion_id_evaluation_criterion_id_fk",
+          "tableFrom": "point_account",
+          "tableTo": "evaluation_criterion",
+          "columnsFrom": [
+            "evaluation_criterion_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "point_account_user_id_evaluation_criterion_id_pk": {
+          "columns": [
+            "user_id",
+            "evaluation_criterion_id"
+          ],
+          "name": "point_account_user_id_evaluation_criterion_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "point_amount_visibility": {
+      "name": "point_amount_visibility",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "evaluation_criterion_id": {
+          "name": "evaluation_criterion_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "is_balance_public": {
+          "name": "is_balance_public",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "is_evaluation_total_public": {
+          "name": "is_evaluation_total_public",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "point_amount_visibility_user_id_user_id_fk": {
+          "name": "point_amount_visibility_user_id_user_id_fk",
+          "tableFrom": "point_amount_visibility",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "point_amount_visibility_evaluation_criterion_id_evaluation_criterion_id_fk": {
+          "name": "point_amount_visibility_evaluation_criterion_id_evaluation_criterion_id_fk",
+          "tableFrom": "point_amount_visibility",
+          "tableTo": "evaluation_criterion",
+          "columnsFrom": [
+            "evaluation_criterion_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "point_amount_visibility_user_id_evaluation_criterion_id_pk": {
+          "columns": [
+            "user_id",
+            "evaluation_criterion_id"
+          ],
+          "name": "point_amount_visibility_user_id_evaluation_criterion_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "point_amount_visibility_is_balance_public_check": {
+          "name": "point_amount_visibility_is_balance_public_check",
+          "value": "\"point_amount_visibility\".\"is_balance_public\" IN (0, 1)"
+        },
+        "point_amount_visibility_is_evaluation_total_public_check": {
+          "name": "point_amount_visibility_is_evaluation_total_public_check",
+          "value": "\"point_amount_visibility\".\"is_evaluation_total_public\" IN (0, 1)"
+        }
+      }
+    },
+    "point_ledger_entry": {
+      "name": "point_ledger_entry",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "entry_type": {
+          "name": "entry_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "is_correction": {
+          "name": "is_correction",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "evaluation_criterion_id": {
+          "name": "evaluation_criterion_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "delta_amount": {
+          "name": "delta_amount",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "affects_evaluation_total": {
+          "name": "affects_evaluation_total",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "evaluation_month": {
+          "name": "evaluation_month",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "evaluation_at": {
+          "name": "evaluation_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "origin_ledger_entry_id": {
+          "name": "origin_ledger_entry_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "target_ledger_entry_id": {
+          "name": "target_ledger_entry_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "previous_ledger_entry_id": {
+          "name": "previous_ledger_entry_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "parent_ledger_entry_id": {
+          "name": "parent_ledger_entry_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "substitution_source_ledger_entry_id": {
+          "name": "substitution_source_ledger_entry_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "correction_trigger_ledger_entry_id": {
+          "name": "correction_trigger_ledger_entry_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "monthly_evaluation_setting_version_id": {
+          "name": "monthly_evaluation_setting_version_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "recipient_key": {
+          "name": "recipient_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "recipient_type": {
+          "name": "recipient_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "recipient_profile_urls": {
+          "name": "recipient_profile_urls",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "recipient_accounts_origin": {
+          "name": "recipient_accounts_origin",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "recipient_accounts_user_id": {
+          "name": "recipient_accounts_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "recipient_provider": {
+          "name": "recipient_provider",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "recipient_provider_account_id": {
+          "name": "recipient_provider_account_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "recipient_provider_username": {
+          "name": "recipient_provider_username",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "resolution_result": {
+          "name": "resolution_result",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "resolved_accounts_origin": {
+          "name": "resolved_accounts_origin",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "resolved_accounts_user_id": {
+          "name": "resolved_accounts_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "resolved_at": {
+          "name": "resolved_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "received_at": {
+          "name": "received_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "receipt_accounts_origin": {
+          "name": "receipt_accounts_origin",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "receipt_accounts_user_id": {
+          "name": "receipt_accounts_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "receipt_request_id": {
+          "name": "receipt_request_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "receipt_representative_ledger_entry_id": {
+          "name": "receipt_representative_ledger_entry_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "receipt_last_ledger_entry_id": {
+          "name": "receipt_last_ledger_entry_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        },
+        "actor_user_id": {
+          "name": "actor_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "request_id": {
+          "name": "request_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "idempotency_key": {
+          "name": "idempotency_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "input_row_number": {
+          "name": "input_row_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "memo": {
+          "name": "memo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "exchange_amount_basis": {
+          "name": "exchange_amount_basis",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "exchange_input_amount": {
+          "name": "exchange_input_amount",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "settlement_client_id": {
+          "name": "settlement_client_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "point_ledger_entry_calculation_uidx": {
+          "name": "point_ledger_entry_calculation_uidx",
+          "columns": [
+            "origin_ledger_entry_id",
+            "CASE WHEN \"correction_trigger_ledger_entry_id\" IS NULL THEN '' ELSE \"correction_trigger_ledger_entry_id\" END",
+            "CASE WHEN \"monthly_evaluation_setting_version_id\" IS NULL THEN '' ELSE \"monthly_evaluation_setting_version_id\" END",
+            "CASE WHEN \"parent_ledger_entry_id\" IS NULL THEN '' ELSE \"parent_ledger_entry_id\" END",
+            "CASE WHEN \"substitution_source_ledger_entry_id\" IS NULL THEN '' ELSE \"substitution_source_ledger_entry_id\" END",
+            "entry_type",
+            "CASE WHEN \"recipient_key\" IS NULL THEN '' ELSE \"recipient_key\" END",
+            "evaluation_criterion_id",
+            "CASE WHEN \"evaluation_month\" IS NULL THEN '' ELSE \"evaluation_month\" END",
+            "affects_evaluation_total"
+          ],
+          "isUnique": true
+        },
+        "point_ledger_entry_substitution_initial_uidx": {
+          "name": "point_ledger_entry_substitution_initial_uidx",
+          "columns": [
+            "monthly_evaluation_setting_version_id",
+            "substitution_source_ledger_entry_id",
+            "recipient_key",
+            "evaluation_criterion_id"
+          ],
+          "isUnique": true,
+          "where": "\"point_ledger_entry\".\"entry_type\" = 'SUBSTITUTION_EVALUATION' AND \"point_ledger_entry\".\"is_correction\" = 0"
+        },
+        "point_ledger_entry_input_row_uidx": {
+          "name": "point_ledger_entry_input_row_uidx",
+          "columns": [
+            "actor_user_id",
+            "idempotency_key",
+            "input_row_number"
+          ],
+          "isUnique": true,
+          "where": "\"point_ledger_entry\".\"idempotency_key\" IS NOT NULL"
+        },
+        "point_ledger_entry_previous_uidx": {
+          "name": "point_ledger_entry_previous_uidx",
+          "columns": [
+            "previous_ledger_entry_id"
+          ],
+          "isUnique": true,
+          "where": "\"point_ledger_entry\".\"previous_ledger_entry_id\" IS NOT NULL"
+        },
+        "point_ledger_entry_target_idx": {
+          "name": "point_ledger_entry_target_idx",
+          "columns": [
+            "target_ledger_entry_id"
+          ],
+          "isUnique": false
+        },
+        "point_ledger_entry_origin_idx": {
+          "name": "point_ledger_entry_origin_idx",
+          "columns": [
+            "origin_ledger_entry_id"
+          ],
+          "isUnique": false
+        },
+        "point_ledger_entry_parent_idx": {
+          "name": "point_ledger_entry_parent_idx",
+          "columns": [
+            "parent_ledger_entry_id"
+          ],
+          "isUnique": false
+        },
+        "point_ledger_entry_user_created_at_idx": {
+          "name": "point_ledger_entry_user_created_at_idx",
+          "columns": [
+            "user_id",
+            "created_at"
+          ],
+          "isUnique": false
+        },
+        "point_ledger_entry_unclaimed_criterion_month_idx": {
+          "name": "point_ledger_entry_unclaimed_criterion_month_idx",
+          "columns": [
+            "evaluation_criterion_id",
+            "evaluation_month"
+          ],
+          "isUnique": false,
+          "where": "\"point_ledger_entry\".\"received_at\" IS NULL AND \"point_ledger_entry\".\"recipient_key\" IS NOT NULL AND \"point_ledger_entry\".\"id\" = \"point_ledger_entry\".\"target_ledger_entry_id\""
+        },
+        "point_ledger_entry_criterion_month_idx": {
+          "name": "point_ledger_entry_criterion_month_idx",
+          "columns": [
+            "evaluation_criterion_id",
+            "evaluation_month"
+          ],
+          "isUnique": false
+        },
+        "point_ledger_entry_actor_idx": {
+          "name": "point_ledger_entry_actor_idx",
+          "columns": [
+            "actor_user_id"
+          ],
+          "isUnique": false,
+          "where": "\"point_ledger_entry\".\"actor_user_id\" IS NOT NULL"
+        },
+        "point_ledger_entry_request_idx": {
+          "name": "point_ledger_entry_request_idx",
+          "columns": [
+            "request_id"
+          ],
+          "isUnique": false,
+          "where": "\"point_ledger_entry\".\"request_id\" IS NOT NULL"
+        },
+        "point_ledger_entry_unclaimed_evaluation_recipient_idx": {
+          "name": "point_ledger_entry_unclaimed_evaluation_recipient_idx",
+          "columns": [
+            "evaluation_criterion_id",
+            "recipient_key"
+          ],
+          "isUnique": false,
+          "where": "\"point_ledger_entry\".\"user_id\" IS NULL AND \"point_ledger_entry\".\"affects_evaluation_total\" = 1"
+        },
+        "point_ledger_entry_evaluation_created_at_idx": {
+          "name": "point_ledger_entry_evaluation_created_at_idx",
+          "columns": [
+            "evaluation_criterion_id",
+            "created_at"
+          ],
+          "isUnique": false,
+          "where": "\"point_ledger_entry\".\"affects_evaluation_total\" = 1"
+        }
+      },
+      "foreignKeys": {
+        "point_ledger_entry_evaluation_criterion_id_evaluation_criterion_id_fk": {
+          "name": "point_ledger_entry_evaluation_criterion_id_evaluation_criterion_id_fk",
+          "tableFrom": "point_ledger_entry",
+          "tableTo": "evaluation_criterion",
+          "columnsFrom": [
+            "evaluation_criterion_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "point_ledger_entry_origin_ledger_entry_id_point_ledger_entry_id_fk": {
+          "name": "point_ledger_entry_origin_ledger_entry_id_point_ledger_entry_id_fk",
+          "tableFrom": "point_ledger_entry",
+          "tableTo": "point_ledger_entry",
+          "columnsFrom": [
+            "origin_ledger_entry_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "point_ledger_entry_target_ledger_entry_id_point_ledger_entry_id_fk": {
+          "name": "point_ledger_entry_target_ledger_entry_id_point_ledger_entry_id_fk",
+          "tableFrom": "point_ledger_entry",
+          "tableTo": "point_ledger_entry",
+          "columnsFrom": [
+            "target_ledger_entry_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "point_ledger_entry_previous_ledger_entry_id_point_ledger_entry_id_fk": {
+          "name": "point_ledger_entry_previous_ledger_entry_id_point_ledger_entry_id_fk",
+          "tableFrom": "point_ledger_entry",
+          "tableTo": "point_ledger_entry",
+          "columnsFrom": [
+            "previous_ledger_entry_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "point_ledger_entry_parent_ledger_entry_id_point_ledger_entry_id_fk": {
+          "name": "point_ledger_entry_parent_ledger_entry_id_point_ledger_entry_id_fk",
+          "tableFrom": "point_ledger_entry",
+          "tableTo": "point_ledger_entry",
+          "columnsFrom": [
+            "parent_ledger_entry_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "point_ledger_entry_substitution_source_ledger_entry_id_point_ledger_entry_id_fk": {
+          "name": "point_ledger_entry_substitution_source_ledger_entry_id_point_ledger_entry_id_fk",
+          "tableFrom": "point_ledger_entry",
+          "tableTo": "point_ledger_entry",
+          "columnsFrom": [
+            "substitution_source_ledger_entry_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "point_ledger_entry_correction_trigger_ledger_entry_id_point_ledger_entry_id_fk": {
+          "name": "point_ledger_entry_correction_trigger_ledger_entry_id_point_ledger_entry_id_fk",
+          "tableFrom": "point_ledger_entry",
+          "tableTo": "point_ledger_entry",
+          "columnsFrom": [
+            "correction_trigger_ledger_entry_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "point_ledger_entry_monthly_evaluation_setting_version_id_monthly_evaluation_setting_version_id_fk": {
+          "name": "point_ledger_entry_monthly_evaluation_setting_version_id_monthly_evaluation_setting_version_id_fk",
+          "tableFrom": "point_ledger_entry",
+          "tableTo": "monthly_evaluation_setting_version",
+          "columnsFrom": [
+            "monthly_evaluation_setting_version_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "point_ledger_entry_user_id_user_id_fk": {
+          "name": "point_ledger_entry_user_id_user_id_fk",
+          "tableFrom": "point_ledger_entry",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "point_ledger_entry_receipt_representative_ledger_entry_id_point_ledger_entry_id_fk": {
+          "name": "point_ledger_entry_receipt_representative_ledger_entry_id_point_ledger_entry_id_fk",
+          "tableFrom": "point_ledger_entry",
+          "tableTo": "point_ledger_entry",
+          "columnsFrom": [
+            "receipt_representative_ledger_entry_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "point_ledger_entry_receipt_last_ledger_entry_id_point_ledger_entry_id_fk": {
+          "name": "point_ledger_entry_receipt_last_ledger_entry_id_point_ledger_entry_id_fk",
+          "tableFrom": "point_ledger_entry",
+          "tableTo": "point_ledger_entry",
+          "columnsFrom": [
+            "receipt_last_ledger_entry_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "point_ledger_entry_actor_user_id_user_id_fk": {
+          "name": "point_ledger_entry_actor_user_id_user_id_fk",
+          "tableFrom": "point_ledger_entry",
+          "tableTo": "user",
+          "columnsFrom": [
+            "actor_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "point_ledger_entry_entry_type_check": {
+          "name": "point_ledger_entry_entry_type_check",
+          "value": "\"point_ledger_entry\".\"entry_type\" IN ('DIRECT_EVALUATION', 'SUBSTITUTION_EVALUATION', 'DISTRIBUTION_CREDIT', 'DISTRIBUTION_DEBIT', 'DISTRIBUTION_NOT_ESTABLISHED', 'TRANSFER_DEBIT', 'TRANSFER_CREDIT', 'EXCHANGE_DEBIT', 'EXCHANGE_CREDIT', 'SETTLEMENT_DEBIT')"
+        },
+        "point_ledger_entry_is_correction_check": {
+          "name": "point_ledger_entry_is_correction_check",
+          "value": "\"point_ledger_entry\".\"is_correction\" IN (0, 1)"
+        },
+        "point_ledger_entry_affects_evaluation_total_check": {
+          "name": "point_ledger_entry_affects_evaluation_total_check",
+          "value": "\"point_ledger_entry\".\"affects_evaluation_total\" IN (0, 1)"
+        },
+        "point_ledger_entry_recipient_type_check": {
+          "name": "point_ledger_entry_recipient_type_check",
+          "value": "\"point_ledger_entry\".\"recipient_type\" IN ('URL', 'ACCOUNTS_USER', 'PROVIDER_ACCOUNT', 'PROVIDER_USERNAME')"
+        },
+        "point_ledger_entry_resolution_result_check": {
+          "name": "point_ledger_entry_resolution_result_check",
+          "value": "\"point_ledger_entry\".\"resolution_result\" IN ('MATCHED', 'NO_MATCH')"
+        },
+        "point_ledger_entry_exchange_amount_basis_check": {
+          "name": "point_ledger_entry_exchange_amount_basis_check",
+          "value": "\"point_ledger_entry\".\"exchange_amount_basis\" IN ('SOURCE_AMOUNT', 'TARGET_AMOUNT')"
+        },
+        "point_ledger_entry_recipient_profile_urls_check": {
+          "name": "point_ledger_entry_recipient_profile_urls_check",
+          "value": "json_valid(\"point_ledger_entry\".\"recipient_profile_urls\") AND json_type(\"point_ledger_entry\".\"recipient_profile_urls\") = 'array' AND json_array_length(\"point_ledger_entry\".\"recipient_profile_urls\") BETWEEN 1 AND 5"
+        },
+        "point_ledger_entry_previous_check": {
+          "name": "point_ledger_entry_previous_check",
+          "value": "(\"point_ledger_entry\".\"target_ledger_entry_id\" = \"point_ledger_entry\".\"id\") = (\"point_ledger_entry\".\"previous_ledger_entry_id\" IS NULL)"
+        },
+        "point_ledger_entry_evaluation_month_check": {
+          "name": "point_ledger_entry_evaluation_month_check",
+          "value": "NOT (\"point_ledger_entry\".\"entry_type\" IN ('DIRECT_EVALUATION', 'SUBSTITUTION_EVALUATION', 'DISTRIBUTION_CREDIT', 'DISTRIBUTION_DEBIT', 'DISTRIBUTION_NOT_ESTABLISHED')) OR \"point_ledger_entry\".\"evaluation_month\" IS NOT NULL"
+        },
+        "point_ledger_entry_parent_check": {
+          "name": "point_ledger_entry_parent_check",
+          "value": "NOT (\"point_ledger_entry\".\"entry_type\" IN ('DISTRIBUTION_CREDIT', 'DISTRIBUTION_DEBIT', 'DISTRIBUTION_NOT_ESTABLISHED')) OR \"point_ledger_entry\".\"parent_ledger_entry_id\" IS NOT NULL"
+        },
+        "point_ledger_entry_recipient_check": {
+          "name": "point_ledger_entry_recipient_check",
+          "value": "(\"point_ledger_entry\".\"recipient_profile_urls\" IS NOT NULL) = (\"point_ledger_entry\".\"recipient_type\" IS 'URL') AND (\"point_ledger_entry\".\"recipient_accounts_origin\" IS NOT NULL) = (\"point_ledger_entry\".\"recipient_type\" IS 'ACCOUNTS_USER') AND (\"point_ledger_entry\".\"recipient_accounts_user_id\" IS NOT NULL) = (\"point_ledger_entry\".\"recipient_type\" IS 'ACCOUNTS_USER') AND (\"point_ledger_entry\".\"recipient_provider\" IS NOT NULL) = (\"point_ledger_entry\".\"recipient_type\" IS 'PROVIDER_ACCOUNT' OR \"point_ledger_entry\".\"recipient_type\" IS 'PROVIDER_USERNAME') AND (\"point_ledger_entry\".\"recipient_provider_account_id\" IS NOT NULL) = (\"point_ledger_entry\".\"recipient_type\" IS 'PROVIDER_ACCOUNT') AND (\"point_ledger_entry\".\"recipient_provider_username\" IS NOT NULL) = (\"point_ledger_entry\".\"recipient_type\" IS 'PROVIDER_USERNAME')"
+        }
+      }
+    },
+    "point_package": {
+      "name": "point_package",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "related_urls": {
+          "name": "related_urls",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'[]'"
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'INACTIVE'"
+        },
+        "is_public": {
+          "name": "is_public",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        },
+        "updated_by_user_id": {
+          "name": "updated_by_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "point_package_organization_uidx": {
+          "name": "point_package_organization_uidx",
+          "columns": [
+            "organization_id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "point_package_organization_id_organization_id_fk": {
+          "name": "point_package_organization_id_organization_id_fk",
+          "tableFrom": "point_package",
+          "tableTo": "organization",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "point_package_updated_by_user_id_user_id_fk": {
+          "name": "point_package_updated_by_user_id_user_id_fk",
+          "tableFrom": "point_package",
+          "tableTo": "user",
+          "columnsFrom": [
+            "updated_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "point_package_related_urls_check": {
+          "name": "point_package_related_urls_check",
+          "value": "json_valid(\"point_package\".\"related_urls\") AND json_type(\"point_package\".\"related_urls\") = 'array'"
+        },
+        "point_package_status_check": {
+          "name": "point_package_status_check",
+          "value": "\"point_package\".\"status\" IN ('ACTIVE', 'INACTIVE')"
+        },
+        "point_package_is_public_check": {
+          "name": "point_package_is_public_check",
+          "value": "\"point_package\".\"is_public\" IN (0, 1)"
+        }
+      }
+    },
+    "point_package_component_version": {
+      "name": "point_package_component_version",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "point_package_version_id": {
+          "name": "point_package_version_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "component_type": {
+          "name": "component_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "evaluation_criterion_id": {
+          "name": "evaluation_criterion_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "child_point_package_id": {
+          "name": "child_point_package_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "weight": {
+          "name": "weight",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "display_order": {
+          "name": "display_order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "point_package_component_version_version_display_order_idx": {
+          "name": "point_package_component_version_version_display_order_idx",
+          "columns": [
+            "point_package_version_id",
+            "display_order"
+          ],
+          "isUnique": false
+        },
+        "point_package_component_version_version_criterion_uidx": {
+          "name": "point_package_component_version_version_criterion_uidx",
+          "columns": [
+            "point_package_version_id",
+            "evaluation_criterion_id"
+          ],
+          "isUnique": true,
+          "where": "\"point_package_component_version\".\"evaluation_criterion_id\" IS NOT NULL"
+        },
+        "point_package_component_version_version_child_package_uidx": {
+          "name": "point_package_component_version_version_child_package_uidx",
+          "columns": [
+            "point_package_version_id",
+            "child_point_package_id"
+          ],
+          "isUnique": true,
+          "where": "\"point_package_component_version\".\"child_point_package_id\" IS NOT NULL"
+        },
+        "point_package_component_version_criterion_idx": {
+          "name": "point_package_component_version_criterion_idx",
+          "columns": [
+            "evaluation_criterion_id"
+          ],
+          "isUnique": false
+        },
+        "point_package_component_version_child_package_idx": {
+          "name": "point_package_component_version_child_package_idx",
+          "columns": [
+            "child_point_package_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "point_package_component_version_point_package_version_id_point_package_version_id_fk": {
+          "name": "point_package_component_version_point_package_version_id_point_package_version_id_fk",
+          "tableFrom": "point_package_component_version",
+          "tableTo": "point_package_version",
+          "columnsFrom": [
+            "point_package_version_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "point_package_component_version_evaluation_criterion_id_evaluation_criterion_id_fk": {
+          "name": "point_package_component_version_evaluation_criterion_id_evaluation_criterion_id_fk",
+          "tableFrom": "point_package_component_version",
+          "tableTo": "evaluation_criterion",
+          "columnsFrom": [
+            "evaluation_criterion_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "point_package_component_version_child_point_package_id_point_package_id_fk": {
+          "name": "point_package_component_version_child_point_package_id_point_package_id_fk",
+          "tableFrom": "point_package_component_version",
+          "tableTo": "point_package",
+          "columnsFrom": [
+            "child_point_package_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "point_package_component_version_component_type_check": {
+          "name": "point_package_component_version_component_type_check",
+          "value": "\"point_package_component_version\".\"component_type\" IN ('AXIS', 'PACKAGE')"
+        },
+        "point_package_component_version_target_check": {
+          "name": "point_package_component_version_target_check",
+          "value": "(\"point_package_component_version\".\"component_type\" = 'AXIS' AND \"point_package_component_version\".\"evaluation_criterion_id\" IS NOT NULL AND \"point_package_component_version\".\"child_point_package_id\" IS NULL) OR (\"point_package_component_version\".\"component_type\" = 'PACKAGE' AND \"point_package_component_version\".\"evaluation_criterion_id\" IS NULL AND \"point_package_component_version\".\"child_point_package_id\" IS NOT NULL)"
+        },
+        "point_package_component_version_weight_check": {
+          "name": "point_package_component_version_weight_check",
+          "value": "\"point_package_component_version\".\"weight\" BETWEEN 1 AND 9007199254740991"
+        },
+        "point_package_component_version_display_order_check": {
+          "name": "point_package_component_version_display_order_check",
+          "value": "\"point_package_component_version\".\"display_order\" BETWEEN 0 AND 999"
+        }
+      }
+    },
+    "point_package_version": {
+      "name": "point_package_version",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "point_package_id": {
+          "name": "point_package_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "effective_at": {
+          "name": "effective_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "point_package_version_package_effective_at_uidx": {
+          "name": "point_package_version_package_effective_at_uidx",
+          "columns": [
+            "point_package_id",
+            "effective_at"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "point_package_version_point_package_id_point_package_id_fk": {
+          "name": "point_package_version_point_package_id_point_package_id_fk",
+          "tableFrom": "point_package_version",
+          "tableTo": "point_package",
+          "columnsFrom": [
+            "point_package_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "point_package_version_status_check": {
+          "name": "point_package_version_status_check",
+          "value": "\"point_package_version\".\"status\" IN ('ACTIVE', 'INACTIVE')"
+        }
+      }
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "indexes": {
+      "point_ledger_entry_calculation_uidx": {
+        "columns": {
+          "CASE WHEN \"correction_trigger_ledger_entry_id\" IS NULL THEN '' ELSE \"correction_trigger_ledger_entry_id\" END": {
+            "isExpression": true
+          },
+          "CASE WHEN \"monthly_evaluation_setting_version_id\" IS NULL THEN '' ELSE \"monthly_evaluation_setting_version_id\" END": {
+            "isExpression": true
+          },
+          "CASE WHEN \"parent_ledger_entry_id\" IS NULL THEN '' ELSE \"parent_ledger_entry_id\" END": {
+            "isExpression": true
+          },
+          "CASE WHEN \"substitution_source_ledger_entry_id\" IS NULL THEN '' ELSE \"substitution_source_ledger_entry_id\" END": {
+            "isExpression": true
+          },
+          "CASE WHEN \"recipient_key\" IS NULL THEN '' ELSE \"recipient_key\" END": {
+            "isExpression": true
+          },
+          "CASE WHEN \"evaluation_month\" IS NULL THEN '' ELSE \"evaluation_month\" END": {
+            "isExpression": true
+          }
+        }
+      }
+    }
+  }
+}
