@@ -11,6 +11,39 @@ export function putAutoDistributionSetting(browser: TestBrowser, body: unknown):
 }
 
 /**
+ * 本人の自動分配設定のバージョンと登録を、標準の処理を通さずにD1へ入れる。
+ * 過去の適用開始時刻のバージョンや、計算に使う設定を直接用意するために使う。
+ * 指定しない項目は、有効・割合で配る設定にする。
+ */
+export async function insertAutoDistributionSetting({
+  userId,
+  enabled = true,
+  distributionBasis = "PERCENT",
+  distributionValue,
+  targets,
+  effectiveAt,
+}: {
+  userId: string;
+  enabled?: boolean;
+  distributionBasis?: "PERCENT" | "FIXED_AMOUNT";
+  distributionValue: string;
+  targets: { pointPackageId: string; weight: number }[];
+  effectiveAt: number;
+}): Promise<void> {
+  const versionId = `adver_${crypto.randomUUID()}`;
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO auto_distribution_setting_version (id, user_id, enabled, distribution_basis, distribution_value, effective_at)
+      VALUES (?, ?, ?, ?, ?, ?)`,
+    ).bind(versionId, userId, enabled ? 1 : 0, distributionBasis, distributionValue, effectiveAt),
+    env.DB.prepare(
+      `INSERT INTO auto_distribution_target_version (auto_distribution_setting_version_id, point_package_id, weight, display_order)
+      SELECT ?1, value ->> '$.pointPackageId', value ->> '$.weight', key FROM json_each(?2)`,
+    ).bind(versionId, JSON.stringify(targets)),
+  ]);
+}
+
+/**
  * 本人の自動分配設定のバージョンと、その登録を表示順にD1から読む。
  * バージョンは適用開始時刻の順に並べる。
  */

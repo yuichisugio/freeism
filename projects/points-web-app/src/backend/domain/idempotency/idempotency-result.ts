@@ -1,9 +1,10 @@
 /**
  * 完了した結果を再送に返す期間（完了した確定から24時間）。
  * 再送で延長しない。
+ * 分配・訂正の続きを完了した結果は、完了を保存した時点から数える。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#通信idと二重処理防止
  */
-const IDEMPOTENCY_RESULT_TTL_MS = 86_400_000;
+export const IDEMPOTENCY_RESULT_TTL_MS = 86_400_000;
 
 /**
  * `Idempotency-Key`を要求する操作の種別。

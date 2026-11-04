@@ -50,7 +50,7 @@ export async function createEvaluationCriterion(
 
 /**
  * 評価軸を、標準の処理を通さずにD1へ入れ、そのIDを返す。
- * 指定しない項目は、公開・利用中・最小単位1にする。
+ * 指定しない項目は、公開・利用中・本人の取り分から配る方式・最小単位1にする。
  * `minimumUnits`は古い順の最小単位とし、i番目をUnixミリ秒iから適用するバージョンにする。
  * 評価軸の並び順を確かめるため、IDを指定できる。
  */
@@ -59,6 +59,7 @@ export async function insertEvaluationCriterion({
   name = "テストの評価軸",
   status = "ACTIVE",
   isPublic = true,
+  autoDistributionMode = "OWN_SHARE",
   minimumUnits = ["1"],
   updatedByUserId,
 }: {
@@ -66,6 +67,7 @@ export async function insertEvaluationCriterion({
   name?: string;
   status?: "ACTIVE" | "INACTIVE";
   isPublic?: boolean;
+  autoDistributionMode?: "OWN_SHARE" | "ADDITIONAL_ISSUANCE";
   minimumUnits?: string[];
   updatedByUserId: string;
 }): Promise<string> {
@@ -81,8 +83,15 @@ export async function insertEvaluationCriterion({
     ...minimumUnits.map((minimumUnit, effectiveAt) =>
       env.DB.prepare(
         `INSERT INTO evaluation_criterion_version (id, evaluation_criterion_id, auto_distribution_mode, minimum_unit, status, effective_at)
-        VALUES (?, ?, 'OWN_SHARE', ?, ?, ?)`,
-      ).bind(`ecver_${crypto.randomUUID()}`, id, minimumUnit, status, effectiveAt),
+        VALUES (?, ?, ?, ?, ?, ?)`,
+      ).bind(
+        `ecver_${crypto.randomUUID()}`,
+        id,
+        autoDistributionMode,
+        minimumUnit,
+        status,
+        effectiveAt,
+      ),
     ),
   ]);
   return id;

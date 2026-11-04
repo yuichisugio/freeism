@@ -120,6 +120,47 @@ export async function insertPublicPackage(
 }
 
 /**
+ * 評価軸か子パッケージを、指定した割合で構成するパッケージを、標準の処理を通さずにD1へ入れ、そのIDを返す。
+ * `versions`は、適用開始時刻ごとの利用状態と構成とする。
+ * 子パッケージや割合の違う構成、基準時刻の前後のバージョンを用意するために使う。
+ */
+export async function insertPointPackage(
+  userId: string,
+  versions: {
+    effectiveAt: number;
+    status?: "ACTIVE" | "INACTIVE";
+    components: { type: "AXIS" | "PACKAGE"; id: string; weight: number }[];
+  }[],
+): Promise<string> {
+  const id = crypto.randomUUID();
+  await env.DB.batch([
+    env.DB.prepare(
+      "INSERT INTO organization (id, name, slug, created_at) VALUES (?1, 'point-package', 'point-package-' || ?1, 0)",
+    ).bind(id),
+    env.DB.prepare(
+      "INSERT INTO point_package (id, organization_id, name, status, is_public, updated_by_user_id, created_at, updated_at) VALUES (?1, ?1, 'テストのパッケージ', 'ACTIVE', 1, ?2, 0, 0)",
+    ).bind(id, userId),
+    ...versions.flatMap(({ effectiveAt, status = "ACTIVE", components }) => {
+      const versionId = `pkgver_${crypto.randomUUID()}`;
+      return [
+        env.DB.prepare(
+          "INSERT INTO point_package_version (id, point_package_id, status, effective_at) VALUES (?, ?, ?, ?)",
+        ).bind(versionId, id, status, effectiveAt),
+        env.DB.prepare(
+          `INSERT INTO point_package_component_version (id, point_package_version_id, component_type, evaluation_criterion_id, child_point_package_id, weight, display_order)
+          SELECT 'pkgcmp_' || ?1 || '-' || key, ?1, value ->> '$.type',
+            CASE value ->> '$.type' WHEN 'AXIS' THEN value ->> '$.id' END,
+            CASE value ->> '$.type' WHEN 'PACKAGE' THEN value ->> '$.id' END,
+            value ->> '$.weight', key
+          FROM json_each(?2)`,
+        ).bind(versionId, JSON.stringify(components)),
+      ];
+    }),
+  ]);
+  return id;
+}
+
+/**
  * パッケージに、指定した評価軸を割合1で構成するバージョンを、標準の処理を通さずにD1へ入れる。
  * 子パッケージの更新が確定した後の状態や、過去の時刻のバージョンを用意するために使う。
  */

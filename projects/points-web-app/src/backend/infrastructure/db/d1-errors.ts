@@ -6,6 +6,13 @@ export function isForeignKeyViolation(error: unknown): boolean {
 }
 
 /**
+ * 一意制約・一意索引の違反による失敗かを判定する。
+ */
+export function isUniqueViolation(error: unknown): boolean {
+  return d1ErrorMessageOf(error).includes("UNIQUE constraint failed");
+}
+
+/**
  * 指定した列（`table.column`）のNOT NULL制約の違反による失敗かを判定する。
  * 確定の前提が崩れたときに値をNULLにしてbatch全体を取り消す文の、失敗の理由を見分けるために使う。
  */

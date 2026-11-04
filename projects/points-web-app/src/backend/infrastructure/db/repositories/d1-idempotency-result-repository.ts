@@ -59,15 +59,20 @@ export class D1IdempotencyResultRepository implements IdempotencyResultRepositor
  * 確定した結果を、業務変更と同じ`db.batch()`で保存する問い合わせを返す。
  * 同じ識別範囲に期限切れの結果が残っていれば、その行を消してから新しい結果を入れる。
  * 有効な結果が残っていれば一意索引の違反でbatch全体が取り消されるため、業務変更も反映しない。
+ * 同じbatchの別の行から結果を参照するときは、`id`を指定する。
  * @see ../../../../../docs/specification/v0.2.1/details/all.ja.md#業務変更の一括確定
  */
-export function saveIdempotencyResultQueries(db: DrizzleD1Database, result: IdempotencyResult) {
+export function saveIdempotencyResultQueries(
+  db: DrizzleD1Database,
+  result: IdempotencyResult,
+  id = createPrefixedId("idem"),
+) {
   return [
     db
       .delete(idempotencyResult)
       .where(and(scopeCondition(result.scope), lte(idempotencyResult.expiresAt, result.createdAt))),
     db.insert(idempotencyResult).values({
-      id: createPrefixedId("idem"),
+      id,
       ...ownerColumns(result.scope.owner),
       operation: result.scope.operation,
       idempotencyKey: result.scope.idempotencyKey,

@@ -1,0 +1,403 @@
+import { and, desc, eq, gte, lte, type SQL, sql } from "drizzle-orm";
+import type { DrizzleD1Database } from "drizzle-orm/d1";
+import { alias, type AnySQLiteColumn } from "drizzle-orm/sqlite-core";
+
+import type { CommittedDistributionRow } from "../../../domain/distribution/commit-units";
+import { recipientKeyOf } from "../../../domain/distribution/recipient-key";
+import { toTicks } from "../../../domain/money/amount-ticks";
+import type {
+  AccountKey,
+  AccountRef,
+  AccountState,
+  AccountWrite,
+} from "../../../domain/points/point-account-plan";
+import {
+  DISTRIBUTION_ENTRY_TYPES,
+  type LedgerEntryType,
+  type NewLedgerEntry,
+} from "../../../domain/points/point-ledger-entry";
+import type {
+  CriterionWeightSnapshot,
+  DistributionCommitOutcome,
+  DistributionOrigin,
+  DistributionRepository,
+  RegisteredDistributorSetting,
+} from "../../../usecases/ports/distribution-repository";
+import { isUniqueViolation } from "../d1-errors";
+import {
+  autoDistributionSettingVersion,
+  autoDistributionTargetVersion,
+} from "../schema/auto-distribution-setting";
+import { evaluationCriterionVersion } from "../schema/evaluation-criterion";
+import { ledgerFollowUp } from "../schema/ledger-follow-up";
+import { pointAccount, pointLedgerEntry } from "../schema/point-ledger";
+import { finishLedgerFollowUpQueries } from "./d1-ledger-follow-up-queries";
+import {
+  findPointAccountStates,
+  isPointAccountConflict,
+  pointLedgerCommitQueries,
+} from "./d1-point-ledger-queries";
+
+/**
+ * D1の`point_ledger_entry`・`point_account`・`ledger_follow_up`と設定のバージョンを読み書きする、分配のエンジンの保存先。
+ * 本人・軸の一覧は件数によらず1つのパラメーターで渡すため、JSONの配列を`json_each()`で展開する。
+ * 金額は`TEXT`のため、SQLでは合計せず、`group_concat`で返した額をWorkerがticksで足す。
+ * @see ../../../../../docs/specification/v0.2.1/details/all.ja.md#分配再分配訂正の共通ルール
+ * @see ../../../usecases/distribution/advance-distribution.worker.test.ts
+ */
+export class D1DistributionRepository implements DistributionRepository {
+  constructor(private readonly db: DrizzleD1Database) {}
+
+  async findOrigin(originLedgerEntryId: string): Promise<DistributionOrigin | null> {
+    const [followUps, rows] = await this.db.batch([
+      this.db
+        .select({
+          referenceAt: ledgerFollowUp.referenceAt,
+          idempotencyResultId: ledgerFollowUp.idempotencyResultId,
+          affectsEvaluationTotal: ledgerFollowUp.affectsEvaluationTotal,
+          evaluationCriterionId: ledgerFollowUp.evaluationCriterionId,
+          mode: evaluationCriterionVersion.autoDistributionMode,
+          minimumUnit: evaluationCriterionVersion.minimumUnit,
+        })
+        .from(ledgerFollowUp)
+        .innerJoin(
+          evaluationCriterionVersion,
+          eq(
+            evaluationCriterionVersion.id,
+            this.effectiveCriterionVersionId(
+              ledgerFollowUp.evaluationCriterionId,
+              ledgerFollowUp.referenceAt,
+            ),
+          ),
+        )
+        .where(eq(ledgerFollowUp.originLedgerEntryId, originLedgerEntryId)),
+      this.db
+        .select({
+          id: pointLedgerEntry.id,
+          entryType: pointLedgerEntry.entryType,
+          isCorrection: pointLedgerEntry.isCorrection,
+          parentLedgerEntryId: pointLedgerEntry.parentLedgerEntryId,
+          recipientKey: pointLedgerEntry.recipientKey,
+          userId: pointLedgerEntry.userId,
+          deltaAmount: pointLedgerEntry.deltaAmount,
+          evaluationMonth: pointLedgerEntry.evaluationMonth,
+        })
+        .from(pointLedgerEntry)
+        .where(eq(pointLedgerEntry.originLedgerEntryId, originLedgerEntryId)),
+    ]);
+    const [followUp] = followUps;
+    if (followUp === undefined) return null;
+    const { minimumUnit, ...settings } = followUp;
+    const originRow = rows.find((row) => row.id === originLedgerEntryId)!;
+    // 譲渡は引き落としの行を元取引とし、受取人への加算の行から分配する。
+    const rootRow =
+      originRow.entryType === "TRANSFER_DEBIT"
+        ? rows.find((row) => row.entryType === "TRANSFER_CREDIT" && !row.isCorrection)!
+        : originRow;
+    const committedRows = rows.flatMap(
+      ({ entryType, isCorrection, ...row }): CommittedDistributionRow[] =>
+        isDistributionEntryType(entryType) && !isCorrection
+          ? [
+              {
+                id: row.id,
+                parentLedgerEntryId: row.parentLedgerEntryId!,
+                entryType,
+                recipientKey: row.recipientKey!,
+                deltaTicks: toTicks(row.deltaAmount),
+              },
+            ]
+          : [],
+    );
+    return {
+      originLedgerEntryId,
+      ...settings,
+      unitTicks: toTicks(minimumUnit),
+      root: {
+        ledgerEntryId: rootRow.id,
+        // 後から受領した根は、受領した本人として分配する。
+        recipientKey:
+          rootRow.userId === null
+            ? rootRow.recipientKey!
+            : recipientKeyOf({ type: "USER", userId: rootRow.userId }),
+        receivedTicks: toTicks(rootRow.deltaAmount),
+        evaluationMonth: rootRow.evaluationMonth!,
+      },
+      committedRows,
+    };
+  }
+
+  async listDistributorSettings(
+    userIds: readonly string[],
+    referenceAt: number,
+  ): Promise<Map<string, RegisteredDistributorSetting>> {
+    // 入力の本人ごとに、索引`(user_id, effective_at)`で基準時刻以下の最新の1件だけを探す。
+    const effective = alias(autoDistributionSettingVersion, "effective");
+    const effectiveVersionId = this.db
+      .select({ id: effective.id })
+      .from(effective)
+      .where(and(eq(effective.userId, sql`ids.value`), lte(effective.effectiveAt, referenceAt)))
+      .orderBy(desc(effective.effectiveAt))
+      .limit(1);
+    const rows = await this.db
+      .select({
+        userId: autoDistributionSettingVersion.userId,
+        distributionBasis: autoDistributionSettingVersion.distributionBasis,
+        distributionValue: autoDistributionSettingVersion.distributionValue,
+        pointPackageId: autoDistributionTargetVersion.pointPackageId,
+        weight: autoDistributionTargetVersion.weight,
+      })
+      .from(sql`json_each(${JSON.stringify(userIds)}) AS ids`)
+      .innerJoin(
+        autoDistributionSettingVersion,
+        eq(autoDistributionSettingVersion.id, effectiveVersionId),
+      )
+      .innerJoin(
+        autoDistributionTargetVersion,
+        eq(
+          autoDistributionTargetVersion.autoDistributionSettingVersionId,
+          autoDistributionSettingVersion.id,
+        ),
+      )
+      .where(sql`${autoDistributionSettingVersion.enabled} = 1`);
+    const settings = new Map<string, RegisteredDistributorSetting>();
+    for (const { userId, distributionBasis, distributionValue, pointPackageId, weight } of rows) {
+      // 有効なバージョンは、決め方と値を必ず持つ。
+      const setting = settings.get(userId) ?? {
+        distributionBasis: distributionBasis!,
+        distributionValueTicks: toTicks(distributionValue!),
+        targets: [],
+      };
+      setting.targets.push({ pointPackageId, weight });
+      settings.set(userId, setting);
+    }
+    return settings;
+  }
+
+  async findCriterionWeights(
+    {
+      originLedgerEntryId,
+      referenceAt,
+    }: Pick<DistributionOrigin, "originLedgerEntryId" | "referenceAt">,
+    evaluationCriterionIds: readonly string[],
+  ): Promise<CriterionWeightSnapshot> {
+    const criterionIds = JSON.stringify(evaluationCriterionIds);
+    const isCalculationCriterion = (column: AnySQLiteColumn): SQL =>
+      sql`${column} IN (SELECT value FROM json_each(${criterionIds}))`;
+    const entry = alias(pointLedgerEntry, "entry");
+    const origin = alias(pointLedgerEntry, "origin");
+    const target = alias(pointLedgerEntry, "target");
+    // 行の元取引の位置と、今回の元取引の位置。
+    const positionOfEntry = sql`(${origin.createdAt}, ${origin.id})`;
+    const currentPosition = sql`(${referenceAt}, ${originLedgerEntryId})`;
+    const amounts = sql<string>`group_concat(${entry.deltaAmount})`;
+    // 部分索引を使えるよう、索引の条件と同じ式を値の埋め込みで書く。
+    const affectsEvaluationTotal = (column: AnySQLiteColumn): SQL => sql`${column} = 1`;
+    const [statuses, waits, userTotals, unclaimedTotals, laterEntries, lateReceivedEntries] =
+      await this.db.batch([
+        this.db
+          .select({
+            evaluationCriterionId: evaluationCriterionVersion.evaluationCriterionId,
+            status: evaluationCriterionVersion.status,
+          })
+          .from(sql`json_each(${criterionIds}) AS ids`)
+          .innerJoin(
+            evaluationCriterionVersion,
+            eq(
+              evaluationCriterionVersion.id,
+              this.effectiveCriterionVersionId(sql`ids.value`, referenceAt),
+            ),
+          ),
+        // 位置が前で、累計評価額を変える未完了の元取引が配る軸。
+        this.db
+          .selectDistinct({ evaluationCriterionId: ledgerFollowUp.evaluationCriterionId })
+          .from(ledgerFollowUp)
+          .where(
+            and(
+              isCalculationCriterion(ledgerFollowUp.evaluationCriterionId),
+              affectsEvaluationTotal(ledgerFollowUp.affectsEvaluationTotal),
+              sql`(${ledgerFollowUp.referenceAt}, ${ledgerFollowUp.originLedgerEntryId}) < ${currentPosition}`,
+            ),
+          ),
+        // 受領済みの本人の累計評価額。
+        this.db
+          .select({
+            evaluationCriterionId: pointAccount.evaluationCriterionId,
+            userId: pointAccount.userId,
+            evaluationTotal: pointAccount.evaluationTotal,
+          })
+          .from(pointAccount)
+          .where(isCalculationCriterion(pointAccount.evaluationCriterionId)),
+        // 本人が未確定の宛先の行の合計。
+        this.db
+          .select({
+            evaluationCriterionId: entry.evaluationCriterionId,
+            recipientKey: entry.recipientKey,
+            amounts,
+          })
+          .from(entry)
+          .where(
+            and(
+              isCalculationCriterion(entry.evaluationCriterionId),
+              sql`${entry.userId} IS NULL`,
+              affectsEvaluationTotal(entry.affectsEvaluationTotal),
+            ),
+          )
+          .groupBy(entry.evaluationCriterionId, entry.recipientKey),
+        // 元取引の位置が今回と同じか後の行（今回の元取引の行を含む）。
+        // 行の確定日時は元取引の確定日時以上のため、基準時刻以降の行から探す。
+        this.db
+          .select({
+            evaluationCriterionId: entry.evaluationCriterionId,
+            userId: entry.userId,
+            recipientKey: entry.recipientKey,
+            amounts,
+          })
+          .from(entry)
+          .innerJoin(origin, eq(origin.id, entry.originLedgerEntryId))
+          .where(
+            and(
+              isCalculationCriterion(entry.evaluationCriterionId),
+              affectsEvaluationTotal(entry.affectsEvaluationTotal),
+              gte(entry.createdAt, referenceAt),
+              sql`${positionOfEntry} >= ${currentPosition}`,
+            ),
+          )
+          .groupBy(entry.evaluationCriterionId, entry.userId, entry.recipientKey),
+        // 元取引の位置が前で、対象の宛先を基準時刻以降に本人が受領した行。
+        this.db
+          .select({
+            evaluationCriterionId: entry.evaluationCriterionId,
+            userId: entry.userId,
+            recipientKey: entry.recipientKey,
+            amounts,
+          })
+          .from(target)
+          .innerJoin(entry, eq(entry.targetLedgerEntryId, target.id))
+          .innerJoin(origin, eq(origin.id, entry.originLedgerEntryId))
+          .where(
+            and(
+              isCalculationCriterion(target.evaluationCriterionId),
+              gte(target.receivedAt, referenceAt),
+              sql`${target.recipientKey} NOT LIKE 'USER:%'`,
+              affectsEvaluationTotal(target.affectsEvaluationTotal),
+              affectsEvaluationTotal(entry.affectsEvaluationTotal),
+              sql`${positionOfEntry} < ${currentPosition}`,
+            ),
+          )
+          .groupBy(entry.evaluationCriterionId, entry.userId, entry.recipientKey),
+      ]);
+
+    const activeCriterionIds = new Set(
+      statuses
+        .filter(({ status }) => status === "ACTIVE")
+        .map(({ evaluationCriterionId }) => evaluationCriterionId),
+    );
+    const weights = new Map([...activeCriterionIds].map((id) => [id, new Map<string, bigint>()]));
+    const add = (evaluationCriterionId: string, recipientKey: string, ticks: bigint) => {
+      const criterionWeights = weights.get(evaluationCriterionId);
+      criterionWeights?.set(recipientKey, (criterionWeights.get(recipientKey) ?? 0n) + ticks);
+    };
+    for (const { evaluationCriterionId, userId, evaluationTotal } of userTotals) {
+      add(evaluationCriterionId, userKeyOf(userId), toTicks(evaluationTotal));
+    }
+    for (const row of unclaimedTotals) {
+      add(row.evaluationCriterionId, row.recipientKey!, sumOfAmounts(row.amounts));
+    }
+    // 今の帰属で数えた分を引く。
+    for (const row of laterEntries) {
+      const recipientKey = row.userId === null ? row.recipientKey! : userKeyOf(row.userId);
+      add(row.evaluationCriterionId, recipientKey, -sumOfAmounts(row.amounts));
+    }
+    // 帰属を元取引の位置に固定し、受領した本人から受領前の宛先へ移す。
+    for (const row of lateReceivedEntries) {
+      const ticks = sumOfAmounts(row.amounts);
+      add(row.evaluationCriterionId, userKeyOf(row.userId!), -ticks);
+      add(row.evaluationCriterionId, row.recipientKey!, ticks);
+    }
+    return {
+      weights,
+      waitingCriterionIds: waits
+        .map(({ evaluationCriterionId }) => evaluationCriterionId)
+        .filter((id) => activeCriterionIds.has(id)),
+    };
+  }
+
+  findAccountStates(refs: readonly AccountRef[]): Promise<Map<AccountKey, AccountState>> {
+    return findPointAccountStates(this.db, refs);
+  }
+
+  async commit({
+    committedAt,
+    entries,
+    accountWrites,
+    completion,
+  }: {
+    committedAt: number;
+    entries: readonly NewLedgerEntry[];
+    accountWrites: readonly AccountWrite[];
+    completion: { originLedgerEntryId: string; idempotencyResultId: string } | null;
+  }): Promise<DistributionCommitOutcome> {
+    const [first, ...rest] = [
+      ...pointLedgerCommitQueries(this.db, { now: committedAt, entries, accountWrites }),
+      ...(completion === null
+        ? []
+        : finishLedgerFollowUpQueries(this.db, { ...completion, completedAt: committedAt })),
+    ];
+    try {
+      await this.db.batch([first!, ...rest]);
+      return "COMMITTED";
+    } catch (error) {
+      if (isPointAccountConflict(error)) return "ACCOUNT_CONFLICT";
+      if (isUniqueViolation(error)) return "DUPLICATE_ROWS";
+      throw error;
+    }
+  }
+
+  // --------------------------------------------------
+
+  /**
+   * 評価軸ごとに、索引`(evaluation_criterion_id, effective_at)`で基準時刻以下の最新のバージョンのIDを返す副問い合わせ。
+   */
+  private effectiveCriterionVersionId(
+    evaluationCriterionId: AnySQLiteColumn | SQL,
+    referenceAt: AnySQLiteColumn | number,
+  ) {
+    const effective = alias(evaluationCriterionVersion, "effective");
+    return this.db
+      .select({ id: effective.id })
+      .from(effective)
+      .where(
+        and(
+          eq(effective.evaluationCriterionId, evaluationCriterionId),
+          lte(effective.effectiveAt, referenceAt),
+        ),
+      )
+      .orderBy(desc(effective.effectiveAt))
+      .limit(1);
+  }
+}
+
+// --------------------------------------------------
+
+/**
+ * 分配の履歴の種別かを判定する。
+ */
+function isDistributionEntryType(
+  entryType: LedgerEntryType,
+): entryType is (typeof DISTRIBUTION_ENTRY_TYPES)[number] {
+  return (DISTRIBUTION_ENTRY_TYPES as readonly LedgerEntryType[]).includes(entryType);
+}
+
+/**
+ * 本人の受取先キーを作る。
+ */
+function userKeyOf(userId: string): string {
+  return recipientKeyOf({ type: "USER", userId });
+}
+
+/**
+ * `group_concat`でカンマ区切りにした金額を、ticksで合計する。
+ */
+function sumOfAmounts(amounts: string): bigint {
+  return amounts.split(",").reduce((sum, amount) => sum + toTicks(amount), 0n);
+}

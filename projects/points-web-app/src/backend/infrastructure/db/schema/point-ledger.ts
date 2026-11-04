@@ -155,6 +155,12 @@ export const pointLedgerEntry = sqliteTable(
     index("point_ledger_entry_evaluation_created_at_idx")
       .on(table.evaluationCriterionId, table.createdAt)
       .where(sql`${table.affectsEvaluationTotal} = 1`),
+    // 分配の重みの計算で、元取引の基準時刻以降に本人が受領した宛先の初回行を引き、受領前の宛先へ戻す。
+    index("point_ledger_entry_received_destination_idx")
+      .on(table.evaluationCriterionId, table.receivedAt)
+      .where(
+        sql`${table.receivedAt} IS NOT NULL AND ${table.recipientKey} NOT LIKE 'USER:%' AND ${table.affectsEvaluationTotal} = 1`,
+      ),
     check("point_ledger_entry_entry_type_check", isOneOf(table.entryType, LEDGER_ENTRY_TYPES)),
     check("point_ledger_entry_is_correction_check", isBooleanInteger(table.isCorrection)),
     check(
