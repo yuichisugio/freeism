@@ -576,8 +576,8 @@ flowchart TD
     | ---------------------------------------- | --------- | ---- | ---------------------------------------------------------------- |
     | `isPublic`                               | `boolean` | 任意 | プロフィール全体を公開するか                                     |
     | `basicInfo.isPublic`                     | `boolean` | 任意 | 基本情報を公開するか                                             |
-    | `basicInfo.name`                         | `string`  | 任意 | 表示名。1〜100文字                                               |
-    | `basicInfo.description`                  | `string`  | 任意 | プロフィールの説明。0〜500文字                                   |
+    | `basicInfo.name`                         | `string`  | 任意 | 表示名。NFCに正規化した1〜100文字                                |
+    | `basicInfo.description`                  | `string`  | 任意 | プロフィールの説明。NFCに正規化した0〜500文字                    |
     | `points.isPublic`                        | `boolean` | 任意 | ポイント一覧を公開するか                                         |
     | `points.items`                           | 配列      | 任意 | 金額の公開設定を変える評価軸。1〜100件とし、評価軸を重複させない |
     | `points.items[].evaluationCriterionId`   | `string`  | 必須 | 評価軸のID。本人がポイントを持つ軸に限る                         |
@@ -729,7 +729,7 @@ flowchart TD
 
     | 項目               | 型                                                       | 必須 | 説明                                                                                    |
     | ------------------ | -------------------------------------------------------- | ---- | --------------------------------------------------------------------------------------- |
-    | `q`                | `string`                                                 | 任意 | 検索語。前後の空白を除いて100文字以下                                                   |
+    | `q`                | `string`                                                 | 任意 | 検索語。前後の空白を除いてNFCに正規化した100文字以下                                    |
     | `types`            | `(USER \| EVALUATION_CRITERION \| POINT_PACKAGE)[]`      | 任意 | 検索対象の種類。重複のない1〜3件。省略時はすべてを対象とする                            |
     | `ids`              | `string[]`                                               | 任意 | 絞り込むIDの集合。重複のない1〜100件の、完全一致するID                                  |
     | `statusFilter`     | `ALL \| ACTIVE \| INACTIVE`                              | 任意 | 利用状態の絞り込み。既定`ALL`。画面の「すべて・稼働のみ・停止中のみ」にそれぞれ対応する |
@@ -3069,11 +3069,13 @@ flowchart TD
   - Google・GitHubから認証時に取得する情報と、Pointsが保存する情報を区別する。
   - 代用メール
     - Better Auth標準の`mapProfileToUser`で、実メールの代わりに代用メールを設定する。
-    - 個人情報をできる限り保持したくないため、無意味な代用メールを登録しておく。
-    - 代用メールは、認証元の種類と不変のアカウントIDから決定的に生成し、`.invalid`ドメインを使う。
+    - 個人情報をできる限り保持したくないため、鍵を知らなければ認証元のアカウントIDへ戻せない代用メールを登録しておく。
+    - 代用メールは初回登録時に認証元の種類と不変のアカウントIDから生成し、`.invalid`ドメインを使う。
+      - 生成には`BETTER_AUTH_SECRETS`の現在の鍵からHKDFで導いた鍵によるHMAC-SHA256を使う。
     - 代用メールはBetter Authの必須属性を満たすための値とする。
     - 本人識別と通知には使わない。
-  - 同じ認証元アカウントでは同じ値とし、異なる認証元アカウントでは区別する。
+  - 同じ認証元アカウントでは、鍵を更新しても保存した代用メールを変えない。
+  - 異なる認証元アカウントの代用メールは区別する。
   - 初回登録の`name`には`mapProfileToUser`で「仮ユーザー」を設定し、その後は本人が入力した表示名を保存する。
   - `image`は空（`null`）、`emailVerified`は`false`とする。
   - 認証元の実メール・名前・姓名・画像・画像URL・メール確認状態は、保存属性へ引き継がない。
@@ -6710,7 +6712,11 @@ flowchart TD
     - 標準の`/organization/*`のHTTP経路は、[Better Auth共通設定](#better-auth共通設定)の`disabledPaths`で止める。
   - 全体管理者（`appAdmin`）の付与・解除と、利用者のログイン停止・再開は、Adminプラグインの標準API（`/admin/set-role`・`/admin/ban-user`・`/admin/unban-user`）とフックで行う。
     - フックは、操作できない追加先への付与を`409 ADMIN_TARGET_UNAVAILABLE`、20人に達した後の付与を`409 ADMIN_LIMIT_REACHED`、操作できる`appAdmin`がいなくなる解除を`409 ADMIN_CHANGE_LAST_ADMIN`で拒否する。
-  - 全体管理者とログイン停止中の利用者の一覧は、Adminプラグインの標準`/admin/list-users`で、`filterField`に`role`または`banned`を指定して取得する。
+    - フックは`role`の配列と期限つきの停止（`banExpiresIn`）を`400 VALIDATION_ERROR`で拒否する。
+  - 全体管理者とログイン停止中の利用者の一覧は、Adminプラグインの標準`/admin/list-users`で取得する。
+    - 絞り込みは、`filterField`が`role`で`filterValue`が`appAdmin`か、`filterField`が`banned`で`filterValue`が`true`の2通りとし、`filterOperator`は省略か`eq`とする。
+    - 一覧の中の検索は`searchField`の`name`、並べ替えは`sortBy`の`name`・`createdAt`に限る。
+    - ほかの絞り込み・検索・並べ替えと、絞り込みのない要求は、フックが`400 VALIDATION_ERROR`で拒否する。
 
 ```mermaid
 flowchart TD
@@ -6790,7 +6796,7 @@ flowchart TD
 | 各対象の管理者の追加・解除・退出              | `POST`・`DELETE /api/v1/{evaluation-criteria,point-packages,oauth-clients}/{id}/admins`                                                         | 対象管理者または`appAdmin`、本人の退出、人数・件数                                                                |
 | 全体管理者の追加・解除                        | Adminプラグインの標準`/admin/set-role`                                                                                                          | `appAdmin`、人数、最後の`appAdmin`                                                                                |
 | 利用者のログイン停止・再開                    | Adminプラグインの標準`/admin/ban-user`・`/admin/unban-user`                                                                                     | `appAdmin`、最後の`appAdmin`                                                                                      |
-| 全体管理者・ログイン停止中の利用者の一覧      | Adminプラグインの標準`/admin/list-users`（`filterField`に`role`または`banned`）                                                                 | `appAdmin`                                                                                                        |
+| 全体管理者・ログイン停止中の利用者の一覧      | Adminプラグインの標準`/admin/list-users`（`role`が`appAdmin`か`banned`が`true`の絞り込み）                                                      | `appAdmin`                                                                                                        |
 | 直接評価の登録の確定                          | `POST /api/v1/direct-evaluations`、`POST /api/v1/csv-imports/direct-evaluations`                                                                | その評価軸の`evaluationCriterionAdmin`または`appAdmin`、`validationHash`の照合、冪等性キー                        |
 | 交換倍率の保存・削除                          | `PATCH /api/v1/exchange-rates`、`POST /api/v1/csv-imports/exchange-rates`                                                                       | 交換先評価軸の`evaluationCriterionAdmin`または`appAdmin`、`version`の競合検査、CSV確定の冪等性キー                |
 | 貢献評価代用の確定・再計算                    | `PATCH /api/v1/evaluation-criteria/{evaluationCriterionId}/monthly-evaluation-settings`、`POST /api/v1/csv-imports/monthly-evaluation-settings` | 付与先評価軸の`evaluationCriterionAdmin`または`appAdmin`、`version`の競合検査、`validationHash`の照合、冪等性キー |
@@ -9152,7 +9158,8 @@ flowchart TD
   - 共通の構造化ログ項目に加え、処理時点を表す`timestamp`を出力する。
   - 業務変更の成功は、D1の確定と実際の変更を確認した後に記録する。
   - 保存済みの結果を返す再送では、変更成功の監査ログを重ねて出力しない。
-  - 拒否は拒否の確定後、一括保存の失敗はその確定単位の取消後に記録する。
+  - 拒否は拒否の確定後に記録する。
+  - 一括保存の失敗は、その確定単位の取消後に共通のエラー処理が`REQUEST_FAILED`の運用ログとして`requestId`付きで記録する。
   - 生のSQLや例外の`message`を出力しない。
 
 - 件数や状態は、個別の対象の値を含めずに記録する。
@@ -9295,6 +9302,7 @@ flowchart TD
       - Better Auth標準の列とする。
       - `TEXT NOT NULL`とし、標準の一意制約を設ける。
       - 認証元の種類と不変のアカウントIDから作る`.invalid`の代用メールを入れる。
+      - 代用メールは初回登録時に現在の鍵から導いた鍵のHMACで作り、保存した値は変えない。
     - `email_verified`
       - Better Auth標準の列とする。
       - `INTEGER NOT NULL DEFAULT 0`とする。
