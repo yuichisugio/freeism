@@ -6,6 +6,7 @@ import type { V1Env } from "./http/api-env";
 import { createAccountClosureRoutes } from "./http/routes/account-closure-routes";
 import { createAccountsConnectionRoutes } from "./http/routes/accounts-connection-routes";
 import { createAutoDistributionSettingRoutes } from "./http/routes/auto-distribution-setting-routes";
+import { createClaimRoutes } from "./http/routes/claim-routes";
 import { createDirectEvaluationRoutes } from "./http/routes/direct-evaluation-routes";
 import { createEvaluationCriterionAdminRoutes } from "./http/routes/evaluation-criterion-admin-routes";
 import {
@@ -30,8 +31,10 @@ import { createHttpAccountsGateway } from "./infrastructure/accounts/http-accoun
 import { getAuth } from "./infrastructure/auth/auth";
 import { BetterAuthTargetAdminRepository } from "./infrastructure/auth/better-auth-target-admin-repository";
 import { D1AccountsConnectionRepository } from "./infrastructure/db/repositories/d1-accounts-connection-repository";
+import { D1AccountsLinkRepository } from "./infrastructure/db/repositories/d1-accounts-link-repository";
 import { D1AuthVerificationRepository } from "./infrastructure/db/repositories/d1-auth-verification-repository";
 import { D1AutoDistributionSettingRepository } from "./infrastructure/db/repositories/d1-auto-distribution-setting-repository";
+import { D1ClaimRepository } from "./infrastructure/db/repositories/d1-claim-repository";
 import { D1DirectEvaluationRepository } from "./infrastructure/db/repositories/d1-direct-evaluation-repository";
 import { D1EvaluationCriterionRepository } from "./infrastructure/db/repositories/d1-evaluation-criterion-repository";
 import { D1EvaluationResultRepository } from "./infrastructure/db/repositories/d1-evaluation-result-repository";
@@ -179,6 +182,19 @@ export function createApp() {
           createHttpAccountsGateway(env, { logWriter: structuredLogWriter, logContext }),
         createDirectEvaluationRepository: (env) =>
           new D1DirectEvaluationRepository(drizzle(env.DB)),
+      }),
+    )
+    .route(
+      "/",
+      createClaimRoutes({
+        createAccountsLinkRepository: (env) => new D1AccountsLinkRepository(drizzle(env.DB)),
+        createAccountsConnectionRepository: (env) =>
+          new D1AccountsConnectionRepository(drizzle(env.DB)),
+        createAccountsGateway: (env, logContext) =>
+          createHttpAccountsGateway(env, { logWriter: structuredLogWriter, logContext }),
+        createClaimRepository: (env) => new D1ClaimRepository(drizzle(env.DB)),
+        createIdempotencyDependencies,
+        logWriter: structuredLogWriter,
       }),
     );
   return createApiApp(v1Routes, { logWriter: structuredLogWriter });

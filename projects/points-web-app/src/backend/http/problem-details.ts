@@ -44,6 +44,7 @@ const PROBLEM_TYPES = {
   ACCOUNTS_CONNECTION_NOT_PENDING: { status: 409, title: "Accounts connection not pending" },
   ACCOUNTS_CONNECTION_WITHDRAWN: { status: 409, title: "Accounts connection withdrawn" },
   ACCOUNTS_CONNECTION_NOT_ACTIVE: { status: 409, title: "Accounts connection not active" },
+  ACCOUNTS_LINK_NOT_FOUND: { status: 404, title: "Accounts link not found" },
   ACCOUNTS_DISCOVERY_INVALID: { status: 422, title: "Accounts discovery invalid" },
   ACCOUNTS_CLIENT_VERIFICATION_FAILED: {
     status: 422,
