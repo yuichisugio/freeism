@@ -12,6 +12,7 @@ import {
   progressIdempotencyResult,
 } from "../../domain/idempotency/idempotency-result";
 import { CountingD1Database, d1CallBudgetOf } from "../../infrastructure/db/counting-d1-database";
+import { D1CorrectionTriggerRepository } from "../../infrastructure/db/repositories/d1-correction-trigger-repository";
 import { D1DistributionRepository } from "../../infrastructure/db/repositories/d1-distribution-repository";
 import {
   D1IdempotencyResultRepository,
@@ -522,6 +523,7 @@ async function runIdempotently(
       results: new D1IdempotencyResultRepository(drizzle(db)),
       followUps: {
         dependencies: followUpDependenciesOf(db, options),
+        corrections: new D1CorrectionTriggerRepository(drizzle(db)),
         budget: d1CallBudgetOf(db, limit),
       },
     },

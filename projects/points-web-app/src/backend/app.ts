@@ -14,6 +14,7 @@ import {
 } from "./http/routes/evaluation-criterion-routes";
 import { createEvaluationResultRoutes } from "./http/routes/evaluation-result-routes";
 import { createExchangeRateRoutes } from "./http/routes/exchange-rate-routes";
+import { createMonthlyEvaluationSettingRoutes } from "./http/routes/monthly-evaluation-setting-routes";
 import { createPointAccountRoutes } from "./http/routes/point-account-routes";
 import { createPointPackageAdminRoutes } from "./http/routes/point-package-admin-routes";
 import {
@@ -34,6 +35,7 @@ import { D1EvaluationCriterionRepository } from "./infrastructure/db/repositorie
 import { D1EvaluationResultRepository } from "./infrastructure/db/repositories/d1-evaluation-result-repository";
 import { D1ExchangeRateRepository } from "./infrastructure/db/repositories/d1-exchange-rate-repository";
 import { D1IdempotencyResultRepository } from "./infrastructure/db/repositories/d1-idempotency-result-repository";
+import { D1MonthlyEvaluationSettingRepository } from "./infrastructure/db/repositories/d1-monthly-evaluation-setting-repository";
 import { D1PointAccountRepository } from "./infrastructure/db/repositories/d1-point-account-repository";
 import { D1PointHistoryRepository } from "./infrastructure/db/repositories/d1-point-history-repository";
 import { D1PointPackageRepository } from "./infrastructure/db/repositories/d1-point-package-repository";
@@ -67,6 +69,8 @@ export function createApp() {
     createTargetAdminRepository: (env, headers) =>
       new BetterAuthTargetAdminRepository(drizzle(env.DB), getAuth(env), headers),
     createUserRepository,
+    createMonthlyEvaluationSettingRepository: (env) =>
+      new D1MonthlyEvaluationSettingRepository(drizzle(env.DB)),
     createIdempotencyDependencies,
     logWriter: structuredLogWriter,
   };
@@ -114,6 +118,7 @@ export function createApp() {
           new D1EvaluationResultRepository(drizzle(env.DB)),
       }),
     )
+    .route("/", createMonthlyEvaluationSettingRoutes(evaluationCriterionDependencies))
     .route("/", createPointPackageRoutes(pointPackageDependencies))
     .route("/", createPointPackageAdminRoutes(pointPackageDependencies))
     .route(

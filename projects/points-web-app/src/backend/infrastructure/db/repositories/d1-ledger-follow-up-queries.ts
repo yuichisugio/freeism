@@ -1,4 +1,4 @@
-import { and, eq, notExists, sql } from "drizzle-orm";
+import { and, eq, isNull, notExists, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 
@@ -6,6 +6,7 @@ import {
   IDEMPOTENCY_RESULT_TTL_MS,
   type IdempotencyResult,
 } from "../../../domain/idempotency/idempotency-result";
+import { correctionTrigger } from "../schema/correction-trigger";
 import { idempotencyResult } from "../schema/idempotency-result";
 import { ledgerFollowUp } from "../schema/ledger-follow-up";
 import { pointLedgerEntry } from "../schema/point-ledger";
@@ -74,7 +75,7 @@ export function registerLedgerFollowUpQueries(
 
 /**
  * 元取引の全段階を確定した回に、同じ`db.batch()`へ入れる文を返す。
- * 元取引の続きの行を消し、同じ結果に残る続きがなければ、結果の`follow_up_pending`を0にする。
+ * 元取引の続きの行を消し、同じ結果に残る続きも未完了の訂正の契機もなければ、結果の`follow_up_pending`を0にする。
  * 要求本文にも残りの件がない結果（`input_pending = 0`）だけを完了にし、完了から24時間の期限を付ける。
  * 完了にする結果の`data`に`completion`があれば`COMPLETED`へ書き換え、ない操作（フォームの譲渡）では足さない。
  * @see ../../../../../docs/specification/v0.2.1/details/all.ja.md#分割確定と再開
@@ -107,6 +108,17 @@ export function finishLedgerFollowUpQueries(
               .select({ originLedgerEntryId: ledgerFollowUp.originLedgerEntryId })
               .from(ledgerFollowUp)
               .where(eq(ledgerFollowUp.idempotencyResultId, idempotencyResultId)),
+          ),
+          notExists(
+            db
+              .select({ id: correctionTrigger.id })
+              .from(correctionTrigger)
+              .where(
+                and(
+                  eq(correctionTrigger.idempotencyResultId, idempotencyResultId),
+                  isNull(correctionTrigger.completedAt),
+                ),
+              ),
           ),
         ),
       ),

@@ -7,9 +7,12 @@ export function isForeignKeyViolation(error: unknown): boolean {
 
 /**
  * 一意制約・一意索引の違反による失敗かを判定する。
+ * `columns`（`table.column, table.column`）を渡すと、その列の組の違反に限る。
  */
-export function isUniqueViolation(error: unknown): boolean {
-  return d1ErrorMessageOf(error).includes("UNIQUE constraint failed");
+export function isUniqueViolation(error: unknown, columns = ""): boolean {
+  return d1ErrorMessageOf(error).includes(
+    `UNIQUE constraint failed${columns === "" ? "" : `: ${columns}`}`,
+  );
 }
 
 /**

@@ -1,9 +1,7 @@
-import { and, desc, eq, lte, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
-import { alias } from "drizzle-orm/sqlite-core";
 
 import { providerIdOf } from "../../../domain/accounts-connections/accounts-connection";
-import type { MonthlyEvaluationMode } from "../../../domain/monthly-evaluation-settings/monthly-evaluation-setting";
 import type {
   AccountKey,
   AccountRef,
@@ -18,7 +16,6 @@ import {
 } from "../../../usecases/ports/direct-evaluation-repository";
 import { isUniqueViolation } from "../d1-errors";
 import { account } from "../schema/auth";
-import { monthlyEvaluationSettingVersion } from "../schema/monthly-evaluation-setting";
 import { pointLedgerEntry } from "../schema/point-ledger";
 import {
   progressIdempotencyResultQueries,
@@ -36,46 +33,13 @@ import {
 } from "./d1-point-ledger-queries";
 
 /**
- * D1の月別設定のバージョン・標準Account・`point_ledger_entry`・`point_account`・冪等性の結果を読み書きする、直接評価の保存先。
- * 月・連携の一覧は件数によらず1つのパラメーターで渡すため、JSONの配列を`json_each()`で展開する。
+ * D1の標準Account・`point_ledger_entry`・`point_account`・冪等性の結果を読み書きする、直接評価の保存先。
+ * 連携の一覧は件数によらず1つのパラメーターで渡すため、JSONの配列を`json_each()`で展開する。
  * @see ../../../../../docs/specification/v0.2.1/details/all.ja.md#評価軸ポイントの加算減算
  * @see ../../../http/routes/direct-evaluation-routes.worker.test.ts
  */
 export class D1DirectEvaluationRepository implements DirectEvaluationRepository {
   constructor(private readonly db: DrizzleD1Database) {}
-
-  async findMonthlyEvaluationModes(
-    evaluationCriterionId: string,
-    evaluationMonths: readonly string[],
-    at: number,
-  ): Promise<Map<string, MonthlyEvaluationMode>> {
-    // 月ごとに、索引`(target_evaluation_criterion_id, evaluation_month, effective_at)`で`at`以下の最新の1件だけを探す。
-    const effective = alias(monthlyEvaluationSettingVersion, "effective");
-    const effectiveMode = this.db
-      .select({ evaluationMode: effective.evaluationMode })
-      .from(effective)
-      .where(
-        and(
-          eq(effective.targetEvaluationCriterionId, evaluationCriterionId),
-          eq(effective.evaluationMonth, sql`months.value`),
-          lte(effective.effectiveAt, at),
-        ),
-      )
-      .orderBy(desc(effective.effectiveAt))
-      .limit(1);
-    const rows = await this.db
-      .select({
-        evaluationMonth: sql<string>`months.value`,
-        evaluationMode: sql<MonthlyEvaluationMode | null>`(${effectiveMode})`,
-      })
-      .from(sql`json_each(${JSON.stringify(evaluationMonths)}) AS months`);
-    return new Map(
-      rows.map(({ evaluationMonth, evaluationMode }) => [
-        evaluationMonth,
-        evaluationMode ?? "DIRECT",
-      ]),
-    );
-  }
 
   async findLinkedUserIds(users: readonly AccountsUserRef[]): Promise<Map<string, string>> {
     if (users.length === 0) return new Map();

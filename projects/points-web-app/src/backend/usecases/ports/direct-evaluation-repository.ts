@@ -1,6 +1,5 @@
 import type { DirectEvaluationResultData } from "../../domain/direct-evaluations/direct-evaluation";
 import type { IdempotencyResult } from "../../domain/idempotency/idempotency-result";
-import type { MonthlyEvaluationMode } from "../../domain/monthly-evaluation-settings/monthly-evaluation-setting";
 import type {
   AccountKey,
   AccountRef,
@@ -43,20 +42,11 @@ export type DirectEvaluationCommitOutcome =
   | "POSITION_INVERTED";
 
 /**
- * 直接評価の確認・登録が読む設定・連携と、確定の保存先。
+ * 直接評価の確認・登録が読む連携と、確定の保存先。
+ * 月の評価方式は、月別設定の保存先から読む。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#評価軸ポイントの加算減算
  */
 export interface DirectEvaluationRepository {
-  /**
-   * 評価軸の評価対象月ごとに、`at`以下で最新の月別設定のバージョンの評価方式を返す。
-   * バージョンのない月は、直接評価（`DIRECT`）とする。
-   */
-  findMonthlyEvaluationModes(
-    evaluationCriterionId: string,
-    evaluationMonths: readonly string[],
-    at: number,
-  ): Promise<Map<string, MonthlyEvaluationMode>>;
-
   /**
    * 接続先のAccountsユーザーと連携したPointsの本人を、1回の読み出しで返す。
    * 結果の鍵は`accountsUserKeyOf`で作る。

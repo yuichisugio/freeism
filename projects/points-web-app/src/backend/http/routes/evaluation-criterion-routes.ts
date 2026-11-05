@@ -14,6 +14,7 @@ import { updateEvaluationCriterion } from "../../usecases/evaluation-criteria/up
 import type { IdempotencyDependencies } from "../../usecases/idempotency/execute-idempotently";
 import type { EvaluationCriterionRepository } from "../../usecases/ports/evaluation-criterion-repository";
 import type { AuditContext, LogWriter } from "../../usecases/ports/log-writer";
+import type { MonthlyEvaluationSettingRepository } from "../../usecases/ports/monthly-evaluation-setting-repository";
 import type { TargetAdminRepository } from "../../usecases/ports/target-admin-repository";
 import type { UserRepository } from "../../usecases/ports/user-repository";
 import type { V1Env } from "../api-env";
@@ -38,6 +39,7 @@ export interface EvaluationCriterionRouteDependencies {
   createEvaluationCriterionRepository: (env: Env) => EvaluationCriterionRepository;
   createTargetAdminRepository: (env: Env, headers: Headers) => TargetAdminRepository;
   createUserRepository: (env: Env) => UserRepository;
+  createMonthlyEvaluationSettingRepository: (env: Env) => MonthlyEvaluationSettingRepository;
   createIdempotencyDependencies: (env: Env, logContext: AuditContext) => IdempotencyDependencies;
   logWriter: LogWriter;
 }
@@ -170,11 +172,12 @@ export function createEvaluationCriterionRoutes(
             {
               ...managementOf(c.env, c.req.raw.headers),
               users: dependencies.createUserRepository(c.env),
+              monthlySettings: dependencies.createMonthlyEvaluationSettingRepository(c.env),
             },
             {
               id: c.req.param("evaluationCriterionId"),
               viewerId: c.var.sessionUser?.id ?? null,
-              page: c.req.valid("json").page,
+              ...c.req.valid("json"),
             },
           );
           return pageResponse(c, view, pageInfo);

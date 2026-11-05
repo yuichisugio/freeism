@@ -61,3 +61,28 @@ export function isDirectEvaluationAdopted(
       evaluationMode === "SUBSTITUTION" && createdAt <= effectiveAt && effectiveAt <= at,
   );
 }
+
+/**
+ * ある時点で、直接評価を採用し始める時刻を返す。
+ * その時点までに適用を始めた最後の代用評価のバージョンの適用開始時刻とし、登録日時がこれより後の直接評価だけを採用する。
+ * 代用評価のバージョンがなければ`null`とし、全部の直接評価を採用する。
+ * `isDirectEvaluationAdopted`と同じ判定を、問い合わせの条件にするために使う。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#貢献評価を代用する仕組みの設定
+ * @see ./monthly-evaluation-adoption.test.ts
+ */
+export function directAdoptionStartOf(
+  versions: readonly MonthlyEvaluationVersionTiming[],
+  at: number,
+): number | null {
+  let start: number | null = null;
+  for (const { evaluationMode, effectiveAt } of versions) {
+    if (
+      evaluationMode === "SUBSTITUTION" &&
+      effectiveAt <= at &&
+      (start === null || effectiveAt > start)
+    ) {
+      start = effectiveAt;
+    }
+  }
+  return start;
+}

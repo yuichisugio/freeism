@@ -6,6 +6,7 @@ import type {
   IdempotencyDependencies,
 } from "../usecases/idempotency/execute-idempotently";
 import { d1CallBudgetOf } from "./db/counting-d1-database";
+import { D1CorrectionTriggerRepository } from "./db/repositories/d1-correction-trigger-repository";
 import { D1DistributionRepository } from "./db/repositories/d1-distribution-repository";
 import { D1IdempotencyResultRepository } from "./db/repositories/d1-idempotency-result-repository";
 import { D1PointPackageRepository } from "./db/repositories/d1-point-package-repository";
@@ -30,6 +31,7 @@ export function createFollowUpContinuation(
       logWriter: structuredLogWriter,
       logContext,
     },
+    corrections: new D1CorrectionTriggerRepository(db),
     budget: d1CallBudgetOf(env.DB),
   };
 }

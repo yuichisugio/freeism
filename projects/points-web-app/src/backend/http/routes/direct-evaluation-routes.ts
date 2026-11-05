@@ -19,6 +19,7 @@ import type {
 import type { AccountsConnectionRepository } from "../../usecases/ports/accounts-connection-repository";
 import type { AccountsGateway } from "../../usecases/ports/accounts-gateway";
 import type { DirectEvaluationRepository } from "../../usecases/ports/direct-evaluation-repository";
+import type { MonthlyEvaluationSettingRepository } from "../../usecases/ports/monthly-evaluation-setting-repository";
 import type { EvaluationCriterionRepository } from "../../usecases/ports/evaluation-criterion-repository";
 import type { AuditContext, LogWriter } from "../../usecases/ports/log-writer";
 import type { TargetAdminRepository } from "../../usecases/ports/target-admin-repository";
@@ -40,6 +41,7 @@ export interface DirectEvaluationRouteDependencies {
   createAccountsConnectionRepository: (env: Env) => AccountsConnectionRepository;
   createAccountsGateway: (env: Env, logContext: AuditContext) => AccountsGateway;
   createDirectEvaluationRepository: (env: Env) => DirectEvaluationRepository;
+  createMonthlyEvaluationSettingRepository: (env: Env) => MonthlyEvaluationSettingRepository;
   createIdempotencyDependencies: (env: Env, logContext: AuditContext) => IdempotencyDependencies;
   createFollowUpContinuation: (env: Env, logContext: AuditContext) => FollowUpContinuation;
   logWriter: LogWriter;
@@ -115,6 +117,7 @@ export function createDirectEvaluationRoutes(dependencies: DirectEvaluationRoute
     connections: dependencies.createAccountsConnectionRepository(c.env),
     gateway: dependencies.createAccountsGateway(c.env, auditContextOf(c)),
     directEvaluations: dependencies.createDirectEvaluationRepository(c.env),
+    monthlySettings: dependencies.createMonthlyEvaluationSettingRepository(c.env),
     clock: Date.now,
   });
   return (

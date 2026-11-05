@@ -23,6 +23,8 @@ const PROBLEM_TYPES = {
   METHOD_NOT_ALLOWED: { status: 405, title: "Method not allowed" },
   VERSION_CONFLICT: { status: 409, title: "Version conflict" },
   CONFIRMATION_CHANGED: { status: 409, title: "Confirmation changed" },
+  SUBSTITUTION_SOURCE_NOT_CONFIRMED: { status: 409, title: "Substitution source not confirmed" },
+  MONTHLY_EVALUATION_IN_PROGRESS: { status: 409, title: "Monthly evaluation in progress" },
   IDEMPOTENCY_KEY_REUSED: { status: 409, title: "Idempotency key reused" },
   ACCOUNT_CLOSE_LAST_ADMIN: { status: 409, title: "Last app admin cannot close account" },
   EVALUATION_CRITERION_IN_USE: { status: 409, title: "Evaluation criterion in use" },
@@ -71,10 +73,13 @@ export interface ProblemFieldError {
  * Problem Detailsに加える入力エラー・各操作で定めた補足情報と、応答ヘッダー。
  * `itemIndexes`は、まとめての操作で失敗した要素の0から始まる位置とする。
  * `status`は、同じコードで原因ごとに分ける状態コードとし、省略時はコードの既定の状態コードとする。
+ * `evaluationMonths`・`lastCompletedMonth`は、月別設定の失敗した月と、途中の月で失敗したときに確定済みの最後の月とする。
  */
 interface ProblemExtension {
   errors?: ProblemFieldError[];
   itemIndexes?: number[];
+  evaluationMonths?: string[];
+  lastCompletedMonth?: string;
   status?: ContentfulStatusCode;
   headers?: Record<string, string>;
 }

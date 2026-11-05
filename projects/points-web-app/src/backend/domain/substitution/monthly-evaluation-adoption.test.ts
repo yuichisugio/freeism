@@ -4,6 +4,7 @@ import type { MonthlyEvaluationMode } from "../monthly-evaluation-settings/month
 import {
   appliedModeAt,
   appliedVersionAt,
+  directAdoptionStartOf,
   isDirectEvaluationAdopted,
 } from "./monthly-evaluation-adoption";
 
@@ -64,5 +65,13 @@ describe("直接評価の採用", () => {
 
     expect(isDirectEvaluationAdopted(150, versions, 400)).toBe(false);
     expect(isDirectEvaluationAdopted(350, versions, 400)).toBe(true);
+  });
+
+  it("採用を始める時刻は、その時点までに適用を始めた最後の代用評価の時刻とする", () => {
+    const versions = versionsOf("DIRECT@100", "SUBSTITUTION@200", "DIRECT@300", "SUBSTITUTION@500");
+
+    expect(directAdoptionStartOf(versionsOf("DIRECT@100"), 400)).toBeNull();
+    expect(directAdoptionStartOf(versions, 400)).toBe(200);
+    expect(directAdoptionStartOf(versions, 500)).toBe(500);
   });
 });

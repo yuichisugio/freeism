@@ -3,8 +3,14 @@ import type {
   EvaluationCriterionStatus,
 } from "../../domain/evaluation-criteria/evaluation-criterion";
 import { formatAmount } from "../../domain/money/amount";
+import {
+  describeSubstitutionSource,
+  type MonthlyEvaluationMode,
+  type SubstitutionSourceView,
+} from "../../domain/monthly-evaluation-settings/monthly-evaluation-setting";
 import { toRfc3339 } from "../../domain/time/rfc3339";
 import { describePerson, type PersonView } from "../../domain/users/points-user";
+import type { MonthlyEvaluationSettingRepository } from "../ports/monthly-evaluation-setting-repository";
 import type { UserRepository } from "../ports/user-repository";
 import { type AdminView, canManage, describeAdmin } from "../target-admins/target-admins";
 import { UsecaseError } from "../usecase-error";
@@ -14,6 +20,16 @@ import type { EvaluationCriterionManagementDependencies } from "./find-managed-e
  * 月別評価方式の1ページの件数。
  */
 const MONTHLY_EVALUATION_SETTINGS_PAGE_SIZE = 20;
+
+/**
+ * 月別評価方式の1件。
+ * 代用評価の月だけが、係数と代用元を持つ。
+ */
+export type MonthlyEvaluationSettingProfileItem = {
+  evaluationMonth: string;
+  evaluationMode: MonthlyEvaluationMode;
+  version: number;
+} & ({} | { coefficient: string; source: SubstitutionSourceView });
 
 /**
  * 評価軸の詳細の表示。
@@ -41,7 +57,7 @@ export interface EvaluationCriterionView {
   updatedBy: PersonView;
   statusChangedBy: PersonView | null;
   statusChangedAt: string | null;
-  monthlyEvaluationSettings: never[];
+  monthlyEvaluationSettings: MonthlyEvaluationSettingProfileItem[];
   calculation: {
     evaluationCriterionId: string;
     weight: 1;
@@ -58,7 +74,8 @@ export interface EvaluationCriterionView {
  * 評価軸の詳細と、月別評価方式のページ情報を返す。
  * 公開の軸は誰でも、非公開の軸は管理者と`appAdmin`だけが取得でき、取得できない軸は`RESOURCE_NOT_FOUND`とする。
  * 管理者と`appAdmin`には、非公開の管理者・更新者も表示する。
- * 月別評価方式の設定はまだ保存先がないため、空のページを返す。
+ * 月別評価方式は評価対象月の新しい順に20件ずつ返し、`evaluationMonth`でその月へ絞り込む。
+ * 代用元は、公開か閲覧者がその代用元を管理できる場合だけ名前とIDを返す。
  * 未ログインの閲覧者は`viewerId`を`null`とする。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#query-apiv1evaluation-criteriaevaluationcriterionid
  * @see ../../http/routes/evaluation-criterion-routes.worker.test.ts
@@ -68,8 +85,17 @@ export async function getEvaluationCriterion(
     criteria,
     admins,
     users,
-  }: EvaluationCriterionManagementDependencies & { users: UserRepository },
-  { id, viewerId, page }: { id: string; viewerId: string | null; page: number },
+    monthlySettings,
+  }: EvaluationCriterionManagementDependencies & {
+    users: UserRepository;
+    monthlySettings: Pick<MonthlyEvaluationSettingRepository, "listSettings">;
+  },
+  {
+    id,
+    viewerId,
+    page,
+    evaluationMonth,
+  }: { id: string; viewerId: string | null; page: number; evaluationMonth?: string },
 ) {
   const criterion = await criteria.find(id);
   if (criterion === null) throw new UsecaseError("RESOURCE_NOT_FOUND");
@@ -89,6 +115,13 @@ export async function getEvaluationCriterion(
    */
   const personOf = (userId: string) => describePerson(people.get(userId)!, editable);
   const minimumUnit = formatAmount(criterion.minimumUnit);
+  const settings = await monthlySettings.listSettings({
+    evaluationCriterionId: criterion.id,
+    evaluationMonth,
+    viewerId,
+    offset: (page - 1) * MONTHLY_EVALUATION_SETTINGS_PAGE_SIZE,
+    limit: MONTHLY_EVALUATION_SETTINGS_PAGE_SIZE + 1,
+  });
   const view: EvaluationCriterionView = {
     type: "EVALUATION_CRITERION",
     id: criterion.id,
@@ -113,7 +146,16 @@ export async function getEvaluationCriterion(
     statusChangedBy: statusChangedByUserId === null ? null : personOf(statusChangedByUserId),
     statusChangedAt:
       criterion.statusChangedAt === null ? null : toRfc3339(criterion.statusChangedAt),
-    monthlyEvaluationSettings: [],
+    monthlyEvaluationSettings: settings
+      .slice(0, MONTHLY_EVALUATION_SETTINGS_PAGE_SIZE)
+      .map(({ evaluationMonth: month, evaluationMode, version, coefficient, source }) => ({
+        evaluationMonth: month,
+        evaluationMode,
+        version,
+        ...(coefficient === null || source === null
+          ? {}
+          : { coefficient: formatAmount(coefficient), source: describeSubstitutionSource(source) }),
+      })),
     calculation: [
       {
         evaluationCriterionId: criterion.id,
@@ -129,6 +171,10 @@ export async function getEvaluationCriterion(
   };
   return {
     view,
-    pageInfo: { page, pageSize: MONTHLY_EVALUATION_SETTINGS_PAGE_SIZE, hasNext: false },
+    pageInfo: {
+      page,
+      pageSize: MONTHLY_EVALUATION_SETTINGS_PAGE_SIZE,
+      hasNext: settings.length > MONTHLY_EVALUATION_SETTINGS_PAGE_SIZE,
+    },
   };
 }

@@ -10,6 +10,7 @@ import { recipientKeyOf } from "../../domain/distribution/recipient-key";
 import type { EvaluationCriterion } from "../../domain/evaluation-criteria/evaluation-criterion";
 import { isMultipleOfUnit } from "../../domain/money/amount";
 import { recipientOf } from "../../domain/recipients/recipient-input";
+import { appliedModeAt } from "../../domain/substitution/monthly-evaluation-adoption";
 import {
   type RecipientIdentityOutcome,
   resolveRecipientIdentities,
@@ -25,6 +26,7 @@ import {
   accountsUserKeyOf,
   type DirectEvaluationRepository,
 } from "../ports/direct-evaluation-repository";
+import type { MonthlyEvaluationSettingRepository } from "../ports/monthly-evaluation-setting-repository";
 import { UsecaseError, type UsecaseFieldError } from "../usecase-error";
 
 /**
@@ -33,10 +35,8 @@ import { UsecaseError, type UsecaseFieldError } from "../usecase-error";
 export interface DirectEvaluationPlanningDependencies extends EvaluationCriterionManagementDependencies {
   connections: Pick<AccountsConnectionRepository, "listActiveSecrets">;
   gateway: Pick<AccountsGateway, "openResolver">;
-  directEvaluations: Pick<
-    DirectEvaluationRepository,
-    "findMonthlyEvaluationModes" | "findLinkedUserIds"
-  >;
+  directEvaluations: Pick<DirectEvaluationRepository, "findLinkedUserIds">;
+  monthlySettings: Pick<MonthlyEvaluationSettingRepository, "findStates">;
   clock: () => number;
 }
 
@@ -133,12 +133,18 @@ export function validationHashOf(
  * 誤りがあれば、件ごとの項目のパスでまとめて`VALIDATION_FAILED`とする。
  */
 async function validateAmountsAndModes(
-  { directEvaluations, clock }: DirectEvaluationPlanningDependencies,
+  { monthlySettings, clock }: DirectEvaluationPlanningDependencies,
   criterion: EvaluationCriterion,
   entries: readonly IndexedDirectEvaluationInput[],
 ): Promise<void> {
   const months = [...new Set(entries.map(({ input }) => evaluationMonthOf(input.evaluationAt)))];
-  const modes = await directEvaluations.findMonthlyEvaluationModes(criterion.id, months, clock());
+  const states = await monthlySettings.findStates(
+    months.map((evaluationMonth) => ({ evaluationCriterionId: criterion.id, evaluationMonth })),
+  );
+  const at = clock();
+  const modes = new Map(
+    states.map(({ evaluationMonth, versions }) => [evaluationMonth, appliedModeAt(versions, at)]),
+  );
   const errors = entries.flatMap(({ index, input }): UsecaseFieldError[] => [
     ...(isMultipleOfUnit(input.amount, criterion.minimumUnit)
       ? []

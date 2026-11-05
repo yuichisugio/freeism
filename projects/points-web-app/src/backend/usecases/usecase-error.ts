@@ -15,6 +15,8 @@ export type UsecaseErrorCode =
   | "POINT_PACKAGE_LIMIT_EXCEEDED"
   | "VALIDATION_FAILED"
   | "CONFIRMATION_CHANGED"
+  | "SUBSTITUTION_SOURCE_NOT_CONFIRMED"
+  | "MONTHLY_EVALUATION_IN_PROGRESS"
   | "DEPENDENCY_UNAVAILABLE"
   | "ACCOUNTS_CONNECTION_NOT_FOUND"
   | "ACCOUNTS_CONNECTION_ORIGIN_DUPLICATED"
@@ -31,12 +33,15 @@ export type UsecaseErrorCode =
  * `errors`は、項目ごとの入力エラーとする。
  * `status`は、外部への依存の失敗（`DEPENDENCY_UNAVAILABLE`）のように、同じコードで原因ごとに分ける状態コードとする。
  * `retryAfter`は、待ち時間が分かる場合に`Retry-After`で返す値とする。
+ * `evaluationMonths`は月別設定で失敗した月、`lastCompletedMonth`は途中の月で失敗したときに確定済みの最後の月とする。
  */
 export interface UsecaseErrorDetails {
   itemIndexes?: number[];
   errors?: UsecaseFieldError[];
   status?: 502 | 503 | 504;
   retryAfter?: string;
+  evaluationMonths?: string[];
+  lastCompletedMonth?: string;
 }
 
 /**
