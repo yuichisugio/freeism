@@ -23,10 +23,11 @@ import type {
  * `version`は契機を作った月別設定のバージョン、`targetVersions`は同じ付与先の月の全バージョン、`sourceVersions`は代用元の同じ月の全バージョンとし、どれも適用開始時刻の古い順とする。
  * 直接評価のバージョンの契機は、`sourceVersions`を空とする。
  * 未完了の契機は、冪等性の結果を持つ（結果は完了後の期限で消える）。
- * `waits`は、位置が前で段階1が未完了の契機（`earlierCorrections`）、そのうち閉包が未計算か代用元の軸を含む契機（`sourceCorrections`）、代用元の月を付与先にする未完了の契機（`sourceTrigger`）があるかとする。
+ * `waits`は、位置が前で段階1が未完了の契機（`earlierCorrections`）、位置を問わずほかに段階1が未完了で閉包が未計算か代用元の軸を含む契機（`sourceCorrections`）、代用元の月を付与先にする未完了の契機（`sourceTrigger`）があるかとする。
  * `targetUnitTicks`は、付与先の軸の、指定した時点の最小単位とする。
  * `closure`は段階1の閉包（未計算なら`null`）、`sweepCursor`は掃き出しで訂正を終えた最後の元取引の位置（まだなければ`null`）とする。
  * `earlierClosures`は、位置が前で段階1が未完了の契機の閉包（未計算なら`null`）とする。
+ * `pendingGroupOriginLedgerEntryId`は、段階2で回をまたいで作っている途中の組の元取引（なければ`null`）とする。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#後続取引への訂正
  */
 export interface CorrectionTriggerState {
@@ -37,6 +38,7 @@ export interface CorrectionTriggerState {
   closure: ClosureAxis[] | null;
   sweepCursor: LedgerPosition | null;
   earlierClosures: (ClosureAxis[] | null)[];
+  pendingGroupOriginLedgerEntryId: string | null;
   version: MonthlyEvaluationSettingVersion;
   targetVersions: MonthlyEvaluationSettingVersion[];
   sourceVersions: MonthlyEvaluationSettingVersion[];
@@ -75,6 +77,7 @@ export interface CorrectionTriggerMonthInputs {
  * `entries`は作る代用評価の根の行とし、`newOriginLedgerEntryIds`はそのうち新しい組の最初の根の行IDを位置の順に持つ。
  * 新しい組には、同じbatchで続きの行と、代用元の軸`sourceEvaluationCriterionId`の記録を作る。
  * `finishesCorrections`の回では段階1を終えた時刻を、`completes`の回では契機の完了の時刻を付け、結果の残りを判定する。
+ * `pendingGroupOriginLedgerEntryId`は、この回の後に作り途中で残る組の元取引（なければ`null`）とし、毎回の確定で契機に保存する。
  */
 export interface CorrectionTriggerCommit {
   trigger: Pick<CorrectionTriggerState, "id" | "idempotencyResultId">;
@@ -83,6 +86,7 @@ export interface CorrectionTriggerCommit {
   accountWrites: readonly AccountWrite[];
   newOriginLedgerEntryIds: readonly string[];
   sourceEvaluationCriterionId: string | null;
+  pendingGroupOriginLedgerEntryId: string | null;
   finishesCorrections: boolean;
   completes: boolean;
 }
@@ -90,12 +94,14 @@ export interface CorrectionTriggerCommit {
 /**
  * 契機の1回の確定の結果。
  * `ACCOUNT_CONFLICT`は読んだ後にほかの要求が口座を更新・作成した場合、`POSITION_INVERTED`は新しい組より位置が後の元取引か契機が先に確定していた場合とする。
+ * `SOURCE_CHANGING`は、根を読んだ後に、代用元の軸を変え得る契機（`waits.sourceCorrections`と同じ条件）ができていた場合とする。
  * `DUPLICATE_ROWS`は、同じ組の根が先に確定していた場合とする。
  */
 export type CorrectionTriggerCommitOutcome =
   | "COMMITTED"
   | "ACCOUNT_CONFLICT"
   | "POSITION_INVERTED"
+  | "SOURCE_CHANGING"
   | "DUPLICATE_ROWS";
 
 /**
@@ -202,6 +208,7 @@ export interface CorrectionTriggerRepository {
 
   /**
    * 契機の1回分の行・口座・続き・軸と、契機の進み具合を1回のbatchで確定する。
+   * 新しい組を作る回は、代用元の軸を変え得る契機がないことを同じbatchで確かめる。
    */
   commit(commit: CorrectionTriggerCommit): Promise<CorrectionTriggerCommitOutcome>;
 

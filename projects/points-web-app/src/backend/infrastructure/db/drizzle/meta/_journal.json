@@ -71,6 +71,13 @@
       "when": 1793848444205,
       "tag": "0009_correction-engine",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1793860065361,
+      "tag": "0010_trigger-pending-group",
+      "breakpoints": true
     }
   ]
 }

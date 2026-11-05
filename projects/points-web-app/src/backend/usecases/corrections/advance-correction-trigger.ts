@@ -84,8 +84,10 @@ interface PlannedSubstitutionGroup {
  * 掃き出しで候補がなくなったら、段階2の最初の確定で段階1を終えた時刻を付ける。
  * 段階2の元評価は、契機の基準時刻に代用元の月で採用中のものを`(createdAt, id)`の順に使い、組の根は付与先の今の最小単位で計算する。
  * 組の行は、0・負の根も含めて最初の根を元取引にし、新しい組には続きの行と代用元の軸の記録を同じbatchで作る。
- * 位置が前の契機の段階1が代用元の軸を変え得る間と、代用元の月の契機が未完了の間は組を作らず、元評価の初回の分配が残れば、その元評価の前の組まで作って待つ。
- * 1回の確定は最大1,000根とし、根の多い組は回をまたいで作る。
+ * 新しい組の位置は確定の時点のどの契機よりも後になるため、位置を問わずほかの契機の段階1が代用元の軸を変え得る間と、代用元の月の契機が未完了の間は新しい組を作らない。
+ * 元評価の初回の分配が残れば、その元評価の前の組まで作って待つ。
+ * 1回の確定は最大1,000根とし、根の多い組は回をまたいで作り、作り途中の組の元取引を契機に保存して組の分配を待たせる。
+ * 作り途中の組は待たずに作り終え、作り途中でない組がある元評価には根を足さない。
  * 全部の組を作った回に契機を完了にし、結果に続きも未完了の契機もなければ結果も完了にする。
  * 予算が足りないとき、待つとき、確定できなかったときは、確定済みの回までで`INCOMPLETE`を返し、完了した契機は`COMPLETED`を返す。
  * 単位を読む時点は`now`、組を確定する時刻は確定の直前に取った時刻と契機の基準時刻の遅い方とする。
@@ -130,20 +132,18 @@ export async function advanceCorrectionTrigger(
     }
   }
 
-  // 位置が前の契機の段階1が代用元の軸を変え得る間と、代用元の月の契機が未完了の間は、元評価の額が決まらない。
   const { groups, waiting } =
-    input === null
-      ? { groups: [], waiting: false }
-      : trigger.waits.sourceCorrections || trigger.waits.sourceTrigger
-        ? { groups: [], waiting: true }
-        : plannedGroupsOf(trigger, inputs);
+    input === null ? { groups: [], waiting: false } : plannedGroupsOf(trigger, inputs);
   let queue = groups;
   for (;;) {
     const { unit, rest } = takeRootUnit(queue);
     const completes = rest.length === 0 && !waiting;
     // 待つ回でも、段階1を終えたことは記録し、後の契機を待たせない。
     if (unit.length === 0 && !completes && committer.correctionsFinished) return "INCOMPLETE";
-    const origins = await committer.commit(unit, completes);
+    // 最後の組の残りの根を次の回へ回すなら、その組は作り途中として残る。
+    const splitGroup =
+      rest[0] !== undefined && rest[0].sourceLedgerEntryId === unit.at(-1)?.sourceLedgerEntryId;
+    const origins = await committer.commit(unit, completes, splitGroup);
     if (origins === null) return "INCOMPLETE";
     if (completes) return "COMPLETED";
     if (rest.length === 0) return "INCOMPLETE";
@@ -289,13 +289,16 @@ function positionOf({ createdAt, ledgerEntryId }: MonthlyEvaluationOrigin): Ledg
 
 /**
  * 段階2で作る組を、元評価の`(createdAt, id)`の順に返す。
- * 前の契機が作った組は変えず、この契機が作り始めた組は確定済みの根を除く。
+ * 組がある元評価は、この契機の作り途中の組だけを、確定済みの根を除いて続ける。
+ * 作り終えた組は、元評価の受取先が後で増えても、その差を直す契機の掃き出しに任せて根を足さない。
+ * ほかの契機の段階1が代用元の軸を変え得る間と、代用元の月の契機が未完了の間は、作り途中の組までを返し、`waiting`を`true`にする。
  * 初回の分配が残る元評価に来たら、その前の組までを返し、`waiting`を`true`にする。
  */
 function plannedGroupsOf(
-  { version, targetUnitTicks }: CorrectionTriggerState,
+  { version, targetUnitTicks, waits, pendingGroupOriginLedgerEntryId }: CorrectionTriggerState,
   { origins, ownGroupRootKeys, evaluations, pendingSourceOriginIds }: CorrectionTriggerMonthInputs,
 ): { groups: PlannedSubstitutionGroup[]; waiting: boolean } {
+  const sourceSettled = !waits.sourceCorrections && !waits.sourceTrigger;
   const groupOrigins = new Map(
     origins.flatMap((origin) =>
       origin.substitutionSourceLedgerEntryId === null
@@ -307,7 +310,8 @@ function plannedGroupsOf(
   const groups: PlannedSubstitutionGroup[] = [];
   for (const { ledgerEntryId, contributions } of evaluations) {
     const origin = groupOrigins.get(ledgerEntryId);
-    if (origin !== undefined && origin.monthlyEvaluationSettingVersionId !== version.id) continue;
+    if (origin !== undefined && origin.ledgerEntryId !== pendingGroupOriginLedgerEntryId) continue;
+    if (origin === undefined && !sourceSettled) return { groups, waiting: true };
     const committedKeys = ownGroupRootKeys.get(ledgerEntryId);
     const roots = substitutionRootsOf(contributions, coefficientTicks, targetUnitTicks).filter(
       ({ recipientKey }) => committedKeys?.has(recipientKey) !== true,
@@ -369,13 +373,15 @@ class TriggerCommitter {
 
   /**
    * 組の根の行IDを根の順に決め、まだ根のない組は最初の根を元取引にして確定する。
+   * `splitGroup`の回は、最後の組の残りの根を次の回へ回すため、その組の元取引を作り途中の組として保存する。
    * 確定した回の、新しい組の元評価から最初の根の行IDへの対応を返す。
    * 口座の`version`の競合と位置の逆転では、時刻とIDを取り直して1回だけ確定し直す。
-   * 予算が足りない、競合や逆転が続く、同じ組の根が先に確定していた場合は、確定せずに`null`を返す。
+   * 予算が足りない、競合や逆転が続く、代用元の軸を変え得る契機ができていた、同じ組の根が先に確定していた場合は、確定せずに`null`を返す。
    */
   async commit(
     unit: readonly PlannedSubstitutionGroup[],
     completes: boolean,
+    splitGroup: boolean,
   ): Promise<Map<string, string> | null> {
     const { corrections, clock } = this.deps;
     for (let attempt = 0; attempt < COMMIT_ATTEMPTS; attempt += 1) {
@@ -412,6 +418,9 @@ class TriggerCommitter {
           group.originLedgerEntryId === null ? [origins.get(group.sourceLedgerEntryId)!] : [],
         ),
         sourceEvaluationCriterionId: this.trigger.version.sourceEvaluationCriterionId,
+        pendingGroupOriginLedgerEntryId: splitGroup
+          ? origins.get(unit.at(-1)!.sourceLedgerEntryId)!
+          : null,
         finishesCorrections: !this.correctionsFinished,
         completes,
       });
@@ -419,7 +428,7 @@ class TriggerCommitter {
         this.correctionsFinished = true;
         return origins;
       }
-      if (outcome === "DUPLICATE_ROWS") return null;
+      if (outcome === "DUPLICATE_ROWS" || outcome === "SOURCE_CHANGING") return null;
     }
     return null;
   }

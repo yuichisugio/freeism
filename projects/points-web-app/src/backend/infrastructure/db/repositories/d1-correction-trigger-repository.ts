@@ -1,6 +1,20 @@
-import { and, asc, desc, eq, exists, inArray, isNull, lte, or, type SQL, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  exists,
+  inArray,
+  isNull,
+  lte,
+  ne,
+  or,
+  type SQL,
+  sql,
+  type SQLWrapper,
+} from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
-import { alias } from "drizzle-orm/sqlite-core";
+import { alias, type AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 
 import {
   type AxisDependency,
@@ -31,7 +45,7 @@ import type {
   MonthlyEvaluationSettingVersion,
   SubstitutionInputQuery,
 } from "../../../usecases/ports/monthly-evaluation-setting-repository";
-import { isUniqueViolation } from "../d1-errors";
+import { isNotNullViolation, isUniqueViolation } from "../d1-errors";
 import { correctionTrigger } from "../schema/correction-trigger";
 import { evaluationCriterionVersion } from "../schema/evaluation-criterion";
 import { ledgerFollowUp } from "../schema/ledger-follow-up";
@@ -98,6 +112,7 @@ export class D1CorrectionTriggerRepository implements CorrectionTriggerRepositor
     const trigger = correctionTrigger;
     const version = monthlyEvaluationSettingVersion;
     const earlier = alias(correctionTrigger, "earlier");
+    const sourceChanging = alias(correctionTrigger, "source_changing");
     const sourceTrigger = alias(correctionTrigger, "source_trigger");
     const sourceVersion = alias(monthlyEvaluationSettingVersion, "source_version");
     const unit = alias(evaluationCriterionVersion, "unit");
@@ -119,15 +134,17 @@ export class D1CorrectionTriggerRepository implements CorrectionTriggerRepositor
           closure: trigger.closure,
           sweepReferenceAt: trigger.sweepReferenceAt,
           sweepOriginLedgerEntryId: trigger.sweepOriginLedgerEntryId,
+          pendingGroupOriginLedgerEntryId: trigger.pendingGroupOriginLedgerEntryId,
           versionId: trigger.monthlyEvaluationSettingVersionId,
           sourceCorrections: exists(
             this.db
-              .select({ id: earlier.id })
-              .from(earlier)
+              .select({ id: sourceChanging.id })
+              .from(sourceChanging)
               .where(
-                and(
-                  unfinishedEarlier,
-                  sql`(${earlier.closure} IS NULL OR EXISTS (SELECT 1 FROM json_each(${earlier.closure}) WHERE value ->> '$.evaluationCriterionId' = ${version.sourceEvaluationCriterionId}))`,
+                sourceChangingCondition(
+                  sourceChanging,
+                  trigger.id,
+                  version.sourceEvaluationCriterionId,
                 ),
               ),
           ).mapWith(Boolean),
@@ -215,6 +232,7 @@ export class D1CorrectionTriggerRepository implements CorrectionTriggerRepositor
           ? null
           : { at: row.sweepReferenceAt, id: row.sweepOriginLedgerEntryId! },
       earlierClosures: earlierTriggers.map(({ closure }) => closure),
+      pendingGroupOriginLedgerEntryId: row.pendingGroupOriginLedgerEntryId,
       version: applied,
       targetVersions: settingVersions.filter(
         ({ evaluationCriterionId }) => evaluationCriterionId === applied.evaluationCriterionId,
@@ -310,16 +328,30 @@ export class D1CorrectionTriggerRepository implements CorrectionTriggerRepositor
     accountWrites,
     newOriginLedgerEntryIds,
     sourceEvaluationCriterionId,
+    pendingGroupOriginLedgerEntryId,
     finishesCorrections,
     completes,
   }: CorrectionTriggerCommit): Promise<CorrectionTriggerCommitOutcome> {
     const [firstOrigin, ...restOrigins] = newOriginLedgerEntryIds;
     const { idempotencyResultId } = trigger;
     const queries = [
-      // 新しい組の最初の根はどれも元取引の初回行のため、最も前の組の位置より後の元取引・契機がないことを先に確かめる。
       ...(firstOrigin === undefined
         ? []
-        : originPositionGuardQueries(this.db, { at: committedAt, id: firstOrigin })),
+        : [
+            // 根を読んだ後に代用元の軸を変え得る契機ができていれば、NOT NULLの違反でbatch全体を取り消す。
+            this.db
+              .update(correctionTrigger)
+              .set({ createdAt: sql`NULL` })
+              .where(
+                sourceChangingCondition(
+                  correctionTrigger,
+                  trigger.id,
+                  sourceEvaluationCriterionId!,
+                ),
+              ),
+            // 新しい組の最初の根はどれも元取引の初回行のため、最も前の組の位置より後の元取引・契機がないことを先に確かめる。
+            ...originPositionGuardQueries(this.db, { at: committedAt, id: firstOrigin }),
+          ]),
       ...pointLedgerCommitQueries(this.db, { now: committedAt, entries, accountWrites }),
       // 続きの行は初回行から写すため、初回行の後に入れる。
       ...(firstOrigin === undefined
@@ -337,17 +369,14 @@ export class D1CorrectionTriggerRepository implements CorrectionTriggerRepositor
               evaluationCriterionId: sourceEvaluationCriterionId!,
             }),
           ]),
-      ...(finishesCorrections || completes
-        ? [
-            this.db
-              .update(correctionTrigger)
-              .set({
-                ...(finishesCorrections ? { correctionsCompletedAt: committedAt } : {}),
-                ...(completes ? { completedAt: committedAt } : {}),
-              })
-              .where(eq(correctionTrigger.id, trigger.id)),
-          ]
-        : []),
+      this.db
+        .update(correctionTrigger)
+        .set({
+          pendingGroupOriginLedgerEntryId,
+          ...(finishesCorrections ? { correctionsCompletedAt: committedAt } : {}),
+          ...(completes ? { completedAt: committedAt } : {}),
+        })
+        .where(eq(correctionTrigger.id, trigger.id)),
       // 契機の完了の後に、結果に残る続きと契機を判定する。
       ...(completes && idempotencyResultId !== null
         ? finishIdempotencyResultQueries(this.db, { idempotencyResultId, completedAt: committedAt })
@@ -360,6 +389,7 @@ export class D1CorrectionTriggerRepository implements CorrectionTriggerRepositor
     } catch (error) {
       if (isPointAccountConflict(error)) return "ACCOUNT_CONFLICT";
       if (isOriginPositionInverted(error)) return "POSITION_INVERTED";
+      if (isNotNullViolation(error, "correction_trigger.created_at")) return "SOURCE_CHANGING";
       if (isUniqueViolation(error)) return "DUPLICATE_ROWS";
       throw error;
     }
@@ -664,6 +694,25 @@ export class D1CorrectionTriggerRepository implements CorrectionTriggerRepositor
 }
 
 // --------------------------------------------------
+
+/**
+ * 契機`triggerId`のほかに段階1が未完了で、閉包が未計算か代用元の軸`sourceEvaluationCriterionId`を含む契機の条件。
+ * 新しい代用評価の組の位置は、確定の時点のどの契機よりも後になり、どの契機の掃き出しも組を直さないため、位置を問わずに待つ。
+ * 段階1を終えるまで段階2を始めないため、未完了の契機の部分索引で引ける。
+ * @see ../../../../../docs/specification/v0.2.1/details/all.ja.md#後続取引への訂正
+ */
+function sourceChangingCondition(
+  other: Record<"id" | "completedAt" | "correctionsCompletedAt" | "closure", AnySQLiteColumn>,
+  triggerId: SQLWrapper | string,
+  sourceEvaluationCriterionId: SQLWrapper | string,
+): SQL | undefined {
+  return and(
+    ne(other.id, triggerId),
+    isNull(other.completedAt),
+    isNull(other.correctionsCompletedAt),
+    sql`(${other.closure} IS NULL OR EXISTS (SELECT 1 FROM json_each(${other.closure}) WHERE value ->> '$.evaluationCriterionId' = ${sourceEvaluationCriterionId}))`,
+  );
+}
 
 /**
  * 付与先の月と代用元の月の読み出しの行を、契機の入力にする。

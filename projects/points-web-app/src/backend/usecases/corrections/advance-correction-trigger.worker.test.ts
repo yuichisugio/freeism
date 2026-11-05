@@ -12,13 +12,18 @@ import {
   accountOf,
   advanceDistributionWithin,
   advanceTriggerWithin,
+  commitUntilCompleted,
   creditsOf,
   insertUnclaimedCredits,
+  registerEvaluation,
   registerSetting,
   runCron,
   triggerIdOf,
 } from "../../test/support/corrections";
-import { insertEvaluationCriterion } from "../../test/support/evaluation-criteria";
+import {
+  insertAdminMember,
+  insertEvaluationCriterion,
+} from "../../test/support/evaluation-criteria";
 import {
   closeOpenCorrectionTriggers,
   type CommitData,
@@ -29,6 +34,7 @@ import {
   insertReceivedEvaluation,
   insertSetting,
   insertSourceCredit,
+  M1,
   M2,
   PENDING_KEY,
   previewAndCommit,
@@ -381,6 +387,47 @@ describe("訂正の契機の段階2（代用評価の組）", () => {
     expect(await followUpOriginIds()).toEqual([]);
   });
 
+  it("根が1,000を超える組を作る途中に代用元の軸を変え得る契機ができても、その組は作り終え、組の分配の後に両方の契機を完了する", async () => {
+    const { browser, userId, targetId, sourceId } = await setUpTargetAndSource();
+    const otherId = await insertEvaluationCriterion({ updatedByUserId: userId });
+    await insertAdminMember(sourceId, userId);
+    const [personA, personB] = [await insertUser(), await insertUser()];
+    await insertReceivedEvaluation(sourceId, M1, personB, "10", Date.now() - 2_000);
+    const evaluation = await insertReceivedEvaluation(sourceId, M2, personA, "1");
+    await insertUnclaimedCredits(sourceId, evaluation, 1_000);
+    const sourceVersion = await insertSetting(sourceId, M2, userId, { mode: "DIRECT" });
+    await insertOpenTrigger(sourceVersion);
+    await previewAndCommit(browser, targetId, [substitutionItem(sourceId, M2, "1")]);
+    await env.DB.prepare(
+      "UPDATE correction_trigger SET completed_at = 1 WHERE monthly_evaluation_setting_version_id = ?",
+    )
+      .bind(sourceVersion)
+      .run();
+    const triggerId = await triggerIdOf((await versionsOf(targetId))[0]!.id as string);
+    expect(await advanceTriggerWithin(triggerId, 4)).toBe("INCOMPLETE");
+    const originId = (await storedRootsOf(targetId, M2))[0]!.id;
+
+    // 代用元の別の月を代用評価へ切り替える契機は、閉包に代用元の軸を持ち、作り途中の組の続きで待つ。
+    const { response } = await previewAndCommit(browser, sourceId, [
+      substitutionItem(otherId, M1, "1"),
+    ]);
+
+    expect((await response.json<{ data: CommitData }>()).data.completion).toBe("INCOMPLETE");
+    // 根を作り終えるまでは、組の分配を始めない。
+    expect(await advanceDistributionWithin(originId)).toBe("INCOMPLETE");
+
+    await runCron();
+
+    expect(await storedRootsOf(targetId, M2)).toHaveLength(1_001);
+    expect(await followUpOriginIds()).toEqual([]);
+    expect((await versionsOf(targetId))[0]).toMatchObject({
+      trigger_completed_at: expect.any(Number),
+    });
+    expect(
+      (await versionsOf(sourceId)).find(({ evaluation_month }) => evaluation_month === M1),
+    ).toMatchObject({ trigger_completed_at: expect.any(Number) });
+  });
+
   it("位置が前で段階1が残る契機の閉包が未計算か代用元の軸を含む間は組を作らず、含まなければ組を作る", async () => {
     const { browser, userId, targetId, sourceId } = await setUpTargetAndSource();
     const personA = await insertUser();
@@ -413,6 +460,86 @@ describe("訂正の契機の段階2（代用評価の組）", () => {
 
     expect((await resumed.json<{ data: CommitData }>()).data.completion).toBe("COMPLETED");
     expect(await rootKeysOf(targetId)).toEqual([`USER:${personA}=5`]);
+  });
+
+  it("位置が後の契機の段階1が代用元の評価を変え得る間は組を作らず、その訂正の後の額で組を作り、作り終えた組には根を足さない", async () => {
+    const { browser, userId, targetId, sourceId } = await setUpTargetAndSource();
+    const [weightId, formerId, latterId] = [
+      await insertEvaluationCriterion({ updatedByUserId: userId }),
+      await insertEvaluationCriterion({ updatedByUserId: userId }),
+      await insertEvaluationCriterion({ updatedByUserId: userId }),
+    ];
+    await insertAdminMember(weightId, userId);
+    const [personR, personP, personU, personV] = [
+      await insertUser(),
+      await insertUser(),
+      await insertUser(),
+      await insertUser(),
+    ];
+    // 重みの軸の月は、Vさんを評価した軸の代用評価から、Uさんを評価した軸の代用評価へ切り替えてある。
+    await insertReceivedEvaluation(formerId, M2, personV, "10", Date.now() - 60_000);
+    await insertReceivedEvaluation(latterId, M2, personU, "10", Date.now() - 60_000);
+    await commitUntilCompleted(browser, weightId, [substitutionItem(formerId, M2, "1")]);
+    await commitUntilCompleted(browser, weightId, [
+      { ...substitutionItem(latterId, M2, "1"), expectedVersion: 1 },
+    ]);
+    // RさんとPさんは、受け取った額の半分を重みの軸で配る。
+    await registerSetting(userId, personR, [weightId]);
+    await registerSetting(userId, personP, [weightId]);
+    const first = await registerEvaluation({
+      criterionId: sourceId,
+      evaluationMonth: M2,
+      userId: personR,
+      amount: "20",
+    });
+    expect(await creditsOf(first.id)).toEqual([`USER:${personR}>USER:${personU}=10`]);
+    const second = await registerEvaluation({
+      criterionId: sourceId,
+      evaluationMonth: M2,
+      userId: personP,
+      amount: "100",
+      distributes: false,
+    });
+    const { response: substituted } = await previewAndCommit(browser, targetId, [
+      substitutionItem(sourceId, M2, "1"),
+    ]);
+    expect((await substituted.json<{ data: CommitData }>()).data.completion).toBe("INCOMPLETE");
+
+    // 位置が後の契機が重みの軸をVさんの軸の代用評価へ戻し、代用元の評価の受取先をUさんからVさんへ替える。
+    const { response: restored, send: resendRestored } = await previewAndCommit(browser, weightId, [
+      { ...substitutionItem(formerId, M2, "1"), expectedVersion: 2 },
+    ]);
+    expect((await restored.json<{ data: CommitData }>()).data.completion).toBe("INCOMPLETE");
+    expect(await advanceDistributionWithin(second.id)).toBe("COMPLETED");
+    expect(await creditsOf(second.id)).toEqual([`USER:${personP}>USER:${personU}=50`]);
+    // 位置が後の契機は、同じキーの再送で先に完了し、作り終えた組にVさんの根を訂正で足す。
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const { data } = await (await resendRestored()).json<{ data: CommitData }>();
+      if (data.completion === "COMPLETED") break;
+    }
+    expect((await versionsOf(weightId))[2]).toMatchObject({
+      trigger_completed_at: expect.any(Number),
+    });
+
+    await runCron();
+
+    expect((await versionsOf(targetId))[0]).toMatchObject({
+      trigger_completed_at: expect.any(Number),
+    });
+    // 最初から重みの軸がVさんの軸の代用評価だった場合と同じく、Uさんは付与先で何も受け取らない。
+    expect(await accountOf(personU, targetId)).toEqual({ balance: "0", evaluation_total: "0" });
+    // Vさんの根は組ごとに1つで、根10・50と、RさんとPさんからの分配10・50を受け取る。
+    const rootsOfV = (await storedRootsOf(targetId, M2)).filter(
+      ({ id, target_ledger_entry_id, recipient_key }) =>
+        id === target_ledger_entry_id && recipient_key === `USER:${personV}`,
+    );
+    expect(rootsOfV).toHaveLength(2);
+    expect(await accountOf(personV, targetId)).toEqual({
+      balance: "120",
+      evaluation_total: "120",
+    });
+    expect(await accountOf(personR, targetId)).toEqual({ balance: "10", evaluation_total: "20" });
+    expect(await accountOf(personP, targetId)).toEqual({ balance: "50", evaluation_total: "100" });
   });
 
   it("位置が後の元取引が先に確定していれば、時刻を取り直しても逆転する間は組を作らずに未完了とする", async () => {

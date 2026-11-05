@@ -2,6 +2,7 @@ import { and, asc, desc, eq, inArray, isNull, or, type SQL, sql } from "drizzle-
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 import { alias, type AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 
+import { recipientKeyOf } from "../../../domain/distribution/recipient-key";
 import type { MonthlyEvaluationMode } from "../../../domain/monthly-evaluation-settings/monthly-evaluation-setting";
 import { toTicks } from "../../../domain/money/amount-ticks";
 import type { MonthlyEvaluationRoot } from "../../../domain/substitution/monthly-evaluation-proposal";
@@ -542,7 +543,7 @@ export function identitySql(target: Record<"userId" | "recipientKey", AnySQLiteC
  * `identitySql`と同じ規則とする。
  */
 function identityOf(userId: string | null, recipientKey: string): string {
-  return userId === null ? recipientKey : `USER:${userId}`;
+  return userId === null ? recipientKey : recipientKeyOf({ type: "USER", userId });
 }
 
 /**

@@ -457,15 +457,11 @@ describe("訂正の契機の段階1（連鎖と待機）", () => {
     expect(independent.completion).toBe("COMPLETED");
     expect(await creditsOf(independent.id)).toEqual([`USER:${personR}>USER:${personS}=10`]);
 
-    // 日次Cronは契機を先に進めるため、1回目は訂正の対象の初回の分配だけが終わる。
+    // 日次Cronは、契機か続きが完了した間は予算の中で契機と続きを繰り返す。
+    // 1回目の実行で、訂正の対象の初回の分配の後に、待っていた契機が段階1を終える。
     await runCron();
 
     expect(await creditsOf(direct.id)).toEqual([`USER:${personA}>USER:${personC}=5`]);
-    expect(await correctionRowsOf(triggerId)).toEqual([]);
-    expect(await creditsOf(waiting.id)).toEqual([]);
-
-    await runCron();
-
     expect(await currentTargetsOf(direct.id)).toEqual(
       [
         `DIRECT_EVALUATION ->USER:${personA}=0`,
@@ -474,8 +470,57 @@ describe("訂正の契機の段階1（連鎖と待機）", () => {
       ].toSorted(),
     );
     expect(await triggerStateOf(triggerId)).toMatchObject({ completed_at: expect.any(Number) });
+
+    await runCron();
+
     // 段階1の後の分配は、訂正後の重み（C10）で配る。
     expect(await creditsOf(waiting.id)).toEqual([`USER:${personP}>USER:${personC}=10`]);
+  });
+
+  it("位置が前の契機の段階1が残る間は、位置が後の契機は段階1の訂正を始めず、前の契機の後に訂正する", async () => {
+    const { browser, userId, targetId, sourceId } = await setUpTargetAndSource();
+    const laterId = await insertEvaluationCriterion({ updatedByUserId: userId });
+    await insertAdminMember(laterId, userId);
+    const [personA, personB] = [await insertUser(), await insertUser()];
+    const base = Date.now() - 60_000;
+    // 位置が後の契機の訂正の対象は、前の契機が待つ初回の分配より位置が前にあり、掃き出しで待たずに訂正できる。
+    await registerEvaluation({
+      criterionId: laterId,
+      evaluationMonth: M2,
+      userId: personB,
+      amount: "20",
+      createdAt: base,
+    });
+    await registerEvaluation({
+      criterionId: targetId,
+      evaluationMonth: M2,
+      userId: personA,
+      amount: "10",
+      createdAt: base + 1,
+      distributes: false,
+    });
+    const { response: earlier } = await previewAndCommit(browser, targetId, [
+      substitutionItem(sourceId),
+    ]);
+    expect((await earlier.json<{ data: CommitData }>()).data.completion).toBe("INCOMPLETE");
+
+    const { response: later } = await previewAndCommit(browser, laterId, [
+      substitutionItem(sourceId),
+    ]);
+
+    expect((await later.json<{ data: CommitData }>()).data.completion).toBe("INCOMPLETE");
+    const laterTriggerId = await triggerIdOf((await versionsOf(laterId))[0]!.id as string);
+    expect(await advanceTriggerWithin(laterTriggerId, 100)).toBe("INCOMPLETE");
+    expect(await correctionRowsOf(laterTriggerId)).toEqual([]);
+
+    await runCron();
+
+    expect(await correctionRowsOf(laterTriggerId)).toEqual([
+      `DIRECT_EVALUATION USER:${personB}=-20`,
+    ]);
+    expect(await triggerStateOf(laterTriggerId)).toMatchObject({
+      completed_at: expect.any(Number),
+    });
   });
 });
 

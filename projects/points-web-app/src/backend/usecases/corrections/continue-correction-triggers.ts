@@ -65,9 +65,10 @@ export async function continueCorrectionTriggersOfResult(
 }
 
 /**
- * 日次Cronで、全体の未完了の契機を位置の古い順に、予算の中で進める。
+ * 日次Cronで、全体の未完了の契機を位置の古い順に、予算の中で進め、完了した契機の数を返す。
  * 契機が未完了で止まっても後の契機へ進み、失敗したら構造化ログに残して後の契機へ進む。
- * 段階1は位置が前の契機の段階1を待ち、段階2は代用元の軸を変え得る契機を待つため、位置の順は崩れない。
+ * 段階1は位置が前の契機の段階1を待ち、段階2は位置を問わず代用元の軸を変え得る契機の段階1を待つ。
+ * 位置が後の契機を待つ契機は、呼び出し側が契機と続きを繰り返して進める。
  * 契機が作った組の分配は、この後の続きの処理で位置の順に進める。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#後続取引への訂正
  * @see ./advance-correction-trigger.worker.test.ts
@@ -76,18 +77,22 @@ export async function continueAllCorrectionTriggers(
   continuation: CorrectionContinuationDependencies,
   budget: D1CallBudget,
   now: number,
-): Promise<void> {
-  if (budget.remainingCalls() < LIST_READ_CALLS) return;
+): Promise<number> {
+  if (budget.remainingCalls() < LIST_READ_CALLS) return 0;
   const triggerIds = await continuation.corrections.listOpenTriggerIds({
     limit: budget.remainingCalls(),
   });
+  let completedTriggers = 0;
   for (const triggerId of triggerIds) {
     try {
-      await advanceCorrectionTrigger(continuation, triggerId, budget, now);
+      if ((await advanceCorrectionTrigger(continuation, triggerId, budget, now)) === "COMPLETED") {
+        completedTriggers += 1;
+      }
     } catch {
       writeFollowUpFailure(continuation.dependencies, "INTERNAL_ERROR");
     }
   }
+  return completedTriggers;
 }
 
 // --------------------------------------------------

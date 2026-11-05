@@ -1,6 +1,5 @@
 import { compareRecipientKeys } from "../distribution/recipient-key";
-import { isWithinAmountDigits } from "../money/amount";
-import { fromTicks } from "../money/amount-ticks";
+import { isWithinAmountTicks } from "../money/amount-ticks";
 import type { MonthlyEvaluationMode } from "../monthly-evaluation-settings/monthly-evaluation-setting";
 import {
   isDirectEvaluationAdopted,
@@ -104,7 +103,7 @@ export function proposeMonthlyEvaluationResults(input: MonthlyEvaluationProposal
   ];
   return {
     changes,
-    withinAmountDigits: amounts.every((ticks) => isWithinAmountDigits(fromTicks(ticks))),
+    withinAmountDigits: amounts.every(isWithinAmountTicks),
   };
 }
 

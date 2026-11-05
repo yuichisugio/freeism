@@ -67,22 +67,15 @@ export class D1DistributionRepository implements DistributionRepository {
   }
 
   async findOrigin(originLedgerEntryId: string): Promise<DistributionOrigin | null> {
-    const originEntry = alias(pointLedgerEntry, "origin_entry");
-    // 代用評価の組の最初の根は、組を作った契機のバージョンを持つ。
+    // 代用評価の組を回をまたいで作る契機は、作り途中の組の元取引を持つ。
+    // 未完了の契機の部分索引で引く。
     const rootsPending = this.db
       .select({ id: correctionTrigger.id })
-      .from(originEntry)
-      .innerJoin(
-        correctionTrigger,
-        eq(
-          correctionTrigger.monthlyEvaluationSettingVersionId,
-          originEntry.monthlyEvaluationSettingVersionId,
-        ),
-      )
+      .from(correctionTrigger)
       .where(
         and(
-          eq(originEntry.id, ledgerFollowUp.originLedgerEntryId),
           isNull(correctionTrigger.completedAt),
+          eq(correctionTrigger.pendingGroupOriginLedgerEntryId, ledgerFollowUp.originLedgerEntryId),
         ),
       );
     const [followUps, rows] = await this.db.batch([

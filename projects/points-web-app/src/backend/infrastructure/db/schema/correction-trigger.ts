@@ -13,6 +13,7 @@ import { monthlyEvaluationSettingVersion } from "./monthly-evaluation-setting";
  * 段階1（既存の位置の訂正）は、閉包（変わり得る軸と最初の位置）と掃き出しのカーソルで進め、終えたら`corrections_completed_at`を付ける。
  * 閉包は最初の続きで計算し、計算するまではNULLとする。
  * 段階2（新しい代用の組の作成）まで終えたら`completed_at`を付ける。
+ * 段階2で根の多い組を回をまたいで作る間は、作り途中の組の元取引を`pending_group_origin_ledger_entry_id`に入れ、その組の分配を待たせる。
  * 訂正の行と履歴から参照するため、行は消さない。
  * 冪等性の結果は期限切れで消すため、消えたら`idempotency_result_id`をNULLにする。
  * @see ../../../../../docs/specification/v0.2.1/details/all.ja.md#テーブルデータ構造
@@ -34,6 +35,7 @@ export const correctionTrigger = sqliteTable(
     closure: text("closure", { mode: "json" }).$type<ClosureAxis[]>(),
     sweepReferenceAt: integer("sweep_reference_at"),
     sweepOriginLedgerEntryId: text("sweep_origin_ledger_entry_id"),
+    pendingGroupOriginLedgerEntryId: text("pending_group_origin_ledger_entry_id"),
     correctionsCompletedAt: integer("corrections_completed_at"),
     completedAt: integer("completed_at"),
     createdAt: integer("created_at").notNull(),
