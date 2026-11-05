@@ -7,6 +7,7 @@ import { listPointHistory } from "../../usecases/point-history/list-point-histor
 import type { PointHistoryRepository } from "../../usecases/ports/point-history-repository";
 import type { UserRepository } from "../../usecases/ports/user-repository";
 import type { V1Env } from "../api-env";
+import { optionalReadScope } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
 import { pageResponse } from "../success-response";
 
@@ -42,6 +43,7 @@ export function createPointHistoryRoutes({
   // operationId: listPointHistory
   return new Hono<V1Env>().query(
     "/users/:userId/history",
+    optionalReadScope,
     jsonBody(),
     sValidator("json", historySchema, validationHook),
     async (c) => {

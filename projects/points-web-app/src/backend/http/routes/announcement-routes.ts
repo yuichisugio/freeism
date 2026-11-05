@@ -14,7 +14,7 @@ import { sendAnnouncement } from "../../usecases/announcements/send-announcement
 import type { AnnouncementRepository } from "../../usecases/ports/announcement-repository";
 import type { V1Env } from "../api-env";
 import { auditContextOf } from "../audit-context";
-import { sessionUserOf } from "../auth/authentication-middleware";
+import { requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { requireIdempotencyKey } from "../middleware/idempotency-key-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
 import { pageResponse, successResponse } from "../success-response";
@@ -119,46 +119,48 @@ const sendSchema = v.pipe(
  * @see ./announcement-routes.worker.test.ts
  */
 export function createAnnouncementRoutes(dependencies: AnnouncementRouteDependencies) {
-  const announcementDependenciesOf = (env: Env, headers: Headers) => ({
+  const announcementDependenciesOf = (env: Env) => ({
     criteria: dependencies.createEvaluationCriterionRepository(env),
     pointPackages: dependencies.createPointPackageRepository(env),
-    admins: dependencies.createTargetAdminRepository(env, headers),
+    admins: dependencies.createTargetAdminRepository(env),
     users: dependencies.createUserRepository(env),
     announcements: dependencies.createAnnouncementRepository(env),
   });
   return (
     new Hono<V1Env>()
       // operationId: listAnnouncements
-      // OAuthの利用者アクセストークンと`points:read` scopeの検査は、OAuth Providerを作るときに加える。
       .query(
         "/announcements",
+        requireScope("points:read"),
         jsonBody(),
         sValidator("json", listSchema, validationHook),
         async (c) => {
           const { items, ...pageInfo } = await listAnnouncements(
-            announcementDependenciesOf(c.env, c.req.raw.headers),
+            announcementDependenciesOf(c.env),
             { ...c.req.valid("json"), actorId: sessionUserOf(c).id },
           );
           return pageResponse(c, items, pageInfo);
         },
       )
       // operationId: previewAnnouncement
-      // OAuthの利用者アクセストークンと`points:admin` scopeの検査は、OAuth Providerを作るときに加える。
       .query(
         "/announcements/preview",
+        requireScope("points:admin"),
         jsonBody(),
         sValidator("json", previewSchema, validationHook),
         async (c) => {
-          const preview = await previewAnnouncement(
-            announcementDependenciesOf(c.env, c.req.raw.headers),
-            { request: c.req.valid("json"), actorId: sessionUserOf(c).id, now: Date.now() },
-          );
+          const preview = await previewAnnouncement(announcementDependenciesOf(c.env), {
+            request: c.req.valid("json"),
+            actorId: sessionUserOf(c).id,
+            now: Date.now(),
+          });
           return successResponse(c, preview);
         },
       )
       // operationId: sendAnnouncement
       .post(
         "/announcements",
+        requireScope("points:admin"),
         jsonBody(),
         sValidator("json", sendSchema, validationHook),
         requireIdempotencyKey,
@@ -167,7 +169,7 @@ export function createAnnouncementRoutes(dependencies: AnnouncementRouteDependen
           const actorId = sessionUserOf(c).id;
           const result = await sendAnnouncement(
             {
-              ...announcementDependenciesOf(c.env, c.req.raw.headers),
+              ...announcementDependenciesOf(c.env),
               idempotency: dependencies.createIdempotencyDependencies(c.env, auditContextOf(c)),
               logWriter: dependencies.logWriter,
               clock: Date.now,

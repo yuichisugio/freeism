@@ -6,7 +6,7 @@ import { addEvaluationCriterionAdmin } from "../../usecases/evaluation-criteria/
 import { removeEvaluationCriterionAdmin } from "../../usecases/evaluation-criteria/remove-evaluation-criterion-admin";
 import type { V1Env } from "../api-env";
 import { auditContextOf } from "../audit-context";
-import { sessionUserOf } from "../auth/authentication-middleware";
+import { requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
 import { successResponse } from "../success-response";
 import type { EvaluationCriterionRouteDependencies } from "./evaluation-criterion-routes";
@@ -35,9 +35,9 @@ export function createEvaluationCriterionAdminRoutes({
   | "createNotificationRepository"
   | "logWriter"
 >) {
-  const dependenciesOf = (env: Env, headers: Headers) => ({
+  const dependenciesOf = (env: Env) => ({
     criteria: createEvaluationCriterionRepository(env),
-    admins: createTargetAdminRepository(env, headers),
+    admins: createTargetAdminRepository(env),
     notifications: createNotificationRepository(env),
     logWriter,
   });
@@ -46,30 +46,32 @@ export function createEvaluationCriterionAdminRoutes({
       // operationId: addEvaluationCriterionAdmin
       .post(
         "/evaluation-criteria/:evaluationCriterionId/admins",
+        requireScope("points:admin"),
         jsonBody(),
         sValidator("json", addAdminSchema, validationHook),
         async (c) => {
-          const { admin, created } = await addEvaluationCriterionAdmin(
-            dependenciesOf(c.env, c.req.raw.headers),
-            {
-              id: c.req.param("evaluationCriterionId"),
-              actorId: sessionUserOf(c).id,
-              userId: c.req.valid("json").userId,
-              audit: auditContextOf(c),
-            },
-          );
+          const { admin, created } = await addEvaluationCriterionAdmin(dependenciesOf(c.env), {
+            id: c.req.param("evaluationCriterionId"),
+            actorId: sessionUserOf(c).id,
+            userId: c.req.valid("json").userId,
+            audit: auditContextOf(c),
+          });
           return successResponse(c, admin, created ? 201 : 200);
         },
       )
       // operationId: removeEvaluationCriterionAdmin
-      .delete("/evaluation-criteria/:evaluationCriterionId/admins/:userId", async (c) => {
-        await removeEvaluationCriterionAdmin(dependenciesOf(c.env, c.req.raw.headers), {
-          id: c.req.param("evaluationCriterionId"),
-          actorId: sessionUserOf(c).id,
-          userId: c.req.param("userId"),
-          audit: auditContextOf(c),
-        });
-        return c.body(null, 204);
-      })
+      .delete(
+        "/evaluation-criteria/:evaluationCriterionId/admins/:userId",
+        requireScope("points:admin"),
+        async (c) => {
+          await removeEvaluationCriterionAdmin(dependenciesOf(c.env), {
+            id: c.req.param("evaluationCriterionId"),
+            actorId: sessionUserOf(c).id,
+            userId: c.req.param("userId"),
+            audit: auditContextOf(c),
+          });
+          return c.body(null, 204);
+        },
+      )
   );
 }

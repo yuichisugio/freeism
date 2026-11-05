@@ -33,14 +33,13 @@ export async function removeEvaluationCriterionAdmin(
       resourceType: "EVALUATION_CRITERION",
     },
     async () => {
-      const { criterion, access } = await findManagedEvaluationCriterion(dependencies, {
+      const { criterion } = await findManagedEvaluationCriterion(dependencies, {
         id,
         actorId,
       });
       await removeTargetAdmin(dependencies, {
         organizationId: criterion.organizationId,
         target: { type: "EVALUATION_CRITERION", id },
-        access,
         userId,
       });
     },

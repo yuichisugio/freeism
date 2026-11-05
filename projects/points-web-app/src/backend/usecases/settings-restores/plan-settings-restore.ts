@@ -182,6 +182,7 @@ export interface SettingsRestorePlanningDependencies {
  * 参照は、ファイル内の同じ種類の要素、ファイル外で存在し閲覧できる対象の順に解決し、解決できなければ`REFERENCE_NOT_FOUND`とする。
  * 構成と登録は、作成・更新する予定のパッケージを重ねた読み出し先で、既存の検証により循環・展開の上限を確かめる。
  * 本人が口座を持たない評価軸の金額の公開設定は、反映せずに`skipped`へ入れる。
+ * 既存の評価軸・パッケージを更新する要素か交換倍率を含み、要求に管理者の権限を使う変更が許されていなければ（`administrationAllowed`が`false`）、`INSUFFICIENT_SCOPE`とする。
  * 全要素の誤りを、ファイル内の項目のパスを付けてまとめて`VALIDATION_FAILED`とする。
  * 内容を変えない更新は、書き込まずに`version`だけを照らす。
  * `validationHash`は、ファイルの設定のハッシュ`settingsHash`と、新しいIDを含めない計画・登録・飛ばした項目から求める。
@@ -197,12 +198,14 @@ export async function planSettingsRestore(
     settingsHash,
     now,
     newIdOf,
+    administrationAllowed,
   }: {
     actorId: string;
     settings: RestoreSettings;
     settingsHash: string;
     now: number;
     newIdOf: (sourcePath: string) => string;
+    administrationAllowed: boolean;
   },
 ): Promise<SettingsRestorePlan> {
   const catalog = await settingsRestores.loadCatalog(actorId, lookupOf(settings));
@@ -215,6 +218,9 @@ export async function planSettingsRestore(
       packageElementOf(input, `settings.pointPackages.${index}`, catalog, newIdOf),
     ),
   );
+  if (!administrationAllowed && usesAdministration(settings, resolver)) {
+    throw new UsecaseError("INSUFFICIENT_SCOPE");
+  }
   const context: PlanningContext = { actorId, now, catalog, resolver };
 
   const registrationInput =
@@ -291,6 +297,17 @@ export async function planSettingsRestore(
 }
 
 // --------------------------------------------------
+
+/**
+ * 復元が、管理者の権限を使う変更（既存の評価軸・パッケージの更新か、交換倍率の設定）を含むかを返す。
+ * 本人が管理する既存の対象のIDを持つ要素は更新になり、それ以外は作成になる。
+ */
+function usesAdministration(settings: RestoreSettings, resolver: ReferenceResolver): boolean {
+  return (
+    (settings.exchangeRates ?? []).length > 0 ||
+    [...resolver.criteria, ...resolver.packages].some(({ current }) => current !== null)
+  );
+}
 
 /**
  * 計画の各段階が使う、本人・時刻・読んだ対象・参照の解決。

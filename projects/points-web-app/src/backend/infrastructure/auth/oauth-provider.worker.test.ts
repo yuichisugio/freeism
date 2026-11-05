@@ -18,6 +18,7 @@ import {
   authorizeClient,
   clientAuthOf,
   type ClientPublicJwk,
+  consentIdOf,
   type ClientSigningKey,
   decodeJwt,
   generateClientSigningKey,
@@ -541,7 +542,80 @@ describe("introspection・失効・公開鍵の更新", () => {
   });
 });
 
+/**
+ * 本人が同意を取り消すと、その本人とクライアントのTokenを消すことを確かめる。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#連携解除と外部失効
+ */
+describe("同意の取消し", () => {
+  it("取り消したクライアントの本人のRefresh TokenとAccess Tokenを消して更新を拒否し、ほかのクライアントのTokenは残す", async () => {
+    const { browser, userId, client } = await setUpClient();
+    const other = await registerOAuthClient(browser);
+    const tokens = await obtainTokens(browser, client, DELEGATION_SCOPE);
+    // 資源を指定しない取得で、D1に保存する不透明なAccess Tokenも発行する。
+    await obtainTokens(browser, client, DELEGATION_SCOPE, null);
+    const otherTokens = await obtainTokens(browser, other, DELEGATION_SCOPE);
+    expect(await tokenCountsOf(userId, client.clientId)).toEqual({ refresh: 2, access: 1 });
+
+    const deleted = await browser.postJson("/api/auth/oauth2/delete-consent", {
+      id: await consentIdOf(browser, client.clientId),
+    });
+    const refresh = await requestTokenWithRefresh(client, refreshTokenOf(tokens));
+    const otherRefresh = await requestTokenWithRefresh(other, refreshTokenOf(otherTokens));
+
+    expect(deleted.status).toBe(200);
+    expect(await tokenCountsOf(userId, client.clientId)).toEqual({ refresh: 0, access: 0 });
+    expect(await oauthErrorOf(refresh)).toEqual({ status: 400, error: "invalid_grant" });
+    expect(otherRefresh.status).toBe(200);
+  });
+
+  it("同意し直すと、新しく発行したRefresh Tokenで更新できる", async () => {
+    const { browser, client } = await setUpClient();
+    await obtainTokens(browser, client, DELEGATION_SCOPE);
+    await browser.postJson("/api/auth/oauth2/delete-consent", {
+      id: await consentIdOf(browser, client.clientId),
+    });
+
+    const tokens = await obtainTokens(browser, client, DELEGATION_SCOPE);
+    const response = await requestTokenWithRefresh(client, refreshTokenOf(tokens));
+
+    expect(response.status).toBe(200);
+  });
+
+  it("他人の同意のIDと存在しないIDは標準の応答で拒否し、Tokenを消さない", async () => {
+    const { browser, userId, client } = await setUpClient();
+    await obtainTokens(browser, client, DELEGATION_SCOPE);
+    const consentId = await consentIdOf(browser, client.clientId);
+    const { browser: stranger } = await signInAsNewUser();
+
+    const byStranger = await stranger.postJson("/api/auth/oauth2/delete-consent", {
+      id: consentId,
+    });
+    const missing = await browser.postJson("/api/auth/oauth2/delete-consent", { id: "missing" });
+
+    expect(byStranger.status).toBe(401);
+    expect(missing.status).toBe(404);
+    expect(await tokenCountsOf(userId, client.clientId)).toEqual({ refresh: 1, access: 0 });
+  });
+});
+
 // --------------------------------------------------
+
+/**
+ * 本人とクライアントの、D1に保存したRefresh Tokenと不透明なAccess Tokenの件数を返す。
+ */
+async function tokenCountsOf(
+  userId: string,
+  clientId: string,
+): Promise<{ refresh: unknown; access: unknown }> {
+  const countOf = (table: string) =>
+    env.DB.prepare(`SELECT count(*) AS count FROM ${table} WHERE user_id = ? AND client_id = ?`)
+      .bind(userId, clientId)
+      .first("count");
+  return {
+    refresh: await countOf("oauth_refresh_token"),
+    access: await countOf("oauth_access_token"),
+  };
+}
 
 /**
  * 認可要求の失敗の`error`を、リダイレクト先のクエリから読む。

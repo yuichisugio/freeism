@@ -21,7 +21,7 @@ import type { EvaluationCriterionRepository } from "../../usecases/ports/evaluat
 import type { AuditContext, LogWriter } from "../../usecases/ports/log-writer";
 import type { V1Env } from "../api-env";
 import { auditContextOf } from "../audit-context";
-import { sessionUserOf } from "../auth/authentication-middleware";
+import { requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { requireIdempotencyKey } from "../middleware/idempotency-key-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
 import { amountSchema } from "../request-schemas";
@@ -118,6 +118,7 @@ export function createDirectEvaluationRoutes(dependencies: DirectEvaluationRoute
       // operationId: previewDirectEvaluation
       .query(
         "/direct-evaluations/preview",
+        requireScope("points:admin"),
         jsonBody(DIRECT_EVALUATION_BODY_MAX_BYTES),
         sValidator("json", previewSchema, validationHook),
         async (c) => {
@@ -133,6 +134,7 @@ export function createDirectEvaluationRoutes(dependencies: DirectEvaluationRoute
       // operationId: createDirectEvaluation
       .post(
         "/direct-evaluations",
+        requireScope("points:admin"),
         jsonBody(DIRECT_EVALUATION_BODY_MAX_BYTES),
         sValidator("json", commitSchema, validationHook),
         requireIdempotencyKey,

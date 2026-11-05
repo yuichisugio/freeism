@@ -5,7 +5,7 @@ import * as v from "valibot";
 import { listEvaluationResults } from "../../usecases/evaluation-results/list-evaluation-results";
 import type { EvaluationResultRepository } from "../../usecases/ports/evaluation-result-repository";
 import type { V1Env } from "../api-env";
-import { sessionUserOf } from "../auth/authentication-middleware";
+import { requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
 import { evaluationMonthSchema } from "../request-schemas";
 import { pageResponse } from "../success-response";
@@ -48,6 +48,7 @@ export function createEvaluationResultRoutes({
   // operationId: listEvaluations
   return new Hono<V1Env>().query(
     "/evaluation-criteria/:evaluationCriterionId/evaluations",
+    requireScope("points:read"),
     jsonBody(),
     sValidator("json", listSchema, validationHook),
     async (c) => {
@@ -55,7 +56,7 @@ export function createEvaluationResultRoutes({
       const { items, pageInfo } = await listEvaluationResults(
         {
           criteria: createEvaluationCriterionRepository(c.env),
-          admins: createTargetAdminRepository(c.env, c.req.raw.headers),
+          admins: createTargetAdminRepository(c.env),
           evaluationResults: createEvaluationResultRepository(c.env),
         },
         {

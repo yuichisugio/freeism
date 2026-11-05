@@ -7,7 +7,7 @@ import type { UserRepository } from "../../usecases/ports/user-repository";
 import { getUserProfile } from "../../usecases/user-profile/get-user-profile";
 import { updateUserProfile } from "../../usecases/user-profile/update-user-profile";
 import type { V1Env } from "../api-env";
-import { sessionUserOf } from "../auth/authentication-middleware";
+import { optionalReadScope, requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
 import { profileSettingsSchema } from "../schemas/settings-schemas";
 import { successResponse } from "../success-response";
@@ -58,6 +58,7 @@ export function createUserProfileRoutes({
       // operationId: getPointsUser
       .query(
         "/users/:userId",
+        optionalReadScope,
         jsonBody(),
         sValidator("json", emptyBodySchema, validationHook),
         async (c) =>
@@ -72,6 +73,7 @@ export function createUserProfileRoutes({
       // operationId: updatePointsUser
       .patch(
         "/users/:userId",
+        requireScope("points:edit"),
         jsonBody(),
         sValidator("json", userProfilePatchSchema, validationHook),
         async (c) =>

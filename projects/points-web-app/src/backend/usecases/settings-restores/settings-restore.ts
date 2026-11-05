@@ -31,6 +31,7 @@ export interface SettingsRestoreResultData {
 /**
  * 設定復元の計画を確かめ、確認の内容と`validationHash`を返す。
  * 何も保存せず、新しいIDも発行しない。
+ * `administrationAllowed`は、要求に管理者の権限を使う変更が許されているか（Cookieセッションか、OAuth認証の`points:admin`）とする。
  * `settingsHash`は、ファイルの設定を正規化したJSONのハッシュとする。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#query-apiv1mesettings-restorespreview
  * @see ../../http/routes/settings-restore-routes.worker.test.ts
@@ -41,7 +42,13 @@ export async function previewSettingsRestore(
     actorId,
     settings,
     settingsHash,
-  }: { actorId: string; settings: RestoreSettings; settingsHash: string },
+    administrationAllowed,
+  }: {
+    actorId: string;
+    settings: RestoreSettings;
+    settingsHash: string;
+    administrationAllowed: boolean;
+  },
 ): Promise<SettingsRestorePreview> {
   const { preview } = await planSettingsRestore(dependencies, {
     actorId,
@@ -49,6 +56,7 @@ export async function previewSettingsRestore(
     settingsHash,
     now: Date.now(),
     newIdOf: (sourcePath) => `new:${sourcePath}`,
+    administrationAllowed,
   });
   return preview;
 }
@@ -76,6 +84,7 @@ export async function commitSettingsRestore(
     settings,
     settingsHash,
     validationHash,
+    administrationAllowed,
     request,
     audit,
   }: {
@@ -83,6 +92,7 @@ export async function commitSettingsRestore(
     settings: RestoreSettings;
     settingsHash: string;
     validationHash: string;
+    administrationAllowed: boolean;
     request: IdempotentRequest;
     audit: AuditContext;
   },
@@ -99,6 +109,7 @@ export async function commitSettingsRestore(
             settingsHash,
             now: request.now,
             newIdOf: () => nanoid(),
+            administrationAllowed,
           });
           if (plan.preview.validationHash !== validationHash) {
             throw new UsecaseError("CONFIRMATION_CHANGED");

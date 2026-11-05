@@ -7,7 +7,7 @@ import type { D1CallBudget } from "../../usecases/ports/d1-call-budget";
 import type { DataExportRepository } from "../../usecases/ports/data-export-repository";
 import type { PointHistoryRepository } from "../../usecases/ports/point-history-repository";
 import type { V1Env } from "../api-env";
-import { sessionUserOf } from "../auth/authentication-middleware";
+import { requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
 
 /**
@@ -44,9 +44,9 @@ export function createDataExportRoutes({
   createD1CallBudget,
 }: DataExportRouteDependencies) {
   // operationId: exportMyData
-  // OAuthの利用者アクセストークンと`points:read` scopeの検査は、OAuth Providerを作るときに加える。
   return new Hono<V1Env>().query(
     "/me/data-export",
+    requireScope("points:read"),
     jsonBody(),
     sValidator("json", emptyBodySchema, validationHook),
     async (c) => {

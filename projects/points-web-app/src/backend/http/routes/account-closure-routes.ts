@@ -13,7 +13,11 @@ import type { PointAccountRepository } from "../../usecases/ports/point-account-
 import type { UserRepository } from "../../usecases/ports/user-repository";
 import type { V1Env } from "../api-env";
 import { auditContextOf } from "../audit-context";
-import { sessionUserOf } from "../auth/authentication-middleware";
+import {
+  cookieSessionUserOf,
+  requireCookieSession,
+  sessionUserOf,
+} from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
 import { successResponse } from "../success-response";
 
@@ -47,15 +51,15 @@ export function createAccountClosureRoutes({
   return (
     new Hono<V1Env>()
       // operationId: previewAccountClosure
-      .query("/me/closure/preview", ...emptyBody, async (c) =>
+      .query("/me/closure/preview", requireCookieSession, ...emptyBody, async (c) =>
         successResponse(
           c,
           await previewAccountClosure(createUserRepository(c.env), sessionUserOf(c).id),
         ),
       )
       // operationId: closeAccount
-      .post("/me/closure", ...emptyBody, async (c) => {
-        const { id, sessionToken } = sessionUserOf(c);
+      .post("/me/closure", requireCookieSession, ...emptyBody, async (c) => {
+        const { id, sessionToken } = cookieSessionUserOf(c);
         const data = await closeAccount(
           { users: createUserRepository(c.env), logWriter },
           { userId: id, audit: auditContextOf(c) },
@@ -66,14 +70,14 @@ export function createAccountClosureRoutes({
         return successResponse(c, data);
       })
       // operationId: previewAccountReopening
-      .query("/me/reopening/preview", ...emptyBody, async (c) =>
+      .query("/me/reopening/preview", requireCookieSession, ...emptyBody, async (c) =>
         successResponse(
           c,
           await previewAccountReopening(createPointAccountRepository(c.env), sessionUserOf(c).id),
         ),
       )
       // operationId: reopenAccount
-      .post("/me/reopening", ...emptyBody, async (c) =>
+      .post("/me/reopening", requireCookieSession, ...emptyBody, async (c) =>
         successResponse(
           c,
           await reopenAccount(

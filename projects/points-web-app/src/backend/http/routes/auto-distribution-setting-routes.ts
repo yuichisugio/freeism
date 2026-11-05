@@ -7,7 +7,7 @@ import type { LogWriter } from "../../usecases/ports/log-writer";
 import type { PointPackageRepository } from "../../usecases/ports/point-package-repository";
 import type { V1Env } from "../api-env";
 import { auditContextOf } from "../audit-context";
-import { sessionUserOf } from "../auth/authentication-middleware";
+import { requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
 import { autoDistributionSettingSchema } from "../schemas/settings-schemas";
 import { successResponse } from "../success-response";
@@ -35,6 +35,7 @@ export function createAutoDistributionSettingRoutes(
   // operationId: replaceAutoDistributionSetting
   return new Hono<V1Env>().put(
     "/me/auto-distribution-setting",
+    requireScope("points:edit"),
     jsonBody(),
     sValidator("json", autoDistributionSettingSchema, validationHook),
     async (c) => {

@@ -92,8 +92,8 @@ export function createApp() {
   const evaluationCriterionDependencies: EvaluationCriterionRouteDependencies = {
     createEvaluationCriterionRepository: (env) =>
       new D1EvaluationCriterionRepository(drizzle(env.DB)),
-    createTargetAdminRepository: (env, headers) =>
-      new BetterAuthTargetAdminRepository(drizzle(env.DB), getAuth(env), headers),
+    createTargetAdminRepository: (env) =>
+      new BetterAuthTargetAdminRepository(drizzle(env.DB), getAuth(env)),
     createUserRepository,
     createMonthlyEvaluationSettingRepository: (env) =>
       new D1MonthlyEvaluationSettingRepository(drizzle(env.DB)),

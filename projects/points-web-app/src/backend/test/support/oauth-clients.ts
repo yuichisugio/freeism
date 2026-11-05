@@ -25,9 +25,10 @@ import {
 import { decodeBase64Url } from "../../infrastructure/accounts/base64url";
 import { getAuth } from "../../infrastructure/auth/auth";
 import { pointsApiResource } from "../../infrastructure/auth/oauth-provider-options";
-import { generateDpopTestKey } from "./dpop";
+import { createDpopTestProof, generateDpopTestKey } from "./dpop";
+import { signInAsNewUser } from "./oauth-login";
 import { outboundNetwork } from "./outbound-network";
-import { APP_ORIGIN, type TestBrowser } from "./test-browser";
+import { APP_ORIGIN, TestBrowser } from "./test-browser";
 
 /**
  * テストのOAuthクライアントのredirect URI。
@@ -101,7 +102,48 @@ export interface DecodedJwt {
   payload: Record<string, unknown>;
 }
 
+/**
+ * ログインした本人が登録したクライアントと、そのクライアントへ認可したTokenで要求するブラウザ。
+ */
+export interface DpopAccess {
+  browser: TestBrowser;
+  userId: string;
+  client: OAuthTestClient;
+  tokens: TokenEndpointResponse;
+  api: DpopTestBrowser;
+}
+
 let ipAddressCount = 0;
+let dpopBrowserCount = 0;
+
+/**
+ * DPoPに結び付いたAccess Tokenを付けて、Points独自APIへ要求を送るブラウザ。
+ * Cookieを持たず、要求ごとにそのメソッドとURLへのDPoP proofを、クライアントのDPoPの鍵で作る。
+ */
+export class DpopTestBrowser extends TestBrowser {
+  constructor(
+    readonly client: OAuthTestClient,
+    readonly accessToken: string,
+  ) {
+    dpopBrowserCount += 1;
+    super(`192.0.2.${dpopBrowserCount % 250}`);
+  }
+
+  override async fetch(path: string, init: RequestInit = {}): Promise<Response> {
+    const url = new URL(path, APP_ORIGIN);
+    const headers = new Headers(init.headers);
+    headers.set("authorization", `DPoP ${this.accessToken}`);
+    headers.set(
+      "dpop",
+      await createDpopTestProof(this.client.dpopKey, {
+        method: init.method ?? "GET",
+        url: `${url.origin}${url.pathname}`,
+        accessToken: this.accessToken,
+      }),
+    );
+    return super.fetch(path, { ...init, headers });
+  }
+}
 
 /**
  * Pointsのoriginへの通信を、テスト用の入口のWorkerへ回す。
@@ -321,6 +363,30 @@ export function requestTokenWithRefresh(
       [allowInsecureRequests]: true,
     },
   );
+}
+
+/**
+ * ログインした本人（指定しなければ新しい本人）がクライアントを登録し、指定したscopeで認可したAccess Tokenで要求するブラウザを用意する。
+ */
+export async function authorizeDpopAccess(
+  scope: string,
+  owner?: { browser: TestBrowser; userId: string },
+): Promise<DpopAccess> {
+  const { browser, userId } = owner ?? (await signInAsNewUser());
+  const client = await registerOAuthClient(browser);
+  const tokens = await obtainTokens(browser, client, scope);
+  return { browser, userId, client, tokens, api: new DpopTestBrowser(client, tokens.access_token) };
+}
+
+/**
+ * 本人のセッションで標準の同意の一覧を読み、クライアントへの同意のIDを返す。
+ */
+export async function consentIdOf(browser: TestBrowser, clientId: string): Promise<string> {
+  const response = await browser.fetch("/api/auth/oauth2/get-consents");
+  const consents = await response.json<{ id: string; clientId: string }[]>();
+  const consent = consents.find((item) => item.clientId === clientId);
+  if (consent === undefined) throw new Error("同意がありません");
+  return consent.id;
 }
 
 /**

@@ -12,7 +12,7 @@ import {
 } from "../../usecases/notifications/my-notifications";
 import type { NotificationRepository } from "../../usecases/ports/notification-repository";
 import type { V1Env } from "../api-env";
-import { sessionUserOf } from "../auth/authentication-middleware";
+import { requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
 import { pageResponse, successResponse } from "../success-response";
 
@@ -74,9 +74,9 @@ export function createNotificationRoutes({
   return (
     new Hono<V1Env>()
       // operationId: listMyNotifications
-      // OAuthの利用者アクセストークンと`points:read` scopeの検査は、OAuth Providerを作るときに加える。
       .query(
         "/me/notifications",
+        requireScope("points:read"),
         jsonBody(),
         sValidator("json", listSchema, validationHook),
         async (c) => {
@@ -96,7 +96,7 @@ export function createNotificationRoutes({
         },
       )
       // operationId: markAllMyNotificationsRead
-      .post("/me/notifications/read-all", ...emptyBody, async (c) => {
+      .post("/me/notifications/read-all", requireScope("points:edit"), ...emptyBody, async (c) => {
         const result = await markAllMyNotificationsRead(createNotificationRepository(c.env), {
           userId: sessionUserOf(c).id,
           now: Date.now(),
@@ -104,16 +104,22 @@ export function createNotificationRoutes({
         return successResponse(c, result);
       })
       // operationId: getMyNotification
-      .query("/me/notifications/:notificationId", ...emptyBody, async (c) => {
-        const notification = await getMyNotification(createNotificationRepository(c.env), {
-          userId: sessionUserOf(c).id,
-          notificationId: c.req.param("notificationId"),
-        });
-        return successResponse(c, notification);
-      })
+      .query(
+        "/me/notifications/:notificationId",
+        requireScope("points:read"),
+        ...emptyBody,
+        async (c) => {
+          const notification = await getMyNotification(createNotificationRepository(c.env), {
+            userId: sessionUserOf(c).id,
+            notificationId: c.req.param("notificationId"),
+          });
+          return successResponse(c, notification);
+        },
+      )
       // operationId: updateMyNotification
       .patch(
         "/me/notifications/:notificationId",
+        requireScope("points:edit"),
         jsonBody(),
         sValidator("json", updateSchema, validationHook),
         async (c) => {
@@ -127,7 +133,7 @@ export function createNotificationRoutes({
         },
       )
       // operationId: deleteMyNotification
-      .delete("/me/notifications/:notificationId", async (c) => {
+      .delete("/me/notifications/:notificationId", requireScope("points:edit"), async (c) => {
         await deleteMyNotification(createNotificationRepository(c.env), {
           userId: sessionUserOf(c).id,
           notificationId: c.req.param("notificationId"),

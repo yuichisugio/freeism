@@ -19,7 +19,7 @@ export type ApiEnv = {
 
 /**
  * Points独自API（`/api/v1`）のHonoの環境型。
- * `sessionUser`は、Cookieセッションで確かめた本人、または未ログインの`null`とする。
+ * `sessionUser`は、CookieセッションかOAuth認証で確かめた本人、または未ログインの`null`とする。
  */
 export type V1Env = {
   Bindings: Env;

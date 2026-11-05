@@ -20,7 +20,7 @@ import {
 } from "../../usecases/settings-restores/settings-restore";
 import type { V1Env } from "../api-env";
 import { auditContextOf } from "../audit-context";
-import { sessionUserOf } from "../auth/authentication-middleware";
+import { hasScopes, requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { requireIdempotencyKey } from "../middleware/idempotency-key-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
 import { boundedArray, idSchema, positiveAmountSchema } from "../request-schemas";
@@ -181,6 +181,7 @@ const commitSchema = v.object({
 /**
  * 設定復元の確認と確定の経路を作る。
  * 本人認証とし、退会済みの本人は共通の処理が拒否する。
+ * OAuth認証は`points:edit`を求め、既存の評価軸・パッケージの更新か交換倍率を含めば、計画のときに`points:admin`も求める。
  * 本文は、設定と`validationHash`を含めて5MiBまで受け付ける。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#query-apiv1mesettings-restorespreview
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#post-apiv1mesettings-restores
@@ -191,12 +192,12 @@ export function createSettingsRestoreRoutes(dependencies: SettingsRestoreRouteDe
     settingsRestores: dependencies.createSettingsRestoreRepository(env),
     pointPackageVersions: dependencies.createPointPackageVersionSource(env),
   });
-  // OAuthの利用者アクセストークンと`points:edit`・`points:admin` scopeの検査は、OAuth Providerを作るときに加える。
   return (
     new Hono<V1Env>()
       // operationId: previewSettingsRestore
       .query(
         "/me/settings-restores/preview",
+        requireScope("points:edit"),
         jsonBody(DATA_EXPORT_BYTE_LIMIT),
         sValidator("json", previewSchema, validationHook),
         async (c) => {
@@ -207,6 +208,7 @@ export function createSettingsRestoreRoutes(dependencies: SettingsRestoreRouteDe
               actorId: sessionUserOf(c).id,
               settings: restoreSettingsOf(settings),
               settingsHash: await hashCanonicalJson(settings),
+              administrationAllowed: hasScopes(c, "points:admin"),
             }),
           );
         },
@@ -214,6 +216,7 @@ export function createSettingsRestoreRoutes(dependencies: SettingsRestoreRouteDe
       // operationId: commitSettingsRestore
       .post(
         "/me/settings-restores",
+        requireScope("points:edit"),
         jsonBody(DATA_EXPORT_BYTE_LIMIT),
         sValidator("json", commitSchema, validationHook),
         requireIdempotencyKey,
@@ -232,6 +235,7 @@ export function createSettingsRestoreRoutes(dependencies: SettingsRestoreRouteDe
               settings: restoreSettingsOf(settings),
               settingsHash,
               validationHash,
+              administrationAllowed: hasScopes(c, "points:admin"),
               request: {
                 scope: {
                   owner: { userId: actorId },

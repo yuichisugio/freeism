@@ -66,12 +66,7 @@ export interface TargetAdminRepository {
   add(organizationId: string, userId: string, role: TargetAdminRole): Promise<TargetAdminAddition>;
 
   /**
-   * 対象のOrganizationに所属する操作者として、標準の`removeMember`で管理者所属を解除する。
-   */
-  removeAsMember(organizationId: string, memberId: string): Promise<void>;
-
-  /**
-   * 所属していない`appAdmin`の解除として、管理者所属の行を削除する。
+   * 管理者所属の行を削除する。
    */
   delete(memberId: string): Promise<void>;
 }

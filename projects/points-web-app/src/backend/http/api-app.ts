@@ -11,6 +11,7 @@ import type { ApiEnv, V1Env } from "./api-env";
 import {
   authenticate,
   isAccountReopening,
+  isDpopRequest,
   isPublicRead,
   rejectClosedAccount,
   requireSessionUser,
@@ -65,7 +66,8 @@ export function createApiApp(v1Routes: Hono<V1Env>, { logWriter }: { logWriter: 
 
 /**
  * Points独自APIの共通の前処理を、`v1Routes`の経路へ掛ける。
- * 要求元を検査し、公開の取得を除いて本人認証を既定で求め、操作主体の枠で回数を数える。
+ * Cookieセッションの要求だけ要求元を検査し、公開の取得を除いて本人認証を既定で求め、操作主体の枠で回数を数える。
+ * DPoPのAccess Tokenの要求は、要求元の検査から外す。
  * 退会済みの本人は、再開の確認と確定だけを呼べる。
  * 未対応のメソッドは、Better Authの404を405にしないようこのサブアプリだけで判定する。
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#管理操作の認証権限
@@ -75,7 +77,7 @@ function createV1App(v1Routes: Hono<V1Env>): Hono<V1Env> {
   const v1 = new Hono<V1Env>();
   return v1
     .use(methodNotAllowed({ app: v1, onMethodNotAllowed: respondMethodNotAllowed }))
-    .use(csrf())
+    .use(except(isDpopRequest, csrf()))
     .use(authenticate)
     .use(except(isPublicRead, requireSessionUser))
     .use(except(isAccountReopening, rejectClosedAccount))

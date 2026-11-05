@@ -17,7 +17,7 @@ import type { MonthlyEvaluationSettingRepository } from "../../usecases/ports/mo
 import type { TargetAdminRepository } from "../../usecases/ports/target-admin-repository";
 import type { V1Env } from "../api-env";
 import { auditContextOf } from "../audit-context";
-import { sessionUserOf } from "../auth/authentication-middleware";
+import { requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { requireIdempotencyKey } from "../middleware/idempotency-key-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
 import { amountSchema, evaluationMonthSchema } from "../request-schemas";
@@ -29,7 +29,7 @@ import { pageResponse, successResponse } from "../success-response";
  */
 export interface MonthlyEvaluationSettingRouteDependencies {
   createEvaluationCriterionRepository: (env: Env) => EvaluationCriterionRepository;
-  createTargetAdminRepository: (env: Env, headers: Headers) => TargetAdminRepository;
+  createTargetAdminRepository: (env: Env) => TargetAdminRepository;
   createMonthlyEvaluationSettingRepository: (env: Env) => MonthlyEvaluationSettingRepository;
   createIdempotencyDependencies: (env: Env, logContext: AuditContext) => IdempotencyDependencies;
   logWriter: LogWriter;
@@ -113,7 +113,7 @@ export function createMonthlyEvaluationSettingRoutes(
     monthlySettings: MonthlyEvaluationSettingRepository;
   } => ({
     criteria: dependencies.createEvaluationCriterionRepository(c.env),
-    admins: dependencies.createTargetAdminRepository(c.env, c.req.raw.headers),
+    admins: dependencies.createTargetAdminRepository(c.env),
     monthlySettings: dependencies.createMonthlyEvaluationSettingRepository(c.env),
     clock: Date.now,
   });
@@ -122,6 +122,7 @@ export function createMonthlyEvaluationSettingRoutes(
       // operationId: previewMonthlyEvaluationSettings
       .query(
         "/evaluation-criteria/:evaluationCriterionId/monthly-evaluation-settings/preview",
+        requireScope("points:admin"),
         jsonBody(),
         sValidator("json", previewSchema, validationHook),
         async (c) => {
@@ -138,6 +139,7 @@ export function createMonthlyEvaluationSettingRoutes(
       // operationId: updateMonthlyEvaluationSettings
       .patch(
         "/evaluation-criteria/:evaluationCriterionId/monthly-evaluation-settings",
+        requireScope("points:admin"),
         jsonBody(),
         sValidator("json", commitSchema, validationHook),
         requireIdempotencyKey,

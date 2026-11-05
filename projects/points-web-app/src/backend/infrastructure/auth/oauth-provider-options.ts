@@ -1,5 +1,6 @@
 import { oauthProvider } from "@better-auth/oauth-provider";
-import { APIError } from "better-auth/api";
+import type { BetterAuthPlugin } from "better-auth";
+import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { jwt } from "better-auth/plugins/jwt";
 
 import { isOperableUser } from "../../domain/users/app-admin";
@@ -17,6 +18,12 @@ export const POINTS_SCOPES = ["points:read", "points:edit", "points:admin"] as c
  * 標準の`email`は、本人識別に使わない代用メールを外部アプリへ渡さないよう含めない。
  */
 const OAUTH_SCOPES = ["openid", "profile", "offline_access", ...POINTS_SCOPES] as const;
+
+/**
+ * DPoP proofで受け付ける署名方式。
+ * Token取得・資源API・UserInfo・refreshで共通とする。
+ */
+export const DPOP_SIGNING_ALGORITHMS = ["EdDSA"] as const;
 
 /**
  * OAuth Providerの画面のパス。
@@ -76,6 +83,7 @@ export function pointsApiResource(origin: string): string {
  * セッションからJWTを出さないよう、`get-session`の`set-auth-jwt`ヘッダーを付けない。
  * Points APIの資源はDPoPの鍵に結び付くTokenだけを発行し、クライアントと資源の紐付けの行は作らない。
  * 退会済み・ログイン停止中の本人の認可コードの交換とRefresh Tokenの更新は、Tokenを作る前に`invalid_grant`で拒否する。
+ * 本人が同意を取り消すと、その本人とクライアントのRefresh Tokenと不透明なAccess Tokenも消す。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#開発者向けoauthクライアント管理
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#access-tokenとresource-apiの検証
  * @see ./oauth-provider.worker.test.ts
@@ -97,7 +105,7 @@ export function createOAuthProviderPlugins(origin: string) {
       refreshTokenExpiresIn: REFRESH_TOKEN_EXPIRES_IN_SECONDS,
       refreshTokenReuseInterval: REFRESH_TOKEN_REUSE_INTERVAL_SECONDS,
       allowClientKeyRotation: true,
-      dpop: { signingAlgorithms: ["EdDSA"] },
+      dpop: { signingAlgorithms: [...DPOP_SIGNING_ALGORITHMS] },
       resources: [
         {
           identifier: pointsApiResource(origin),
@@ -117,10 +125,52 @@ export function createOAuthProviderPlugins(origin: string) {
         return {};
       },
     }),
+    revokeTokensOnConsentDeletion,
   ] as const;
 }
 
 // --------------------------------------------------
+
+/**
+ * 本人が標準の`/oauth2/delete-consent`で同意を取り消すとき、その本人とクライアントのRefresh Tokenと不透明なAccess Tokenを消す。
+ * 標準の同意の取消しは同意の行だけを消すため、取り消した後のRefresh Tokenの更新とUserInfoを止める。
+ * 同意は本人のものだけを読み、他人の同意・存在しない同意は何もせず、標準の処理の応答に任せる。
+ * 発行済みのJWTは期限（最長15分）まで残るが、資源APIは同意の照合で拒否する。
+ * この確認ではセッションを延長しない。
+ * 前処理で延長すると、本体の応答のヘッダーで`Set-Cookie`が消え、D1の期限だけが延びるため。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#連携解除と外部失効
+ * @see ./oauth-provider.worker.test.ts
+ */
+const revokeTokensOnConsentDeletion = {
+  id: "points-consent-token-revocation",
+  hooks: {
+    before: [
+      {
+        matcher: (ctx) => ctx.path === "/oauth2/delete-consent",
+        handler: createAuthMiddleware(async (ctx) => {
+          const session = await getSessionFromCtx(ctx, { disableRefresh: true });
+          const consentId: unknown = ctx.body?.id;
+          if (!session || typeof consentId !== "string") return;
+          const consent = await ctx.context.adapter.findOne<{ clientId: string }>({
+            model: "oauthConsent",
+            where: [
+              { field: "id", value: consentId },
+              { field: "userId", value: session.user.id },
+            ],
+            select: ["clientId"],
+          });
+          if (consent === null) return;
+          const where = [
+            { field: "userId", value: session.user.id },
+            { field: "clientId", value: consent.clientId },
+          ];
+          await ctx.context.adapter.deleteMany({ model: "oauthAccessToken", where });
+          await ctx.context.adapter.deleteMany({ model: "oauthRefreshToken", where });
+        }),
+      },
+    ],
+  },
+} satisfies BetterAuthPlugin;
 
 /**
  * Tokenの持ち主が退会済み・ログイン停止中なら、`invalid_grant`で拒否する。

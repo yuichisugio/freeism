@@ -14,7 +14,7 @@ import type { ClaimRepository } from "../../usecases/ports/claim-repository";
 import type { AuditContext, LogWriter } from "../../usecases/ports/log-writer";
 import type { V1Env } from "../api-env";
 import { auditContextOf } from "../audit-context";
-import { sessionUserOf } from "../auth/authentication-middleware";
+import { requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { requireIdempotencyKey } from "../middleware/idempotency-key-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
 import { successResponse } from "../success-response";
@@ -69,6 +69,7 @@ export function createClaimRoutes(dependencies: ClaimRouteDependencies) {
       // operationId: previewMyClaim
       .query(
         "/me/claims/preview",
+        requireScope("points:edit"),
         jsonBody(),
         sValidator("json", previewSchema, validationHook),
         async (c) => {
@@ -83,6 +84,7 @@ export function createClaimRoutes(dependencies: ClaimRouteDependencies) {
       // operationId: confirmMyClaim
       .post(
         "/me/claims",
+        requireScope("points:edit"),
         jsonBody(),
         sValidator("json", commitSchema, validationHook),
         requireIdempotencyKey,

@@ -16,7 +16,7 @@ import type { TargetAdminRepository } from "../../usecases/ports/target-admin-re
 import type { UserRepository } from "../../usecases/ports/user-repository";
 import type { V1Env } from "../api-env";
 import { auditContextOf } from "../audit-context";
-import { sessionUserOf } from "../auth/authentication-middleware";
+import { optionalReadScope, requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { requireIdempotencyKey } from "../middleware/idempotency-key-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
 import {
@@ -38,7 +38,7 @@ import { pageResponse, successResponse } from "../success-response";
  */
 export interface EvaluationCriterionRouteDependencies {
   createEvaluationCriterionRepository: (env: Env) => EvaluationCriterionRepository;
-  createTargetAdminRepository: (env: Env, headers: Headers) => TargetAdminRepository;
+  createTargetAdminRepository: (env: Env) => TargetAdminRepository;
   createUserRepository: (env: Env) => UserRepository;
   createMonthlyEvaluationSettingRepository: (env: Env) => MonthlyEvaluationSettingRepository;
   createNotificationRepository: (env: Env) => NotificationRepository;
@@ -81,9 +81,9 @@ const querySchema = v.object({
 export function createEvaluationCriterionRoutes(
   dependencies: EvaluationCriterionRouteDependencies,
 ) {
-  const managementOf = (env: Env, headers: Headers) => ({
+  const managementOf = (env: Env) => ({
     criteria: dependencies.createEvaluationCriterionRepository(env),
-    admins: dependencies.createTargetAdminRepository(env, headers),
+    admins: dependencies.createTargetAdminRepository(env),
     logWriter: dependencies.logWriter,
   });
   return (
@@ -91,6 +91,7 @@ export function createEvaluationCriterionRoutes(
       // operationId: createEvaluationCriterion
       .post(
         "/evaluation-criteria",
+        requireScope("points:edit"),
         jsonBody(),
         sValidator("json", evaluationCriterionCreateSchema, validationHook),
         requireIdempotencyKey,
@@ -124,12 +125,13 @@ export function createEvaluationCriterionRoutes(
       // operationId: getEvaluationCriterion
       .query(
         "/evaluation-criteria/:evaluationCriterionId",
+        optionalReadScope,
         jsonBody(),
         sValidator("json", querySchema, validationHook),
         async (c) => {
           const { view, pageInfo } = await getEvaluationCriterion(
             {
-              ...managementOf(c.env, c.req.raw.headers),
+              ...managementOf(c.env),
               users: dependencies.createUserRepository(c.env),
               monthlySettings: dependencies.createMonthlyEvaluationSettingRepository(c.env),
             },
@@ -145,13 +147,14 @@ export function createEvaluationCriterionRoutes(
       // operationId: updateEvaluationCriterion
       .patch(
         "/evaluation-criteria/:evaluationCriterionId",
+        requireScope("points:admin"),
         jsonBody(),
         sValidator("json", patchSchema, validationHook),
         async (c) => {
           const { expectedVersion, ...patch } = c.req.valid("json");
           return successResponse(
             c,
-            await updateEvaluationCriterion(managementOf(c.env, c.req.raw.headers), {
+            await updateEvaluationCriterion(managementOf(c.env), {
               id: c.req.param("evaluationCriterionId"),
               actorId: sessionUserOf(c).id,
               expectedVersion,
@@ -164,9 +167,10 @@ export function createEvaluationCriterionRoutes(
       // operationId: deleteEvaluationCriterion
       .delete(
         "/evaluation-criteria/:evaluationCriterionId",
+        requireScope("points:admin"),
         sValidator("query", deleteQuerySchema, validationHook),
         async (c) => {
-          await deleteEvaluationCriterion(managementOf(c.env, c.req.raw.headers), {
+          await deleteEvaluationCriterion(managementOf(c.env), {
             id: c.req.param("evaluationCriterionId"),
             actorId: sessionUserOf(c).id,
             expectedVersion: c.req.valid("query").expectedVersion,

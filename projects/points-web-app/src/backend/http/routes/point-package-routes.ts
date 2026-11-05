@@ -16,7 +16,7 @@ import type { TargetAdminRepository } from "../../usecases/ports/target-admin-re
 import type { UserRepository } from "../../usecases/ports/user-repository";
 import type { V1Env } from "../api-env";
 import { auditContextOf } from "../audit-context";
-import { sessionUserOf } from "../auth/authentication-middleware";
+import { optionalReadScope, requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { requireIdempotencyKey } from "../middleware/idempotency-key-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
 import { deleteQuerySchema, pointPackageNameSchema } from "../request-schemas";
@@ -34,7 +34,7 @@ import { pageResponse, successResponse } from "../success-response";
  */
 export interface PointPackageRouteDependencies {
   createPointPackageRepository: (env: Env) => PointPackageRepository;
-  createTargetAdminRepository: (env: Env, headers: Headers) => TargetAdminRepository;
+  createTargetAdminRepository: (env: Env) => TargetAdminRepository;
   createUserRepository: (env: Env) => UserRepository;
   createNotificationRepository: (env: Env) => NotificationRepository;
   createIdempotencyDependencies: (env: Env, logContext: AuditContext) => IdempotencyDependencies;
@@ -78,9 +78,9 @@ const querySchema = v.object({
  * @see ./point-package-routes.worker.test.ts
  */
 export function createPointPackageRoutes(dependencies: PointPackageRouteDependencies) {
-  const managementOf = (env: Env, headers: Headers) => ({
+  const managementOf = (env: Env) => ({
     pointPackages: dependencies.createPointPackageRepository(env),
-    admins: dependencies.createTargetAdminRepository(env, headers),
+    admins: dependencies.createTargetAdminRepository(env),
     logWriter: dependencies.logWriter,
   });
   return (
@@ -88,6 +88,7 @@ export function createPointPackageRoutes(dependencies: PointPackageRouteDependen
       // operationId: createPointPackage
       .post(
         "/point-packages",
+        requireScope("points:edit"),
         jsonBody(),
         sValidator("json", pointPackageCreateSchema, validationHook),
         requireIdempotencyKey,
@@ -121,13 +122,14 @@ export function createPointPackageRoutes(dependencies: PointPackageRouteDependen
       // operationId: getPointPackage
       .query(
         "/point-packages/:pointPackageId",
+        optionalReadScope,
         jsonBody(),
         sValidator("json", querySchema, validationHook),
         async (c) => {
           const { page, pageSize } = c.req.valid("json");
           const { view, pageInfo } = await getPointPackage(
             {
-              ...managementOf(c.env, c.req.raw.headers),
+              ...managementOf(c.env),
               users: dependencies.createUserRepository(c.env),
             },
             {
@@ -143,13 +145,14 @@ export function createPointPackageRoutes(dependencies: PointPackageRouteDependen
       // operationId: updatePointPackage
       .patch(
         "/point-packages/:pointPackageId",
+        requireScope("points:admin"),
         jsonBody(),
         sValidator("json", patchSchema, validationHook),
         async (c) => {
           const { expectedVersion, ...patch } = c.req.valid("json");
           return successResponse(
             c,
-            await updatePointPackage(managementOf(c.env, c.req.raw.headers), {
+            await updatePointPackage(managementOf(c.env), {
               id: c.req.param("pointPackageId"),
               actorId: sessionUserOf(c).id,
               expectedVersion,
@@ -162,9 +165,10 @@ export function createPointPackageRoutes(dependencies: PointPackageRouteDependen
       // operationId: deletePointPackage
       .delete(
         "/point-packages/:pointPackageId",
+        requireScope("points:admin"),
         sValidator("query", deleteQuerySchema, validationHook),
         async (c) => {
-          await deletePointPackage(managementOf(c.env, c.req.raw.headers), {
+          await deletePointPackage(managementOf(c.env), {
             id: c.req.param("pointPackageId"),
             actorId: sessionUserOf(c).id,
             expectedVersion: c.req.valid("query").expectedVersion,

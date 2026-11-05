@@ -6,6 +6,7 @@ import {
   sendJson,
 } from "../../test/support/evaluation-criteria";
 import { notificationsOf } from "../../test/support/notifications";
+import { authorizeDpopAccess, routeAppOriginToWorker } from "../../test/support/oauth-clients";
 import { signInAsAppAdmin, signInAsNewUser } from "../../test/support/oauth-login";
 import {
   axisOf,
@@ -107,6 +108,45 @@ describe("評価軸・パッケージの管理者の変更の通知", () => {
     ]);
     expect(await roleChangesOf(userId)).toEqual([
       { targets: expectedTargets, detail: { change: "REMOVED" } },
+    ]);
+  });
+});
+
+/**
+ * `points:admin`のOAuth認証でも、評価軸・パッケージの管理者を解除・退出し、本人へ通知することを確かめる。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#権限
+ */
+describe("OAuth認証による管理者の解除の通知", () => {
+  beforeEach(() => {
+    // Workerが自分の`/api/auth/jwks`を取りに行く要求を、テスト用の入口へ回す。
+    routeAppOriginToWorker();
+  });
+
+  it("評価軸の別の管理者を解除し、解除された本人へ通知する", async () => {
+    const owner = await signInAsNewUser();
+    const id = await createEvaluationCriterion(owner.browser);
+    const target = await insertUser();
+    await insertAdminMember(id, target);
+    const { api } = await authorizeDpopAccess("openid points:admin", owner);
+
+    expect((await removeAdmin(api, `evaluation-criteria/${id}`, target)).status).toBe(204);
+
+    expect((await roleChangesOf(target)).map(({ detail }) => detail)).toEqual([
+      { change: "REMOVED" },
+    ]);
+  });
+
+  it("パッケージから本人が退出し、本人へ通知する", async () => {
+    const owner = await signInAsNewUser();
+    const criterionId = await createEvaluationCriterion(owner.browser);
+    const id = await createPointPackage(owner.browser, [axisOf(criterionId)]);
+    await insertPackageAdminMember(id, await insertUser());
+    const { api } = await authorizeDpopAccess("openid points:admin", owner);
+
+    expect((await removeAdmin(api, `point-packages/${id}`, owner.userId)).status).toBe(204);
+
+    expect((await roleChangesOf(owner.userId)).map(({ detail }) => detail)).toEqual([
+      { change: "REMOVED" },
     ]);
   });
 });

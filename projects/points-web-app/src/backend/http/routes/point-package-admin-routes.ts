@@ -6,7 +6,7 @@ import { addPointPackageAdmin } from "../../usecases/point-packages/add-point-pa
 import { removePointPackageAdmin } from "../../usecases/point-packages/remove-point-package-admin";
 import type { V1Env } from "../api-env";
 import { auditContextOf } from "../audit-context";
-import { sessionUserOf } from "../auth/authentication-middleware";
+import { requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
 import { successResponse } from "../success-response";
 import type { PointPackageRouteDependencies } from "./point-package-routes";
@@ -35,9 +35,9 @@ export function createPointPackageAdminRoutes({
   | "createNotificationRepository"
   | "logWriter"
 >) {
-  const dependenciesOf = (env: Env, headers: Headers) => ({
+  const dependenciesOf = (env: Env) => ({
     pointPackages: createPointPackageRepository(env),
-    admins: createTargetAdminRepository(env, headers),
+    admins: createTargetAdminRepository(env),
     notifications: createNotificationRepository(env),
     logWriter,
   });
@@ -46,30 +46,32 @@ export function createPointPackageAdminRoutes({
       // operationId: addPointPackageAdmin
       .post(
         "/point-packages/:pointPackageId/admins",
+        requireScope("points:admin"),
         jsonBody(),
         sValidator("json", addAdminSchema, validationHook),
         async (c) => {
-          const { admin, created } = await addPointPackageAdmin(
-            dependenciesOf(c.env, c.req.raw.headers),
-            {
-              id: c.req.param("pointPackageId"),
-              actorId: sessionUserOf(c).id,
-              userId: c.req.valid("json").userId,
-              audit: auditContextOf(c),
-            },
-          );
+          const { admin, created } = await addPointPackageAdmin(dependenciesOf(c.env), {
+            id: c.req.param("pointPackageId"),
+            actorId: sessionUserOf(c).id,
+            userId: c.req.valid("json").userId,
+            audit: auditContextOf(c),
+          });
           return successResponse(c, admin, created ? 201 : 200);
         },
       )
       // operationId: removePointPackageAdmin
-      .delete("/point-packages/:pointPackageId/admins/:userId", async (c) => {
-        await removePointPackageAdmin(dependenciesOf(c.env, c.req.raw.headers), {
-          id: c.req.param("pointPackageId"),
-          actorId: sessionUserOf(c).id,
-          userId: c.req.param("userId"),
-          audit: auditContextOf(c),
-        });
-        return c.body(null, 204);
-      })
+      .delete(
+        "/point-packages/:pointPackageId/admins/:userId",
+        requireScope("points:admin"),
+        async (c) => {
+          await removePointPackageAdmin(dependenciesOf(c.env), {
+            id: c.req.param("pointPackageId"),
+            actorId: sessionUserOf(c).id,
+            userId: c.req.param("userId"),
+            audit: auditContextOf(c),
+          });
+          return c.body(null, 204);
+        },
+      )
   );
 }

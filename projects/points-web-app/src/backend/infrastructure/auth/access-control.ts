@@ -24,7 +24,7 @@ const organizationAccessControl = createAccessControl({ member: ["delete"] });
 
 /**
  * 対象の管理者の権限。
- * 管理者所属の追加・退出はPointsのサーバーが確かめてから標準のAPIを呼ぶため、標準の`removeMember`に要る権限だけを与える。
+ * 管理者所属の追加・解除の権限はPointsのサーバーが確かめるため、Organizationプラグインのアクセス制御に要る最小の権限だけを与える。
  */
 const targetAdminRole = organizationAccessControl.newRole({ member: ["delete"] });
 

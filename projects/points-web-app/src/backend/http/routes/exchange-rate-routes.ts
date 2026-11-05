@@ -12,7 +12,7 @@ import type { ExchangeRateRepository } from "../../usecases/ports/exchange-rate-
 import type { LogWriter } from "../../usecases/ports/log-writer";
 import type { V1Env } from "../api-env";
 import { auditContextOf } from "../audit-context";
-import { sessionUserOf } from "../auth/authentication-middleware";
+import { optionalReadScope, requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
 import { positiveAmountSchema } from "../request-schemas";
 import { pageResponse, successResponse } from "../success-response";
@@ -117,6 +117,7 @@ export function createExchangeRateRoutes({
       // operationId: listExchangeRates
       .query(
         "/evaluation-criteria/:evaluationCriterionId/exchange-rates",
+        optionalReadScope,
         jsonBody(),
         sValidator("json", listSchema, validationHook),
         async (c) => {
@@ -134,6 +135,7 @@ export function createExchangeRateRoutes({
       // operationId: updateExchangeRates
       .patch(
         "/exchange-rates",
+        requireScope("points:admin"),
         jsonBody(),
         sValidator("json", patchSchema, validationHook),
         async (c) => {

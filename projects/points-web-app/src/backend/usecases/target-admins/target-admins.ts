@@ -85,7 +85,7 @@ export async function addTargetAdmin(
  * 対象のOrganizationの管理者を解除する。
  * 自分の`userId`の指定は本人の退出とし、最後の管理者の解除・退出も拒否しない。
  * 指定した利用者がその対象の管理者でなければ`RESOURCE_NOT_FOUND`とする。
- * 標準の`removeMember`は対象のOrganizationに所属する操作者だけが使えるため、所属していない`appAdmin`は所属の行を直接削除する。
+ * 管理者所属の行を削除する。
  * 解除を確定した後に、解除された本人へ通知する。
  * 操作者の管理権限は、呼び出し元が先に確かめる。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#権限
@@ -96,15 +96,13 @@ export async function removeTargetAdmin(
   {
     organizationId,
     target,
-    access,
     userId,
-  }: { organizationId: string; target: AnnouncementTarget; access: TargetAccess; userId: string },
+  }: { organizationId: string; target: AnnouncementTarget; userId: string },
 ): Promise<void> {
   const removed = (await admins.listAdmins(organizationId)).find(
     (admin) => admin.userId === userId,
   );
   if (removed === undefined) throw new UsecaseError("RESOURCE_NOT_FOUND");
-  if (access.isAdmin) await admins.removeAsMember(organizationId, removed.memberId);
-  else await admins.delete(removed.memberId);
+  await admins.delete(removed.memberId);
   await notifications.saveAdminRoleChange({ userId, target, change: "REMOVED", at: Date.now() });
 }

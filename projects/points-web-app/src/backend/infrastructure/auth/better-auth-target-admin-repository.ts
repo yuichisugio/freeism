@@ -26,7 +26,8 @@ const ADD_MEMBER_REJECTIONS = {
 
 /**
  * Better AuthのOrganizationの`member`を保存先とする、対象の管理者所属の保存先。
- * 追加・解除は標準の`auth.api`を呼び、解除では操作者の要求のヘッダーでセッションを渡す。
+ * 追加は標準の`addMember`を呼び、解除は`member`の行を削除する。
+ * 解除の権限は、呼び出し元のユースケースが確かめる。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#権限
  * @see ../../http/routes/evaluation-criterion-admin-routes.worker.test.ts
  */
@@ -34,7 +35,6 @@ export class BetterAuthTargetAdminRepository implements TargetAdminRepository {
   constructor(
     private readonly db: DrizzleD1Database,
     private readonly auth: ReturnType<typeof getAuth>,
-    private readonly headers: Headers,
   ) {}
 
   async findAccess(organizationId: string, userId: string): Promise<TargetAccess> {
@@ -81,13 +81,6 @@ export class BetterAuthTargetAdminRepository implements TargetAdminRepository {
       }
       throw error;
     }
-  }
-
-  async removeAsMember(organizationId: string, memberId: string): Promise<void> {
-    await this.auth.api.removeMember({
-      headers: this.headers,
-      body: { memberIdOrEmail: memberId, organizationId },
-    });
   }
 
   async delete(memberId: string): Promise<void> {

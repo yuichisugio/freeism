@@ -16,7 +16,7 @@ import type { AuditContext, LogWriter } from "../../usecases/ports/log-writer";
 import type { UserRepository } from "../../usecases/ports/user-repository";
 import type { V1Env } from "../api-env";
 import { auditContextOf } from "../audit-context";
-import { sessionUserOf } from "../auth/authentication-middleware";
+import { requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
 import { pageResponse, successResponse } from "../success-response";
 
@@ -120,6 +120,7 @@ export function createAccountsConnectionRoutes(dependencies: AccountsConnectionR
       // operationId: listAccountsConnections
       .query(
         "/accounts-connections",
+        requireScope("points:read"),
         jsonBody(),
         sValidator("json", listSchema, validationHook),
         async (c) => {
@@ -143,6 +144,7 @@ export function createAccountsConnectionRoutes(dependencies: AccountsConnectionR
       // operationId: createAccountsConnection
       .post(
         "/admin/accounts-connections",
+        requireScope("points:admin"),
         jsonBody(),
         sValidator("json", createSchema, validationHook),
         async (c) => {
@@ -161,6 +163,7 @@ export function createAccountsConnectionRoutes(dependencies: AccountsConnectionR
       // operationId: updateAccountsConnection
       .patch(
         "/admin/accounts-connections/:accountsConnectionId",
+        requireScope("points:admin"),
         jsonBody(),
         sValidator("json", patchSchema, validationHook),
         async (c) => {

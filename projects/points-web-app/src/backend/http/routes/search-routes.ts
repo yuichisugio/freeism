@@ -5,6 +5,7 @@ import * as v from "valibot";
 import type { SearchRepository } from "../../usecases/ports/search-repository";
 import { searchItems } from "../../usecases/search/search-items";
 import type { V1Env } from "../api-env";
+import { optionalReadScope } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
 import { pageResponse } from "../success-response";
 
@@ -67,6 +68,7 @@ export function createSearchRoutes({ createSearchRepository }: SearchRouteDepend
   // operationId: search
   return new Hono<V1Env>().query(
     "/search",
+    optionalReadScope,
     jsonBody(),
     sValidator("json", searchRequestSchema, validationHook),
     async (c) => {

@@ -72,11 +72,12 @@ async function consumeOrReject(limiter: RateLimit, actor: RateLimitActor): Promi
 
 /**
  * 枠を分ける操作主体を返す。
- * ログイン中は本人のID、未ログインはCloudflareが確認した接続元IPとする。
+ * Cookieセッションは本人のID、OAuth認証は本人のIDとClient IDの組、未ログインはCloudflareが確認した接続元IPとする。
  * CloudflareとローカルのMiniflareは、すべての要求に`CF-Connecting-IP`を付ける。
  */
 function actorOf(c: Context, sessionUser: SessionUser | null): RateLimitActor {
-  return sessionUser === null
-    ? { ip: c.req.header("cf-connecting-ip") ?? "" }
+  if (sessionUser === null) return { ip: c.req.header("cf-connecting-ip") ?? "" };
+  return sessionUser.authMethod === "OAUTH"
+    ? { userId: sessionUser.id, clientId: sessionUser.clientId }
     : { userId: sessionUser.id };
 }

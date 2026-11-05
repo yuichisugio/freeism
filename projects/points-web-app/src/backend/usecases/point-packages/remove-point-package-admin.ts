@@ -29,14 +29,13 @@ export async function removePointPackageAdmin(
     dependencies.logWriter,
     { ...audit, operation: "removePointPackageAdmin", resourceType: "POINT_PACKAGE" },
     async () => {
-      const { pointPackage, access } = await findManagedPointPackage(dependencies, {
+      const { pointPackage } = await findManagedPointPackage(dependencies, {
         id,
         actorId,
       });
       await removeTargetAdmin(dependencies, {
         organizationId: pointPackage.organizationId,
         target: { type: "POINT_PACKAGE", id },
-        access,
         userId,
       });
     },

@@ -4,7 +4,11 @@ import { Hono } from "hono";
 
 import { sha256Hex } from "../../../shared/utils/canonical-json-hash";
 import type { IdempotencyOperation } from "../../domain/idempotency/idempotency-result";
-import { csvCommitResponseOf, requestHashOf } from "../../usecases/csv-imports/csv-import";
+import {
+  csvCommitResponseOf,
+  type CsvRow,
+  requestHashOf,
+} from "../../usecases/csv-imports/csv-import";
 import {
   commitEvaluationCriteriaCsv,
   previewEvaluationCriteriaCsv,
@@ -45,7 +49,7 @@ import type { TransferRepository } from "../../usecases/ports/transfer-repositor
 import { UsecaseError } from "../../usecases/usecase-error";
 import type { V1Env } from "../api-env";
 import { auditContextOf } from "../audit-context";
-import { sessionUserOf } from "../auth/authentication-middleware";
+import { assertScopes, requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { csvRowErrorOf } from "../csv/csv-errors";
 import {
   directEvaluationCsv,
@@ -90,6 +94,7 @@ export interface CsvImportRouteDependencies {
  * 操作ごとにOpenAPIのoperationIdを分けるため、操作の経路を明示的に登録する。
  * ファイルの構文・見出し・値に誤りがあれば、業務の検証をせずに`422 VALIDATION_FAILED`とする。
  * 認証・権限は、ログインした本人と、行ごとの対象の権限とする。
+ * OAuth認証のscopeは操作ごとに決め、評価軸・パッケージで更新・削除の行を含むときは、本文の検証のあとに`points:admin`も求める。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#csvアップロードのapi
  * @see ./csv-import-exchange-rates.worker.test.ts
  * @see ./csv-import-evaluation-criteria.worker.test.ts
@@ -124,6 +129,7 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
       // operationId: previewExchangeRatesCsv
       .query(
         "/csv-imports/exchange-rates/preview",
+        requireScope("points:admin"),
         multipartBody(),
         sValidator("form", csvPreviewFormSchema, csvValidationHook),
         async (c) => {
@@ -140,6 +146,7 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
       // operationId: commitExchangeRatesCsv
       .post(
         "/csv-imports/exchange-rates",
+        requireScope("points:admin"),
         multipartBody(),
         sValidator("form", csvCommitFormSchema, csvValidationHook),
         requireIdempotencyKey,
@@ -169,10 +176,12 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
       // operationId: previewEvaluationCriteriaCsv
       .query(
         "/csv-imports/evaluation-criteria/preview",
+        requireScope("points:edit"),
         multipartBody(),
         sValidator("form", csvPreviewFormSchema, csvValidationHook),
         async (c) => {
           const rows = readCsvRows(await bytesOf(c.req.valid("form").file), evaluationCriterionCsv);
+          assertAdminScopeForChanges(c, rows);
           return successResponse(
             c,
             await previewEvaluationCriteriaCsv(
@@ -185,6 +194,7 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
       // operationId: commitEvaluationCriteriaCsv
       .post(
         "/csv-imports/evaluation-criteria",
+        requireScope("points:edit"),
         multipartBody(),
         sValidator("form", csvCommitFormSchema, csvValidationHook),
         requireIdempotencyKey,
@@ -192,6 +202,7 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
           const { file, validationHash } = c.req.valid("form");
           const bytes = await bytesOf(file);
           const rows = readCsvRows(bytes, evaluationCriterionCsv);
+          assertAdminScopeForChanges(c, rows);
           const result = await commitEvaluationCriteriaCsv(
             {
               ...commitDependenciesOf(c.env, auditContextOf(c)),
@@ -214,10 +225,12 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
       // operationId: previewPointPackagesCsv
       .query(
         "/csv-imports/point-packages/preview",
+        requireScope("points:edit"),
         multipartBody(),
         sValidator("form", csvPreviewFormSchema, csvValidationHook),
         async (c) => {
           const rows = readCsvRows(await bytesOf(c.req.valid("form").file), pointPackageCsv);
+          assertAdminScopeForChanges(c, rows);
           return successResponse(
             c,
             await previewPointPackagesCsv(
@@ -230,6 +243,7 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
       // operationId: commitPointPackagesCsv
       .post(
         "/csv-imports/point-packages",
+        requireScope("points:edit"),
         multipartBody(),
         sValidator("form", csvCommitFormSchema, csvValidationHook),
         requireIdempotencyKey,
@@ -237,6 +251,7 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
           const { file, validationHash } = c.req.valid("form");
           const bytes = await bytesOf(file);
           const rows = readCsvRows(bytes, pointPackageCsv);
+          assertAdminScopeForChanges(c, rows);
           const result = await commitPointPackagesCsv(
             {
               ...commitDependenciesOf(c.env, auditContextOf(c)),
@@ -259,6 +274,7 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
       // operationId: previewExchangesCsv
       .query(
         "/csv-imports/exchanges/preview",
+        requireScope("points:edit"),
         multipartBody(),
         sValidator("form", csvPreviewFormSchema, csvValidationHook),
         async (c) => {
@@ -275,6 +291,7 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
       // operationId: commitExchangesCsv
       .post(
         "/csv-imports/exchanges",
+        requireScope("points:edit"),
         multipartBody(),
         sValidator("form", csvCommitFormSchema, csvValidationHook),
         requireIdempotencyKey,
@@ -302,6 +319,7 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
       // operationId: previewTransfersCsv
       .query(
         "/csv-imports/transfers/preview",
+        requireScope("points:edit"),
         multipartBody(),
         sValidator("form", csvPreviewFormSchema, csvValidationHook),
         async (c) => {
@@ -318,6 +336,7 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
       // operationId: commitTransfersCsv
       .post(
         "/csv-imports/transfers",
+        requireScope("points:edit"),
         multipartBody(),
         sValidator("form", csvCommitFormSchema, csvValidationHook),
         requireIdempotencyKey,
@@ -345,6 +364,7 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
       // operationId: previewDirectEvaluationsCsv
       .query(
         "/csv-imports/direct-evaluations/preview",
+        requireScope("points:admin"),
         multipartBody(),
         sValidator("form", csvPreviewFormSchema, csvValidationHook),
         async (c) => {
@@ -359,6 +379,7 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
       // operationId: commitDirectEvaluationsCsv
       .post(
         "/csv-imports/direct-evaluations",
+        requireScope("points:admin"),
         multipartBody(),
         sValidator("form", csvCommitFormSchema, csvValidationHook),
         requireIdempotencyKey,
@@ -388,6 +409,7 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
       // operationId: previewMonthlyEvaluationSettingsCsv
       .query(
         "/csv-imports/monthly-evaluation-settings/preview",
+        requireScope("points:admin"),
         multipartBody(),
         sValidator("form", csvPreviewFormSchema, csvValidationHook),
         async (c) => {
@@ -407,6 +429,7 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
       // operationId: commitMonthlyEvaluationSettingsCsv
       .post(
         "/csv-imports/monthly-evaluation-settings",
+        requireScope("points:admin"),
         multipartBody(),
         sValidator("form", csvCommitFormSchema, csvValidationHook),
         requireIdempotencyKey,
@@ -437,6 +460,19 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
 }
 
 // --------------------------------------------------
+
+/**
+ * 評価軸・パッケージのCSVで、更新・削除の行を含めば、OAuth認証に`points:admin`も求める。
+ * 作成の行だけなら、経路の`points:edit`で足りる。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#操作ごとの列と指定方法
+ * @see ../auth/route-scopes.worker.test.ts
+ */
+function assertAdminScopeForChanges<E extends V1Env>(
+  c: Context<E>,
+  rows: readonly CsvRow<{ operation: string }>[],
+): void {
+  if (rows.some(({ input }) => input.operation !== "CREATE")) assertScopes(c, "points:admin");
+}
 
 /**
  * フォームのCSVファイルの内容を、バイト列で読む。

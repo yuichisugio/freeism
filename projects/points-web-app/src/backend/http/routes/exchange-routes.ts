@@ -11,7 +11,7 @@ import type { ExchangeRepository } from "../../usecases/ports/exchange-repositor
 import type { AuditContext, LogWriter } from "../../usecases/ports/log-writer";
 import type { V1Env } from "../api-env";
 import { auditContextOf } from "../audit-context";
-import { sessionUserOf } from "../auth/authentication-middleware";
+import { requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { requireIdempotencyKey } from "../middleware/idempotency-key-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
 import { positiveAmountSchema } from "../request-schemas";
@@ -109,9 +109,9 @@ export function createExchangeRoutes(dependencies: ExchangeRouteDependencies) {
   return (
     new Hono<V1Env>()
       // operationId: previewExchange
-      // OAuthの利用者アクセストークンと`points:edit` scopeの検査は、OAuth Providerを作るときに加える。
       .query(
         "/me/exchanges/preview",
+        requireScope("points:edit"),
         jsonBody(),
         sValidator("json", previewSchema, validationHook),
         async (c) => {
@@ -125,6 +125,7 @@ export function createExchangeRoutes(dependencies: ExchangeRouteDependencies) {
       // operationId: createExchange
       .post(
         "/me/exchanges",
+        requireScope("points:edit"),
         jsonBody(),
         sValidator("json", commitSchema, validationHook),
         requireIdempotencyKey,
