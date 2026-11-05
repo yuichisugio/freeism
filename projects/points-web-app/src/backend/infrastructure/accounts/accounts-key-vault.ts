@@ -33,6 +33,25 @@ export interface SealedAccountsKey {
 const IV_BYTE_LENGTH = 12;
 
 /**
+ * このisolateで読み込んだ暗号化鍵。
+ * 同じsecretの間は、要求ごとに読み込み直さない。
+ */
+let cachedKeyEncryptionKey: { secret: string; key: Promise<CryptoKey> } | undefined;
+
+/**
+ * `ACCOUNTS_KEY_ENCRYPTION_KEY`を、このisolateで1回だけ読み込む。
+ */
+export function loadAccountsKeyEncryptionKey(secretBase64: string): Promise<CryptoKey> {
+  if (cachedKeyEncryptionKey?.secret !== secretBase64) {
+    cachedKeyEncryptionKey = {
+      secret: secretBase64,
+      key: importAccountsKeyEncryptionKey(secretBase64),
+    };
+  }
+  return cachedKeyEncryptionKey.key;
+}
+
+/**
  * `ACCOUNTS_KEY_ENCRYPTION_KEY`（32バイトのbase64）を、AES-256-GCMの鍵として読み込む。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#接続先accountsの管理
  * @see ./accounts-key-vault.test.ts

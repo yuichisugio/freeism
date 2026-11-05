@@ -13,8 +13,10 @@ import {
   type UserAvailability,
 } from "../../domain/users/app-admin";
 import { INITIAL_PROFILE } from "../../domain/users/points-user";
+import type { AccountsConnectionRepository } from "../../usecases/ports/accounts-connection-repository";
 import { structuredLogWriter } from "../observability/structured-log-writer";
 import { adminAccess, organizationAccess } from "./access-control";
+import { accountsLinking, rejectAccountsSignIn } from "./accounts-linking";
 import { appAdminGuards } from "./app-admin-guards";
 
 /**
@@ -31,7 +33,16 @@ export type AuthConfig = Pick<
   | "GITHUB_CLIENT_SECRET"
   | "OAUTH_PROXY_PRODUCTION_URL"
   | "PREVIEW_WORKERS_SUBDOMAIN"
+  | "ACCOUNTS_KEY_ENCRYPTION_KEY"
 >;
+
+/**
+ * 認証設定が要求ごとに読む保存先。
+ * `accountsConnections`は、Accounts連携の要求で利用可能な接続先を読む。
+ */
+export interface AuthDependencies {
+  accountsConnections: Pick<AccountsConnectionRepository, "findActiveSecret">;
+}
 
 /**
  * ログインに使う認証元。
@@ -92,8 +103,9 @@ export function parseBetterAuthSecrets(value: string): NonNullable<BetterAuthOpt
  * DBの接続先は、実行時に呼び出し元が加える。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#oauthログイン
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#複数のpointsアカウントの切り替え
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#accounts認証apiの処理
  */
-export function createAuthOptions(config: AuthConfig) {
+export function createAuthOptions(config: AuthConfig, { accountsConnections }: AuthDependencies) {
   const organizationPlugin = organization({
     ac: organizationAccess.ac,
     roles: organizationAccess.roles,
@@ -138,6 +150,7 @@ export function createAuthOptions(config: AuthConfig) {
     },
     user: {
       deleteUser: { enabled: false },
+      validateUserInfo: rejectAccountsSignIn,
       additionalFields: {
         pointsStatus: {
           type: ["ACTIVE", "CLOSED"],
@@ -223,6 +236,12 @@ export function createAuthOptions(config: AuthConfig) {
       }),
       organizationPlugin,
       multiSession({ maximumSessions: 10 }),
+      accountsLinking({
+        environment: config.APP_ENV,
+        keyEncryptionKey: config.ACCOUNTS_KEY_ENCRYPTION_KEY,
+        connections: accountsConnections,
+        logWriter: structuredLogWriter,
+      }),
       // stagingとPRプレビューは、stagingのcallbackを共有する。
       // 本番とローカルは自身のcallbackで受けるため、何もしない。
       oAuthProxy({ productionURL: config.OAUTH_PROXY_PRODUCTION_URL }),

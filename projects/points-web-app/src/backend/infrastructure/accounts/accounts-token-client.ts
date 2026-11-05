@@ -1,4 +1,6 @@
 import {
+  type AuthorizationServer,
+  type ClientAuth,
   clientCredentialsGrantRequest,
   type DPoPHandle,
   modifyAssertion,
@@ -9,16 +11,19 @@ import {
   WWWAuthenticateChallengeError,
 } from "oauth4webapi";
 
-import { AccountsDependencyError } from "../../usecases/ports/accounts-gateway";
+import {
+  AccountsDependencyError,
+  type AccountsConnectionSecret,
+} from "../../usecases/ports/accounts-gateway";
 import { discoverAuthorizationServer } from "./accounts-discovery";
-import { withDpopNonceRetry } from "./accounts-dpop";
+import { createAccountsDpop, withDpopNonceRetry } from "./accounts-dpop";
 import {
   type AccountsEndpoint,
   accountsRequestOptions,
   assertAccountsAvailable,
   resourceIdentifierOf,
 } from "./accounts-http";
-import type { AccountsKeyPair } from "./accounts-key-vault";
+import { type AccountsKeyPair, openAccountsConnectionKey } from "./accounts-key-vault";
 
 /**
  * Client Credentialsで要求するscope。
@@ -36,14 +41,60 @@ const CLIENT_REJECTION_ERRORS = new Set([
 ]);
 
 /**
- * Client Credentialsのトークン要求に使う、接続先・Client ID・鍵。
- * `dpop`は、照合APIの要求にも同じhandleを使う。
+ * token endpointへの要求に使う、接続先・Client ID・鍵。
+ * Client Credentialsの`dpop`は、照合APIの要求にも同じhandleを使う。
  */
 export interface AccountsTokenRequest {
   endpoint: AccountsEndpoint;
   clientId: string;
   signingKey: AccountsKeyPair;
   dpop: DPoPHandle;
+}
+
+/**
+ * 接続先の署名用とDPoP用の鍵を復号し、token endpointへの要求に使う値をそろえる。
+ * DPoPのhandleは、この呼び出しごとに新しく作る。
+ */
+export async function openAccountsTokenRequest(
+  kek: CryptoKey,
+  endpoint: AccountsEndpoint,
+  connection: AccountsConnectionSecret,
+): Promise<AccountsTokenRequest> {
+  const [signingKey, dpopKey] = await Promise.all([
+    openAccountsConnectionKey(kek, connection.id, "signing", {
+      publicJwk: connection.signingPublicJwk,
+      ciphertext: connection.signingPrivateKeyCiphertext,
+    }),
+    openAccountsConnectionKey(kek, connection.id, "dpop", {
+      publicJwk: connection.dpopPublicJwk,
+      ciphertext: connection.dpopPrivateKeyCiphertext,
+    }),
+  ]);
+  return {
+    endpoint,
+    clientId: connection.clientId,
+    signingKey,
+    dpop: createAccountsDpop(dpopKey),
+  };
+}
+
+/**
+ * `private_key_jwt`のクライアント認証を作る。
+ * client assertionはEdDSAで署名し、`aud`をtoken endpointにする。
+ */
+export function clientAuthenticationOf(
+  signingKey: AccountsKeyPair,
+  authorizationServer: AuthorizationServer,
+): ClientAuth {
+  return PrivateKeyJwt(
+    { key: signingKey.privateKey, kid: signingKey.kid },
+    {
+      [modifyAssertion]: (header, payload) => {
+        header.alg = "EdDSA";
+        payload.aud = authorizationServer.token_endpoint;
+      },
+    },
+  );
 }
 
 /**
@@ -61,15 +112,7 @@ export async function requestAccountsAccessToken({
 }: AccountsTokenRequest): Promise<string> {
   const authorizationServer = await discoverAuthorizationServer(endpoint);
   const client = { client_id: clientId };
-  const clientAuthentication = PrivateKeyJwt(
-    { key: signingKey.privateKey, kid: signingKey.kid },
-    {
-      [modifyAssertion]: (header, payload) => {
-        header.alg = "EdDSA";
-        payload.aud = authorizationServer.token_endpoint;
-      },
-    },
-  );
+  const clientAuthentication = clientAuthenticationOf(signingKey, authorizationServer);
   const parameters = {
     scope: IDENTITIES_READ_SCOPE,
     resource: resourceIdentifierOf(endpoint.origin),

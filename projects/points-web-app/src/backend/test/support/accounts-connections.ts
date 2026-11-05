@@ -5,6 +5,13 @@ import { createHttpAccountsGateway } from "../../infrastructure/accounts/http-ac
 import type { FakeAccounts } from "./fake-accounts";
 
 /**
+ * `insertActiveConnection`で入れた接続先の、Accountsに登録したClient IDを返す。
+ */
+export function testClientIdOf(connectionId: string): string {
+  return `client-${connectionId}`;
+}
+
+/**
  * 利用可能な接続先を、管理画面の手順を通さずにD1へ入れ、そのIDを返す。
  * 鍵はPointsの標準の作り方で作り、署名用の公開鍵とClient IDをテスト用のAccountsへ登録する。
  * 照合先の順を確かめるため、作成日時を指定できる。
@@ -14,7 +21,7 @@ export async function insertActiveConnection(
   { createdAt = Date.now() }: { createdAt?: number } = {},
 ): Promise<string> {
   const id = `acon_${crypto.randomUUID()}`;
-  const clientId = `client-${id}`;
+  const clientId = testClientIdOf(id);
   const gateway = createHttpAccountsGateway(env, {
     logWriter: { write() {}, audit() {} },
     logContext: { environment: "local" },

@@ -14,6 +14,7 @@ const AUTH_CONFIG: AuthConfig = {
   GOOGLE_CLIENT_SECRET: "unit-test-google-client-secret",
   GITHUB_CLIENT_ID: "unit-test-github-client-id",
   GITHUB_CLIENT_SECRET: "unit-test-github-client-secret",
+  ACCOUNTS_KEY_ENCRYPTION_KEY: "dW5pdC10ZXN0LWtleS1lbmNyeXB0aW9uLWtleS0zMmI=",
 };
 
 /**
@@ -24,7 +25,10 @@ async function substituteEmailOf(
   accountId: string,
   secrets = AUTH_CONFIG.BETTER_AUTH_SECRETS,
 ): Promise<string> {
-  const { socialProviders } = createAuthOptions({ ...AUTH_CONFIG, BETTER_AUTH_SECRETS: secrets });
+  const { socialProviders } = createAuthOptions(
+    { ...AUTH_CONFIG, BETTER_AUTH_SECRETS: secrets },
+    { accountsConnections: { findActiveSecret: async () => null } },
+  );
   const user =
     providerId === "google"
       ? await socialProviders.google.mapProfileToUser({ sub: accountId } as GoogleProfile)

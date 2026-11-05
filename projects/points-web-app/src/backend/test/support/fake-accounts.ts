@@ -14,16 +14,34 @@ export type FakeResolveResult =
   | { status: "invalid_input" };
 
 /**
+ * 認可画面での本人の操作の結果。
+ * `sub`のAccountsユーザーで同意するか、`error`で拒否する。
+ * 同意では、callbackの`iss`とID Tokenの値を壊して、Pointsの検証を確かめられる。
+ */
+export type FakeAuthorization =
+  | {
+      sub: string;
+      /** callbackの`iss`。既定はAccountsのorigin。 */
+      callbackIss?: string;
+      /** ID Tokenの`aud`・`nonce`を置き換え、`unknownKey`ならJWKSにない鍵で署名する。 */
+      idToken?: { aud?: string; nonce?: string; unknownKey?: boolean };
+    }
+  | { error: string };
+
+/**
  * テスト用のAccounts。
  * 要求の記録と、クライアントの登録・照合の結果・DPoPのnonceの指定を持つ。
  */
 export interface FakeAccounts {
   origin: string;
+  authorizationEndpoint: string;
   tokenEndpoint: string;
   resolveEndpoint: string;
   externalAccountsEndpoint: string;
   /** token endpointが受け取った要求の数。 */
   readonly tokenRequestCount: number;
+  /** 認可画面が受け付けた認可要求のクエリ。 */
+  readonly authorizationRequests: Record<string, string>[];
   /** 照合APIが受け付けた要求の`identifiers`。 */
   readonly resolveRequests: unknown[][];
   /** 一覧取得APIが受け付けた要求の`accountsUserId`。 */
@@ -41,6 +59,11 @@ export interface FakeAccounts {
   setExternalAccounts(accountsUserId: string, externalAccounts: unknown[] | null): void;
   /** 一覧取得APIが、認証の後に指定したHTTPの状態で要求全体のエラーを返すようにする。 */
   failExternalAccounts(status: number): void;
+  /**
+   * 認可画面で本人が操作し、登録済みのcallbackへ戻るURLを返す。
+   * 認可要求のClient ID・`redirect_uri`・PKCE S256・`openid`を確かめ、同意なら一回限りの認可コードを発行する。
+   */
+  authorize(authorizationUrl: string, authorization: FakeAuthorization): string;
 }
 
 /**
@@ -60,6 +83,29 @@ const RESOLVE_IDENTIFIER_LIMIT = 1_000;
  * Client Credentialsで発行するAccess Tokenの有効期間（秒）。
  */
 const ACCESS_TOKEN_LIFETIME_SECONDS = 900;
+
+/**
+ * ID Tokenの有効期間（秒）。
+ */
+const ID_TOKEN_LIFETIME_SECONDS = 300;
+
+/**
+ * ID Tokenの署名鍵の`kid`。
+ * JWKSにない鍵で署名するときも同じ`kid`を付け、署名の検証で失敗させる。
+ */
+const ID_TOKEN_KEY_ID = "fake-accounts-id-token-key";
+
+/**
+ * 同意で発行した認可コードに結び付ける、認可要求と本人。
+ */
+interface IssuedCode {
+  clientId: string;
+  redirectUri: string;
+  codeChallenge: string;
+  nonce: string | null;
+  sub: string;
+  idToken: { aud?: string; nonce?: string; unknownKey?: boolean };
+}
 
 /**
  * Accountsが公開するOpenID Providerのメタデータを返す。
@@ -101,18 +147,25 @@ export function protectedResourceMetadataOf(origin: string): Record<string, unkn
 
 /**
  * テスト用のAccountsを作り、Workerからの外部通信の応答として登録する。
- * token endpointは、登録した公開JWKでclient assertionの署名を検証し、DPoP proof・`resource`・`scope`を検査する。
+ * token endpointは、登録した公開JWKでclient assertionの署名を検証し、DPoP proofを検査する。
+ * Client Credentialsでは`resource`・`scope`を、認可コードでは`redirect_uri`・PKCE S256を検査し、認可コードではEd25519で署名したID Tokenを返す。
  * 照合APIは、Access TokenとDPoP proofの鍵の結び付きを検査して、`setResolve`の結果を返す。
  * 一覧取得APIは、同じ検査の後に`setExternalAccounts`の一覧を返す。
  * 失敗の応答は、テストで`outboundNetwork.use`により同じURLの応答を先に登録して作る。
  * @see ../../../../../accounts-web-app/docs/specification/v0.1/main.ja.md
  */
 export function createFakeAccounts(origin = "https://accounts.example.com"): FakeAccounts {
-  const tokenEndpoint = `${origin}/api/auth/oauth2/token`;
+  const metadata = openIdConfigurationOf(origin);
+  const authorizationEndpoint = String(metadata.authorization_endpoint);
+  const tokenEndpoint = String(metadata.token_endpoint);
   const resolveEndpoint = `${origin}/api/v1/identities/resolve`;
   const externalAccountsEndpoint = `${origin}/api/v1/external-accounts`;
   const clients = new Map<string, AccountsPublicJwk>();
   const accessTokens = new Map<string, string>();
+  const codes = new Map<string, IssuedCode>();
+  const authorizationRequests: Record<string, string>[] = [];
+  // ID Tokenの署名鍵と、JWKSにない同じ`kid`の鍵。
+  const idTokenKeys = Promise.all([createIdTokenKey(), createIdTokenKey()]);
   const usedJtis = new Set<string>();
   const resolveRequests: unknown[][] = [];
   const externalAccountsRequests: string[] = [];
@@ -221,6 +274,67 @@ export function createFakeAccounts(origin = "https://accounts.example.com"): Fak
     return null;
   }
 
+  /**
+   * 認可コードに結び付けた本人と認可要求から、EdDSAで署名したID Tokenを作る。
+   */
+  async function issueIdToken(code: IssuedCode): Promise<string> {
+    const [validKey, unknownKey] = await idTokenKeys;
+    const now = Math.floor(Date.now() / 1000);
+    return signJws(
+      { alg: "EdDSA", typ: "JWT", kid: ID_TOKEN_KEY_ID },
+      {
+        iss: origin,
+        sub: code.sub,
+        aud: code.idToken.aud ?? code.clientId,
+        nonce: code.idToken.nonce ?? code.nonce ?? undefined,
+        iat: now,
+        exp: now + ID_TOKEN_LIFETIME_SECONDS,
+      },
+      (code.idToken.unknownKey ? unknownKey : validKey).privateKey,
+    );
+  }
+
+  /**
+   * 認可画面での本人の操作を行い、callbackへ戻るURLを返す。
+   * 認可要求が契約と合わなければ、テストの誤りとして例外にする。
+   */
+  function authorize(authorizationUrl: string, authorization: FakeAuthorization): string {
+    const url = new URL(authorizationUrl);
+    const query = Object.fromEntries(url.searchParams);
+    const redirectUri = query.redirect_uri ?? "";
+    const isValidRequest =
+      `${url.origin}${url.pathname}` === authorizationEndpoint &&
+      query.response_type === "code" &&
+      clients.has(query.client_id ?? "") &&
+      URL.canParse(redirectUri) &&
+      query.code_challenge_method === "S256" &&
+      (query.scope ?? "").split(" ").includes("openid");
+    if (!isValidRequest) throw new Error(`認可要求が契約と合いません: ${authorizationUrl}`);
+    authorizationRequests.push(query);
+
+    const callback = new URL(redirectUri);
+    if ("error" in authorization) {
+      callback.searchParams.set("error", authorization.error);
+    } else {
+      const code = encodeBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+      codes.set(code, {
+        clientId: query.client_id ?? "",
+        redirectUri,
+        codeChallenge: query.code_challenge ?? "",
+        nonce: query.nonce ?? null,
+        sub: authorization.sub,
+        idToken: authorization.idToken ?? {},
+      });
+      callback.searchParams.set("code", code);
+    }
+    if (query.state !== undefined) callback.searchParams.set("state", query.state);
+    callback.searchParams.set(
+      "iss",
+      ("callbackIss" in authorization ? authorization.callbackIss : undefined) ?? origin,
+    );
+    return callback.toString();
+  }
+
   const handlers = [
     http.get(`${origin}/.well-known/openid-configuration`, () =>
       HttpResponse.json(openIdConfigurationOf(origin)),
@@ -237,20 +351,48 @@ export function createFakeAccounts(origin = "https://accounts.example.com"): Fak
         return oauthError(400, "use_dpop_nonce", { "DPoP-Nonce": requiredNonce ?? "" });
       }
       if (proof === null) return oauthError(400, "invalid_dpop_proof");
-      if ((await authenticateClient(form)) === null) return oauthError(401, "invalid_client");
-      if (form.get("grant_type") !== "client_credentials") {
-        return oauthError(400, "unsupported_grant_type");
+      const clientId = await authenticateClient(form);
+      if (clientId === null) return oauthError(401, "invalid_client");
+      switch (form.get("grant_type")) {
+        case "client_credentials": {
+          if (form.get("scope") !== "identities:read") return oauthError(400, "invalid_scope");
+          if (form.get("resource") !== `${origin}/api/v1`) {
+            return oauthError(400, "invalid_target");
+          }
+          const accessToken = encodeBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+          accessTokens.set(accessToken, proof.jkt);
+          return HttpResponse.json({
+            access_token: accessToken,
+            token_type: "DPoP",
+            expires_in: ACCESS_TOKEN_LIFETIME_SECONDS,
+            scope: "identities:read",
+          });
+        }
+        case "authorization_code": {
+          const code = codes.get(form.get("code") ?? "");
+          codes.delete(form.get("code") ?? "");
+          const isValid =
+            code !== undefined &&
+            code.clientId === clientId &&
+            code.redirectUri === form.get("redirect_uri") &&
+            code.codeChallenge === (await sha256Base64Url(form.get("code_verifier") ?? ""));
+          if (!isValid) return oauthError(400, "invalid_grant");
+          // 認可コードのAccess Tokenは資源APIに使えないため、記録しない。
+          return HttpResponse.json({
+            access_token: encodeBase64Url(crypto.getRandomValues(new Uint8Array(32))),
+            token_type: "DPoP",
+            expires_in: ACCESS_TOKEN_LIFETIME_SECONDS,
+            scope: "openid",
+            id_token: await issueIdToken(code),
+          });
+        }
+        default:
+          return oauthError(400, "unsupported_grant_type");
       }
-      if (form.get("scope") !== "identities:read") return oauthError(400, "invalid_scope");
-      if (form.get("resource") !== `${origin}/api/v1`) return oauthError(400, "invalid_target");
-      const accessToken = encodeBase64Url(crypto.getRandomValues(new Uint8Array(32)));
-      accessTokens.set(accessToken, proof.jkt);
-      return HttpResponse.json({
-        access_token: accessToken,
-        token_type: "DPoP",
-        expires_in: ACCESS_TOKEN_LIFETIME_SECONDS,
-        scope: "identities:read",
-      });
+    }),
+    http.get(String(metadata.jwks_uri), async () => {
+      const [{ publicJwk }] = await idTokenKeys;
+      return HttpResponse.json({ keys: [publicJwk] });
     }),
     http.all(resolveEndpoint, async ({ request }) => {
       const rejection = await rejectResourceRequest(request);
@@ -302,12 +444,14 @@ export function createFakeAccounts(origin = "https://accounts.example.com"): Fak
 
   return {
     origin,
+    authorizationEndpoint,
     tokenEndpoint,
     resolveEndpoint,
     externalAccountsEndpoint,
     get tokenRequestCount() {
       return tokenRequestCount;
     },
+    authorizationRequests,
     resolveRequests,
     externalAccountsRequests,
     registerClient(clientId, publicJwk) {
@@ -325,6 +469,7 @@ export function createFakeAccounts(origin = "https://accounts.example.com"): Fak
     failExternalAccounts(status) {
       externalAccountsFailure = status;
     },
+    authorize,
   };
 }
 
@@ -342,6 +487,40 @@ function oauthError(status: number, error: string, headers: Record<string, strin
  */
 function resourceError(status: number, code: string, headers: Record<string, string> = {}) {
   return HttpResponse.json({ errors: [{ code, message: code, path: null }] }, { status, headers });
+}
+
+/**
+ * ID Tokenの署名に使うEd25519鍵を作り、公開JWKを添えて返す。
+ */
+async function createIdTokenKey(): Promise<{ privateKey: CryptoKey; publicJwk: JsonWebKey }> {
+  const keyPair = (await crypto.subtle.generateKey("Ed25519", true, [
+    "sign",
+    "verify",
+  ])) as CryptoKeyPair;
+  const { kty, crv, x } = (await crypto.subtle.exportKey("jwk", keyPair.publicKey)) as JsonWebKey;
+  return {
+    privateKey: keyPair.privateKey,
+    publicJwk: { kty, crv, x, kid: ID_TOKEN_KEY_ID, alg: "EdDSA", use: "sig" } as JsonWebKey,
+  };
+}
+
+/**
+ * headerとpayloadを、Ed25519で署名したJWSにする。
+ */
+async function signJws(
+  header: Record<string, unknown>,
+  payload: Record<string, unknown>,
+  privateKey: CryptoKey,
+): Promise<string> {
+  const encode = (value: unknown) =>
+    encodeBase64Url(new TextEncoder().encode(JSON.stringify(value)));
+  const signingInput = `${encode(header)}.${encode(payload)}`;
+  const signature = await crypto.subtle.sign(
+    "Ed25519",
+    privateKey,
+    new TextEncoder().encode(signingInput),
+  );
+  return `${signingInput}.${encodeBase64Url(new Uint8Array(signature))}`;
 }
 
 /**

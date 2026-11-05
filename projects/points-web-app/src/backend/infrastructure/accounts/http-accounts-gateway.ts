@@ -6,7 +6,6 @@ import {
 } from "../../usecases/ports/accounts-gateway";
 import type { AuditContext, LogWriter } from "../../usecases/ports/log-writer";
 import { verifyAccountsMetadata } from "./accounts-discovery";
-import { createAccountsDpop } from "./accounts-dpop";
 import { listAccountsExternalAccounts } from "./accounts-external-accounts-client";
 import {
   ACCOUNTS_REQUEST_TIMEOUT_MS,
@@ -14,12 +13,8 @@ import {
   type AccountsResourceRequest,
 } from "./accounts-http";
 import { resolveAccountsIdentifiers } from "./accounts-identity-client";
-import {
-  createAccountsConnectionKeys,
-  importAccountsKeyEncryptionKey,
-  openAccountsConnectionKey,
-} from "./accounts-key-vault";
-import { requestAccountsAccessToken } from "./accounts-token-client";
+import { createAccountsConnectionKeys, loadAccountsKeyEncryptionKey } from "./accounts-key-vault";
+import { openAccountsTokenRequest, requestAccountsAccessToken } from "./accounts-token-client";
 
 /**
  * Accountsとのやり取りの失敗を書く構造化ログと、その要求の実行環境・通信ID。
@@ -39,12 +34,6 @@ type AccountsOperation =
   | "listAccountsExternalAccounts";
 
 /**
- * このisolateで読み込んだ暗号化鍵。
- * 同じsecretの間は、要求ごとに読み込み直さない。
- */
-let cachedKeyEncryptionKey: { secret: string; key: Promise<CryptoKey> } | undefined;
-
-/**
  * HTTPで接続先Accountsとやり取りする`AccountsGateway`を作る。
  * 失敗は、識別子・originを含めずに`ACCOUNTS_REQUEST_FAILED`として構造化ログへ書いてから投げる。
  * `requestTimeoutMs`は、1回の要求の上限時間とする。
@@ -62,7 +51,7 @@ export function createHttpAccountsGateway(
     origin,
     timeoutMs: requestTimeoutMs,
   });
-  const keyEncryptionKey = () => keyEncryptionKeyOf(env.ACCOUNTS_KEY_ENCRYPTION_KEY);
+  const keyEncryptionKey = () => loadAccountsKeyEncryptionKey(env.ACCOUNTS_KEY_ENCRYPTION_KEY);
   const authorize = async (connection: AccountsConnectionSecret) =>
     authorizeAccountsConnection(
       await keyEncryptionKey(),
@@ -124,24 +113,9 @@ async function authorizeAccountsConnection(
   endpoint: AccountsEndpoint,
   connection: AccountsConnectionSecret,
 ): Promise<AccountsResourceRequest> {
-  const [signingKey, dpopKey] = await Promise.all([
-    openAccountsConnectionKey(kek, connection.id, "signing", {
-      publicJwk: connection.signingPublicJwk,
-      ciphertext: connection.signingPrivateKeyCiphertext,
-    }),
-    openAccountsConnectionKey(kek, connection.id, "dpop", {
-      publicJwk: connection.dpopPublicJwk,
-      ciphertext: connection.dpopPrivateKeyCiphertext,
-    }),
-  ]);
-  const dpop = createAccountsDpop(dpopKey);
-  const accessToken = await requestAccountsAccessToken({
-    endpoint,
-    clientId: connection.clientId,
-    signingKey,
-    dpop,
-  });
-  return { endpoint, accessToken, dpop };
+  const tokenRequest = await openAccountsTokenRequest(kek, endpoint, connection);
+  const accessToken = await requestAccountsAccessToken(tokenRequest);
+  return { endpoint, accessToken, dpop: tokenRequest.dpop };
 }
 
 /**
@@ -168,14 +142,4 @@ async function reportFailure<T>(
     }
     throw error;
   }
-}
-
-/**
- * 暗号化鍵を、このisolateで1回だけ読み込む。
- */
-function keyEncryptionKeyOf(secret: string): Promise<CryptoKey> {
-  if (cachedKeyEncryptionKey?.secret !== secret) {
-    cachedKeyEncryptionKey = { secret, key: importAccountsKeyEncryptionKey(secret) };
-  }
-  return cachedKeyEncryptionKey.key;
 }
