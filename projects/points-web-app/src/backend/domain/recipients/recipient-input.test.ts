@@ -5,8 +5,23 @@ import {
   accountsIdentifiersOf,
   type RecipientInput,
   recipientInputColumns,
+  recipientInputOfColumns,
   recipientOf,
+  type StoredRecipientInputColumns,
 } from "./recipient-input";
+
+/**
+ * 宛先の列がどれも`NULL`の行。
+ */
+const EMPTY_RECIPIENT_COLUMNS: StoredRecipientInputColumns = {
+  recipientType: null,
+  recipientProfileUrls: null,
+  recipientAccountsOrigin: null,
+  recipientAccountsUserId: null,
+  recipientProvider: null,
+  recipientProviderAccountId: null,
+  recipientProviderUsername: null,
+};
 
 /**
  * 宛先の入力から、受取先キー・保存する列・Accountsへ送る識別子を作ることを確かめる。
@@ -97,6 +112,25 @@ describe("宛先の入力", () => {
       ],
     ])("URLとユーザー名は入力のまま、originは直列化して保存する（%o）", (input, columns) => {
       expect(recipientInputColumns(input)).toEqual(columns);
+    });
+
+    it.each<RecipientInput>([
+      { type: "URL", profileUrls: ["https://GitHub.com/Alice", "https://github.com/alice"] },
+      {
+        type: "ACCOUNTS_USER",
+        accountsOrigin: "https://accounts.example.com",
+        accountsUserId: "user123",
+      },
+      { type: "PROVIDER_ACCOUNT", provider: "github", providerAccountId: "12345" },
+      { type: "PROVIDER_USERNAME", provider: "github", providerUsername: "Alice" },
+    ])("保存した列から、入力した宛先に戻す（%o）", (input) => {
+      expect(
+        recipientInputOfColumns({ ...EMPTY_RECIPIENT_COLUMNS, ...recipientInputColumns(input) }),
+      ).toEqual(input);
+    });
+
+    it("宛先の種類がない行は、宛先をnullとする", () => {
+      expect(recipientInputOfColumns(EMPTY_RECIPIENT_COLUMNS)).toBeNull();
     });
   });
 

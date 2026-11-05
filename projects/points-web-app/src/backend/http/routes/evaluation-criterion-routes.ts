@@ -21,7 +21,12 @@ import { auditContextOf } from "../audit-context";
 import { sessionUserOf } from "../auth/authentication-middleware";
 import { requireIdempotencyKey } from "../middleware/idempotency-key-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
-import { deleteQuerySchema, positiveAmountSchema, relatedUrlSchema } from "../request-schemas";
+import {
+  deleteQuerySchema,
+  evaluationMonthSchema,
+  positiveAmountSchema,
+  relatedUrlSchema,
+} from "../request-schemas";
 import { pageResponse, successResponse } from "../success-response";
 
 /**
@@ -98,11 +103,10 @@ const patchSchema = v.pipe(
 
 /**
  * 評価軸の詳細の取得が受け付ける本文。
- * `evaluationMonth`はUTCの年月を表す`YYYY-MM`とする。
  */
 const querySchema = v.object({
   page: v.optional(v.pipe(v.number(), v.safeInteger(), v.minValue(1)), 1),
-  evaluationMonth: v.optional(v.pipe(v.string(), v.regex(/^\d{4}-(?:0[1-9]|1[0-2])$/))),
+  evaluationMonth: v.optional(evaluationMonthSchema),
 });
 
 /**

@@ -10,6 +10,7 @@ import {
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
+import { EVALUATION_RESULT_KINDS } from "../../../domain/points/evaluation-result";
 import {
   DISTRIBUTION_ENTRY_TYPES,
   EVALUATION_MONTH_ENTRY_TYPES,
@@ -161,6 +162,11 @@ export const pointLedgerEntry = sqliteTable(
       .where(
         sql`${table.receivedAt} IS NOT NULL AND ${table.recipientKey} NOT LIKE 'USER:%' AND ${table.affectsEvaluationTotal} = 1`,
       ),
+    // 評価結果一覧で、評価軸の直接評価・代用評価の初回行を登録日時・IDの新しい順に引く。
+    // 訂正で作った初回行も一覧に含めるため、訂正かどうかでは絞らない。
+    index("point_ledger_entry_evaluation_result_idx")
+      .on(table.evaluationCriterionId, table.createdAt, table.id)
+      .where(isEvaluationResultEntry(table)),
     check("point_ledger_entry_entry_type_check", isOneOf(table.entryType, LEDGER_ENTRY_TYPES)),
     check("point_ledger_entry_is_correction_check", isBooleanInteger(table.isCorrection)),
     check(
@@ -285,4 +291,18 @@ export const pointAmountVisibility = sqliteTable(
  */
 function emptyIfNull(column: AnySQLiteColumn): SQL {
   return sql`CASE WHEN ${column} IS NULL THEN '' ELSE ${column} END`;
+}
+
+/**
+ * 評価結果一覧に出す、直接評価・代用評価の初回行の条件。
+ * 部分索引と、その索引を使う問い合わせで同じ式にする。
+ * 部分索引の条件と文で一致させるため、種別は引数にせず、コードの定数として文に書く。
+ * @see ../repositories/d1-evaluation-result-repository.ts
+ */
+export function isEvaluationResultEntry(
+  entry: Record<"entryType" | "id" | "targetLedgerEntryId", AnySQLiteColumn>,
+): SQL {
+  return sql`${entry.entryType} IN (${sql.raw(
+    EVALUATION_RESULT_KINDS.map((kind) => `'${kind}'`).join(", "),
+  )}) AND ${entry.id} = ${entry.targetLedgerEntryId}`;
 }

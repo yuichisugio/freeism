@@ -114,6 +114,50 @@ export function recipientInputColumns(input: RecipientInput): RecipientInputColu
 }
 
 /**
+ * ポイント増減履歴から読んだ、入力した宛先の列。
+ * 値のない列は`NULL`を読んだ`null`とする。
+ */
+export type StoredRecipientInputColumns = {
+  [Column in keyof RecipientInputColumns]-?: NonNullable<RecipientInputColumns[Column]> | null;
+};
+
+/**
+ * ポイント増減履歴に保存した列を、入力した宛先に戻す。
+ * 宛先の種類がない行（本人が決まってから作った行）は`null`とする。
+ * 種類と宛先の列の組み合わせは`CHECK`で保たれ、Providerは保存前に検証しているため、型だけを当てはめる。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#テーブルデータ構造
+ * @see ./recipient-input.test.ts
+ */
+export function recipientInputOfColumns(
+  columns: StoredRecipientInputColumns,
+): RecipientInput | null {
+  switch (columns.recipientType) {
+    case null:
+      return null;
+    case "URL":
+      return { type: "URL", profileUrls: columns.recipientProfileUrls! };
+    case "ACCOUNTS_USER":
+      return {
+        type: "ACCOUNTS_USER",
+        accountsOrigin: columns.recipientAccountsOrigin!,
+        accountsUserId: columns.recipientAccountsUserId!,
+      };
+    case "PROVIDER_ACCOUNT":
+      return {
+        type: "PROVIDER_ACCOUNT",
+        provider: columns.recipientProvider as ProviderId,
+        providerAccountId: columns.recipientProviderAccountId!,
+      };
+    case "PROVIDER_USERNAME":
+      return {
+        type: "PROVIDER_USERNAME",
+        provider: columns.recipientProvider as ProviderId,
+        providerUsername: columns.recipientProviderUsername!,
+      };
+  }
+}
+
+/**
  * 入力した宛先を、Accountsへ送る識別子の配列にする。
  * URL候補は入力の順に1候補1件とし、それ以外は1件とする。
  * 値は入力のまま送り、正規化と受付の判定はAccountsに任せる。

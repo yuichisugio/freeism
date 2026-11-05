@@ -48,3 +48,9 @@ export const positiveAmountSchema = v.pipe(
   amountSchema,
   v.check((amount) => amount.isGreaterThan(0)),
 );
+
+/**
+ * 評価対象月。
+ * UTCの年月を表す`YYYY-MM`とする。
+ */
+export const evaluationMonthSchema = v.pipe(v.string(), v.regex(/^\d{4}-(?:0[1-9]|1[0-2])$/));

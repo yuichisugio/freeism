@@ -11,6 +11,7 @@ import {
   createEvaluationCriterionRoutes,
   type EvaluationCriterionRouteDependencies,
 } from "./http/routes/evaluation-criterion-routes";
+import { createEvaluationResultRoutes } from "./http/routes/evaluation-result-routes";
 import { createExchangeRateRoutes } from "./http/routes/exchange-rate-routes";
 import { createPointAccountRoutes } from "./http/routes/point-account-routes";
 import { createPointPackageAdminRoutes } from "./http/routes/point-package-admin-routes";
@@ -28,6 +29,7 @@ import { D1AccountsConnectionRepository } from "./infrastructure/db/repositories
 import { D1AuthVerificationRepository } from "./infrastructure/db/repositories/d1-auth-verification-repository";
 import { D1AutoDistributionSettingRepository } from "./infrastructure/db/repositories/d1-auto-distribution-setting-repository";
 import { D1EvaluationCriterionRepository } from "./infrastructure/db/repositories/d1-evaluation-criterion-repository";
+import { D1EvaluationResultRepository } from "./infrastructure/db/repositories/d1-evaluation-result-repository";
 import { D1ExchangeRateRepository } from "./infrastructure/db/repositories/d1-exchange-rate-repository";
 import { D1IdempotencyResultRepository } from "./infrastructure/db/repositories/d1-idempotency-result-repository";
 import { D1PointAccountRepository } from "./infrastructure/db/repositories/d1-point-account-repository";
@@ -102,6 +104,14 @@ export function createApp() {
     )
     .route("/", createEvaluationCriterionRoutes(evaluationCriterionDependencies))
     .route("/", createEvaluationCriterionAdminRoutes(evaluationCriterionDependencies))
+    .route(
+      "/",
+      createEvaluationResultRoutes({
+        ...evaluationCriterionDependencies,
+        createEvaluationResultRepository: (env) =>
+          new D1EvaluationResultRepository(drizzle(env.DB)),
+      }),
+    )
     .route("/", createPointPackageRoutes(pointPackageDependencies))
     .route("/", createPointPackageAdminRoutes(pointPackageDependencies))
     .route(

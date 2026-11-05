@@ -1,0 +1,71 @@
+import { sValidator } from "@hono/standard-validator";
+import { Hono } from "hono";
+import * as v from "valibot";
+
+import { listEvaluationResults } from "../../usecases/evaluation-results/list-evaluation-results";
+import type { EvaluationResultRepository } from "../../usecases/ports/evaluation-result-repository";
+import type { V1Env } from "../api-env";
+import { sessionUserOf } from "../auth/authentication-middleware";
+import { jsonBody, validationHook } from "../middleware/json-body-middleware";
+import { evaluationMonthSchema } from "../request-schemas";
+import { pageResponse } from "../success-response";
+import type { EvaluationCriterionRouteDependencies } from "./evaluation-criterion-routes";
+
+/**
+ * 評価結果一覧の経路が使う実装。
+ * 権限の判定には、評価軸の経路と同じ保存先を使う。
+ */
+export type EvaluationResultRouteDependencies = Pick<
+  EvaluationCriterionRouteDependencies,
+  "createEvaluationCriterionRepository" | "createTargetAdminRepository"
+> & {
+  createEvaluationResultRepository: (env: Env) => EvaluationResultRepository;
+};
+
+/**
+ * 評価結果一覧が受け付ける本文。
+ * 評価対象月・初回履歴ID・操作者・初回の通信IDで絞り込める。
+ */
+const listSchema = v.object({
+  page: v.optional(v.pipe(v.number(), v.safeInteger(), v.minValue(1)), 1),
+  evaluationMonth: v.optional(evaluationMonthSchema),
+  firstLedgerEntryId: v.optional(v.pipe(v.string(), v.nonEmpty())),
+  actorUserId: v.optional(v.pipe(v.string(), v.nonEmpty())),
+  requestId: v.optional(v.pipe(v.string(), v.nonEmpty())),
+});
+
+/**
+ * 評価結果一覧の経路を作る。
+ * 対象軸の管理者または`appAdmin`の本人認証とする。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#query-apiv1evaluation-criteriaevaluationcriterionidevaluations
+ * @see ./evaluation-result-routes.worker.test.ts
+ */
+export function createEvaluationResultRoutes({
+  createEvaluationCriterionRepository,
+  createTargetAdminRepository,
+  createEvaluationResultRepository,
+}: EvaluationResultRouteDependencies) {
+  // operationId: listEvaluations
+  return new Hono<V1Env>().query(
+    "/evaluation-criteria/:evaluationCriterionId/evaluations",
+    jsonBody(),
+    sValidator("json", listSchema, validationHook),
+    async (c) => {
+      const { page, ...filters } = c.req.valid("json");
+      const { items, pageInfo } = await listEvaluationResults(
+        {
+          criteria: createEvaluationCriterionRepository(c.env),
+          admins: createTargetAdminRepository(c.env, c.req.raw.headers),
+          evaluationResults: createEvaluationResultRepository(c.env),
+        },
+        {
+          evaluationCriterionId: c.req.param("evaluationCriterionId"),
+          actorId: sessionUserOf(c).id,
+          page,
+          filters,
+        },
+      );
+      return pageResponse(c, items, pageInfo);
+    },
+  );
+}

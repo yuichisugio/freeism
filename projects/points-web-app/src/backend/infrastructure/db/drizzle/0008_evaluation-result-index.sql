@@ -1,0 +1,1 @@
+CREATE INDEX `point_ledger_entry_evaluation_result_idx` ON `point_ledger_entry` (`evaluation_criterion_id`,`created_at`,`id`) WHERE "point_ledger_entry"."entry_type" IN ('DIRECT_EVALUATION', 'SUBSTITUTION_EVALUATION') AND "point_ledger_entry"."id" = "point_ledger_entry"."target_ledger_entry_id";
