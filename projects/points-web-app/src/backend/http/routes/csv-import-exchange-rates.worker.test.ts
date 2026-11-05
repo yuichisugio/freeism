@@ -219,10 +219,14 @@ describe("交換倍率のCSVの確定", () => {
     });
     expect(replay.status).toBe(200);
     expect((await replay.json<{ data: unknown }>()).data).toEqual(body.data);
-    expect(await findRateRows()).toEqual([
-      { source: a, target: b, multiplier: "1.5", status: "ACTIVE", version: 1 },
-      { source: a, target: c, multiplier: "3", status: "DISABLED", version: 3 },
-    ]);
+    // 評価軸のIDは乱数のため、並びに依らずに比べる。
+    expect(await findRateRows()).toHaveLength(2);
+    expect(await findRateRows()).toEqual(
+      expect.arrayContaining([
+        { source: a, target: b, multiplier: "1.5", status: "ACTIVE", version: 1 },
+        { source: a, target: c, multiplier: "3", status: "DISABLED", version: 3 },
+      ]),
+    );
     expect(auditLogs()).toEqual([
       expect.objectContaining({
         operation: "commitExchangeRatesCsv",

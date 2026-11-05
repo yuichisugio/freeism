@@ -17,6 +17,14 @@ export interface ExchangeRatePair {
 }
 
 /**
+ * 方向を、`Map`の鍵の文字列にする。
+ * IDは`|`を含まない。
+ */
+export function pairKeyOf(pair: ExchangeRatePair): string {
+  return `${pair.sourceEvaluationCriterionId}|${pair.targetEvaluationCriterionId}`;
+}
+
+/**
  * 保存済みの、ある方向の交換倍率。
  */
 export interface ExchangeRate extends ExchangeRatePair {

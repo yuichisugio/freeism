@@ -1,4 +1,4 @@
-import { getTableColumns, type SQL, sql } from "drizzle-orm";
+import { and, eq, getTableColumns, type SQL, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
@@ -131,6 +131,32 @@ export async function findPointAccountStates(
       state,
     ]),
   );
+}
+
+/**
+ * 操作者が同じ`Idempotency-Key`で確定した入力の行（元取引の初回行）があるかを返す。
+ * キーは操作をまたいで一意のため、操作の種類を区別しない。
+ * 保存した結果の期限が切れた後の同じキーの確定を、`IDEMPOTENCY_KEY_REUSED`にするために使う。
+ * @see ../../../../../docs/specification/v0.2.1/details/all.ja.md#通信idと二重処理防止
+ */
+export async function hasLedgerInputRows(
+  db: DrizzleD1Database,
+  actorUserId: string,
+  idempotencyKey: string,
+): Promise<boolean> {
+  // 部分一意索引`(actor_user_id, idempotency_key, input_row_number)`で引く。
+  const row = await db
+    .select({ id: pointLedgerEntry.id })
+    .from(pointLedgerEntry)
+    .where(
+      and(
+        eq(pointLedgerEntry.actorUserId, actorUserId),
+        eq(pointLedgerEntry.idempotencyKey, idempotencyKey),
+      ),
+    )
+    .limit(1)
+    .get();
+  return row !== undefined;
 }
 
 /**

@@ -8,7 +8,7 @@ import { type ExchangeRequest, type ExchangeView, planExchange } from "./plan-ex
  * @see ../../http/routes/exchange-routes.worker.test.ts
  */
 export async function previewExchange(
-  exchanges: Pick<ExchangeRepository, "readState">,
+  exchanges: Pick<ExchangeRepository, "readStateForRows">,
   { userId, request }: { userId: string; request: ExchangeRequest },
 ): Promise<ExchangeView & { validationHash: string }> {
   const { view, validationHash } = await planExchange(exchanges, { userId, request });

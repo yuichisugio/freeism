@@ -17,6 +17,7 @@ export type CorrectionTriggerKind = (typeof CORRECTION_TRIGGER_KINDS)[number];
  */
 export const CORRECTION_TRIGGER_OPERATIONS: ReadonlySet<IdempotencyOperation> = new Set([
   "MONTHLY_EVALUATION_SETTING_COMMIT",
+  "MONTHLY_EVALUATION_SETTING_CSV_COMMIT",
   "CLAIM_COMMIT",
 ]);
 

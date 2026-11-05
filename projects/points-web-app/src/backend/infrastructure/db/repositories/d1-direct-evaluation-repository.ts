@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 
 import { providerIdOf } from "../../../domain/accounts-connections/accounts-connection";
@@ -20,7 +20,6 @@ import {
 } from "../../../usecases/ports/direct-evaluation-repository";
 import { isUniqueViolation } from "../d1-errors";
 import { account } from "../schema/auth";
-import { pointLedgerEntry } from "../schema/point-ledger";
 import {
   progressIdempotencyResultQueries,
   saveIdempotencyResultQueries,
@@ -33,6 +32,7 @@ import {
 } from "./d1-ledger-follow-up-queries";
 import {
   findPointAccountStates,
+  hasLedgerInputRows,
   isPointAccountConflict,
   pointLedgerCommitQueries,
 } from "./d1-point-ledger-queries";
@@ -76,20 +76,8 @@ export class D1DirectEvaluationRepository implements DirectEvaluationRepository 
     );
   }
 
-  async hasInputRows(actorUserId: string, idempotencyKey: string): Promise<boolean> {
-    // 部分一意索引`(actor_user_id, idempotency_key, input_row_number)`で引く。
-    const row = await this.db
-      .select({ id: pointLedgerEntry.id })
-      .from(pointLedgerEntry)
-      .where(
-        and(
-          eq(pointLedgerEntry.actorUserId, actorUserId),
-          eq(pointLedgerEntry.idempotencyKey, idempotencyKey),
-        ),
-      )
-      .limit(1)
-      .get();
-    return row !== undefined;
+  hasInputRows(actorUserId: string, idempotencyKey: string): Promise<boolean> {
+    return hasLedgerInputRows(this.db, actorUserId, idempotencyKey);
   }
 
   findAccountStates(refs: readonly AccountRef[]): Promise<Map<AccountKey, AccountState>> {

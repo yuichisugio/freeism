@@ -102,6 +102,34 @@ export function planAccountChanges(
   return { ok: true, writes: [...writes.values()] };
 }
 
+/**
+ * 口座の最終値を、次の計算が読む口座の状態へ反映した新しい表を返す。
+ * 行順に計算するCSVで、先の行の結果（先に受け取ったポイントなど）を後の行の計算へ反映するために使う。
+ * `version`は、確定で保存される値（読んだ値の次、新しい口座は1）とする。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#行の処理順と重複
+ * @see ./point-account-plan.test.ts
+ */
+export function applyAccountWrites(
+  current: ReadonlyMap<AccountKey, AccountState>,
+  writes: readonly AccountWrite[],
+): Map<AccountKey, AccountState> {
+  const applied = new Map(current);
+  for (const {
+    userId,
+    evaluationCriterionId,
+    expectedVersion,
+    balance,
+    evaluationTotal,
+  } of writes) {
+    applied.set(accountKeyOf(userId, evaluationCriterionId), {
+      balance,
+      evaluationTotal,
+      version: (expectedVersion ?? 0) + 1,
+    });
+  }
+  return applied;
+}
+
 // --------------------------------------------------
 
 /**

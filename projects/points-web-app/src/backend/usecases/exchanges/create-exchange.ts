@@ -16,9 +16,9 @@ import type { AuditContext, LogWriter } from "../ports/log-writer";
 import { runAudited } from "../run-audited";
 import { UsecaseError } from "../usecase-error";
 import {
+  type EvaluatedExchange,
   type ExchangeRequest,
   type ExchangeView,
-  type PlannedExchange,
   planExchange,
 } from "./plan-exchange";
 
@@ -103,10 +103,12 @@ export async function createExchange(
               criterionVersions: [planned.criteria.source, planned.criteria.target],
               rate: planned.rate,
               result,
+              start: true,
             });
             if (outcome === "COMMITTED") return result;
+            if (outcome === "DUPLICATE_INPUT") break;
           }
-          // 前提の変更が続いたため、確定せずに共通のエラー処理へ任せる。
+          // 前提の変更が続いたか、同じキーの要求が先に確定したため、確定せずに共通のエラー処理へ任せる。
           throw new Error("The exchange was not committed.");
         },
       ),
@@ -116,19 +118,27 @@ export async function createExchange(
 // --------------------------------------------------
 
 /**
- * 計画した交換を、交換元の引き落としの初回行と交換先の加算行にする。
+ * 計算した交換を、交換元の引き落としの初回行と交換先の加算行にする。
  * 両行とも本人へ確定の時刻で帰属させ、累計評価額へ反映しない。
  * 入力の基準と入力額・操作者・通信IDは、初回行へ保存する。
+ * CSVの行は、確定要求の`Idempotency-Key`とCSVの行番号も初回行へ保存する。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#テーブルデータ構造
  */
-function ledgerEntriesOf(
-  { quote }: PlannedExchange,
+export function ledgerEntriesOf(
+  { quote }: Pick<EvaluatedExchange, "quote">,
   {
     userId,
     request,
     requestId,
     committedAt,
-  }: { userId: string; request: ExchangeRequest; requestId: string; committedAt: number },
+    csvInput,
+  }: {
+    userId: string;
+    request: ExchangeRequest;
+    requestId: string;
+    committedAt: number;
+    csvInput?: { idempotencyKey: string; inputRowNumber: number };
+  },
 ): [NewLedgerEntry, NewLedgerEntry] {
   const debitId = createPrefixedId("ledger");
   const creditId = createPrefixedId("ledger");
@@ -151,6 +161,7 @@ function ledgerEntriesOf(
       requestId,
       exchangeAmountBasis: request.input.basis,
       exchangeInputAmount: request.input.amount,
+      ...csvInput,
     },
     {
       ...common,

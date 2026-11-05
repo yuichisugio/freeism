@@ -65,7 +65,7 @@ export interface RequestMonthlyEvaluationSettingVersion extends CriterionMonth {
 
 /**
  * 試算・確定の検証が読む、月別設定と代用関係の状態。
- * `states`は、付与先の各月と、提案の代用元の同じ月の組の状態とする。
+ * `states`は、付与先と評価対象月の各組と、提案の代用元の同じ月の組の状態とする。
  * `substitutionEdges`は、提案の代用元から辿れる、各評価軸の最新のバージョンが代用評価である辺とする。
  * `openTriggers`は、対象の月の未完了の契機とする。
  * `criteria`は、提案の代用元と、付与先の対象の月のバージョンが持つ代用元の評価軸とする。
@@ -107,6 +107,7 @@ export interface StoredSubstitutionSourceEvaluation extends SubstitutionSourceEv
 /**
  * 月別設定の1か月の本体の確定。
  * `expectedVersion`が`null`なら設定を作り、それ以外は現在の`version`が一致する場合だけ1増やす。
+ * `version.csvRowNumber`は、CSVの確定ではその行番号、フォームでは`null`とする。
  * `triggerId`があれば、その月の訂正の契機を作り、バージョンの適用開始時刻を契機の基準時刻とする。
  * `result`は確定後の冪等性の結果とし、最初の月（`start`）ではそのまま保存し、後の月では保存した結果を書き直す。
  */
@@ -120,6 +121,7 @@ export interface MonthlyEvaluationSettingMonthCommit extends CriterionMonth {
     actorUserId: string;
     requestId: string;
     idempotencyKey: string;
+    csvRowNumber: number | null;
     effectiveAt: number;
     confirmationHash: string;
   };
@@ -167,29 +169,32 @@ export interface MonthlyEvaluationSettingRepository {
   findStates(pairs: readonly CriterionMonth[]): Promise<MonthlyEvaluationSettingState[]>;
 
   /**
-   * 付与先の月の試算・確定の検証に使う状態を、1回の読み出しで返す。
+   * 付与先と評価対象月の各組の試算・確定の検証に使う状態を、1回の読み出しで返す。
    * 代用元の軸の`manageable`は、`actorUserId`で判定する。
    */
   findSnapshot(query: {
-    evaluationCriterionId: string;
-    evaluationMonths: readonly string[];
+    targets: readonly CriterionMonth[];
     sources: readonly CriterionMonth[];
     actorUserId: string;
     idempotencyKey: string | null;
   }): Promise<MonthlyEvaluationSettingSnapshot>;
 
   /**
-   * 付与先の各月の評価結果（根）と、代用元の月の採用中の元評価を、1回の読み出しで返す。
-   * 元評価は問い合わせの順に、各問い合わせの中は`(createdAt, id)`の順に返す。
+   * 付与先と評価対象月の各組の評価結果（根）と、代用元の月の採用中の元評価を、1回の読み出しで返す。
+   * 根は`targets`の順に、元評価は問い合わせの順に、各問い合わせの中は`(createdAt, id)`の順に返す。
    */
   findMonthResults(query: {
-    evaluationCriterionId: string;
-    evaluationMonths: readonly string[];
+    targets: readonly CriterionMonth[];
     inputs: readonly SubstitutionInputQuery[];
   }): Promise<{
-    roots: Map<string, MonthlyEvaluationRoot[]>;
+    roots: MonthlyEvaluationRoot[][];
     inputs: StoredSubstitutionSourceEvaluation[][];
   }>;
+
+  /**
+   * 操作者が同じ`Idempotency-Key`で確定した月別設定のバージョンか、入力の行（元取引の初回行）があるかを返す。
+   */
+  hasRequestRows(actorUserId: string, idempotencyKey: string): Promise<boolean>;
 
   /**
    * 1か月の本体（設定・バージョン・契機）と冪等性の結果を1回のbatchで確定する。

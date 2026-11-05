@@ -159,6 +159,16 @@ export function createApp() {
         createEvaluationCriterionRepository:
           evaluationCriterionDependencies.createEvaluationCriterionRepository,
         createPointPackageRepository: pointPackageDependencies.createPointPackageRepository,
+        createExchangeRepository: (env) => new D1ExchangeRepository(drizzle(env.DB)),
+        createTransferRepository: (env) => new D1TransferRepository(drizzle(env.DB)),
+        createAccountsConnectionRepository: (env) =>
+          new D1AccountsConnectionRepository(drizzle(env.DB)),
+        createAccountsGateway: (env, logContext) =>
+          createHttpAccountsGateway(env, { logWriter: structuredLogWriter, logContext }),
+        createDirectEvaluationRepository: (env) =>
+          new D1DirectEvaluationRepository(drizzle(env.DB)),
+        createMonthlyEvaluationSettingRepository: (env) =>
+          new D1MonthlyEvaluationSettingRepository(drizzle(env.DB)),
         createIdempotencyDependencies,
         logWriter: structuredLogWriter,
       }),

@@ -19,7 +19,6 @@ import type { DirectEvaluationRepository } from "../../usecases/ports/direct-eva
 import type { MonthlyEvaluationSettingRepository } from "../../usecases/ports/monthly-evaluation-setting-repository";
 import type { EvaluationCriterionRepository } from "../../usecases/ports/evaluation-criterion-repository";
 import type { AuditContext, LogWriter } from "../../usecases/ports/log-writer";
-import type { TargetAdminRepository } from "../../usecases/ports/target-admin-repository";
 import type { V1Env } from "../api-env";
 import { auditContextOf } from "../audit-context";
 import { sessionUserOf } from "../auth/authentication-middleware";
@@ -34,7 +33,6 @@ import { successResponse } from "../success-response";
  */
 export interface DirectEvaluationRouteDependencies {
   createEvaluationCriterionRepository: (env: Env) => EvaluationCriterionRepository;
-  createTargetAdminRepository: (env: Env, headers: Headers) => TargetAdminRepository;
   createAccountsConnectionRepository: (env: Env) => AccountsConnectionRepository;
   createAccountsGateway: (env: Env, logContext: AuditContext) => AccountsGateway;
   createDirectEvaluationRepository: (env: Env) => DirectEvaluationRepository;
@@ -109,7 +107,6 @@ const commitSchema = v.object({
 export function createDirectEvaluationRoutes(dependencies: DirectEvaluationRouteDependencies) {
   const planningOf = <E extends V1Env>(c: Context<E>): DirectEvaluationPlanningDependencies => ({
     criteria: dependencies.createEvaluationCriterionRepository(c.env),
-    admins: dependencies.createTargetAdminRepository(c.env, c.req.raw.headers),
     connections: dependencies.createAccountsConnectionRepository(c.env),
     gateway: dependencies.createAccountsGateway(c.env, auditContextOf(c)),
     directEvaluations: dependencies.createDirectEvaluationRepository(c.env),

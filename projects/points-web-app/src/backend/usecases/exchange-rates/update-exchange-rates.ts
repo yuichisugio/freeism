@@ -1,7 +1,8 @@
-import type {
-  ExchangeRate,
-  ExchangeRateChange,
-  ExchangeRatePair,
+import {
+  type ExchangeRate,
+  type ExchangeRateChange,
+  type ExchangeRatePair,
+  pairKeyOf,
   ExchangeRateStatus,
 } from "../../domain/exchange-rates/exchange-rate";
 import { formatAmount } from "../../domain/money/amount";
@@ -94,14 +95,6 @@ export async function updateExchangeRates(
 }
 
 // --------------------------------------------------
-
-/**
- * 方向を、`Map`の鍵の文字列にする。
- * IDは`|`を含まない。
- */
-export function pairKeyOf(pair: ExchangeRatePair): string {
-  return `${pair.sourceEvaluationCriterionId}|${pair.targetEvaluationCriterionId}`;
-}
 
 /**
  * 1つの要素の失敗を、存在と閲覧権限・管理権限・`version`の順に検査する。

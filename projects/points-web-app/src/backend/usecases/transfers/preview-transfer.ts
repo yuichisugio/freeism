@@ -8,7 +8,7 @@ import { planTransfer, type TransferRequest, type TransferView } from "./plan-tr
  * @see ../../http/routes/transfer-routes.worker.test.ts
  */
 export async function previewTransfer(
-  transfers: Pick<TransferRepository, "readState">,
+  transfers: Pick<TransferRepository, "readStateForRows">,
   { senderId, request }: { senderId: string; request: TransferRequest },
 ): Promise<TransferView & { validationHash: string }> {
   const { view, validationHash } = await planTransfer(transfers, { senderId, request });

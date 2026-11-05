@@ -5,7 +5,7 @@ import {
 } from "../../domain/direct-evaluations/direct-evaluation";
 import {
   type DirectEvaluationPlanningDependencies,
-  planDirectEvaluations,
+  planDirectEvaluationsOfCriterion,
   validationHashOf,
 } from "./plan-direct-evaluations";
 
@@ -29,7 +29,7 @@ export async function previewDirectEvaluations(
     entries,
   }: { actorId: string; evaluationCriterionId: string; entries: readonly DirectEvaluationInput[] },
 ): Promise<{ entries: DirectEvaluationPreviewEntry[]; validationHash: string }> {
-  const planned = await planDirectEvaluations(deps, {
+  const planned = await planDirectEvaluationsOfCriterion(deps, {
     actorId,
     evaluationCriterionId,
     entries: entries.map((input, index) => ({ index, input })),

@@ -5,6 +5,7 @@ import {
   type AccountReflection,
   type AccountState,
   accountKeyOf,
+  applyAccountWrites,
   planAccountChanges,
 } from "./point-account-plan";
 
@@ -159,6 +160,65 @@ describe("planAccountChanges", () => {
       reason: "AMOUNT_OUT_OF_RANGE",
       userId: USER,
       evaluationCriterionId: AXIS,
+    });
+  });
+});
+
+/**
+ * 口座の最終値を、次の計算が読む口座の状態へ反映することを確かめる。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#行の処理順と重複
+ */
+describe("applyAccountWrites", () => {
+  it("書き込んだ口座を最終値と次のversionで置き換え、ほかの口座を保ち、元の表を変えない", () => {
+    const current = accountsOf("5", "7", 3);
+    const other = accountKeyOf(USER, "axis-2");
+    current.set(other, {
+      balance: new BigNumber(1),
+      evaluationTotal: new BigNumber(1),
+      version: 9,
+    });
+
+    const applied = applyAccountWrites(current, [
+      {
+        userId: USER,
+        evaluationCriterionId: AXIS,
+        expectedVersion: 3,
+        balance: new BigNumber(2),
+        evaluationTotal: new BigNumber(7),
+      },
+      {
+        userId: "user-2",
+        evaluationCriterionId: AXIS,
+        expectedVersion: null,
+        balance: new BigNumber(4),
+        evaluationTotal: new BigNumber(0),
+      },
+    ]);
+
+    const textOfState = (state: AccountState | undefined) => ({
+      balance: state?.balance.toFixed(),
+      evaluationTotal: state?.evaluationTotal.toFixed(),
+      version: state?.version,
+    });
+    expect(textOfState(applied.get(accountKeyOf(USER, AXIS)))).toEqual({
+      balance: "2",
+      evaluationTotal: "7",
+      version: 4,
+    });
+    expect(textOfState(applied.get(accountKeyOf("user-2", AXIS)))).toEqual({
+      balance: "4",
+      evaluationTotal: "0",
+      version: 1,
+    });
+    expect(textOfState(applied.get(other))).toEqual({
+      balance: "1",
+      evaluationTotal: "1",
+      version: 9,
+    });
+    expect(textOfState(current.get(accountKeyOf(USER, AXIS)))).toEqual({
+      balance: "5",
+      evaluationTotal: "7",
+      version: 3,
     });
   });
 });

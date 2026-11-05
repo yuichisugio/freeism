@@ -64,13 +64,13 @@ export interface MonthlyEvaluationSettingResultData {
 /**
  * 1か月の本体のbatchと、結果の読み直しの呼び出し回数。
  */
-const MONTH_COMMIT_D1_CALLS = 1;
+export const MONTH_COMMIT_D1_CALLS = 1;
 const RESULT_REREAD_D1_CALLS = 1;
 
 /**
  * 1か月の本体の、位置の逆転での試行の回数。
  */
-const MONTH_COMMIT_ATTEMPTS = 2;
+export const MONTH_COMMIT_ATTEMPTS = 2;
 
 /**
  * 月別設定の各月を、古い順に1か月ずつ確定する。
@@ -295,8 +295,6 @@ class MonthCommitter {
    * 計画した月の本体を確定し、確定後の結果を返す。
    * 応答の代用元は、操作者が見られない非公開の代用元のこともあるため、補った代用元ではなく要求で送った値にする。
    * `current`が`null`なら最初の月として結果を作り、それ以外は保存した結果へ月を書き足す。
-   * バージョンの適用開始時刻は、確定の直前に取った時刻と、直前のバージョンより1ミリ秒後のうち遅い方とする。
-   * 契機の位置より後の元取引か契機が先に確定していたら、時刻とIDを取り直して1回だけ確定し直す。
    * 同じキーのバージョンか結果が先に確定していた場合と、逆転が続いた場合は、確定せずに`null`を返す。
    */
   async commit(
@@ -304,46 +302,34 @@ class MonthCommitter {
     current: IdempotencyResult<MonthlyEvaluationSettingResultData> | null,
     inputPending: boolean,
   ): Promise<IdempotencyResult<MonthlyEvaluationSettingResultData> | null> {
-    const { monthlySettings, clock, idempotency } = this.deps;
     const { actorId, evaluationCriterionId, requestId, request, items } = this.context;
-    const { index, item, latestVersion, needsTrigger, confirmationHash } = planned;
+    const { index, item } = planned;
     const requested = items[index]!;
-    const { evaluationMonth, expectedVersion } = item;
-    const value =
-      item.evaluationMode === "SUBSTITUTION"
-        ? {
-            evaluationMode: item.evaluationMode,
-            sourceEvaluationCriterionId: item.sourceEvaluationCriterionId,
-            coefficient: item.coefficient,
-          }
-        : {
-            evaluationMode: item.evaluationMode,
-            sourceEvaluationCriterionId: null,
-            coefficient: null,
-          };
+    const value = settingValueOf(item);
     const view: MonthlyEvaluationSettingView = {
       evaluationCriterionId,
-      evaluationMonth,
+      evaluationMonth: item.evaluationMonth,
       ...value,
       sourceEvaluationCriterionId:
         requested.evaluationMode === "SUBSTITUTION"
           ? (requested.sourceEvaluationCriterionId ?? null)
           : null,
       coefficient: value.coefficient === null ? null : formatAmount(value.coefficient),
-      version: (expectedVersion ?? 0) + 1,
+      version: (item.expectedVersion ?? 0) + 1,
     };
-    for (let attempt = 0; attempt < MONTH_COMMIT_ATTEMPTS; attempt += 1) {
-      if (attempt > 0 && idempotency.followUps.budget.remainingCalls() < MONTH_COMMIT_D1_CALLS) {
-        return null;
-      }
-      const committedAt = clock();
-      const pending = { followUpPending: needsTrigger, inputPending };
-      const data = {
-        settings: [...(current?.data.settings ?? []), view],
-        completion: completionOf(pending),
-      };
-      const result =
-        current === null
+    const outcome = await commitPlannedMonth(this.deps, {
+      actorId,
+      requestId,
+      request,
+      planned,
+      csvRowNumber: null,
+      start: current === null,
+      resultOf: (committedAt, pending) => {
+        const data = {
+          settings: [...(current?.data.settings ?? []), view],
+          completion: completionOf(pending),
+        };
+        return current === null
           ? createIdempotencyResult({
               scope: request.scope,
               requestHash: request.requestHash,
@@ -354,40 +340,116 @@ class MonthCommitter {
               ...pending,
             })
           : progressIdempotencyResult(current, { data, committedAt, ...pending });
-      const outcome = await monthlySettings.commitMonth({
-        evaluationCriterionId,
-        evaluationMonth,
-        expectedVersion,
-        version: {
-          id: createPrefixedId("mesver"),
-          ...value,
-          actorUserId: actorId,
-          requestId,
-          idempotencyKey: request.scope.idempotencyKey,
-          effectiveAt: Math.max(committedAt, (latestVersion?.effectiveAt ?? -1) + 1),
-          confirmationHash,
-        },
-        triggerId: needsTrigger ? createPrefixedId("ctrg") : null,
-        committedAt,
-        result,
-        start: current === null,
-      });
-      switch (outcome) {
-        case "COMMITTED":
-          this.committedCount += 1;
-          return result;
-        case "VERSION_CONFLICT":
-          throw new UsecaseError("VERSION_CONFLICT", { evaluationMonths: [evaluationMonth] });
-        case "IN_PROGRESS":
-          throw new UsecaseError("MONTHLY_EVALUATION_IN_PROGRESS", {
-            evaluationMonths: [evaluationMonth],
-          });
-        case "DUPLICATE":
-          return null;
-        case "POSITION_INVERTED":
-          continue;
-      }
+      },
+      inputPending,
+    });
+    if (outcome === "VERSION_CONFLICT" || outcome === "MONTHLY_EVALUATION_IN_PROGRESS") {
+      throw new UsecaseError(outcome, { evaluationMonths: [item.evaluationMonth] });
     }
-    return null;
+    if (outcome !== null) this.committedCount += 1;
+    return outcome;
   }
+}
+
+/**
+ * 計画した1か月の本体（設定・バージョン・契機）と冪等性の結果を、1回のbatchで確定する。
+ * `resultOf`は、確定の時刻と残りの有無から、確定後の冪等性の結果を作る。
+ * バージョンの適用開始時刻は、確定の直前に取った時刻と、直前のバージョンより1ミリ秒後のうち遅い方とする。
+ * 契機の位置より後の元取引か契機が先に確定していたら、時刻とIDを取り直して1回だけ確定し直す。
+ * 設定の`version`の競合と、その月の未完了の契機は、そのコードを返す。
+ * 同じキーのバージョンか結果が先に確定していた場合と、逆転が続いた場合は、確定せずに`null`を返す。
+ * フォームとCSVの確定が使う。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#分割確定と再開
+ */
+export async function commitPlannedMonth<TData>(
+  {
+    monthlySettings,
+    clock,
+    idempotency,
+  }: {
+    monthlySettings: Pick<MonthlyEvaluationSettingRepository, "commitMonth">;
+    clock: () => number;
+    idempotency: IdempotencyDependencies;
+  },
+  {
+    actorId,
+    requestId,
+    request,
+    planned: { criterion, item, latestVersion, needsTrigger, confirmationHash },
+    csvRowNumber,
+    start,
+    resultOf,
+    inputPending,
+  }: {
+    actorId: string;
+    requestId: string;
+    request: IdempotentRequest;
+    planned: PlannedMonthlyEvaluationSetting;
+    csvRowNumber: number | null;
+    start: boolean;
+    resultOf: (
+      committedAt: number,
+      pending: { followUpPending: boolean; inputPending: boolean },
+    ) => IdempotencyResult<TData>;
+    inputPending: boolean;
+  },
+): Promise<
+  IdempotencyResult<TData> | "VERSION_CONFLICT" | "MONTHLY_EVALUATION_IN_PROGRESS" | null
+> {
+  for (let attempt = 0; attempt < MONTH_COMMIT_ATTEMPTS; attempt += 1) {
+    if (attempt > 0 && idempotency.followUps.budget.remainingCalls() < MONTH_COMMIT_D1_CALLS) {
+      return null;
+    }
+    const committedAt = clock();
+    const result = resultOf(committedAt, { followUpPending: needsTrigger, inputPending });
+    const outcome = await monthlySettings.commitMonth({
+      evaluationCriterionId: criterion.id,
+      evaluationMonth: item.evaluationMonth,
+      expectedVersion: item.expectedVersion,
+      version: {
+        id: createPrefixedId("mesver"),
+        ...settingValueOf(item),
+        actorUserId: actorId,
+        requestId,
+        idempotencyKey: request.scope.idempotencyKey,
+        csvRowNumber,
+        effectiveAt: Math.max(committedAt, (latestVersion?.effectiveAt ?? -1) + 1),
+        confirmationHash,
+      },
+      triggerId: needsTrigger ? createPrefixedId("ctrg") : null,
+      committedAt,
+      result,
+      start,
+    });
+    switch (outcome) {
+      case "COMMITTED":
+        return result;
+      case "VERSION_CONFLICT":
+        return "VERSION_CONFLICT";
+      case "IN_PROGRESS":
+        return "MONTHLY_EVALUATION_IN_PROGRESS";
+      case "DUPLICATE":
+        return null;
+      case "POSITION_INVERTED":
+        continue;
+    }
+  }
+  return null;
+}
+
+/**
+ * 計画した1か月の、保存する方式・代用元・係数を返す。
+ */
+function settingValueOf(item: PlannedMonthlyEvaluationSetting["item"]) {
+  return item.evaluationMode === "SUBSTITUTION"
+    ? {
+        evaluationMode: item.evaluationMode,
+        sourceEvaluationCriterionId: item.sourceEvaluationCriterionId,
+        coefficient: item.coefficient,
+      }
+    : {
+        evaluationMode: item.evaluationMode,
+        sourceEvaluationCriterionId: null,
+        coefficient: null,
+      };
 }

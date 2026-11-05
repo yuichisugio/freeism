@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { parseAmount } from "../../domain/money/amount";
+import { UsecaseError } from "../usecase-error";
 import {
   amountTotalsOf,
   csvCommitResponseOf,
   csvCommitResultOf,
   csvRowFailureOf,
   duplicateGroupsOf,
+  rowErrorsOfFailure,
   requestHashOf,
   rowHash,
   validationHashOf,
@@ -196,6 +198,10 @@ describe("csvRowFailureOf", () => {
     [["VERSION_CONFLICT", "PERMISSION_DENIED", "CSV_DUPLICATE_TARGET"], "VALIDATION_FAILED"],
     [["VERSION_CONFLICT", "PERMISSION_DENIED"], "PERMISSION_DENIED"],
     [["VERSION_CONFLICT"], "VERSION_CONFLICT"],
+    [["INSUFFICIENT_BALANCE", "VERSION_CONFLICT"], "VERSION_CONFLICT"],
+    [["INSUFFICIENT_BALANCE", "EXCHANGE_DISABLED"], "INSUFFICIENT_BALANCE"],
+    [["EXCHANGE_DISABLED", "INSUFFICIENT_BALANCE"], "EXCHANGE_DISABLED"],
+    [["INSUFFICIENT_BALANCE", "AMOUNT_NOT_MULTIPLE_OF_MINIMUM_UNIT"], "VALIDATION_FAILED"],
   ])("確定は、行の誤り %j を %s にし、全行の誤りを返す", (codes, expected) => {
     const errors = codes.map((code, index) => errorOf(index + 2, code));
 
@@ -203,5 +209,27 @@ describe("csvRowFailureOf", () => {
 
     expect(failure.code).toBe(expected);
     expect(failure.details.errors).toEqual(errors);
+  });
+});
+
+/**
+ * 行の計算の業務の失敗を、行番号付きの誤りにすることを確かめる。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#query-apiv1csv-importsoperationpreview
+ */
+describe("rowErrorsOfFailure", () => {
+  it("入力エラーは、項目名をそのまま列名にして行番号を付ける", () => {
+    const failure = new UsecaseError("VALIDATION_FAILED", {
+      errors: [{ field: "amount", code: "AMOUNT_OUT_OF_RANGE", message: "m" }],
+    });
+
+    expect(rowErrorsOfFailure(4, failure)).toEqual([
+      { row: 4, field: "amount", code: "AMOUNT_OUT_OF_RANGE", message: "m" },
+    ]);
+  });
+
+  it("操作固有のコードは、列を持たない行の誤りにする", () => {
+    expect(rowErrorsOfFailure(3, new UsecaseError("INSUFFICIENT_BALANCE"))).toEqual([
+      { row: 3, code: "INSUFFICIENT_BALANCE", message: expect.any(String) },
+    ]);
   });
 });

@@ -201,15 +201,14 @@ async function setTransferEnabled(criterionId: string, enabled: boolean): Promis
  * 読んだ後・batchの前にほかの要求が条件を変えた場合を再現する。
  */
 function changeAfterFirstRead(change: () => Promise<unknown>): void {
-  vi.spyOn(D1TransferRepository.prototype, "readState").mockImplementationOnce(async function (
-    this: D1TransferRepository,
-    ...args
-  ) {
-    // 1回分の差し替えは呼び出しで使い切るため、同じメソッドの呼び出しは元の実装を通る。
-    const state = await this.readState(...args);
-    await change();
-    return state;
-  });
+  vi.spyOn(D1TransferRepository.prototype, "readStateForRows").mockImplementationOnce(
+    async function (this: D1TransferRepository, ...args) {
+      // 1回分の差し替えは呼び出しで使い切るため、同じメソッドの呼び出しは元の実装を通る。
+      const state = await this.readStateForRows(...args);
+      await change();
+      return state;
+    },
+  );
 }
 
 // --------------------------------------------------

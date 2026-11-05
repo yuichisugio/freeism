@@ -1,7 +1,11 @@
 import type BigNumber from "bignumber.js";
 
 import { hashCanonicalJson } from "../../../shared/utils/canonical-json-hash";
-import type { ExchangeRate, ExchangeRatePair } from "../../domain/exchange-rates/exchange-rate";
+import {
+  type ExchangeRate,
+  type ExchangeRatePair,
+  pairKeyOf,
+} from "../../domain/exchange-rates/exchange-rate";
 import {
   type ExchangeAmountInput,
   type ExchangeQuote,
@@ -55,32 +59,56 @@ export interface ExchangeView {
 }
 
 /**
- * 計画した交換。
+ * 状態から計算した交換。
  * 確定は、`criteria`と`rate`の`version`と口座の`version`を照らして、`accountWrites`を保存する。
  */
-export interface PlannedExchange {
+export interface EvaluatedExchange {
   criteria: { source: ExchangeCriterion; target: ExchangeCriterion };
   rate: ExchangeRate;
   quote: ExchangeQuote;
   accountWrites: AccountWrite[];
   view: ExchangeView;
+}
+
+/**
+ * 計画した交換。
+ */
+export interface PlannedExchange extends EvaluatedExchange {
   validationHash: string;
 }
 
 /**
  * 本人の交換を、現在の両軸・倍率・口座から検証して計算する。
- * 検査は、閲覧できない軸と入力額の単位（422）、交換の許可（409 `EXCHANGE_DISABLED`）、倍率（409 `EXCHANGE_RATE_UNAVAILABLE`）、組数0（422）、残高（409 `INSUFFICIENT_BALANCE`）の順とする。
- * 閲覧できる軸は、公開の軸、本人が管理者か`appAdmin`の軸、本人が口座を持つ軸とし、存在しない軸と区別しない。
  * 何も書かない。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#ポイント交換する機能
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#ポイント交換のapi
  * @see ../../http/routes/exchange-routes.worker.test.ts
  */
 export async function planExchange(
-  exchanges: Pick<ExchangeRepository, "readState">,
+  exchanges: Pick<ExchangeRepository, "readStateForRows">,
   { userId, request }: { userId: string; request: ExchangeRequest },
 ): Promise<PlannedExchange> {
-  const state = await exchanges.readState({ userId, pair: request });
+  const state = await exchanges.readStateForRows({ userId, pairs: [request] });
+  const evaluated = evaluateExchange(state, userId, request);
+  return {
+    ...evaluated,
+    validationHash: await hashCanonicalJson(confirmationOf(request, evaluated.view)),
+  };
+}
+
+/**
+ * 読んだ状態から、本人の1件の交換を検証して計算する。
+ * 検査は、閲覧できない軸と入力額の単位（422）、交換の許可（409 `EXCHANGE_DISABLED`）、倍率（409 `EXCHANGE_RATE_UNAVAILABLE`）、組数0（422）、残高（409 `INSUFFICIENT_BALANCE`）の順とする。
+ * 閲覧できる軸は、公開の軸、本人が管理者か`appAdmin`の軸、本人が口座を持つ軸とし、存在しない軸と区別しない。
+ * CSVは、先の行の`accountWrites`を`applyAccountWrites()`で反映した状態を渡し、先に受け取ったポイントを後の行で使う。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#ポイント交換する機能
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#行の処理順と重複
+ */
+export function evaluateExchange(
+  state: ExchangeState,
+  userId: string,
+  request: ExchangeRequest,
+): EvaluatedExchange {
   const criteria = viewableCriteriaOf(state, userId, request);
   const inputField = inputFieldOf(request.input);
   const inputUnit = (request.input.basis === "SOURCE_AMOUNT" ? criteria.source : criteria.target)
@@ -95,8 +123,8 @@ export async function planExchange(
   if (!criteria.source.exchangeEnabled || !criteria.target.exchangeEnabled) {
     throw new UsecaseError("EXCHANGE_DISABLED");
   }
-  const { rate } = state;
-  if (rate === null || rate.status === "DISABLED") {
+  const rate = state.rates.get(pairKeyOf(request));
+  if (rate === undefined || rate.status === "DISABLED") {
     throw new UsecaseError("EXCHANGE_RATE_UNAVAILABLE");
   }
   const quote = quoteExchange({
@@ -148,13 +176,28 @@ export async function planExchange(
       ? {}
       : { unusedSourceAmount: formatAmount(quote.unusedSourceAmount) }),
   };
+  return { criteria, rate, quote, accountWrites: accountPlan.writes, view };
+}
+
+/**
+ * 利用者が確認した項目を返す。
+ * 対象は両軸、入力の基準と入力額、実消費額・実受取額・適用倍率・両軸の最小単位、上限指定のときの上限の未使用額とする。
+ * 交換後の残高は、確定までに変わり得るため含めない。
+ * フォームの`validationHash`と、CSVの行の確認値の元にする。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#csvの要求形式と容量上限
+ */
+export function confirmationOf(request: ExchangeRequest, view: ExchangeView) {
   return {
-    criteria,
-    rate,
-    quote,
-    accountWrites: accountPlan.writes,
-    view,
-    validationHash: await validationHashOf(request, view),
+    sourceEvaluationCriterionId: request.sourceEvaluationCriterionId,
+    targetEvaluationCriterionId: request.targetEvaluationCriterionId,
+    basis: request.input.basis,
+    inputAmount: formatAmount(request.input.amount),
+    consumedAmount: view.consumedAmount,
+    receivedAmount: view.receivedAmount,
+    multiplier: view.multiplier,
+    sourceMinimumUnit: view.source.minimumUnit,
+    targetMinimumUnit: view.target.minimumUnit,
+    unusedSourceAmount: view.unusedSourceAmount ?? null,
   };
 }
 
@@ -220,25 +263,4 @@ function criterionViewOf(
     minimumUnit: formatAmount(criterion.minimumUnit),
     balanceAfter: formatAmount(balanceAfter),
   };
-}
-
-/**
- * 利用者が確認した項目から、`validationHash`を求める。
- * 対象は両軸、入力の基準と入力額、実消費額・実受取額・適用倍率・両軸の最小単位、上限指定のときの上限の未使用額とする。
- * 交換後の残高は、確定までに変わり得るため含めない。
- * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#csvの要求形式と容量上限
- */
-function validationHashOf(request: ExchangeRequest, view: ExchangeView): Promise<string> {
-  return hashCanonicalJson({
-    sourceEvaluationCriterionId: request.sourceEvaluationCriterionId,
-    targetEvaluationCriterionId: request.targetEvaluationCriterionId,
-    basis: request.input.basis,
-    inputAmount: formatAmount(request.input.amount),
-    consumedAmount: view.consumedAmount,
-    receivedAmount: view.receivedAmount,
-    multiplier: view.multiplier,
-    sourceMinimumUnit: view.source.minimumUnit,
-    targetMinimumUnit: view.target.minimumUnit,
-    unusedSourceAmount: view.unusedSourceAmount ?? null,
-  });
 }

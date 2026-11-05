@@ -103,9 +103,23 @@ const COMMIT_FAILURE_PRIORITY = [
 ] as const satisfies readonly UsecaseErrorCode[];
 
 /**
+ * 行順に確定する操作で、行ごとの実行不可・残高不足などを表す操作固有のコード。
+ * 確定で値・権限・`version`の誤りがなければ、最初の行のこのコードを最上位のコードにする。
+ */
+const OPERATION_FAILURE_CODES: ReadonlySet<string> = new Set<UsecaseErrorCode>([
+  "EXCHANGE_DISABLED",
+  "EXCHANGE_RATE_UNAVAILABLE",
+  "TRANSFER_DISABLED",
+  "INSUFFICIENT_BALANCE",
+  "ACCOUNTS_CONNECTION_NOT_ACTIVE",
+  "MONTHLY_EVALUATION_IN_PROGRESS",
+  "SUBSTITUTION_SOURCE_NOT_CONFIRMED",
+]);
+
+/**
  * 全行の業務の誤りを、1つの例外にする。
  * 検証は常に`422 VALIDATION_FAILED`とする。
- * 確定は`422 VALIDATION_FAILED`、`403 PERMISSION_DENIED`、`409 VERSION_CONFLICT`の順に優先し、権限と`version`以外の誤りが1つでもあれば422とする。
+ * 確定は`422 VALIDATION_FAILED`、`403 PERMISSION_DENIED`、`409 VERSION_CONFLICT`、最初の行の操作固有のコードの順に優先し、それ以外の誤りが1つでもあれば422とする。
  * `errors[]`には、どちらも全行の誤りを入れる。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#post-apiv1csv-importsoperation
  * @see ./csv-import.test.ts
@@ -116,14 +130,44 @@ export function csvRowFailureOf(
 ): UsecaseError {
   const codes = new Set(errors.map(({ code }) => code));
   const priorityCode = COMMIT_FAILURE_PRIORITY.find((code) => codes.has(code));
-  const onlyPriorityCodes = [...codes].every((code) =>
-    (COMMIT_FAILURE_PRIORITY as readonly string[]).includes(code),
+  const onlyRowFailures = [...codes].every(
+    (code) =>
+      (COMMIT_FAILURE_PRIORITY as readonly string[]).includes(code) ||
+      OPERATION_FAILURE_CODES.has(code),
   );
+  if (phase === "PREVIEW" || !onlyRowFailures) {
+    return new UsecaseError("VALIDATION_FAILED", { errors });
+  }
   const code =
-    phase === "COMMIT" && onlyPriorityCodes && priorityCode !== undefined
-      ? priorityCode
-      : "VALIDATION_FAILED";
+    priorityCode ??
+    (errors.find(({ code }) => OPERATION_FAILURE_CODES.has(code))!.code as UsecaseErrorCode);
   return new UsecaseError(code, { errors });
+}
+
+/**
+ * 行の計算が投げた業務の失敗を、その行の誤りにする。
+ * 入力エラーは、項目名と同じ列名のまま行番号を付け、操作固有のコードは列を持たない行の誤りにする。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#query-apiv1csv-importsoperationpreview
+ * @see ./csv-import.test.ts
+ */
+export function rowErrorsOfFailure(row: number, failure: UsecaseError): UsecaseFieldError[] {
+  if (failure.code === "VALIDATION_FAILED" && failure.details.errors !== undefined) {
+    return failure.details.errors.map((error) => ({ ...error, row }));
+  }
+  return [{ row, code: failure.code, message: "Fix this row and upload the file again." }];
+}
+
+/**
+ * 1行を計算し、業務の条件で計算できなければ、その行の誤りを返す。
+ * 行順に計算するCSVで、計算できない行があっても後の行の誤りまで集めるために使う。
+ */
+export function evaluateCsvRow<T>(row: number, evaluate: () => T): T | UsecaseFieldError[] {
+  try {
+    return evaluate();
+  } catch (error) {
+    if (error instanceof UsecaseError) return rowErrorsOfFailure(row, error);
+    throw error;
+  }
 }
 
 // --------------------------------------------------
@@ -285,4 +329,49 @@ export function amountTotalsOf(
     positiveTotal: formatAmount(positive),
     negativeTotal: formatAmount(negative),
   }));
+}
+
+// --------------------------------------------------
+
+/**
+ * 行順に確定するCSVの、確認画面に表示する1行の計画。
+ * `amounts`は評価軸ごとの符号付きの増減額、`duplicate`は同じ内容の新規行を見分ける鍵と、組の合計に足す額とする。
+ */
+export interface CsvRowPreviewSource<TView> {
+  row: number;
+  confirmationHash: string;
+  view: TView;
+  amounts: readonly { evaluationCriterionId: string; amount: BigNumber }[];
+  duplicate: { key: string; amount: BigNumber | null } | null;
+}
+
+/**
+ * 行順に確定するCSVの検証の応答。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#query-apiv1csv-importsoperationpreview
+ */
+export interface CsvRowPreview<TView> {
+  rowCount: number;
+  rows: TView[];
+  amountTotals: AmountTotal[];
+  duplicateGroups: DuplicateGroup[];
+  validationHash: string;
+}
+
+/**
+ * 計画した全行から、行順に確定するCSVの検証の応答を作る。
+ */
+export async function csvRowPreviewOf<TView>(
+  rows: readonly CsvRowPreviewSource<TView>[],
+): Promise<CsvRowPreview<TView>> {
+  return {
+    rowCount: rows.length,
+    rows: rows.map(({ view }) => view),
+    amountTotals: amountTotalsOf(rows.flatMap(({ amounts }) => amounts)),
+    duplicateGroups: duplicateGroupsOf(
+      rows.flatMap(({ row, duplicate }) => (duplicate === null ? [] : [{ row, ...duplicate }])),
+    ),
+    validationHash: await validationHashOf(
+      rows.map(({ row, confirmationHash }) => ({ row, hash: confirmationHash })),
+    ),
+  };
 }

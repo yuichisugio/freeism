@@ -112,10 +112,12 @@ export async function createTransfer(
               criterion: planned.criterion,
               recipientUserId: request.recipientUserId,
               result,
+              start: true,
             });
             if (outcome === "COMMITTED") return result;
+            if (outcome === "DUPLICATE_INPUT") break;
           }
-          // 前提の変更が続いたため、確定せずに共通のエラー処理へ任せる。
+          // 前提の変更が続いたか、同じキーの要求が先に確定したため、確定せずに共通のエラー処理へ任せる。
           throw new Error("The transfer was not committed.");
         },
       ),
@@ -129,18 +131,21 @@ export async function createTransfer(
  * 引き落としの行を元取引とし、受取人の加算行を分配の根とする。
  * 両行ともそれぞれの本人へ確定の時刻で帰属させ、累計評価額へ反映しない。
  * 操作者・通信IDは、初回行へ保存する。
+ * CSVの行は、確定要求の`Idempotency-Key`とCSVの行番号も初回行へ保存する。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#テーブルデータ構造
  */
-function ledgerEntriesOf({
+export function ledgerEntriesOf({
   senderId,
   request,
   requestId,
   committedAt,
+  csvInput,
 }: {
   senderId: string;
   request: TransferRequest;
   requestId: string;
   committedAt: number;
+  csvInput?: { idempotencyKey: string; inputRowNumber: number };
 }): [NewLedgerEntry, NewLedgerEntry] {
   const debitId = createPrefixedId("ledger");
   const creditId = createPrefixedId("ledger");
@@ -161,6 +166,7 @@ function ledgerEntriesOf({
       userId: senderId,
       actorUserId: senderId,
       requestId,
+      ...csvInput,
     },
     {
       ...common,

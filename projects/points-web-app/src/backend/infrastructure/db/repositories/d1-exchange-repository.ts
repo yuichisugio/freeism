@@ -1,8 +1,8 @@
-import { and, eq, exists, inArray, not, or, sql } from "drizzle-orm";
+import { and, eq, exists, not, or, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 
-import type { ExchangeRatePair } from "../../../domain/exchange-rates/exchange-rate";
+import { type ExchangeRatePair, pairKeyOf } from "../../../domain/exchange-rates/exchange-rate";
 import {
   pointResultDeltasOf,
   pointResultOperationOf,
@@ -14,15 +14,22 @@ import type {
   ExchangeRepository,
   ExchangeState,
 } from "../../../usecases/ports/exchange-repository";
-import { isNotNullViolation } from "../d1-errors";
+import { isNotNullViolation, isUniqueViolation } from "../d1-errors";
 import { evaluationCriterion, evaluationCriterionVersion } from "../schema/evaluation-criterion";
 import { exchangeRate } from "../schema/exchange-rate";
 import { pointAccount, pointLedgerEntry } from "../schema/point-ledger";
 import { latestVersion } from "./d1-evaluation-criterion-repository";
-import { saveIdempotencyResultQueries } from "./d1-idempotency-result-repository";
+import {
+  progressIdempotencyResultQueries,
+  saveIdempotencyResultQueries,
+} from "./d1-idempotency-result-repository";
 import { isOriginPositionInverted, originPositionGuardQueries } from "./d1-ledger-position-queries";
 import { pointResultNotificationQueries } from "./d1-notification-queries";
-import { isPointAccountConflict, pointLedgerCommitQueries } from "./d1-point-ledger-queries";
+import {
+  hasLedgerInputRows,
+  isPointAccountConflict,
+  pointLedgerCommitQueries,
+} from "./d1-point-ledger-queries";
 import { manageableBy } from "./manageable-sql";
 
 /**
@@ -34,14 +41,26 @@ import { manageableBy } from "./manageable-sql";
 export class D1ExchangeRepository implements ExchangeRepository {
   constructor(private readonly db: DrizzleD1Database) {}
 
-  async readState({
+  async readStateForRows({
     userId,
-    pair,
+    pairs,
   }: {
     userId: string;
-    pair: ExchangeRatePair;
+    pairs: readonly ExchangeRatePair[];
   }): Promise<ExchangeState> {
-    const ids = [pair.sourceEvaluationCriterionId, pair.targetEvaluationCriterionId];
+    // 件数によらず1つのパラメーターで渡すため、JSONの配列を`json_each()`で展開する。
+    const ids = JSON.stringify([
+      ...new Set(
+        pairs.flatMap((pair) => [
+          pair.sourceEvaluationCriterionId,
+          pair.targetEvaluationCriterionId,
+        ]),
+      ),
+    ]);
+    const pairValues = JSON.stringify(
+      pairs.map((pair) => [pair.sourceEvaluationCriterionId, pair.targetEvaluationCriterionId]),
+    );
+    const inIds = sql`IN (SELECT value FROM json_each(${ids}))`;
     const [criteria, rates, accounts] = await this.db.batch([
       this.db
         .select({
@@ -63,7 +82,7 @@ export class D1ExchangeRepository implements ExchangeRepository {
             eq(evaluationCriterionVersion.effectiveAt, latestVersion),
           ),
         )
-        .where(inArray(evaluationCriterion.id, ids)),
+        .where(sql`${evaluationCriterion.id} ${inIds}`),
       this.db
         .select({
           sourceEvaluationCriterionId: exchangeRate.sourceEvaluationCriterionId,
@@ -73,7 +92,9 @@ export class D1ExchangeRepository implements ExchangeRepository {
           version: exchangeRate.version,
         })
         .from(exchangeRate)
-        .where(isPairOf(pair)),
+        .where(
+          sql`(${exchangeRate.sourceEvaluationCriterionId}, ${exchangeRate.targetEvaluationCriterionId}) IN (SELECT value ->> 0, value ->> 1 FROM json_each(${pairValues}))`,
+        ),
       this.db
         .select({
           evaluationCriterionId: pointAccount.evaluationCriterionId,
@@ -83,12 +104,12 @@ export class D1ExchangeRepository implements ExchangeRepository {
         })
         .from(pointAccount)
         .where(
-          and(eq(pointAccount.userId, userId), inArray(pointAccount.evaluationCriterionId, ids)),
+          and(eq(pointAccount.userId, userId), sql`${pointAccount.evaluationCriterionId} ${inIds}`),
         ),
     ]);
     return {
       criteria: new Map(criteria.map((criterion) => [criterion.id, criterion])),
-      rate: rates[0] ?? null,
+      rates: new Map(rates.map((rate) => [pairKeyOf(rate), rate])),
       accounts: new Map(
         accounts.map(({ evaluationCriterionId, ...state }) => [
           accountKeyOf(userId, evaluationCriterionId),
@@ -98,6 +119,10 @@ export class D1ExchangeRepository implements ExchangeRepository {
     };
   }
 
+  hasInputRows(userId: string, idempotencyKey: string): Promise<boolean> {
+    return hasLedgerInputRows(this.db, userId, idempotencyKey);
+  }
+
   async commit<TData>({
     committedAt,
     entries,
@@ -105,6 +130,7 @@ export class D1ExchangeRepository implements ExchangeRepository {
     criterionVersions,
     rate,
     result,
+    start,
   }: ExchangeCommit<TData>): Promise<ExchangeCommitOutcome> {
     const [debit] = entries;
     // 引き落としの行は元取引の初回行のため、その位置より後の元取引・契機がないことを先に確かめる。
@@ -118,7 +144,9 @@ export class D1ExchangeRepository implements ExchangeRepository {
         deltas: pointResultDeltasOf(entries),
       }),
       this.preconditionGuardQuery(debit.id, criterionVersions, rate),
-      ...saveIdempotencyResultQueries(this.db, result),
+      ...(start
+        ? saveIdempotencyResultQueries(this.db, result)
+        : progressIdempotencyResultQueries(this.db, result)),
     ];
     try {
       await this.db.batch([first!, ...rest]);
@@ -131,6 +159,7 @@ export class D1ExchangeRepository implements ExchangeRepository {
       ) {
         return "PRECONDITION_CHANGED";
       }
+      if (isUniqueViolation(error)) return "DUPLICATE_INPUT";
       throw error;
     }
   }

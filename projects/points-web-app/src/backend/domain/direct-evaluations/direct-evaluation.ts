@@ -45,11 +45,12 @@ export interface RecipientResolutionView {
 
 /**
  * 登録の要求の1件を、照合と連携の引き当てまで計画したもの。
- * `index`は要求の`entries`での0から始まる位置、`recipientKey`は分配の受取先キーとする。
+ * `index`は要求の`entries`（CSVでは全行）での0から始まる位置、`recipientKey`は分配の受取先キーとする。
  * 即時受領は帰属する本人を持ち、照合済みの宛先は見つかった接続先を持つ。
  */
 export interface PlannedDirectEvaluation {
   index: number;
+  evaluationCriterionId: string;
   recipient: RecipientInput;
   amount: BigNumber;
   evaluationMonth: string;
@@ -166,15 +167,17 @@ export function startsDistribution(planned: PlannedDirectEvaluation): boolean {
 
 /**
  * 計画した件の先頭から、1回の確定の単位を取り出す。
- * 分配を始めない件は続く分をまとめ、分配を始め得る件はその1件で単位を閉じる。
+ * 分配を始めない件は`maxEntries`件までまとめ、分配を始め得る件はその1件で単位を閉じる。
  * 分配を始め得る件の分配は次の単位より先に終えるため、後の件は位置が後の新しい単位で確定する。
+ * フォームは1要求が100件以下のため、上限はCSVの1,000行を分けるときに効く。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#直接評価のapi
  * @see ./direct-evaluation.test.ts
  */
 export function takeCommitUnit<T extends PlannedDirectEvaluation>(
   planned: readonly T[],
+  maxEntries = DIRECT_EVALUATION_ENTRY_LIMIT,
 ): { unit: T[]; rest: T[] } {
-  const distributing = planned.findIndex(startsDistribution);
-  const end = distributing === -1 ? planned.length : distributing + 1;
+  const distributing = planned.slice(0, maxEntries).findIndex(startsDistribution);
+  const end = distributing === -1 ? Math.min(planned.length, maxEntries) : distributing + 1;
   return { unit: planned.slice(0, end), rest: planned.slice(end) };
 }

@@ -26,18 +26,19 @@ export interface ExchangeCriterion {
 
 /**
  * 交換の計算に使う、互いに整合する現在の状態。
- * `criteria`は存在する軸だけをIDを鍵として持ち、`rate`はその方向の倍率がなければ`null`とする。
- * `accounts`は、本人の両軸の口座のうち存在するものとする。
+ * `criteria`は存在する軸だけをIDを鍵として持ち、`rates`は存在する倍率だけを`pairKeyOf()`の鍵として持つ。
+ * `accounts`は、本人の対象の軸の口座のうち存在するものとする。
  */
 export interface ExchangeState {
   criteria: Map<string, ExchangeCriterion>;
-  rate: ExchangeRate | null;
+  rates: Map<string, ExchangeRate>;
   accounts: Map<AccountKey, AccountState>;
 }
 
 /**
  * 交換の1回の確定。
  * `entries`は引き落としの初回行と加算行の順とし、`criterionVersions`と`rate`は計算に使った評価軸と倍率の`version`とする。
+ * `result`は、最初の確定（`start`）では新しく保存し、CSVの2行目以降では保存した結果を書き直す。
  */
 export interface ExchangeCommit<TData> {
   committedAt: number;
@@ -46,13 +47,15 @@ export interface ExchangeCommit<TData> {
   criterionVersions: readonly { id: string; version: number }[];
   rate: ExchangeRatePair & { version: number };
   result: IdempotencyResult<TData>;
+  start: boolean;
 }
 
 /**
  * 確定の結果。
  * `PRECONDITION_CHANGED`は、読んだ後に口座・評価軸・倍率のどれかが変わったか、位置が後の元取引か訂正の契機が先に確定したために、何も確定しなかった場合とする。
+ * `DUPLICATE_INPUT`は、同じキーの結果か、同じキー・行番号の入力の行が先に確定していた場合とする。
  */
-export type ExchangeCommitOutcome = "COMMITTED" | "PRECONDITION_CHANGED";
+export type ExchangeCommitOutcome = "COMMITTED" | "PRECONDITION_CHANGED" | "DUPLICATE_INPUT";
 
 /**
  * 本人の交換が読む状態と、確定の保存先。
@@ -60,9 +63,18 @@ export type ExchangeCommitOutcome = "COMMITTED" | "PRECONDITION_CHANGED";
  */
 export interface ExchangeRepository {
   /**
-   * 両軸・その方向の倍率・本人の両軸の口座を、1回の読み取り用のbatchで返す。
+   * 全方向の両軸・その方向の倍率・本人の対象の軸の口座を、1回の読み取り用のbatchで返す。
+   * フォームは1方向、CSVは全行の方向を渡す。
    */
-  readState(request: { userId: string; pair: ExchangeRatePair }): Promise<ExchangeState>;
+  readStateForRows(request: {
+    userId: string;
+    pairs: readonly ExchangeRatePair[];
+  }): Promise<ExchangeState>;
+
+  /**
+   * 本人が同じ`Idempotency-Key`で確定した入力の行があるかを返す。
+   */
+  hasInputRows(userId: string, idempotencyKey: string): Promise<boolean>;
 
   /**
    * 2行の履歴・口座・冪等性の結果を、計算の前提を照らす1回のbatchで確定する。

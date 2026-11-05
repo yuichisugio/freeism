@@ -14,6 +14,16 @@ import {
   previewExchangeRatesCsv,
 } from "../../usecases/csv-imports/exchange-rates-csv";
 import {
+  commitDirectEvaluationsCsv,
+  previewDirectEvaluationsCsv,
+} from "../../usecases/csv-imports/direct-evaluations-csv";
+import { commitExchangesCsv, previewExchangesCsv } from "../../usecases/csv-imports/exchanges-csv";
+import {
+  commitMonthlyEvaluationSettingsCsv,
+  previewMonthlyEvaluationSettingsCsv,
+} from "../../usecases/csv-imports/monthly-evaluation-settings-csv";
+import { commitTransfersCsv, previewTransfersCsv } from "../../usecases/csv-imports/transfers-csv";
+import {
   commitPointPackagesCsv,
   previewPointPackagesCsv,
 } from "../../usecases/csv-imports/point-packages-csv";
@@ -21,15 +31,31 @@ import type {
   IdempotencyDependencies,
   IdempotentRequest,
 } from "../../usecases/idempotency/execute-idempotently";
+import type { DirectEvaluationPlanningDependencies } from "../../usecases/direct-evaluations/plan-direct-evaluations";
+import type { AccountsConnectionRepository } from "../../usecases/ports/accounts-connection-repository";
+import type { AccountsGateway } from "../../usecases/ports/accounts-gateway";
+import type { DirectEvaluationRepository } from "../../usecases/ports/direct-evaluation-repository";
 import type { EvaluationCriterionRepository } from "../../usecases/ports/evaluation-criterion-repository";
 import type { ExchangeRateRepository } from "../../usecases/ports/exchange-rate-repository";
+import type { ExchangeRepository } from "../../usecases/ports/exchange-repository";
 import type { AuditContext, LogWriter } from "../../usecases/ports/log-writer";
+import type { MonthlyEvaluationSettingRepository } from "../../usecases/ports/monthly-evaluation-setting-repository";
 import type { PointPackageRepository } from "../../usecases/ports/point-package-repository";
+import type { TransferRepository } from "../../usecases/ports/transfer-repository";
+import { UsecaseError } from "../../usecases/usecase-error";
 import type { V1Env } from "../api-env";
 import { auditContextOf } from "../audit-context";
 import { sessionUserOf } from "../auth/authentication-middleware";
+import { csvRowErrorOf } from "../csv/csv-errors";
+import {
+  directEvaluationCsv,
+  directEvaluationCsvFields,
+} from "../csv/operations/direct-evaluations";
 import { evaluationCriterionCsv } from "../csv/operations/evaluation-criteria";
 import { exchangeRateCsv } from "../csv/operations/exchange-rates";
+import { exchangeCsv } from "../csv/operations/exchanges";
+import { monthlyEvaluationSettingCsv } from "../csv/operations/monthly-evaluation-settings";
+import { transferCsv } from "../csv/operations/transfers";
 import { pointPackageCsv } from "../csv/operations/point-packages";
 import { readCsvRows } from "../csv/read-csv-rows";
 import { requireIdempotencyKey } from "../middleware/idempotency-key-middleware";
@@ -49,6 +75,12 @@ export interface CsvImportRouteDependencies {
   createExchangeRateRepository: (env: Env) => ExchangeRateRepository;
   createEvaluationCriterionRepository: (env: Env) => EvaluationCriterionRepository;
   createPointPackageRepository: (env: Env) => PointPackageRepository;
+  createExchangeRepository: (env: Env) => ExchangeRepository;
+  createTransferRepository: (env: Env) => TransferRepository;
+  createAccountsConnectionRepository: (env: Env) => AccountsConnectionRepository;
+  createAccountsGateway: (env: Env, logContext: AuditContext) => AccountsGateway;
+  createDirectEvaluationRepository: (env: Env) => DirectEvaluationRepository;
+  createMonthlyEvaluationSettingRepository: (env: Env) => MonthlyEvaluationSettingRepository;
   createIdempotencyDependencies: (env: Env, logContext: AuditContext) => IdempotencyDependencies;
   logWriter: LogWriter;
 }
@@ -62,11 +94,30 @@ export interface CsvImportRouteDependencies {
  * @see ./csv-import-exchange-rates.worker.test.ts
  * @see ./csv-import-evaluation-criteria.worker.test.ts
  * @see ./csv-import-point-packages.worker.test.ts
+ * @see ./csv-import-exchanges.worker.test.ts
+ * @see ./csv-import-transfers.worker.test.ts
+ * @see ./csv-import-direct-evaluations.worker.test.ts
+ * @see ./csv-import-monthly-evaluation-settings.worker.test.ts
  */
 export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) {
   const commitDependenciesOf = (env: Env, audit: AuditContext) => ({
     idempotency: dependencies.createIdempotencyDependencies(env, audit),
     logWriter: dependencies.logWriter,
+  });
+  const monthlyPlanningOf = (env: Env) => ({
+    criteria: dependencies.createEvaluationCriterionRepository(env),
+    monthlySettings: dependencies.createMonthlyEvaluationSettingRepository(env),
+    clock: Date.now,
+  });
+  const directEvaluationPlanningOf = <E extends V1Env>(
+    c: Context<E>,
+  ): DirectEvaluationPlanningDependencies => ({
+    criteria: dependencies.createEvaluationCriterionRepository(c.env),
+    connections: dependencies.createAccountsConnectionRepository(c.env),
+    gateway: dependencies.createAccountsGateway(c.env, auditContextOf(c)),
+    directEvaluations: dependencies.createDirectEvaluationRepository(c.env),
+    monthlySettings: dependencies.createMonthlyEvaluationSettingRepository(c.env),
+    clock: Date.now,
   });
   return (
     new Hono<V1Env>()
@@ -205,6 +256,184 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
           return successResponse(c, csvCommitResponseOf(result.data), result.status);
         },
       )
+      // operationId: previewExchangesCsv
+      .query(
+        "/csv-imports/exchanges/preview",
+        multipartBody(),
+        sValidator("form", csvPreviewFormSchema, csvValidationHook),
+        async (c) => {
+          const rows = readCsvRows(await bytesOf(c.req.valid("form").file), exchangeCsv);
+          return successResponse(
+            c,
+            await previewExchangesCsv(
+              { exchanges: dependencies.createExchangeRepository(c.env) },
+              { userId: sessionUserOf(c).id, rows },
+            ),
+          );
+        },
+      )
+      // operationId: commitExchangesCsv
+      .post(
+        "/csv-imports/exchanges",
+        multipartBody(),
+        sValidator("form", csvCommitFormSchema, csvValidationHook),
+        requireIdempotencyKey,
+        async (c) => {
+          const { file, validationHash } = c.req.valid("form");
+          const bytes = await bytesOf(file);
+          const rows = readCsvRows(bytes, exchangeCsv);
+          const result = await commitExchangesCsv(
+            {
+              ...commitDependenciesOf(c.env, auditContextOf(c)),
+              exchanges: dependencies.createExchangeRepository(c.env),
+              clock: Date.now,
+            },
+            {
+              userId: sessionUserOf(c).id,
+              rows,
+              validationHash,
+              request: await commitRequestOf(c, "EXCHANGE_CSV_COMMIT", { bytes, validationHash }),
+              audit: { environment: c.env.APP_ENV, requestId: c.var.requestId },
+            },
+          );
+          return successResponse(c, csvCommitResponseOf(result.data), result.status);
+        },
+      )
+      // operationId: previewTransfersCsv
+      .query(
+        "/csv-imports/transfers/preview",
+        multipartBody(),
+        sValidator("form", csvPreviewFormSchema, csvValidationHook),
+        async (c) => {
+          const rows = readCsvRows(await bytesOf(c.req.valid("form").file), transferCsv);
+          return successResponse(
+            c,
+            await previewTransfersCsv(
+              { transfers: dependencies.createTransferRepository(c.env) },
+              { senderId: sessionUserOf(c).id, rows },
+            ),
+          );
+        },
+      )
+      // operationId: commitTransfersCsv
+      .post(
+        "/csv-imports/transfers",
+        multipartBody(),
+        sValidator("form", csvCommitFormSchema, csvValidationHook),
+        requireIdempotencyKey,
+        async (c) => {
+          const { file, validationHash } = c.req.valid("form");
+          const bytes = await bytesOf(file);
+          const rows = readCsvRows(bytes, transferCsv);
+          const result = await commitTransfersCsv(
+            {
+              ...commitDependenciesOf(c.env, auditContextOf(c)),
+              transfers: dependencies.createTransferRepository(c.env),
+              clock: Date.now,
+            },
+            {
+              senderId: sessionUserOf(c).id,
+              rows,
+              validationHash,
+              request: await commitRequestOf(c, "TRANSFER_CSV_COMMIT", { bytes, validationHash }),
+              audit: { environment: c.env.APP_ENV, requestId: c.var.requestId },
+            },
+          );
+          return successResponse(c, csvCommitResponseOf(result.data), result.status);
+        },
+      )
+      // operationId: previewDirectEvaluationsCsv
+      .query(
+        "/csv-imports/direct-evaluations/preview",
+        multipartBody(),
+        sValidator("form", csvPreviewFormSchema, csvValidationHook),
+        async (c) => {
+          const rows = readCsvRows(await bytesOf(c.req.valid("form").file), directEvaluationCsv);
+          const preview = await previewDirectEvaluationsCsv(directEvaluationPlanningOf(c), {
+            actorId: sessionUserOf(c).id,
+            rows,
+          }).catch((error: unknown) => rethrowAsCsvRows(error, rows));
+          return successResponse(c, preview);
+        },
+      )
+      // operationId: commitDirectEvaluationsCsv
+      .post(
+        "/csv-imports/direct-evaluations",
+        multipartBody(),
+        sValidator("form", csvCommitFormSchema, csvValidationHook),
+        requireIdempotencyKey,
+        async (c) => {
+          const { file, validationHash } = c.req.valid("form");
+          const bytes = await bytesOf(file);
+          const rows = readCsvRows(bytes, directEvaluationCsv);
+          const result = await commitDirectEvaluationsCsv(
+            {
+              ...directEvaluationPlanningOf(c),
+              ...commitDependenciesOf(c.env, auditContextOf(c)),
+              directEvaluations: dependencies.createDirectEvaluationRepository(c.env),
+            },
+            {
+              actorId: sessionUserOf(c).id,
+              rows,
+              validationHash,
+              request: await commitRequestOf(c, "DIRECT_EVALUATION_CSV_COMMIT", {
+                bytes,
+                validationHash,
+              }),
+              audit: { environment: c.env.APP_ENV, requestId: c.var.requestId },
+            },
+          ).catch((error: unknown) => rethrowAsCsvRows(error, rows));
+          return successResponse(c, csvCommitResponseOf(result.data), result.status);
+        },
+      )
+      // operationId: previewMonthlyEvaluationSettingsCsv
+      .query(
+        "/csv-imports/monthly-evaluation-settings/preview",
+        multipartBody(),
+        sValidator("form", csvPreviewFormSchema, csvValidationHook),
+        async (c) => {
+          const rows = readCsvRows(
+            await bytesOf(c.req.valid("form").file),
+            monthlyEvaluationSettingCsv,
+          );
+          return successResponse(
+            c,
+            await previewMonthlyEvaluationSettingsCsv(monthlyPlanningOf(c.env), {
+              actorId: sessionUserOf(c).id,
+              rows,
+            }),
+          );
+        },
+      )
+      // operationId: commitMonthlyEvaluationSettingsCsv
+      .post(
+        "/csv-imports/monthly-evaluation-settings",
+        multipartBody(),
+        sValidator("form", csvCommitFormSchema, csvValidationHook),
+        requireIdempotencyKey,
+        async (c) => {
+          const { file, validationHash } = c.req.valid("form");
+          const bytes = await bytesOf(file);
+          const rows = readCsvRows(bytes, monthlyEvaluationSettingCsv);
+          const result = await commitMonthlyEvaluationSettingsCsv(
+            {
+              ...commitDependenciesOf(c.env, auditContextOf(c)),
+              ...monthlyPlanningOf(c.env),
+            },
+            {
+              actorId: sessionUserOf(c).id,
+              rows,
+              validationHash,
+              request: await commitRequestOf(c, "MONTHLY_EVALUATION_SETTING_CSV_COMMIT", {
+                bytes,
+                validationHash,
+              }),
+              audit: { environment: c.env.APP_ENV, requestId: c.var.requestId },
+            },
+          );
+          return successResponse(c, csvCommitResponseOf(result.data), result.status);
+        },
+      )
   );
 }
 
@@ -235,4 +464,12 @@ async function commitRequestOf(
     requestHash: await requestHashOf({ fileSha256: await sha256Hex(bytes), validationHash }),
     now: Date.now(),
   };
+}
+
+/**
+ * 直接評価のユースケースの件ごとの失敗（`entries.<位置>.<項目>`）を、CSVの行番号と列名の失敗にして投げ直す。
+ */
+function rethrowAsCsvRows(error: unknown, rows: readonly { row: number }[]): never {
+  if (error instanceof UsecaseError) throw csvRowErrorOf(error, rows, directEvaluationCsvFields);
+  throw error;
 }

@@ -26,19 +26,28 @@ export interface TransferCriterion {
 
 /**
  * 譲渡の計算に使う、互いに整合する現在の状態。
- * `criterion`と`recipient`は、存在しなければ`null`とする。
- * `accounts`は、送信者と宛先のその軸の口座のうち存在するものとする。
+ * `criteria`は存在する軸だけをIDを鍵として持ち、`recipients`は存在する宛先だけをユーザーIDを鍵として持つ。
+ * `accounts`は、送信者と宛先の対象の軸の口座のうち存在するものとする。
  */
 export interface TransferState {
-  criterion: TransferCriterion | null;
-  recipient: PersonProfile | null;
+  criteria: Map<string, TransferCriterion>;
+  recipients: Map<string, PersonProfile>;
   accounts: Map<AccountKey, AccountState>;
+}
+
+/**
+ * 譲渡の評価軸と宛先の組。
+ */
+export interface TransferTarget {
+  evaluationCriterionId: string;
+  recipientUserId: string;
 }
 
 /**
  * 譲渡の1回の確定。
  * `entries`は引き落としの初回行と加算行の順とし、`criterion`は計算に使った評価軸の`version`とする。
  * `result`は続きの残る冪等性の結果とし、引き落としの行を元取引として受取人の分配の続きを登録する。
+ * `result`は、最初の確定（`start`）では新しく保存し、CSVの2行目以降では保存した結果を書き直す。
  */
 export interface TransferCommit<TData> {
   committedAt: number;
@@ -47,13 +56,15 @@ export interface TransferCommit<TData> {
   criterion: { id: string; version: number };
   recipientUserId: string;
   result: IdempotencyResult<TData>;
+  start: boolean;
 }
 
 /**
  * 確定の結果。
  * `PRECONDITION_CHANGED`は、読んだ後に口座・評価軸・宛先の利用状態のどれかが変わったか、位置が後の元取引か訂正の契機が先に確定したために、何も確定しなかった場合とする。
+ * `DUPLICATE_INPUT`は、同じキーの結果か、同じキー・行番号の入力の行が先に確定していた場合とする。
  */
-export type TransferCommitOutcome = "COMMITTED" | "PRECONDITION_CHANGED";
+export type TransferCommitOutcome = "COMMITTED" | "PRECONDITION_CHANGED" | "DUPLICATE_INPUT";
 
 /**
  * 本人の譲渡が読む状態と、確定の保存先。
@@ -61,13 +72,18 @@ export type TransferCommitOutcome = "COMMITTED" | "PRECONDITION_CHANGED";
  */
 export interface TransferRepository {
   /**
-   * 評価軸・宛先・送信者と宛先のその軸の口座を、1回の読み取り用のbatchで返す。
+   * 全組の評価軸・宛先・送信者と宛先のその軸の口座を、1回の読み取り用のbatchで返す。
+   * フォームは1組、CSVは全行の組を渡す。
    */
-  readState(request: {
+  readStateForRows(request: {
     senderId: string;
-    evaluationCriterionId: string;
-    recipientUserId: string;
+    targets: readonly TransferTarget[];
   }): Promise<TransferState>;
+
+  /**
+   * 送信者が同じ`Idempotency-Key`で確定した入力の行があるかを返す。
+   */
+  hasInputRows(senderId: string, idempotencyKey: string): Promise<boolean>;
 
   /**
    * 2行の履歴・口座・冪等性の結果・受取人の分配の続きを、計算の前提を照らす1回のbatchで確定する。

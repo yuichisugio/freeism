@@ -1,4 +1,3 @@
-import type { DirectEvaluationResultData } from "../../domain/direct-evaluations/direct-evaluation";
 import type { IdempotencyResult } from "../../domain/idempotency/idempotency-result";
 import type {
   AccountKey,
@@ -26,7 +25,7 @@ export interface DirectEvaluationUnitCommit {
   entries: readonly NewLedgerEntry[];
   accountWrites: readonly AccountWrite[];
   originLedgerEntryIds: readonly string[];
-  result: IdempotencyResult<DirectEvaluationResultData>;
+  result: IdempotencyResult;
   start: boolean;
 }
 

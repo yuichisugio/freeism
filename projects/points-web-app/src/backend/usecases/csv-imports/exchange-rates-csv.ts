@@ -1,15 +1,15 @@
 import type BigNumber from "bignumber.js";
 
-import type {
-  ExchangeRateChange,
-  ExchangeRatePair,
-  ExchangeRateStatus,
+import {
+  type ExchangeRateChange,
+  type ExchangeRatePair,
+  type ExchangeRateStatus,
+  pairKeyOf,
 } from "../../domain/exchange-rates/exchange-rate";
 import {
   describeResult,
   type ExchangeRateChangeResult,
   findItemFailure,
-  pairKeyOf,
 } from "../exchange-rates/update-exchange-rates";
 import type { IdempotentRequest } from "../idempotency/execute-idempotently";
 import type { ExchangeRateRepository } from "../ports/exchange-rate-repository";

@@ -38,36 +38,53 @@ export interface TransferView {
 }
 
 /**
- * 計画した譲渡。
+ * 状態から計算した譲渡。
  * 確定は、`criterion`の`version`・口座の`version`・宛先の利用状態を照らして、`accountWrites`を保存する。
  */
-export interface PlannedTransfer {
+export interface EvaluatedTransfer {
   criterion: TransferCriterion;
   accountWrites: AccountWrite[];
   view: TransferView;
+}
+
+/**
+ * 計画した譲渡。
+ */
+export interface PlannedTransfer extends EvaluatedTransfer {
   validationHash: string;
 }
 
 /**
  * 本人の譲渡を、現在の評価軸・宛先・口座から検証して計算する。
- * 検査は、閲覧できない軸と譲渡額の単位（422）、自己宛てと受け取れない宛先（422）、譲渡の許可（409 `TRANSFER_DISABLED`）、残高（409 `INSUFFICIENT_BALANCE`）の順とする。
- * 閲覧できる軸は、公開の軸、本人が管理者か`appAdmin`の軸、本人が口座を持つ軸とし、存在しない軸と区別しない。
- * 退会済みの宛先は存在しない宛先と区別せず、ログイン停止中の宛先は受け取れる。
  * 何も書かない。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#ポイント譲渡する機能
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#ポイント譲渡のapi
  * @see ../../http/routes/transfer-routes.worker.test.ts
  */
 export async function planTransfer(
-  transfers: Pick<TransferRepository, "readState">,
+  transfers: Pick<TransferRepository, "readStateForRows">,
   { senderId, request }: { senderId: string; request: TransferRequest },
 ): Promise<PlannedTransfer> {
-  const state = await transfers.readState({
-    senderId,
-    evaluationCriterionId: request.evaluationCriterionId,
-    recipientUserId: request.recipientUserId,
-  });
-  const criterion = viewableCriterionOf(state, senderId);
+  const state = await transfers.readStateForRows({ senderId, targets: [request] });
+  const evaluated = evaluateTransfer(state, senderId, request);
+  return { ...evaluated, validationHash: await hashCanonicalJson(confirmationOf(evaluated.view)) };
+}
+
+/**
+ * 読んだ状態から、本人の1件の譲渡を検証して計算する。
+ * 検査は、閲覧できない軸と譲渡額の単位（422）、自己宛てと受け取れない宛先（422）、譲渡の許可（409 `TRANSFER_DISABLED`）、残高（409 `INSUFFICIENT_BALANCE`）の順とする。
+ * 閲覧できる軸は、公開の軸、本人が管理者か`appAdmin`の軸、本人が口座を持つ軸とし、存在しない軸と区別しない。
+ * 退会済みの宛先は存在しない宛先と区別せず、ログイン停止中の宛先は受け取れる。
+ * CSVは、先の行の`accountWrites`を`applyAccountWrites()`で反映した状態を渡す。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#ポイント譲渡する機能
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#行の処理順と重複
+ */
+export function evaluateTransfer(
+  state: TransferState,
+  senderId: string,
+  request: TransferRequest,
+): EvaluatedTransfer {
+  const criterion = viewableCriterionOf(state, senderId, request.evaluationCriterionId);
   if (!isMultipleOfUnit(request.amount, criterion.minimumUnit)) {
     throw fieldError(
       "amount",
@@ -78,8 +95,8 @@ export async function planTransfer(
   if (request.recipientUserId === senderId) {
     throw fieldError("recipientUserId", "TRANSFER_RECIPIENT_SELF", "Choose another user.");
   }
-  const { recipient } = state;
-  if (recipient === null || recipient.pointsStatus !== "ACTIVE") {
+  const recipient = state.recipients.get(request.recipientUserId);
+  if (recipient === undefined || recipient.pointsStatus !== "ACTIVE") {
     throw fieldError(
       "recipientUserId",
       "TRANSFER_RECIPIENT_UNAVAILABLE",
@@ -122,11 +139,22 @@ export async function planTransfer(
       accountPlan.writes.find(({ userId }) => userId === senderId)!.balance,
     ),
   };
+  return { criterion, accountWrites: accountPlan.writes, view };
+}
+
+/**
+ * 利用者が確認した項目を返す。
+ * 対象は、評価軸ID・譲渡額・宛先ID・表示した宛先の名前とする。
+ * 送信者の確定後の残高は、確定までに変わり得るため含めない。
+ * フォームの`validationHash`と、CSVの行の確認値の元にする。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#post-apiv1metransfers
+ */
+export function confirmationOf(view: TransferView) {
   return {
-    criterion,
-    accountWrites: accountPlan.writes,
-    view,
-    validationHash: await validationHashOf(view),
+    evaluationCriterionId: view.evaluationCriterion.evaluationCriterionId,
+    amount: view.amount,
+    recipientUserId: view.recipient.userId,
+    recipientName: view.recipient.name,
   };
 }
 
@@ -137,11 +165,13 @@ export async function planTransfer(
  * 閲覧できない軸は、存在しない軸と同じく項目の`EVALUATION_CRITERION_UNAVAILABLE`とする。
  */
 function viewableCriterionOf(
-  { criterion, accounts }: TransferState,
+  { criteria, accounts }: TransferState,
   senderId: string,
+  evaluationCriterionId: string,
 ): TransferCriterion {
+  const criterion = criteria.get(evaluationCriterionId);
   if (
-    criterion !== null &&
+    criterion !== undefined &&
     (criterion.isPublic ||
       criterion.manageable ||
       accounts.has(accountKeyOf(senderId, criterion.id)))
@@ -160,19 +190,4 @@ function viewableCriterionOf(
  */
 function fieldError(field: string, code: string, message: string): UsecaseError {
   return new UsecaseError("VALIDATION_FAILED", { errors: [{ field, code, message }] });
-}
-
-/**
- * 利用者が確認した項目から、`validationHash`を求める。
- * 対象は、評価軸ID・譲渡額・宛先ID・表示した宛先の名前とする。
- * 送信者の確定後の残高は、確定までに変わり得るため含めない。
- * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#post-apiv1metransfers
- */
-function validationHashOf(view: TransferView): Promise<string> {
-  return hashCanonicalJson({
-    evaluationCriterionId: view.evaluationCriterion.evaluationCriterionId,
-    amount: view.amount,
-    recipientUserId: view.recipient.userId,
-    recipientName: view.recipient.name,
-  });
 }

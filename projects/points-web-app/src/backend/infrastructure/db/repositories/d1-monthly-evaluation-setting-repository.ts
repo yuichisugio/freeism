@@ -60,28 +60,20 @@ export class D1MonthlyEvaluationSettingRepository implements MonthlyEvaluationSe
   }
 
   async findSnapshot({
-    evaluationCriterionId,
-    evaluationMonths,
+    targets,
     sources,
     actorUserId,
     idempotencyKey,
   }: Parameters<
     MonthlyEvaluationSettingRepository["findSnapshot"]
   >[0]): Promise<MonthlyEvaluationSettingSnapshot> {
-    const pairs = [
-      ...evaluationMonths.map((evaluationMonth) => ({ evaluationCriterionId, evaluationMonth })),
-      ...sources,
-    ];
+    const pairs = [...targets, ...sources];
+    const evaluationMonths = [...new Set(targets.map(({ evaluationMonth }) => evaluationMonth))];
     const version = monthlyEvaluationSettingVersion;
     const targetSourceIds = this.db
       .select({ id: version.sourceEvaluationCriterionId })
       .from(version)
-      .where(
-        and(
-          eq(version.targetEvaluationCriterionId, evaluationCriterionId),
-          inJsonArray(version.evaluationMonth, evaluationMonths),
-        ),
-      );
+      .where(inJsonPairs(version.targetEvaluationCriterionId, version.evaluationMonth, targets));
     const [settings, versions, edges, openTriggers, criteria, requestVersions] =
       await this.db.batch([
         this.settingsQuery(pairs),
@@ -156,22 +148,29 @@ export class D1MonthlyEvaluationSettingRepository implements MonthlyEvaluationSe
   }
 
   async findMonthResults({
-    evaluationCriterionId,
-    evaluationMonths,
+    targets,
     inputs,
   }: Parameters<MonthlyEvaluationSettingRepository["findMonthResults"]>[0]): Promise<{
-    roots: Map<string, MonthlyEvaluationRoot[]>;
+    roots: MonthlyEvaluationRoot[][];
     inputs: StoredSubstitutionSourceEvaluation[][];
   }> {
     const [rootRows, ...inputRows] = await this.db.batch([
-      this.rootsQuery(evaluationCriterionId, evaluationMonths),
+      this.rootsQuery(targets),
       ...substitutionInputQueries(this.db, inputs),
     ]);
     const roots = new Map<string, MonthlyEvaluationRoot[]>(
-      evaluationMonths.map((evaluationMonth) => [evaluationMonth, []]),
+      targets.map((target) => [pairKeyOf(target), []]),
     );
-    for (const { evaluationMonth, amounts, unit, userId, recipientKey, ...row } of rootRows) {
-      roots.get(evaluationMonth!)!.push({
+    for (const {
+      evaluationCriterionId,
+      evaluationMonth,
+      amounts,
+      unit,
+      userId,
+      recipientKey,
+      ...row
+    } of rootRows) {
+      roots.get(pairKeyOf({ evaluationCriterionId, evaluationMonth: evaluationMonth! }))!.push({
         ...row,
         entryType: row.entryType as MonthlyEvaluationRoot["entryType"],
         recipientKey: identityOf(userId, recipientKey!),
@@ -179,7 +178,35 @@ export class D1MonthlyEvaluationSettingRepository implements MonthlyEvaluationSe
         unitTicks: toTicks(unit),
       });
     }
-    return { roots, inputs: inputRows.map(sourceEvaluationsOf) };
+    return {
+      roots: targets.map((target) => roots.get(pairKeyOf(target))!),
+      inputs: inputRows.map(sourceEvaluationsOf),
+    };
+  }
+
+  async hasRequestRows(actorUserId: string, idempotencyKey: string): Promise<boolean> {
+    const version = monthlyEvaluationSettingVersion;
+    // 一意索引`(actor_user_id, idempotency_key, …)`で引く。
+    const [versions, inputRows] = await this.db.batch([
+      this.db
+        .select({ id: version.id })
+        .from(version)
+        .where(
+          and(eq(version.actorUserId, actorUserId), eq(version.idempotencyKey, idempotencyKey)),
+        )
+        .limit(1),
+      this.db
+        .select({ id: pointLedgerEntry.id })
+        .from(pointLedgerEntry)
+        .where(
+          and(
+            eq(pointLedgerEntry.actorUserId, actorUserId),
+            eq(pointLedgerEntry.idempotencyKey, idempotencyKey),
+          ),
+        )
+        .limit(1),
+    ]);
+    return versions.length + inputRows.length > 0;
   }
 
   async commitMonth(
@@ -335,10 +362,10 @@ export class D1MonthlyEvaluationSettingRepository implements MonthlyEvaluationSe
   }
 
   /**
-   * 付与先の各月の評価結果（根）の増減対象を、現在額と基準時刻の付与先の最小単位とともに読む問い合わせ。
+   * 付与先と評価対象月の各組の評価結果（根）の増減対象を、現在額と基準時刻の付与先の最小単位とともに読む問い合わせ。
    * 根の基準時刻は元取引（代用評価なら組の最初の根）の確定日時とする。
    */
-  private rootsQuery(evaluationCriterionId: string, evaluationMonths: readonly string[]) {
+  private rootsQuery(targets: readonly CriterionMonth[]) {
     const root = alias(pointLedgerEntry, "root");
     const origin = alias(pointLedgerEntry, "origin");
     const sourceEntry = alias(pointLedgerEntry, "source_entry");
@@ -346,6 +373,10 @@ export class D1MonthlyEvaluationSettingRepository implements MonthlyEvaluationSe
     const unit = alias(evaluationCriterionVersion, "unit");
     return this.db
       .select({
+        // 代用元の行の評価軸の列と名前が重なるため、別名で選ぶ。
+        evaluationCriterionId: sql<string>`${root.evaluationCriterionId}`.as(
+          "root_evaluation_criterion_id",
+        ),
         evaluationMonth: root.evaluationMonth,
         entryType: root.entryType,
         createdAt: root.createdAt,
@@ -362,7 +393,7 @@ export class D1MonthlyEvaluationSettingRepository implements MonthlyEvaluationSe
           .from(unit)
           .where(
             and(
-              eq(unit.evaluationCriterionId, evaluationCriterionId),
+              eq(unit.evaluationCriterionId, root.evaluationCriterionId),
               sql`${unit.effectiveAt} <= ${origin.createdAt}`,
             ),
           )
@@ -374,8 +405,7 @@ export class D1MonthlyEvaluationSettingRepository implements MonthlyEvaluationSe
       .leftJoin(sourceEntry, eq(sourceEntry.id, root.substitutionSourceLedgerEntryId))
       .where(
         and(
-          eq(root.evaluationCriterionId, evaluationCriterionId),
-          inJsonArray(root.evaluationMonth, evaluationMonths),
+          inJsonPairs(root.evaluationCriterionId, root.evaluationMonth, targets),
           eq(root.id, root.targetLedgerEntryId),
           inArray(root.entryType, ROOT_ENTRY_TYPES),
         ),
@@ -582,6 +612,13 @@ export function sourceEvaluationsOf(
 }
 
 /**
+ * 評価軸と評価対象月の組を、`Map`の鍵の文字列にする。
+ */
+function pairKeyOf({ evaluationCriterionId, evaluationMonth }: CriterionMonth): string {
+  return JSON.stringify([evaluationCriterionId, evaluationMonth]);
+}
+
+/**
  * 組ごとの設定と全バージョンを、組の状態にする。
  */
 function statesOf(
@@ -590,15 +627,13 @@ function statesOf(
   versions: readonly (CriterionMonth &
     Omit<MonthlyEvaluationSettingVersion, keyof CriterionMonth>)[],
 ): MonthlyEvaluationSettingState[] {
-  const keyOf = ({ evaluationCriterionId, evaluationMonth }: CriterionMonth) =>
-    JSON.stringify([evaluationCriterionId, evaluationMonth]);
   const states = new Map<string, MonthlyEvaluationSettingState>();
   for (const pair of pairs) {
-    states.set(keyOf(pair), { ...pair, version: null, versions: [] });
+    states.set(pairKeyOf(pair), { ...pair, version: null, versions: [] });
   }
-  for (const setting of settings) states.get(keyOf(setting))!.version = setting.version;
+  for (const setting of settings) states.get(pairKeyOf(setting))!.version = setting.version;
   for (const version of versions) {
-    states.get(keyOf(version))!.versions.push({
+    states.get(pairKeyOf(version))!.versions.push({
       ...version,
       evaluationMode: version.evaluationMode as MonthlyEvaluationMode,
     });

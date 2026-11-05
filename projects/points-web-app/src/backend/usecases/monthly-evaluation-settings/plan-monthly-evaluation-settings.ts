@@ -20,7 +20,10 @@ import {
   type MonthlyEvaluationSettingValue,
   proposeMonthlyEvaluationResults,
 } from "../../domain/substitution/monthly-evaluation-proposal";
-import { findSubstitutionCycle } from "../../domain/substitution/substitution-cycle";
+import {
+  findSubstitutionCycle,
+  type SubstitutionEdge,
+} from "../../domain/substitution/substitution-cycle";
 import {
   type EvaluationCriterionManagementDependencies,
   findManagedEvaluationCriterion,
@@ -111,18 +114,48 @@ export interface MonthlyEvaluationPreviewChange {
 }
 
 /**
+ * 付与先の評価軸を決めた1か月。
+ * `criterion`は、操作者が管理できることを確かめた付与先の評価軸とする。
+ */
+export interface MonthlyEvaluationSettingTarget extends IndexedMonthlyEvaluationSettingItem {
+  criterion: EvaluationCriterion;
+}
+
+/**
  * 計画した1か月。
  * `item`は、省略した代用元を今の代用元で補った1か月とする。
  * `latestVersion`は今の最新のバージョン、`needsTrigger`は確定で訂正の契機を作るかとする。
  * 契機は、提案が代用評価の月（設定を変えない再計算も新しい元評価の組を作るため）と、代用評価から直接評価へ戻す月で作る。
  */
-export interface PlannedMonthlyEvaluationSetting extends IndexedMonthlyEvaluationSettingItem {
+export interface PlannedMonthlyEvaluationSetting extends MonthlyEvaluationSettingTarget {
   latestVersion: MonthlyEvaluationSettingVersion | null;
   needsTrigger: boolean;
   month: MonthlyEvaluationPreviewMonth;
   changes: MonthlyEvaluationPreviewChange[];
   confirmationHash: string;
 }
+
+/**
+ * 計画で見つけた1か月の誤り。
+ * `field`は、その月の項目名とし、項目に対応しない誤りは`null`とする。
+ */
+export interface MonthlyEvaluationSettingIssue {
+  index: number;
+  evaluationMonth: string;
+  field: "sourceEvaluationCriterionId" | "coefficient" | "expectedVersion" | null;
+  code: string;
+  message: string;
+}
+
+/**
+ * 計画の段階ごとの誤りを受け取る関数。
+ * `VALIDATION`は代用元・循環・金額の桁の誤り、`CONFLICT`は月の競合とする。
+ * 誤りを投げずに戻った場合は、誤りのある月を除いて計画を続ける。
+ */
+export type MonthlyEvaluationSettingIssueHandler = (
+  kind: "VALIDATION" | "CONFLICT",
+  issues: readonly MonthlyEvaluationSettingIssue[],
+) => void;
 
 /**
  * 試算と確定で共通の計画が使う、評価軸・管理権限・月別設定の読み出し先と時計。
@@ -142,7 +175,16 @@ export interface MonthlyEvaluationSettingPlanningDependencies extends Evaluation
 export const PLANNING_D1_CALLS = 5;
 
 /**
- * 月別設定の各月を検証し、評価結果の現在額と試算後の額から、月ごとの確認内容と検証値を求める。
+ * 月の競合の、確かめる順のコード。
+ */
+const CONFLICT_CODES = [
+  "VERSION_CONFLICT",
+  "MONTHLY_EVALUATION_IN_PROGRESS",
+  "SUBSTITUTION_SOURCE_NOT_CONFIRMED",
+] as const;
+
+/**
+ * 1つの付与先の月別設定の各月を検証し、評価結果の現在額と試算後の額から、月ごとの確認内容と検証値を求める。
  * 月は`evaluationMonth`の古い順に返す。
  * 管理できない操作者は、非公開の軸なら`RESOURCE_NOT_FOUND`、公開の軸なら`PERMISSION_DENIED`とする。
  * 代用評価で代用元を省略した月は今の代用元で補い、今の設定が代用評価でなければ`VALIDATION_FAILED`とする。
@@ -181,11 +223,46 @@ export async function planMonthlyEvaluationSettings(
       left.item.evaluationMonth < right.item.evaluationMonth ? -1 : 1,
     ),
   );
-  const evaluationMonths = sorted.map(({ item }) => item.evaluationMonth);
+  return planMonthlyEvaluationSettingTargets(deps, {
+    actorId,
+    targets: sorted.map((indexed) => ({ ...indexed, criterion })),
+    idempotencyKey,
+    onIssues: throwFormIssues,
+  });
+}
+
+/**
+ * 付与先を決めた各月を、渡された順に検証し、評価結果の現在額と試算後の額から、月ごとの確認内容と検証値を求める。
+ * 付与先の管理権限は、呼び出し側が確かめる。
+ * 誤りは、代用元と循環、金額の桁、月の競合の段階ごとに`onIssues`へ渡す。
+ * 循環は、その月の各評価軸の最新の代用評価の辺を、渡した全部の月の付与先から代用元への辺で置き換えて探す。
+ * CSVは複数の付与先をファイルの記載順に渡し、フォームは1つの付与先の月を古い順に渡す。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#貢献評価を代用する仕組みの設定
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#行の処理順と重複
+ */
+export async function planMonthlyEvaluationSettingTargets(
+  deps: {
+    monthlySettings: Pick<MonthlyEvaluationSettingRepository, "findSnapshot" | "findMonthResults">;
+    clock: () => number;
+  },
+  {
+    actorId,
+    targets,
+    idempotencyKey,
+    onIssues,
+  }: {
+    actorId: string;
+    targets: readonly MonthlyEvaluationSettingTarget[];
+    idempotencyKey: string | null;
+    onIssues: MonthlyEvaluationSettingIssueHandler;
+  },
+): Promise<{
+  months: PlannedMonthlyEvaluationSetting[];
+  requestVersions: MonthlyEvaluationSettingSnapshot["requestVersions"];
+}> {
   const snapshot = await deps.monthlySettings.findSnapshot({
-    evaluationCriterionId,
-    evaluationMonths,
-    sources: sorted.flatMap(({ item }) =>
+    targets: targets.map(criterionMonthOf),
+    sources: targets.flatMap(({ item }) =>
       item.evaluationMode === "SUBSTITUTION"
         ? [
             {
@@ -198,61 +275,86 @@ export async function planMonthlyEvaluationSettings(
     actorUserId: actorId,
     idempotencyKey,
   });
-  const context = new SnapshotContext(criterion, snapshot);
-  throwIfInvalid(sorted.flatMap((indexed) => sourceErrorsOf(context, indexed)));
+  const context = new SnapshotContext(snapshot, targets);
 
+  /**
+   * 段階の誤りを渡し、誤りのある月を除いた残りの月を返す。
+   */
+  const settle = <T extends MonthlyEvaluationSettingTarget>(
+    kind: "VALIDATION" | "CONFLICT",
+    remaining: readonly T[],
+    issues: readonly MonthlyEvaluationSettingIssue[],
+  ): T[] => {
+    if (issues.length === 0) return [...remaining];
+    onIssues(kind, issues);
+    const failed = new Set(issues.map(({ index }) => index));
+    return remaining.filter(({ index }) => !failed.has(index));
+  };
+
+  const valid = settle(
+    "VALIDATION",
+    targets,
+    targets.flatMap((target) => sourceIssuesOf(context, target)),
+  );
   const at = deps.clock();
-  const substitutionItems = sorted.flatMap(({ item }) =>
-    item.evaluationMode === "SUBSTITUTION" ? [item] : [],
+  const substitutionTargets = valid.flatMap((target) =>
+    target.item.evaluationMode === "SUBSTITUTION" ? [{ ...target, item: target.item }] : [],
   );
   const results = await deps.monthlySettings.findMonthResults({
-    evaluationCriterionId,
-    evaluationMonths,
-    inputs: substitutionItems.map((item) => context.inputQueryOf(item, at)),
+    targets: valid.map(criterionMonthOf),
+    inputs: substitutionTargets.map(({ item }) => context.inputQueryOf(item, at)),
   });
   const inputsOf = new Map(
-    substitutionItems.map((item, position) => [item.evaluationMonth, results.inputs[position]!]),
+    substitutionTargets.map(({ index }, position) => [index, results.inputs[position]!]),
   );
-  const proposals = sorted.map((indexed) => {
-    const state = context.targetStateOf(indexed.item.evaluationMonth);
+  const proposals = valid.map((target, position) => {
+    const state = context.stateOf(target.criterion.id, target.item.evaluationMonth);
     const latestVersion = state.versions.at(-1) ?? null;
     const { changes, withinAmountDigits } = proposeMonthlyEvaluationResults({
       current: latestVersion === null ? null : monthlyEvaluationSettingValueOf(latestVersion),
       versions: state.versions,
-      proposal: monthlyEvaluationSettingValueOf(indexed.item),
-      roots: results.roots.get(indexed.item.evaluationMonth)!,
-      inputs: inputsOf.get(indexed.item.evaluationMonth) ?? [],
-      currentUnitTicks: toTicks(criterion.minimumUnit),
+      proposal: monthlyEvaluationSettingValueOf(target.item),
+      roots: results.roots[position]!,
+      inputs: inputsOf.get(target.index) ?? [],
+      currentUnitTicks: toTicks(target.criterion.minimumUnit),
       at,
     });
-    return { indexed, state, latestVersion, changes, withinAmountDigits };
+    return { ...target, state, latestVersion, changes, withinAmountDigits };
   });
-  throwIfInvalid(
-    proposals.flatMap(({ indexed, withinAmountDigits }): UsecaseFieldError[] =>
+  const withinDigits = settle(
+    "VALIDATION",
+    proposals,
+    proposals.flatMap(({ index, item, withinAmountDigits }): MonthlyEvaluationSettingIssue[] =>
       withinAmountDigits
         ? []
         : [
             {
-              field: `items.${indexed.index}.coefficient`,
+              index,
+              evaluationMonth: item.evaluationMonth,
+              field: "coefficient",
               code: "AMOUNT_OUT_OF_RANGE",
               message: "The substituted amount exceeds the amount limit.",
             },
           ],
     ),
   );
-  throwIfConflicting(context, sorted);
+  const unconflicted = settle(
+    "CONFLICT",
+    withinDigits,
+    withinDigits.flatMap((target) => conflictIssuesOf(context, target)),
+  );
 
   const months = await Promise.all(
-    proposals.map(async ({ indexed, state, latestVersion, changes }) => {
-      const month = context.monthOf(indexed.item, state, changes);
-      const changeViews = changes.map((change) =>
-        changeViewOf(indexed.item.evaluationMonth, change),
-      );
+    unconflicted.map(async ({ index, item, criterion, state, latestVersion, changes }) => {
+      const month = context.monthOf(item, state, changes);
+      const changeViews = changes.map((change) => changeViewOf(item.evaluationMonth, change));
       return {
-        ...indexed,
+        index,
+        item,
+        criterion,
         latestVersion,
         needsTrigger:
-          indexed.item.evaluationMode === "SUBSTITUTION" ||
+          item.evaluationMode === "SUBSTITUTION" ||
           latestVersion?.evaluationMode === "SUBSTITUTION",
         month,
         changes: changeViews,
@@ -260,9 +362,7 @@ export async function planMonthlyEvaluationSettings(
           ...month,
           changes: changeViews,
           proposedSourceEvaluationCriterionId:
-            indexed.item.evaluationMode === "SUBSTITUTION"
-              ? indexed.item.sourceEvaluationCriterionId
-              : null,
+            item.evaluationMode === "SUBSTITUTION" ? item.sourceEvaluationCriterionId : null,
         }),
       };
     }),
@@ -315,14 +415,17 @@ export function monthlyEvaluationSettingValueOf(value: {
 
 /**
  * 月別設定の状態の読み出しを、月・評価軸から引く。
+ * 計画する全部の月の付与先から代用元への辺も、月ごとに持つ。
  */
 class SnapshotContext {
   private readonly states: Map<string, MonthlyEvaluationSettingState>;
   private readonly criteria: Map<string, MonthlyEvaluationSettingSnapshot["criteria"][number]>;
+  private readonly plannedTargets = new Map<string, Set<string>>();
+  private readonly plannedEdges = new Map<string, SubstitutionEdge[]>();
 
   constructor(
-    readonly criterion: EvaluationCriterion,
     readonly snapshot: MonthlyEvaluationSettingSnapshot,
+    targets: readonly MonthlyEvaluationSettingTarget[],
   ) {
     this.states = new Map(
       snapshot.states.map((state) => [
@@ -331,13 +434,18 @@ class SnapshotContext {
       ]),
     );
     this.criteria = new Map(snapshot.criteria.map((source) => [source.id, source]));
-  }
-
-  /**
-   * 付与先の月の状態を返す。
-   */
-  targetStateOf(evaluationMonth: string): MonthlyEvaluationSettingState {
-    return this.stateOf(this.criterion.id, evaluationMonth);
+    for (const { criterion, item } of targets) {
+      const changed = this.plannedTargets.get(item.evaluationMonth) ?? new Set();
+      changed.add(criterion.id);
+      this.plannedTargets.set(item.evaluationMonth, changed);
+      if (item.evaluationMode !== "SUBSTITUTION") continue;
+      const edges = this.plannedEdges.get(item.evaluationMonth) ?? [];
+      edges.push({
+        evaluationCriterionId: criterion.id,
+        sourceEvaluationCriterionId: item.sourceEvaluationCriterionId,
+      });
+      this.plannedEdges.set(item.evaluationMonth, edges);
+    }
   }
 
   /**
@@ -353,6 +461,21 @@ class SnapshotContext {
    */
   sourceOf(evaluationCriterionId: string) {
     return this.criteria.get(evaluationCriterionId);
+  }
+
+  /**
+   * 月の代用関係の辺を返す。
+   * 計画する月の付与先の今の辺は、計画する辺で置き換える。
+   */
+  edgesOf(evaluationMonth: string): SubstitutionEdge[] {
+    const changed = this.plannedTargets.get(evaluationMonth) ?? new Set();
+    return [
+      ...this.snapshot.substitutionEdges.filter(
+        (edge) =>
+          edge.evaluationMonth === evaluationMonth && !changed.has(edge.evaluationCriterionId),
+      ),
+      ...(this.plannedEdges.get(evaluationMonth) ?? []),
+    ];
   }
 
   /**
@@ -474,96 +597,136 @@ async function withCurrentSources(
 /**
  * 代用元の誤りを返す。
  * 今の代用元から変える場合だけ、公開か操作者が管理できる軸であることを確かめ、存在しない軸も同じ誤りとする。
- * 循環は、その月の各評価軸の最新の代用評価の辺に、付与先から提案の代用元への辺を重ねて探し、自分自身を代用元にする設定も循環とする。
+ * 循環は、付与先から代用元を辿る経路の辺から探し、自分自身を代用元にする設定も循環とする。
  */
-function sourceErrorsOf(
+function sourceIssuesOf(
   context: SnapshotContext,
-  { index, item }: IndexedMonthlyEvaluationSettingItem,
-): UsecaseFieldError[] {
+  { index, item, criterion }: MonthlyEvaluationSettingTarget,
+): MonthlyEvaluationSettingIssue[] {
   if (item.evaluationMode !== "SUBSTITUTION") return [];
-  const field = `items.${index}.sourceEvaluationCriterionId`;
-  const latest = context.targetStateOf(item.evaluationMonth).versions.at(-1);
+  const issueOf = (code: string, message: string): MonthlyEvaluationSettingIssue[] => [
+    {
+      index,
+      evaluationMonth: item.evaluationMonth,
+      field: "sourceEvaluationCriterionId",
+      code,
+      message,
+    },
+  ];
+  const latest = context.stateOf(criterion.id, item.evaluationMonth).versions.at(-1);
   const source = context.sourceOf(item.sourceEvaluationCriterionId);
   if (
     latest?.sourceEvaluationCriterionId !== item.sourceEvaluationCriterionId &&
     (source === undefined || !(source.isPublic || source.manageable))
   ) {
-    return [
-      {
-        field,
-        code: "SUBSTITUTION_SOURCE_NOT_ALLOWED",
-        message: "Choose a public evaluation criterion or one you manage.",
-      },
-    ];
+    return issueOf(
+      "SUBSTITUTION_SOURCE_NOT_ALLOWED",
+      "Choose a public evaluation criterion or one you manage.",
+    );
   }
-  const targetId = context.criterion.id;
-  const edges = [
-    ...context.snapshot.substitutionEdges.filter(
-      (edge) =>
-        edge.evaluationMonth === item.evaluationMonth && edge.evaluationCriterionId !== targetId,
-    ),
-    {
-      evaluationCriterionId: targetId,
-      sourceEvaluationCriterionId: item.sourceEvaluationCriterionId,
-    },
-  ];
-  if (findSubstitutionCycle(edges) === null) return [];
+  if (
+    findSubstitutionCycle(chainOf(context.edgesOf(item.evaluationMonth), criterion.id)) === null
+  ) {
+    return [];
+  }
+  return issueOf("SUBSTITUTION_CYCLE", "The substitution settings form a cycle.");
+}
+
+/**
+ * 付与先から代用元を辿る経路の辺を返す。
+ * 各評価軸の辺はその月に1本のため、辿った評価軸へ戻ったところで止める。
+ */
+function chainOf(edges: readonly SubstitutionEdge[], evaluationCriterionId: string) {
+  const sourceOf = new Map(
+    edges.map((edge) => [edge.evaluationCriterionId, edge.sourceEvaluationCriterionId]),
+  );
+  const chain: SubstitutionEdge[] = [];
+  const visited = new Set<string>();
+  for (
+    let current = evaluationCriterionId;
+    !visited.has(current) && sourceOf.has(current);
+    current = sourceOf.get(current)!
+  ) {
+    visited.add(current);
+    chain.push({
+      evaluationCriterionId: current,
+      sourceEvaluationCriterionId: sourceOf.get(current)!,
+    });
+  }
+  return chain;
+}
+
+/**
+ * 月の競合を、`VERSION_CONFLICT`・`MONTHLY_EVALUATION_IN_PROGRESS`・`SUBSTITUTION_SOURCE_NOT_CONFIRMED`の順に確かめ、最初に当てはまる誤りを返す。
+ * 代用元の月の初回の分配が未完了なだけなら競合とせず、確定後の契機の待機で扱う。
+ */
+function conflictIssuesOf(
+  context: SnapshotContext,
+  { index, item, criterion }: MonthlyEvaluationSettingTarget,
+): MonthlyEvaluationSettingIssue[] {
+  const targetId = criterion.id;
+  const hasOpenTrigger = (
+    matches: (trigger: MonthlyEvaluationSettingSnapshot["openTriggers"][number]) => boolean,
+  ) =>
+    context.snapshot.openTriggers.some(
+      (trigger) => trigger.evaluationMonth === item.evaluationMonth && matches(trigger),
+    );
+  const isConflicting: Record<(typeof CONFLICT_CODES)[number], () => boolean> = {
+    VERSION_CONFLICT: () =>
+      context.stateOf(targetId, item.evaluationMonth).version !== item.expectedVersion,
+    MONTHLY_EVALUATION_IN_PROGRESS: () =>
+      hasOpenTrigger(
+        (trigger) =>
+          trigger.evaluationCriterionId === targetId ||
+          trigger.sourceEvaluationCriterionId === targetId,
+      ),
+    SUBSTITUTION_SOURCE_NOT_CONFIRMED: () =>
+      item.evaluationMode === "SUBSTITUTION" &&
+      context.stateOf(item.sourceEvaluationCriterionId, item.evaluationMonth).versions.at(-1)
+        ?.evaluationMode === "SUBSTITUTION" &&
+      hasOpenTrigger(
+        (trigger) => trigger.evaluationCriterionId === item.sourceEvaluationCriterionId,
+      ),
+  };
+  const code = CONFLICT_CODES.find((candidate) => isConflicting[candidate]());
+  if (code === undefined) return [];
   return [
-    { field, code: "SUBSTITUTION_CYCLE", message: "The substitution settings form a cycle." },
+    {
+      index,
+      evaluationMonth: item.evaluationMonth,
+      field: code === "VERSION_CONFLICT" ? "expectedVersion" : null,
+      code,
+      message: "Check the latest monthly evaluation setting and try again.",
+    },
   ];
 }
 
 /**
- * 月の競合を、`VERSION_CONFLICT`・`MONTHLY_EVALUATION_IN_PROGRESS`・`SUBSTITUTION_SOURCE_NOT_CONFIRMED`の順に確かめる。
- * 代用元の月の初回の分配が未完了なだけなら競合とせず、確定後の契機の待機で扱う。
+ * フォームの計画の誤りを投げる。
+ * 代用元・循環・金額の桁の誤りは、月ごとの項目のパスでまとめて`VALIDATION_FAILED`とする。
+ * 月の競合は、確かめる順で最初のコードに、そのコードの月を`evaluationMonths`に入れて投げる。
  */
-function throwIfConflicting(
-  context: SnapshotContext,
-  items: readonly IndexedMonthlyEvaluationSettingItem[],
-): void {
-  const targetId = context.criterion.id;
-  const { openTriggers } = context.snapshot;
-  const hasOpenTrigger = (
-    evaluationMonth: string,
-    matches: (trigger: (typeof openTriggers)[number]) => boolean,
-  ) =>
-    openTriggers.some((trigger) => trigger.evaluationMonth === evaluationMonth && matches(trigger));
-  const conflicts: [
-    "VERSION_CONFLICT" | "MONTHLY_EVALUATION_IN_PROGRESS" | "SUBSTITUTION_SOURCE_NOT_CONFIRMED",
-    (item: MonthlyEvaluationSettingItem) => boolean,
-  ][] = [
-    [
-      "VERSION_CONFLICT",
-      (item) => context.targetStateOf(item.evaluationMonth).version !== item.expectedVersion,
-    ],
-    [
-      "MONTHLY_EVALUATION_IN_PROGRESS",
-      (item) =>
-        hasOpenTrigger(
-          item.evaluationMonth,
-          (trigger) =>
-            trigger.evaluationCriterionId === targetId ||
-            trigger.sourceEvaluationCriterionId === targetId,
-        ),
-    ],
-    [
-      "SUBSTITUTION_SOURCE_NOT_CONFIRMED",
-      (item) =>
-        item.evaluationMode === "SUBSTITUTION" &&
-        context.stateOf(item.sourceEvaluationCriterionId, item.evaluationMonth).versions.at(-1)
-          ?.evaluationMode === "SUBSTITUTION" &&
-        hasOpenTrigger(
-          item.evaluationMonth,
-          (trigger) => trigger.evaluationCriterionId === item.sourceEvaluationCriterionId,
-        ),
-    ],
-  ];
-  for (const [code, isConflicting] of conflicts) {
-    const evaluationMonths = items
-      .filter(({ item }) => isConflicting(item))
-      .map(({ item }) => item.evaluationMonth);
-    if (evaluationMonths.length > 0) throw new UsecaseError(code, { evaluationMonths });
+function throwFormIssues(
+  kind: "VALIDATION" | "CONFLICT",
+  issues: readonly MonthlyEvaluationSettingIssue[],
+): never {
+  if (kind === "VALIDATION") {
+    throwIfInvalid(
+      issues.map(({ index, field, code, message }) => ({
+        field: `items.${index}.${field}`,
+        code,
+        message,
+      })),
+    );
   }
+  const code = CONFLICT_CODES.find((candidate) =>
+    issues.some((issue) => issue.code === candidate),
+  )!;
+  throw new UsecaseError(code, {
+    evaluationMonths: issues
+      .filter((issue) => issue.code === code)
+      .map(({ evaluationMonth }) => evaluationMonth),
+  });
 }
 
 /**
@@ -571,6 +734,13 @@ function throwIfConflicting(
  */
 function throwIfInvalid(errors: readonly UsecaseFieldError[]): void {
   if (errors.length > 0) throw new UsecaseError("VALIDATION_FAILED", { errors: [...errors] });
+}
+
+/**
+ * 付与先と評価対象月の組を返す。
+ */
+function criterionMonthOf({ criterion, item }: MonthlyEvaluationSettingTarget): CriterionMonth {
+  return { evaluationCriterionId: criterion.id, evaluationMonth: item.evaluationMonth };
 }
 
 /**

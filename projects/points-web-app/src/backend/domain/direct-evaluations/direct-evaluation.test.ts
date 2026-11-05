@@ -18,6 +18,7 @@ function plannedOf(
 ): PlannedDirectEvaluation {
   return {
     index,
+    evaluationCriterionId: "axis",
     recipient: { type: "URL", profileUrls: ["https://github.com/alice"] },
     amount: new BigNumber(amount),
     evaluationMonth: "2026-09",
@@ -79,5 +80,16 @@ describe("確定の単位", () => {
     expect(first.unit.map(({ index }) => index)).toEqual([0, 1, 2, 3]);
     expect(second.unit.map(({ index }) => index)).toEqual([4]);
     expect(third).toEqual({ unit: [planned[5]], rest: [] });
+  });
+
+  it("分配を始めない件が続いても、1単位を上限の件数で閉じる", () => {
+    const planned = Array.from({ length: 5 }, (_, index) => plannedOf(index, "UNCLAIMED", "1"));
+
+    const first = takeCommitUnit(planned, 2);
+    const second = takeCommitUnit(first.rest, 2);
+
+    expect(first.unit.map(({ index }) => index)).toEqual([0, 1]);
+    expect(second.unit.map(({ index }) => index)).toEqual([2, 3]);
+    expect(second.rest.map(({ index }) => index)).toEqual([4]);
   });
 });

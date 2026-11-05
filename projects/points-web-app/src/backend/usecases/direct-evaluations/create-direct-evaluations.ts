@@ -14,7 +14,11 @@ import {
   progressIdempotencyResult,
 } from "../../domain/idempotency/idempotency-result";
 import { createPrefixedId } from "../../domain/ids/prefixed-id";
-import { type AccountReflection, planAccountChanges } from "../../domain/points/point-account-plan";
+import {
+  type AccountReflection,
+  type AccountRef,
+  planAccountChanges,
+} from "../../domain/points/point-account-plan";
 import type { NewLedgerEntry } from "../../domain/points/point-ledger-entry";
 import { recipientInputColumns } from "../../domain/recipients/recipient-input";
 import {
@@ -29,7 +33,7 @@ import { UsecaseError } from "../usecase-error";
 import {
   type DirectEvaluationPlanningDependencies,
   type IndexedDirectEvaluationInput,
-  planDirectEvaluations,
+  planDirectEvaluationsOfCriterion,
   PLANNING_D1_CALLS,
   validationHashOf,
 } from "./plan-direct-evaluations";
@@ -57,6 +61,11 @@ const RESULT_REREAD_D1_CALLS = 1;
  * 確定の単位の、口座の`version`の競合での試行の回数。
  */
 const UNIT_COMMIT_ATTEMPTS = 2;
+
+/**
+ * 1回の確定の単位の、試し直しを含めたD1の呼び出し回数の上限。
+ */
+export const UNIT_COMMIT_MAX_D1_CALLS = UNIT_COMMIT_D1_CALLS * UNIT_COMMIT_ATTEMPTS;
 
 /**
  * 確認した直接評価を、要求の順に確定の単位ごとに登録する。
@@ -94,12 +103,30 @@ export async function createDirectEvaluations(
     operation: "createDirectEvaluation",
     resourceType: "DIRECT_EVALUATION",
   };
-  const committer = new UnitCommitter(deps, {
+  const committer = new DirectEvaluationUnitCommitter<
+    PlannedDirectEvaluation,
+    DirectEvaluationResultData
+  >(deps, {
     actorId,
-    evaluationCriterionId,
     requestId: audit.requestId,
-    request,
+    idempotencyKey: request.scope.idempotencyKey,
+    // フォームの入力の番号は、要求の`entries`での1から始まる位置とする。
+    inputRowNumberOf: (entry) => entry.index + 1,
+    resultOf: (current, committed, pending) =>
+      formResultOf(current, committed, { ...pending, request, evaluationCriterionId }),
   });
+
+  /**
+   * 計画した件の先頭の単位を確定し、確定後の結果と残りの件を返す。
+   */
+  const commitNext = async (
+    planned: readonly PlannedDirectEvaluation[],
+    current: IdempotencyResult<DirectEvaluationResultData> | null,
+  ) => {
+    const { unit, rest } = takeCommitUnit(planned);
+    const result = await committer.commitUnit(unit, current, rest.length > 0);
+    return result === null ? null : { result, rest };
+  };
   // この要求で計画した、まだ確定していない件。
   let remaining: PlannedDirectEvaluation[] | null = null;
 
@@ -113,7 +140,7 @@ export async function createDirectEvaluations(
         index: committed.length + offset,
         input,
       }));
-    const planned = await planDirectEvaluations(deps, {
+    const planned = await planDirectEvaluationsOfCriterion(deps, {
       actorId,
       evaluationCriterionId,
       entries: indexed,
@@ -145,7 +172,7 @@ export async function createDirectEvaluations(
           if (await deps.directEvaluations.hasInputRows(actorId, request.scope.idempotencyKey)) {
             throw new UsecaseError("IDEMPOTENCY_KEY_REUSED");
           }
-          const committed = await committer.commitNext(await planFrom([]), null);
+          const committed = await commitNext(await planFrom([]), null);
           // 同じキーの要求が先に確定したか、口座の競合が続いたため、冪等な実行に結果を読み直させる。
           if (committed === null)
             throw new Error("The first direct evaluation unit was not committed.");
@@ -172,7 +199,7 @@ export async function createDirectEvaluations(
           ) {
             return null;
           }
-          const committed = await committer.commitNext(remaining, result);
+          const committed = await commitNext(remaining, result);
           if (committed === null) return null;
           remaining = committed.rest;
           return committed.result;
@@ -205,64 +232,121 @@ export async function createDirectEvaluations(
 // --------------------------------------------------
 
 /**
- * 確定の単位を、初回行・口座・冪等性の結果と続きの元取引の1回のbatchで確定する。
+ * フォームの確定後の冪等性の結果を作る。
+ * 最初の単位では、最初の件の初回行のIDを結果IDとする。
  */
-class UnitCommitter {
+function formResultOf(
+  current: IdempotencyResult<DirectEvaluationResultData> | null,
+  committed: readonly CommittedDirectEvaluation<PlannedDirectEvaluation>[],
+  {
+    committedAt,
+    request,
+    evaluationCriterionId,
+    ...pending
+  }: {
+    committedAt: number;
+    followUpPending: boolean;
+    inputPending: boolean;
+    request: IdempotentRequest;
+    evaluationCriterionId: string;
+  },
+): IdempotencyResult<DirectEvaluationResultData> {
+  const views = committed.map(({ entry, firstLedgerEntryId }): DirectEvaluationEntryView => ({
+    firstLedgerEntryId,
+    ...confirmationOf(entry),
+  }));
+  const completion = completionOf(pending);
+  if (current === null) {
+    return createIdempotencyResult({
+      scope: request.scope,
+      requestHash: request.requestHash,
+      status: 201,
+      resultId: views[0]!.firstLedgerEntryId,
+      data: { evaluationCriterionId, entries: views, completion },
+      committedAt,
+      ...pending,
+    });
+  }
+  return progressIdempotencyResult(current, {
+    data: { ...current.data, entries: [...current.data.entries, ...views], completion },
+    committedAt,
+    ...pending,
+  });
+}
+
+/**
+ * 確定した件と、その初回行のID。
+ */
+export interface CommittedDirectEvaluation<T extends PlannedDirectEvaluation> {
+  entry: T;
+  firstLedgerEntryId: string;
+}
+
+/**
+ * 確定の単位の確定が使う依存。
+ */
+export type DirectEvaluationUnitDependencies = Pick<
+  DirectEvaluationCommitDependencies,
+  "directEvaluations" | "idempotency" | "clock"
+>;
+
+/**
+ * 確定の単位を、初回行・口座・冪等性の結果と続きの元取引の1回のbatchで確定する。
+ * 件ごとの評価軸の初回行を作り、入力の番号と確定後の結果の作り方は、フォームとCSVで差し替える。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#業務変更の一括確定
+ */
+export class DirectEvaluationUnitCommitter<T extends PlannedDirectEvaluation, TData> {
   /**
    * この要求で確定した件数。
    */
   committedCount = 0;
 
   constructor(
-    private readonly deps: DirectEvaluationCommitDependencies,
+    private readonly deps: DirectEvaluationUnitDependencies,
     private readonly context: {
       actorId: string;
-      evaluationCriterionId: string;
       requestId: string;
-      request: IdempotentRequest;
+      idempotencyKey: string;
+      inputRowNumberOf: (entry: T) => number;
+      resultOf: (
+        current: IdempotencyResult<TData> | null,
+        committed: CommittedDirectEvaluation<T>[],
+        pending: { committedAt: number; followUpPending: boolean; inputPending: boolean },
+      ) => IdempotencyResult<TData>;
     },
   ) {}
 
   /**
-   * 計画した件の先頭の単位を確定し、確定後の結果と残りの件を返す。
+   * 単位の件を確定し、確定後の結果を返す。
    * `current`が`null`なら最初の単位として結果を作り、それ以外は保存した結果へ件を書き足す。
    * 確定の時刻は、照合などの外部の呼び出しの後、batchを作る直前に取る。
    * 口座の`version`が競合したら、予算が残っていれば読み直して1回だけ確定し直す。
    * 位置が後の元取引か訂正の契機が先に確定していたら、同じく確定の時刻と行IDを取り直して1回だけ確定し直す。
    * 同じキーの同じ件か結果が先に確定していた場合と、競合が続いた場合は、確定せずに`null`を返す。
-   * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#業務変更の一括確定
    */
-  async commitNext(
-    planned: readonly PlannedDirectEvaluation[],
-    current: IdempotencyResult<DirectEvaluationResultData> | null,
-  ): Promise<{
-    result: IdempotencyResult<DirectEvaluationResultData>;
-    rest: PlannedDirectEvaluation[];
-  } | null> {
+  async commitUnit(
+    unit: readonly T[],
+    current: IdempotencyResult<TData> | null,
+    inputPending: boolean,
+  ): Promise<IdempotencyResult<TData> | null> {
     const { directEvaluations, clock, idempotency } = this.deps;
-    const { unit, rest } = takeCommitUnit(planned);
-    const pending = {
-      followUpPending: unit.some(startsDistribution),
-      inputPending: rest.length > 0,
-    };
+    const followUpPending = unit.some(startsDistribution);
     for (let attempt = 0; attempt < UNIT_COMMIT_ATTEMPTS; attempt += 1) {
       if (attempt > 0 && idempotency.followUps.budget.remainingCalls() < UNIT_COMMIT_D1_CALLS) {
         return null;
       }
-      const reflections = unit.flatMap((entry) =>
-        reflectionOf(entry, this.context.evaluationCriterionId),
-      );
+      const reflections = unit.flatMap(reflectionOf);
       const states =
         reflections.length > 0 ? await directEvaluations.findAccountStates(reflections) : new Map();
       const accountPlan = planAccountChanges(states, reflections);
-      if (!accountPlan.ok) throw amountOutOfRangeError(unit, accountPlan.userId);
+      if (!accountPlan.ok) throw amountOutOfRangeError(unit, accountPlan);
       const committedAt = clock();
       const ledgerEntries = unit.map((entry) => this.ledgerEntryOf(entry, committedAt));
-      const views = unit.map((entry, position): DirectEvaluationEntryView => ({
-        firstLedgerEntryId: ledgerEntries[position]!.id,
-        ...confirmationOf(entry),
-      }));
-      const result = this.resultOf(current, views, { ...pending, committedAt });
+      const result = this.context.resultOf(
+        current,
+        unit.map((entry, position) => ({ entry, firstLedgerEntryId: ledgerEntries[position]!.id })),
+        { committedAt, followUpPending, inputPending },
+      );
       const outcome = await directEvaluations.commitUnit({
         committedAt,
         entries: ledgerEntries,
@@ -276,46 +360,10 @@ class UnitCommitter {
       if (outcome === "DUPLICATE_INPUT") return null;
       if (outcome === "COMMITTED") {
         this.committedCount += unit.length;
-        return { result, rest };
+        return result;
       }
     }
     return null;
-  }
-
-  /**
-   * 確定後の冪等性の結果を作る。
-   * 最初の単位では、最初の件の初回行のIDを結果IDとする。
-   */
-  private resultOf(
-    current: IdempotencyResult<DirectEvaluationResultData> | null,
-    views: DirectEvaluationEntryView[],
-    {
-      committedAt,
-      ...pending
-    }: { committedAt: number; followUpPending: boolean; inputPending: boolean },
-  ): IdempotencyResult<DirectEvaluationResultData> {
-    const completion = completionOf(pending);
-    if (current === null) {
-      const { scope, requestHash } = this.context.request;
-      return createIdempotencyResult({
-        scope,
-        requestHash,
-        status: 201,
-        resultId: views[0]!.firstLedgerEntryId,
-        data: {
-          evaluationCriterionId: this.context.evaluationCriterionId,
-          entries: views,
-          completion,
-        },
-        committedAt,
-        ...pending,
-      });
-    }
-    return progressIdempotencyResult(current, {
-      data: { ...current.data, entries: [...current.data.entries, ...views], completion },
-      committedAt,
-      ...pending,
-    });
   }
 
   /**
@@ -324,14 +372,14 @@ class UnitCommitter {
    * 照合で人物が見つからなかった件は、照合で特定した接続先とユーザーIDを持たない。
    * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#テーブルデータ構造
    */
-  private ledgerEntryOf(entry: PlannedDirectEvaluation, committedAt: number): NewLedgerEntry {
+  private ledgerEntryOf(entry: T, committedAt: number): NewLedgerEntry {
     const id = createPrefixedId("ledger");
-    const { actorId, evaluationCriterionId, requestId, request } = this.context;
+    const { actorId, requestId, idempotencyKey, inputRowNumberOf } = this.context;
     const { resolution, receipt } = entry;
     return {
       id,
       entryType: "DIRECT_EVALUATION",
-      evaluationCriterionId,
+      evaluationCriterionId: entry.evaluationCriterionId,
       deltaAmount: entry.amount,
       affectsEvaluationTotal: true,
       evaluationMonth: entry.evaluationMonth,
@@ -351,8 +399,8 @@ class UnitCommitter {
       ...(receipt.status === "RECEIVED" ? { userId: receipt.userId, receivedAt: committedAt } : {}),
       actorUserId: actorId,
       requestId,
-      idempotencyKey: request.scope.idempotencyKey,
-      inputRowNumber: entry.index + 1,
+      idempotencyKey,
+      inputRowNumber: inputRowNumberOf(entry),
       ...(entry.memo === null ? {} : { memo: entry.memo }),
     };
   }
@@ -362,15 +410,12 @@ class UnitCommitter {
  * 即時受領の件を、本人の口座へ反映する増減にする。
  * 直接評価は残高で拒否せず、増減0の件は口座を変えないため反映しない。
  */
-function reflectionOf(
-  entry: PlannedDirectEvaluation,
-  evaluationCriterionId: string,
-): AccountReflection[] {
+function reflectionOf(entry: PlannedDirectEvaluation): AccountReflection[] {
   if (entry.receipt.status !== "RECEIVED" || entry.amount.isZero()) return [];
   return [
     {
       userId: entry.receipt.userId,
-      evaluationCriterionId,
+      evaluationCriterionId: entry.evaluationCriterionId,
       deltaAmount: entry.amount,
       affectsEvaluationTotal: true,
       requiresSufficientBalance: false,
@@ -383,10 +428,13 @@ function reflectionOf(
  */
 function amountOutOfRangeError(
   unit: readonly PlannedDirectEvaluation[],
-  userId: string,
+  { userId, evaluationCriterionId }: AccountRef,
 ): UsecaseError {
   const entry = unit.find(
-    ({ receipt }) => receipt.status === "RECEIVED" && receipt.userId === userId,
+    ({ receipt, ...planned }) =>
+      receipt.status === "RECEIVED" &&
+      receipt.userId === userId &&
+      planned.evaluationCriterionId === evaluationCriterionId,
   )!;
   return new UsecaseError("VALIDATION_FAILED", {
     errors: [

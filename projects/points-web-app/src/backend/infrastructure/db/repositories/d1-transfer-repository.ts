@@ -1,4 +1,4 @@
-import { and, eq, exists, inArray, not, sql } from "drizzle-orm";
+import { and, eq, exists, not, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 
@@ -12,16 +12,25 @@ import type {
   TransferCommitOutcome,
   TransferRepository,
   TransferState,
+  TransferTarget,
 } from "../../../usecases/ports/transfer-repository";
-import { isNotNullViolation } from "../d1-errors";
+import { isNotNullViolation, isUniqueViolation } from "../d1-errors";
 import { user } from "../schema/auth";
 import { evaluationCriterion, evaluationCriterionVersion } from "../schema/evaluation-criterion";
 import { pointAccount, pointLedgerEntry } from "../schema/point-ledger";
 import { latestVersion } from "./d1-evaluation-criterion-repository";
-import { startLedgerFollowUpQueries } from "./d1-ledger-follow-up-queries";
+import { progressIdempotencyResultQueries } from "./d1-idempotency-result-repository";
+import {
+  registerLedgerFollowUpQueries,
+  startLedgerFollowUpQueries,
+} from "./d1-ledger-follow-up-queries";
 import { isOriginPositionInverted, originPositionGuardQueries } from "./d1-ledger-position-queries";
 import { pointResultNotificationQueries } from "./d1-notification-queries";
-import { isPointAccountConflict, pointLedgerCommitQueries } from "./d1-point-ledger-queries";
+import {
+  hasLedgerInputRows,
+  isPointAccountConflict,
+  pointLedgerCommitQueries,
+} from "./d1-point-ledger-queries";
 import { personProfileColumns } from "./d1-user-repository";
 import { manageableBy } from "./manageable-sql";
 
@@ -34,15 +43,26 @@ import { manageableBy } from "./manageable-sql";
 export class D1TransferRepository implements TransferRepository {
   constructor(private readonly db: DrizzleD1Database) {}
 
-  async readState({
+  async readStateForRows({
     senderId,
-    evaluationCriterionId,
-    recipientUserId,
+    targets,
   }: {
     senderId: string;
-    evaluationCriterionId: string;
-    recipientUserId: string;
+    targets: readonly TransferTarget[];
   }): Promise<TransferState> {
+    // 件数によらず1つのパラメーターで渡すため、JSONの配列を`json_each()`で展開する。
+    const criterionIds = JSON.stringify([
+      ...new Set(targets.map(({ evaluationCriterionId }) => evaluationCriterionId)),
+    ]);
+    const recipientIds = JSON.stringify([
+      ...new Set(targets.map(({ recipientUserId }) => recipientUserId)),
+    ]);
+    const accountPairs = JSON.stringify(
+      targets.flatMap(({ evaluationCriterionId, recipientUserId }) => [
+        [senderId, evaluationCriterionId],
+        [recipientUserId, evaluationCriterionId],
+      ]),
+    );
     const [criteria, recipients, accounts] = await this.db.batch([
       this.db
         .select({
@@ -64,33 +84,38 @@ export class D1TransferRepository implements TransferRepository {
             eq(evaluationCriterionVersion.effectiveAt, latestVersion),
           ),
         )
-        .where(eq(evaluationCriterion.id, evaluationCriterionId)),
-      this.db.select(personProfileColumns).from(user).where(eq(user.id, recipientUserId)),
+        .where(sql`${evaluationCriterion.id} IN (SELECT value FROM json_each(${criterionIds}))`),
+      this.db
+        .select(personProfileColumns)
+        .from(user)
+        .where(sql`${user.id} IN (SELECT value FROM json_each(${recipientIds}))`),
       this.db
         .select({
           userId: pointAccount.userId,
+          evaluationCriterionId: pointAccount.evaluationCriterionId,
           balance: pointAccount.balance,
           evaluationTotal: pointAccount.evaluationTotal,
           version: pointAccount.version,
         })
         .from(pointAccount)
         .where(
-          and(
-            inArray(pointAccount.userId, [senderId, recipientUserId]),
-            eq(pointAccount.evaluationCriterionId, evaluationCriterionId),
-          ),
+          sql`(${pointAccount.userId}, ${pointAccount.evaluationCriterionId}) IN (SELECT value ->> 0, value ->> 1 FROM json_each(${accountPairs}))`,
         ),
     ]);
     return {
-      criterion: criteria[0] ?? null,
-      recipient: recipients[0] ?? null,
+      criteria: new Map(criteria.map((criterion) => [criterion.id, criterion])),
+      recipients: new Map(recipients.map((recipient) => [recipient.userId, recipient])),
       accounts: new Map(
-        accounts.map(({ userId, ...state }) => [
+        accounts.map(({ userId, evaluationCriterionId, ...state }) => [
           accountKeyOf(userId, evaluationCriterionId),
           state,
         ]),
       ),
     };
+  }
+
+  hasInputRows(senderId: string, idempotencyKey: string): Promise<boolean> {
+    return hasLedgerInputRows(this.db, senderId, idempotencyKey);
   }
 
   async commit<TData>({
@@ -100,6 +125,7 @@ export class D1TransferRepository implements TransferRepository {
     criterion,
     recipientUserId,
     result,
+    start,
   }: TransferCommit<TData>): Promise<TransferCommitOutcome> {
     const [debit] = entries;
     // 引き落としの行は元取引の初回行のため、その位置より後の元取引・契機がないことを先に確かめる。
@@ -115,7 +141,16 @@ export class D1TransferRepository implements TransferRepository {
         deltas: pointResultDeltasOf(entries),
       }),
       this.preconditionGuardQuery(debit.id, criterion, recipientUserId),
-      ...startLedgerFollowUpQueries(this.db, { result, originLedgerEntryIds: [debit.id] }),
+      ...(start
+        ? startLedgerFollowUpQueries(this.db, { result, originLedgerEntryIds: [debit.id] })
+        : [
+            ...registerLedgerFollowUpQueries(this.db, {
+              idempotencyResultId: result.id,
+              originLedgerEntryIds: [debit.id],
+              registeredAt: committedAt,
+            }),
+            ...progressIdempotencyResultQueries(this.db, result),
+          ]),
     ];
     try {
       await this.db.batch([first!, ...rest]);
@@ -128,6 +163,7 @@ export class D1TransferRepository implements TransferRepository {
       ) {
         return "PRECONDITION_CHANGED";
       }
+      if (isUniqueViolation(error)) return "DUPLICATE_INPUT";
       throw error;
     }
   }
