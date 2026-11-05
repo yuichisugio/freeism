@@ -24,6 +24,7 @@ import {
 } from "./http/routes/point-package-routes";
 import { createPointHistoryRoutes } from "./http/routes/point-history-routes";
 import { createSearchRoutes } from "./http/routes/search-routes";
+import { createTransferRoutes } from "./http/routes/transfer-routes";
 import { createUserProfileRoutes } from "./http/routes/user-profile-routes";
 import { createHttpAccountsGateway } from "./infrastructure/accounts/http-accounts-gateway";
 import { getAuth } from "./infrastructure/auth/auth";
@@ -43,6 +44,7 @@ import { D1PointHistoryRepository } from "./infrastructure/db/repositories/d1-po
 import { D1PointPackageRepository } from "./infrastructure/db/repositories/d1-point-package-repository";
 import { D1ProfileSectionRepository } from "./infrastructure/db/repositories/d1-profile-section-repository";
 import { D1SearchRepository } from "./infrastructure/db/repositories/d1-search-repository";
+import { D1TransferRepository } from "./infrastructure/db/repositories/d1-transfer-repository";
 import { D1UserRepository } from "./infrastructure/db/repositories/d1-user-repository";
 import {
   createFollowUpContinuation,
@@ -144,6 +146,14 @@ export function createApp() {
       "/",
       createExchangeRoutes({
         createExchangeRepository: (env) => new D1ExchangeRepository(drizzle(env.DB)),
+        createIdempotencyDependencies,
+        logWriter: structuredLogWriter,
+      }),
+    )
+    .route(
+      "/",
+      createTransferRoutes({
+        createTransferRepository: (env) => new D1TransferRepository(drizzle(env.DB)),
         createIdempotencyDependencies,
         logWriter: structuredLogWriter,
       }),

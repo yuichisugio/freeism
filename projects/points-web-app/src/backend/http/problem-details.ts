@@ -25,6 +25,7 @@ const PROBLEM_TYPES = {
   CONFIRMATION_CHANGED: { status: 409, title: "Confirmation changed" },
   EXCHANGE_DISABLED: { status: 409, title: "Exchange disabled" },
   EXCHANGE_RATE_UNAVAILABLE: { status: 409, title: "Exchange rate unavailable" },
+  TRANSFER_DISABLED: { status: 409, title: "Transfer disabled" },
   INSUFFICIENT_BALANCE: { status: 409, title: "Insufficient balance" },
   SUBSTITUTION_SOURCE_NOT_CONFIRMED: { status: 409, title: "Substitution source not confirmed" },
   MONTHLY_EVALUATION_IN_PROGRESS: { status: 409, title: "Monthly evaluation in progress" },

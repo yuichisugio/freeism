@@ -109,6 +109,8 @@ describe("Points独自APIの要求元の検査", () => {
       body: "{}",
     });
 
-    expect(response.status).toBe(404);
+    // 要求元の検査を通過した後に、経路の本文の検査がJSONでない本文を拒否する。
+    expect(response.status).toBe(415);
+    expect(await response.json()).toMatchObject({ code: "CONTENT_TYPE_UNSUPPORTED" });
   });
 });
