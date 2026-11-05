@@ -12,6 +12,7 @@ function confirmationOf(evaluationMonth: string, deltaAmount: string) {
     proposed: { evaluationMode: "DIRECT", sourceEvaluationCriterion: null, coefficient: null },
     summary: { recipientCount: 1, unclaimedCount: 0, positiveTotal: "0", negativeTotal: "0" },
     changes: [{ evaluationMonth, recipientUserId: "u1", deltaAmount }],
+    proposedSourceEvaluationCriterionId: null,
   };
 }
 

@@ -36,9 +36,22 @@ import type {
 import { UsecaseError, type UsecaseFieldError } from "../usecase-error";
 
 /**
- * 試算・確定する1か月の入力。
- * `DIRECT`では代用元と係数を持たず、`SUBSTITUTION`では必ず持つ。
+ * 試算・確定の要求の1か月。
+ * `DIRECT`では代用元と係数を持たず、`SUBSTITUTION`では係数を必ず持つ。
+ * `SUBSTITUTION`で代用元を省略した月は、今の代用元のままとする。
  * `expectedVersion`は、新規の設定では`null`とする。
+ */
+export type MonthlyEvaluationSettingInput = {
+  evaluationMonth: string;
+  expectedVersion: number | null;
+} & (
+  | { evaluationMode: "DIRECT" }
+  | { evaluationMode: "SUBSTITUTION"; sourceEvaluationCriterionId?: string; coefficient: BigNumber }
+);
+
+/**
+ * 代用元を決めた1か月。
+ * `DIRECT`では代用元と係数を持たず、`SUBSTITUTION`では必ず持つ。
  */
 export type MonthlyEvaluationSettingItem = {
   evaluationMonth: string;
@@ -49,11 +62,13 @@ export type MonthlyEvaluationSettingItem = {
 );
 
 /**
- * 計画する1か月の入力と、要求の`items`での0から始まる位置。
+ * 1か月と、要求の`items`での0から始まる位置。
  */
-export interface IndexedMonthlyEvaluationSettingItem {
+export interface IndexedMonthlyEvaluationSettingItem<
+  Item extends MonthlyEvaluationSettingInput = MonthlyEvaluationSettingItem,
+> {
   index: number;
-  item: MonthlyEvaluationSettingItem;
+  item: Item;
 }
 
 /**
@@ -97,6 +112,7 @@ export interface MonthlyEvaluationPreviewChange {
 
 /**
  * 計画した1か月。
+ * `item`は、省略した代用元を今の代用元で補った1か月とする。
  * `latestVersion`は今の最新のバージョン、`needsTrigger`は確定で訂正の契機を作るかとする。
  * 契機は、提案が代用評価の月（設定を変えない再計算も新しい元評価の組を作るため）と、代用評価から直接評価へ戻す月で作る。
  */
@@ -112,20 +128,24 @@ export interface PlannedMonthlyEvaluationSetting extends IndexedMonthlyEvaluatio
  * 試算と確定で共通の計画が使う、評価軸・管理権限・月別設定の読み出し先と時計。
  */
 export interface MonthlyEvaluationSettingPlanningDependencies extends EvaluationCriterionManagementDependencies {
-  monthlySettings: Pick<MonthlyEvaluationSettingRepository, "findSnapshot" | "findMonthResults">;
+  monthlySettings: Pick<
+    MonthlyEvaluationSettingRepository,
+    "findStates" | "findSnapshot" | "findMonthResults"
+  >;
   clock: () => number;
 }
 
 /**
- * 計画のD1の呼び出し回数。
- * 評価軸・管理権限・月別設定の状態・評価結果の読み出しを1回ずつとする。
+ * 計画のD1の呼び出し回数の上限。
+ * 評価軸・管理権限・月別設定の状態・評価結果の読み出しを1回ずつとし、代用元を省略した月があれば付与先の月の状態の読み出しを1回足す。
  */
-export const PLANNING_D1_CALLS = 4;
+export const PLANNING_D1_CALLS = 5;
 
 /**
  * 月別設定の各月を検証し、評価結果の現在額と試算後の額から、月ごとの確認内容と検証値を求める。
  * 月は`evaluationMonth`の古い順に返す。
  * 管理できない操作者は、非公開の軸なら`RESOURCE_NOT_FOUND`、公開の軸なら`PERMISSION_DENIED`とする。
+ * 代用評価で代用元を省略した月は今の代用元で補い、今の設定が代用評価でなければ`VALIDATION_FAILED`とする。
  * 新しく選べない代用元・循環・金額の桁の超過は、月ごとの項目のパスでまとめて`VALIDATION_FAILED`とする。
  * `version`の競合、その月か、その月を代用元にする月の未完了の契機、代用評価の代用元の月の未完了の契機は、該当する月を`evaluationMonths`に入れて409とする。
  * `idempotencyKey`を渡すと、同じ操作者・キーで確定したバージョンも返す。
@@ -143,7 +163,7 @@ export async function planMonthlyEvaluationSettings(
   }: {
     actorId: string;
     evaluationCriterionId: string;
-    items: readonly IndexedMonthlyEvaluationSettingItem[];
+    items: readonly IndexedMonthlyEvaluationSettingItem<MonthlyEvaluationSettingInput>[];
     idempotencyKey: string | null;
   },
 ): Promise<{
@@ -154,8 +174,12 @@ export async function planMonthlyEvaluationSettings(
     id: evaluationCriterionId,
     actorId,
   });
-  const sorted = items.toSorted((left, right) =>
-    left.item.evaluationMonth < right.item.evaluationMonth ? -1 : 1,
+  const sorted = await withCurrentSources(
+    deps.monthlySettings,
+    evaluationCriterionId,
+    items.toSorted((left, right) =>
+      left.item.evaluationMonth < right.item.evaluationMonth ? -1 : 1,
+    ),
   );
   const evaluationMonths = sorted.map(({ item }) => item.evaluationMonth);
   const snapshot = await deps.monthlySettings.findSnapshot({
@@ -232,7 +256,14 @@ export async function planMonthlyEvaluationSettings(
           latestVersion?.evaluationMode === "SUBSTITUTION",
         month,
         changes: changeViews,
-        confirmationHash: await monthlyConfirmationHashOf({ ...month, changes: changeViews }),
+        confirmationHash: await monthlyConfirmationHashOf({
+          ...month,
+          changes: changeViews,
+          proposedSourceEvaluationCriterionId:
+            indexed.item.evaluationMode === "SUBSTITUTION"
+              ? indexed.item.sourceEvaluationCriterionId
+              : null,
+        }),
       };
     }),
   );
@@ -388,6 +419,56 @@ class SnapshotContext {
       coefficient: value.coefficient == null ? null : formatAmount(value.coefficient),
     };
   }
+}
+
+/**
+ * 代用評価で代用元を省略した月を、付与先の月の最新のバージョンの代用元で補う。
+ * 省略した月があるときだけ付与先の月の状態を読み、最新のバージョンが代用評価でない月は`SUBSTITUTION_SOURCE_REQUIRED`とする。
+ */
+async function withCurrentSources(
+  monthlySettings: Pick<MonthlyEvaluationSettingRepository, "findStates">,
+  evaluationCriterionId: string,
+  items: readonly IndexedMonthlyEvaluationSettingItem<MonthlyEvaluationSettingInput>[],
+): Promise<IndexedMonthlyEvaluationSettingItem[]> {
+  const omittedMonths = items.flatMap(({ item }) =>
+    item.evaluationMode === "SUBSTITUTION" && item.sourceEvaluationCriterionId === undefined
+      ? [item.evaluationMonth]
+      : [],
+  );
+  const states =
+    omittedMonths.length === 0
+      ? []
+      : await monthlySettings.findStates(
+          omittedMonths.map((evaluationMonth) => ({ evaluationCriterionId, evaluationMonth })),
+        );
+  const currentSources = new Map(
+    states.map((state) => [
+      state.evaluationMonth,
+      state.versions.at(-1)?.sourceEvaluationCriterionId ?? undefined,
+    ]),
+  );
+  const sourceOf = (item: MonthlyEvaluationSettingInput & { evaluationMode: "SUBSTITUTION" }) =>
+    item.sourceEvaluationCriterionId ?? currentSources.get(item.evaluationMonth);
+  throwIfInvalid(
+    items.flatMap(({ index, item }): UsecaseFieldError[] =>
+      item.evaluationMode === "SUBSTITUTION" && sourceOf(item) === undefined
+        ? [
+            {
+              field: `items.${index}.sourceEvaluationCriterionId`,
+              code: "SUBSTITUTION_SOURCE_REQUIRED",
+              message: "Choose a source evaluation criterion; the month has no current source.",
+            },
+          ]
+        : [],
+    ),
+  );
+  return items.map(({ index, item }) => ({
+    index,
+    item:
+      item.evaluationMode === "SUBSTITUTION"
+        ? { ...item, sourceEvaluationCriterionId: sourceOf(item)! }
+        : item,
+  }));
 }
 
 /**

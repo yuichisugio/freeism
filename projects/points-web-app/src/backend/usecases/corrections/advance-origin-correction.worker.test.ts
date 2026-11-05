@@ -382,6 +382,87 @@ describe("訂正の契機の段階1（連鎖と待機）", () => {
     expect(state.sweep_origin_ledger_entry_id).toBe(later.id);
   });
 
+  it("譲渡を受けた人の分配も、その重みに使う軸の組の訂正の後に、累計評価額へ反映しないまま訂正する", async () => {
+    const { browser, userId, targetId, sourceId } = await setUpTargetAndSource();
+    const transferredId = await insertEvaluationCriterion({ updatedByUserId: userId });
+    const [personA, personP, personQ] = [
+      await insertUser(),
+      await insertUser(),
+      await insertUser(),
+    ];
+    // Qさんは付与先の累計評価額30を持ち、Pさんは譲渡で受け取った額の半分を付与先の重みで配る。
+    await insertPointAccount({
+      userId: personQ,
+      evaluationCriterionId: targetId,
+      balance: "30",
+      evaluationTotal: "30",
+    });
+    await insertPointAccount({
+      userId,
+      evaluationCriterionId: transferredId,
+      balance: "24",
+      evaluationTotal: "24",
+    });
+    await registerSetting(userId, personP, [targetId]);
+    await registerEvaluation({
+      criterionId: sourceId,
+      evaluationMonth: M2,
+      userId: personA,
+      amount: "20",
+      createdAt: Date.now() - 60_000,
+    });
+    await commitUntilCompleted(browser, targetId, [substitutionItem(sourceId)]);
+    const transferBody = {
+      evaluationCriterionId: transferredId,
+      amount: "24",
+      recipientUserId: personP,
+    };
+    const preview = await sendJson(browser, "QUERY", "/api/v1/me/transfers/preview", transferBody);
+    const { validationHash } = (await preview.json<{ data: { validationHash: string } }>()).data;
+    const transfer = await sendJson(
+      browser,
+      "POST",
+      "/api/v1/me/transfers",
+      { ...transferBody, validationHash },
+      { "idempotency-key": crypto.randomUUID() },
+    );
+    const { firstLedgerEntryId: transferId } = (
+      await transfer.json<{ data: { firstLedgerEntryId: string } }>()
+    ).data;
+    // Pさんの12は、付与先の重み（A10・Q30）で3と9に分ける。
+    expect(await creditsOf(transferId)).toEqual(
+      [`USER:${personP}>USER:${personA}=3`, `USER:${personP}>USER:${personQ}=9`].toSorted(),
+    );
+
+    await commitUntilCompleted(browser, targetId, [
+      { ...substitutionItem(sourceId, M2, "0.3"), expectedVersion: 1 },
+    ]);
+
+    // 付与先の組は6になり、Pさんの分配は訂正後の重み（A6・Q30）で2と10に直り、譲渡の2行はそのまま残る。
+    expect(await accountOf(personA, targetId)).toEqual({ balance: "6", evaluation_total: "6" });
+    expect(await currentTargetsOf(transferId)).toEqual(
+      [
+        `TRANSFER_DEBIT ->USER:${userId}=-24`,
+        `TRANSFER_CREDIT ->USER:${personP}=24`,
+        `DISTRIBUTION_DEBIT USER:${personP}>USER:${personP}=-12`,
+        `DISTRIBUTION_CREDIT USER:${personP}>USER:${personA}=2`,
+        `DISTRIBUTION_CREDIT USER:${personP}>USER:${personQ}=10`,
+      ].toSorted(),
+    );
+    expect(await accountOf(personP, transferredId)).toEqual({
+      balance: "12",
+      evaluation_total: "0",
+    });
+    expect(await accountOf(personA, transferredId)).toEqual({
+      balance: "2",
+      evaluation_total: "0",
+    });
+    expect(await accountOf(personQ, transferredId)).toEqual({
+      balance: "10",
+      evaluation_total: "0",
+    });
+  });
+
   it("訂正の対象の初回の分配が残る間は訂正を待ち、閉包の軸を計算元に含む後の初回の分配は段階1を終えるまで待つ", async () => {
     const { browser, userId, targetId, sourceId } = await setUpTargetAndSource();
     const [otherId, laterId] = [

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { D1ExchangeRepository } from "../../infrastructure/db/repositories/d1-exchange-repository";
 import {
+  changeMinimumUnit,
   insertAdminMember,
   insertEvaluationCriterion,
   sendJson,
@@ -194,21 +195,6 @@ async function setExchangeEnabled(criterionId: string, enabled: boolean): Promis
   )
     .bind(enabled ? 1 : 0, criterionId)
     .run();
-}
-
-/**
- * 評価軸の最小単位を、より新しいバージョンで変え、評価軸の`version`を上げる。
- */
-async function changeMinimumUnit(criterionId: string, minimumUnit: string): Promise<void> {
-  await env.DB.batch([
-    env.DB.prepare(
-      `INSERT INTO evaluation_criterion_version (id, evaluation_criterion_id, auto_distribution_mode, minimum_unit, status, effective_at)
-      VALUES (?, ?, 'OWN_SHARE', ?, 'ACTIVE', ?)`,
-    ).bind(`ecver_${crypto.randomUUID()}`, criterionId, minimumUnit, Date.now()),
-    env.DB.prepare("UPDATE evaluation_criterion SET version = version + 1 WHERE id = ?").bind(
-      criterionId,
-    ),
-  ]);
 }
 
 /**

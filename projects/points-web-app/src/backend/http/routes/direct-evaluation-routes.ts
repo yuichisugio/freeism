@@ -12,10 +12,7 @@ import { parseRecipientInput } from "../../domain/recipients/parse-recipient-inp
 import { createDirectEvaluations } from "../../usecases/direct-evaluations/create-direct-evaluations";
 import type { DirectEvaluationPlanningDependencies } from "../../usecases/direct-evaluations/plan-direct-evaluations";
 import { previewDirectEvaluations } from "../../usecases/direct-evaluations/preview-direct-evaluations";
-import type {
-  FollowUpContinuation,
-  IdempotencyDependencies,
-} from "../../usecases/idempotency/execute-idempotently";
+import type { IdempotencyDependencies } from "../../usecases/idempotency/execute-idempotently";
 import type { AccountsConnectionRepository } from "../../usecases/ports/accounts-connection-repository";
 import type { AccountsGateway } from "../../usecases/ports/accounts-gateway";
 import type { DirectEvaluationRepository } from "../../usecases/ports/direct-evaluation-repository";
@@ -43,7 +40,6 @@ export interface DirectEvaluationRouteDependencies {
   createDirectEvaluationRepository: (env: Env) => DirectEvaluationRepository;
   createMonthlyEvaluationSettingRepository: (env: Env) => MonthlyEvaluationSettingRepository;
   createIdempotencyDependencies: (env: Env, logContext: AuditContext) => IdempotencyDependencies;
-  createFollowUpContinuation: (env: Env, logContext: AuditContext) => FollowUpContinuation;
   logWriter: LogWriter;
 }
 

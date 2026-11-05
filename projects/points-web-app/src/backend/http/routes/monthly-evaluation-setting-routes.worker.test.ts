@@ -198,15 +198,7 @@ describe("QUERY /api/v1/evaluation-criteria/{id}/monthly-evaluation-settings/pre
     });
 
     const invalidInput = await sendPreview(browser, targetId, {
-      items: [
-        { ...directItem(M1), coefficient: "1" },
-        {
-          evaluationMonth: M2,
-          evaluationMode: "SUBSTITUTION",
-          coefficient: "1",
-          expectedVersion: null,
-        },
-      ],
+      items: [{ ...directItem(M1), coefficient: "1" }],
     });
     const duplicated = await sendPreview(browser, targetId, {
       items: [directItem(M1), directItem(M1)],
@@ -227,10 +219,7 @@ describe("QUERY /api/v1/evaluation-criteria/{id}/monthly-evaluation-settings/pre
 
     expect(await problemOf(invalidInput)).toMatchObject({
       status: 422,
-      errors: expect.arrayContaining([
-        expect.objectContaining({ field: "items.0.coefficient" }),
-        { field: "items.1.sourceEvaluationCriterionId", code: "REQUIRED" },
-      ]),
+      errors: [expect.objectContaining({ field: "items.0.coefficient" })],
     });
     expect(await problemOf(duplicated)).toMatchObject({
       status: 422,
@@ -246,6 +235,30 @@ describe("QUERY /api/v1/evaluation-criteria/{id}/monthly-evaluation-settings/pre
       ],
     });
     expect((await problemOf(tooMany)).status).toBe(422);
+  });
+
+  it("代用元を省略した代用評価は、今の設定が代用評価でなければ、月の項目のパスで422 SUBSTITUTION_SOURCE_REQUIRED とする", async () => {
+    const { browser, userId, targetId } = await setUpTargetAndSource();
+    await insertSetting(targetId, M1, userId, { mode: "DIRECT" });
+    const omitted = (evaluationMonth: string, expectedVersion: number | null) => ({
+      evaluationMonth,
+      evaluationMode: "SUBSTITUTION",
+      coefficient: "1",
+      expectedVersion,
+    });
+
+    const response = await sendPreview(browser, targetId, {
+      items: [omitted(M1, 1), omitted(M2, null)],
+    });
+
+    expect(await problemOf(response)).toMatchObject({
+      status: 422,
+      code: "VALIDATION_FAILED",
+      errors: [
+        { field: "items.0.sourceEvaluationCriterionId", code: "SUBSTITUTION_SOURCE_REQUIRED" },
+        { field: "items.1.sourceEvaluationCriterionId", code: "SUBSTITUTION_SOURCE_REQUIRED" },
+      ],
+    });
   });
 
   it("付与先を管理できない操作者は、非公開の軸なら404、公開の軸なら403とする", async () => {
@@ -489,6 +502,53 @@ describe("PATCH /api/v1/evaluation-criteria/{id}/monthly-evaluation-settings", (
     expect(await problemOf(response)).toMatchObject({
       status: 409,
       code: "IDEMPOTENCY_KEY_REUSED",
+    });
+  });
+
+  it("代用元を省略した代用評価は、操作者が管理しない非公開の今の代用元のまま計算し直して確定し、代用元のIDを返さない", async () => {
+    const { browser, userId, targetId } = await setUpTargetAndSource();
+    const hiddenId = await insertEvaluationCriterion({
+      updatedByUserId: await insertUser(),
+      isPublic: false,
+    });
+    await insertSetting(targetId, M2, userId, {
+      mode: "SUBSTITUTION",
+      sourceId: hiddenId,
+      coefficient: "1",
+    });
+    const personA = await insertUser();
+    await insertReceivedEvaluation(hiddenId, M2, personA, "10");
+    const item = {
+      evaluationMonth: M2,
+      evaluationMode: "SUBSTITUTION",
+      coefficient: "0.5",
+      expectedVersion: 1,
+    };
+
+    const { response, preview } = await previewAndCommit(browser, targetId, [item]);
+
+    expect(preview.months[0]!.proposed).toEqual({
+      evaluationMode: "SUBSTITUTION",
+      sourceEvaluationCriterion: { hidden: true },
+      coefficient: "0.5",
+    });
+    expect(preview.changes).toEqual([
+      expect.objectContaining({ recipientUserId: personA, newAmount: "5" }),
+    ]);
+    expect(response.status).toBe(200);
+    expect((await response.json<{ data: CommitData }>()).data.settings).toEqual([
+      {
+        evaluationCriterionId: targetId,
+        evaluationMonth: M2,
+        evaluationMode: "SUBSTITUTION",
+        sourceEvaluationCriterionId: null,
+        coefficient: "0.5",
+        version: 2,
+      },
+    ]);
+    expect((await versionsOf(targetId)).at(-1)).toMatchObject({
+      source_evaluation_criterion_id: hiddenId,
+      coefficient: "0.5",
     });
   });
 

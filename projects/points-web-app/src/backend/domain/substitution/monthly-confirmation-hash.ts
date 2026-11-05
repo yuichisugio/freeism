@@ -2,7 +2,8 @@ import { hashCanonicalJson } from "../../../shared/utils/canonical-json-hash";
 
 /**
  * 1つの月の確認内容。
- * 試算の応答の月の項目と、その月の全部の`changes`（ページで分けない）とする。
+ * 試算の応答の月の項目と、その月の全部の`changes`（ページで分けない）に、確定する代用元のIDを加える。
+ * 代用元のIDは、応答で隠す非公開の代用元も区別するため、サーバーで決めた値（直接評価では`null`）とする。
  */
 export interface MonthlyConfirmation {
   evaluationMonth: string;
@@ -10,6 +11,7 @@ export interface MonthlyConfirmation {
   proposed: unknown;
   summary: unknown;
   changes: readonly unknown[];
+  proposedSourceEvaluationCriterionId: string | null;
 }
 
 /**

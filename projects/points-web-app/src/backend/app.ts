@@ -179,7 +179,6 @@ export function createApp() {
           createHttpAccountsGateway(env, { logWriter: structuredLogWriter, logContext }),
         createDirectEvaluationRepository: (env) =>
           new D1DirectEvaluationRepository(drizzle(env.DB)),
-        createFollowUpContinuation,
       }),
     );
   return createApiApp(v1Routes, { logWriter: structuredLogWriter });

@@ -43,7 +43,8 @@ const expectedVersionSchema = v.nullable(v.pipe(v.number(), v.safeInteger(), v.m
 
 /**
  * 試算・確定する1か月。
- * 直接評価は代用元と係数を受け付けず、代用評価は両方を必須とする。
+ * 直接評価は代用元と係数を受け付けず、代用評価は係数を必須とする。
+ * 代用評価で代用元を省略した月は、今の代用元のままとする。
  * 係数は、金額の文字列と同じ書式・桁数の符号付きの値とする。
  */
 const itemSchema = v.variant("evaluationMode", [
@@ -57,7 +58,7 @@ const itemSchema = v.variant("evaluationMode", [
   v.object({
     evaluationMonth: evaluationMonthSchema,
     evaluationMode: v.literal("SUBSTITUTION"),
-    sourceEvaluationCriterionId: v.pipe(v.string(), v.nonEmpty()),
+    sourceEvaluationCriterionId: v.optional(v.pipe(v.string(), v.nonEmpty())),
     coefficient: amountSchema,
     expectedVersion: expectedVersionSchema,
   }),

@@ -1,10 +1,15 @@
 import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { D1_CALL_LIMIT_PER_WORKER_INVOCATION } from "../../domain/distribution/distribution-limits";
 import { CountingD1Database } from "../../infrastructure/db/counting-d1-database";
 import { D1TransferRepository } from "../../infrastructure/db/repositories/d1-transfer-repository";
 import { accountOf, creditsOf, registerSetting, runCron } from "../../test/support/corrections";
-import { insertEvaluationCriterion, sendJson } from "../../test/support/evaluation-criteria";
+import {
+  changeMinimumUnit,
+  insertEvaluationCriterion,
+  sendJson,
+} from "../../test/support/evaluation-criteria";
 import { signInAsClosedUser, signInAsNewUser } from "../../test/support/oauth-login";
 import { insertPointAccount } from "../../test/support/point-ledger";
 import type { TestBrowser } from "../../test/support/test-browser";
@@ -191,21 +196,6 @@ async function setTransferEnabled(criterionId: string, enabled: boolean): Promis
 }
 
 /**
- * 評価軸の最小単位を、より新しいバージョンで変え、評価軸の`version`を上げる。
- */
-async function changeMinimumUnit(criterionId: string, minimumUnit: string): Promise<void> {
-  await env.DB.batch([
-    env.DB.prepare(
-      `INSERT INTO evaluation_criterion_version (id, evaluation_criterion_id, auto_distribution_mode, minimum_unit, status, effective_at)
-      VALUES (?, ?, 'OWN_SHARE', ?, 'ACTIVE', ?)`,
-    ).bind(`ecver_${crypto.randomUUID()}`, criterionId, minimumUnit, Date.now()),
-    env.DB.prepare("UPDATE evaluation_criterion SET version = version + 1 WHERE id = ?").bind(
-      criterionId,
-    ),
-  ]);
-}
-
-/**
  * 確定が最初に状態を読んだ直後に、`change`を1回だけ実行する。
  * 読んだ後・batchの前にほかの要求が条件を変えた場合を再現する。
  */
@@ -265,13 +255,24 @@ describe("譲渡の確認", () => {
     expect(data.recipient).toEqual({ userId: recipientId, name });
   });
 
-  it("ログイン停止中の宛先にも譲渡できる", async () => {
+  it("ログイン停止中の宛先にも、確認から確定まで譲渡できる", async () => {
     const recipientId = await insertPublicUser({ name: "停止中の受取人", banned: true });
     const scenario = await setUp({ recipientId });
 
-    const data = await previewData(scenario.browser, bodyOf(scenario));
+    const body = bodyOf(scenario);
+    const data = await previewData(scenario.browser, body);
+    const response = await commit(
+      scenario.browser,
+      { ...body, validationHash: data.validationHash },
+      crypto.randomUUID(),
+    );
 
     expect(data.recipient).toEqual({ userId: recipientId, name: "停止中の受取人" });
+    expect(response.status).toBe(201);
+    expect(await accountOf(recipientId, scenario.criterionId)).toEqual({
+      balance: "3",
+      evaluation_total: "0",
+    });
   });
 
   it.each([
@@ -524,7 +525,9 @@ describe("譲渡の確定", () => {
     ) {
       // 1回分の差し替えは呼び出しで使い切るため、同じメソッドの呼び出しは元の実装を通る。
       const outcome = await this.commit(...args);
-      vi.spyOn(CountingD1Database.prototype, "callCount", "get").mockReturnValue(40);
+      vi.spyOn(CountingD1Database.prototype, "callCount", "get").mockReturnValue(
+        D1_CALL_LIMIT_PER_WORKER_INVOCATION,
+      );
       return outcome;
     });
 

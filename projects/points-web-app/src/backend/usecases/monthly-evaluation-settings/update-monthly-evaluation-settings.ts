@@ -20,7 +20,7 @@ import type { AuditTarget } from "../run-audited";
 import { UsecaseError } from "../usecase-error";
 import {
   type IndexedMonthlyEvaluationSettingItem,
-  type MonthlyEvaluationSettingItem,
+  type MonthlyEvaluationSettingInput,
   type MonthlyEvaluationSettingPlanningDependencies,
   type PlannedMonthlyEvaluationSetting,
   PLANNING_D1_CALLS,
@@ -33,7 +33,7 @@ import {
 export interface MonthlyEvaluationSettingCommitDependencies extends MonthlyEvaluationSettingPlanningDependencies {
   monthlySettings: Pick<
     MonthlyEvaluationSettingRepository,
-    "findSnapshot" | "findMonthResults" | "commitMonth"
+    "findStates" | "findSnapshot" | "findMonthResults" | "commitMonth"
   >;
   idempotency: IdempotencyDependencies;
   logWriter: LogWriter;
@@ -41,6 +41,7 @@ export interface MonthlyEvaluationSettingCommitDependencies extends MonthlyEvalu
 
 /**
  * 確定した1か月の設定。
+ * `sourceEvaluationCriterionId`は、要求で送った代用元のIDとし、省略した場合は`null`とする。
  */
 export interface MonthlyEvaluationSettingView {
   evaluationCriterionId: string;
@@ -96,7 +97,7 @@ export async function updateMonthlyEvaluationSettings(
   }: {
     actorId: string;
     evaluationCriterionId: string;
-    items: readonly MonthlyEvaluationSettingItem[];
+    items: readonly MonthlyEvaluationSettingInput[];
     validationHash: string;
     request: IdempotentRequest;
     audit: AuditContext & { requestId: string };
@@ -109,13 +110,17 @@ export async function updateMonthlyEvaluationSettings(
     resourceType: "MONTHLY_EVALUATION_SETTING",
   };
   const sorted = items
-    .map((item, index): IndexedMonthlyEvaluationSettingItem => ({ index, item }))
+    .map((item, index): IndexedMonthlyEvaluationSettingItem<MonthlyEvaluationSettingInput> => ({
+      index,
+      item,
+    }))
     .toSorted((left, right) => (left.item.evaluationMonth < right.item.evaluationMonth ? -1 : 1));
   const committer = new MonthCommitter(deps, {
     actorId,
     evaluationCriterionId,
     requestId: audit.requestId,
     request,
+    items,
     status: items.some(({ expectedVersion }) => expectedVersion === null) ? 201 : 200,
   });
   // この要求で照らした、月ごとの検証値。
@@ -137,7 +142,9 @@ export async function updateMonthlyEvaluationSettings(
   /**
    * 月を計画する。
    */
-  const plan = (remaining: readonly IndexedMonthlyEvaluationSettingItem[]) =>
+  const plan = (
+    remaining: readonly IndexedMonthlyEvaluationSettingItem<MonthlyEvaluationSettingInput>[],
+  ) =>
     planMonthlyEvaluationSettings(deps, {
       actorId,
       evaluationCriterionId,
@@ -160,7 +167,7 @@ export async function updateMonthlyEvaluationSettings(
    * 再送で検証値をまだ照らしていなければ、残りの全部の月を計画し、確定済みの月の保存した検証値と合わせて照らす。
    */
   const planNext = async (
-    remaining: readonly IndexedMonthlyEvaluationSettingItem[],
+    remaining: readonly IndexedMonthlyEvaluationSettingItem<MonthlyEvaluationSettingInput>[],
   ): Promise<PlannedMonthlyEvaluationSetting> => {
     if (expectedHashes === null) {
       const { months, requestVersions } = await plan(remaining);
@@ -279,12 +286,14 @@ class MonthCommitter {
       evaluationCriterionId: string;
       requestId: string;
       request: IdempotentRequest;
+      items: readonly MonthlyEvaluationSettingInput[];
       status: 200 | 201;
     },
   ) {}
 
   /**
    * 計画した月の本体を確定し、確定後の結果を返す。
+   * 応答の代用元は、操作者が見られない非公開の代用元のこともあるため、補った代用元ではなく要求で送った値にする。
    * `current`が`null`なら最初の月として結果を作り、それ以外は保存した結果へ月を書き足す。
    * バージョンの適用開始時刻は、確定の直前に取った時刻と、直前のバージョンより1ミリ秒後のうち遅い方とする。
    * 契機の位置より後の元取引か契機が先に確定していたら、時刻とIDを取り直して1回だけ確定し直す。
@@ -296,8 +305,9 @@ class MonthCommitter {
     inputPending: boolean,
   ): Promise<IdempotencyResult<MonthlyEvaluationSettingResultData> | null> {
     const { monthlySettings, clock, idempotency } = this.deps;
-    const { actorId, evaluationCriterionId, requestId, request } = this.context;
-    const { item, latestVersion, needsTrigger, confirmationHash } = planned;
+    const { actorId, evaluationCriterionId, requestId, request, items } = this.context;
+    const { index, item, latestVersion, needsTrigger, confirmationHash } = planned;
+    const requested = items[index]!;
     const { evaluationMonth, expectedVersion } = item;
     const value =
       item.evaluationMode === "SUBSTITUTION"
@@ -315,6 +325,10 @@ class MonthCommitter {
       evaluationCriterionId,
       evaluationMonth,
       ...value,
+      sourceEvaluationCriterionId:
+        requested.evaluationMode === "SUBSTITUTION"
+          ? (requested.sourceEvaluationCriterionId ?? null)
+          : null,
       coefficient: value.coefficient === null ? null : formatAmount(value.coefficient),
       version: (expectedVersion ?? 0) + 1,
     };

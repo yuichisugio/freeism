@@ -2,7 +2,7 @@ import { validationHashOfMonths } from "../../domain/substitution/monthly-confir
 import {
   type MonthlyEvaluationPreviewChange,
   type MonthlyEvaluationPreviewMonth,
-  type MonthlyEvaluationSettingItem,
+  type MonthlyEvaluationSettingInput,
   type MonthlyEvaluationSettingPlanningDependencies,
   planMonthlyEvaluationSettings,
 } from "./plan-monthly-evaluation-settings";
@@ -29,7 +29,7 @@ export async function previewMonthlyEvaluationSettings(
   }: {
     actorId: string;
     evaluationCriterionId: string;
-    items: readonly MonthlyEvaluationSettingItem[];
+    items: readonly MonthlyEvaluationSettingInput[];
     page: number;
   },
 ): Promise<{
