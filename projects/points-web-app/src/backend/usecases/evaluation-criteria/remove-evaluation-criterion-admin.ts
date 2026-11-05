@@ -1,6 +1,9 @@
 import type { AuditContext, LogWriter } from "../ports/log-writer";
 import { runAudited } from "../run-audited";
-import { removeTargetAdmin } from "../target-admins/target-admins";
+import {
+  removeTargetAdmin,
+  type TargetAdminChangeDependencies,
+} from "../target-admins/target-admins";
 import {
   type EvaluationCriterionManagementDependencies,
   findManagedEvaluationCriterion,
@@ -13,7 +16,8 @@ import {
  * @see ../../http/routes/evaluation-criterion-admin-routes.worker.test.ts
  */
 export async function removeEvaluationCriterionAdmin(
-  dependencies: EvaluationCriterionManagementDependencies & { logWriter: LogWriter },
+  dependencies: EvaluationCriterionManagementDependencies &
+    Pick<TargetAdminChangeDependencies, "notifications"> & { logWriter: LogWriter },
   {
     id,
     actorId,
@@ -33,8 +37,9 @@ export async function removeEvaluationCriterionAdmin(
         id,
         actorId,
       });
-      await removeTargetAdmin(dependencies.admins, {
+      await removeTargetAdmin(dependencies, {
         organizationId: criterion.organizationId,
+        target: { type: "EVALUATION_CRITERION", id },
         access,
         userId,
       });

@@ -3,6 +3,7 @@ import { betterAuth } from "better-auth/minimal";
 import { drizzle } from "drizzle-orm/d1";
 
 import { D1AccountsConnectionRepository } from "../db/repositories/d1-accounts-connection-repository";
+import { D1NotificationRepository } from "../db/repositories/d1-notification-repository";
 import * as authSchema from "../db/schema/auth";
 import { createAuthOptions } from "./auth-options";
 
@@ -14,7 +15,10 @@ import { createAuthOptions } from "./auth-options";
 export function createAuth(env: Env) {
   const db = drizzle(env.DB);
   return betterAuth({
-    ...createAuthOptions(env, { accountsConnections: new D1AccountsConnectionRepository(db) }),
+    ...createAuthOptions(env, {
+      accountsConnections: new D1AccountsConnectionRepository(db),
+      notifications: new D1NotificationRepository(db),
+    }),
     database: drizzleAdapter(db, { provider: "sqlite", schema: authSchema }),
   });
 }

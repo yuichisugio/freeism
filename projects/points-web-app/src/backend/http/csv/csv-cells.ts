@@ -62,6 +62,17 @@ export function enumCell<const T extends readonly [string, ...string[]]>(values:
 export const amountCell = amountSchema;
 
 /**
+ * 更新・削除で照らす、現在の`version`のセル。
+ * 1以上の安全整数を表す十進数とする。
+ */
+export const versionCell = v.pipe(
+  v.string(),
+  v.regex(/^[1-9]\d*$/),
+  v.transform(Number),
+  v.safeInteger(),
+);
+
+/**
  * 評価対象月のセル。
  * UTCの年月を表す`YYYY-MM`とする。
  */
@@ -111,6 +122,45 @@ export const componentsCell = v.pipe(
 // --------------------------------------------------
 
 /**
+ * 条件に当てはまる行で、列の空欄を`REQUIRED`とする行の検証。
+ * 新規作成の行の必須の列など、操作の種類によって必須になる列に使う。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#操作ごとの列と指定方法
+ */
+export function requiredWhen<TRow extends Record<string, unknown>>(
+  column: keyof TRow & string,
+  applies: (row: TRow) => boolean,
+) {
+  return v.forward<TRow, v.CheckIssue<TRow>, [keyof TRow & string]>(
+    v.check((row) => !applies(row) || row[column] !== undefined, "REQUIRED"),
+    [column] as never,
+  );
+}
+
+/**
+ * 条件に当てはまる行で、値のある列をそれぞれ`INVALID_TYPE`とする行の検証。
+ * 削除の行の設定の列など、空欄にする列に使い、コードはJSON本文で受け付けない項目を送った場合と同じにする。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#操作ごとの列と指定方法
+ */
+export function blankWhen<TRow extends Record<string, unknown>>(
+  columns: readonly (keyof TRow & string)[],
+  applies: (row: TRow) => boolean,
+) {
+  return v.rawCheck<TRow>(({ dataset, addIssue }) => {
+    if (!dataset.typed || !applies(dataset.value)) return;
+    for (const column of columns) {
+      const value = dataset.value[column];
+      if (value === undefined) continue;
+      addIssue({
+        message: "INVALID_TYPE",
+        path: [{ type: "object", origin: "value", input: dataset.value, key: column, value }],
+      });
+    }
+  });
+}
+
+// --------------------------------------------------
+
+/**
  * カンマ区切りの値を、前後の空白を除いて分ける。
  */
 function splitList(cell: string): string[] {
@@ -120,7 +170,7 @@ function splitList(cell: string): string[] {
 /**
  * URLの一覧を、件数の上限まで受け付ける。
  */
-function urlArraySchema(max: number, itemSchema: CellSchema) {
+function urlArraySchema<S extends CellSchema>(max: number, itemSchema: S) {
   return v.pipe(v.array(itemSchema), v.maxLength(max));
 }
 

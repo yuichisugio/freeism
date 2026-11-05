@@ -5,8 +5,10 @@ import { createApiApp } from "./http/api-app";
 import type { V1Env } from "./http/api-env";
 import { createAccountClosureRoutes } from "./http/routes/account-closure-routes";
 import { createAccountsConnectionRoutes } from "./http/routes/accounts-connection-routes";
+import { createAnnouncementRoutes } from "./http/routes/announcement-routes";
 import { createAutoDistributionSettingRoutes } from "./http/routes/auto-distribution-setting-routes";
 import { createClaimRoutes } from "./http/routes/claim-routes";
+import { createCsvImportRoutes } from "./http/routes/csv-import-routes";
 import { createDirectEvaluationRoutes } from "./http/routes/direct-evaluation-routes";
 import { createEvaluationCriterionAdminRoutes } from "./http/routes/evaluation-criterion-admin-routes";
 import {
@@ -17,6 +19,7 @@ import { createEvaluationResultRoutes } from "./http/routes/evaluation-result-ro
 import { createExchangeRateRoutes } from "./http/routes/exchange-rate-routes";
 import { createExchangeRoutes } from "./http/routes/exchange-routes";
 import { createMonthlyEvaluationSettingRoutes } from "./http/routes/monthly-evaluation-setting-routes";
+import { createNotificationRoutes } from "./http/routes/notification-routes";
 import { createPointAccountRoutes } from "./http/routes/point-account-routes";
 import { createPointPackageAdminRoutes } from "./http/routes/point-package-admin-routes";
 import {
@@ -32,6 +35,7 @@ import { getAuth } from "./infrastructure/auth/auth";
 import { BetterAuthTargetAdminRepository } from "./infrastructure/auth/better-auth-target-admin-repository";
 import { D1AccountsConnectionRepository } from "./infrastructure/db/repositories/d1-accounts-connection-repository";
 import { D1AccountsLinkRepository } from "./infrastructure/db/repositories/d1-accounts-link-repository";
+import { D1AnnouncementRepository } from "./infrastructure/db/repositories/d1-announcement-repository";
 import { D1AuthVerificationRepository } from "./infrastructure/db/repositories/d1-auth-verification-repository";
 import { D1AutoDistributionSettingRepository } from "./infrastructure/db/repositories/d1-auto-distribution-setting-repository";
 import { D1ClaimRepository } from "./infrastructure/db/repositories/d1-claim-repository";
@@ -42,6 +46,7 @@ import { D1ExchangeRepository } from "./infrastructure/db/repositories/d1-exchan
 import { D1ExchangeRateRepository } from "./infrastructure/db/repositories/d1-exchange-rate-repository";
 import { D1IdempotencyResultRepository } from "./infrastructure/db/repositories/d1-idempotency-result-repository";
 import { D1MonthlyEvaluationSettingRepository } from "./infrastructure/db/repositories/d1-monthly-evaluation-setting-repository";
+import { D1NotificationRepository } from "./infrastructure/db/repositories/d1-notification-repository";
 import { D1PointAccountRepository } from "./infrastructure/db/repositories/d1-point-account-repository";
 import { D1PointHistoryRepository } from "./infrastructure/db/repositories/d1-point-history-repository";
 import { D1PointPackageRepository } from "./infrastructure/db/repositories/d1-point-package-repository";
@@ -71,6 +76,7 @@ const DAILY_DELETION_LIMIT = 1_000;
 export function createApp() {
   const createUserRepository = (env: Env) => new D1UserRepository(drizzle(env.DB));
   const createPointAccountRepository = (env: Env) => new D1PointAccountRepository(drizzle(env.DB));
+  const createNotificationRepository = (env: Env) => new D1NotificationRepository(drizzle(env.DB));
   const evaluationCriterionDependencies: EvaluationCriterionRouteDependencies = {
     createEvaluationCriterionRepository: (env) =>
       new D1EvaluationCriterionRepository(drizzle(env.DB)),
@@ -79,6 +85,7 @@ export function createApp() {
     createUserRepository,
     createMonthlyEvaluationSettingRepository: (env) =>
       new D1MonthlyEvaluationSettingRepository(drizzle(env.DB)),
+    createNotificationRepository,
     createIdempotencyDependencies,
     logWriter: structuredLogWriter,
   };
@@ -147,6 +154,17 @@ export function createApp() {
     )
     .route(
       "/",
+      createCsvImportRoutes({
+        createExchangeRateRepository: (env) => new D1ExchangeRateRepository(drizzle(env.DB)),
+        createEvaluationCriterionRepository:
+          evaluationCriterionDependencies.createEvaluationCriterionRepository,
+        createPointPackageRepository: pointPackageDependencies.createPointPackageRepository,
+        createIdempotencyDependencies,
+        logWriter: structuredLogWriter,
+      }),
+    )
+    .route(
+      "/",
       createExchangeRoutes({
         createExchangeRepository: (env) => new D1ExchangeRepository(drizzle(env.DB)),
         createIdempotencyDependencies,
@@ -195,6 +213,15 @@ export function createApp() {
         createClaimRepository: (env) => new D1ClaimRepository(drizzle(env.DB)),
         createIdempotencyDependencies,
         logWriter: structuredLogWriter,
+      }),
+    )
+    .route("/", createNotificationRoutes({ createNotificationRepository }))
+    .route(
+      "/",
+      createAnnouncementRoutes({
+        ...evaluationCriterionDependencies,
+        createPointPackageRepository: pointPackageDependencies.createPointPackageRepository,
+        createAnnouncementRepository: (env) => new D1AnnouncementRepository(drizzle(env.DB)),
       }),
     );
   return createApiApp(v1Routes, { logWriter: structuredLogWriter });

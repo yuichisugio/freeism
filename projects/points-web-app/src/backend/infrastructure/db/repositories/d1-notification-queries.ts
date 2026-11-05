@@ -3,6 +3,7 @@ import type { BatchItem } from "drizzle-orm/batch";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 import { alias } from "drizzle-orm/sqlite-core";
 
+import type { AnnouncementTarget } from "../../../domain/notifications/announcement";
 import type {
   AdminRoleChange,
   AnnouncementAudience,
@@ -22,10 +23,7 @@ import { jsonArrayChunks } from "./d1-point-ledger-queries";
  * 受信者をSQLの中で決める通知の対象。
  * OAuthクライアントは段階8で加える。
  */
-export type NotificationRecipientTarget =
-  | { type: "APP" }
-  | { type: "EVALUATION_CRITERION"; id: string }
-  | { type: "POINT_PACKAGE"; id: string };
+export type NotificationRecipientTarget = AnnouncementTarget;
 
 /**
  * 状態を変える評価軸・パッケージと、変更後の名前・公開の設定。
@@ -206,6 +204,50 @@ export function adminRoleChangeQuery(
       ${payloadOf(sql`json_object('type', ${target.type}, 'id', ${row.id}, 'name', ${name})`)},
       NULL, ${at}
     FROM ${table} AS ${row} WHERE ${row.id} = ${target.id}`,
+  );
+}
+
+/**
+ * お知らせを、対象と送信範囲から決まる受信者それぞれへ通知する文を返す。
+ * 対象の名前は、受信者が送信時に閲覧できるときだけ入れ、アプリ全体の対象はIDと名前を`null`とする。
+ * お知らせの行を参照するため、お知らせの保存より後ろに置く。
+ * @see ../../../../../docs/specification/v0.2.1/details/all.ja.md#管理者のお知らせの送信
+ * @see ../../../http/routes/announcement-routes.worker.test.ts
+ */
+export function announcementNotificationQuery(
+  db: DrizzleD1Database,
+  {
+    announcementId,
+    target,
+    audience,
+    at,
+  }: {
+    announcementId: string;
+    target: NotificationRecipientTarget;
+    audience: AnnouncementAudience;
+    at: number;
+  },
+): BatchItem<"sqlite"> {
+  const insertOf = (targetJson: SQL, join: SQL) =>
+    db.insert(notification).select(
+      sql`SELECT ${notificationIdSql}, recipient.user_id, 'ANNOUNCEMENT', ${announcementId}, NULL,
+        json_object('targets', json_array(${targetJson}), 'detail', NULL),
+        NULL, ${at}
+      FROM (${recipientsSql(target, audience, at)}) AS recipient ${join}`,
+    );
+  if (target.type === "APP") {
+    return insertOf(sql`json_object('type', 'APP', 'id', NULL, 'name', NULL)`, sql``);
+  }
+  const table = target.type === "EVALUATION_CRITERION" ? evaluationCriterion : pointPackage;
+  const row = alias(table, "target");
+  const recipientId = sql`recipient.user_id`;
+  const name =
+    target.type === "EVALUATION_CRITERION"
+      ? criterionNameSql(db, recipientId, row)
+      : pointPackageNameSql(db, recipientId, row);
+  return insertOf(
+    sql`json_object('type', ${target.type}, 'id', ${row.id}, 'name', ${name})`,
+    sql`JOIN ${table} AS ${row} ON ${row.id} = ${target.id}`,
   );
 }
 

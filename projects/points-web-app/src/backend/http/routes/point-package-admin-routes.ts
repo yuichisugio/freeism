@@ -26,14 +26,19 @@ const addAdminSchema = v.object({ userId: v.pipe(v.string(), v.nonEmpty()) });
 export function createPointPackageAdminRoutes({
   createPointPackageRepository,
   createTargetAdminRepository,
+  createNotificationRepository,
   logWriter,
 }: Pick<
   PointPackageRouteDependencies,
-  "createPointPackageRepository" | "createTargetAdminRepository" | "logWriter"
+  | "createPointPackageRepository"
+  | "createTargetAdminRepository"
+  | "createNotificationRepository"
+  | "logWriter"
 >) {
   const dependenciesOf = (env: Env, headers: Headers) => ({
     pointPackages: createPointPackageRepository(env),
     admins: createTargetAdminRepository(env, headers),
+    notifications: createNotificationRepository(env),
     logWriter,
   });
   return (

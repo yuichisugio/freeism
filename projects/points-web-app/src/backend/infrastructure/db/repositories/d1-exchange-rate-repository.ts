@@ -8,6 +8,7 @@ import type {
   ExchangeRateChange,
   ExchangeRatePair,
 } from "../../../domain/exchange-rates/exchange-rate";
+import type { IdempotencyResult } from "../../../domain/idempotency/idempotency-result";
 import type {
   ExchangeRateCriterion,
   ExchangeRateListing,
@@ -15,6 +16,8 @@ import type {
 } from "../../../usecases/ports/exchange-rate-repository";
 import { evaluationCriterion } from "../schema/evaluation-criterion";
 import { exchangeRate } from "../schema/exchange-rate";
+import { isNotNullViolation } from "../d1-errors";
+import { saveIdempotencyResultQueries } from "./d1-idempotency-result-repository";
 import { manageableBy } from "./manageable-sql";
 
 /**
@@ -94,15 +97,22 @@ export class D1ExchangeRateRepository implements ExchangeRateRepository {
       .offset(offset);
   }
 
-  async apply(changes: readonly ExchangeRateChange[], now: number): Promise<boolean> {
-    const [first, ...rest] = changes.flatMap((change) =>
-      change.operation === "SAVE" ? [this.saveQuery(change, now)] : this.deleteQueries(change),
-    );
+  async apply(
+    changes: readonly ExchangeRateChange[],
+    now: number,
+    result?: IdempotencyResult,
+  ): Promise<boolean> {
+    const [first, ...rest] = [
+      ...changes.flatMap((change) =>
+        change.operation === "SAVE" ? [this.saveQuery(change, now)] : this.deleteQueries(change),
+      ),
+      ...(result === undefined ? [] : saveIdempotencyResultQueries(this.db, result)),
+    ];
     try {
       await this.db.batch([first!, ...rest]);
       return true;
     } catch (error) {
-      if (isVersionGuardViolation(error)) return false;
+      if (isNotNullViolation(error, "exchange_rate.version")) return false;
       throw error;
     }
   }
@@ -204,16 +214,4 @@ function isPairOf(pair: ExchangeRatePair): SQL | undefined {
  */
 function nextVersionIf(expectedVersion: number | null): SQL {
   return sql`CASE WHEN ${exchangeRate.version} = ${expectedVersion} THEN ${(expectedVersion ?? 0) + 1} END`;
-}
-
-/**
- * `version`をNULLにしたNOT NULLの違反による失敗かを判定する。
- * Drizzleは、D1の例外を`cause`に持つ例外で包む。
- */
-function isVersionGuardViolation(error: unknown): boolean {
-  const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
-  return (
-    cause instanceof Error &&
-    cause.message.includes("NOT NULL constraint failed: exchange_rate.version")
-  );
 }

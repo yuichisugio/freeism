@@ -1,7 +1,11 @@
 import { EVALUATION_CRITERION_ADMIN_ROLE } from "../../domain/evaluation-criteria/evaluation-criterion";
 import type { AuditContext, LogWriter } from "../ports/log-writer";
 import { runAudited } from "../run-audited";
-import { addTargetAdmin, type AdminView } from "../target-admins/target-admins";
+import {
+  addTargetAdmin,
+  type AdminView,
+  type TargetAdminChangeDependencies,
+} from "../target-admins/target-admins";
 import {
   type EvaluationCriterionManagementDependencies,
   findManagedEvaluationCriterion,
@@ -14,7 +18,8 @@ import {
  * @see ../../http/routes/evaluation-criterion-admin-routes.worker.test.ts
  */
 export async function addEvaluationCriterionAdmin(
-  dependencies: EvaluationCriterionManagementDependencies & { logWriter: LogWriter },
+  dependencies: EvaluationCriterionManagementDependencies &
+    Pick<TargetAdminChangeDependencies, "notifications"> & { logWriter: LogWriter },
   {
     id,
     actorId,
@@ -27,8 +32,9 @@ export async function addEvaluationCriterionAdmin(
     { ...audit, operation: "addEvaluationCriterionAdmin", resourceType: "EVALUATION_CRITERION" },
     async () => {
       const { criterion } = await findManagedEvaluationCriterion(dependencies, { id, actorId });
-      return addTargetAdmin(dependencies.admins, {
+      return addTargetAdmin(dependencies, {
         organizationId: criterion.organizationId,
+        target: { type: "EVALUATION_CRITERION", id },
         userId,
         role: EVALUATION_CRITERION_ADMIN_ROLE,
       });

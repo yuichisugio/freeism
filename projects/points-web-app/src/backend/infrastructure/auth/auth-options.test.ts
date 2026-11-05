@@ -27,7 +27,10 @@ async function substituteEmailOf(
 ): Promise<string> {
   const { socialProviders } = createAuthOptions(
     { ...AUTH_CONFIG, BETTER_AUTH_SECRETS: secrets },
-    { accountsConnections: { findActiveSecret: async () => null } },
+    {
+      accountsConnections: { findActiveSecret: async () => null },
+      notifications: { saveAdminRoleChange: async () => {} },
+    },
   );
   const user =
     providerId === "google"

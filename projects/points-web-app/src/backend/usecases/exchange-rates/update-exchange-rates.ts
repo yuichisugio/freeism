@@ -24,7 +24,14 @@ const FAILURE_PRIORITY = [
   "VERSION_CONFLICT",
 ] as const satisfies readonly UsecaseErrorCode[];
 
-type ItemFailure = (typeof FAILURE_PRIORITY)[number];
+/**
+ * 1つの要素の失敗。
+ * `field`は、失敗の原因の項目（交換元・交換先・`expectedVersion`）とし、方向の倍率がない削除では省く。
+ */
+export interface ExchangeRateItemFailure {
+  code: (typeof FAILURE_PRIORITY)[number];
+  field?: keyof ExchangeRateChange;
+}
 
 /**
  * 要素ごとの変更の結果。
@@ -69,8 +76,8 @@ export async function updateExchangeRates(
       const rates = new Map(
         (await exchangeRates.findRates(items)).map((rate) => [pairKeyOf(rate), rate]),
       );
-      const failures = items.map((item) =>
-        findItemFailure(item, criteria, rates.get(pairKeyOf(item))),
+      const failures = items.map(
+        (item) => findItemFailure(item, criteria, rates.get(pairKeyOf(item)))?.code,
       );
       const code = FAILURE_PRIORITY.find((failure) => failures.includes(failure));
       if (code !== undefined) {
@@ -92,34 +99,47 @@ export async function updateExchangeRates(
  * 方向を、`Map`の鍵の文字列にする。
  * IDは`|`を含まない。
  */
-function pairKeyOf(pair: ExchangeRatePair): string {
+export function pairKeyOf(pair: ExchangeRatePair): string {
   return `${pair.sourceEvaluationCriterionId}|${pair.targetEvaluationCriterionId}`;
 }
 
 /**
  * 1つの要素の失敗を、存在と閲覧権限・管理権限・`version`の順に検査する。
+ * 倍率を使わないため、CSVの倍率の空欄の更新も同じ検査を使う。
  * 失敗しなければ`null`を返す。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#patch-apiv1exchange-rates
  */
-function findItemFailure(
-  item: ExchangeRateChange,
+export function findItemFailure(
+  item: ExchangeRatePair & Pick<ExchangeRateChange, "operation" | "expectedVersion">,
   criteria: Map<string, ExchangeRateCriterion>,
   current: ExchangeRate | undefined,
-): ItemFailure | null {
+): ExchangeRateItemFailure | null {
   const target = criteria.get(item.targetEvaluationCriterionId);
-  if (target === undefined) return "RESOURCE_NOT_FOUND";
+  if (target === undefined) {
+    return { code: "RESOURCE_NOT_FOUND", field: "targetEvaluationCriterionId" };
+  }
   const source = criteria.get(item.sourceEvaluationCriterionId);
   const permitted =
     target.manageable || (item.operation === "DELETE" && source?.manageable === true);
-  if (!permitted) return target.isPublic ? "PERMISSION_DENIED" : "RESOURCE_NOT_FOUND";
-  if (source === undefined || !canView(source)) return "RESOURCE_NOT_FOUND";
-  if (item.operation === "DELETE" && current === undefined) return "RESOURCE_NOT_FOUND";
-  return (current?.version ?? null) === item.expectedVersion ? null : "VERSION_CONFLICT";
+  if (!permitted) {
+    return {
+      code: target.isPublic ? "PERMISSION_DENIED" : "RESOURCE_NOT_FOUND",
+      field: "targetEvaluationCriterionId",
+    };
+  }
+  if (source === undefined || !canView(source)) {
+    return { code: "RESOURCE_NOT_FOUND", field: "sourceEvaluationCriterionId" };
+  }
+  if (item.operation === "DELETE" && current === undefined) return { code: "RESOURCE_NOT_FOUND" };
+  return (current?.version ?? null) === item.expectedVersion
+    ? null
+    : { code: "VERSION_CONFLICT", field: "expectedVersion" };
 }
 
 /**
- * 確定した1つの要素の結果を作る。
+ * 確定する1つの要素の結果を作る。
  */
-function describeResult(item: ExchangeRateChange): ExchangeRateChangeResult {
+export function describeResult(item: ExchangeRateChange): ExchangeRateChangeResult {
   const pair = {
     sourceEvaluationCriterionId: item.sourceEvaluationCriterionId,
     targetEvaluationCriterionId: item.targetEvaluationCriterionId,

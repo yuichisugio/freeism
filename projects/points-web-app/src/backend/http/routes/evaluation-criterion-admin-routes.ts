@@ -26,14 +26,19 @@ const addAdminSchema = v.object({ userId: v.pipe(v.string(), v.nonEmpty()) });
 export function createEvaluationCriterionAdminRoutes({
   createEvaluationCriterionRepository,
   createTargetAdminRepository,
+  createNotificationRepository,
   logWriter,
 }: Pick<
   EvaluationCriterionRouteDependencies,
-  "createEvaluationCriterionRepository" | "createTargetAdminRepository" | "logWriter"
+  | "createEvaluationCriterionRepository"
+  | "createTargetAdminRepository"
+  | "createNotificationRepository"
+  | "logWriter"
 >) {
   const dependenciesOf = (env: Env, headers: Headers) => ({
     criteria: createEvaluationCriterionRepository(env),
     admins: createTargetAdminRepository(env, headers),
+    notifications: createNotificationRepository(env),
     logWriter,
   });
   return (

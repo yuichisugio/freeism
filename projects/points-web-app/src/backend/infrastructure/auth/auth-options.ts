@@ -14,6 +14,7 @@ import {
 } from "../../domain/users/app-admin";
 import { INITIAL_PROFILE } from "../../domain/users/points-user";
 import type { AccountsConnectionRepository } from "../../usecases/ports/accounts-connection-repository";
+import type { NotificationRepository } from "../../usecases/ports/notification-repository";
 import { structuredLogWriter } from "../observability/structured-log-writer";
 import { adminAccess, organizationAccess } from "./access-control";
 import { accountsLinking, rejectAccountsSignIn } from "./accounts-linking";
@@ -39,9 +40,11 @@ export type AuthConfig = Pick<
 /**
  * 認証設定が要求ごとに読む保存先。
  * `accountsConnections`は、Accounts連携の要求で利用可能な接続先を読む。
+ * `notifications`は、全体管理者の付与・解除を変更された本人へ通知する。
  */
 export interface AuthDependencies {
   accountsConnections: Pick<AccountsConnectionRepository, "findActiveSecret">;
+  notifications: Pick<NotificationRepository, "saveAdminRoleChange">;
 }
 
 /**
@@ -105,7 +108,10 @@ export function parseBetterAuthSecrets(value: string): NonNullable<BetterAuthOpt
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#複数のpointsアカウントの切り替え
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#accounts認証apiの処理
  */
-export function createAuthOptions(config: AuthConfig, { accountsConnections }: AuthDependencies) {
+export function createAuthOptions(
+  config: AuthConfig,
+  { accountsConnections, notifications }: AuthDependencies,
+) {
   const organizationPlugin = organization({
     ac: organizationAccess.ac,
     roles: organizationAccess.roles,
@@ -245,7 +251,11 @@ export function createAuthOptions(config: AuthConfig, { accountsConnections }: A
       // stagingとPRプレビューは、stagingのcallbackを共有する。
       // 本番とローカルは自身のcallbackで受けるため、何もしない。
       oAuthProxy({ productionURL: config.OAUTH_PROXY_PRODUCTION_URL }),
-      appAdminGuards({ environment: config.APP_ENV, logWriter: structuredLogWriter }),
+      appAdminGuards({
+        environment: config.APP_ENV,
+        logWriter: structuredLogWriter,
+        notifications,
+      }),
       pointsIndexes,
     ],
   } satisfies BetterAuthOptions;

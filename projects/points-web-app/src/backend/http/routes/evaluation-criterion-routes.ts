@@ -15,6 +15,7 @@ import type { IdempotencyDependencies } from "../../usecases/idempotency/execute
 import type { EvaluationCriterionRepository } from "../../usecases/ports/evaluation-criterion-repository";
 import type { AuditContext, LogWriter } from "../../usecases/ports/log-writer";
 import type { MonthlyEvaluationSettingRepository } from "../../usecases/ports/monthly-evaluation-setting-repository";
+import type { NotificationRepository } from "../../usecases/ports/notification-repository";
 import type { TargetAdminRepository } from "../../usecases/ports/target-admin-repository";
 import type { UserRepository } from "../../usecases/ports/user-repository";
 import type { V1Env } from "../api-env";
@@ -40,6 +41,7 @@ export interface EvaluationCriterionRouteDependencies {
   createTargetAdminRepository: (env: Env, headers: Headers) => TargetAdminRepository;
   createUserRepository: (env: Env) => UserRepository;
   createMonthlyEvaluationSettingRepository: (env: Env) => MonthlyEvaluationSettingRepository;
+  createNotificationRepository: (env: Env) => NotificationRepository;
   createIdempotencyDependencies: (env: Env, logContext: AuditContext) => IdempotencyDependencies;
   logWriter: LogWriter;
 }
@@ -65,13 +67,13 @@ const settingEntries = {
  * 評価軸の名前。
  * NFCへ正規化してから、Unicodeのコードポイント数で1〜30文字を検査する。
  */
-const nameSchema = v.pipe(v.string(), v.normalize("NFC"), v.nonEmpty(), v.maxCodePoints(30));
+export const nameSchema = v.pipe(v.string(), v.normalize("NFC"), v.nonEmpty(), v.maxCodePoints(30));
 
 /**
  * 評価軸の説明。
  * 前後の空白は除かずにNFCへ正規化し、1〜200文字を検査する。
  */
-const descriptionSchema = v.pipe(
+export const descriptionSchema = v.pipe(
   v.string(),
   v.normalize("NFC"),
   v.nonEmpty(),

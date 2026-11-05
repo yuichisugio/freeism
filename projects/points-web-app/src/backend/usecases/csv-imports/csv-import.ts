@@ -10,6 +10,7 @@ import {
 } from "../../domain/idempotency/idempotency-result";
 import { formatAmount, parseAmount } from "../../domain/money/amount";
 import type { IdempotentRequest } from "../idempotency/execute-idempotently";
+import { UsecaseError, type UsecaseErrorCode, type UsecaseFieldError } from "../usecase-error";
 
 /**
  * CSVのデータ行の1件。
@@ -56,6 +57,73 @@ export function requestHashOf(content: {
   validationHash: string;
 }): Promise<string> {
   return hashCanonicalJson(content);
+}
+
+// --------------------------------------------------
+
+/**
+ * 対象の重複・存在・権限・`version`の行の誤りの、修正の説明。
+ */
+const ROW_ERROR_MESSAGES = {
+  CSV_DUPLICATE_TARGET: "Specify each target only once in the file.",
+  RESOURCE_NOT_FOUND: "Specify an existing target that you can view.",
+  PERMISSION_DENIED: "Specify a target that you can manage.",
+  VERSION_CONFLICT: "Check the latest version and fix the file.",
+} as const;
+
+/**
+ * 対象の行の誤りのコード。
+ */
+export type CsvRowErrorCode = keyof typeof ROW_ERROR_MESSAGES;
+
+/**
+ * 行番号と列名を付けた、対象の行の誤りを作る。
+ * 列に対応しない誤りは、`field`を省く。
+ */
+export function rowErrorOf(
+  row: number,
+  field: string | undefined,
+  code: CsvRowErrorCode,
+): UsecaseFieldError {
+  return {
+    row,
+    ...(field === undefined ? {} : { field }),
+    code,
+    message: ROW_ERROR_MESSAGES[code],
+  };
+}
+
+/**
+ * 確定で、値の誤りがないときに最上位のコードにする行の誤り。
+ * 優先の高い順（403、409）に並べる。
+ */
+const COMMIT_FAILURE_PRIORITY = [
+  "PERMISSION_DENIED",
+  "VERSION_CONFLICT",
+] as const satisfies readonly UsecaseErrorCode[];
+
+/**
+ * 全行の業務の誤りを、1つの例外にする。
+ * 検証は常に`422 VALIDATION_FAILED`とする。
+ * 確定は`422 VALIDATION_FAILED`、`403 PERMISSION_DENIED`、`409 VERSION_CONFLICT`の順に優先し、権限と`version`以外の誤りが1つでもあれば422とする。
+ * `errors[]`には、どちらも全行の誤りを入れる。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#post-apiv1csv-importsoperation
+ * @see ./csv-import.test.ts
+ */
+export function csvRowFailureOf(
+  errors: UsecaseFieldError[],
+  phase: "PREVIEW" | "COMMIT",
+): UsecaseError {
+  const codes = new Set(errors.map(({ code }) => code));
+  const priorityCode = COMMIT_FAILURE_PRIORITY.find((code) => codes.has(code));
+  const onlyPriorityCodes = [...codes].every((code) =>
+    (COMMIT_FAILURE_PRIORITY as readonly string[]).includes(code),
+  );
+  const code =
+    phase === "COMMIT" && onlyPriorityCodes && priorityCode !== undefined
+      ? priorityCode
+      : "VALIDATION_FAILED";
+  return new UsecaseError(code, { errors });
 }
 
 // --------------------------------------------------

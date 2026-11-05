@@ -11,8 +11,10 @@ import {
   isOperableUser,
   type UserAvailability,
 } from "../../domain/users/app-admin";
+import type { AdminRoleChange } from "../../domain/notifications/notification";
 import type { PointsStatus } from "../../domain/users/points-user";
 import type { AuditEntry, LogWriter } from "../../usecases/ports/log-writer";
+import type { NotificationRepository } from "../../usecases/ports/notification-repository";
 
 /**
  * `/admin/list-users`で、一覧の中の検索・並べ替えに使える列。
@@ -33,19 +35,33 @@ const AUDITED_PATHS: ReadonlySet<string | undefined> = new Set([
 ]);
 
 /**
+ * 前処理で判定した全体管理者の付与・解除を、後処理へ渡すHonoの要求の文脈の変数。
+ * ロールが変わらない要求では入れない。
+ */
+type AppAdminRoleChangeEnv = {
+  Variables: { appAdminRoleChange?: { userId: string; change: AdminRoleChange } };
+};
+
+/**
  * 全体管理者（`appAdmin`）の付与・解除、ログイン停止、利用者の一覧の要求に、Pointsの規則を掛けるプラグインを作る。
  * Adminプラグインの標準の経路の前に検査し、付与・解除とログイン停止・再開の結果を監査ログへ記録する。
  * 要求者が`appAdmin`でなければ検査せず、標準の権限の検査に任せる。
+ * 付与・解除でロールが変わったときは、Better Authの変更を確定した後に、変更された本人へ通知する。
+ * 通知の保存の失敗は捕まえず、ロールの変更は残したまま失敗の応答にする。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#権限
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#監査ログ
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#通知apiと確定処理
  * @see ./app-admin-guards.worker.test.ts
+ * @see ../../http/routes/admin-role-change-notification.worker.test.ts
  */
 export function appAdminGuards({
   environment,
   logWriter,
+  notifications,
 }: {
   environment: string;
   logWriter: LogWriter;
+  notifications: Pick<NotificationRepository, "saveAdminRoleChange">;
 }) {
   /**
    * 付与・解除とログイン停止・再開の結果を、監査ログへ記録する。
@@ -109,8 +125,16 @@ export function appAdminGuards({
             const returned = ctx.context.returned;
             if (isAPIError(returned)) {
               audit(ctx, { outcome: "REJECTED", code: errorCodeOf(returned) });
-            } else {
-              audit(ctx, { outcome: "SUCCESS", code: "OK", nextStatus: banStatusOf(ctx.path) });
+              return;
+            }
+            audit(ctx, { outcome: "SUCCESS", code: "OK", nextStatus: banStatusOf(ctx.path) });
+            const roleChange = tryGetContext<AppAdminRoleChangeEnv>()?.var.appAdminRoleChange;
+            if (ctx.path === "/admin/set-role" && roleChange !== undefined) {
+              await notifications.saveAdminRoleChange({
+                ...roleChange,
+                target: { type: "APP" },
+                at: Date.now(),
+              });
             }
           }),
         },
@@ -124,24 +148,33 @@ export function appAdminGuards({
 /**
  * 全体管理者の付与では人数と追加先の状態を、解除では操作できる`appAdmin`が残ることを確かめる。
  * 1人に複数のロールを持たせないため、`role`の配列の指定を拒否する。
+ * 受け付けた要求でロールが変わるなら、付与か解除かを要求の文脈へ入れ、後処理の通知に渡す。
  */
 async function guardSetRole(ctx: GenericEndpointContext): Promise<void> {
   if (Array.isArray(ctx.body?.role)) throw validationError("role must be a single role");
   // 標準と同じく、`userId`を文字列に変換して対象を決める。
   const targetId = String(ctx.body?.userId);
   const appAdmins = await listAppAdmins(ctx);
-  if (ctx.body?.role !== APP_ADMIN_ROLE) {
+  const grants = ctx.body?.role === APP_ADMIN_ROLE;
+  if (!grants) {
     if (isLastOperableAppAdmin(appAdmins, targetId)) {
       throw conflict("ADMIN_CHANGE_LAST_ADMIN", "The last operable app admin must remain");
     }
-    return;
+  } else {
+    const target = await findUserAvailability(ctx, targetId);
+    if (target === null || !isOperableUser(target)) {
+      throw conflict("ADMIN_TARGET_UNAVAILABLE", "The user cannot become an app admin");
+    }
+    if (isAppAdminLimitReached(appAdmins, targetId)) {
+      throw conflict("ADMIN_LIMIT_REACHED", "The number of app admins has reached the limit");
+    }
   }
-  const target = await findUserAvailability(ctx, targetId);
-  if (target === null || !isOperableUser(target)) {
-    throw conflict("ADMIN_TARGET_UNAVAILABLE", "The user cannot become an app admin");
-  }
-  if (isAppAdminLimitReached(appAdmins, targetId)) {
-    throw conflict("ADMIN_LIMIT_REACHED", "The number of app admins has reached the limit");
+  const isAppAdmin = appAdmins.some((appAdmin) => appAdmin.userId === targetId);
+  if (grants !== isAppAdmin) {
+    tryGetContext<AppAdminRoleChangeEnv>()?.set("appAdminRoleChange", {
+      userId: targetId,
+      change: grants ? "ADDED" : "REMOVED",
+    });
   }
 }
 

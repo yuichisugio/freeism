@@ -5,6 +5,7 @@ import {
   amountTotalsOf,
   csvCommitResponseOf,
   csvCommitResultOf,
+  csvRowFailureOf,
   duplicateGroupsOf,
   requestHashOf,
   rowHash,
@@ -172,5 +173,35 @@ describe("amountTotalsOf", () => {
     ]);
 
     expect(totals[0]?.positiveTotal).toBe("999999999999999999999999999999.0001");
+  });
+});
+
+/**
+ * 全行の業務の誤りから、検証と確定の最上位のコードを決めることを確かめる。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#post-apiv1csv-importsoperation
+ */
+describe("csvRowFailureOf", () => {
+  const errorOf = (row: number, code: string) => ({ row, code, message: "m" });
+
+  it("検証は、権限と version の誤りだけでも 422 VALIDATION_FAILED にする", () => {
+    const errors = [errorOf(2, "PERMISSION_DENIED")];
+
+    const failure = csvRowFailureOf(errors, "PREVIEW");
+
+    expect(failure.code).toBe("VALIDATION_FAILED");
+    expect(failure.details.errors).toEqual(errors);
+  });
+
+  it.each([
+    [["VERSION_CONFLICT", "PERMISSION_DENIED", "CSV_DUPLICATE_TARGET"], "VALIDATION_FAILED"],
+    [["VERSION_CONFLICT", "PERMISSION_DENIED"], "PERMISSION_DENIED"],
+    [["VERSION_CONFLICT"], "VERSION_CONFLICT"],
+  ])("確定は、行の誤り %j を %s にし、全行の誤りを返す", (codes, expected) => {
+    const errors = codes.map((code, index) => errorOf(index + 2, code));
+
+    const failure = csvRowFailureOf(errors, "COMMIT");
+
+    expect(failure.code).toBe(expected);
+    expect(failure.details.errors).toEqual(errors);
   });
 });

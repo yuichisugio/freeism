@@ -1,7 +1,11 @@
 import { POINT_PACKAGE_ADMIN_ROLE } from "../../domain/point-packages/point-package";
 import type { AuditContext, LogWriter } from "../ports/log-writer";
 import { runAudited } from "../run-audited";
-import { addTargetAdmin, type AdminView } from "../target-admins/target-admins";
+import {
+  addTargetAdmin,
+  type AdminView,
+  type TargetAdminChangeDependencies,
+} from "../target-admins/target-admins";
 import {
   findManagedPointPackage,
   type PointPackageManagementDependencies,
@@ -14,7 +18,8 @@ import {
  * @see ../../http/routes/point-package-admin-routes.worker.test.ts
  */
 export async function addPointPackageAdmin(
-  dependencies: PointPackageManagementDependencies & { logWriter: LogWriter },
+  dependencies: PointPackageManagementDependencies &
+    Pick<TargetAdminChangeDependencies, "notifications"> & { logWriter: LogWriter },
   {
     id,
     actorId,
@@ -27,8 +32,9 @@ export async function addPointPackageAdmin(
     { ...audit, operation: "addPointPackageAdmin", resourceType: "POINT_PACKAGE" },
     async () => {
       const { pointPackage } = await findManagedPointPackage(dependencies, { id, actorId });
-      return addTargetAdmin(dependencies.admins, {
+      return addTargetAdmin(dependencies, {
         organizationId: pointPackage.organizationId,
+        target: { type: "POINT_PACKAGE", id },
         userId,
         role: POINT_PACKAGE_ADMIN_ROLE,
       });

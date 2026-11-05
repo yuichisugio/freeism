@@ -30,15 +30,24 @@ export function successResponse<E extends RequestIdEnv, TData>(
  * 一覧の1ページ、または一覧を含む単一の対象を、成功の本文`{ data, meta }`で返す。
  * `meta`には通信IDに加えて、現在のページ・1ページの件数・前後のページの有無を入れる。
  * 2ページ目以降は、前のページがあるものとする。
+ * 通知の未読件数のような一覧ごとの補足は、`extraMeta`で`meta`へ加える。
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#成功時の応答
  */
-export function pageResponse<E extends RequestIdEnv, TData>(
+export function pageResponse<E extends RequestIdEnv, TData, TMeta extends object = object>(
   c: Context<E>,
   data: TData,
   { page, pageSize, hasNext }: PageInfo,
+  extraMeta?: TMeta,
 ) {
   return c.json({
     data,
-    meta: { requestId: c.var.requestId, page, pageSize, hasPrevious: page > 1, hasNext },
+    meta: {
+      requestId: c.var.requestId,
+      page,
+      pageSize,
+      hasPrevious: page > 1,
+      hasNext,
+      ...extraMeta,
+    },
   });
 }

@@ -1,6 +1,9 @@
 import type { AuditContext, LogWriter } from "../ports/log-writer";
 import { runAudited } from "../run-audited";
-import { removeTargetAdmin } from "../target-admins/target-admins";
+import {
+  removeTargetAdmin,
+  type TargetAdminChangeDependencies,
+} from "../target-admins/target-admins";
 import {
   findManagedPointPackage,
   type PointPackageManagementDependencies,
@@ -13,7 +16,8 @@ import {
  * @see ../../http/routes/point-package-admin-routes.worker.test.ts
  */
 export async function removePointPackageAdmin(
-  dependencies: PointPackageManagementDependencies & { logWriter: LogWriter },
+  dependencies: PointPackageManagementDependencies &
+    Pick<TargetAdminChangeDependencies, "notifications"> & { logWriter: LogWriter },
   {
     id,
     actorId,
@@ -29,8 +33,9 @@ export async function removePointPackageAdmin(
         id,
         actorId,
       });
-      await removeTargetAdmin(dependencies.admins, {
+      await removeTargetAdmin(dependencies, {
         organizationId: pointPackage.organizationId,
+        target: { type: "POINT_PACKAGE", id },
         access,
         userId,
       });

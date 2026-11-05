@@ -21,7 +21,10 @@ export const auth = betterAuth(
       GITHUB_CLIENT_SECRET: "schema-generation-github-client-secret",
       ACCOUNTS_KEY_ENCRYPTION_KEY: "c2NoZW1hLWdlbmVyYXRpb24ta2V5LTMyLWJ5dGVzLTE=",
     },
-    // スキーマの生成では要求を受けないため、接続先を読まない。
-    { accountsConnections: { findActiveSecret: async () => null } },
+    // スキーマの生成では要求を受けないため、接続先を読まず、通知も保存しない。
+    {
+      accountsConnections: { findActiveSecret: async () => null },
+      notifications: { saveAdminRoleChange: async () => {} },
+    },
   ),
 );

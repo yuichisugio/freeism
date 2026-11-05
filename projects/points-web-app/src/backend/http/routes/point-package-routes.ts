@@ -14,6 +14,7 @@ import { deletePointPackage } from "../../usecases/point-packages/delete-point-p
 import { getPointPackage } from "../../usecases/point-packages/get-point-package";
 import { updatePointPackage } from "../../usecases/point-packages/update-point-package";
 import type { AuditContext, LogWriter } from "../../usecases/ports/log-writer";
+import type { NotificationRepository } from "../../usecases/ports/notification-repository";
 import type { PointPackageRepository } from "../../usecases/ports/point-package-repository";
 import type { TargetAdminRepository } from "../../usecases/ports/target-admin-repository";
 import type { UserRepository } from "../../usecases/ports/user-repository";
@@ -34,6 +35,7 @@ export interface PointPackageRouteDependencies {
   createPointPackageRepository: (env: Env) => PointPackageRepository;
   createTargetAdminRepository: (env: Env, headers: Headers) => TargetAdminRepository;
   createUserRepository: (env: Env) => UserRepository;
+  createNotificationRepository: (env: Env) => NotificationRepository;
   createIdempotencyDependencies: (env: Env, logContext: AuditContext) => IdempotencyDependencies;
   logWriter: LogWriter;
 }
@@ -42,14 +44,25 @@ export interface PointPackageRouteDependencies {
  * パッケージの名前。
  * NFCへ正規化してから、Unicodeのコードポイント数で1〜30文字を検査する。
  */
-const nameSchema = v.pipe(v.string(), v.normalize("NFC"), v.nonEmpty(), v.maxCodePoints(30));
+export const nameSchema = v.pipe(v.string(), v.normalize("NFC"), v.nonEmpty(), v.maxCodePoints(30));
+
+/**
+ * パッケージの説明の文字列。
+ * NFCへ正規化してから、0〜500文字かつUTF-8で2,000バイト以下を検査する。
+ */
+export const descriptionTextSchema = v.pipe(
+  v.string(),
+  v.normalize("NFC"),
+  v.maxCodePoints(500),
+  v.maxBytes(2_000),
+);
 
 /**
  * パッケージの説明。
- * NFCへ正規化してから、0〜500文字かつUTF-8で2,000バイト以下を検査し、空文字は`null`にする。
+ * 説明の文字列か`null`とし、空文字は`null`にする。
  */
 const descriptionSchema = v.pipe(
-  v.nullable(v.pipe(v.string(), v.normalize("NFC"), v.maxCodePoints(500), v.maxBytes(2_000))),
+  v.nullable(descriptionTextSchema),
   v.transform((description) => (description === "" ? null : description)),
 );
 

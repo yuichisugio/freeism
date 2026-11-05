@@ -87,8 +87,9 @@ export async function updatePointPackage(
 
 /**
  * 更新前のパッケージと更新後の利用状態・構成から、バージョンへの反映のしかたを決める。
+ * CSVのまとめての更新も同じ決め方を使う。
  */
-function compositionChangeOf(
+export function compositionChangeOf(
   current: PointPackage,
   next: Pick<PointPackageSettings, "status" | "components">,
   now: number,

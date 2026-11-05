@@ -1,0 +1,195 @@
+import { sValidator } from "@hono/standard-validator";
+import { Hono } from "hono";
+import * as v from "valibot";
+
+import { hashCanonicalJson } from "../../../shared/utils/canonical-json-hash";
+import { announcementContentSchema } from "../../domain/notifications/announcement";
+import {
+  ANNOUNCEMENT_AUDIENCES,
+  NOTIFICATION_TARGET_TYPES,
+} from "../../domain/notifications/notification";
+import { listAnnouncements } from "../../usecases/announcements/list-announcements";
+import { previewAnnouncement } from "../../usecases/announcements/preview-announcement";
+import { sendAnnouncement } from "../../usecases/announcements/send-announcement";
+import type { AnnouncementRepository } from "../../usecases/ports/announcement-repository";
+import type { V1Env } from "../api-env";
+import { auditContextOf } from "../audit-context";
+import { sessionUserOf } from "../auth/authentication-middleware";
+import { requireIdempotencyKey } from "../middleware/idempotency-key-middleware";
+import { jsonBody, validationHook } from "../middleware/json-body-middleware";
+import { pageResponse, successResponse } from "../success-response";
+import type { EvaluationCriterionRouteDependencies } from "./evaluation-criterion-routes";
+import type { PointPackageRouteDependencies } from "./point-package-routes";
+
+/**
+ * お知らせの経路が使う実装。
+ * 対象の管理権限は評価軸・パッケージの経路と同じ保存先で確かめ、管理者所属の保存先は要求のヘッダーも受け取る。
+ */
+export type AnnouncementRouteDependencies = Pick<
+  EvaluationCriterionRouteDependencies,
+  | "createEvaluationCriterionRepository"
+  | "createTargetAdminRepository"
+  | "createUserRepository"
+  | "createIdempotencyDependencies"
+  | "logWriter"
+> &
+  Pick<PointPackageRouteDependencies, "createPointPackageRepository"> & {
+    createAnnouncementRepository: (env: Env) => AnnouncementRepository;
+  };
+
+/**
+ * 対象の種類とID。
+ * `targetId`は、アプリ全体では指定せず、ほかの対象では必須とする。
+ */
+const targetEntries = {
+  targetType: v.picklist(NOTIFICATION_TARGET_TYPES),
+  targetId: v.optional(v.pipe(v.string(), v.nonEmpty())),
+};
+
+/**
+ * アプリ全体だけが`targetId`を持たないかを判定する。
+ */
+function hasTargetIdOnlyIfNeeded({
+  targetType,
+  targetId,
+}: {
+  targetType: string;
+  targetId?: string | undefined;
+}): boolean {
+  return (targetType === "APP") === (targetId === undefined);
+}
+
+/**
+ * 送信済みの一覧が受け付ける本文。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#query-apiv1announcements
+ */
+const listSchema = v.pipe(
+  v.object({
+    ...targetEntries,
+    page: v.optional(v.pipe(v.number(), v.safeInteger(), v.minValue(1)), 1),
+  }),
+  v.forward(
+    v.check((body) => hasTargetIdOnlyIfNeeded(body)),
+    ["targetId"],
+  ),
+);
+
+/**
+ * 確認と送信で共通の本文の項目。
+ */
+const announcementEntries = {
+  ...targetEntries,
+  audience: v.picklist(ANNOUNCEMENT_AUDIENCES),
+  content: announcementContentSchema,
+};
+
+/**
+ * 確認が受け付ける本文。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#query-apiv1announcementspreview
+ */
+const previewSchema = v.pipe(
+  v.object(announcementEntries),
+  v.forward(
+    v.check((body) => hasTargetIdOnlyIfNeeded(body)),
+    ["targetId"],
+  ),
+);
+
+/**
+ * 送信が受け付ける本文。
+ * 確認と同じ項目と検査に、確認で受け取った`validationHash`を加える。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#post-apiv1announcements
+ */
+const sendSchema = v.pipe(
+  v.object({
+    ...announcementEntries,
+    validationHash: v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
+  }),
+  v.forward(
+    v.check((body) => hasTargetIdOnlyIfNeeded(body)),
+    ["targetId"],
+  ),
+);
+
+/**
+ * お知らせの確認・送信・送信済み一覧の経路を作る。
+ * どの経路も本人認証とし、対象の管理者（アプリ全体では`appAdmin`）に限る。
+ * 送信だけ`Idempotency-Key`を求める。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#通知apiと確定処理
+ * @see ./announcement-routes.worker.test.ts
+ */
+export function createAnnouncementRoutes(dependencies: AnnouncementRouteDependencies) {
+  const announcementDependenciesOf = (env: Env, headers: Headers) => ({
+    criteria: dependencies.createEvaluationCriterionRepository(env),
+    pointPackages: dependencies.createPointPackageRepository(env),
+    admins: dependencies.createTargetAdminRepository(env, headers),
+    users: dependencies.createUserRepository(env),
+    announcements: dependencies.createAnnouncementRepository(env),
+  });
+  return (
+    new Hono<V1Env>()
+      // operationId: listAnnouncements
+      // OAuthの利用者アクセストークンと`points:read` scopeの検査は、OAuth Providerを作るときに加える。
+      .query(
+        "/announcements",
+        jsonBody(),
+        sValidator("json", listSchema, validationHook),
+        async (c) => {
+          const { items, ...pageInfo } = await listAnnouncements(
+            announcementDependenciesOf(c.env, c.req.raw.headers),
+            { ...c.req.valid("json"), actorId: sessionUserOf(c).id },
+          );
+          return pageResponse(c, items, pageInfo);
+        },
+      )
+      // operationId: previewAnnouncement
+      // OAuthの利用者アクセストークンと`points:admin` scopeの検査は、OAuth Providerを作るときに加える。
+      .query(
+        "/announcements/preview",
+        jsonBody(),
+        sValidator("json", previewSchema, validationHook),
+        async (c) => {
+          const preview = await previewAnnouncement(
+            announcementDependenciesOf(c.env, c.req.raw.headers),
+            { request: c.req.valid("json"), actorId: sessionUserOf(c).id, now: Date.now() },
+          );
+          return successResponse(c, preview);
+        },
+      )
+      // operationId: sendAnnouncement
+      .post(
+        "/announcements",
+        jsonBody(),
+        sValidator("json", sendSchema, validationHook),
+        requireIdempotencyKey,
+        async (c) => {
+          const { validationHash, ...request } = c.req.valid("json");
+          const actorId = sessionUserOf(c).id;
+          const result = await sendAnnouncement(
+            {
+              ...announcementDependenciesOf(c.env, c.req.raw.headers),
+              idempotency: dependencies.createIdempotencyDependencies(c.env, auditContextOf(c)),
+              logWriter: dependencies.logWriter,
+              clock: Date.now,
+            },
+            {
+              request,
+              actorId,
+              validationHash,
+              idempotentRequest: {
+                scope: {
+                  owner: { userId: actorId },
+                  operation: "ANNOUNCEMENT_SEND",
+                  idempotencyKey: c.var.idempotencyKey,
+                },
+                requestHash: await hashCanonicalJson(c.req.valid("json")),
+                now: Date.now(),
+              },
+              audit: auditContextOf(c),
+            },
+          );
+          return successResponse(c, result.data, result.status);
+        },
+      )
+  );
+}

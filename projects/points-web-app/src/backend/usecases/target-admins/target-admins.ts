@@ -1,6 +1,8 @@
+import type { AnnouncementTarget } from "../../domain/notifications/announcement";
 import { toRfc3339 } from "../../domain/time/rfc3339";
 import { isOperableUser } from "../../domain/users/app-admin";
 import { describePerson, type PersonView } from "../../domain/users/points-user";
+import type { NotificationRepository } from "../ports/notification-repository";
 import type {
   TargetAccess,
   TargetAdmin,
@@ -8,6 +10,15 @@ import type {
   TargetAdminRole,
 } from "../ports/target-admin-repository";
 import { UsecaseError } from "../usecase-error";
+
+/**
+ * 管理者の追加・解除が使う保存先。
+ * `notifications`は、変更された本人への通知を保存する。
+ */
+export interface TargetAdminChangeDependencies {
+  admins: TargetAdminRepository;
+  notifications: Pick<NotificationRepository, "saveAdminRoleChange">;
+}
 
 /**
  * 管理者の1人の表示。
@@ -36,16 +47,21 @@ export function describeAdmin(admin: TargetAdmin, revealsPrivate: boolean): Admi
  * 既に管理者の利用者は、所属を重ねずにその管理者を返す。
  * 標準の`addMember`は既存の所属と人数をフックより先に判定するため、追加先の条件と既存の所属を先に判定する。
  * 管理者が20人に達していれば`ADMIN_LIMIT_REACHED`とする。
+ * 新しく追加したときだけ、管理者の所属を確定した後に、追加した本人へ通知する。
+ * 通知の保存に失敗しても追加は残り、失敗を呼び出し元へ伝える。
  * 操作者の管理権限は、呼び出し元が先に確かめる。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#権限
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#通知apiと確定処理
+ * @see ../../http/routes/admin-role-change-notification.worker.test.ts
  */
 export async function addTargetAdmin(
-  admins: TargetAdminRepository,
+  { admins, notifications }: TargetAdminChangeDependencies,
   {
     organizationId,
+    target,
     userId,
     role,
-  }: { organizationId: string; userId: string; role: TargetAdminRole },
+  }: { organizationId: string; target: AnnouncementTarget; userId: string; role: TargetAdminRole },
 ): Promise<{ admin: AdminView; created: boolean }> {
   const candidate = await admins.findCandidate(userId);
   if (candidate === null || !isOperableUser(candidate)) {
@@ -58,6 +74,7 @@ export async function addTargetAdmin(
   const added = await admins.add(organizationId, userId, role);
   if (added === "LIMIT_REACHED") throw new UsecaseError("ADMIN_LIMIT_REACHED");
   if (added === "TARGET_UNAVAILABLE") throw new UsecaseError("ADMIN_TARGET_UNAVAILABLE");
+  await notifications.saveAdminRoleChange({ userId, target, change: "ADDED", at: Date.now() });
   return {
     admin: { hidden: false, userId, name: candidate.name, addedAt: toRfc3339(added.addedAt) },
     created: true,
@@ -69,19 +86,25 @@ export async function addTargetAdmin(
  * 自分の`userId`の指定は本人の退出とし、最後の管理者の解除・退出も拒否しない。
  * 指定した利用者がその対象の管理者でなければ`RESOURCE_NOT_FOUND`とする。
  * 標準の`removeMember`は対象のOrganizationに所属する操作者だけが使えるため、所属していない`appAdmin`は所属の行を直接削除する。
+ * 解除を確定した後に、解除された本人へ通知する。
  * 操作者の管理権限は、呼び出し元が先に確かめる。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#権限
+ * @see ../../http/routes/admin-role-change-notification.worker.test.ts
  */
 export async function removeTargetAdmin(
-  admins: TargetAdminRepository,
+  { admins, notifications }: TargetAdminChangeDependencies,
   {
     organizationId,
+    target,
     access,
     userId,
-  }: { organizationId: string; access: TargetAccess; userId: string },
+  }: { organizationId: string; target: AnnouncementTarget; access: TargetAccess; userId: string },
 ): Promise<void> {
-  const target = (await admins.listAdmins(organizationId)).find((admin) => admin.userId === userId);
-  if (target === undefined) throw new UsecaseError("RESOURCE_NOT_FOUND");
-  if (access.isAdmin) await admins.removeAsMember(organizationId, target.memberId);
-  else await admins.delete(target.memberId);
+  const removed = (await admins.listAdmins(organizationId)).find(
+    (admin) => admin.userId === userId,
+  );
+  if (removed === undefined) throw new UsecaseError("RESOURCE_NOT_FOUND");
+  if (access.isAdmin) await admins.removeAsMember(organizationId, removed.memberId);
+  else await admins.delete(removed.memberId);
+  await notifications.saveAdminRoleChange({ userId, target, change: "REMOVED", at: Date.now() });
 }

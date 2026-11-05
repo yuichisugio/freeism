@@ -1,0 +1,138 @@
+import { sValidator } from "@hono/standard-validator";
+import { Hono } from "hono";
+import * as v from "valibot";
+
+import { NOTIFICATION_TYPES } from "../../domain/notifications/notification";
+import {
+  deleteMyNotification,
+  getMyNotification,
+  listMyNotifications,
+  markAllMyNotificationsRead,
+  updateMyNotification,
+} from "../../usecases/notifications/my-notifications";
+import type { NotificationRepository } from "../../usecases/ports/notification-repository";
+import type { V1Env } from "../api-env";
+import { sessionUserOf } from "../auth/authentication-middleware";
+import { jsonBody, validationHook } from "../middleware/json-body-middleware";
+import { pageResponse, successResponse } from "../success-response";
+
+/**
+ * 本人の通知の経路が使う実装。
+ * D1のbindingは要求ごとの`env`から得るため、保存先は作成関数で受け取る。
+ */
+export interface NotificationRouteDependencies {
+  createNotificationRepository: (env: Env) => NotificationRepository;
+}
+
+/**
+ * 1ページの通知の件数。
+ */
+const PAGE_SIZE = 20;
+
+/**
+ * 通知の一覧が受け付ける本文。
+ * 種類は1件以上で重複なしとし、検索語は前後の空白を除いてNFCへ正規化してから、Unicodeのコードポイント数で1〜100文字を検査する。
+ * 省いた絞り込みとページは既定値にする。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#query-apiv1menotifications
+ */
+const listSchema = v.object({
+  page: v.optional(v.pipe(v.number(), v.safeInteger(), v.minValue(1)), 1),
+  readFilter: v.optional(v.picklist(["ALL", "UNREAD", "READ"]), "ALL"),
+  notificationTypes: v.optional(
+    v.pipe(
+      v.array(v.picklist(NOTIFICATION_TYPES)),
+      v.minLength(1),
+      v.check((types) => new Set(types).size === types.length),
+    ),
+  ),
+  q: v.optional(
+    v.pipe(v.string(), v.trim(), v.normalize("NFC"), v.nonEmpty(), v.maxCodePoints(100)),
+  ),
+});
+
+/**
+ * 既読・未読の変更が受け付ける本文。
+ */
+const updateSchema = v.object({ read: v.boolean() });
+
+/**
+ * 詳細とすべて既読が受け付ける本文`{}`。
+ */
+const emptyBodySchema = v.object({});
+
+/**
+ * 本人の通知の一覧・詳細・既読と未読・すべて既読・削除の経路を作る。
+ * どの経路も本人認証とし、受信者は認証した本人から決める。
+ * `Idempotency-Key`と`version`は使わない。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#通知apiと確定処理
+ * @see ./notification-routes.worker.test.ts
+ */
+export function createNotificationRoutes({
+  createNotificationRepository,
+}: NotificationRouteDependencies) {
+  const emptyBody = [jsonBody(), sValidator("json", emptyBodySchema, validationHook)] as const;
+  return (
+    new Hono<V1Env>()
+      // operationId: listMyNotifications
+      // OAuthの利用者アクセストークンと`points:read` scopeの検査は、OAuth Providerを作るときに加える。
+      .query(
+        "/me/notifications",
+        jsonBody(),
+        sValidator("json", listSchema, validationHook),
+        async (c) => {
+          const { page, readFilter, notificationTypes, q } = c.req.valid("json");
+          const { items, hasNext, unreadCount } = await listMyNotifications(
+            createNotificationRepository(c.env),
+            {
+              userId: sessionUserOf(c).id,
+              readFilter,
+              notificationTypes: notificationTypes ?? null,
+              query: q ?? null,
+              page,
+              pageSize: PAGE_SIZE,
+            },
+          );
+          return pageResponse(c, items, { page, pageSize: PAGE_SIZE, hasNext }, { unreadCount });
+        },
+      )
+      // operationId: markAllMyNotificationsRead
+      .post("/me/notifications/read-all", ...emptyBody, async (c) => {
+        const result = await markAllMyNotificationsRead(createNotificationRepository(c.env), {
+          userId: sessionUserOf(c).id,
+          now: Date.now(),
+        });
+        return successResponse(c, result);
+      })
+      // operationId: getMyNotification
+      .query("/me/notifications/:notificationId", ...emptyBody, async (c) => {
+        const notification = await getMyNotification(createNotificationRepository(c.env), {
+          userId: sessionUserOf(c).id,
+          notificationId: c.req.param("notificationId"),
+        });
+        return successResponse(c, notification);
+      })
+      // operationId: updateMyNotification
+      .patch(
+        "/me/notifications/:notificationId",
+        jsonBody(),
+        sValidator("json", updateSchema, validationHook),
+        async (c) => {
+          const result = await updateMyNotification(createNotificationRepository(c.env), {
+            userId: sessionUserOf(c).id,
+            notificationId: c.req.param("notificationId"),
+            read: c.req.valid("json").read,
+            now: Date.now(),
+          });
+          return successResponse(c, result);
+        },
+      )
+      // operationId: deleteMyNotification
+      .delete("/me/notifications/:notificationId", async (c) => {
+        await deleteMyNotification(createNotificationRepository(c.env), {
+          userId: sessionUserOf(c).id,
+          notificationId: c.req.param("notificationId"),
+        });
+        return c.body(null, 204);
+      })
+  );
+}

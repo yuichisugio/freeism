@@ -4,7 +4,10 @@ import {
   type PointPackageComponent,
   type PointPackageStatus,
 } from "../../domain/point-packages/point-package";
-import { expandPointPackage } from "../../domain/point-packages/point-package-expansion";
+import {
+  expandPointPackage,
+  type PointPackageVersionSource,
+} from "../../domain/point-packages/point-package-expansion";
 import type { PointPackageRepository } from "../ports/point-package-repository";
 import { UsecaseError, type UsecaseFieldError } from "../usecase-error";
 
@@ -23,6 +26,13 @@ export interface CompositionValidation {
 }
 
 /**
+ * 構成の検証で読む、構成要素の情報と子パッケージのバージョン・構成。
+ * 1件の保存では保存先そのものを渡し、CSVではファイルの変更後の構成を重ねたものを渡す。
+ */
+export type PointPackageCompositionSource = Pick<PointPackageRepository, "findComponentTargets"> &
+  PointPackageVersionSource;
+
+/**
  * 保存する全構成を検証し、割合を最大公約数で正規化した構成を返す。
  * 同じ種類・IDの重複、使えない要素、循環、展開の上限を、`VALIDATION_FAILED`の`errors[].code`で返す。
  * 新しく追加できるのは公開要素と操作者が管理できる非公開要素とし、更新前の最新のバージョンにある要素は非公開でも残せる。
@@ -31,7 +41,7 @@ export interface CompositionValidation {
  * @see ../../http/routes/point-package-routes.worker.test.ts
  */
 export async function validatePointPackageComposition(
-  pointPackages: PointPackageRepository,
+  pointPackages: PointPackageCompositionSource,
   { pointPackageId, status, components, keptComponents, actorId, now }: CompositionValidation,
 ): Promise<PointPackageComponent[]> {
   throwIfAny(findDuplicates(components));

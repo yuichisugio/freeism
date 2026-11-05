@@ -3,6 +3,7 @@ import type {
   ExchangeRateChange,
   ExchangeRatePair,
 } from "../../domain/exchange-rates/exchange-rate";
+import type { IdempotencyResult } from "../../domain/idempotency/idempotency-result";
 
 /**
  * 交換倍率の一覧と変更で使う、評価軸の表示と閲覧者の権限。
@@ -57,7 +58,12 @@ export interface ExchangeRateRepository {
 
   /**
    * 全部の変更を1つの原子処理で確定し、成功した`SAVE`の`version`を1増やす（新規作成は1とする）。
+   * `result`を渡せば、冪等性の結果も同じ原子処理で保存する。
    * どれかの`expectedVersion`が確定の時点の値と違えば何も保存せず、`false`を返す。
    */
-  apply(changes: readonly ExchangeRateChange[], now: number): Promise<boolean>;
+  apply(
+    changes: readonly ExchangeRateChange[],
+    now: number,
+    result?: IdempotencyResult,
+  ): Promise<boolean>;
 }

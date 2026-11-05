@@ -53,6 +53,42 @@ export interface PointPackageUpdate {
 export type PointPackageDeletion = "DELETED" | "VERSION_CONFLICT" | "IN_USE";
 
 /**
+ * 完全削除するパッケージ。
+ * 通知の名前と受信者を、削除する直前の設定で決めるため、公開の設定も持つ。
+ */
+export type PointPackageDeletionTarget = Pick<
+  PointPackage,
+  "id" | "organizationId" | "name" | "isPublic"
+>;
+
+/**
+ * まとめて確定する、パッケージの1件の変更。
+ * 削除の`now`は、通知の日時とする。
+ */
+export type PointPackageChange =
+  | { action: "CREATE"; pointPackage: NewPointPackage }
+  | { action: "UPDATE"; update: PointPackageUpdate }
+  | {
+      action: "DELETE";
+      pointPackage: PointPackageDeletionTarget;
+      expectedVersion: number;
+      now: number;
+    };
+
+/**
+ * まとめての変更の結果。
+ */
+export type PointPackageChangesOutcome = "APPLIED" | "VERSION_CONFLICT" | "IN_USE";
+
+/**
+ * 最新のバージョンの構成と、操作者の管理権限を持つパッケージ。
+ * `manageable`は、操作者がそのパッケージの管理者か`appAdmin`かを表す。
+ */
+export interface ManagedPointPackage extends PointPackage {
+  manageable: boolean;
+}
+
+/**
  * 構成要素として指定された評価軸・パッケージの、現在の情報と閲覧者の管理権限。
  * `manageable`は、閲覧者がその要素の管理者か`appAdmin`かを表す。
  * 評価軸は、最新のバージョンの最小単位と、即決価格の許可も持つ。
@@ -90,6 +126,15 @@ export interface PointPackageRepository extends PointPackageVersionSource {
   find(id: string): Promise<PointPackage | null>;
 
   /**
+   * 指定したパッケージを、最新のバージョンの構成（表示順）と操作者の管理権限とともに、IDを鍵として返す。
+   * 存在しないパッケージは含めない。
+   */
+  findManyForActor(
+    ids: readonly string[],
+    actorId: string,
+  ): Promise<Map<string, ManagedPointPackage>>;
+
+  /**
    * 指定した構成要素のうち、存在するものの情報を、`componentKeyOf`のキーで返す。
    * 未ログインの閲覧者は`viewerId`を`null`とし、どの要素も管理できないものとする。
    */
@@ -116,8 +161,18 @@ export interface PointPackageRepository extends PointPackageVersionSource {
    * `now`は通知の日時とする。
    */
   delete(
-    pointPackage: Pick<PointPackage, "id" | "organizationId" | "name" | "isPublic">,
+    pointPackage: PointPackageDeletionTarget,
     expectedVersion: number,
     now: number,
   ): Promise<PointPackageDeletion>;
+
+  /**
+   * 作成・更新・完全削除と冪等性の結果を、作成・更新・削除と同じ保存内容（通知を含む）で1つの原子処理に確定する。
+   * 更新・削除の対象の`version`が`expectedVersion`と違えば何も保存せずに`VERSION_CONFLICT`を返す。
+   * 削除するパッケージが参照されていれば、何も保存せずに`IN_USE`を返す。
+   */
+  applyChanges(
+    changes: readonly PointPackageChange[],
+    result: IdempotencyResult,
+  ): Promise<PointPackageChangesOutcome>;
 }
