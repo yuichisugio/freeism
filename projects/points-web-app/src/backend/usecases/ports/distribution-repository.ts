@@ -1,5 +1,6 @@
 import type { DistributionBasis } from "../../domain/auto-distribution/auto-distribution-setting";
 import type { CommittedDistributionRow } from "../../domain/distribution/commit-units";
+import type { LedgerPosition } from "../../domain/distribution/correction-closure";
 import type { AutoDistributionMode } from "../../domain/evaluation-criteria/evaluation-criterion";
 import type {
   AccountKey,
@@ -89,10 +90,14 @@ export interface DistributionRepository {
   /**
    * 計算元の軸ごとに、元取引の位置での受取先キーごとの重みを返す。
    * 重みは、今回の元取引の行を含めずに、位置より前の元取引の行を、帰属を位置に固定して合計する。
+   * 訂正の行は、契機の位置`(reference_at, id)`が文脈の位置`context`以下のときだけ数える。
+   * `context`は、初回の分配では元取引の位置、契機の訂正ではその契機の位置とし、元取引の位置以後とする。
+   * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#宛先と配分の重み
    */
   findCriterionWeights(
     origin: Pick<DistributionOrigin, "originLedgerEntryId" | "referenceAt">,
     evaluationCriterionIds: readonly string[],
+    context: LedgerPosition,
   ): Promise<CriterionWeightSnapshot>;
 
   /**
@@ -102,12 +107,15 @@ export interface DistributionRepository {
 
   /**
    * 履歴と口座を1回のbatchで確定する。
+   * 同じbatchで、その実行で読んだ計算元の軸`weightCriterionIds`を、元取引が重みに使った軸として重ねずに記録する。
    * `completion`を渡した回では、同じbatchで元取引の続きを消し、冪等性の結果を完了にする。
    */
   commit(input: {
     committedAt: number;
     entries: readonly NewLedgerEntry[];
     accountWrites: readonly AccountWrite[];
-    completion: { originLedgerEntryId: string; idempotencyResultId: string } | null;
+    origin: Pick<DistributionOrigin, "originLedgerEntryId" | "referenceAt">;
+    weightCriterionIds: readonly string[];
+    completion: { idempotencyResultId: string } | null;
   }): Promise<DistributionCommitOutcome>;
 }

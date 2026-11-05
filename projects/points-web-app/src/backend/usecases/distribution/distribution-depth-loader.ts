@@ -2,6 +2,7 @@ import type {
   DistributorSetting,
   EvaluationWeights,
 } from "../../domain/distribution/calculate-distribution";
+import type { LedgerPosition } from "../../domain/distribution/correction-closure";
 import type {
   DistributionDepthContext,
   DistributionDepthRequest,
@@ -57,10 +58,12 @@ export type DepthLoaderOrigin = Pick<
  * 深さの読み出しの条件。
  * `reservedCalls`は、読み出しの後の確定のために残す呼び出し回数とする。
  * `waitsForEarlierOrigins`は、位置が前の未完了の元取引が計算元の軸を配っていれば止めるかとし、確定しない見積もりでは止めない。
+ * `weightContext`は、重みに訂正の行を数える文脈の位置とし、省略すると元取引の位置（初回の分配）とする。
  */
 export interface DepthLoaderOptions {
   reservedCalls: number;
   waitsForEarlierOrigins: boolean;
+  weightContext?: LedgerPosition;
 }
 
 /**
@@ -92,6 +95,16 @@ export class DepthLoader {
     this.#packages = new PointPackageVersionCache(
       budgetedSourceOf(deps.pointPackages, budget, options.reservedCalls),
     );
+  }
+
+  /**
+   * この実行で重みを読んだ、基準時刻で利用中の計算元の軸。
+   * 重みが0で計算から除く軸も含む。
+   */
+  get weightCriterionIds(): string[] {
+    return [...this.#criterionWeights]
+      .filter(([, weights]) => weights !== null)
+      .map(([evaluationCriterionId]) => evaluationCriterionId);
   }
 
   /**
@@ -127,9 +140,11 @@ export class DepthLoader {
     ].filter((id) => !this.#criterionWeights.has(id));
     if (unreadCriterionIds.length > 0) {
       if (this.budget.remainingCalls() < CRITERION_READ_CALLS + reservedCalls) return this.stop();
+      const { originLedgerEntryId, referenceAt } = this.origin;
       const snapshot = await this.deps.distributions.findCriterionWeights(
         this.origin,
         unreadCriterionIds,
+        this.options.weightContext ?? { at: referenceAt, id: originLedgerEntryId },
       );
       if (waitsForEarlierOrigins && snapshot.waitingCriterionIds.length > 0) return this.stop();
       for (const id of unreadCriterionIds) {

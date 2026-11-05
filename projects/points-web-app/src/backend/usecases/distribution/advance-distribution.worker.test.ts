@@ -10,7 +10,11 @@ import { startLedgerFollowUpQueries } from "../../infrastructure/db/repositories
 import { D1PointPackageRepository } from "../../infrastructure/db/repositories/d1-point-package-repository";
 import { insertAutoDistributionSetting } from "../../test/support/auto-distribution";
 import { insertEvaluationCriterion } from "../../test/support/evaluation-criteria";
-import { insertLedgerEntry, insertPointAccount } from "../../test/support/point-ledger";
+import {
+  insertCorrectionTrigger,
+  insertLedgerEntry,
+  insertPointAccount,
+} from "../../test/support/point-ledger";
 import { insertPointPackage } from "../../test/support/point-packages";
 import { insertUser } from "../../test/support/user-rows";
 import type { LogEntry } from "../ports/log-writer";
@@ -315,6 +319,115 @@ describe("分配のエンジン", () => {
       [`DISTRIBUTION_CREDIT USER:${e}`]: "1",
       [`DISTRIBUTION_DEBIT USER:${a}`]: "-2",
     });
+  });
+
+  it.each([
+    [
+      "元取引の位置より前なら、確定日時が位置より後でも重みに数える",
+      REFERENCE_AT - 500,
+      "20",
+      "10",
+    ],
+    ["元取引の位置より後なら、重みに数えない", REFERENCE_AT + 200, "15", "15"],
+  ])(
+    "位置が前の元取引への訂正の行は、契機の位置が%s",
+    async (_, triggerReferenceAt, creditOfC, creditOfD) => {
+      const x = await insertCriterion();
+      const y = await insertCriterion();
+      const [a, c, d] = [await insertUser(), await insertUser(), await insertUser()];
+      const evaluationOfC = await insertUserEvaluation({ userId: c, criterionId: x, amount: "40" });
+      await insertUserEvaluation({ userId: d, criterionId: x, amount: "40" });
+      await insertCorrectionRow({
+        criterionId: x,
+        target: evaluationOfC,
+        triggerReferenceAt,
+        amount: "40",
+        createdAt: REFERENCE_AT + 500,
+        userId: c,
+        recipientKey: `USER:${c}`,
+      });
+      await registerSetting(a, "30", [await insertAxesPackage([x])]);
+      const { originId } = await startOrigin({ userId: a, criterionId: y, amount: "100" });
+
+      expect((await advance(originId)).completion).toBe("COMPLETED");
+
+      expect(amountsOf(await distributionRowsOf(originId))).toEqual({
+        [`DISTRIBUTION_CREDIT USER:${c}`]: creditOfC,
+        [`DISTRIBUTION_CREDIT USER:${d}`]: creditOfD,
+        [`DISTRIBUTION_DEBIT USER:${a}`]: "-30",
+      });
+    },
+  );
+
+  it("位置より後に本人が受領した宛先の評価は、契機の位置が元取引の位置より後の訂正の額を除いて宛先へ戻す", async () => {
+    const x = await insertCriterion();
+    const y = await insertCriterion();
+    const [a, g, h] = [await insertUser(), await insertUser(), await insertUser()];
+    const urlsOfG = ["https://g.example"];
+    const keyOfG = recipientKeyOf({ type: "URL", profileUrls: urlsOfG });
+    const evaluationOfG = await insertDestinationEvaluation({
+      criterionId: x,
+      urls: urlsOfG,
+      amount: "10",
+      receivedBy: { userId: g, receivedAt: REFERENCE_AT + 1_000 },
+    });
+    await insertCorrectionRow({
+      criterionId: x,
+      target: evaluationOfG,
+      triggerReferenceAt: REFERENCE_AT + 200,
+      amount: "30",
+      createdAt: REFERENCE_AT + 1_500,
+      userId: g,
+      recipientKey: keyOfG,
+    });
+    await insertUserEvaluation({ userId: h, criterionId: x, amount: "10" });
+    await registerSetting(a, "30", [await insertAxesPackage([x])]);
+    const { originId } = await startOrigin({ userId: a, criterionId: y, amount: "100" });
+
+    expect((await advance(originId)).completion).toBe("COMPLETED");
+
+    expect(amountsOf(await distributionRowsOf(originId))).toEqual({
+      [`DISTRIBUTION_CREDIT ${keyOfG}`]: "15",
+      [`DISTRIBUTION_CREDIT USER:${h}`]: "15",
+      [`DISTRIBUTION_DEBIT USER:${a}`]: "-30",
+    });
+  });
+
+  it("分配で読んだ計算元の軸を、重みが0で除いた軸も含めて元取引の位置の時刻で記録し、再開でも重ねない", async () => {
+    const x = await insertCriterion();
+    const w = await insertCriterion();
+    const empty = await insertCriterion();
+    const y = await insertCriterion();
+    const [a, b, c] = [await insertUser(), await insertUser(), await insertUser()];
+    await insertUserEvaluation({ userId: b, criterionId: x, amount: "1" });
+    await insertUserEvaluation({ userId: c, criterionId: w, amount: "1" });
+    await registerSetting(a, "50", [await insertAxesPackage([x, empty])]);
+    await registerSetting(b, "50", [await insertAxesPackage([w])]);
+    const { originId } = await startOrigin({ userId: a, criterionId: y, amount: "100" });
+
+    // 深さ0を確定した後、深さ1の読み出しの前で止める。
+    expect((await advance(originId, { limit: 8 })).completion).toBe("INCOMPLETE");
+    expect(await originAxesOf(originId)).toEqual(
+      [x, empty].toSorted().map((id) => axisRow(id, REFERENCE_AT)),
+    );
+
+    expect((await advance(originId)).completion).toBe("COMPLETED");
+    expect(await originAxesOf(originId)).toEqual(
+      [x, empty, w].toSorted().map((id) => axisRow(id, REFERENCE_AT)),
+    );
+  });
+
+  it("行を書かずに終わる分配も、読んだ計算元の軸を完了の回で記録する", async () => {
+    const empty = await insertCriterion();
+    const y = await insertCriterion();
+    const a = await insertUser();
+    await registerSetting(a, "50", [await insertAxesPackage([empty])]);
+    const { originId } = await startOrigin({ userId: a, criterionId: y, amount: "100" });
+
+    expect((await advance(originId)).completion).toBe("COMPLETED");
+
+    expect(await distributionRowsOf(originId)).toEqual([]);
+    expect(await originAxesOf(originId)).toEqual([axisRow(empty, REFERENCE_AT)]);
   });
 
   it.each([
@@ -701,7 +814,7 @@ async function insertUserEvaluation({
 }
 
 /**
- * URL候補の宛先への直接評価の初回行を、基準時刻より前の確定日時で入れる。
+ * URL候補の宛先への直接評価の初回行を、基準時刻より前の確定日時で入れ、行のIDを返す。
  * `receivedBy`を指定すると、その本人が受領した行にし、本人の口座も入れる。
  */
 async function insertDestinationEvaluation({
@@ -714,8 +827,8 @@ async function insertDestinationEvaluation({
   urls: string[];
   amount: string;
   receivedBy?: { userId: string; receivedAt: number };
-}): Promise<void> {
-  await insertLedgerEntry({
+}): Promise<string> {
+  const id = await insertLedgerEntry({
     evaluationCriterionId: criterionId,
     deltaAmount: amount,
     evaluationMonth: MONTH,
@@ -734,6 +847,7 @@ async function insertDestinationEvaluation({
       evaluationTotal: amount,
     });
   }
+  return id;
 }
 
 /**
@@ -799,6 +913,75 @@ async function startFollowUps(
     inputPending: false,
   });
   await db.batch(startLedgerFollowUpQueries(db, { result, originLedgerEntryIds }));
+}
+
+/**
+ * 位置が前の元取引の評価の初回行への訂正の行を、指定した基準時刻の訂正の契機で入れ、本人の口座へ額を足す。
+ * 確定日時は、契機の基準時刻より後にする。
+ */
+async function insertCorrectionRow({
+  criterionId,
+  target,
+  triggerReferenceAt,
+  amount,
+  createdAt,
+  userId,
+  recipientKey,
+}: {
+  criterionId: string;
+  target: string;
+  triggerReferenceAt: number;
+  amount: string;
+  createdAt: number;
+  userId: string;
+  recipientKey: string;
+}): Promise<void> {
+  await insertLedgerEntry({
+    evaluationCriterionId: criterionId,
+    isCorrection: true,
+    correctionTriggerId: await insertCorrectionTrigger({
+      evaluationCriterionId: criterionId,
+      referenceAt: triggerReferenceAt,
+    }),
+    deltaAmount: amount,
+    evaluationMonth: MONTH,
+    createdAt,
+    originLedgerEntryId: target,
+    targetLedgerEntryId: target,
+    previousLedgerEntryId: target,
+    recipientKey,
+    userId,
+  });
+  await env.DB.prepare(
+    `UPDATE point_account SET balance = balance + ?1, evaluation_total = evaluation_total + ?1
+    WHERE user_id = ?2 AND evaluation_criterion_id = ?3`,
+  )
+    .bind(Number(amount), userId, criterionId)
+    .run();
+}
+
+/**
+ * 元取引が計算元に使った軸の行を、軸のIDの順にD1から読む。
+ */
+async function originAxesOf(originLedgerEntryId: string) {
+  const { results } = await env.DB.prepare(
+    `SELECT evaluation_criterion_id, kind, reference_at FROM ledger_origin_axis
+    WHERE origin_ledger_entry_id = ? ORDER BY evaluation_criterion_id`,
+  )
+    .bind(originLedgerEntryId)
+    .all();
+  return results;
+}
+
+/**
+ * 重みに使った軸の行の、期待する値。
+ */
+function axisRow(evaluationCriterionId: string, referenceAt: number) {
+  return {
+    evaluation_criterion_id: evaluationCriterionId,
+    kind: "WEIGHT",
+    reference_at: referenceAt,
+  };
 }
 
 /**

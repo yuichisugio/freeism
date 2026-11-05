@@ -36,7 +36,8 @@ export const monthlyEvaluationSetting = sqliteTable(
 
 /**
  * 月別評価方式の設定の、確定・再計算ごとの不変のバージョン。
- * 代用評価と方式切替の履歴行は、訂正の契機としてこのバージョンを参照する。
+ * 代用評価と方式切替の履歴行は、適用・除外したバージョンとしてこのバージョンを参照する。
+ * `confirmation_hash`は、確定した月の試算の検証値とし、再送で確定済みの月の検証値を組み直すために使う。
  * @see ../../../../../docs/specification/v0.2.1/details/all.ja.md#テーブルデータ構造
  */
 export const monthlyEvaluationSettingVersion = sqliteTable(
@@ -58,6 +59,7 @@ export const monthlyEvaluationSettingVersion = sqliteTable(
     idempotencyKey: text("idempotency_key").notNull(),
     csvRowNumber: integer("csv_row_number"),
     effectiveAt: integer("effective_at").notNull(),
+    confirmationHash: text("confirmation_hash").notNull(),
   },
   (table) => [
     foreignKey({

@@ -450,7 +450,7 @@ function expectedLedgerRow(entry: NewLedgerEntry) {
     previous_ledger_entry_id: null,
     parent_ledger_entry_id: null,
     substitution_source_ledger_entry_id: null,
-    correction_trigger_ledger_entry_id: null,
+    correction_trigger_id: null,
     monthly_evaluation_setting_version_id: null,
     recipient_key: entry.recipientKey ?? null,
     user_id: entry.userId ?? null,

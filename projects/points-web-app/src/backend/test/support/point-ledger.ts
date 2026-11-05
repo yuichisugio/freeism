@@ -52,6 +52,39 @@ export async function insertLedgerEntry({
 }
 
 /**
+ * 月別設定の確定を契機とする訂正の契機を、標準の処理を通さずにD1へ入れ、そのIDを返す。
+ * 契機には、評価軸の`referenceAt`の月を直接評価にするバージョンを、評価軸の更新者を操作者として入れる。
+ * バージョンの`effective_at`と契機の基準時刻は`referenceAt`にするため、同じ評価軸では`referenceAt`を変える。
+ */
+export async function insertCorrectionTrigger({
+  evaluationCriterionId,
+  referenceAt,
+  id = createPrefixedId("ctrg"),
+}: {
+  evaluationCriterionId: string;
+  referenceAt: number;
+  id?: string;
+}): Promise<string> {
+  const versionId = createPrefixedId("mesver");
+  const evaluationMonth = new Date(referenceAt).toISOString().slice(0, 7);
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT OR IGNORE INTO monthly_evaluation_setting (target_evaluation_criterion_id, evaluation_month, created_at, updated_at)
+      VALUES (?, ?, ?, ?)`,
+    ).bind(evaluationCriterionId, evaluationMonth, referenceAt, referenceAt),
+    env.DB.prepare(
+      `INSERT INTO monthly_evaluation_setting_version (id, target_evaluation_criterion_id, evaluation_month, evaluation_mode, actor_user_id, request_id, idempotency_key, effective_at, confirmation_hash)
+      SELECT ?, id, ?, 'DIRECT', updated_by_user_id, 'req_correction', ?, ?, '' FROM evaluation_criterion WHERE id = ?`,
+    ).bind(versionId, evaluationMonth, `key-${versionId}`, referenceAt, evaluationCriterionId),
+    env.DB.prepare(
+      `INSERT INTO correction_trigger (id, kind, monthly_evaluation_setting_version_id, reference_at, created_at)
+      VALUES (?, 'MONTHLY_EVALUATION_SETTING', ?, ?, ?)`,
+    ).bind(id, versionId, referenceAt, referenceAt),
+  ]);
+  return id;
+}
+
+/**
  * 本人と評価軸の口座を、標準の処理を通さずにD1へ入れる。
  * 指定しない残高・累計評価額は0、`version`は1にする。
  */

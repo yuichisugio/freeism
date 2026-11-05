@@ -22,6 +22,7 @@ import {
 import { amount } from "../columns/amount-column";
 import { isBooleanInteger, isJsonArray, isOneOf } from "../columns/column-checks";
 import { user } from "./auth";
+import { correctionTrigger } from "./correction-trigger";
 import { evaluationCriterion } from "./evaluation-criterion";
 import { monthlyEvaluationSettingVersion } from "./monthly-evaluation-setting";
 
@@ -61,9 +62,9 @@ export const pointLedgerEntry = sqliteTable(
     substitutionSourceLedgerEntryId: text("substitution_source_ledger_entry_id").references(
       (): AnySQLiteColumn => pointLedgerEntry.id,
     ),
-    correctionTriggerLedgerEntryId: text("correction_trigger_ledger_entry_id").references(
-      (): AnySQLiteColumn => pointLedgerEntry.id,
-    ),
+    correctionTriggerId: text("correction_trigger_id").references(() => correctionTrigger.id, {
+      onDelete: "restrict",
+    }),
     monthlyEvaluationSettingVersionId: text("monthly_evaluation_setting_version_id").references(
       () => monthlyEvaluationSettingVersion.id,
       { onDelete: "restrict" },
@@ -104,7 +105,7 @@ export const pointLedgerEntry = sqliteTable(
   (table) => [
     uniqueIndex("point_ledger_entry_calculation_uidx").on(
       table.originLedgerEntryId,
-      emptyIfNull(table.correctionTriggerLedgerEntryId),
+      emptyIfNull(table.correctionTriggerId),
       emptyIfNull(table.monthlyEvaluationSettingVersionId),
       emptyIfNull(table.parentLedgerEntryId),
       emptyIfNull(table.substitutionSourceLedgerEntryId),
@@ -114,13 +115,9 @@ export const pointLedgerEntry = sqliteTable(
       emptyIfNull(table.evaluationMonth),
       table.affectsEvaluationTotal,
     ),
+    // 付与先の軸と元評価の組ごとに、代用評価の組を1つにする。
     uniqueIndex("point_ledger_entry_substitution_initial_uidx")
-      .on(
-        table.monthlyEvaluationSettingVersionId,
-        table.substitutionSourceLedgerEntryId,
-        table.recipientKey,
-        table.evaluationCriterionId,
-      )
+      .on(table.evaluationCriterionId, table.substitutionSourceLedgerEntryId, table.recipientKey)
       .where(sql`${table.entryType} = 'SUBSTITUTION_EVALUATION' AND ${table.isCorrection} = 0`),
     // 値のない行を索引に入れず、書き込む索引の行を減らす。
     // 列のどれかがNULLの行は一意索引でも重複とみなされないため、部分一意にしても意味は変わらない。
@@ -133,6 +130,18 @@ export const pointLedgerEntry = sqliteTable(
     index("point_ledger_entry_target_idx").on(table.targetLedgerEntryId),
     index("point_ledger_entry_origin_idx").on(table.originLedgerEntryId),
     index("point_ledger_entry_parent_idx").on(table.parentLedgerEntryId),
+    // 契機ごと・軸ごとに、訂正の行を引く。
+    index("point_ledger_entry_correction_trigger_idx")
+      .on(table.correctionTriggerId, table.evaluationCriterionId)
+      .where(sql`${table.correctionTriggerId} IS NOT NULL`),
+    // 元評価を代用元にした代用評価の行を引く。
+    index("point_ledger_entry_substitution_source_idx")
+      .on(table.substitutionSourceLedgerEntryId)
+      .where(sql`${table.substitutionSourceLedgerEntryId} IS NOT NULL`),
+    // 元取引の初回行を位置の順に引き、位置と確定の順の逆転を確かめる。
+    index("point_ledger_entry_origin_position_idx")
+      .on(table.createdAt, table.id)
+      .where(isOriginInitialEntry(table)),
     index("point_ledger_entry_user_created_at_idx").on(table.userId, table.createdAt),
     index("point_ledger_entry_unclaimed_criterion_month_idx")
       .on(table.evaluationCriterionId, table.evaluationMonth)
@@ -169,6 +178,11 @@ export const pointLedgerEntry = sqliteTable(
       .where(isEvaluationResultEntry(table)),
     check("point_ledger_entry_entry_type_check", isOneOf(table.entryType, LEDGER_ENTRY_TYPES)),
     check("point_ledger_entry_is_correction_check", isBooleanInteger(table.isCorrection)),
+    // 訂正の処理が書いた行だけが、訂正の契機を持つ。
+    check(
+      "point_ledger_entry_correction_trigger_check",
+      sql`(${table.isCorrection} = 1) = (${table.correctionTriggerId} IS NOT NULL)`,
+    ),
     check(
       "point_ledger_entry_affects_evaluation_total_check",
       isBooleanInteger(table.affectsEvaluationTotal),
@@ -291,6 +305,17 @@ export const pointAmountVisibility = sqliteTable(
  */
 function emptyIfNull(column: AnySQLiteColumn): SQL {
   return sql`CASE WHEN ${column} IS NULL THEN '' ELSE ${column} END`;
+}
+
+/**
+ * 元取引の初回行の条件。
+ * 部分索引と、その索引を使う問い合わせで同じ式にする。
+ * @see ../repositories/d1-ledger-position-queries.ts
+ */
+export function isOriginInitialEntry(
+  entry: Record<"id" | "originLedgerEntryId", AnySQLiteColumn>,
+): SQL {
+  return sql`${entry.id} = ${entry.originLedgerEntryId}`;
 }
 
 /**

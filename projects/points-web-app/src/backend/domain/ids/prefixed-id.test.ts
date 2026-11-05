@@ -35,7 +35,21 @@ describe("内部ID", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it("ポイント増減履歴以外のIDは、接頭辞付きのUUIDv4のままにする", () => {
+  it("月別設定のバージョンと訂正の契機のIDも、作った順に辞書順で増えるUUIDv7にする", () => {
+    vi.useFakeTimers({ now: Date.UTC(2026, 8, 1, 9, 0, 0, 125) });
+
+    for (const prefix of ["mesver", "ctrg"] as const) {
+      const ids = Array.from({ length: 3 }, () => createPrefixedId(prefix));
+
+      const uuid = ids[0]!.slice(`${prefix}_`.length);
+      expect(ids[0]!.startsWith(`${prefix}_`)).toBe(true);
+      expect(uuid).toMatch(UUID_PATTERN);
+      expect(uuid[14]).toBe("7");
+      expect(ids.toSorted()).toEqual(ids);
+    }
+  });
+
+  it("順序を持たないIDは、接頭辞付きのUUIDv4のままにする", () => {
     const id = createPrefixedId("req");
 
     expect(id).toMatch(/^req_/);

@@ -5,6 +5,7 @@ import { insertEvaluationCriterion } from "../../test/support/evaluation-criteri
 import { signInAsNewUser } from "../../test/support/oauth-login";
 import {
   insertAmountVisibility,
+  insertCorrectionTrigger,
   insertLedgerEntry,
   type LedgerEntryRow,
 } from "../../test/support/point-ledger";
@@ -50,9 +51,9 @@ function insertReceivedEntry(userId: string, createdAt: number, fields: LedgerEn
 
 /**
  * 増減対象の初回行の訂正差額の行を入れ、そのIDを返す。
- * 一意制約の計算の組を初回行と分けるため、訂正の契機に初回行を入れる。
+ * 確定日時を基準時刻とする訂正の契機も入れる。
  */
-function insertCorrectionEntry(
+async function insertCorrectionEntry(
   userId: string,
   createdAt: number,
   { target, previous, ...fields }: LedgerEntryRow & { target: string; previous: string },
@@ -61,10 +62,13 @@ function insertCorrectionEntry(
     userId,
     createdAt,
     isCorrection: true,
+    correctionTriggerId: await insertCorrectionTrigger({
+      evaluationCriterionId: fields.evaluationCriterionId,
+      referenceAt: createdAt,
+    }),
     originLedgerEntryId: target,
     targetLedgerEntryId: target,
     previousLedgerEntryId: previous,
-    correctionTriggerLedgerEntryId: target,
     ...fields,
   });
 }

@@ -12,10 +12,17 @@ type IdPrefix =
   | "pkgver"
   | "pkgcmp"
   | "mesver"
+  | "ctrg"
   | "adver"
   | "acon"
   | "ann"
   | "ntf";
+
+/**
+ * 作った順に並べるため、UUIDv7で発行する接頭辞。
+ * ポイント増減履歴は同じ確定日時の元取引の順、月別設定のバージョンと訂正の契機は同じ基準時刻の中の順に使う。
+ */
+const ORDERED_ID_PREFIXES: ReadonlySet<IdPrefix> = new Set(["ledger", "mesver", "ctrg"]);
 
 /**
  * UUIDv7の、同じミリ秒の中のカウンター（`rand_a`の12ビット）の上限。
@@ -31,13 +38,13 @@ let uuidV7Counter = 0;
 /**
  * 接頭辞とUUIDを組み合わせた内部IDを発行する。
  * 例えば`req`からは`req_550e8400-e29b-41d4-a716-446655440000`の形のIDを作る。
- * ポイント増減履歴（`ledger`）は、同じ確定日時の元取引がIDの昇順で作った順に並ぶよう、UUIDv7にする。
+ * ポイント増減履歴（`ledger`）・月別設定のバージョン（`mesver`）・訂正の契機（`ctrg`）は、IDの昇順で作った順に並ぶよう、UUIDv7にする。
  * それ以外はUUIDv4にする。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#分配を始める時点
  * @see ./prefixed-id.test.ts
  */
 export function createPrefixedId(prefix: IdPrefix): string {
-  return `${prefix}_${prefix === "ledger" ? createMonotonicUuidV7() : crypto.randomUUID()}`;
+  return `${prefix}_${ORDERED_ID_PREFIXES.has(prefix) ? createMonotonicUuidV7() : crypto.randomUUID()}`;
 }
 
 // --------------------------------------------------

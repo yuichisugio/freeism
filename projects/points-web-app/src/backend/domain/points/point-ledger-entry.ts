@@ -85,7 +85,7 @@ export interface NewLedgerEntry {
   previousLedgerEntryId?: string;
   parentLedgerEntryId?: string;
   substitutionSourceLedgerEntryId?: string;
-  correctionTriggerLedgerEntryId?: string;
+  correctionTriggerId?: string;
   monthlyEvaluationSettingVersionId?: string;
   recipientKey?: string;
   userId?: string;

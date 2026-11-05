@@ -34,8 +34,13 @@ export interface DirectEvaluationUnitCommit {
 /**
  * 1回の確定の結果。
  * `ACCOUNT_CONFLICT`は読んだ後にほかの要求が口座を更新・作成した場合、`DUPLICATE_INPUT`は同じキーの同じ件か結果が先に確定していた場合とする。
+ * `POSITION_INVERTED`は、確定の時刻と最初の行IDの位置より後の元取引か訂正の契機が先に確定していた場合とする。
  */
-export type DirectEvaluationCommitOutcome = "COMMITTED" | "ACCOUNT_CONFLICT" | "DUPLICATE_INPUT";
+export type DirectEvaluationCommitOutcome =
+  | "COMMITTED"
+  | "ACCOUNT_CONFLICT"
+  | "DUPLICATE_INPUT"
+  | "POSITION_INVERTED";
 
 /**
  * 直接評価の確認・登録が読む設定・連携と、確定の保存先。

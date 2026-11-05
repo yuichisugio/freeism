@@ -58,7 +58,9 @@ const COMMIT_CALLS = 2;
 /**
  * 元取引の分配・再分配を、確定済みの行の続きから、1回のWorkerの実行の予算の中で進める。
  * 元取引の基準時刻の設定で木を組み直し、受取段階が1回の上限に満ちるごとに1回のbatchで確定する。
+ * 各回のbatchで、その実行で重みを読んだ計算元の軸を記録し、行を書かずに終わる分配も完了の回で記録する。
  * 全段階を確定した回では、同じbatchで続きの行を消し、冪等性の結果を完了にする。
+ * 重みの文脈は元取引の位置とし、契機の位置が元取引より前の訂正の行だけを重みに数える。
  * D1の呼び出しが予算に届きそうなとき、位置が前の未完了の元取引を待つとき、確定に失敗したときは、確定済みの回までで`INCOMPLETE`を返す。
  * 再開では、確定済みの行を持つ最後の分配元を、その実行で読んだ設定と重みで計算し直す。
  * 計算し直した結果が確定済みの行と鍵と額で食い違ったら、重ねて確定しないよう、何も確定せずに構造化ログへ書いて`INCOMPLETE`を返す。
@@ -89,6 +91,7 @@ export async function advanceDistribution(
     progress,
     budget,
     Math.max(now, origin.referenceAt),
+    loader,
   );
 
   // 再開では、最初の段階が、確定済みの行を持つ最後の分配元を計算し直した段階になる。
@@ -162,10 +165,12 @@ class UnitCommitter {
     private readonly progress: DistributionProgress,
     private readonly budget: D1CallBudget,
     private readonly committedAt: number,
+    private readonly loader: DepthLoader,
   ) {}
 
   /**
    * 行のIDを行の順に決めて受取の節へ登録し、口座の最終値と一緒に確定する。
+   * 同じbatchで、ここまでに重みを読んだ計算元の軸を記録する。
    * 口座の`version`が競合したら、読み直して1回だけ確定し直す。
    * `completes`の回では、同じbatchで続きの行を消し、冪等性の結果を完了にする。
    * 予算が足りない、競合が続く、同じ行が先に確定していた場合は、確定せずに`false`を返す。
@@ -174,8 +179,8 @@ class UnitCommitter {
   async commit(rows: readonly PlannedDistributionRow[], completes: boolean): Promise<boolean> {
     const entries = rows.map((row) => this.entryOf(row));
     const reflections = entries.flatMap(reflectionOf);
-    const { originLedgerEntryId, idempotencyResultId } = this.origin;
-    const completion = completes ? { originLedgerEntryId, idempotencyResultId } : null;
+    const { idempotencyResultId } = this.origin;
+    const completion = completes ? { idempotencyResultId } : null;
     for (let attempt = 0; attempt < 2; attempt += 1) {
       if (this.budget.remainingCalls() < (reflections.length > 0 ? COMMIT_CALLS : 1)) return false;
       const states =
@@ -189,6 +194,8 @@ class UnitCommitter {
         committedAt: this.committedAt,
         entries,
         accountWrites: plan.writes,
+        origin: this.origin,
+        weightCriterionIds: this.loader.weightCriterionIds,
         completion,
       });
       if (outcome !== "ACCOUNT_CONFLICT") return outcome === "COMMITTED";

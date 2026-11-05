@@ -24,6 +24,7 @@ import {
   progressIdempotencyResultQueries,
   saveIdempotencyResultQueries,
 } from "./d1-idempotency-result-repository";
+import { isOriginPositionInverted, originPositionGuardQueries } from "./d1-ledger-position-queries";
 import {
   registerLedgerFollowUpQueries,
   startLedgerFollowUpQueries,
@@ -146,7 +147,9 @@ export class D1DirectEvaluationRepository implements DirectEvaluationRepository 
               })),
           ...progressIdempotencyResultQueries(this.db, result),
         ];
+    // 直接評価の初回行はどれも元取引の初回行のため、最初の行の位置より後の元取引・契機がないことを先に確かめる。
     const [first, ...rest] = [
+      ...originPositionGuardQueries(this.db, { at: committedAt, id: entries[0]!.id }),
       ...pointLedgerCommitQueries(this.db, { now: committedAt, entries, accountWrites }),
       ...resultQueries,
     ];
@@ -155,6 +158,7 @@ export class D1DirectEvaluationRepository implements DirectEvaluationRepository 
       return "COMMITTED";
     } catch (error) {
       if (isPointAccountConflict(error)) return "ACCOUNT_CONFLICT";
+      if (isOriginPositionInverted(error)) return "POSITION_INVERTED";
       if (isUniqueViolation(error)) return "DUPLICATE_INPUT";
       throw error;
     }

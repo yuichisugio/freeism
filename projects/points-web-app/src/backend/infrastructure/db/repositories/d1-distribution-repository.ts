@@ -3,18 +3,17 @@ import type { DrizzleD1Database } from "drizzle-orm/d1";
 import { alias, type AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 
 import type { CommittedDistributionRow } from "../../../domain/distribution/commit-units";
+import type { LedgerPosition } from "../../../domain/distribution/correction-closure";
 import { recipientKeyOf } from "../../../domain/distribution/recipient-key";
 import { toTicks } from "../../../domain/money/amount-ticks";
 import type {
   AccountKey,
   AccountRef,
   AccountState,
-  AccountWrite,
 } from "../../../domain/points/point-account-plan";
 import {
   DISTRIBUTION_ENTRY_TYPES,
   type LedgerEntryType,
-  type NewLedgerEntry,
 } from "../../../domain/points/point-ledger-entry";
 import type {
   CriterionWeightSnapshot,
@@ -28,10 +27,12 @@ import {
   autoDistributionSettingVersion,
   autoDistributionTargetVersion,
 } from "../schema/auto-distribution-setting";
+import { correctionTrigger } from "../schema/correction-trigger";
 import { evaluationCriterionVersion } from "../schema/evaluation-criterion";
 import { ledgerFollowUp } from "../schema/ledger-follow-up";
 import { pointAccount, pointLedgerEntry } from "../schema/point-ledger";
 import { finishLedgerFollowUpQueries } from "./d1-ledger-follow-up-queries";
+import { recordOriginAxesQueries } from "./d1-ledger-origin-axis-queries";
 import {
   findPointAccountStates,
   isPointAccountConflict,
@@ -201,6 +202,7 @@ export class D1DistributionRepository implements DistributionRepository {
       referenceAt,
     }: Pick<DistributionOrigin, "originLedgerEntryId" | "referenceAt">,
     evaluationCriterionIds: readonly string[],
+    context: LedgerPosition,
   ): Promise<CriterionWeightSnapshot> {
     const criterionIds = JSON.stringify(evaluationCriterionIds);
     const isCalculationCriterion = (column: AnySQLiteColumn): SQL =>
@@ -211,6 +213,9 @@ export class D1DistributionRepository implements DistributionRepository {
     // 行の元取引の位置と、今回の元取引の位置。
     const positionOfEntry = sql`(${origin.createdAt}, ${origin.id})`;
     const currentPosition = sql`(${referenceAt}, ${originLedgerEntryId})`;
+    // 訂正の行の契機の位置が、文脈の位置より後か。
+    // 訂正でない行は契機を持たず、比べた結果がNULLになるため、訂正の行かも合わせて見る。
+    const isLaterCorrection = sql`${entry.isCorrection} = 1 AND (${correctionTrigger.referenceAt}, ${correctionTrigger.id}) > (${context.at}, ${context.id})`;
     const amounts = sql<string>`group_concat(${entry.deltaAmount})`;
     // 部分索引を使えるよう、索引の条件と同じ式を値の埋め込みで書く。
     const affectsEvaluationTotal = (column: AnySQLiteColumn): SQL => sql`${column} = 1`;
@@ -269,8 +274,8 @@ export class D1DistributionRepository implements DistributionRepository {
             ),
           )
           .groupBy(entry.evaluationCriterionId, entry.recipientKey),
-        // 元取引の位置が今回と同じか後の行（今回の元取引の行を含む）。
-        // 行の確定日時は元取引の確定日時以上のため、基準時刻以降の行から探す。
+        // 元取引の位置が今回と同じか後の行（今回の元取引の行を含む）と、契機の位置が文脈より後の訂正の行。
+        // 行の確定日時は元取引の確定日時以上、訂正の行の確定日時は契機の基準時刻以上で、文脈は元取引の位置以後のため、基準時刻以降の行から探す。
         this.db
           .select({
             evaluationCriterionId: entry.evaluationCriterionId,
@@ -280,16 +285,17 @@ export class D1DistributionRepository implements DistributionRepository {
           })
           .from(entry)
           .innerJoin(origin, eq(origin.id, entry.originLedgerEntryId))
+          .leftJoin(correctionTrigger, eq(correctionTrigger.id, entry.correctionTriggerId))
           .where(
             and(
               isCalculationCriterion(entry.evaluationCriterionId),
               affectsEvaluationTotal(entry.affectsEvaluationTotal),
               gte(entry.createdAt, referenceAt),
-              sql`${positionOfEntry} >= ${currentPosition}`,
+              sql`(${positionOfEntry} >= ${currentPosition} OR ${isLaterCorrection})`,
             ),
           )
           .groupBy(entry.evaluationCriterionId, entry.userId, entry.recipientKey),
-        // 元取引の位置が前で、対象の宛先を基準時刻以降に本人が受領した行。
+        // 元取引の位置が前で、対象の宛先を基準時刻以降に本人が受領した行のうち、重みに数える行。
         this.db
           .select({
             evaluationCriterionId: entry.evaluationCriterionId,
@@ -300,6 +306,7 @@ export class D1DistributionRepository implements DistributionRepository {
           .from(target)
           .innerJoin(entry, eq(entry.targetLedgerEntryId, target.id))
           .innerJoin(origin, eq(origin.id, entry.originLedgerEntryId))
+          .leftJoin(correctionTrigger, eq(correctionTrigger.id, entry.correctionTriggerId))
           .where(
             and(
               isCalculationCriterion(target.evaluationCriterionId),
@@ -308,6 +315,7 @@ export class D1DistributionRepository implements DistributionRepository {
               affectsEvaluationTotal(target.affectsEvaluationTotal),
               affectsEvaluationTotal(entry.affectsEvaluationTotal),
               sql`${positionOfEntry} < ${currentPosition}`,
+              sql`NOT (${isLaterCorrection})`,
             ),
           )
           .groupBy(entry.evaluationCriterionId, entry.userId, entry.recipientKey),
@@ -335,6 +343,7 @@ export class D1DistributionRepository implements DistributionRepository {
       add(row.evaluationCriterionId, recipientKey, -sumOfAmounts(row.amounts));
     }
     // 帰属を元取引の位置に固定し、受領した本人から受領前の宛先へ移す。
+    // 契機の位置が文脈より後の訂正の行は、上で本人から引いたため移さない。
     for (const row of lateReceivedEntries) {
       const ticks = sumOfAmounts(row.amounts);
       add(row.evaluationCriterionId, userKeyOf(row.userId!), -ticks);
@@ -356,18 +365,25 @@ export class D1DistributionRepository implements DistributionRepository {
     committedAt,
     entries,
     accountWrites,
+    origin: { originLedgerEntryId, referenceAt },
+    weightCriterionIds,
     completion,
-  }: {
-    committedAt: number;
-    entries: readonly NewLedgerEntry[];
-    accountWrites: readonly AccountWrite[];
-    completion: { originLedgerEntryId: string; idempotencyResultId: string } | null;
-  }): Promise<DistributionCommitOutcome> {
+  }: Parameters<DistributionRepository["commit"]>[0]): Promise<DistributionCommitOutcome> {
     const [first, ...rest] = [
       ...pointLedgerCommitQueries(this.db, { now: committedAt, entries, accountWrites }),
+      ...recordOriginAxesQueries(this.db, {
+        originLedgerEntryId,
+        referenceAt,
+        kind: "WEIGHT",
+        evaluationCriterionIds: weightCriterionIds,
+      }),
       ...(completion === null
         ? []
-        : finishLedgerFollowUpQueries(this.db, { ...completion, completedAt: committedAt })),
+        : finishLedgerFollowUpQueries(this.db, {
+            originLedgerEntryId,
+            idempotencyResultId: completion.idempotencyResultId,
+            completedAt: committedAt,
+          })),
     ];
     try {
       await this.db.batch([first!, ...rest]);

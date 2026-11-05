@@ -3,6 +3,7 @@ import { env } from "cloudflare:workers";
 import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { createPrefixedId } from "../../domain/ids/prefixed-id";
 import { CountingD1Database } from "../../infrastructure/db/counting-d1-database";
 import {
   insertAccountsLink,
@@ -1232,10 +1233,10 @@ async function insertSubstitutionMonth(
     env.DB.prepare(
       `INSERT INTO monthly_evaluation_setting_version
         (id, target_evaluation_criterion_id, evaluation_month, evaluation_mode, source_evaluation_criterion_id,
-         coefficient, actor_user_id, request_id, idempotency_key, effective_at)
-      VALUES (?, ?, ?, 'SUBSTITUTION', ?, '1', ?, 'req_test', ?, 0)`,
+         coefficient, actor_user_id, request_id, idempotency_key, effective_at, confirmation_hash)
+      VALUES (?, ?, ?, 'SUBSTITUTION', ?, '1', ?, 'req_test', ?, 0, '')`,
     ).bind(
-      `mesver_${crypto.randomUUID()}`,
+      createPrefixedId("mesver"),
       criterionId,
       evaluationMonth,
       sourceId,

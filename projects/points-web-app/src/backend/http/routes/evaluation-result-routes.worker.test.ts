@@ -1,13 +1,18 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
+import { createPrefixedId } from "../../domain/ids/prefixed-id";
 import {
   insertAdminMember,
   insertEvaluationCriterion,
   sendJson,
 } from "../../test/support/evaluation-criteria";
 import { signInAsAppAdmin, signInAsNewUser } from "../../test/support/oauth-login";
-import { insertLedgerEntry, type LedgerEntryRow } from "../../test/support/point-ledger";
+import {
+  insertCorrectionTrigger,
+  insertLedgerEntry,
+  type LedgerEntryRow,
+} from "../../test/support/point-ledger";
 import type { TestBrowser } from "../../test/support/test-browser";
 import { insertUser, removeAllAppAdmins } from "../../test/support/user-rows";
 
@@ -85,13 +90,14 @@ function insertDirectEvaluation(
 
 /**
  * 増減対象の初回行の、訂正差額の行を入れる。
- * 一意制約の計算の組を前の行と分けるため、訂正の契機に直前の行を入れる。
+ * 訂正の行ごとに、確定日時を基準時刻とする訂正の契機も入れる。
  */
-function insertCorrection(
+async function insertCorrection(
   evaluationCriterionId: string,
   {
     target,
     previous,
+    createdAt = Date.now(),
     ...fields
   }: Omit<LedgerEntryRow, "evaluationCriterionId"> & {
     target: string;
@@ -101,11 +107,15 @@ function insertCorrection(
   return insertLedgerEntry({
     evaluationCriterionId,
     isCorrection: true,
+    correctionTriggerId: await insertCorrectionTrigger({
+      evaluationCriterionId,
+      referenceAt: createdAt,
+    }),
     evaluationMonth: "2026-11",
+    createdAt,
     originLedgerEntryId: target,
     targetLedgerEntryId: target,
     previousLedgerEntryId: previous,
-    correctionTriggerLedgerEntryId: previous,
     ...fields,
   });
 }
@@ -128,15 +138,15 @@ async function insertSubstitutionVersion({
   effectiveAt?: number;
 }): Promise<string> {
   const sourceCriterionId = await insertEvaluationCriterion({ updatedByUserId: actorUserId });
-  const id = `mesver_${crypto.randomUUID()}`;
+  const id = createPrefixedId("mesver");
   await env.DB.batch([
     env.DB.prepare(
       `INSERT OR IGNORE INTO monthly_evaluation_setting (target_evaluation_criterion_id, evaluation_month, created_at, updated_at)
       VALUES (?, ?, 0, 0)`,
     ).bind(targetCriterionId, evaluationMonth),
     env.DB.prepare(
-      `INSERT INTO monthly_evaluation_setting_version (id, target_evaluation_criterion_id, evaluation_month, evaluation_mode, source_evaluation_criterion_id, coefficient, actor_user_id, request_id, idempotency_key, effective_at)
-      VALUES (?, ?, ?, 'SUBSTITUTION', ?, '1', ?, ?, ?, ?)`,
+      `INSERT INTO monthly_evaluation_setting_version (id, target_evaluation_criterion_id, evaluation_month, evaluation_mode, source_evaluation_criterion_id, coefficient, actor_user_id, request_id, idempotency_key, effective_at, confirmation_hash)
+      VALUES (?, ?, ?, 'SUBSTITUTION', ?, '1', ?, ?, ?, ?, '')`,
     ).bind(
       id,
       targetCriterionId,
@@ -234,6 +244,10 @@ describe("評価結果一覧", () => {
       createdAt: BASE_TIME + 2,
       deltaAmount: "1",
       isCorrection: true,
+      correctionTriggerId: await insertCorrectionTrigger({
+        evaluationCriterionId: criterionId,
+        referenceAt: BASE_TIME + 2,
+      }),
       recipientKey: URL_RECIPIENT_KEY,
       recipientType: "URL",
       recipientProfileUrls: ["https://example.com/alice"],
