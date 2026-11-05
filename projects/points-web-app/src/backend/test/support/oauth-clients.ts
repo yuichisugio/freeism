@@ -1,0 +1,349 @@
+import { env, exports } from "cloudflare:workers";
+import { http } from "msw";
+import {
+  allowInsecureRequests,
+  authorizationCodeGrantRequest,
+  type AuthorizationServer,
+  calculatePKCECodeChallenge,
+  type Client,
+  type ClientAuth,
+  DPoP,
+  type DPoPHandle,
+  discoveryRequest,
+  generateRandomCodeVerifier,
+  generateRandomNonce,
+  generateRandomState,
+  modifyAssertion,
+  PrivateKeyJwt,
+  processAuthorizationCodeResponse,
+  processDiscoveryResponse,
+  refreshTokenGrantRequest,
+  type TokenEndpointResponse,
+  validateAuthResponse,
+} from "oauth4webapi";
+
+import { decodeBase64Url } from "../../infrastructure/accounts/base64url";
+import { getAuth } from "../../infrastructure/auth/auth";
+import { pointsApiResource } from "../../infrastructure/auth/oauth-provider-options";
+import { generateDpopTestKey } from "./dpop";
+import { outboundNetwork } from "./outbound-network";
+import { APP_ORIGIN, type TestBrowser } from "./test-browser";
+
+/**
+ * テストのOAuthクライアントのredirect URI。
+ */
+export const TEST_REDIRECT_URI = "https://client.example.com/callback";
+
+/**
+ * Points APIの資源の識別子。
+ */
+export const POINTS_API_RESOURCE = pointsApiResource(APP_ORIGIN);
+
+/**
+ * クライアントがインラインJWKSで登録する、Ed25519の公開鍵。
+ * 標準の登録APIのJWKの型（文字列のキーの記録）へ渡せるよう、interfaceでなく型の別名にする。
+ */
+export type ClientPublicJwk = {
+  kty: string;
+  crv: string;
+  x: string;
+  kid: string;
+  alg: "EdDSA";
+  use: "sig";
+};
+
+/**
+ * `private_key_jwt`のclient assertionに署名する、クライアントの鍵。
+ */
+export interface ClientSigningKey {
+  privateKey: CryptoKey;
+  publicJwk: ClientPublicJwk;
+}
+
+/**
+ * Pointsへ登録したテストのOAuthクライアント。
+ * 認可サーバーのメタデータ、`private_key_jwt`の鍵、DPoPの鍵を持つ。
+ */
+export interface OAuthTestClient {
+  clientId: string;
+  authorizationServer: AuthorizationServer;
+  metadata: Client;
+  signingKey: ClientSigningKey;
+  clientAuth: ClientAuth;
+  dpopKey: CryptoKeyPair;
+  dpop: DPoPHandle;
+}
+
+/**
+ * 認可要求で送った値と、本人の操作の後に戻ったcallbackのURL。
+ */
+export interface TestAuthorization {
+  callback: URL;
+  state: string;
+  nonce: string;
+  codeVerifier: string;
+}
+
+/**
+ * 認可要求の値。
+ * `resource`は既定でPoints APIの資源とし、`null`なら送らない。
+ */
+export interface TestAuthorizationRequest {
+  scope: string;
+  resource?: string | null;
+}
+
+/**
+ * JWTのheaderとpayload。
+ */
+export interface DecodedJwt {
+  header: Record<string, unknown>;
+  payload: Record<string, unknown>;
+}
+
+let ipAddressCount = 0;
+
+/**
+ * Pointsのoriginへの通信を、テスト用の入口のWorkerへ回す。
+ * oauth4webapiによるクライアントの要求と、Workerが自分の`/api/auth/jwks`を取りに行く要求の両方に使う。
+ * Better Authの回数制限は接続元IPごとに数えるため、要求ごとに別の接続元IPを付ける。
+ */
+export function routeAppOriginToWorker(): void {
+  outboundNetwork.use(
+    http.all(`${APP_ORIGIN}/*`, async ({ request }) => {
+      ipAddressCount += 1;
+      const headers = new Headers(request.headers);
+      headers.set("cf-connecting-ip", `198.51.100.${ipAddressCount % 250}`);
+      const hasBody = request.method !== "GET" && request.method !== "HEAD";
+      return exports.default.fetch(
+        new Request(request.url, {
+          method: request.method,
+          headers,
+          body: hasBody ? await request.arrayBuffer() : null,
+          redirect: "manual",
+        }),
+      );
+    }),
+  );
+}
+
+/**
+ * Ed25519の`private_key_jwt`の鍵を作る。
+ */
+export async function generateClientSigningKey(): Promise<ClientSigningKey> {
+  const pair = (await crypto.subtle.generateKey({ name: "Ed25519" }, true, [
+    "sign",
+    "verify",
+  ])) as CryptoKeyPair;
+  const { kty = "", crv = "", x = "" } = await crypto.subtle.exportKey("jwk", pair.publicKey);
+  return {
+    privateKey: pair.privateKey,
+    publicJwk: { kty, crv, x, kid: crypto.randomUUID(), alg: "EdDSA", use: "sig" },
+  };
+}
+
+/**
+ * ログインした本人のセッションで、標準の`adminCreateOAuthClient`を直に呼び、`private_key_jwt`のクライアントを登録する。
+ * 認可サーバーのメタデータは、Pointsのoriginのdiscoveryから読む。
+ * Pointsのoriginへの通信は、テスト用の入口のWorkerへ回す。
+ */
+export async function registerOAuthClient(owner: TestBrowser): Promise<OAuthTestClient> {
+  routeAppOriginToWorker();
+  const signingKey = await generateClientSigningKey();
+  const registered = await getAuth(env).api.adminCreateOAuthClient({
+    headers: new Headers({ cookie: owner.cookieHeader() }),
+    body: {
+      client_name: "テスト用アプリ",
+      redirect_uris: [TEST_REDIRECT_URI],
+      token_endpoint_auth_method: "private_key_jwt",
+      application_type: "web",
+      jwks: { keys: [signingKey.publicJwk] },
+    },
+  });
+  const authorizationServer = await discoverAuthorizationServer();
+  const metadata: Client = {
+    client_id: registered.client_id,
+    id_token_signed_response_alg: "EdDSA",
+  };
+  const dpopKey = await generateDpopTestKey();
+  return {
+    clientId: registered.client_id,
+    authorizationServer,
+    metadata,
+    signingKey,
+    clientAuth: clientAuthOf(signingKey),
+    dpopKey,
+    dpop: dpopHandleOf(metadata, dpopKey),
+  };
+}
+
+/**
+ * `private_key_jwt`のクライアント認証を作る。
+ * oauth4webapiはEd25519鍵の`alg`を`Ed25519`にするため、Pointsが受け付ける`EdDSA`に置き換える。
+ * `audience`を指定しなければ、client assertionの`aud`はissuerとする。
+ */
+export function clientAuthOf(signingKey: ClientSigningKey, audience?: string): ClientAuth {
+  return PrivateKeyJwt(
+    { key: signingKey.privateKey, kid: signingKey.publicJwk.kid },
+    {
+      [modifyAssertion]: (header, payload) => {
+        header.alg = "EdDSA";
+        if (audience !== undefined) payload.aud = audience;
+      },
+    },
+  );
+}
+
+/**
+ * DPoP proofを作るhandleを作る。
+ * client assertionと同じく、`alg`を`EdDSA`に置き換える。
+ */
+export function dpopHandleOf(metadata: Client, dpopKey: CryptoKeyPair): DPoPHandle {
+  return DPoP(metadata, dpopKey, {
+    [modifyAssertion]: (header) => {
+      header.alg = "EdDSA";
+    },
+  });
+}
+
+/**
+ * ブラウザの本人として、PKCE S256・state・nonceを付けて認可を要求する。
+ * 同意画面へ移されたら同意し、callbackへ戻るURLを返す。
+ */
+export async function authorizeClient(
+  browser: TestBrowser,
+  client: OAuthTestClient,
+  request: TestAuthorizationRequest,
+): Promise<TestAuthorization> {
+  const { response, ...values } = await requestAuthorization(browser, client, request);
+  if (response.status !== 302) throw new Error(`認可要求が失敗しました: ${response.status}`);
+  const location = new URL(response.headers.get("location") ?? "", APP_ORIGIN);
+  if (location.origin !== APP_ORIGIN) return { callback: location, ...values };
+  const consent = await browser.postJson("/api/auth/oauth2/consent", {
+    accept: true,
+    oauth_query: location.search.slice(1),
+  });
+  if (!consent.ok) throw new Error(`同意が失敗しました: ${consent.status}`);
+  const { url } = await consent.json<{ url: string }>();
+  return { callback: new URL(url), ...values };
+}
+
+/**
+ * ブラウザの本人として認可を要求し、Pointsの応答と送った値を返す。
+ */
+export async function requestAuthorization(
+  browser: TestBrowser,
+  client: OAuthTestClient,
+  { scope, resource = POINTS_API_RESOURCE }: TestAuthorizationRequest,
+): Promise<{ response: Response } & Omit<TestAuthorization, "callback">> {
+  const state = generateRandomState();
+  const nonce = generateRandomNonce();
+  const codeVerifier = generateRandomCodeVerifier();
+  const url = new URL(client.authorizationServer.authorization_endpoint ?? "");
+  url.search = new URLSearchParams({
+    response_type: "code",
+    client_id: client.clientId,
+    redirect_uri: TEST_REDIRECT_URI,
+    scope,
+    state,
+    nonce,
+    code_challenge: await calculatePKCECodeChallenge(codeVerifier),
+    code_challenge_method: "S256",
+    ...(resource === null ? {} : { resource }),
+  }).toString();
+  const response = await browser.fetch(`${url.pathname}${url.search}`);
+  return { response, state, nonce, codeVerifier };
+}
+
+/**
+ * 認可コードを、PKCE・`private_key_jwt`・DPoPでTokenへ交換する要求を送り、Pointsの応答を返す。
+ * `resource`は既定でPoints APIの資源とし、`null`なら送らない。
+ */
+export async function requestTokenWithCode(
+  client: OAuthTestClient,
+  authorization: TestAuthorization,
+  resource: string | null = POINTS_API_RESOURCE,
+): Promise<Response> {
+  const callbackParameters = validateAuthResponse(
+    client.authorizationServer,
+    client.metadata,
+    authorization.callback,
+    authorization.state,
+  );
+  return authorizationCodeGrantRequest(
+    client.authorizationServer,
+    client.metadata,
+    client.clientAuth,
+    callbackParameters,
+    TEST_REDIRECT_URI,
+    authorization.codeVerifier,
+    {
+      DPoP: client.dpop,
+      additionalParameters: resource === null ? {} : { resource },
+      [allowInsecureRequests]: true,
+    },
+  );
+}
+
+/**
+ * ブラウザの本人として認可・同意し、認可コードを交換したTokenの応答を返す。
+ * `resource`は既定でPoints APIの資源とし、`null`なら送らない（Access Tokenは不透明な値になる）。
+ */
+export async function obtainTokens(
+  browser: TestBrowser,
+  client: OAuthTestClient,
+  scope: string,
+  resource: string | null = POINTS_API_RESOURCE,
+): Promise<TokenEndpointResponse> {
+  const authorization = await authorizeClient(browser, client, { scope, resource });
+  const response = await requestTokenWithCode(client, authorization, resource);
+  return processAuthorizationCodeResponse(client.authorizationServer, client.metadata, response, {
+    expectedNonce: authorization.nonce,
+    requireIdToken: scope.split(" ").includes("openid"),
+  });
+}
+
+/**
+ * Refresh Tokenで、同じDPoPの鍵とPoints APIの資源を付けてTokenを更新する要求を送り、Pointsの応答を返す。
+ */
+export function requestTokenWithRefresh(
+  client: OAuthTestClient,
+  refreshToken: string,
+): Promise<Response> {
+  return refreshTokenGrantRequest(
+    client.authorizationServer,
+    client.metadata,
+    client.clientAuth,
+    refreshToken,
+    {
+      DPoP: client.dpop,
+      additionalParameters: { resource: POINTS_API_RESOURCE },
+      [allowInsecureRequests]: true,
+    },
+  );
+}
+
+/**
+ * JWTのheaderとpayloadを、署名を検証せずに読む。
+ */
+export function decodeJwt(token: string): DecodedJwt {
+  const [header = "", payload = ""] = token.split(".");
+  const decode = (part: string) =>
+    JSON.parse(new TextDecoder().decode(decodeBase64Url(part))) as Record<string, unknown>;
+  return { header: decode(header), payload: decode(payload) };
+}
+
+// --------------------------------------------------
+
+/**
+ * Pointsのoriginのdiscoveryから、認可サーバーのメタデータを読む。
+ * issuerがPointsのoriginと一致することは、oauth4webapiが確かめる。
+ */
+async function discoverAuthorizationServer(): Promise<AuthorizationServer> {
+  const issuer = new URL(APP_ORIGIN);
+  const response = await discoveryRequest(issuer, {
+    algorithm: "oidc",
+    [allowInsecureRequests]: true,
+  });
+  return processDiscoveryResponse(issuer, response);
+}

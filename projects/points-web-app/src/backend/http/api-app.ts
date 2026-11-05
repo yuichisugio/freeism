@@ -16,6 +16,7 @@ import {
   requireSessionUser,
 } from "./auth/authentication-middleware";
 import { DATA_EXPORT_PATH } from "./routes/data-export-routes";
+import { createWellKnownRoutes } from "./routes/well-known-routes";
 import {
   createErrorHandler,
   handleNotFound,
@@ -36,7 +37,7 @@ import {
 
 /**
  * Points APIのHonoアプリを組み立てる。
- * Better Authの認証APIは`/api/auth`、Points独自のAPIは`/api/v1`の配下へ置き、`v1Routes`を`/api/v1`へ加える。
+ * Better Authの認証APIは`/api/auth`、Points独自のAPIは`/api/v1`、認可サーバーと資源APIのメタデータは`/.well-known`の配下へ置き、`v1Routes`を`/api/v1`へ加える。
  * すべての応答に通信ID・セキュリティヘッダーを付け、`/api/*`の応答は保存させない。
  * 成功のJSONとProblem Detailsを整形し、整形済みのバイト列を返すJSONエクスポートは整形し直さない。
  * Better Authのフックが通信IDを監査ログへ入れられるよう、要求の文脈を`contextStorage()`で保つ。
@@ -55,6 +56,7 @@ export function createApiApp(v1Routes: Hono<V1Env>, { logWriter }: { logWriter: 
     .on(["GET", "POST"], AUTH_MANAGEMENT_PATHS, rateLimitAuthManagement)
     .on(["GET", "POST"], "/api/auth/*", (c) => getAuth(c.env).handler(c.req.raw))
     .route("/api/v1", createV1App(v1Routes))
+    .route("/.well-known", createWellKnownRoutes())
     .notFound(handleNotFound)
     .onError(createErrorHandler(logWriter));
 }

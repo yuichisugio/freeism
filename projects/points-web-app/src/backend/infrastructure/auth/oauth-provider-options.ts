@@ -1,0 +1,140 @@
+import { oauthProvider } from "@better-auth/oauth-provider";
+import { APIError } from "better-auth/api";
+import { jwt } from "better-auth/plugins/jwt";
+
+import { isOperableUser } from "../../domain/users/app-admin";
+import type { PointsStatus } from "../../domain/users/points-user";
+
+/**
+ * Points独自の業務scope。
+ * 各scopeはほかのscopeを含まない。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#開発者向けoauthクライアント管理
+ */
+export const POINTS_SCOPES = ["points:read", "points:edit", "points:admin"] as const;
+
+/**
+ * OAuth Providerが受け付けるscope。
+ * 標準の`email`は、本人識別に使わない代用メールを外部アプリへ渡さないよう含めない。
+ */
+const OAUTH_SCOPES = ["openid", "profile", "offline_access", ...POINTS_SCOPES] as const;
+
+/**
+ * OAuth Providerの画面のパス。
+ * 認可要求にログインが必要なときはログイン画面へ、同意が必要なときは同意画面へ、署名付きのクエリを付けて移す。
+ */
+const LOGIN_PAGE_PATH = "/login";
+const CONSENT_PAGE_PATH = "/oauth/consent";
+
+/**
+ * JWT署名鍵の更新間隔（秒）。
+ * 旧鍵の検証の猶予は、標準の30日のままとする。
+ */
+const JWKS_ROTATION_INTERVAL_SECONDS = 2_592_000;
+
+/**
+ * Access Token（JWT）の有効期間（秒）。
+ */
+const ACCESS_TOKEN_EXPIRES_IN_SECONDS = 900;
+
+/**
+ * Refresh Tokenの有効期間（秒）。
+ * 更新のたびに発行し直すRefresh Tokenから数える。
+ */
+const REFRESH_TOKEN_EXPIRES_IN_SECONDS = 7_776_000;
+
+/**
+ * 入れ替え済みのRefresh Tokenで、同じ応答を返し直す猶予（秒）。
+ */
+const REFRESH_TOKEN_REUSE_INTERVAL_SECONDS = 30;
+
+/**
+ * Points独自APIに置き換える、OAuth Providerのクライアント管理の標準のHTTP経路と、セッションからJWTを出すJWTプラグインの経路。
+ * サーバーからの`auth.api.*`の呼び出しは、`disabledPaths`の影響を受けない。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#better-auth共通設定
+ */
+export const OAUTH_PROVIDER_DISABLED_PATHS = [
+  "/token",
+  "/oauth2/create-client",
+  "/oauth2/get-client",
+  "/oauth2/get-clients",
+  "/oauth2/update-client",
+  "/oauth2/client/rotate-secret",
+  "/oauth2/delete-client",
+] as const;
+
+/**
+ * Points APIの資源の識別子（RFC 8707の`resource`）を返す。
+ * Access Tokenの`aud`と、資源メタデータの`resource`に使う。
+ */
+export function pointsApiResource(origin: string): string {
+  return `${origin}/api/v1`;
+}
+
+/**
+ * Pointsを認可サーバーにする、JWTプラグインとOAuth Providerを作る。
+ * JWTはEd25519で署名し、issuerはPointsのoriginとする。
+ * セッションからJWTを出さないよう、`get-session`の`set-auth-jwt`ヘッダーを付けない。
+ * Points APIの資源はDPoPの鍵に結び付くTokenだけを発行し、クライアントと資源の紐付けの行は作らない。
+ * 退会済み・ログイン停止中の本人の認可コードの交換とRefresh Tokenの更新は、Tokenを作る前に`invalid_grant`で拒否する。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#開発者向けoauthクライアント管理
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#access-tokenとresource-apiの検証
+ * @see ./oauth-provider.worker.test.ts
+ */
+export function createOAuthProviderPlugins(origin: string) {
+  return [
+    jwt({
+      jwt: { issuer: origin },
+      jwks: {
+        keyPairConfig: { alg: "EdDSA", crv: "Ed25519" },
+        rotationInterval: JWKS_ROTATION_INTERVAL_SECONDS,
+      },
+      disableSettingJwtHeader: true,
+    }),
+    oauthProvider({
+      scopes: [...OAUTH_SCOPES],
+      grantTypes: ["authorization_code", "refresh_token"],
+      accessTokenExpiresIn: ACCESS_TOKEN_EXPIRES_IN_SECONDS,
+      refreshTokenExpiresIn: REFRESH_TOKEN_EXPIRES_IN_SECONDS,
+      refreshTokenReuseInterval: REFRESH_TOKEN_REUSE_INTERVAL_SECONDS,
+      allowClientKeyRotation: true,
+      dpop: { signingAlgorithms: ["EdDSA"] },
+      resources: [
+        {
+          identifier: pointsApiResource(origin),
+          name: "Points API",
+          dpopBoundAccessTokensRequired: true,
+        },
+      ],
+      enforcePerClientResources: false,
+      clientReference: ({ session }) =>
+        typeof session?.activeOrganizationId === "string"
+          ? session.activeOrganizationId
+          : undefined,
+      loginPage: LOGIN_PAGE_PATH,
+      consentPage: CONSENT_PAGE_PATH,
+      customTokenResponseFields: ({ user }) => {
+        if (user) rejectUnavailableTokenOwner(user);
+        return {};
+      },
+    }),
+  ] as const;
+}
+
+// --------------------------------------------------
+
+/**
+ * Tokenの持ち主が退会済み・ログイン停止中なら、`invalid_grant`で拒否する。
+ * Pointsの状態とログイン停止は、Userの追加列とAdminプラグインの列から読む。
+ */
+function rejectUnavailableTokenOwner(user: Record<string, unknown>): void {
+  const availability = {
+    pointsStatus: user.pointsStatus as PointsStatus,
+    banned: user.banned === true,
+  };
+  if (!isOperableUser(availability)) {
+    throw new APIError("BAD_REQUEST", {
+      error: "invalid_grant",
+      error_description: "The user cannot authorize this client",
+    });
+  }
+}

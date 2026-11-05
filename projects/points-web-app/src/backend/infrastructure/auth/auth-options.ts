@@ -19,6 +19,10 @@ import { structuredLogWriter } from "../observability/structured-log-writer";
 import { adminAccess, organizationAccess } from "./access-control";
 import { accountsLinking, rejectAccountsSignIn } from "./accounts-linking";
 import { appAdminGuards } from "./app-admin-guards";
+import {
+  createOAuthProviderPlugins,
+  OAUTH_PROVIDER_DISABLED_PATHS,
+} from "./oauth-provider-options";
 
 /**
  * 認証設定の組み立てに使う環境の値。
@@ -137,7 +141,7 @@ export function createAuthOptions(
     baseURL: config.APP_ORIGIN,
     trustedOrigins: [config.APP_ORIGIN, ...previewOrigins],
     secrets,
-    disabledPaths: ["/update-user", ...organizationPaths],
+    disabledPaths: ["/update-user", ...organizationPaths, ...OAUTH_PROVIDER_DISABLED_PATHS],
     session: {
       expiresIn: 604800,
       updateAge: 86400,
@@ -256,6 +260,7 @@ export function createAuthOptions(
         logWriter: structuredLogWriter,
         notifications,
       }),
+      ...createOAuthProviderPlugins(config.APP_ORIGIN),
       pointsIndexes,
     ],
   } satisfies BetterAuthOptions;
@@ -264,13 +269,19 @@ export function createAuthOptions(
 // --------------------------------------------------
 
 /**
- * 標準のテーブルへ、Pointsの独自の一意索引を加える。
- * `auth generate`がDrizzleのスキーマへ索引を出力する。
+ * 標準のテーブルへ、Pointsの独自の一意索引と一意制約を加える。
+ * Better Authは必須でない列を含む一意索引を受け付けないため、`oauth_client.reference_id`は列の`unique`で一意にする。
+ * `auth generate`がDrizzleのスキーマへ索引と一意制約を出力する。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#テーブルデータ構造
  */
 const pointsIndexes = {
   id: "points-indexes",
   schema: {
+    oauthClient: {
+      fields: {
+        referenceId: { type: "string", required: false, unique: true },
+      },
+    },
     account: {
       fields: {},
       indexes: [

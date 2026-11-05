@@ -69,9 +69,15 @@ import { continueAllCorrectionTriggers } from "./usecases/corrections/continue-c
 import { continueAllFollowUps } from "./usecases/distribution/continue-follow-ups";
 
 /**
- * 日次Cronの1回で、表ごとに消す期限切れの行の上限件数。
+ * 日次Cronの1回の削除の文で、表ごとに消す期限切れの行の上限件数。
  */
 const DAILY_DELETION_LIMIT = 1_000;
+
+/**
+ * 日次Cronで、期限切れの行の削除を繰り返してよいD1の呼び出しの回数。
+ * 1回の実行の上限（40回）の残りを、訂正の契機と分配の続きに使う。
+ */
+const DAILY_DELETION_D1_CALL_LIMIT = 20;
 
 /**
  * Points APIのHonoアプリを組み立てる。
@@ -256,7 +262,7 @@ export function createApp() {
 
 /**
  * Cron Triggersの日次の処理を実行する。
- * 期限切れの冪等性の結果と、Better Authの期限切れの検証情報を消した後、その実行のD1の呼び出しの予算の残りで、訂正の契機を位置の順に進め、分配の続きを位置の順に進める。
+ * 期限切れの冪等性の結果と、Better Authの期限切れの検証情報・client assertionの再送防止の記録・セッションを消した後、その実行のD1の呼び出しの予算の残りで、訂正の契機を位置の順に進め、分配の続きを位置の順に進める。
  * 契機か続きの元取引が1つ以上完了した間は、予算の中で契機と続きを繰り返し、ほかの契機や分配を待っていた契機を同じ実行で進める。
  * `env.DB`は、配信入口が呼び出しを数えるD1へ替えたものとする。
  * @see ../../docs/specification/v0.2.1/details/all.ja.md#通信idと二重処理防止
@@ -269,7 +275,11 @@ export async function runDailyJobs(env: Env, scheduledTime: number): Promise<voi
       idempotencyResults: new D1IdempotencyResultRepository(db),
       authVerifications: new D1AuthVerificationRepository(db),
     },
-    { now: scheduledTime, limit: DAILY_DELETION_LIMIT },
+    {
+      now: scheduledTime,
+      limit: DAILY_DELETION_LIMIT,
+      budget: d1CallBudgetOf(env.DB, DAILY_DELETION_D1_CALL_LIMIT),
+    },
   );
   const { budget, ...continuation } = createFollowUpContinuation(env, {
     environment: env.APP_ENV,

@@ -268,7 +268,7 @@ describe("訂正の契機の段階2（代用評価の組）", () => {
 
   it("予算に届いたら組の分配の途中で未完了を返し、同じキーの再送と日次Cronで続きを進める", async () => {
     const { browser, userId, targetId, sourceId } = await setUpTargetAndSource();
-    for (let count = 0; count < 30; count += 1) {
+    for (let count = 0; count < 28; count += 1) {
       await insertReceivedEvaluation(sourceId, M2, await insertUser(), "2");
     }
 
@@ -282,7 +282,7 @@ describe("訂正の契機の段階2（代用評価の組）", () => {
       lastCompletedMonth: null,
     });
     // 組は1回の確定で全部作り、組ごとの分配が予算に届く。
-    expect(await storedRootsOf(targetId, M2)).toHaveLength(30);
+    expect(await storedRootsOf(targetId, M2)).toHaveLength(28);
     const stored = (await storedResultOf(userId, idempotencyKey))!;
     const afterFirst = await followUpCountOf(stored.id);
     expect(afterFirst).toBeGreaterThan(0);

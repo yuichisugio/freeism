@@ -1,10 +1,11 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vite-plus/test";
 
+import { registerOAuthClient } from "../../test/support/oauth-clients";
 import { signInAsAppAdmin, signInAsNewUser } from "../../test/support/oauth-login";
 
 /**
- * Points独自APIへ置き換えた標準の経路の無効化と、Adminプラグインの権限を確かめる。
+ * Points独自APIへ置き換えた標準の経路（OAuthクライアントの管理とセッションのJWTを含む）の無効化と、Adminプラグインの権限を確かめる。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#better-auth共通設定
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#権限
  */
@@ -16,6 +17,27 @@ describe("Points独自APIへ置き換えた標準の経路", () => {
     const { browser } = await signInAsNewUser();
 
     const response = await browser.postJson(path, body);
+
+    expect(response.status).toBe(404);
+  });
+
+  it.each([
+    ["GET", "/api/auth/token"],
+    ["POST", "/api/auth/oauth2/create-client"],
+    ["GET", "/api/auth/oauth2/get-client?client_id={clientId}"],
+    ["GET", "/api/auth/oauth2/get-clients"],
+    ["POST", "/api/auth/oauth2/update-client"],
+    ["POST", "/api/auth/oauth2/client/rotate-secret"],
+    ["POST", "/api/auth/oauth2/delete-client"],
+  ])("ログイン中でも %s %s は 404 にする", async (method, path) => {
+    const { browser } = await signInAsNewUser();
+    const { clientId } = await registerOAuthClient(browser);
+    const target = path.replace("{clientId}", clientId);
+
+    const response =
+      method === "GET"
+        ? await browser.fetch(target)
+        : await browser.postJson(target, { client_id: clientId });
 
     expect(response.status).toBe(404);
   });

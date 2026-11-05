@@ -39,17 +39,20 @@ export class TestBrowser {
     if (init.method !== undefined && init.method !== "GET" && !headers.has("origin")) {
       headers.set("origin", APP_ORIGIN);
     }
-    if (this.#cookies.size > 0) {
-      headers.set(
-        "cookie",
-        [...this.#cookies].map(([name, value]) => `${name}=${value}`).join("; "),
-      );
-    }
+    if (this.#cookies.size > 0) headers.set("cookie", this.cookieHeader());
     const response = await this.worker.fetch(
       new Request(new URL(path, APP_ORIGIN), { ...init, headers, redirect: "manual" }),
     );
     this.#saveCookies(response);
     return response;
+  }
+
+  /**
+   * 保存したCookieを、要求の`Cookie`ヘッダーの値で返す。
+   * サーバー専用の`auth.api.*`を、このブラウザの本人のセッションで呼ぶテストに使う。
+   */
+  cookieHeader(): string {
+    return [...this.#cookies].map(([name, value]) => `${name}=${value}`).join("; ");
   }
 
   /**

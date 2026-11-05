@@ -17,6 +17,10 @@ export const AUTH_MANAGEMENT_PATHS = [
   "/api/auth/admin/*",
   "/api/auth/link-social",
   "/api/auth/unlink-account",
+  "/api/auth/oauth2/get-consent",
+  "/api/auth/oauth2/get-consents",
+  "/api/auth/oauth2/update-consent",
+  "/api/auth/oauth2/delete-consent",
 ];
 
 /**

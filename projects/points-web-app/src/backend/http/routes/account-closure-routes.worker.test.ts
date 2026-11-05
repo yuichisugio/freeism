@@ -14,6 +14,7 @@ import {
   sendJson,
 } from "../../test/support/evaluation-criteria";
 import { notificationsOf } from "../../test/support/notifications";
+import { obtainTokens, registerOAuthClient } from "../../test/support/oauth-clients";
 import {
   findLoginOwnerId,
   googleLogin,
@@ -52,6 +53,18 @@ function sendEmptyJson(browser: TestBrowser, method: "QUERY" | "POST", path: str
     headers: { "content-type": "application/json" },
     body: "{}",
   });
+}
+
+/**
+ * 本人のOAuthの同意・Refresh Token・Access Tokenの行の数を、この順にD1から読む。
+ */
+async function oauthRowCountsOf(userId: string): Promise<number[]> {
+  const counts = await env.DB.batch<{ count: number }>(
+    ["oauth_consent", "oauth_refresh_token", "oauth_access_token"].map((table) =>
+      env.DB.prepare(`SELECT count(*) AS count FROM ${table} WHERE user_id = ?`).bind(userId),
+    ),
+  );
+  return counts.map(({ results }) => results[0]!.count);
 }
 
 /**
@@ -306,6 +319,27 @@ describe("退会の確定", () => {
     expect(response.status).toBe(200);
     expect(await notificationsOf(userId)).toEqual([]);
     expect(await notificationsOf(other)).toHaveLength(1);
+  });
+
+  it("本人のOAuthの同意・Refresh Token・Access Tokenだけを削除し、クライアントと他人の認可を残す", async () => {
+    const { browser, userId } = await signInAsNewUser();
+    const other = await signInAsNewUser();
+    const client = await registerOAuthClient(other.browser);
+    await obtainTokens(browser, client, "openid offline_access points:read");
+    // resourceを付けない認可では、不透明なAccess TokenをD1へ保存する。
+    await obtainTokens(browser, client, "openid offline_access", null);
+    await obtainTokens(other.browser, client, "openid offline_access", null);
+    expect(await oauthRowCountsOf(userId)).toEqual([1, 2, 1]);
+
+    const response = await sendEmptyJson(browser, "POST", "/api/v1/me/closure");
+
+    expect(response.status).toBe(200);
+    expect(await oauthRowCountsOf(userId)).toEqual([0, 0, 0]);
+    expect(await oauthRowCountsOf(other.userId)).toEqual([1, 1, 1]);
+    const clients = await env.DB.prepare("SELECT client_id FROM oauth_client WHERE client_id = ?")
+      .bind(client.clientId)
+      .all();
+    expect(clients.results).toEqual([{ client_id: client.clientId }]);
   });
 
   it("本人のAccounts連携の行だけを削除し、ログイン用のアカウントと他人の連携を残し、解除件数を監査ログへ記録する", async () => {

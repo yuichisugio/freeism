@@ -40,6 +40,24 @@ describe("API共通の回数制限", () => {
     expect(await exceeded.json()).toMatchObject({ code: "RATE_LIMITED" });
   }, 30_000);
 
+  it("OAuthの同意の管理も同じ本人の枠で数える", async () => {
+    const { browser } = await signInAsNewUser();
+    await waitForFreshRateLimitWindow();
+
+    await sendRepeatedly(60, () => browser.fetch("/api/auth/oauth2/get-consents"));
+    const exceeded = await Promise.all([
+      browser.fetch("/api/auth/oauth2/get-consent?id=missing"),
+      browser.fetch("/api/auth/oauth2/get-consents"),
+      browser.postJson("/api/auth/oauth2/update-consent", { id: "missing", update: {} }),
+      browser.postJson("/api/auth/oauth2/delete-consent", { id: "missing" }),
+    ]);
+
+    for (const response of exceeded) {
+      expect(response.status).toBe(429);
+      expect(await response.json()).toMatchObject({ code: "RATE_LIMITED" });
+    }
+  }, 30_000);
+
   it("未ログインの公開の取得は、接続元IPごとに数える", async () => {
     // ほかのテストのブラウザと枠を共有しないよう、別の範囲のIPを使う。
     const limited = new TestBrowser("198.51.100.1");

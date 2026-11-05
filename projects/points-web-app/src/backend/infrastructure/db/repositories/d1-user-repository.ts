@@ -14,7 +14,15 @@ import type {
   ProfileSettingsUpdate,
   UserRepository,
 } from "../../../usecases/ports/user-repository";
-import { account, member, session, user } from "../schema/auth";
+import {
+  account,
+  member,
+  oauthAccessToken,
+  oauthConsent,
+  oauthRefreshToken,
+  session,
+  user,
+} from "../schema/auth";
 import { evaluationCriterion } from "../schema/evaluation-criterion";
 import { notification } from "../schema/notification";
 import { pointAmountVisibility } from "../schema/point-ledger";
@@ -124,6 +132,9 @@ export class D1UserRepository implements UserRepository {
       this.db.delete(pointAmountVisibility).where(eq(pointAmountVisibility.userId, userId)),
       this.db.delete(notification).where(eq(notification.userId, userId)),
       this.db.delete(session).where(eq(session.userId, userId)),
+      this.db.delete(oauthAccessToken).where(eq(oauthAccessToken.userId, userId)),
+      this.db.delete(oauthRefreshToken).where(eq(oauthRefreshToken.userId, userId)),
+      this.db.delete(oauthConsent).where(eq(oauthConsent.userId, userId)),
     ]);
     return releasedLinks.meta.changes;
   }
