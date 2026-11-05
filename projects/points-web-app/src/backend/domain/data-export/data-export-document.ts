@@ -27,6 +27,19 @@ export const DATA_EXPORT_FORMAT_VERSION = 1;
 export const DATA_EXPORT_BYTE_LIMIT = 5_242_880;
 
 /**
+ * 設定復元の1回の確定で扱う件数の上限。
+ * `targets`は評価軸とパッケージの合計、`components`はパッケージの直接の構成要素の合計、`pointItems`は金額の公開設定の件数とする。
+ * D1の1回のbatchで確定できる量として暫定で決め、計測して見直す。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#post-apiv1mesettings-restores
+ */
+export const SETTINGS_RESTORE_LIMITS = {
+  targets: 200,
+  exchangeRates: 500,
+  components: 20_000,
+  pointItems: 1_000,
+} as const;
+
+/**
  * プロフィールの設定の区画。
  * 本人のプロフィール設定APIの要求と同じ入れ子の形とする。
  * 口座がなければ、金額の公開設定の項目を省く。

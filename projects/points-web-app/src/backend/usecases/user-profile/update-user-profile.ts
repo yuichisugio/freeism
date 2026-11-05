@@ -61,8 +61,9 @@ export async function updateUserProfile(
 /**
  * 入れ子の設定を、利用者の表示名・説明・公開設定の変更へ写す。
  * 送っていない項目は`undefined`のまま残し、上書きしない。
+ * 設定復元のプロフィールの区画も、同じ写し方を使う。
  */
-function toProfileSettings(patch: UserProfilePatch): Partial<ProfileSettings> {
+export function toProfileSettings(patch: UserProfilePatch): Partial<ProfileSettings> {
   return {
     name: patch.basicInfo?.name,
     description: patch.basicInfo?.description,

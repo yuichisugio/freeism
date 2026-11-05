@@ -198,14 +198,14 @@ export class D1PointPackageRepository implements PointPackageRepository {
 
   async create(pointPackage: NewPointPackage, result: IdempotencyResult): Promise<void> {
     const [first, ...rest] = [
-      ...createQueries(this.db, pointPackage),
+      ...pointPackageCreateQueries(this.db, pointPackage),
       ...saveIdempotencyResultQueries(this.db, result),
     ];
     await this.db.batch([first!, ...rest]);
   }
 
   async update(update: PointPackageUpdate): Promise<boolean> {
-    const [first, ...rest] = updateQueries(this.db, update);
+    const [first, ...rest] = pointPackageUpdateQueries(this.db, update);
     const results = await this.db.batch([first!, ...rest]);
     return results.at(-1)!.meta.changes > 0;
   }
@@ -232,17 +232,18 @@ export class D1PointPackageRepository implements PointPackageRepository {
   ): Promise<PointPackageChangesOutcome> {
     const [first, ...rest] = [
       ...changes.flatMap((change): BatchItem<"sqlite">[] => {
-        if (change.action === "CREATE") return createQueries(this.db, change.pointPackage);
+        if (change.action === "CREATE")
+          return pointPackageCreateQueries(this.db, change.pointPackage);
         if (change.action === "UPDATE") {
           const { id, expectedVersion } = change.update;
           return [
-            versionGuardQuery(this.db, id, expectedVersion),
-            ...updateQueries(this.db, change.update),
+            pointPackageVersionGuardQuery(this.db, id, expectedVersion),
+            ...pointPackageUpdateQueries(this.db, change.update),
           ];
         }
         const { pointPackage: target, expectedVersion, now } = change;
         return [
-          versionGuardQuery(this.db, target.id, expectedVersion),
+          pointPackageVersionGuardQuery(this.db, target.id, expectedVersion),
           ...deleteQueries(this.db, target, expectedVersion, now),
         ];
       }),
@@ -386,7 +387,7 @@ function isOneOfIds(column: AnySQLiteColumn, ids: readonly string[]): SQL {
 /**
  * 本体・Organization・作成者の管理者所属・最初のバージョンと構成を作る文を返す。
  */
-function createQueries(
+export function pointPackageCreateQueries(
   db: DrizzleD1Database,
   { id, settings, actorId, now }: NewPointPackage,
 ): BatchItem<"sqlite">[] {
@@ -431,7 +432,7 @@ function createQueries(
  * 利用状態を変える場合の通知と、構成の変更も、同じ条件で本体の更新より前に置く。
  * 最後の文を本体の更新とし、その変更件数で更新できたかを判定できる。
  */
-function updateQueries(
+export function pointPackageUpdateQueries(
   db: DrizzleD1Database,
   {
     id,
@@ -560,7 +561,7 @@ function deleteQueries(
  * まとめての変更で、パッケージの現在の`version`が`expectedVersion`と違えば`version`をNULLにする文を返す。
  * NOT NULLの違反で、同じbatchの全部の変更を取り消す。
  */
-function versionGuardQuery(
+export function pointPackageVersionGuardQuery(
   db: DrizzleD1Database,
   id: string,
   expectedVersion: number,

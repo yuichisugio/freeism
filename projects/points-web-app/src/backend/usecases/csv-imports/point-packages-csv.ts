@@ -6,22 +6,18 @@ import {
   POINT_PACKAGE_COMPONENT_LIMIT,
   type PointPackageComponent,
   type PointPackageSettings,
-  type PointPackageStatus,
 } from "../../domain/point-packages/point-package";
-import type { PointPackageVersionSource } from "../../domain/point-packages/point-package-expansion";
 import { PointPackageVersionCache } from "../distribution/point-package-version-cache";
 import type { IdempotentRequest } from "../idempotency/execute-idempotently";
 import type { AuditContext } from "../ports/log-writer";
-import type {
-  ComponentTarget,
-  PointPackageChange,
-  PointPackageRepository,
-} from "../ports/point-package-repository";
-import { compositionChangeOf } from "../point-packages/update-point-package";
+import type { PointPackageChange, PointPackageRepository } from "../ports/point-package-repository";
 import {
-  type PointPackageCompositionSource,
-  validatePointPackageComposition,
-} from "../point-packages/validate-point-package-composition";
+  compositionOverlaySourceOf,
+  type PlannedComposition,
+  prefetchChildPackages,
+} from "../point-packages/composition-overlay-source";
+import { compositionChangeOf } from "../point-packages/update-point-package";
+import { validatePointPackageComposition } from "../point-packages/validate-point-package-composition";
 import { UsecaseError, type UsecaseFieldError } from "../usecase-error";
 import {
   type CsvChangeCommitDependencies,
@@ -165,7 +161,11 @@ async function planPointPackageRows(
     saves.flatMap(({ input }) => input.settings.components),
   );
   for (const id of deletedIds) targets.delete(componentKeyOf({ type: "PACKAGE", id }));
-  const source = csvOverlaySourceOf(new PointPackageVersionCache(pointPackages), targets, saves);
+  const source = compositionOverlaySourceOf(
+    new PointPackageVersionCache(pointPackages),
+    targets,
+    plannedUpdatesOf(saves),
+  );
   await prefetchChildPackages(
     source,
     saves.flatMap(({ input }) => input.settings.components),
@@ -287,90 +287,18 @@ function componentLimitErrorOf(saves: readonly CsvRow<SaveChange>[]): UsecaseFie
 }
 
 /**
- * 構成から辿れる子パッケージのバージョンと構成を、階層ごとにまとめて読む。
- * 読んだ結果は、`source`が包むキャッシュに覚えさせる。
- * ファイルで更新するパッケージは、`source`が重ねた変更後の構成から辿る。
+ * ファイルで更新するパッケージの、変更後の利用状態と構成を返す。
+ * 新しく作るパッケージはファイル内で参照できないため、含めない。
+ * 割合の安全整数の範囲を超える構成は、その行の検証で拒否するため、そのままの割合で重ねる。
  */
-async function prefetchChildPackages(
-  source: PointPackageVersionSource,
-  components: readonly PointPackageComponent[],
-  referenceAt: number,
-): Promise<void> {
-  const visited = new Set<string>();
-  let frontier = components;
-  while (true) {
-    const ids = [
-      ...new Set(
-        frontier.flatMap((component) =>
-          component.type === "PACKAGE" && !visited.has(component.id) ? [component.id] : [],
-        ),
-      ),
-    ];
-    if (ids.length === 0) return;
-    for (const id of ids) visited.add(id);
-    const versions = await source.listEffectiveVersions(ids, referenceAt);
-    frontier = await source.listComponents(
-      versions.map((version) => version.id),
-      versions.length * POINT_PACKAGE_COMPONENT_LIMIT,
-    );
-  }
-}
-
-/**
- * 構成の検証で読む情報に、ファイルの変更を重ねたものを作る。
- * 構成要素の情報は、全行の分を先に読んだ`targets`を返す。
- * ファイルで更新するパッケージは、変更後の利用状態と構成を持つ合成したバージョン`csv:<ID>`を返し、それ以外は保存先から読む。
- * 新しく作るパッケージはファイル内で参照できないため、重ねない。
- */
-function csvOverlaySourceOf(
-  pointPackages: PointPackageVersionSource,
-  targets: Map<string, ComponentTarget>,
-  saves: readonly CsvRow<SaveChange>[],
-): PointPackageCompositionSource {
-  const updates = new Map<string, { status: PointPackageStatus; versionId: string }>();
-  const componentsByVersion = new Map<string, readonly PointPackageComponent[]>();
-  for (const { input } of saves) {
-    if (input.operation !== "UPDATE") continue;
-    const versionId = `csv:${input.id}`;
-    const { status, components } = input.settings;
-    updates.set(input.id, { status, versionId });
-    // 割合の安全整数の範囲を超える構成は、その行の検証で拒否するため、そのままの割合で重ねる。
-    componentsByVersion.set(versionId, normalizeComponentWeights(components) ?? components);
-  }
-  return {
-    findComponentTargets: async () => targets,
-    listEffectiveVersions: async (pointPackageIds, referenceAt) => {
-      const stored = pointPackageIds.filter((id) => !updates.has(id));
+function plannedUpdatesOf(saves: readonly CsvRow<SaveChange>[]): Map<string, PlannedComposition> {
+  return new Map(
+    saves.flatMap(({ input }) => {
+      if (input.operation !== "UPDATE") return [];
+      const { status, components } = input.settings;
       return [
-        ...pointPackageIds.flatMap((id) => {
-          const update = updates.get(id);
-          return update === undefined
-            ? []
-            : [
-                {
-                  id: update.versionId,
-                  pointPackageId: id,
-                  status: update.status,
-                  effectiveAt: referenceAt,
-                },
-              ];
-        }),
-        ...(stored.length > 0
-          ? await pointPackages.listEffectiveVersions(stored, referenceAt)
-          : []),
+        [input.id, { status, components: normalizeComponentWeights(components) ?? components }],
       ];
-    },
-    listComponents: async (versionIds, limit) => {
-      const stored = versionIds.filter((id) => !componentsByVersion.has(id));
-      return [
-        ...versionIds.flatMap((pointPackageVersionId) =>
-          (componentsByVersion.get(pointPackageVersionId) ?? []).map((component) => ({
-            ...component,
-            pointPackageVersionId,
-          })),
-        ),
-        ...(stored.length > 0 ? await pointPackages.listComponents(stored, limit) : []),
-      ].slice(0, limit);
-    },
-  };
+    }),
+  );
 }

@@ -8,7 +8,6 @@ import {
   INITIAL_PROFILE,
   type PersonProfile,
   type PointsUser,
-  type ProfileSettings,
 } from "../../../domain/users/points-user";
 import type {
   AdminMembership,
@@ -71,18 +70,15 @@ export class D1UserRepository implements UserRepository {
 
   /**
    * 利用者の列の更新と、金額の公開設定の用意・更新を1つのbatchで確定する。
-   * 利用者の列に変更がなければ、更新せずに読む。
-   * D1の1つの文の引数の上限（100個）を超えないよう、評価軸ごとの公開設定はJSONの配列1つで渡す。
    * @see ../../../http/routes/user-profile-routes.worker.test.ts
    */
   async updateProfileSettings(
     userId: string,
     { settings, amountVisibilities, now }: ProfileSettingsUpdate,
   ): Promise<PointsUser> {
-    const [rows] = await this.db.batch([
-      this.userSettingsQuery(userId, settings),
-      ...amountVisibilityQueries(this.db, userId, amountVisibilities, now),
-    ]);
+    const [rows] = await this.db.batch(
+      profileSettingsQueries(this.db, userId, { settings, amountVisibilities, now }),
+    );
     // 存在する利用者だけを指定するため、必ず保存後の行がある。
     return rows[0]!;
   }
@@ -139,21 +135,6 @@ export class D1UserRepository implements UserRepository {
       .where(and(eq(user.id, userId), eq(user.pointsStatus, "CLOSED")));
     return result.meta.changes > 0;
   }
-
-  // --------------------------------------------------
-
-  /**
-   * 利用者の列を更新して保存後の行を返す文を作る。
-   * 値のある項目がなければ、更新せずに今の行を読む文にする。
-   * drizzle-ormは値のない`set()`を拒否するため、更新の文を作らない。
-   */
-  private userSettingsQuery(userId: string, settings: Partial<ProfileSettings>) {
-    const where = eq(user.id, userId);
-    if (Object.values(settings).every((value) => value === undefined)) {
-      return this.db.select(pointsUserColumns).from(user).where(where);
-    }
-    return this.db.update(user).set(settings).where(where).returning(pointsUserColumns);
-  }
 }
 
 // --------------------------------------------------
@@ -185,6 +166,26 @@ export function adminMembershipQueries(db: DrizzleD1Database, userId: string) {
 }
 
 // --------------------------------------------------
+
+/**
+ * 利用者の列の更新と、金額の公開設定の用意・更新の文を作る。
+ * 最初の文は、保存後の利用者の行を返す。
+ * 利用者の列に変更がなければ、更新せずに今の行を読む文にする。
+ * D1の1つの文の引数の上限（100個）を超えないよう、評価軸ごとの公開設定はJSONの配列1つで渡す。
+ * プロフィールの設定と、設定復元の確定で使う。
+ */
+export function profileSettingsQueries(
+  db: DrizzleD1Database,
+  userId: string,
+  { settings, amountVisibilities, now }: ProfileSettingsUpdate,
+) {
+  const where = eq(user.id, userId);
+  // drizzle-ormは値のない`set()`を拒否するため、更新の文を作らない。
+  const userQuery = Object.values(settings).every((value) => value === undefined)
+    ? db.select(pointsUserColumns).from(user).where(where)
+    : db.update(user).set(settings).where(where).returning(pointsUserColumns);
+  return [userQuery, ...amountVisibilityQueries(db, userId, amountVisibilities, now)] as const;
+}
 
 /**
  * 評価軸ごとの金額の公開設定を保存する文を作る。

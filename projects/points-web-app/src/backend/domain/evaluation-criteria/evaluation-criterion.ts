@@ -88,3 +88,25 @@ export function changesCalculation(
     current.status !== next.status
   );
 }
+
+/**
+ * 2つの評価軸の設定が全項目で同じかを判定する。
+ * 設定復元で、内容を変えない更新を書き込まずに`version`だけを照らすために使う。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#jsonエクスポート設定復元仕様
+ */
+export function hasSameEvaluationCriterionSettings(
+  current: EvaluationCriterionSettings,
+  next: EvaluationCriterionSettings,
+): boolean {
+  return (
+    current.name === next.name &&
+    current.description === next.description &&
+    current.relatedUrl.length === next.relatedUrl.length &&
+    current.relatedUrl.every((url, index) => url === next.relatedUrl[index]) &&
+    current.isPublic === next.isPublic &&
+    current.transferEnabled === next.transferEnabled &&
+    current.exchangeEnabled === next.exchangeEnabled &&
+    current.buyNowEnabled === next.buyNowEnabled &&
+    !changesCalculation(current, next)
+  );
+}

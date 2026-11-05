@@ -123,6 +123,32 @@ export function hasSameComposition(
 }
 
 /**
+ * 2つのパッケージの設定と全構成が、構成の表示順を含めて同じかを判定する。
+ * 設定復元で、内容を変えない更新を書き込まずに`version`だけを照らすために使う。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#jsonエクスポート設定復元仕様
+ */
+export function hasSamePointPackageSettings(
+  current: PointPackageSettings,
+  next: PointPackageSettings,
+): boolean {
+  return (
+    current.name === next.name &&
+    current.description === next.description &&
+    current.relatedUrl.length === next.relatedUrl.length &&
+    current.relatedUrl.every((url, index) => url === next.relatedUrl[index]) &&
+    current.status === next.status &&
+    current.isPublic === next.isPublic &&
+    current.components.length === next.components.length &&
+    current.components.every((component, index) => {
+      const other = next.components[index]!;
+      return (
+        componentKeyOf(component) === componentKeyOf(other) && component.weight === other.weight
+      );
+    })
+  );
+}
+
+/**
  * 一覧の位置（0始まり）から、匿名名に使う英字を作る。
  * 0番目をA、25番目をZとし、その次はAA・AB…と続ける。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#パッケージのプロフィール画面

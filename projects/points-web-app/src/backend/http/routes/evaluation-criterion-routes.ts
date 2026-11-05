@@ -3,10 +3,6 @@ import { Hono } from "hono";
 import * as v from "valibot";
 
 import { hashCanonicalJson } from "../../../shared/utils/canonical-json-hash";
-import {
-  AUTO_DISTRIBUTION_MODES,
-  EVALUATION_CRITERION_STATUSES,
-} from "../../domain/evaluation-criteria/evaluation-criterion";
 import { createEvaluationCriterion } from "../../usecases/evaluation-criteria/create-evaluation-criterion";
 import { deleteEvaluationCriterion } from "../../usecases/evaluation-criteria/delete-evaluation-criterion";
 import { getEvaluationCriterion } from "../../usecases/evaluation-criteria/get-evaluation-criterion";
@@ -28,9 +24,11 @@ import {
   evaluationCriterionDescriptionSchema,
   evaluationCriterionNameSchema,
   evaluationMonthSchema,
-  positiveAmountSchema,
-  relatedUrlSchema,
 } from "../request-schemas";
+import {
+  evaluationCriterionCreateSchema,
+  evaluationCriterionSettingEntries,
+} from "../schemas/settings-schemas";
 import { pageResponse, successResponse } from "../success-response";
 
 /**
@@ -49,32 +47,6 @@ export interface EvaluationCriterionRouteDependencies {
 }
 
 /**
- * 名前と説明を除く、作成と更新で共通の設定の項目。
- * どの項目も任意とし、`null`は受け付けない。
- * 最小単位は書式と桁数を検査してから十進数へ変え、正の値に限る。
- * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#post-apiv1evaluation-criteria
- */
-const settingEntries = {
-  relatedUrl: v.optional(relatedUrlSchema),
-  status: v.optional(v.picklist(EVALUATION_CRITERION_STATUSES)),
-  isPublic: v.optional(v.boolean()),
-  transferEnabled: v.optional(v.boolean()),
-  exchangeEnabled: v.optional(v.boolean()),
-  buyNowEnabled: v.optional(v.boolean()),
-  autoDistributionMode: v.optional(v.picklist(AUTO_DISTRIBUTION_MODES)),
-  minimumUnit: v.optional(positiveAmountSchema),
-};
-
-/**
- * 評価軸の作成が受け付ける本文。
- */
-const createSchema = v.object({
-  name: evaluationCriterionNameSchema,
-  description: evaluationCriterionDescriptionSchema,
-  ...settingEntries,
-});
-
-/**
  * 評価軸の更新が受け付ける本文。
  * `expectedVersion`のほかに、1つ以上の設定の項目を持つ。
  * 省いた項目は出力に含めないため、送った項目の数で判定する。
@@ -85,7 +57,7 @@ const patchSchema = v.pipe(
     expectedVersion: v.pipe(v.number(), v.safeInteger(), v.minValue(1)),
     name: v.optional(evaluationCriterionNameSchema),
     description: v.optional(evaluationCriterionDescriptionSchema),
-    ...settingEntries,
+    ...evaluationCriterionSettingEntries,
   }),
   v.minEntries(2),
 );
@@ -120,7 +92,7 @@ export function createEvaluationCriterionRoutes(
       .post(
         "/evaluation-criteria",
         jsonBody(),
-        sValidator("json", createSchema, validationHook),
+        sValidator("json", evaluationCriterionCreateSchema, validationHook),
         requireIdempotencyKey,
         async (c) => {
           const draft = c.req.valid("json");

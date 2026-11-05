@@ -36,30 +36,58 @@ export class D1AutoDistributionSettingRepository implements AutoDistributionSett
     effectiveAt: number,
   ): Promise<AutoDistributionSettingVersion> {
     const id = createPrefixedId("adver");
-    const { targets, ...columns } = settings;
-    await this.db.batch([
-      this.db
-        .insert(autoDistributionSettingVersion)
-        .values({ id, userId, ...columns, effectiveAt }),
-      this.db.insert(autoDistributionTargetVersion).select(
-        sql`SELECT ${id}, json_extract(value, '$.pointPackageId'), json_extract(value, '$.weight'), key
-        FROM json_each(${JSON.stringify(targets)})`,
-      ),
-    ]);
+    await this.db.batch(
+      addAutoDistributionVersionQueries(this.db, { id, userId, settings, effectiveAt }),
+    );
     return { id, ...settings, effectiveAt };
   }
 
   async reorder(versionId: string, pointPackageIds: readonly string[]): Promise<void> {
-    await this.db
-      .update(autoDistributionTargetVersion)
-      .set({
-        displayOrder: sql`(SELECT key FROM json_each(${JSON.stringify(pointPackageIds)}) WHERE value = ${autoDistributionTargetVersion.pointPackageId})`,
-      })
-      .where(eq(autoDistributionTargetVersion.autoDistributionSettingVersionId, versionId));
+    await reorderAutoDistributionTargetsQuery(this.db, versionId, pointPackageIds);
   }
 }
 
 // --------------------------------------------------
+
+/**
+ * 本人の設定の新しいバージョンと登録を追加する文を作る。
+ * 登録の配分割合は正規化済みとし、表示順は配列の位置とする。
+ * 設定の保存と、設定復元の確定で使う。
+ */
+export function addAutoDistributionVersionQueries(
+  db: DrizzleD1Database,
+  {
+    id,
+    userId,
+    settings: { targets, ...columns },
+    effectiveAt,
+  }: { id: string; userId: string; settings: AutoDistributionSettings; effectiveAt: number },
+) {
+  return [
+    db.insert(autoDistributionSettingVersion).values({ id, userId, ...columns, effectiveAt }),
+    db.insert(autoDistributionTargetVersion).select(
+      sql`SELECT ${id}, json_extract(value, '$.pointPackageId'), json_extract(value, '$.weight'), key
+      FROM json_each(${JSON.stringify(targets)})`,
+    ),
+  ] as const;
+}
+
+/**
+ * 指定したバージョンの登録の表示順を、`pointPackageIds`の順へ書き換える文を作る。
+ * 設定の保存と、設定復元の確定で使う。
+ */
+export function reorderAutoDistributionTargetsQuery(
+  db: DrizzleD1Database,
+  versionId: string,
+  pointPackageIds: readonly string[],
+) {
+  return db
+    .update(autoDistributionTargetVersion)
+    .set({
+      displayOrder: sql`(SELECT key FROM json_each(${JSON.stringify(pointPackageIds)}) WHERE value = ${autoDistributionTargetVersion.pointPackageId})`,
+    })
+    .where(eq(autoDistributionTargetVersion.autoDistributionSettingVersionId, versionId));
+}
 
 /**
  * 本人の最新のバージョンを、登録を除いて読む問い合わせを作る。

@@ -85,14 +85,14 @@ export class D1EvaluationCriterionRepository implements EvaluationCriterionRepos
 
   async create(criterion: NewEvaluationCriterion, result: IdempotencyResult): Promise<void> {
     const [first, ...rest] = [
-      ...createQueries(this.db, criterion),
+      ...evaluationCriterionCreateQueries(this.db, criterion),
       ...saveIdempotencyResultQueries(this.db, result),
     ];
     await this.db.batch([first!, ...rest]);
   }
 
   async update(update: EvaluationCriterionUpdate): Promise<boolean> {
-    const [first, ...rest] = updateQueries(this.db, update);
+    const [first, ...rest] = evaluationCriterionUpdateQueries(this.db, update);
     const results = await this.db.batch([first!, ...rest]);
     return results.at(-1)!.meta.changes > 0;
   }
@@ -124,17 +124,18 @@ export class D1EvaluationCriterionRepository implements EvaluationCriterionRepos
   ): Promise<EvaluationCriterionChangesOutcome> {
     const [first, ...rest] = [
       ...changes.flatMap((change): BatchItem<"sqlite">[] => {
-        if (change.action === "CREATE") return createQueries(this.db, change.criterion);
+        if (change.action === "CREATE")
+          return evaluationCriterionCreateQueries(this.db, change.criterion);
         if (change.action === "UPDATE") {
           const { id, expectedVersion } = change.update;
           return [
-            versionGuardQuery(this.db, id, expectedVersion),
-            ...updateQueries(this.db, change.update),
+            evaluationCriterionVersionGuardQuery(this.db, id, expectedVersion),
+            ...evaluationCriterionUpdateQueries(this.db, change.update),
           ];
         }
         const { criterion, expectedVersion, now } = change;
         return [
-          versionGuardQuery(this.db, criterion.id, expectedVersion),
+          evaluationCriterionVersionGuardQuery(this.db, criterion.id, expectedVersion),
           ...deleteQueries(this.db, criterion, expectedVersion, now),
         ];
       }),
@@ -196,7 +197,7 @@ export function toCriterion(row: {
 /**
  * 本体・Organization・作成者の管理者所属・最初のバージョンを作る文を返す。
  */
-function createQueries(
+export function evaluationCriterionCreateQueries(
   db: DrizzleD1Database,
   { id, settings, actorId, now }: NewEvaluationCriterion,
 ): BatchItem<"sqlite">[] {
@@ -241,7 +242,7 @@ function createQueries(
  * 利用状態を変える場合の通知と、計算条件を変える場合のバージョンの追加も、同じ条件で更新より前に置く。
  * 最後の文を本体の更新とし、その変更件数で更新できたかを判定できる。
  */
-function updateQueries(
+export function evaluationCriterionUpdateQueries(
   db: DrizzleD1Database,
   {
     id,
@@ -344,7 +345,7 @@ function deleteQueries(
  * まとめての変更で、評価軸の現在の`version`が`expectedVersion`と違えば`version`をNULLにする文を返す。
  * NOT NULLの違反で、同じbatchの全部の変更を取り消す。
  */
-function versionGuardQuery(
+export function evaluationCriterionVersionGuardQuery(
   db: DrizzleD1Database,
   id: string,
   expectedVersion: number,

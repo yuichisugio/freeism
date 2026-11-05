@@ -8,7 +8,10 @@ import {
   normalizeTargetWeights,
 } from "../../domain/auto-distribution/auto-distribution-setting";
 import { componentKeyOf } from "../../domain/point-packages/point-package";
-import { expandRegisteredPointPackages } from "../../domain/point-packages/point-package-expansion";
+import {
+  expandRegisteredPointPackages,
+  type PointPackageVersionSource,
+} from "../../domain/point-packages/point-package-expansion";
 import { nextEffectiveAt } from "../../domain/versioning/effective-version";
 import type { AutoDistributionSettingRepository } from "../ports/auto-distribution-setting-repository";
 import type { AuditContext, LogWriter } from "../ports/log-writer";
@@ -120,9 +123,10 @@ async function validateTargets(
 
 /**
  * 全登録を現在の時刻で展開し、辿る構成行と割合の上限を検証する。
+ * 設定復元は、ファイルで作成・更新するパッケージを重ねた読み出し先で使う。
  */
-async function validateExpansion(
-  pointPackages: PointPackageRepository,
+export async function validateExpansion(
+  pointPackages: PointPackageVersionSource,
   targets: AutoDistributionSettings["targets"],
   now: number,
 ): Promise<void> {

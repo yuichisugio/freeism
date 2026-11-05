@@ -3,11 +3,7 @@ import { Hono } from "hono";
 import * as v from "valibot";
 
 import { hashCanonicalJson } from "../../../shared/utils/canonical-json-hash";
-import {
-  POINT_PACKAGE_COMPONENT_LIMIT,
-  POINT_PACKAGE_STATUSES,
-  type PointPackageComponent,
-} from "../../domain/point-packages/point-package";
+import { POINT_PACKAGE_COMPONENT_LIMIT } from "../../domain/point-packages/point-package";
 import type { IdempotencyDependencies } from "../../usecases/idempotency/execute-idempotently";
 import { createPointPackage } from "../../usecases/point-packages/create-point-package";
 import { deletePointPackage } from "../../usecases/point-packages/delete-point-package";
@@ -23,12 +19,12 @@ import { auditContextOf } from "../audit-context";
 import { sessionUserOf } from "../auth/authentication-middleware";
 import { requireIdempotencyKey } from "../middleware/idempotency-key-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
+import { deleteQuerySchema, pointPackageNameSchema } from "../request-schemas";
 import {
-  deleteQuerySchema,
-  pointPackageDescriptionTextSchema,
-  pointPackageNameSchema,
-  relatedUrlSchema,
-} from "../request-schemas";
+  pointPackageComponentsSchema,
+  pointPackageCreateSchema,
+  pointPackageSettingEntries,
+} from "../schemas/settings-schemas";
 import { pageResponse, successResponse } from "../success-response";
 
 /**
@@ -46,72 +42,6 @@ export interface PointPackageRouteDependencies {
 }
 
 /**
- * パッケージの説明。
- * 説明の文字列か`null`とし、空文字は`null`にする。
- */
-const descriptionSchema = v.pipe(
-  v.nullable(pointPackageDescriptionTextSchema),
-  v.transform((description) => (description === "" ? null : description)),
-);
-
-/**
- * 構成要素の割合。
- * 正の安全整数とする。
- */
-const weightSchema = v.pipe(v.number(), v.safeInteger(), v.minValue(1));
-
-/**
- * 全構成。
- * 1〜1,000件とし、配列の順を表示順として、種類とIDの組の構成要素にする。
- * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#post-apiv1point-packages
- */
-const componentsSchema = v.pipe(
-  v.array(
-    v.variant("type", [
-      v.object({
-        type: v.literal("AXIS"),
-        evaluationCriterionId: v.pipe(v.string(), v.nonEmpty()),
-        weight: weightSchema,
-      }),
-      v.object({
-        type: v.literal("PACKAGE"),
-        pointPackageId: v.pipe(v.string(), v.nonEmpty()),
-        weight: weightSchema,
-      }),
-    ]),
-  ),
-  v.minLength(1),
-  v.maxLength(POINT_PACKAGE_COMPONENT_LIMIT),
-  v.transform((components) =>
-    components.map((component): PointPackageComponent => ({
-      type: component.type,
-      id: component.type === "AXIS" ? component.evaluationCriterionId : component.pointPackageId,
-      weight: component.weight,
-    })),
-  ),
-);
-
-/**
- * 名前と構成を除く、作成と更新で共通の設定の項目。
- * どの項目も任意とし、説明のほかは`null`を受け付けない。
- */
-const settingEntries = {
-  description: v.optional(descriptionSchema),
-  relatedUrl: v.optional(relatedUrlSchema),
-  status: v.optional(v.picklist(POINT_PACKAGE_STATUSES)),
-  isPublic: v.optional(v.boolean()),
-};
-
-/**
- * パッケージの作成が受け付ける本文。
- */
-const createSchema = v.object({
-  name: pointPackageNameSchema,
-  components: componentsSchema,
-  ...settingEntries,
-});
-
-/**
  * パッケージの更新が受け付ける本文。
  * `expectedVersion`のほかに、1つ以上の設定の項目を持つ。
  * 省いた項目は出力に含めないため、送った項目の数で判定する。
@@ -121,8 +51,8 @@ const patchSchema = v.pipe(
   v.object({
     expectedVersion: v.pipe(v.number(), v.safeInteger(), v.minValue(1)),
     name: v.optional(pointPackageNameSchema),
-    components: v.optional(componentsSchema),
-    ...settingEntries,
+    components: v.optional(pointPackageComponentsSchema),
+    ...pointPackageSettingEntries,
   }),
   v.minEntries(2),
 );
@@ -159,7 +89,7 @@ export function createPointPackageRoutes(dependencies: PointPackageRouteDependen
       .post(
         "/point-packages",
         jsonBody(),
-        sValidator("json", createSchema, validationHook),
+        sValidator("json", pointPackageCreateSchema, validationHook),
         requireIdempotencyKey,
         async (c) => {
           const draft = c.req.valid("json");
