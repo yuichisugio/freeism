@@ -14,6 +14,7 @@ import {
 } from "./http/routes/evaluation-criterion-routes";
 import { createEvaluationResultRoutes } from "./http/routes/evaluation-result-routes";
 import { createExchangeRateRoutes } from "./http/routes/exchange-rate-routes";
+import { createExchangeRoutes } from "./http/routes/exchange-routes";
 import { createMonthlyEvaluationSettingRoutes } from "./http/routes/monthly-evaluation-setting-routes";
 import { createPointAccountRoutes } from "./http/routes/point-account-routes";
 import { createPointPackageAdminRoutes } from "./http/routes/point-package-admin-routes";
@@ -33,6 +34,7 @@ import { D1AutoDistributionSettingRepository } from "./infrastructure/db/reposit
 import { D1DirectEvaluationRepository } from "./infrastructure/db/repositories/d1-direct-evaluation-repository";
 import { D1EvaluationCriterionRepository } from "./infrastructure/db/repositories/d1-evaluation-criterion-repository";
 import { D1EvaluationResultRepository } from "./infrastructure/db/repositories/d1-evaluation-result-repository";
+import { D1ExchangeRepository } from "./infrastructure/db/repositories/d1-exchange-repository";
 import { D1ExchangeRateRepository } from "./infrastructure/db/repositories/d1-exchange-rate-repository";
 import { D1IdempotencyResultRepository } from "./infrastructure/db/repositories/d1-idempotency-result-repository";
 import { D1MonthlyEvaluationSettingRepository } from "./infrastructure/db/repositories/d1-monthly-evaluation-setting-repository";
@@ -135,6 +137,14 @@ export function createApp() {
       "/",
       createExchangeRateRoutes({
         createExchangeRateRepository: (env) => new D1ExchangeRateRepository(drizzle(env.DB)),
+        logWriter: structuredLogWriter,
+      }),
+    )
+    .route(
+      "/",
+      createExchangeRoutes({
+        createExchangeRepository: (env) => new D1ExchangeRepository(drizzle(env.DB)),
+        createIdempotencyDependencies,
         logWriter: structuredLogWriter,
       }),
     )

@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { createEvaluationCriterion, sendJson } from "../../test/support/evaluation-criteria";
+import { insertExchangeRate } from "../../test/support/exchange-rates";
 import { signInAsAppAdmin, signInAsNewUser } from "../../test/support/oauth-login";
 import { createTestBrowser, type TestBrowser } from "../../test/support/test-browser";
 import { removeAllAppAdmins } from "../../test/support/user-rows";
@@ -16,23 +17,6 @@ beforeEach(async () => {
 afterEach(() => {
   vi.restoreAllMocks();
 });
-
-/**
- * 交換倍率の行を、APIを通さずにD1へ入れる。
- */
-async function insertExchangeRate(
-  sourceId: string,
-  targetId: string,
-  { multiplier = "1", status = "ACTIVE", version = 1 } = {},
-): Promise<void> {
-  await env.DB.prepare(
-    `INSERT INTO exchange_rate
-      (source_evaluation_criterion_id, target_evaluation_criterion_id, multiplier, status, version, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, 0, 0)`,
-  )
-    .bind(sourceId, targetId, multiplier, status, version)
-    .run();
-}
 
 /**
  * 交換倍率の行を、交換元・交換先のIDの順にD1から読む。
