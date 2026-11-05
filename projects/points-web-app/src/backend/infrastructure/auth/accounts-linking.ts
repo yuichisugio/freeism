@@ -47,7 +47,8 @@ const CALLBACK_PATHS: ReadonlySet<string | undefined> = new Set([
  * `/link-social`（`provider`が`accounts-*`）と`accounts-*`のcallbackの要求だけで利用可能（`ACTIVE`）な接続先を1件読み、Generic OAuthの認証元として`socialProviders`へ加え、`trustedProviders`へも加える。
  * 利用可能でなければ何も加えず、標準の`PROVIDER_NOT_FOUND`・`oauth_provider_not_found`に任せる。
  * OAuth Proxyのcallbackが認証元を探す前に加えるため、`oAuthProxy`より前に並べる。
- * 連携の結果と解除を、識別子を含めずに監査ログへ記録する。
+ * 連携の成功と解除は、Account行の作成・更新・削除の後にDBフックで、識別子を含めずに監査ログへ記録する。
+ * 連携の拒否は、callbackの戻り先の`error`で記録する。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#accounts認証apiの処理
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#監査ログ
  * @see ./accounts-linking.worker.test.ts
@@ -72,12 +73,23 @@ export function accountsLinking({
     });
   }
 
+  /**
+   * 作成・更新したAccount行がAccounts連携なら、連携の成功を記録する。
+   */
+  async function auditLinked(account: { providerId: string }): Promise<void> {
+    if (!isAccountsProviderId(account.providerId)) return;
+    audit({ operation: "linkAccountsUser", outcome: "SUCCESS", code: "OK" });
+  }
+
   return {
     id: "accounts-linking",
     init: () => ({
       options: {
         databaseHooks: {
           account: {
+            // 連携の作成と、同じAccountsユーザーでの再連携の更新は、標準のcallbackだけが行う。
+            create: { after: auditLinked },
+            update: { after: auditLinked },
             delete: {
               // 連携の解除は標準の`unlinkAccount`だけが標準の削除で行う。
               after: async (account) => {
@@ -117,11 +129,8 @@ export function accountsLinking({
           handler: createAuthMiddleware(async (ctx) => {
             const location = ctx.context.responseHeaders?.get("location") ?? "";
             const error = new URL(location, ctx.context.baseURL).searchParams.get("error");
-            audit({
-              operation: "linkAccountsUser",
-              outcome: error === null ? "SUCCESS" : "REJECTED",
-              code: error ?? "OK",
-            });
+            if (error === null) return;
+            audit({ operation: "linkAccountsUser", outcome: "REJECTED", code: error });
           }),
         },
       ],
@@ -179,7 +188,8 @@ function accountsProviderIdOf(ctx: {
 
 /**
  * 接続先の、Generic OAuthの認証元の設定を作る。
- * 認可コードの交換は`private_key_jwt`とDPoPで行い、ID Tokenの署名・`iss`・`aud`・`nonce`の検証は標準の処理に任せる。
+ * 認可コードの交換は`private_key_jwt`とDPoPで行う。
+ * ID Tokenの署名・`nonce`は標準の処理が、`iss`・`aud`・`exp`・`iat`は交換時にoauth4webapiと標準の処理が確かめる。
  */
 function providerConfigOf(
   connection: AccountsConnectionSecret,

@@ -53,6 +53,17 @@ function errorOf(response: Response): string | null {
 }
 
 /**
+ * 標準のmulti-sessionで、同じブラウザでログイン済みの本人へ切り替える。
+ */
+async function switchActiveSession(browser: TestBrowser, userId: string): Promise<void> {
+  const sessions = await (
+    await browser.fetch("/api/auth/multi-session/list-device-sessions")
+  ).json<{ session: { token: string }; user: { id: string } }[]>();
+  const sessionToken = sessions.find(({ user }) => user.id === userId)!.session.token;
+  await browser.postJson("/api/auth/multi-session/set-active", { sessionToken });
+}
+
+/**
  * 接続先の状態を、管理画面の手順を通さずに変える。
  * 登録待ちではClient IDを、取り下げでは秘密鍵の暗号文を消す。
  */
@@ -230,6 +241,7 @@ describe("Accounts連携", () => {
         externalAccounts: [],
         externalAccountsFetchedAt: 2_000,
       });
+      const auditOutput = vi.spyOn(console, "info").mockImplementation(() => {});
 
       const response = await linkAccountsWith(browser, fake, connectionId, { sub });
 
@@ -241,6 +253,13 @@ describe("Accounts連携", () => {
         external_accounts_json: "[]",
         external_accounts_fetched_at: 2_000,
       });
+      expect(accountsLinkAudits(auditOutput)).toEqual([
+        expect.objectContaining({
+          operation: "linkAccountsUser",
+          outcome: "SUCCESS",
+          code: "OK",
+        }),
+      ]);
     });
 
     it("再連携で別のAccountsユーザーを選ぶと、既存の連携を保って新しい連携を足す", async () => {
@@ -280,6 +299,25 @@ describe("Accounts連携", () => {
           code: "account_already_linked_to_different_user",
         }),
       ]);
+    });
+
+    it("連携の途中で同じブラウザの別のアカウントへ切り替えても、開始した本人へ保存する", async () => {
+      const browser = createTestBrowser();
+      const switched = googleLogin();
+      const starter = googleLogin();
+      await signInWith(browser, switched);
+      await signInWith(browser, starter);
+      const authorizationUrl = await startAccountsLinkUrl(browser, connectionId);
+      await switchActiveSession(browser, await findLoginOwnerId(switched));
+      const sub = newSub();
+
+      const response = await browser.fetch(fake.authorize(authorizationUrl, { sub }));
+
+      expect(response.headers.get("location")).toBe(ACCOUNTS_LINK_CALLBACK_URL);
+      expect(await findAccountsLinks(await findLoginOwnerId(starter))).toEqual([
+        expect.objectContaining({ accountId: sub }),
+      ]);
+      expect(await findAccountsLinks(await findLoginOwnerId(switched))).toEqual([]);
     });
   });
 
@@ -335,6 +373,61 @@ describe("Accounts連携", () => {
 
       expect(errorOf(response)).toBe(error);
       expect(await findAccountsLinks(userId)).toEqual([]);
+    });
+
+    it("同じcallbackのURLをもう一度開くと、stateのエラーで連携も成功の監査も増やさない", async () => {
+      const { browser, userId } = await signInAsNewUser();
+      const authorizationUrl = await startAccountsLinkUrl(browser, connectionId);
+      const callbackUrl = fake.authorize(authorizationUrl, { sub: newSub() });
+      await browser.fetch(callbackUrl);
+      const links = await findAccountsLinks(userId);
+      const auditOutput = vi.spyOn(console, "info").mockImplementation(() => {});
+
+      const response = await browser.fetch(callbackUrl);
+
+      expect(errorOf(response)).toMatch(/^state_/);
+      expect(await findAccountsLinks(userId)).toEqual(links);
+      expect(accountsLinkAudits(auditOutput)).not.toContainEqual(
+        expect.objectContaining({ outcome: "SUCCESS" }),
+      );
+    });
+
+    it("ID Tokenを直接渡す連携は、404 PROVIDER_NOT_FOUNDで受け付けない", async () => {
+      const { browser, userId } = await signInAsNewUser();
+
+      const response = await browser.postJson("/api/auth/link-social", {
+        provider: providerIdOf(connectionId),
+        idToken: { token: "x.y.z" },
+      });
+
+      expect(response.status).toBe(404);
+      expect(await response.json()).toMatchObject({ code: "PROVIDER_NOT_FOUND" });
+      expect(await findAccountsLinks(userId)).toEqual([]);
+    });
+
+    it.each([
+      [
+        "POSTのcallback",
+        () =>
+          createTestBrowser().fetch(`/api/auth/callback/${providerIdOf(connectionId)}`, {
+            method: "POST",
+            headers: { "content-type": "application/x-www-form-urlencoded" },
+            body: "code=x&state=y",
+          }),
+      ],
+      [
+        "検証に失敗するcallback",
+        () =>
+          createTestBrowser().fetch(
+            `/api/auth/callback/${providerIdOf(connectionId)}?state=a&state=b`,
+          ),
+      ],
+    ])("未ログインの%sでは、連携の監査を記録しない", async (_, request) => {
+      const auditOutput = vi.spyOn(console, "info").mockImplementation(() => {});
+
+      await request();
+
+      expect(accountsLinkAudits(auditOutput)).toEqual([]);
     });
   });
 

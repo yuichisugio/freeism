@@ -23,7 +23,7 @@ export interface AccountsAuthorizationCode {
 /**
  * 認可コードを、Accountsのtoken endpointでDPoPに結び付いたトークンとID Tokenへ交換する。
  * `private_key_jwt`のclient assertionとDPoP proofを付け、`DPoP-Nonce`を求められたら1回だけ送り直す。
- * callbackの`state`・`iss`はBetter Authが確かめ、ID Tokenの署名・`nonce`はBetter Authが`getUserInfo`の前に検証する。
+ * callbackの`state`と、付いていれば`iss`はBetter Authが確かめ、ID Tokenの署名・`nonce`はBetter Authが`getUserInfo`の前に検証する。
  * DPoPに結び付いていないトークンや、ID Tokenのない応答は例外にし、Better Authの`invalid_code`で連携を止める。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#accounts認証apiの処理
  * @see ../auth/accounts-linking.worker.test.ts
