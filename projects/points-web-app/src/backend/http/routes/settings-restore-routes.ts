@@ -23,7 +23,7 @@ import { auditContextOf } from "../audit-context";
 import { sessionUserOf } from "../auth/authentication-middleware";
 import { requireIdempotencyKey } from "../middleware/idempotency-key-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
-import { positiveAmountSchema } from "../request-schemas";
+import { boundedArray, idSchema, positiveAmountSchema } from "../request-schemas";
 import {
   autoDistributionSettingSchema,
   evaluationCriterionCreateSchema,
@@ -47,11 +47,6 @@ export interface SettingsRestoreRouteDependencies {
  * 件数の上限を超えたことを表す、入力エラーのコード。
  */
 const LIMIT_EXCEEDED = "SETTINGS_RESTORE_LIMIT_EXCEEDED";
-
-/**
- * ファイル内で対象を指すID。
- */
-const idSchema = v.pipe(v.string(), v.nonEmpty());
 
 /**
  * 同じIDを重ねて指定した2件目以降の要素を、入力エラーの項目とする。
@@ -97,16 +92,50 @@ const exchangeRateSchema = v.pipe(
 );
 
 /**
+ * 配列ならその要素を、それ以外は空の配列を返す。
+ * 件数の先の検査で使い、型の誤りは後ろのスキーマが返す。
+ */
+function itemsOf(value: unknown): readonly unknown[] {
+  return Array.isArray(value) ? value : [];
+}
+
+/**
+ * オブジェクトなら指定した項目の値を、それ以外は`undefined`を返す。
+ */
+function entryOf(value: unknown, key: string): unknown {
+  return typeof value === "object" && value !== null
+    ? (value as Record<string, unknown>)[key]
+    : undefined;
+}
+
+/**
  * 復元する設定。
  * エクスポートの`settings`の区画を受け付け、OAuthクライアントの区画は読まない。
  * 評価軸・パッケージは作成APIの項目に`id`を加え、ファイルの`version`は更新の根拠にしないため読まない。
  * 同じ区画で同じIDや方向を重ねられない。
  * 評価軸とパッケージの合計、交換倍率、パッケージの構成要素の合計、金額の公開設定の件数を上限まで受け付ける。
+ * 件数は要素を検証する前に検査し、上限を超えれば上限の誤り1件だけを返す。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#query-apiv1mesettings-restorespreview
  */
 const settingsSchema = v.pipe(
+  v.unknown(),
+  v.check(
+    (settings) =>
+      itemsOf(entryOf(settings, "evaluationCriteria")).length +
+        itemsOf(entryOf(settings, "pointPackages")).length <=
+      SETTINGS_RESTORE_LIMITS.targets,
+    LIMIT_EXCEEDED,
+  ),
+  v.check(
+    (settings) =>
+      itemsOf(entryOf(settings, "pointPackages")).reduce<number>(
+        (sum, pointPackage) => sum + itemsOf(entryOf(pointPackage, "components")).length,
+        0,
+      ) <= SETTINGS_RESTORE_LIMITS.components,
+    LIMIT_EXCEEDED,
+  ),
   v.object({
-    profile: v.optional(profileSettingsSchema(SETTINGS_RESTORE_LIMITS.pointItems)),
+    profile: v.optional(profileSettingsSchema(SETTINGS_RESTORE_LIMITS.pointItems, LIMIT_EXCEEDED)),
     pointPackageRegistration: v.optional(autoDistributionSettingSchema),
     evaluationCriteria: v.optional(
       v.pipe(
@@ -122,26 +151,13 @@ const settingsSchema = v.pipe(
     ),
     exchangeRates: v.optional(
       v.pipe(
-        v.array(exchangeRateSchema),
-        v.maxLength(SETTINGS_RESTORE_LIMITS.exchangeRates, LIMIT_EXCEEDED),
+        boundedArray(exchangeRateSchema, SETTINGS_RESTORE_LIMITS.exchangeRates, LIMIT_EXCEEDED),
         uniqueItems(
           (rate) => `${rate.sourceEvaluationCriterionId}|${rate.targetEvaluationCriterionId}`,
         ),
       ),
     ),
   }),
-  v.check(
-    (settings) =>
-      (settings.evaluationCriteria?.length ?? 0) + (settings.pointPackages?.length ?? 0) <=
-      SETTINGS_RESTORE_LIMITS.targets,
-    LIMIT_EXCEEDED,
-  ),
-  v.check(
-    (settings) =>
-      (settings.pointPackages ?? []).reduce((sum, { components }) => sum + components.length, 0) <=
-      SETTINGS_RESTORE_LIMITS.components,
-    LIMIT_EXCEEDED,
-  ),
 );
 
 /**

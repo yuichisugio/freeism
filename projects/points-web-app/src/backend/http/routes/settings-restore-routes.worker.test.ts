@@ -343,6 +343,38 @@ describe("同じ本人への設定復元", () => {
     expect(after.pointPackages).toEqual(settings.pointPackages);
     expect(after.profile).toEqual(settings.profile);
   });
+
+  it("登録の順だけを変えると、自動分配の新しいバージョンを作らずに表示順だけを書き換える", async () => {
+    const { browser, userId } = await signInAsNewUser();
+    const axis = await createEvaluationCriterion(browser, { status: "ACTIVE", isPublic: true });
+    const [first, second] = await Promise.all(
+      ["一つ目", "二つ目"].map((name) =>
+        createPointPackage(browser, [axisOf(axis)], { name, status: "ACTIVE", isPublic: true }),
+      ),
+    );
+    const registration = {
+      enabled: true,
+      distributionBasis: "PERCENT",
+      distributionValue: "10",
+      targets: [
+        { pointPackageId: first, weight: 1 },
+        { pointPackageId: second, weight: 2 },
+      ],
+    };
+    expect((await putAutoDistributionSetting(browser, registration)).status).toBe(200);
+    const versionIdsOf = async () =>
+      (await findAutoDistributionVersions(userId)).map(({ id }) => id);
+    const versionIdsBefore = await versionIdsOf();
+    const reordered = { ...registration, targets: registration.targets.toReversed() };
+
+    const results = await restore(browser, { pointPackageRegistration: reordered });
+
+    expect(results).toEqual([
+      expect.objectContaining({ targetType: "POINT_PACKAGE_REGISTRATION", action: "UPDATE" }),
+    ]);
+    expect(await versionIdsOf()).toEqual(versionIdsBefore);
+    expect((await exportedSettingsOf(browser)).pointPackageRegistration).toEqual(reordered);
+  });
 });
 
 /**
@@ -744,6 +776,132 @@ describe("設定復元の検証", () => {
     ]);
   });
 
+  it("パッケージの構成要素の合計が20,000件を超えると SETTINGS_RESTORE_LIMIT_EXCEEDED とする", async () => {
+    const { browser } = await signInAsNewUser();
+    const pointPackages = Array.from({ length: 21 }, (_, index) => ({
+      id: `package-${index}`,
+      name: "パッケージ",
+      components: Array.from({ length: 1_000 }, () => ({
+        type: "AXIS",
+        evaluationCriterionId: "axis",
+        weight: 1,
+      })),
+    }));
+
+    const body = await expectProblem(
+      await preview(browser, { pointPackages }),
+      422,
+      "VALIDATION_FAILED",
+    );
+
+    expect(body.errors).toEqual([
+      expect.objectContaining({ field: "settings", code: "SETTINGS_RESTORE_LIMIT_EXCEEDED" }),
+    ]);
+  });
+
+  it("金額の公開設定は1,000件まで受け付け、1,001件は SETTINGS_RESTORE_LIMIT_EXCEEDED とする", async () => {
+    const { browser } = await signInAsNewUser();
+    const itemsOf = (length: number) =>
+      Array.from({ length }, (_, index) => ({
+        evaluationCriterionId: `axis-${index}`,
+        isBalancePublic: true,
+      }));
+
+    const data = await previewDataOf(browser, { profile: { points: { items: itemsOf(1_000) } } });
+    const body = await expectProblem(
+      await preview(browser, { profile: { points: { items: itemsOf(1_001) } } }),
+      422,
+      "VALIDATION_FAILED",
+    );
+
+    expect(data.skipped).toHaveLength(1_000);
+    expect(body.errors).toEqual([
+      expect.objectContaining({
+        field: "settings.profile.points.items",
+        code: "SETTINGS_RESTORE_LIMIT_EXCEEDED",
+      }),
+    ]);
+  });
+
+  it("型の誤りを含む要素で件数の上限を超えても、要素を検証せずに上限の誤り1件だけを返す", async () => {
+    const { browser } = await signInAsNewUser();
+    const invalidItems = (length: number) => Array.from({ length }, () => ({}));
+    const cases = [
+      { settings: { exchangeRates: invalidItems(501) }, field: "settings.exchangeRates" },
+      { settings: { evaluationCriteria: invalidItems(201) }, field: "settings" },
+      {
+        settings: {
+          pointPackages: Array.from({ length: 21 }, () => ({
+            components: Array.from({ length: 1_000 }, () => ({ type: "AXIS" })),
+          })),
+        },
+        field: "settings",
+      },
+      {
+        settings: { profile: { points: { items: invalidItems(1_001) } } },
+        field: "settings.profile.points.items",
+      },
+    ];
+
+    for (const { settings, field } of cases) {
+      const body = await expectProblem(await preview(browser, settings), 422, "VALIDATION_FAILED");
+      expect(body.errors).toEqual([
+        expect.objectContaining({ field, code: "SETTINGS_RESTORE_LIMIT_EXCEEDED" }),
+      ]);
+    }
+  });
+
+  it("ファイル内のIDは64文字まで受け付け、65文字は MAX_LENGTH とする", async () => {
+    const { browser } = await signInAsNewUser();
+    const longId = "x".repeat(65);
+
+    const data = await previewDataOf(browser, {
+      evaluationCriteria: [{ id: "a".repeat(64), name: "軸", description: "説明" }],
+    });
+    const body = await expectProblem(
+      await preview(browser, {
+        profile: { points: { items: [{ evaluationCriterionId: longId, isBalancePublic: true }] } },
+        pointPackageRegistration: {
+          enabled: false,
+          targets: [{ pointPackageId: longId, weight: 1 }],
+        },
+        evaluationCriteria: [{ id: longId, name: "軸", description: "説明" }],
+        pointPackages: [
+          {
+            id: "p",
+            name: "パッケージ",
+            components: [
+              { type: "AXIS", evaluationCriterionId: longId, weight: 1 },
+              { type: "PACKAGE", pointPackageId: longId, weight: 1 },
+            ],
+          },
+        ],
+        exchangeRates: [
+          {
+            sourceEvaluationCriterionId: longId,
+            targetEvaluationCriterionId: "a",
+            multiplier: "1",
+            status: "ACTIVE",
+          },
+        ],
+      }),
+      422,
+      "VALIDATION_FAILED",
+    );
+
+    expect(data.plan).toEqual([expect.objectContaining({ action: "CREATE" })]);
+    expect(body.errors).toEqual(
+      [
+        "settings.profile.points.items.0.evaluationCriterionId",
+        "settings.pointPackageRegistration.targets.0.pointPackageId",
+        "settings.evaluationCriteria.0.id",
+        "settings.pointPackages.0.components.0.evaluationCriterionId",
+        "settings.pointPackages.0.components.1.pointPackageId",
+        "settings.exchangeRates.0.sourceEvaluationCriterionId",
+      ].map((field) => expect.objectContaining({ field, code: "MAX_LENGTH" })),
+    );
+  });
+
   it("設定とvalidationHashを含む本文が5MiBを超えると 413 で拒否する", async () => {
     const { browser } = await signInAsNewUser();
 
@@ -848,6 +1006,37 @@ describe("設定復元の確定", () => {
       400,
       "IDEMPOTENCY_KEY_REQUIRED",
     );
+  });
+
+  it("複製する他人のパッケージの子孫は読まず、確認のD1の呼び出し回数が階層の深さで増えない", async () => {
+    const { browser } = await signInAsNewUser();
+    const other = await insertUser();
+    const publicSource = await insertEvaluationCriterion({ updatedByUserId: other });
+    let deepest = await insertPointPackage(other, [
+      { effectiveAt: 0, components: [{ type: "AXIS", id: publicSource, weight: 1 }] },
+    ]);
+    for (let depth = 0; depth < 10; depth += 1) {
+      deepest = await insertPointPackage(other, [
+        { effectiveAt: 0, components: [{ type: "PACKAGE", id: deepest, weight: 1 }] },
+      ]);
+    }
+    const settingsOf = (id: string) => ({
+      pointPackages: [
+        {
+          id,
+          name: "複製",
+          components: [{ type: "AXIS", evaluationCriterionId: publicSource, weight: 1 }],
+        },
+      ],
+    });
+    const pointsD1CallsOf = watchPointsD1Calls();
+    // 認証が使い回すD1を、測る前の要求で現れさせる。
+    await preview(browser, {});
+
+    const deepCalls = await pointsD1CallsOf(() => preview(browser, settingsOf(deepest)));
+    const missingCalls = await pointsD1CallsOf(() => preview(browser, settingsOf("missing")));
+
+    expect(deepCalls).toEqual(missingCalls);
   });
 
   it("評価軸とパッケージ200件・交換倍率200件・10段の構成の確認と確定を、それぞれD1の呼び出し40回以下で終える", async () => {

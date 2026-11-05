@@ -1,6 +1,7 @@
 import BigNumber from "bignumber.js";
 import { describe, expect, it } from "vite-plus/test";
 
+import { DATA_EXPORT_BYTE_LIMIT } from "../../domain/data-export/data-export-document";
 import type { PointHistoryRow } from "../../domain/points/point-history";
 import { INITIAL_PROFILE } from "../../domain/users/points-user";
 import type { D1CallBudget } from "../ports/d1-call-budget";
@@ -132,5 +133,38 @@ describe("exportMyData の履歴の読み出し", () => {
 
     await expect(result).rejects.toThrow(UsecaseError);
     await expect(result).rejects.toMatchObject({ code: "DATA_EXPORT_TOO_LARGE" });
+  });
+
+  it("出力が上限を超える見込みになれば、予算が残っていても続きを読まずに DATA_EXPORT_TOO_LARGE とする", async () => {
+    const calls = { count: 0 };
+
+    const result = exportMyData(
+      {
+        dataExports: emptyDataExports(calls),
+        pointHistory: historyOf(100_000, calls),
+        budget: budgetOf(40, calls),
+      },
+      { userId: "user_1", now: 0 },
+    );
+
+    await expect(result).rejects.toMatchObject({ code: "DATA_EXPORT_TOO_LARGE" });
+    // 1実行単位は整形後に約460バイトのため、5MiBを約12ページで超える。
+    expect(calls.count - 1).toBeLessThanOrEqual(12);
+  });
+
+  it("整形後の出力が上限に近くても、見積もりでは拒否せずに全件を出力する", async () => {
+    const calls = { count: 0 };
+
+    const bytes = await exportMyData(
+      {
+        dataExports: emptyDataExports(calls),
+        pointHistory: historyOf(11_000, calls),
+        budget: budgetOf(40, calls),
+      },
+      { userId: "user_1", now: 0 },
+    );
+
+    expect(bytes.length).toBeGreaterThan(DATA_EXPORT_BYTE_LIMIT * 0.95);
+    expect(bytes.length).toBeLessThanOrEqual(DATA_EXPORT_BYTE_LIMIT);
   });
 });

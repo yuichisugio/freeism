@@ -1,7 +1,6 @@
-import { and, eq, type SQL, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
-import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 
 import type { IdempotencyResult } from "../../../domain/idempotency/idempotency-result";
 import { createPrefixedId } from "../../../domain/ids/prefixed-id";
@@ -36,6 +35,7 @@ import {
 } from "./d1-exchange-rate-repository";
 import { saveIdempotencyResultQueries } from "./d1-idempotency-result-repository";
 import {
+  isOneOfIds,
   pointPackageCreateQueries,
   pointPackageUpdateQueries,
   pointPackageVersionGuardQuery,
@@ -219,10 +219,3 @@ const VERSION_COLUMNS = [
   "point_package.version",
   "exchange_rate.version",
 ];
-
-/**
- * 列の値が、指定したIDのいずれかであるという条件を作る。
- */
-function isOneOfIds(column: AnySQLiteColumn, ids: readonly string[]): SQL {
-  return sql`${column} IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`;
-}

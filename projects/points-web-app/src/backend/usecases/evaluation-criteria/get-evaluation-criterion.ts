@@ -4,9 +4,8 @@ import type {
 } from "../../domain/evaluation-criteria/evaluation-criterion";
 import { formatAmount } from "../../domain/money/amount";
 import {
-  describeSubstitutionSource,
-  type MonthlyEvaluationMode,
-  type SubstitutionSourceView,
+  describeMonthlySetting,
+  type MonthlyEvaluationSettingView,
 } from "../../domain/monthly-evaluation-settings/monthly-evaluation-setting";
 import { toRfc3339 } from "../../domain/time/rfc3339";
 import { describePerson, type PersonView } from "../../domain/users/points-user";
@@ -20,16 +19,6 @@ import type { EvaluationCriterionManagementDependencies } from "./find-managed-e
  * 月別評価方式の1ページの件数。
  */
 const MONTHLY_EVALUATION_SETTINGS_PAGE_SIZE = 20;
-
-/**
- * 月別評価方式の1件。
- * 代用評価の月だけが、係数と代用元を持つ。
- */
-export type MonthlyEvaluationSettingProfileItem = {
-  evaluationMonth: string;
-  evaluationMode: MonthlyEvaluationMode;
-  version: number;
-} & ({} | { coefficient: string; source: SubstitutionSourceView });
 
 /**
  * 評価軸の詳細の表示。
@@ -57,7 +46,7 @@ export interface EvaluationCriterionView {
   updatedBy: PersonView;
   statusChangedBy: PersonView | null;
   statusChangedAt: string | null;
-  monthlyEvaluationSettings: MonthlyEvaluationSettingProfileItem[];
+  monthlyEvaluationSettings: MonthlyEvaluationSettingView[];
   calculation: {
     evaluationCriterionId: string;
     weight: 1;
@@ -147,14 +136,7 @@ export async function getEvaluationCriterion(
       criterion.statusChangedAt === null ? null : toRfc3339(criterion.statusChangedAt),
     monthlyEvaluationSettings: settings
       .slice(0, MONTHLY_EVALUATION_SETTINGS_PAGE_SIZE)
-      .map(({ evaluationMonth: month, evaluationMode, version, coefficient, source }) => ({
-        evaluationMonth: month,
-        evaluationMode,
-        version,
-        ...(coefficient === null || source === null
-          ? {}
-          : { coefficient: formatAmount(coefficient), source: describeSubstitutionSource(source) }),
-      })),
+      .map(describeMonthlySetting),
     calculation: [
       {
         evaluationCriterionId: criterion.id,

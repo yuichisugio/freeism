@@ -15,8 +15,10 @@ import {
 } from "../../domain/point-packages/point-package";
 import {
   amountSchema,
+  boundedArray,
   evaluationCriterionDescriptionSchema,
   evaluationCriterionNameSchema,
+  idSchema,
   pointPackageDescriptionTextSchema,
   pointPackageNameSchema,
   positiveAmountSchema,
@@ -76,22 +78,22 @@ const componentWeightSchema = v.pipe(v.number(), v.safeInteger(), v.minValue(1))
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#post-apiv1point-packages
  */
 export const pointPackageComponentsSchema = v.pipe(
-  v.array(
+  boundedArray(
     v.variant("type", [
       v.object({
         type: v.literal("AXIS"),
-        evaluationCriterionId: v.pipe(v.string(), v.nonEmpty()),
+        evaluationCriterionId: idSchema,
         weight: componentWeightSchema,
       }),
       v.object({
         type: v.literal("PACKAGE"),
-        pointPackageId: v.pipe(v.string(), v.nonEmpty()),
+        pointPackageId: idSchema,
         weight: componentWeightSchema,
       }),
     ]),
+    POINT_PACKAGE_COMPONENT_LIMIT,
   ),
   v.minLength(1),
-  v.maxLength(POINT_PACKAGE_COMPONENT_LIMIT),
   v.transform((components) =>
     components.map((component): PointPackageComponent => ({
       type: component.type,
@@ -139,7 +141,7 @@ const distributionValueSchema = v.pipe(
  * 配分割合は正の安全整数とする。
  */
 const autoDistributionTargetSchema = v.object({
-  pointPackageId: v.pipe(v.string(), v.nonEmpty()),
+  pointPackageId: idSchema,
   weight: v.pipe(v.number(), v.safeInteger(), v.minValue(1)),
 });
 
@@ -156,8 +158,7 @@ export const autoDistributionSettingSchema = v.pipe(
     distributionBasis: v.optional(v.picklist(DISTRIBUTION_BASES)),
     distributionValue: v.optional(distributionValueSchema),
     targets: v.pipe(
-      v.array(autoDistributionTargetSchema),
-      v.maxLength(AUTO_DISTRIBUTION_TARGET_LIMIT),
+      boundedArray(autoDistributionTargetSchema, AUTO_DISTRIBUTION_TARGET_LIMIT),
       v.checkItems(
         (target, index, targets) =>
           targets.findIndex((other) => other.pointPackageId === target.pointPackageId) === index,
@@ -213,7 +214,7 @@ function nonEmptyObject<const TEntries extends v.ObjectEntries>(entries: TEntrie
  */
 const pointAmountVisibilitySchema = v.pipe(
   v.object({
-    evaluationCriterionId: v.string(),
+    evaluationCriterionId: idSchema,
     isBalancePublic: visibilitySchema,
     isEvaluationTotalPublic: visibilitySchema,
   }),
@@ -226,10 +227,10 @@ const pointAmountVisibilitySchema = v.pipe(
  * 本人のプロフィールの設定。
  * 取得の応答と同じ入れ子の形とし、全体と各区画のどれも少なくとも1つの項目を持つ。
  * 表示名・説明はNFCへ正規化してから、Unicodeのコードポイント数で上限を検査する。
- * 金額の公開設定は、評価軸を重ねずに1件以上`maxPointItems`件以下とする。
+ * 金額の公開設定は、評価軸を重ねずに1件以上`maxPointItems`件以下とし、上限を超えた誤りのコードを`limitMessage`で指定できる。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#本人のプロフィール設定api
  */
-export function profileSettingsSchema(maxPointItems: number) {
+export function profileSettingsSchema(maxPointItems: number, limitMessage?: string) {
   return nonEmptyObject({
     isPublic: visibilitySchema,
     basicInfo: v.optional(
@@ -246,9 +247,8 @@ export function profileSettingsSchema(maxPointItems: number) {
         isPublic: visibilitySchema,
         items: v.optional(
           v.pipe(
-            v.array(pointAmountVisibilitySchema),
+            boundedArray(pointAmountVisibilitySchema, maxPointItems, limitMessage),
             v.minLength(1),
-            v.maxLength(maxPointItems),
             v.check(
               (items) =>
                 new Set(items.map((item) => item.evaluationCriterionId)).size === items.length,

@@ -8,8 +8,7 @@ import {
   describeProfileSettings,
   serializeDataExport,
 } from "../../domain/data-export/data-export-document";
-import { describeSubstitutionSource } from "../../domain/monthly-evaluation-settings/monthly-evaluation-setting";
-import { formatAmount } from "../../domain/money/amount";
+import { describeMonthlySetting } from "../../domain/monthly-evaluation-settings/monthly-evaluation-setting";
 import {
   correctionTargetIdsOf,
   describeHistoryUnit,
@@ -34,6 +33,55 @@ const LEDGER_PAGE_SIZE = 1_000;
  * 出力する文字列のUTF-8のバイト数を数える符号化器。
  */
 const UTF8_ENCODER = new TextEncoder();
+
+/**
+ * 履歴の変更の1件の雛形。
+ * 長さの決まった日時のほかは値を空とし、省くことがある項目は含めない。
+ */
+const CHANGE_TEMPLATE = {
+  evaluationCriterionId: "",
+  name: "",
+  deltaAmount: "",
+  firstLedgerEntryId: "",
+  receivedAt: toRfc3339(0),
+};
+
+/**
+ * 変更を`changeCount`件持つ、履歴の実行単位の1件の雛形。
+ * 値は出力し得る最も短いものとし、省くことがある項目は含めない。
+ */
+function unitTemplateOf(changeCount: number) {
+  return {
+    kind: "",
+    isCorrection: true,
+    occurredAt: toRfc3339(0),
+    evaluationMonth: "",
+    evaluationAt: "",
+    changes: Array.from({ length: changeCount }, () => CHANGE_TEMPLATE),
+  };
+}
+
+/**
+ * 実行単位の一覧を、エクスポートの文書と同じ字下げの位置で整形したバイト数を返す。
+ */
+function ledgerEntriesBytesOf(units: readonly unknown[]): number {
+  return UTF8_ENCODER.encode(JSON.stringify({ reference: { ledgerEntries: units } }, null, 2))
+    .length;
+}
+
+/**
+ * 履歴の変更1件が、値の文字列のほかに必ず出力するバイト数（項目名・字下げ・区切り・受領日時）。
+ */
+const CHANGE_BYTE_FLOOR =
+  ledgerEntriesBytesOf([unitTemplateOf(2)]) - ledgerEntriesBytesOf([unitTemplateOf(1)]);
+
+/**
+ * 履歴の実行単位1件が、変更のほかに必ず出力するバイト数（項目名・字下げ・区切り・確定日時）。
+ */
+const UNIT_BYTE_FLOOR =
+  ledgerEntriesBytesOf([unitTemplateOf(1), unitTemplateOf(1)]) -
+  ledgerEntriesBytesOf([unitTemplateOf(1)]) -
+  CHANGE_BYTE_FLOOR;
 
 /**
  * JSONエクスポートが使う保存先と、その実行のD1の呼び出しの予算。
@@ -100,24 +148,10 @@ function describeReference(snapshot: DataExportSnapshot, ledgerEntries: PointHis
     },
     pointAccounts: snapshot.pointAccounts,
     ledgerEntries,
-    monthlyEvaluationSettings: snapshot.monthlyEvaluationSettings.map(
-      ({
-        evaluationCriterionId,
-        evaluationMonth,
-        evaluationMode,
-        version,
-        coefficient,
-        source,
-      }) => ({
-        evaluationCriterionId,
-        evaluationMonth,
-        evaluationMode,
-        version,
-        ...(coefficient === null || source === null
-          ? {}
-          : { coefficient: formatAmount(coefficient), source: describeSubstitutionSource(source) }),
-      }),
-    ),
+    monthlyEvaluationSettings: snapshot.monthlyEvaluationSettings.map((setting) => ({
+      evaluationCriterionId: setting.evaluationCriterionId,
+      ...describeMonthlySetting(setting),
+    })),
     notifications: snapshot.notifications.map(describeNotificationDetail),
     adminMemberships: [
       ...(user.isAppAdmin ? [{ targetType: "APP" as const, targetId: null, name: null }] : []),
@@ -136,7 +170,7 @@ function describeReference(snapshot: DataExportSnapshot, ledgerEntries: PointHis
 /**
  * 本人に反映済みの全履歴を、履歴APIが本人に返す形で新しい順に読む。
  * 実行単位の並び順の位置で続きを読み、訂正の前後の額に使う行は最後に1回で読む。
- * 出力する文字列のバイト数の合計が上限を超えた時点と、続きと訂正の行を読む予算が残っていない時点で`DATA_EXPORT_TOO_LARGE`とする。
+ * 整形後の履歴のバイト数の下限の合計が上限を超えた時点と、続きと訂正の行を読む予算が残っていない時点で`DATA_EXPORT_TOO_LARGE`とする。
  */
 async function readLedgerEntries(
   pointHistory: PointHistoryRepository,
@@ -167,7 +201,9 @@ async function readLedgerEntries(
       }),
     );
     units.push(...pageUnits);
-    outputBytes += pageUnits.flat().reduce((sum, row) => sum + outputStringBytesOf(row), 0);
+    outputBytes +=
+      pageUnits.length * UNIT_BYTE_FLOOR +
+      pageUnits.flat().reduce((sum, row) => sum + changeBytesOf(row), 0);
     if (outputBytes > DATA_EXPORT_BYTE_LIMIT) throw new UsecaseError("DATA_EXPORT_TOO_LARGE");
     if (pageUnits.length < LEDGER_PAGE_SIZE) break;
   }
@@ -178,12 +214,13 @@ async function readLedgerEntries(
 }
 
 /**
- * 履歴の行から、出力に必ず含まれる文字列（評価軸のID・名前、初回行のID）のUTF-8のバイト数を求める。
+ * 履歴の行を整形した変更1件の、バイト数の下限を求める。
+ * 必ず出力するバイト数に、行ごとに長さの変わる文字列（評価軸のID・名前、初回行のID）のUTF-8のバイト数を足す。
  * 整形後のJSONの全バイト数より小さいため、上限を超えたと早く判定するために使う。
  */
-function outputStringBytesOf(row: PointHistoryRow): number {
+function changeBytesOf(row: PointHistoryRow): number {
   return [row.evaluationCriterionId, row.criterionName, row.targetLedgerEntryId].reduce(
     (sum, text) => sum + UTF8_ENCODER.encode(text).length,
-    0,
+    CHANGE_BYTE_FLOOR,
   );
 }

@@ -380,7 +380,7 @@ function toComponent(row: {
  * 列の値が、指定したIDのいずれかであるという条件を作る。
  * IDの数によらず1つのパラメーターで渡すため、IDの配列を`json_each()`で展開する。
  */
-function isOneOfIds(column: AnySQLiteColumn, ids: readonly string[]): SQL {
+export function isOneOfIds(column: AnySQLiteColumn, ids: readonly string[]): SQL {
   return sql`${column} IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`;
 }
 

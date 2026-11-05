@@ -217,12 +217,26 @@ export async function planSettingsRestore(
   );
   const context: PlanningContext = { actorId, now, catalog, resolver };
 
-  const packageErrors: UsecaseFieldError[] = [];
-  const compositions = await planCompositions(pointPackageVersions, context, packageErrors);
-  const registration =
+  const registrationInput =
     settings.pointPackageRegistration === undefined
       ? null
-      : await planRegistration(settings.pointPackageRegistration, compositions.source, context, {
+      : {
+          registration: settings.pointPackageRegistration,
+          resolved: resolver.resolveRegistrationTargets(settings.pointPackageRegistration.targets),
+        };
+  const packageErrors: UsecaseFieldError[] = [];
+  const compositions = await planCompositions(
+    pointPackageVersions,
+    context,
+    registrationInput !== null && "targets" in registrationInput.resolved
+      ? registrationInput.resolved.targets
+      : [],
+    packageErrors,
+  );
+  const registration =
+    registrationInput === null
+      ? null
+      : await planRegistration(registrationInput, compositions.source, context, {
           validatesExpansion: packageErrors.length === 0,
         });
   const rateCriteria = resolver.exchangeRateCriteria();
@@ -595,13 +609,14 @@ interface ResolvedRegistrationTarget {
 
 /**
  * ファイルの全パッケージの構成を解決し、作成・更新する予定の構成を重ねた読み出し先で検証する。
- * 構成と登録から辿る子パッケージは、検証の前に階層ごとにまとめて読む。
+ * 予定の構成と、解決した登録の対象から辿る子パッケージは、検証の前に階層ごとにまとめて読む。
  * 参照を解決できないパッケージを含むパッケージは検証しない。
  * 誤りは`errors`へ足し、検証できた構成は割合を正規化して、パッケージの位置ごとに返す。
  */
 async function planCompositions(
   pointPackageVersions: PointPackageVersionSource,
-  { actorId, now, catalog, resolver }: PlanningContext,
+  { actorId, now, resolver }: PlanningContext,
+  registrationTargets: readonly ResolvedRegistrationTarget[],
   errors: UsecaseFieldError[],
 ) {
   const resolved = resolver.packages.map((element) => {
@@ -631,10 +646,10 @@ async function planCompositions(
     source,
     [
       ...[...planned.values()].flatMap(({ components }) => components),
-      // 登録で指すファイル外のパッケージも、読んだ対象に含まれるため、ここで辿る。
-      ...[...catalog.pointPackages.keys()].map((id) => ({
+      // 登録の展開の検証も同じ読み出し先を使うため、登録の対象からも辿る。
+      ...registrationTargets.map(({ pointPackageId }) => ({
         type: "PACKAGE" as const,
-        id,
+        id: pointPackageId,
         weight: 1,
       })),
     ],
@@ -696,16 +711,22 @@ function blockedPackageIdsOf(
  * 登録の配分割合を正規化し、計算条件が変われば新しいバージョンを、並べ替えだけなら表示順の書き換えを、同じなら何も書かない。
  * 有効にして計算条件が変わる場合は、予定の構成を重ねた読み出し先で全登録の展開の上限を検証する。
  * パッケージの構成に誤りがある間は、展開を検証しない。
+ * 登録の対象は、構成の計画の前に復元先のIDへ解決したもの（`resolved`）を使う。
  */
 async function planRegistration(
-  registration: AutoDistributionSettings,
+  {
+    registration,
+    resolved,
+  }: {
+    registration: AutoDistributionSettings;
+    resolved: ReturnType<ReferenceResolver["resolveRegistrationTargets"]>;
+  },
   source: PointPackageVersionSource,
-  { actorId, now, catalog, resolver }: PlanningContext,
+  { actorId, now, catalog }: PlanningContext,
   { validatesExpansion }: { validatesExpansion: boolean },
 ): Promise<
   { step: PlannedStep; preview: PointPackageRegistrationPreview } | { errors: UsecaseFieldError[] }
 > {
-  const resolved = resolver.resolveRegistrationTargets(registration.targets);
   if ("errors" in resolved) return { errors: resolved.errors };
   const latest = catalog.autoDistributionSetting;
   const next = {

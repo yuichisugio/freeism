@@ -653,6 +653,14 @@ describe("本人のプロフィールの設定", () => {
       },
     ],
     ["公開設定のない評価軸", { points: { items: [{ evaluationCriterionId: "criterion-1" }] } }],
+    [
+      "空の評価軸のID",
+      { points: { items: [{ evaluationCriterionId: "", isBalancePublic: true }] } },
+    ],
+    [
+      "65文字の評価軸のID",
+      { points: { items: [{ evaluationCriterionId: "a".repeat(65), isBalancePublic: true }] } },
+    ],
   ])("%sは、422 VALIDATION_FAILED で拒否する", async (_, body) => {
     const { browser, userId } = await signInAsNewUser();
 
