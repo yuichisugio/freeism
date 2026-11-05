@@ -7,8 +7,16 @@
  * @see ./canonical-json-hash.test.ts
  */
 export async function hashCanonicalJson(value: unknown): Promise<string> {
-  const json = JSON.stringify(value, sortObjectKeys);
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(json));
+  return sha256Hex(new TextEncoder().encode(JSON.stringify(value, sortObjectKeys)));
+}
+
+/**
+ * バイト列のSHA-256を求め、16進数64文字で返す。
+ * CSVの確定要求の照合では、ファイルの内容をこの値で表す。
+ * @see ./canonical-json-hash.test.ts
+ */
+export async function sha256Hex(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 

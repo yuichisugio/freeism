@@ -5,10 +5,22 @@ import { parseAmount } from "../domain/money/amount";
 
 /**
  * HTTPSのURLか。
+ * `v.url()`の失敗の後にも呼ばれるため、URLとして読めない文字列は例外を投げずに`false`とする。
  */
 function isHttpsUrl(text: string): boolean {
-  return new URL(text).protocol === "https:";
+  return URL.parse(text)?.protocol === "https:";
 }
+
+/**
+ * 関連URLの1件。
+ * 2,048文字以下のHTTPSのURLとする。
+ */
+export const httpsUrlSchema = v.pipe(v.string(), v.maxLength(2_048), v.url(), v.check(isHttpsUrl));
+
+/**
+ * 評価軸・パッケージの関連URLの件数の上限。
+ */
+export const RELATED_URL_LIMIT = 20;
 
 /**
  * 評価軸・パッケージの関連URL。
@@ -16,10 +28,7 @@ function isHttpsUrl(text: string): boolean {
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#評価軸の作成更新削除
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#公式パッケージの作成更新削除
  */
-export const relatedUrlSchema = v.pipe(
-  v.array(v.pipe(v.string(), v.maxLength(2_048), v.url(), v.check(isHttpsUrl))),
-  v.maxLength(20),
-);
+export const relatedUrlSchema = v.pipe(v.array(httpsUrlSchema), v.maxLength(RELATED_URL_LIMIT));
 
 /**
  * 完全削除が受け付けるクエリ。

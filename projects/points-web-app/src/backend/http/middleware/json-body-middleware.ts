@@ -69,8 +69,10 @@ export function validationHook(
 
 /**
  * Valibotの問題を、入力エラーの1件へ変換する。
+ * CSVのセルの検証も、同じコードと説明文を使う。
+ * @see ../csv/csv-errors.ts
  */
-function toFieldError(issue: v.BaseIssue<unknown>): ProblemFieldError {
+export function toFieldError(issue: v.BaseIssue<unknown>): ProblemFieldError {
   const field = v.getDotPath(issue);
   const fieldPart = field === null ? {} : { field };
   if (issue.kind === "schema" && issue.received === "undefined") {

@@ -39,6 +39,7 @@ export type UsecaseErrorCode =
  * `status`は、外部への依存の失敗（`DEPENDENCY_UNAVAILABLE`）のように、同じコードで原因ごとに分ける状態コードとする。
  * `retryAfter`は、待ち時間が分かる場合に`Retry-After`で返す値とする。
  * `evaluationMonths`は月別設定で失敗した月、`lastCompletedMonth`は途中の月で失敗したときに確定済みの最後の月とする。
+ * `lastCompletedRow`は、CSVの途中の行で失敗したときに確定済みの最後の行番号とする。
  */
 export interface UsecaseErrorDetails {
   itemIndexes?: number[];
@@ -47,14 +48,17 @@ export interface UsecaseErrorDetails {
   retryAfter?: string;
   evaluationMonths?: string[];
   lastCompletedMonth?: string;
+  lastCompletedRow?: number;
 }
 
 /**
  * 入力エラーの1件。
  * 業務の条件で見つけた本文の誤りを、`VALIDATION_FAILED`の`errors`で返すときに使う。
+ * CSVの行別エラーは`row`に行番号を入れ、列に対応する場合だけ`field`を入れる。
  */
 export interface UsecaseFieldError {
-  field: string;
+  row?: number;
+  field?: string;
   code: string;
   message: string;
 }

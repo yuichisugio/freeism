@@ -67,8 +67,10 @@ export type ProblemCode = keyof typeof PROBLEM_TYPES;
 /**
  * 入力エラーの1件。
  * 項目に対応するエラーは`field`へ項目名を入れる。
+ * CSVの行別エラーは、見出しを1行目とする行番号を`row`へ入れる。
  */
 export interface ProblemFieldError {
+  row?: number;
   field?: string;
   code: string;
   message: string;
@@ -79,12 +81,14 @@ export interface ProblemFieldError {
  * `itemIndexes`は、まとめての操作で失敗した要素の0から始まる位置とする。
  * `status`は、同じコードで原因ごとに分ける状態コードとし、省略時はコードの既定の状態コードとする。
  * `evaluationMonths`・`lastCompletedMonth`は、月別設定の失敗した月と、途中の月で失敗したときに確定済みの最後の月とする。
+ * `lastCompletedRow`は、CSVの途中の行で確定に失敗したときに確定済みの最後の行番号とする。
  */
 interface ProblemExtension {
   errors?: ProblemFieldError[];
   itemIndexes?: number[];
   evaluationMonths?: string[];
   lastCompletedMonth?: string;
+  lastCompletedRow?: number;
   status?: ContentfulStatusCode;
   headers?: Record<string, string>;
 }

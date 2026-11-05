@@ -13,6 +13,12 @@ import type { V1Env } from "../../http/api-env";
 import { auditContextOf } from "../../http/audit-context";
 import { requireIdempotencyKey } from "../../http/middleware/idempotency-key-middleware";
 import { jsonBody, validationHook } from "../../http/middleware/json-body-middleware";
+import {
+  csvCommitFormSchema,
+  csvPreviewFormSchema,
+  csvValidationHook,
+  multipartBody,
+} from "../../http/middleware/multipart-body-middleware";
 import { successResponse } from "../../http/success-response";
 import { withCountedD1 } from "../../infrastructure/db/counting-d1-database";
 import { saveIdempotencyResultQueries } from "../../infrastructure/db/repositories/d1-idempotency-result-repository";
@@ -40,6 +46,7 @@ const probeSearchSchema = v.object({ keyword: v.optional(v.string()) });
  * Points独自APIの共通処理を、業務のAPIと同じ組み立てで確かめるための経路。
  * 更新は、本人の`user.description`へ本文の`text`を書き足す業務変更と、冪等性の結果を同じbatchで確定する。
  * 二重に実行されると`text`が重ねて書き足されるため、再送で業務処理を繰り返していないことを保存内容で確かめられる。
+ * `/probe/csv/preview`・`/probe/csv`は、CSVのフォームを検証して、受け取ったファイルの大きさを返す。
  * `/probe/failures`は、想定外の例外を投げる。
  */
 const probeRoutes = new Hono<V1Env>()
@@ -93,6 +100,21 @@ const probeRoutes = new Hono<V1Env>()
     jsonBody(),
     sValidator("json", probeSearchSchema, validationHook),
     (c) => successResponse(c, { keyword: c.req.valid("json").keyword ?? null }),
+  )
+  .query(
+    "/probe/csv/preview",
+    multipartBody(),
+    sValidator("form", csvPreviewFormSchema, csvValidationHook),
+    (c) => successResponse(c, { size: c.req.valid("form").file.size }),
+  )
+  .post(
+    "/probe/csv",
+    multipartBody(),
+    sValidator("form", csvCommitFormSchema, csvValidationHook),
+    (c) => {
+      const { file, validationHash } = c.req.valid("form");
+      return successResponse(c, { size: file.size, validationHash });
+    },
   )
   .get("/probe/failures", () => {
     throw new Error("unexpected failure with internal details");

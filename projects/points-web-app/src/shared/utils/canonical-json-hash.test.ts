@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { hashCanonicalJson } from "./canonical-json-hash";
+import { hashCanonicalJson, sha256Hex } from "./canonical-json-hash";
 
 /**
  * 要求内容と確認項目の照合に使う、正規化したJSONのSHA-256を確かめる。
@@ -26,5 +26,14 @@ describe("hashCanonicalJson", () => {
     [{ entries: ["a", "b"] }, { entries: ["b", "a"] }],
   ])("値や配列の順が違えば、別の値にする", async (first, second) => {
     expect(await hashCanonicalJson(first)).not.toBe(await hashCanonicalJson(second));
+  });
+});
+
+describe("sha256Hex", () => {
+  it("バイト列のSHA-256を、16進数64文字で返す", async () => {
+    // `abc`のSHA-256を、実装とは別に`shasum -a 256`で求めた値。
+    await expect(sha256Hex(new TextEncoder().encode("abc"))).resolves.toBe(
+      "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+    );
   });
 });
