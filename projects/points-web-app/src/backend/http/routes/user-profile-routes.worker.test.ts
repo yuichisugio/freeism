@@ -1,12 +1,17 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vite-plus/test";
 
+import {
+  insertAccountsLink,
+  insertActiveConnection,
+} from "../../test/support/accounts-connections";
 import { putAutoDistributionSetting } from "../../test/support/auto-distribution";
 import {
   createEvaluationCriterion,
   insertEvaluationCriterion,
   sendJson,
 } from "../../test/support/evaluation-criteria";
+import { createFakeAccounts } from "../../test/support/fake-accounts";
 import { signInAsAppAdmin, signInAsNewUser } from "../../test/support/oauth-login";
 import { insertAmountVisibility, insertPointAccount } from "../../test/support/point-ledger";
 import { axisOf, createPointPackage } from "../../test/support/point-packages";
@@ -410,6 +415,156 @@ describe("公式パッケージの区画", () => {
         ]),
       );
     }
+  });
+});
+
+/**
+ * Accountsから取得して保存した外部アカウントの例。
+ * 公開の形に含めない、直近の検証日時・結果・証拠URLと証明ごとの識別子を持つ。
+ */
+const STORED_EXTERNAL_ACCOUNT = {
+  service: "github",
+  displayName: "Alice",
+  identifiers: [{ type: "url", url: "https://github.com/alice" }],
+  linkedAt: "2026-09-01T00:00:00Z",
+  verificationStatus: "verified",
+  verifications: [
+    {
+      method: "bidirectional_link",
+      identifiers: [{ type: "url", url: "https://github.com/alice" }],
+      verifiedAt: "2026-09-02T00:00:00Z",
+      checkedAt: "2026-09-03T00:00:00Z",
+      result: "verified",
+      evidenceUrl: "https://github.com/alice",
+    },
+  ],
+};
+
+/**
+ * 公開の形にした`STORED_EXTERNAL_ACCOUNT`。
+ */
+const EXTERNAL_ACCOUNT_VIEW = {
+  service: "github",
+  displayName: "Alice",
+  identifiers: [{ type: "url", url: "https://github.com/alice" }],
+  linkedAt: "2026-09-01T00:00:00Z",
+  verificationStatus: "verified",
+  verifications: [{ method: "bidirectional_link", verifiedAt: "2026-09-02T00:00:00Z" }],
+};
+
+/**
+ * 連携情報の区画で、本人と他人に返す連携・項目の違いを確かめる。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#利用者のプロフィール取得api
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#連携情報の更新と公開
+ */
+describe("連携情報の区画", () => {
+  /**
+   * 未取得・情報提供なし・提供中の連携を、作成日時が順と異なるように入れる。
+   * 他人の連携も入れ、本人の区画に含めないことを確かめる。
+   */
+  async function insertLinks(userId: string) {
+    const fake = createFakeAccounts(`https://${crypto.randomUUID()}.accounts.example.com`);
+    const connectionId = await insertActiveConnection(fake);
+    const base = { userId, connectionId };
+    const provided = await insertAccountsLink({
+      ...base,
+      accountsUserId: "provided-user",
+      createdAt: 2,
+      externalAccounts: [STORED_EXTERNAL_ACCOUNT],
+      externalAccountsFetchedAt: Date.UTC(2026, 9, 1),
+    });
+    const notProvided = await insertAccountsLink({
+      ...base,
+      accountsUserId: "not-provided-user",
+      createdAt: 1,
+      externalAccounts: [],
+      externalAccountsFetchedAt: Date.UTC(2026, 9, 2),
+    });
+    const unfetched = await insertAccountsLink({
+      ...base,
+      accountsUserId: "unfetched-user",
+      createdAt: 3,
+    });
+    await insertAccountsLink({
+      userId: await insertUser(),
+      connectionId,
+      accountsUserId: "others-user",
+      externalAccounts: [STORED_EXTERNAL_ACCOUNT],
+    });
+    const common = { accountsOrigin: fake.origin, accountsServiceName: "テストのAccounts" };
+    return { fake, provided, notProvided, unfetched, common };
+  }
+
+  it("本人には、ログイン用のアカウントを除く全連携を作成順に、連携ID・情報提供状態・取得日時とともに返す", async () => {
+    const { browser, userId } = await signInAsNewUser();
+    const { fake, provided, notProvided, unfetched, common } = await insertLinks(userId);
+
+    const response = await queryUser(browser, userId);
+
+    expect(response.status).toBe(200);
+    expect((await response.json<{ data: { connections: unknown } }>()).data.connections).toEqual({
+      isPublic: false,
+      items: [
+        {
+          ...common,
+          id: notProvided,
+          accountsUserId: "not-provided-user",
+          accountsProfileUrl: `${fake.origin}/profiles/not-provided-user`,
+          provisionStatus: "NOT_PROVIDED",
+          externalAccounts: [],
+          externalAccountsFetchedAt: "2026-10-02T00:00:00.000Z",
+        },
+        {
+          ...common,
+          id: provided,
+          accountsUserId: "provided-user",
+          accountsProfileUrl: `${fake.origin}/profiles/provided-user`,
+          provisionStatus: "PROVIDED",
+          externalAccounts: [EXTERNAL_ACCOUNT_VIEW],
+          externalAccountsFetchedAt: "2026-10-01T00:00:00.000Z",
+        },
+        {
+          ...common,
+          id: unfetched,
+          accountsUserId: "unfetched-user",
+          accountsProfileUrl: `${fake.origin}/profiles/unfetched-user`,
+          provisionStatus: null,
+          externalAccounts: null,
+          externalAccountsFetchedAt: null,
+        },
+      ],
+    });
+  });
+
+  it("他人には、連携情報を公開していれば提供中の連携だけを、本人用の項目を除いて返す", async () => {
+    const userId = await insertPublicUser({ isConnectionsPublic: true });
+    const { fake, common } = await insertLinks(userId);
+
+    const response = await queryUser(createTestBrowser(), userId);
+
+    expect(response.status).toBe(200);
+    expect((await response.json<{ data: { connections: unknown } }>()).data.connections).toEqual({
+      isPublic: true,
+      items: [
+        {
+          ...common,
+          accountsUserId: "provided-user",
+          accountsProfileUrl: `${fake.origin}/profiles/provided-user`,
+          externalAccounts: [EXTERNAL_ACCOUNT_VIEW],
+        },
+      ],
+    });
+  });
+
+  it("他人には、連携情報を公開していなければisPublicだけを返す", async () => {
+    const userId = await insertPublicUser();
+    await insertLinks(userId);
+
+    const response = await queryUser(createTestBrowser(), userId);
+
+    expect((await response.json<{ data: { connections: unknown } }>()).data.connections).toEqual({
+      isPublic: false,
+    });
   });
 });
 

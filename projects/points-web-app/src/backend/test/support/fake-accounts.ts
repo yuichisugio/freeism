@@ -21,16 +21,26 @@ export interface FakeAccounts {
   origin: string;
   tokenEndpoint: string;
   resolveEndpoint: string;
+  externalAccountsEndpoint: string;
   /** token endpointが受け取った要求の数。 */
   readonly tokenRequestCount: number;
   /** 照合APIが受け付けた要求の`identifiers`。 */
   readonly resolveRequests: unknown[][];
+  /** 一覧取得APIが受け付けた要求の`accountsUserId`。 */
+  readonly externalAccountsRequests: string[];
   /** 開発者向け画面でのクライアント登録に相当する。 */
   registerClient(clientId: string, publicJwk: AccountsPublicJwk): void;
   /** 照合の1件ごとの結果を決める。既定は`no_match`とする。 */
   setResolve(handler: (identifier: unknown) => FakeResolveResult): void;
   /** DPoP proofに、指定した`nonce`を求める（RFC 9449 §8・§9）。 */
   requireDpopNonce(nonce: string): void;
+  /**
+   * 一覧取得APIが、そのユーザーについて返す外部アカウントを決める。
+   * `null`と、決めていないユーザーは、存在しないか提供中でないとして404を返す。
+   */
+  setExternalAccounts(accountsUserId: string, externalAccounts: unknown[] | null): void;
+  /** 一覧取得APIが、認証の後に指定したHTTPの状態で要求全体のエラーを返すようにする。 */
+  failExternalAccounts(status: number): void;
 }
 
 /**
@@ -93,16 +103,21 @@ export function protectedResourceMetadataOf(origin: string): Record<string, unkn
  * テスト用のAccountsを作り、Workerからの外部通信の応答として登録する。
  * token endpointは、登録した公開JWKでclient assertionの署名を検証し、DPoP proof・`resource`・`scope`を検査する。
  * 照合APIは、Access TokenとDPoP proofの鍵の結び付きを検査して、`setResolve`の結果を返す。
+ * 一覧取得APIは、同じ検査の後に`setExternalAccounts`の一覧を返す。
  * 失敗の応答は、テストで`outboundNetwork.use`により同じURLの応答を先に登録して作る。
  * @see ../../../../../accounts-web-app/docs/specification/v0.1/main.ja.md
  */
 export function createFakeAccounts(origin = "https://accounts.example.com"): FakeAccounts {
   const tokenEndpoint = `${origin}/api/auth/oauth2/token`;
   const resolveEndpoint = `${origin}/api/v1/identities/resolve`;
+  const externalAccountsEndpoint = `${origin}/api/v1/external-accounts`;
   const clients = new Map<string, AccountsPublicJwk>();
   const accessTokens = new Map<string, string>();
   const usedJtis = new Set<string>();
   const resolveRequests: unknown[][] = [];
+  const externalAccountsRequests: string[] = [];
+  const externalAccountsByUser = new Map<string, unknown[] | null>();
+  let externalAccountsFailure: number | null = null;
   let tokenRequestCount = 0;
   let requiredNonce: string | null = null;
   let resolveHandler: (identifier: unknown) => FakeResolveResult = () => ({ status: "no_match" });
@@ -175,6 +190,37 @@ export function createFakeAccounts(origin = "https://accounts.example.com"): Fak
     return clientId;
   }
 
+  /**
+   * 資源APIの要求の、Access TokenとDPoP proofの結び付き・メソッド・`Content-Type`を検査する。
+   * @returns 受け付けない場合のエラー応答。受け付けるなら`null`
+   */
+  async function rejectResourceRequest(
+    request: Pick<Request, "headers" | "method" | "url">,
+  ): Promise<Response | null> {
+    const authorization = request.headers.get("Authorization") ?? "";
+    const accessToken = authorization.startsWith("DPoP ") ? authorization.slice(5) : "";
+    const proof = await verifyDpopProof(request, accessToken);
+    if (proof !== null && "nonceRequired" in proof) {
+      return new HttpResponse(null, {
+        status: 401,
+        headers: {
+          "WWW-Authenticate": 'DPoP error="use_dpop_nonce", algs="EdDSA"',
+          "DPoP-Nonce": requiredNonce ?? "",
+        },
+      });
+    }
+    if (proof === null || accessTokens.get(accessToken) !== proof.jkt) {
+      return resourceError(401, "UNAUTHORIZED", {
+        "WWW-Authenticate": 'DPoP error="invalid_token", algs="EdDSA"',
+      });
+    }
+    if (request.method !== "QUERY") return resourceError(405, "METHOD_NOT_ALLOWED");
+    if (request.headers.get("Content-Type") !== "application/json") {
+      return resourceError(415, "UNSUPPORTED_MEDIA_TYPE");
+    }
+    return null;
+  }
+
   const handlers = [
     http.get(`${origin}/.well-known/openid-configuration`, () =>
       HttpResponse.json(openIdConfigurationOf(origin)),
@@ -207,27 +253,8 @@ export function createFakeAccounts(origin = "https://accounts.example.com"): Fak
       });
     }),
     http.all(resolveEndpoint, async ({ request }) => {
-      const authorization = request.headers.get("Authorization") ?? "";
-      const accessToken = authorization.startsWith("DPoP ") ? authorization.slice(5) : "";
-      const proof = await verifyDpopProof(request, accessToken);
-      if (proof !== null && "nonceRequired" in proof) {
-        return new HttpResponse(null, {
-          status: 401,
-          headers: {
-            "WWW-Authenticate": 'DPoP error="use_dpop_nonce", algs="EdDSA"',
-            "DPoP-Nonce": requiredNonce ?? "",
-          },
-        });
-      }
-      if (proof === null || accessTokens.get(accessToken) !== proof.jkt) {
-        return resourceError(401, "UNAUTHORIZED", {
-          "WWW-Authenticate": 'DPoP error="invalid_token", algs="EdDSA"',
-        });
-      }
-      if (request.method !== "QUERY") return resourceError(405, "METHOD_NOT_ALLOWED");
-      if (request.headers.get("Content-Type") !== "application/json") {
-        return resourceError(415, "UNSUPPORTED_MEDIA_TYPE");
-      }
+      const rejection = await rejectResourceRequest(request);
+      if (rejection !== null) return rejection;
       const { identifiers } = (await request.json()) as { identifiers?: unknown };
       if (!Array.isArray(identifiers) || identifiers.length > RESOLVE_IDENTIFIER_LIMIT) {
         return resourceError(400, "INVALID_VALUE");
@@ -252,6 +279,24 @@ export function createFakeAccounts(origin = "https://accounts.example.com"): Fak
         { status: hasInvalidInput ? 400 : 200 },
       );
     }),
+    http.all(externalAccountsEndpoint, async ({ request }) => {
+      const rejection = await rejectResourceRequest(request);
+      if (rejection !== null) return rejection;
+      if (externalAccountsFailure !== null) {
+        return resourceError(
+          externalAccountsFailure,
+          "FAILED",
+          externalAccountsFailure === 429 ? { "Retry-After": "60" } : {},
+        );
+      }
+      const { accountsUserId } = (await request.json()) as { accountsUserId?: unknown };
+      if (typeof accountsUserId !== "string") return resourceError(400, "INVALID_TYPE");
+      externalAccountsRequests.push(accountsUserId);
+      const externalAccounts = externalAccountsByUser.get(accountsUserId) ?? null;
+      return externalAccounts === null
+        ? resourceError(404, "NOT_FOUND")
+        : HttpResponse.json({ accountsOrigin: origin, accountsUserId, externalAccounts });
+    }),
   ];
   outboundNetwork.use(...handlers);
 
@@ -259,10 +304,12 @@ export function createFakeAccounts(origin = "https://accounts.example.com"): Fak
     origin,
     tokenEndpoint,
     resolveEndpoint,
+    externalAccountsEndpoint,
     get tokenRequestCount() {
       return tokenRequestCount;
     },
     resolveRequests,
+    externalAccountsRequests,
     registerClient(clientId, publicJwk) {
       clients.set(clientId, publicJwk);
     },
@@ -271,6 +318,12 @@ export function createFakeAccounts(origin = "https://accounts.example.com"): Fak
     },
     requireDpopNonce(nonce) {
       requiredNonce = nonce;
+    },
+    setExternalAccounts(accountsUserId, externalAccounts) {
+      externalAccountsByUser.set(accountsUserId, externalAccounts);
+    },
+    failExternalAccounts(status) {
+      externalAccountsFailure = status;
     },
   };
 }

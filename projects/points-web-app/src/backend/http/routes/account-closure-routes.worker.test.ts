@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { insertAccountsLink } from "../../test/support/accounts-connections";
 import {
   findAutoDistributionVersions,
   putAutoDistributionSetting,
@@ -88,6 +89,18 @@ async function findSessionTokens(userId: string): Promise<string[]> {
     .bind(userId)
     .all<{ token: string }>();
   return results.map((row) => row.token);
+}
+
+/**
+ * 利用者の標準Accountの行の認証元IDを、昇順にD1から読む。
+ */
+async function findProviderIds(userId: string): Promise<string[]> {
+  const { results } = await env.DB.prepare(
+    "SELECT provider_id FROM account WHERE user_id = ? ORDER BY provider_id",
+  )
+    .bind(userId)
+    .all<{ provider_id: string }>();
+  return results.map((row) => row.provider_id);
 }
 
 /**
@@ -265,10 +278,48 @@ describe("退会の確定", () => {
         event: "AUDIT",
         operation: "closeAccount",
         outcome: "SUCCESS",
+        code: "ACCOUNTS_LINKS_RELEASED",
+        releasedLinkCount: 0,
         previousStatus: "ACTIVE",
         nextStatus: "CLOSED",
       }),
     );
+  });
+
+  it("本人のAccounts連携の行だけを削除し、ログイン用のアカウントと他人の連携を残し、解除件数を監査ログへ記録する", async () => {
+    const auditOutput = vi.spyOn(console, "info").mockImplementation(() => {});
+    const login = googleLogin();
+    const browser = createTestBrowser();
+    await signInWith(browser, login);
+    const userId = await findLoginOwnerId(login);
+    const otherUserId = await insertUser();
+    for (const [owner, accountsUserId] of [
+      [userId, "closing-1"],
+      [userId, "closing-2"],
+      [otherUserId, "kept"],
+    ] as const) {
+      await insertAccountsLink({ userId: owner, connectionId: "acon_1", accountsUserId });
+    }
+
+    const response = await sendEmptyJson(browser, "POST", "/api/v1/me/closure");
+
+    expect(response.status).toBe(200);
+    expect(await findProviderIds(userId)).toEqual(["google"]);
+    expect(await findProviderIds(otherUserId)).toEqual(["accounts-acon_1"]);
+    const closureAudits = auditOutput.mock.calls.filter(
+      ([entry]) => (entry as { operation?: string }).operation === "closeAccount",
+    );
+    expect(closureAudits).toEqual([
+      [
+        expect.objectContaining({
+          outcome: "SUCCESS",
+          code: "ACCOUNTS_LINKS_RELEASED",
+          releasedLinkCount: 2,
+          previousStatus: "ACTIVE",
+          nextStatus: "CLOSED",
+        }),
+      ],
+    ]);
   });
 
   it("同じブラウザの他のアカウントのログインは保ち、退会したアカウントのCookieだけを消す", async () => {

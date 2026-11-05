@@ -64,13 +64,14 @@ export interface UserRepository {
   listAdminMemberships(userId: string): Promise<AdminMembership[]>;
 
   /**
-   * 退会を一括確定する。
+   * 退会を一括確定し、解除したAccounts連携の件数を返す。
    * 固定情報を初期値へ戻し、`CLOSED`にし、全体管理者と全管理者所属を解除し、本人の全セッションを削除する。
+   * Accounts連携の標準Accountの行を削除し、ログイン用のアカウントは残す。
    * 評価軸ごとの金額の公開設定を削除し、残高・累計評価額は残す。
    * 自動分配が有効か登録を持つなら、`now`（Unixミリ秒）から適用する登録0件・無効のバージョンを足して解除する。
    * 失敗した場合は全件を反映しない。
    */
-  closeAccount(userId: string, now: number): Promise<void>;
+  closeAccount(userId: string, now: number): Promise<number>;
 
   /**
    * 本人が`CLOSED`の場合だけ、`ACTIVE`への変更と固定情報の初期化を一括確定する。

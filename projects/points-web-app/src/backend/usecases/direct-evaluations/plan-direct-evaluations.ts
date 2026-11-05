@@ -34,7 +34,7 @@ import { UsecaseError, type UsecaseFieldError } from "../usecase-error";
  */
 export interface DirectEvaluationPlanningDependencies extends EvaluationCriterionManagementDependencies {
   connections: Pick<AccountsConnectionRepository, "listActiveSecrets">;
-  gateway: Pick<AccountsGateway, "openResolver">;
+  gateway: Pick<AccountsGateway, "openSession">;
   directEvaluations: Pick<DirectEvaluationRepository, "findLinkedUserIds">;
   monthlySettings: Pick<MonthlyEvaluationSettingRepository, "findStates">;
   clock: () => number;
@@ -177,7 +177,7 @@ async function resolveRecipients(
   const resolution = await resolveRecipientIdentities(
     entries.map(({ index, input }) => ({ index, recipient: input.recipient })),
     await connections.listActiveSecrets(),
-    (connection) => gateway.openResolver(connection),
+    (connection) => gateway.openSession(connection),
   ).catch(rethrowAccountsFailure);
   switch (resolution.status) {
     case "RESOLVED":

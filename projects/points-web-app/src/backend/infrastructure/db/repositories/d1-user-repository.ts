@@ -1,7 +1,8 @@
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, like, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 
+import { ACCOUNTS_PROVIDER_ID_PREFIX } from "../../../domain/accounts-connections/accounts-connection";
 import { type AppAdmin, APP_ADMIN_ROLE, USER_ROLE } from "../../../domain/users/app-admin";
 import {
   INITIAL_PROFILE,
@@ -14,7 +15,7 @@ import type {
   ProfileSettingsUpdate,
   UserRepository,
 } from "../../../usecases/ports/user-repository";
-import { member, session, user } from "../schema/auth";
+import { account, member, session, user } from "../schema/auth";
 import { evaluationCriterion } from "../schema/evaluation-criterion";
 import { pointAmountVisibility } from "../schema/point-ledger";
 import { pointPackage } from "../schema/point-package";
@@ -124,8 +125,16 @@ export class D1UserRepository implements UserRepository {
     return [...criteria, ...packages];
   }
 
-  async closeAccount(userId: string, now: number): Promise<void> {
-    await this.db.batch([
+  async closeAccount(userId: string, now: number): Promise<number> {
+    const [releasedLinks] = await this.db.batch([
+      this.db
+        .delete(account)
+        .where(
+          and(
+            eq(account.userId, userId),
+            like(account.providerId, `${ACCOUNTS_PROVIDER_ID_PREFIX}%`),
+          ),
+        ),
       this.db
         .update(user)
         .set({ ...INITIAL_PROFILE, pointsStatus: "CLOSED", role: USER_ROLE })
@@ -135,6 +144,7 @@ export class D1UserRepository implements UserRepository {
       this.db.delete(pointAmountVisibility).where(eq(pointAmountVisibility.userId, userId)),
       this.db.delete(session).where(eq(session.userId, userId)),
     ]);
+    return releasedLinks.meta.changes;
   }
 
   async reopenAccount(userId: string): Promise<boolean> {

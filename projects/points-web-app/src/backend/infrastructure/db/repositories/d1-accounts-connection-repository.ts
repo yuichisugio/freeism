@@ -57,22 +57,22 @@ export class D1AccountsConnectionRepository implements AccountsConnectionReposit
     return row ?? null;
   }
 
+  async findActiveSecret(id: string): Promise<AccountsConnectionSecret | null> {
+    const row = await this.db
+      .select()
+      .from(accountsConnection)
+      .where(and(eq(accountsConnection.id, id), eq(accountsConnection.status, "ACTIVE")))
+      .get();
+    return row === undefined ? null : secretOf(row);
+  }
+
   async listActiveSecrets(): Promise<AccountsConnectionSecret[]> {
     const rows = await this.db
       .select()
       .from(accountsConnection)
       .where(eq(accountsConnection.status, "ACTIVE"))
       .orderBy(asc(accountsConnection.createdAt), asc(accountsConnection.id));
-    // `ACTIVE`の行は、CHECK制約によりClient IDと秘密鍵の暗号文を必ず持つ。
-    return rows.map((row) => ({
-      id: row.id,
-      origin: row.origin,
-      clientId: row.clientId!,
-      signingPublicJwk: row.signingPublicJwk,
-      signingPrivateKeyCiphertext: row.signingPrivateKeyCiphertext!,
-      dpopPublicJwk: row.dpopPublicJwk,
-      dpopPrivateKeyCiphertext: row.dpopPrivateKeyCiphertext!,
-    }));
+    return rows.map(secretOf);
   }
 
   listPage({
@@ -166,4 +166,22 @@ export class D1AccountsConnectionRepository implements AccountsConnectionReposit
     ]);
     return updated.meta.changes > 0 ? deleted.meta.changes : null;
   }
+}
+
+// --------------------------------------------------
+
+/**
+ * 利用可能な接続先の行から、要求に使う鍵を取り出す。
+ * `ACTIVE`の行は、CHECK制約によりClient IDと秘密鍵の暗号文を必ず持つ。
+ */
+function secretOf(row: StoredAccountsConnection): AccountsConnectionSecret {
+  return {
+    id: row.id,
+    origin: row.origin,
+    clientId: row.clientId!,
+    signingPublicJwk: row.signingPublicJwk,
+    signingPrivateKeyCiphertext: row.signingPrivateKeyCiphertext!,
+    dpopPublicJwk: row.dpopPublicJwk,
+    dpopPrivateKeyCiphertext: row.dpopPrivateKeyCiphertext!,
+  };
 }

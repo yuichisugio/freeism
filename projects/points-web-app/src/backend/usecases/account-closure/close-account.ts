@@ -15,6 +15,7 @@ export interface ClosedAccount {
  * 本人の退会を確定し、成功と拒否を監査ログへ記録する。
  * 操作できる最後の`appAdmin`なら`ACCOUNT_CLOSE_LAST_ADMIN`で拒否し、情報を変えない。
  * 評価軸・パッケージの管理者所属は、最後の1人でも解除する。
+ * Accounts連携も同じ確定で解除し、成功の監査は解除件数（0件を含む）を`ACCOUNTS_LINKS_RELEASED`で1件にまとめる。
  * 退会は利用中の本人だけが呼べるため、変更前の状態は`ACTIVE`とする。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#退会と再開のapi
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#監査ログ
@@ -29,11 +30,12 @@ export async function closeAccount(
     logWriter.audit({ ...auditEntry, outcome: "REJECTED", code: "ACCOUNT_CLOSE_LAST_ADMIN" });
     throw new UsecaseError("ACCOUNT_CLOSE_LAST_ADMIN");
   }
-  await users.closeAccount(userId, Date.now());
+  const releasedLinkCount = await users.closeAccount(userId, Date.now());
   logWriter.audit({
     ...auditEntry,
     outcome: "SUCCESS",
-    code: "OK",
+    code: "ACCOUNTS_LINKS_RELEASED",
+    releasedLinkCount,
     previousStatus: "ACTIVE",
     nextStatus: "CLOSED",
   });

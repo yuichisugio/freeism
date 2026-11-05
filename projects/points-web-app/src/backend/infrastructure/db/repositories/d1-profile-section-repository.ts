@@ -1,6 +1,13 @@
 import { and, asc, count, eq, sql } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 
+import { ACCOUNTS_PROVIDER_ID_PREFIX } from "../../../domain/accounts-connections/accounts-connection";
+import {
+  accountsProfileUrlOf,
+  type ExternalAccount,
+  provisionStatusOf,
+  toExternalAccountView,
+} from "../../../domain/accounts-links/external-account";
 import { describeAutoDistributionSetting } from "../../../domain/auto-distribution/auto-distribution-setting";
 import { formatAmount } from "../../../domain/money/amount";
 import { anonymousNameOf, isAnonymized } from "../../../domain/point-packages/point-package";
@@ -16,6 +23,9 @@ import type {
   ProfileSectionRepository,
   ProfileSectionScope,
 } from "../../../usecases/ports/profile-section-repository";
+import { toRfc3339 } from "../../../domain/time/rfc3339";
+import { accountsConnection } from "../schema/accounts-connection";
+import { account } from "../schema/auth";
 import { autoDistributionTargetVersion } from "../schema/auto-distribution-setting";
 import { pointPackage } from "../schema/point-package";
 import { pointAccount } from "../schema/point-ledger";
@@ -25,8 +35,6 @@ import { manageableBy } from "./manageable-sql";
 
 /**
  * プロフィールのポイント一覧・公式パッケージ・連携情報の区画を、D1から読む。
- * Accounts連携の表はまだないため、連携情報はどの利用者も項目を持たない。
- * 連携の表を作るときに、その区画の読み出しをここへ加える。
  * @see ../../../../../docs/specification/v0.2.1/details/all.ja.md#利用者のプロフィール取得api
  */
 export class D1ProfileSectionRepository implements ProfileSectionRepository {
@@ -97,8 +105,57 @@ export class D1ProfileSectionRepository implements ProfileSectionRepository {
     };
   }
 
-  async listConnections(): Promise<ProfileConnectionItem[]> {
-    return [];
+  /**
+   * 標準Accountの行を接続先と結合して、Accounts連携だけを連携の作成日時・IDの昇順に返す。
+   * 本人には全連携を連携ID・情報提供状態・取得日時とともに返し、他人には提供中の連携だけを返す。
+   * @see ../../../http/routes/user-profile-routes.worker.test.ts
+   */
+  async listConnections({
+    userId,
+    viewerId,
+  }: ProfileSectionScope): Promise<ProfileConnectionItem[]> {
+    const isOwner = userId === viewerId;
+    const rows = await this.db
+      .select({
+        id: account.id,
+        accountsOrigin: accountsConnection.origin,
+        accountsServiceName: accountsConnection.displayName,
+        accountsUserId: account.accountId,
+        externalAccounts: account.externalAccountsJson,
+        externalAccountsFetchedAt: account.externalAccountsFetchedAt,
+      })
+      .from(account)
+      .innerJoin(
+        accountsConnection,
+        eq(account.providerId, sql`${ACCOUNTS_PROVIDER_ID_PREFIX} || ${accountsConnection.id}`),
+      )
+      .where(
+        and(
+          eq(account.userId, userId),
+          isOwner ? undefined : sql`json_array_length(${account.externalAccountsJson}) > 0`,
+        ),
+      )
+      .orderBy(asc(account.createdAt), asc(account.id));
+    return rows.map((row) => {
+      const externalAccounts = row.externalAccounts as ExternalAccount[] | null;
+      const item = {
+        accountsOrigin: row.accountsOrigin,
+        accountsServiceName: row.accountsServiceName,
+        accountsUserId: row.accountsUserId,
+        accountsProfileUrl: accountsProfileUrlOf(row.accountsOrigin, row.accountsUserId),
+        externalAccounts: externalAccounts?.map(toExternalAccountView) ?? null,
+      };
+      if (!isOwner) return item;
+      return {
+        ...item,
+        id: row.id,
+        provisionStatus: provisionStatusOf(externalAccounts),
+        externalAccountsFetchedAt:
+          row.externalAccountsFetchedAt === null
+            ? null
+            : toRfc3339(row.externalAccountsFetchedAt.getTime()),
+      };
+    });
   }
 
   /**

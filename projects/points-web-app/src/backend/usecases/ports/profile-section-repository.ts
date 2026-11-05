@@ -1,3 +1,8 @@
+import type {
+  ExternalAccountView,
+  ProvisionStatus,
+} from "../../domain/accounts-links/external-account";
+
 /**
  * プロフィールの区画を読む対象の利用者と、閲覧者。
  * 未ログインの閲覧者は`viewerId`を`null`とする。
@@ -57,8 +62,8 @@ export interface ProfileConnectionItem {
   accountsServiceName: string;
   accountsUserId: string;
   accountsProfileUrl: string;
-  provisionStatus?: "PROVIDED" | "NOT_PROVIDED" | null;
-  externalAccounts: unknown[] | null;
+  provisionStatus?: ProvisionStatus | null;
+  externalAccounts: ExternalAccountView[] | null;
   externalAccountsFetchedAt?: string | null;
 }
 
@@ -79,7 +84,7 @@ export interface ProfileSectionRepository {
   findPointPackages(scope: ProfileSectionScope): Promise<ProfilePointPackages>;
 
   /**
-   * 連携情報を返す。
+   * 連携情報を、連携の作成順に返す。
    * 他人には、情報提供中の連携だけを返す。
    */
   listConnections(scope: ProfileSectionScope): Promise<ProfileConnectionItem[]>;

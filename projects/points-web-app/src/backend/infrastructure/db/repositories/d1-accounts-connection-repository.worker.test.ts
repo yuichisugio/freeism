@@ -61,3 +61,32 @@ describe("利用可能な接続先の鍵の一覧", () => {
     });
   });
 });
+
+/**
+ * Accounts連携の開始とcallbackで使う、利用可能な接続先1件の鍵を確かめる。
+ * @see ../../../../../docs/specification/v0.2.1/details/all.ja.md#accounts認証apiの処理
+ */
+describe("利用可能な接続先1件の鍵", () => {
+  it("利用可能な接続先を、要求に使う鍵とともに返す", async () => {
+    await insertConnection("acon_active", "ACTIVE", 0);
+
+    await expect(repository.findActiveSecret("acon_active")).resolves.toEqual({
+      id: "acon_active",
+      origin: "https://acon_active.example.com",
+      clientId: "client-acon_active",
+      signingPublicJwk: expect.objectContaining({ kid: "acon_active" }),
+      signingPrivateKeyCiphertext: "signing-acon_active",
+      dpopPublicJwk: expect.objectContaining({ kid: "dpop-acon_active" }),
+      dpopPrivateKeyCiphertext: "dpop-acon_active",
+    });
+  });
+
+  it.each(["acon_pending", "acon_missing"])(
+    "利用可能でない接続先（%s）はnullを返す",
+    async (id) => {
+      await insertConnection("acon_pending", "PENDING_CLIENT_REGISTRATION", 0);
+
+      await expect(repository.findActiveSecret(id)).resolves.toBeNull();
+    },
+  );
+});

@@ -43,21 +43,41 @@ export async function insertActiveConnection(
 }
 
 /**
- * 本人とAccountsのユーザーの連携（標準Accountの行）を、連携の手順を通さずにD1へ入れる。
+ * 本人とAccountsのユーザーの連携（標準Accountの行）を、連携の手順を通さずにD1へ入れ、連携IDを返す。
+ * 外部アカウント一覧と取得日時は、指定しなければ未取得とする。
  */
 export async function insertAccountsLink({
   userId,
   connectionId,
   accountsUserId,
+  createdAt = 0,
+  externalAccounts = null,
+  externalAccountsFetchedAt = null,
 }: {
   userId: string;
   connectionId: string;
   accountsUserId: string;
-}): Promise<void> {
+  createdAt?: number;
+  externalAccounts?: unknown[] | null;
+  externalAccountsFetchedAt?: number | null;
+}): Promise<string> {
+  const id = crypto.randomUUID();
   await env.DB.prepare(
-    `INSERT INTO account (id, account_id, provider_id, user_id, created_at, updated_at)
-    VALUES (?, ?, ?, ?, 0, 0)`,
+    `INSERT INTO account
+      (id, account_id, provider_id, user_id, external_accounts_json, external_accounts_fetched_at,
+       created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
   )
-    .bind(crypto.randomUUID(), accountsUserId, providerIdOf(connectionId), userId)
+    .bind(
+      id,
+      accountsUserId,
+      providerIdOf(connectionId),
+      userId,
+      externalAccounts === null ? null : JSON.stringify(externalAccounts),
+      externalAccountsFetchedAt,
+      createdAt,
+      createdAt,
+    )
     .run();
+  return id;
 }

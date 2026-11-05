@@ -1,17 +1,19 @@
-import type { AccountsIdentityResolver } from "../../domain/recipients/accounts-identity";
 import {
   AccountsDependencyError,
   type AccountsConnectionSecret,
   type AccountsGateway,
+  type AccountsSession,
 } from "../../usecases/ports/accounts-gateway";
 import type { AuditContext, LogWriter } from "../../usecases/ports/log-writer";
 import { verifyAccountsMetadata } from "./accounts-discovery";
 import { createAccountsDpop } from "./accounts-dpop";
-import { ACCOUNTS_REQUEST_TIMEOUT_MS, type AccountsEndpoint } from "./accounts-http";
+import { listAccountsExternalAccounts } from "./accounts-external-accounts-client";
 import {
-  resolveAccountsIdentifiers,
-  type AccountsIdentityRequest,
-} from "./accounts-identity-client";
+  ACCOUNTS_REQUEST_TIMEOUT_MS,
+  type AccountsEndpoint,
+  type AccountsResourceRequest,
+} from "./accounts-http";
+import { resolveAccountsIdentifiers } from "./accounts-identity-client";
 import {
   createAccountsConnectionKeys,
   importAccountsKeyEncryptionKey,
@@ -33,7 +35,8 @@ export interface AccountsFailureLogging {
 type AccountsOperation =
   | "verifyAccountsDiscovery"
   | "verifyAccountsClient"
-  | "resolveAccountsIdentities";
+  | "resolveAccountsIdentities"
+  | "listAccountsExternalAccounts";
 
 /**
  * このisolateで読み込んだ暗号化鍵。
@@ -47,6 +50,7 @@ let cachedKeyEncryptionKey: { secret: string; key: Promise<CryptoKey> } | undefi
  * `requestTimeoutMs`は、1回の要求の上限時間とする。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#接続先accountsの管理
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#直接評価の登録時の照合
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#連携情報の更新と公開
  * @see ./http-accounts-gateway.worker.test.ts
  */
 export function createHttpAccountsGateway(
@@ -59,8 +63,12 @@ export function createHttpAccountsGateway(
     timeoutMs: requestTimeoutMs,
   });
   const keyEncryptionKey = () => keyEncryptionKeyOf(env.ACCOUNTS_KEY_ENCRYPTION_KEY);
-  const openSession = async (connection: AccountsConnectionSecret) =>
-    openAccountsSession(await keyEncryptionKey(), endpointOf(connection.origin), connection);
+  const authorize = async (connection: AccountsConnectionSecret) =>
+    authorizeAccountsConnection(
+      await keyEncryptionKey(),
+      endpointOf(connection.origin),
+      connection,
+    );
 
   return {
     verifyDiscovery: (origin) =>
@@ -73,7 +81,7 @@ export function createHttpAccountsGateway(
 
     verifyClient: (connection) =>
       reportFailure(logging, "verifyAccountsClient", async () => {
-        await openSession(connection).catch((error: unknown) => {
+        await authorize(connection).catch((error: unknown) => {
           if (error instanceof AccountsDependencyError && error.reason === "CLIENT_UNAUTHORIZED") {
             throw new AccountsDependencyError("CLIENT_REJECTED", null, { cause: error });
           }
@@ -81,23 +89,25 @@ export function createHttpAccountsGateway(
         });
       }),
 
-    openResolver: (connection): AccountsIdentityResolver => {
-      let session: Promise<AccountsIdentityRequest> | undefined;
+    openSession: (connection): AccountsSession => {
+      let request: Promise<AccountsResourceRequest> | undefined;
+      // 照合・一覧取得の途中のメタデータの誤りは、接続先の設定ではなく応答の誤りとして扱う。
+      const requestOf = () =>
+        (request ??= authorize(connection).catch((error: unknown) => {
+          if (error instanceof AccountsDependencyError && error.reason === "DISCOVERY_INVALID") {
+            throw new AccountsDependencyError("INVALID_RESPONSE", null, { cause: error });
+          }
+          throw error;
+        }));
       return {
         resolve: (identifiers) =>
-          reportFailure(logging, "resolveAccountsIdentities", async () => {
-            // 照合の途中のメタデータの誤りは、接続先の設定ではなく応答の誤りとして扱う。
-            session ??= openSession(connection).catch((error: unknown) => {
-              if (
-                error instanceof AccountsDependencyError &&
-                error.reason === "DISCOVERY_INVALID"
-              ) {
-                throw new AccountsDependencyError("INVALID_RESPONSE", null, { cause: error });
-              }
-              throw error;
-            });
-            return resolveAccountsIdentifiers(await session, identifiers);
-          }),
+          reportFailure(logging, "resolveAccountsIdentities", async () =>
+            resolveAccountsIdentifiers(await requestOf(), identifiers),
+          ),
+        listExternalAccounts: (accountsUserId) =>
+          reportFailure(logging, "listAccountsExternalAccounts", async () =>
+            listAccountsExternalAccounts(await requestOf(), accountsUserId),
+          ),
       };
     },
   };
@@ -107,13 +117,13 @@ export function createHttpAccountsGateway(
 
 /**
  * 接続先の鍵を復号し、Client CredentialsのAccess Tokenを取得する。
- * 照合APIの要求には、トークンの取得と同じDPoPのhandleを使い、受け取ったnonceを引き継ぐ。
+ * 資源APIの要求には、トークンの取得と同じDPoPのhandleを使い、受け取ったnonceを引き継ぐ。
  */
-async function openAccountsSession(
+async function authorizeAccountsConnection(
   kek: CryptoKey,
   endpoint: AccountsEndpoint,
   connection: AccountsConnectionSecret,
-): Promise<AccountsIdentityRequest> {
+): Promise<AccountsResourceRequest> {
   const [signingKey, dpopKey] = await Promise.all([
     openAccountsConnectionKey(kek, connection.id, "signing", {
       publicJwk: connection.signingPublicJwk,

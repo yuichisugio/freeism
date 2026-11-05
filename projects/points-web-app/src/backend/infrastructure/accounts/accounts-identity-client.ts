@@ -1,8 +1,3 @@
-import {
-  type DPoPHandle,
-  protectedResourceRequest,
-  WWWAuthenticateChallengeError,
-} from "oauth4webapi";
 import * as v from "valibot";
 
 import type {
@@ -10,23 +5,11 @@ import type {
   AccountsResolution,
 } from "../../domain/recipients/accounts-identity";
 import { AccountsDependencyError } from "../../usecases/ports/accounts-gateway";
-import { withDpopNonceRetry } from "./accounts-dpop";
 import {
-  type AccountsEndpoint,
-  accountsRequestOptions,
+  type AccountsResourceRequest,
   assertAccountsAvailable,
-  resourceIdentifierOf,
+  queryAccountsResource,
 } from "./accounts-http";
-
-/**
- * 照合APIへの要求に使う、接続先・Access Token・DPoPのhandle。
- * `dpop`は、Access Tokenを取得したときと同じhandleとする。
- */
-export interface AccountsIdentityRequest {
-  endpoint: AccountsEndpoint;
-  accessToken: string;
-  dpop: DPoPHandle;
-}
 
 /**
  * 照合APIの応答の、入力1件の結果。
@@ -64,22 +47,13 @@ const RESOLUTION_STATUSES = {
  * @see ./http-accounts-gateway.worker.test.ts
  */
 export async function resolveAccountsIdentifiers(
-  { endpoint, accessToken, dpop }: AccountsIdentityRequest,
+  request: AccountsResourceRequest,
   identifiers: readonly AccountsIdentifier[],
 ): Promise<AccountsResolution[]> {
-  const url = new URL(`${resourceIdentifierOf(endpoint.origin)}/identities/resolve`);
-  const body = JSON.stringify({ identifiers });
-  const options = { ...accountsRequestOptions(endpoint), DPoP: dpop };
-  const response = await withDpopNonceRetry(() =>
-    protectedResourceRequest(accessToken, "QUERY", url, jsonHeaders(), body, options),
-  ).catch((error: unknown) => {
-    // 401・403は`WWW-Authenticate`を付けて返るため、HTTPの状態で分類する。
-    if (error instanceof WWWAuthenticateChallengeError) return error.response;
-    throw error;
-  });
+  const response = await queryAccountsResource(request, "/identities/resolve", { identifiers });
   const resolved = await readResolveResponse(assertAccountsAvailable(response));
   const isConsistent =
-    resolved.accountsOrigin === endpoint.origin &&
+    resolved.accountsOrigin === request.endpoint.origin &&
     resolved.results.length === identifiers.length &&
     resolved.results.every((result, index) => result.index === index);
   if (!isConsistent) throw new AccountsDependencyError("INVALID_RESPONSE");
@@ -91,13 +65,6 @@ export async function resolveAccountsIdentifiers(
 }
 
 // --------------------------------------------------
-
-/**
- * 照合APIの要求のheaderを作る。
- */
-function jsonHeaders(): Headers {
-  return new Headers({ "Content-Type": "application/json", Accept: "application/json" });
-}
 
 /**
  * 照合APIの応答を、HTTPの状態で分類してから読む。

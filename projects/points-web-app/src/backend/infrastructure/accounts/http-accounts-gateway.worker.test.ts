@@ -226,7 +226,7 @@ describe("Accountsとの通信", () => {
           ? { status: "matched", accountsUserId: "user-1" }
           : { status: "no_match" },
       );
-      const resolver = gateway.openResolver(connection);
+      const resolver = gateway.openSession(connection);
 
       await expect(resolver.resolve(urlIdentifiers(1_000))).resolves.toHaveLength(1_000);
       await expect(resolver.resolve(urlIdentifiers(2))).resolves.toEqual([
@@ -245,7 +245,7 @@ describe("Accountsとの通信", () => {
           : { status: "no_match" },
       );
 
-      await expect(gateway.openResolver(connection).resolve(urlIdentifiers(2))).resolves.toEqual([
+      await expect(gateway.openSession(connection).resolve(urlIdentifiers(2))).resolves.toEqual([
         { status: "INVALID_INPUT" },
         { status: "NO_MATCH" },
       ]);
@@ -260,7 +260,7 @@ describe("Accountsとの通信", () => {
           recipient: { type: "URL", profileUrls: [`https://example.org/${index}`] },
         })),
         [connection],
-        (target) => gateway.openResolver(target),
+        (target) => gateway.openSession(target),
       );
 
       expect(fake.resolveRequests.map((identifiers) => identifiers.length)).toEqual([1_000, 5]);
@@ -269,7 +269,7 @@ describe("Accountsとの通信", () => {
 
     it("DPoP-Nonceを求められたら、受け取ったnonceで1回だけ送り直す", async () => {
       const connection = await registerConnection();
-      const resolver = gateway.openResolver(connection);
+      const resolver = gateway.openSession(connection);
       await resolver.resolve(urlIdentifiers(1));
       fake.requireDpopNonce("resource-nonce");
 
@@ -282,7 +282,7 @@ describe("Accountsとの通信", () => {
 
       await expect(
         gateway
-          .openResolver({ ...connection, clientId: "unregistered-client" })
+          .openSession({ ...connection, clientId: "unregistered-client" })
           .resolve(urlIdentifiers(1)),
       ).rejects.toMatchObject({ reason: "CLIENT_UNAUTHORIZED" });
       expectFailureLogged("resolveAccountsIdentities", "CLIENT_UNAUTHORIZED");
@@ -367,7 +367,7 @@ describe("Accountsとの通信", () => {
       outboundNetwork.use(http.all(fake.resolveEndpoint, respond));
 
       await expect(
-        gateway.openResolver(connection).resolve(urlIdentifiers(1)),
+        gateway.openSession(connection).resolve(urlIdentifiers(1)),
       ).rejects.toMatchObject({ reason, retryAfter });
     });
 
@@ -386,12 +386,165 @@ describe("Accountsとの通信", () => {
       );
 
       await expect(
-        shortGateway.openResolver(connection).resolve(urlIdentifiers(1)),
+        shortGateway.openSession(connection).resolve(urlIdentifiers(1)),
       ).rejects.toMatchObject({ reason: "TIMEOUT" });
       expectFailureLogged("resolveAccountsIdentities", "TIMEOUT");
     });
   });
+
+  // --------------------------------------------------
+  // 外部アカウント一覧
+  // --------------------------------------------------
+
+  describe("外部アカウント一覧の取得", () => {
+    it("契約の項目だけを残した一覧を返し、照合と同じ要求の中ではAccess Tokenを使い回す", async () => {
+      const connection = await registerConnection();
+      fake.setExternalAccounts("user-1", [
+        {
+          ...PROVIDED_ACCOUNT,
+          email: "alice@example.com",
+          verifications: [{ ...PROVIDED_ACCOUNT.verifications[0], failureCode: null }],
+        },
+      ]);
+      const session = gateway.openSession(connection);
+
+      await session.resolve(urlIdentifiers(1));
+      await expect(session.listExternalAccounts("user-1")).resolves.toEqual([PROVIDED_ACCOUNT]);
+      expect(fake.tokenRequestCount).toBe(1);
+      expect(fake.externalAccountsRequests).toEqual(["user-1"]);
+    });
+
+    it.each<[string, unknown[] | null]>([
+      ["提供中の外部アカウントが0件", []],
+      ["対象のユーザーがいないか提供中でない404", null],
+    ])("%sなら、空の一覧を返す", async (_, externalAccounts) => {
+      const connection = await registerConnection();
+      fake.setExternalAccounts("user-1", externalAccounts);
+
+      await expect(gateway.openSession(connection).listExternalAccounts("user-1")).resolves.toEqual(
+        [],
+      );
+      expect(logWriter.entries).toEqual([]);
+    });
+
+    it("DPoP-Nonceを求められたら、受け取ったnonceで1回だけ送り直す", async () => {
+      const connection = await registerConnection();
+      fake.setExternalAccounts("user-1", [PROVIDED_ACCOUNT]);
+      const session = gateway.openSession(connection);
+      await session.resolve(urlIdentifiers(1));
+      fake.requireDpopNonce("resource-nonce");
+
+      await expect(session.listExternalAccounts("user-1")).resolves.toEqual([PROVIDED_ACCOUNT]);
+    });
+
+    it.each<[number, string, string | null]>([
+      [401, "CLIENT_UNAUTHORIZED", null],
+      [403, "CLIENT_UNAUTHORIZED", null],
+      [429, "UNAVAILABLE", "60"],
+      [500, "UNAVAILABLE", null],
+      [503, "UNAVAILABLE", null],
+      [400, "UNAVAILABLE", null],
+      [413, "UNAVAILABLE", null],
+      [415, "UNAVAILABLE", null],
+      [405, "INVALID_RESPONSE", null],
+    ])("一覧取得APIの応答が%iなら、%sで失敗する", async (status, reason, retryAfter) => {
+      const connection = await registerConnection();
+      fake.failExternalAccounts(status);
+
+      await expect(
+        gateway.openSession(connection).listExternalAccounts("user-1"),
+      ).rejects.toMatchObject({ reason, retryAfter });
+      expectFailureLogged("listAccountsExternalAccounts", reason);
+    });
+
+    it.each<[string, () => Response, string]>([
+      ["JSONでない200", () => new HttpResponse("<html>", { status: 200 }), "INVALID_RESPONSE"],
+      [
+        "契約と型が違う外部アカウント",
+        () =>
+          HttpResponse.json({
+            accountsOrigin: ORIGIN,
+            accountsUserId: "user-1",
+            externalAccounts: [{ ...PROVIDED_ACCOUNT, verificationStatus: "pending" }],
+          }),
+        "INVALID_RESPONSE",
+      ],
+      [
+        "別のoriginの一覧",
+        () =>
+          HttpResponse.json({
+            accountsOrigin: "https://other.example.com",
+            accountsUserId: "user-1",
+            externalAccounts: [],
+          }),
+        "INVALID_RESPONSE",
+      ],
+      [
+        "別のユーザーの一覧",
+        () =>
+          HttpResponse.json({
+            accountsOrigin: ORIGIN,
+            accountsUserId: "user-2",
+            externalAccounts: [],
+          }),
+        "INVALID_RESPONSE",
+      ],
+      ["通信失敗", () => HttpResponse.error(), "UNAVAILABLE"],
+    ])("一覧取得APIの応答が%sなら、%sで失敗する", async (_, respond, reason) => {
+      const connection = await registerConnection();
+      outboundNetwork.use(http.all(fake.externalAccountsEndpoint, respond));
+
+      await expect(
+        gateway.openSession(connection).listExternalAccounts("user-1"),
+      ).rejects.toMatchObject({ reason });
+    });
+
+    it("1回の要求が上限時間を超えたら、TIMEOUTで失敗する", async () => {
+      const connection = await registerConnection();
+      const shortGateway = createHttpAccountsGateway(
+        env,
+        { logWriter, logContext: { environment: "local" } },
+        { requestTimeoutMs: 50 },
+      );
+      outboundNetwork.use(
+        http.all(fake.externalAccountsEndpoint, async () => {
+          await delay("infinite");
+          return new HttpResponse(null, { status: 500 });
+        }),
+      );
+
+      await expect(
+        shortGateway.openSession(connection).listExternalAccounts("user-1"),
+      ).rejects.toMatchObject({ reason: "TIMEOUT" });
+      expectFailureLogged("listAccountsExternalAccounts", "TIMEOUT");
+    });
+  });
 });
+
+/**
+ * Accountsの契約の項目だけを持つ、提供中の外部アカウント。
+ */
+const PROVIDED_ACCOUNT = {
+  service: "github",
+  displayName: "Alice",
+  identifiers: [
+    { type: "provider_account", provider: "github", accountId: "123456789" },
+    { type: "provider_username", provider: "github", username: "alice" },
+    { type: "url", url: "https://github.com/alice" },
+  ],
+  linkedAt: "2026-09-01T00:00:00Z",
+  verificationStatus: "verified",
+  verifications: [
+    {
+      method: "oauth",
+      identifiers: [{ type: "provider_account", provider: "github", accountId: "123456789" }],
+      verifiedAt: "2026-09-01T00:00:00Z",
+      checkedAt: "2026-09-01T00:00:00Z",
+      result: "verified",
+      evidenceUrl: null,
+    },
+  ],
+} as const;
 
 // --------------------------------------------------
 

@@ -31,12 +31,26 @@ export const ACCOUNTS_CLIENT_ID_MAX_LENGTH = 255;
 export const ACCOUNTS_APPLICATION_NAME = "Freeism Points";
 
 /**
+ * Accounts連携の、Better Authの認証元のID（`account.provider_id`）の接頭辞。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#accounts認証apiの処理
+ */
+export const ACCOUNTS_PROVIDER_ID_PREFIX = "accounts-";
+
+/**
  * 接続先の、Better Authの認証元のID（`account.provider_id`）を返す。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#accounts認証apiの処理
  * @see ./accounts-connection.test.ts
  */
 export function providerIdOf(connectionId: string): string {
-  return `accounts-${connectionId}`;
+  return `${ACCOUNTS_PROVIDER_ID_PREFIX}${connectionId}`;
+}
+
+/**
+ * Accounts連携の認証元のIDから、接続先IDを返す。
+ * @see ./accounts-connection.test.ts
+ */
+export function connectionIdOf(providerId: string): string {
+  return providerId.slice(ACCOUNTS_PROVIDER_ID_PREFIX.length);
 }
 
 /**

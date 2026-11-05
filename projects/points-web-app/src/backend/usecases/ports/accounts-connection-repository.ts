@@ -66,6 +66,12 @@ export interface AccountsConnectionRepository {
   findOpenByOrigin(origin: string): Promise<AccountsConnection | null>;
 
   /**
+   * 利用可能（`ACTIVE`）な接続先を、要求に使う鍵とともに返す。
+   * 利用可能でないか存在しなければ`null`を返す。
+   */
+  findActiveSecret(id: string): Promise<AccountsConnectionSecret | null>;
+
+  /**
    * 利用可能（`ACTIVE`）な接続先を、要求に使う鍵とともに作成日時・IDの昇順で返す。
    */
   listActiveSecrets(): Promise<AccountsConnectionSecret[]>;
