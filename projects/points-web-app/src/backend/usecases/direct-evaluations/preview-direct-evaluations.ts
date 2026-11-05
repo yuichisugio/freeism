@@ -36,9 +36,19 @@ export async function previewDirectEvaluations(
   });
   const confirmations = planned.map(confirmationOf);
   return {
-    entries: confirmations.map(
-      ({ recipient: _recipient, memo: _memo, ...confirmation }) => confirmation,
-    ),
+    entries: confirmations.map(previewEntryOf),
     validationHash: await validationHashOf(evaluationCriterionId, confirmations),
   };
+}
+
+/**
+ * 件の確認項目から、確認の応答に返さない宛先の入力とメモを外す。
+ * CSVの確認の行も同じ項目にする。
+ */
+export function previewEntryOf({
+  recipient: _recipient,
+  memo: _memo,
+  ...entry
+}: DirectEvaluationConfirmation): DirectEvaluationPreviewEntry {
+  return entry;
 }

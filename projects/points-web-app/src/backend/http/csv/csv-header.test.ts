@@ -60,4 +60,12 @@ describe("mapHeader", () => {
       headerError("name", "CSV_HEADER_DUPLICATED"),
     ]);
   });
+
+  it("重複・未定義の列名の誤りは先頭の20件で打ち切り、後ろにある操作の列は不足としない", () => {
+    const unknown = Array.from({ length: 30 }, (_, index) => `extra${index}`);
+
+    expect(headerErrorsOf([...unknown, ...COLUMNS])).toEqual(
+      unknown.slice(0, 20).map((name) => headerError(name, "CSV_HEADER_UNKNOWN")),
+    );
+  });
 });

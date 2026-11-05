@@ -25,6 +25,8 @@ import { requireIdempotencyKey } from "../middleware/idempotency-key-middleware"
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
 import {
   deleteQuerySchema,
+  evaluationCriterionDescriptionSchema,
+  evaluationCriterionNameSchema,
   evaluationMonthSchema,
   positiveAmountSchema,
   relatedUrlSchema,
@@ -64,28 +66,11 @@ const settingEntries = {
 };
 
 /**
- * 評価軸の名前。
- * NFCへ正規化してから、Unicodeのコードポイント数で1〜30文字を検査する。
- */
-export const nameSchema = v.pipe(v.string(), v.normalize("NFC"), v.nonEmpty(), v.maxCodePoints(30));
-
-/**
- * 評価軸の説明。
- * 前後の空白は除かずにNFCへ正規化し、1〜200文字を検査する。
- */
-export const descriptionSchema = v.pipe(
-  v.string(),
-  v.normalize("NFC"),
-  v.nonEmpty(),
-  v.maxCodePoints(200),
-);
-
-/**
  * 評価軸の作成が受け付ける本文。
  */
 const createSchema = v.object({
-  name: nameSchema,
-  description: descriptionSchema,
+  name: evaluationCriterionNameSchema,
+  description: evaluationCriterionDescriptionSchema,
   ...settingEntries,
 });
 
@@ -98,8 +83,8 @@ const createSchema = v.object({
 const patchSchema = v.pipe(
   v.object({
     expectedVersion: v.pipe(v.number(), v.safeInteger(), v.minValue(1)),
-    name: v.optional(nameSchema),
-    description: v.optional(descriptionSchema),
+    name: v.optional(evaluationCriterionNameSchema),
+    description: v.optional(evaluationCriterionDescriptionSchema),
     ...settingEntries,
   }),
   v.minEntries(2),

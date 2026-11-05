@@ -1,12 +1,7 @@
 import * as v from "valibot";
 
 import { POINT_PACKAGE_COMPONENT_LIMIT } from "../../domain/point-packages/point-package";
-import {
-  amountSchema,
-  evaluationMonthSchema,
-  httpsUrlSchema,
-  RELATED_URL_LIMIT,
-} from "../request-schemas";
+import { relatedUrlSchema } from "../request-schemas";
 
 /**
  * セルの値の検証。
@@ -47,44 +42,12 @@ export const booleanCell = v.pipe(
 );
 
 /**
- * 定義した表記のどれかを入れるセル。
- * 状態や操作の種類などを、表示言語によらない表記で受け付ける。
- */
-export function enumCell<const T extends readonly [string, ...string[]]>(values: T) {
-  return v.picklist(values);
-}
-
-/**
- * 金額のセル。
- * 書式と桁数はフォームの金額と同じとし、符号・0の可否は操作ごとの検証で足す。
- * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#金額表現
- */
-export const amountCell = amountSchema;
-
-/**
- * 更新・削除で照らす、現在の`version`のセル。
- * 1以上の安全整数を表す十進数とする。
- */
-export const versionCell = v.pipe(
-  v.string(),
-  v.regex(/^[1-9]\d*$/),
-  v.transform(Number),
-  v.safeInteger(),
-);
-
-/**
- * 評価対象月のセル。
- * UTCの年月を表す`YYYY-MM`とする。
- */
-export const evaluationMonthCell = evaluationMonthSchema;
-
-/**
  * カンマ区切りのURLの一覧のセル。
  * 各URLの前後の空白は除き、区切りのカンマをURL内の文字として扱わない。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#列名と入力値
  */
-export function urlListCell(max: number, itemSchema: CellSchema = httpsUrlSchema) {
-  return v.pipe(v.string(), v.transform(splitList), urlArraySchema(max, itemSchema));
+export function urlListCell(max: number, itemSchema: CellSchema) {
+  return v.pipe(v.string(), v.transform(splitList), v.array(itemSchema), v.maxLength(max));
 }
 
 /**
@@ -95,7 +58,7 @@ export function urlListCell(max: number, itemSchema: CellSchema = httpsUrlSchema
 export const relatedUrlUpdateCell = v.pipe(
   v.string(),
   v.transform((cell) => (cell === "" ? undefined : cell === "[]" ? [] : splitList(cell))),
-  v.optional(urlArraySchema(RELATED_URL_LIMIT, httpsUrlSchema)),
+  v.optional(relatedUrlSchema),
 );
 
 /**
@@ -165,13 +128,6 @@ export function blankWhen<TRow extends Record<string, unknown>>(
  */
 function splitList(cell: string): string[] {
   return cell.split(",").map((item) => item.trim());
-}
-
-/**
- * URLの一覧を、件数の上限まで受け付ける。
- */
-function urlArraySchema<S extends CellSchema>(max: number, itemSchema: S) {
-  return v.pipe(v.array(itemSchema), v.maxLength(max));
 }
 
 /**

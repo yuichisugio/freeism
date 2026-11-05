@@ -126,6 +126,16 @@ export function progressIdempotencyResult<TData>(
   return { ...result, ...pending, data, expiresAt: expiresAtOf(pending, committedAt) };
 }
 
+/**
+ * 続きを登録しなかった確定の結果を、同じ一括確定で続きを終えた保存先の結果に合わせる。
+ * 要求本文に残りがある結果は完了にしないため、変わるのは続きの有無だけになる。
+ * 残りのない結果は期限と`completion`も変わるため、そのまま返し、冪等な実行に続きを確かめて読み直させる。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#分割確定と再開
+ */
+export function withoutFollowUp<TData>(result: IdempotencyResult<TData>): IdempotencyResult<TData> {
+  return result.inputPending ? { ...result, followUpPending: false } : result;
+}
+
 // --------------------------------------------------
 
 /**

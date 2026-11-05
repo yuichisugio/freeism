@@ -20,6 +20,7 @@ import {
 } from "../../../usecases/ports/direct-evaluation-repository";
 import { isUniqueViolation } from "../d1-errors";
 import { account } from "../schema/auth";
+import { pointLedgerEntry } from "../schema/point-ledger";
 import {
   progressIdempotencyResultQueries,
   saveIdempotencyResultQueries,
@@ -27,8 +28,8 @@ import {
 import { isOriginPositionInverted, originPositionGuardQueries } from "./d1-ledger-position-queries";
 import { pointResultNotificationQueries } from "./d1-notification-queries";
 import {
-  registerLedgerFollowUpQueries,
-  startLedgerFollowUpQueries,
+  finishIdempotencyResultQueries,
+  registerRecipientFollowUpQuery,
 } from "./d1-ledger-follow-up-queries";
 import {
   findPointAccountStates,
@@ -89,23 +90,34 @@ export class D1DirectEvaluationRepository implements DirectEvaluationRepository 
     const [firstOrigin, ...restOrigins] = commit.originLedgerEntryIds;
     const originLedgerEntryIds =
       firstOrigin === undefined ? null : ([firstOrigin, ...restOrigins] as const);
-    // 続きの行は初回行から写すため、初回行の後に入れる。
-    const resultQueries = commit.start
-      ? originLedgerEntryIds === null
+    // 即時受領の件の受取人は、初回行の本人とする。
+    const followUp =
+      originLedgerEntryIds === null
+        ? null
+        : registerRecipientFollowUpQuery(this.db, {
+            idempotencyResultId: result.id,
+            originLedgerEntryIds,
+            recipientUserId: pointLedgerEntry.userId,
+            registeredAt: committedAt,
+          });
+    // 続きの行は初回行から写すため、初回行と結果の後に入れる。
+    // 続きを登録しなかった結果は、最後の文で続きを終える。
+    const resultQueries = [
+      ...(commit.start
         ? saveIdempotencyResultQueries(this.db, result)
-        : startLedgerFollowUpQueries(this.db, { result, originLedgerEntryIds })
-      : [
-          ...(originLedgerEntryIds === null
-            ? []
-            : registerLedgerFollowUpQueries(this.db, {
-                idempotencyResultId: result.id,
-                originLedgerEntryIds,
-                registeredAt: committedAt,
-              })),
-          ...progressIdempotencyResultQueries(this.db, result),
-        ];
+        : progressIdempotencyResultQueries(this.db, result)),
+      ...(followUp === null
+        ? []
+        : [
+            followUp,
+            ...finishIdempotencyResultQueries(this.db, {
+              idempotencyResultId: result.id,
+              completedAt: committedAt,
+            }),
+          ]),
+    ];
     // 直接評価の初回行はどれも元取引の初回行のため、最初の行の位置より後の元取引・契機がないことを先に確かめる。
-    const [first, ...rest] = [
+    const queries = [
       ...originPositionGuardQueries(this.db, { at: committedAt, id: entries[0]!.id }),
       ...pointLedgerCommitQueries(this.db, { now: committedAt, entries, accountWrites }),
       // 複数の単位で確定する同じ要求は、同じ冪等性の結果を確定元にして同じ通知へ額を足す。
@@ -117,9 +129,12 @@ export class D1DirectEvaluationRepository implements DirectEvaluationRepository 
       }),
       ...resultQueries,
     ];
+    const [first, ...rest] = queries;
     try {
-      await this.db.batch([first!, ...rest]);
-      return "COMMITTED";
+      const results = await this.db.batch([first!, ...rest]);
+      if (followUp === null) return "COMMITTED";
+      const registered = results[queries.indexOf(followUp)] as readonly unknown[];
+      return registered.length > 0 ? "COMMITTED" : "COMMITTED_WITHOUT_FOLLOW_UP";
     } catch (error) {
       if (isPointAccountConflict(error)) return "ACCOUNT_CONFLICT";
       if (isOriginPositionInverted(error)) return "POSITION_INVERTED";

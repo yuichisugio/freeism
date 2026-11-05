@@ -1,13 +1,12 @@
 import { nanoid } from "nanoid";
 
 import {
-  changesCalculation,
   DEFAULT_EVALUATION_CRITERION_SETTINGS,
   type EvaluationCriterionSettings,
 } from "../../domain/evaluation-criteria/evaluation-criterion";
 import { formatAmount } from "../../domain/money/amount";
-import { nextEffectiveAt } from "../../domain/versioning/effective-version";
 import type { EvaluationCriterionDraft } from "../evaluation-criteria/create-evaluation-criterion";
+import { evaluationCriterionUpdateOf } from "../evaluation-criteria/update-evaluation-criterion";
 import type { IdempotentRequest } from "../idempotency/execute-idempotently";
 import type {
   EvaluationCriterionChange,
@@ -190,30 +189,21 @@ async function planEvaluationCriterionRows(
           change: { action: "DELETE", criterion, expectedVersion, now },
         };
       }
-      const settings = { ...criterion, ...input.patch };
+      const update = evaluationCriterionUpdateOf(criterion, input.patch, {
+        expectedVersion,
+        actorId,
+        now,
+      });
       return {
         view: {
           row,
           action: "UPDATE",
           evaluationCriterionId: id,
           expectedVersion,
-          ...viewOf(settings),
+          ...viewOf(update.settings),
         },
         result: { row, action: "UPDATE", id, version: expectedVersion + 1 },
-        change: {
-          action: "UPDATE",
-          update: {
-            id,
-            expectedVersion,
-            settings,
-            actorId,
-            now,
-            statusChanged: settings.status !== criterion.status,
-            nextVersionEffectiveAt: changesCalculation(criterion, settings)
-              ? nextEffectiveAt(now, criterion.latestEffectiveAt)
-              : null,
-          },
-        },
+        change: { action: "UPDATE", update },
       };
     },
   );

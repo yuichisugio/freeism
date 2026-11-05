@@ -1,8 +1,10 @@
 import {
   changesCalculation,
+  type EvaluationCriterion,
   type EvaluationCriterionSettings,
 } from "../../domain/evaluation-criteria/evaluation-criterion";
 import { nextEffectiveAt } from "../../domain/versioning/effective-version";
+import type { EvaluationCriterionUpdate } from "../ports/evaluation-criterion-repository";
 import type { AuditContext, LogWriter } from "../ports/log-writer";
 import { runAudited } from "../run-audited";
 import { UsecaseError } from "../usecase-error";
@@ -42,29 +44,51 @@ export async function updateEvaluationCriterion(
     async () => {
       const { criterion } = await findManagedEvaluationCriterion(dependencies, { id, actorId });
       if (criterion.version !== expectedVersion) throw new UsecaseError("VERSION_CONFLICT");
-      const settings = { ...criterion, ...patch };
-      const now = Date.now();
-      const statusChanged = settings.status !== criterion.status;
-      const saved = await dependencies.criteria.update({
-        id,
+      const update = evaluationCriterionUpdateOf(criterion, patch, {
         expectedVersion,
-        settings,
         actorId,
-        now,
-        statusChanged,
-        nextVersionEffectiveAt: changesCalculation(criterion, settings)
-          ? nextEffectiveAt(now, criterion.latestEffectiveAt)
-          : null,
+        now: Date.now(),
       });
+      const saved = await dependencies.criteria.update(update);
       if (!saved) throw new UsecaseError("VERSION_CONFLICT");
       return {
         revision: { id, version: expectedVersion + 1 },
-        statusChange: statusChanged
-          ? { previousStatus: criterion.status, nextStatus: settings.status }
+        statusChange: update.statusChanged
+          ? { previousStatus: criterion.status, nextStatus: update.settings.status }
           : {},
       };
     },
     ({ statusChange }) => statusChange,
   );
   return revision;
+}
+
+// --------------------------------------------------
+
+/**
+ * 更新前の評価軸と指定した項目から、保存する更新を作る。
+ * 計算条件（分配方式・最小単位・利用状態）が変わる場合だけ、新しいバージョンの適用開始時刻を決める。
+ * CSVのまとめての更新も同じ作り方を使う。
+ */
+export function evaluationCriterionUpdateOf(
+  criterion: EvaluationCriterion,
+  patch: Partial<EvaluationCriterionSettings>,
+  {
+    expectedVersion,
+    actorId,
+    now,
+  }: Pick<EvaluationCriterionUpdate, "expectedVersion" | "actorId" | "now">,
+): EvaluationCriterionUpdate {
+  const settings = { ...criterion, ...patch };
+  return {
+    id: criterion.id,
+    expectedVersion,
+    settings,
+    actorId,
+    now,
+    statusChanged: settings.status !== criterion.status,
+    nextVersionEffectiveAt: changesCalculation(criterion, settings)
+      ? nextEffectiveAt(now, criterion.latestEffectiveAt)
+      : null,
+  };
 }

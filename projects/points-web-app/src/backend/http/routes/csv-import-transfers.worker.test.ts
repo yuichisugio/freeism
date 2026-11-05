@@ -268,6 +268,21 @@ describe("譲渡のCSVの確定", () => {
     expect(followUps).toEqual([]);
   });
 
+  it("自動分配の設定のない受取人への行は続きを登録せず、1要求で12行以上を確定する", async () => {
+    const { browser, senderId, criterionId, recipientId } = await setUp("100");
+    const csv = csvOf(...Array.from({ length: 20 }, () => [criterionId, "1", recipientId]));
+    const validationHash = await validationHashOf(browser, csv);
+    const send = () => commitCsv(browser, OPERATION, csv, validationHash, "transfer-plain-key");
+
+    const first = await commitDataOf(await send());
+
+    // 1行の確定は、状態の読み出しと確定のbatchの2回で終える。
+    expect(first.completedRowCount).toBeGreaterThanOrEqual(12);
+    const last = (await resendUntilCompleted(send, first)).at(-1)!;
+    expect(last).toMatchObject({ completion: "COMPLETED", completedRowCount: 20 });
+    expect(await debitRowNumbersOf(senderId)).toHaveLength(20);
+  });
+
   it("確定の前に宛先が退会したら、その行の誤りで全行を反映しない", async () => {
     const { browser, senderId, criterionId, recipientId } = await setUp();
     const other = await insertUser();

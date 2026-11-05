@@ -19,10 +19,13 @@ import { user } from "../schema/auth";
 import { evaluationCriterion, evaluationCriterionVersion } from "../schema/evaluation-criterion";
 import { pointAccount, pointLedgerEntry } from "../schema/point-ledger";
 import { latestVersion } from "./d1-evaluation-criterion-repository";
-import { progressIdempotencyResultQueries } from "./d1-idempotency-result-repository";
 import {
-  registerLedgerFollowUpQueries,
-  startLedgerFollowUpQueries,
+  progressIdempotencyResultQueries,
+  saveIdempotencyResultQueries,
+} from "./d1-idempotency-result-repository";
+import {
+  finishIdempotencyResultQueries,
+  registerRecipientFollowUpQuery,
 } from "./d1-ledger-follow-up-queries";
 import { isOriginPositionInverted, originPositionGuardQueries } from "./d1-ledger-position-queries";
 import { pointResultNotificationQueries } from "./d1-notification-queries";
@@ -128,9 +131,16 @@ export class D1TransferRepository implements TransferRepository {
     start,
   }: TransferCommit<TData>): Promise<TransferCommitOutcome> {
     const [debit] = entries;
+    const followUp = registerRecipientFollowUpQuery(this.db, {
+      idempotencyResultId: result.id,
+      originLedgerEntryIds: [debit.id],
+      recipientUserId,
+      registeredAt: committedAt,
+    });
     // 引き落としの行は元取引の初回行のため、その位置より後の元取引・契機がないことを先に確かめる。
-    // 続きの行は初回行から写すため、初回行の後に入れる。
-    const [first, ...rest] = [
+    // 続きの行は初回行から写すため、初回行と結果の後に入れる。
+    // 続きを登録しなかった結果は、最後の文で続きを終える。
+    const queries = [
       ...originPositionGuardQueries(this.db, { at: committedAt, id: debit.id }),
       ...pointLedgerCommitQueries(this.db, { now: committedAt, entries, accountWrites }),
       // 受取人の分配の続きも、同じ冪等性の結果を確定元にして同じ通知へ額を足す。
@@ -142,19 +152,19 @@ export class D1TransferRepository implements TransferRepository {
       }),
       this.preconditionGuardQuery(debit.id, criterion, recipientUserId),
       ...(start
-        ? startLedgerFollowUpQueries(this.db, { result, originLedgerEntryIds: [debit.id] })
-        : [
-            ...registerLedgerFollowUpQueries(this.db, {
-              idempotencyResultId: result.id,
-              originLedgerEntryIds: [debit.id],
-              registeredAt: committedAt,
-            }),
-            ...progressIdempotencyResultQueries(this.db, result),
-          ]),
+        ? saveIdempotencyResultQueries(this.db, result)
+        : progressIdempotencyResultQueries(this.db, result)),
+      followUp,
+      ...finishIdempotencyResultQueries(this.db, {
+        idempotencyResultId: result.id,
+        completedAt: committedAt,
+      }),
     ];
+    const [first, ...rest] = queries;
     try {
-      await this.db.batch([first!, ...rest]);
-      return "COMMITTED";
+      const results = await this.db.batch([first!, ...rest]);
+      const registered = results[queries.indexOf(followUp)] as readonly unknown[];
+      return registered.length > 0 ? "COMMITTED" : "COMMITTED_WITHOUT_FOLLOW_UP";
     } catch (error) {
       if (
         isPointAccountConflict(error) ||

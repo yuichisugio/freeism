@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { CountingD1Database } from "../../infrastructure/db/counting-d1-database";
 import {
   captureAuditLogs,
   commitCsv,
@@ -19,6 +20,7 @@ import {
   axisOf,
   createPointPackage,
   insertPackageAdminMember,
+  insertPointPackage,
   insertPublicAxes,
   packageOf,
 } from "../../test/support/point-packages";
@@ -269,10 +271,67 @@ describe("パッケージのCSVの検証", () => {
 });
 
 /**
+ * 呼び出しを数えるD1を見張り、要求を送ってその要求で作られたPointsのD1の呼び出し回数を返す関数を作る。
+ * 認証が使い回すD1は、見張り始めてからそれまでの要求で現れたものとして除く。
+ */
+function watchPointsD1Calls(): (send: () => Promise<Response>) => Promise<number[]> {
+  const prepare = vi.spyOn(CountingD1Database.prototype, "prepare");
+  const batch = vi.spyOn(CountingD1Database.prototype, "batch");
+  const databasesOf = () =>
+    new Set([...prepare.mock.contexts, ...batch.mock.contexts] as CountingD1Database[]);
+  return async (send) => {
+    const before = databasesOf();
+    expect((await send()).status).toBe(200);
+    return [...databasesOf()]
+      .filter((database) => !before.has(database))
+      .map((database) => database.callCount);
+  };
+}
+
+/**
  * パッケージのCSVの確定を確かめる。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#post-apiv1csv-importsoperation
  */
 describe("パッケージのCSVの確定", () => {
+  it("行ごとに違う深さ2の子パッケージを持つ20行の検証と確定を、それぞれD1の呼び出し40回以下で終える", async () => {
+    const { browser, userId } = await signInAsNewUser();
+    const [axis] = await insertPublicAxes(userId, 1);
+    const children = await Promise.all(
+      Array.from({ length: 20 }, async () => {
+        const grandchild = await insertPointPackage(userId, [
+          { effectiveAt: 0, components: [{ type: "AXIS", id: axis!, weight: 1 }] },
+        ]);
+        return insertPointPackage(userId, [
+          { effectiveAt: 0, components: [{ type: "PACKAGE", id: grandchild, weight: 1 }] },
+        ]);
+      }),
+    );
+    const csv = csvOf(
+      ...children.map((child, index) =>
+        saveRow({ name: `新規${index}`, components: `PACKAGE:${child}:1` }),
+      ),
+    );
+    const pointsD1CallsOf = watchPointsD1Calls();
+    // 認証が使い回すD1を、測る前の要求で現れさせる。
+    await previewCsv(browser, OPERATION, csvOf(saveRow({ components: `AXIS:${axis}:1` })));
+
+    let validationHash = "";
+    const previewCalls = await pointsD1CallsOf(async () => {
+      const response = await previewCsv(browser, OPERATION, csv);
+      validationHash = (await response.clone().json<{ data: { validationHash: string } }>()).data
+        .validationHash;
+      return response;
+    });
+    const commitCalls = await pointsD1CallsOf(() =>
+      commitCsv(browser, OPERATION, csv, validationHash),
+    );
+
+    expect(previewCalls.length).toBeGreaterThan(0);
+    expect(Math.max(...previewCalls)).toBeLessThanOrEqual(40);
+    expect(commitCalls.length).toBeGreaterThan(0);
+    expect(Math.max(...commitCalls)).toBeLessThanOrEqual(40);
+  });
+
   it("作成・更新・削除と冪等性の結果を一括で確定し、説明・関連URLの空欄を空にする", async () => {
     const { browser } = await signInAsNewUser();
     const axis = await createEvaluationCriterion(browser, { isPublic: true });

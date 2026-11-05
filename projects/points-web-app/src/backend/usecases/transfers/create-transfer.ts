@@ -87,7 +87,7 @@ export async function createTransfer(
               committedAt,
             });
             const [debit] = entries;
-            // 受取人に自動分配がなくても続きを登録し、分配のエンジンがすぐに終えて結果を完了にする。
+            // 受取人に自動分配の設定がなければ、保存先が続きを登録せずに同じ確定で結果を完了にする。
             const result = createIdempotencyResult<TransferResultData>({
               scope: idempotentRequest.scope,
               requestHash: idempotentRequest.requestHash,
@@ -114,7 +114,8 @@ export async function createTransfer(
               result,
               start: true,
             });
-            if (outcome === "COMMITTED") return result;
+            // 続きを登録しなかった結果は、冪等な実行が続きのないことを確かめて読み直す。
+            if (outcome === "COMMITTED" || outcome === "COMMITTED_WITHOUT_FOLLOW_UP") return result;
             if (outcome === "DUPLICATE_INPUT") break;
           }
           // 前提の変更が続いたか、同じキーの要求が先に確定したため、確定せずに共通のエラー処理へ任せる。

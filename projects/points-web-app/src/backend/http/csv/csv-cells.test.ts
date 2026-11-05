@@ -3,12 +3,10 @@ import * as v from "valibot";
 import { describe, expect, it } from "vite-plus/test";
 
 import { formatAmount } from "../../domain/money/amount";
+import { amountSchema, evaluationMonthSchema, httpsUrlSchema } from "../request-schemas";
 import {
-  amountCell,
   booleanCell,
   componentsCell,
-  enumCell,
-  evaluationMonthCell,
   optionalCell,
   relatedUrlUpdateCell,
   requiredCell,
@@ -47,18 +45,18 @@ describe("必須と任意", () => {
 
   it("空白だけのセルは空欄と区別し、値として検証する", () => {
     expect(check(requiredCell(v.string()), " ")).toEqual({ output: " " });
-    expect(codesOf(requiredCell(amountCell), " ")).toEqual(["CHECK"]);
-    expect(codesOf(optionalCell(amountCell), " ")).toEqual(["CHECK"]);
+    expect(codesOf(requiredCell(amountSchema), " ")).toEqual(["CHECK"]);
+    expect(codesOf(optionalCell(amountSchema), " ")).toEqual(["CHECK"]);
   });
 
   it("任意のセルの空欄は値なしとし、値があれば検証する", () => {
-    expect(check(optionalCell(enumCell(["ACTIVE", "INACTIVE"])), "")).toEqual({
+    expect(check(optionalCell(v.picklist(["ACTIVE", "INACTIVE"])), "")).toEqual({
       output: undefined,
     });
-    expect(check(optionalCell(enumCell(["ACTIVE", "INACTIVE"])), "ACTIVE")).toEqual({
+    expect(check(optionalCell(v.picklist(["ACTIVE", "INACTIVE"])), "ACTIVE")).toEqual({
       output: "ACTIVE",
     });
-    expect(codesOf(optionalCell(enumCell(["ACTIVE", "INACTIVE"])), "active")).toEqual([
+    expect(codesOf(optionalCell(v.picklist(["ACTIVE", "INACTIVE"])), "active")).toEqual([
       "INVALID_TYPE",
     ]);
   });
@@ -77,7 +75,7 @@ describe("金額", () => {
   it.each(["0", "-1", "0.0001", "123456789012345678901234567890.1234"])(
     "%s を十進数として受け付ける",
     (cell) => {
-      const { output } = check(requiredCell(amountCell), cell);
+      const { output } = check(requiredCell(amountSchema), cell);
 
       expect(formatAmount(output as BigNumber)).toBe(cell);
     },
@@ -92,28 +90,32 @@ describe("金額", () => {
     ["先頭の0", "01"],
     ["前後の空白", " 1"],
   ])("%sを拒否する", (_, cell) => {
-    expect(codesOf(requiredCell(amountCell), cell)).toEqual(["CHECK"]);
+    expect(codesOf(requiredCell(amountSchema), cell)).toEqual(["CHECK"]);
   });
 });
 
 describe("評価対象月", () => {
   it("UTCの年月 YYYY-MM だけを受け付ける", () => {
-    expect(check(requiredCell(evaluationMonthCell), "2026-11")).toEqual({ output: "2026-11" });
-    expect(codesOf(requiredCell(evaluationMonthCell), "2026/11")).toEqual(["REGEX"]);
-    expect(codesOf(requiredCell(evaluationMonthCell), "11/2026")).toEqual(["REGEX"]);
-    expect(codesOf(requiredCell(evaluationMonthCell), "2026-13")).toEqual(["REGEX"]);
+    expect(check(requiredCell(evaluationMonthSchema), "2026-11")).toEqual({ output: "2026-11" });
+    expect(codesOf(requiredCell(evaluationMonthSchema), "2026/11")).toEqual(["REGEX"]);
+    expect(codesOf(requiredCell(evaluationMonthSchema), "11/2026")).toEqual(["REGEX"]);
+    expect(codesOf(requiredCell(evaluationMonthSchema), "2026-13")).toEqual(["REGEX"]);
   });
 });
 
 describe("複数URL", () => {
   it("カンマ区切りのURLを、前後の空白を除いて順に読む", () => {
-    expect(check(requiredCell(urlListCell(5)), "https://a.example/x, https://b.example")).toEqual({
+    expect(
+      check(requiredCell(urlListCell(5, httpsUrlSchema)), "https://a.example/x, https://b.example"),
+    ).toEqual({
       output: ["https://a.example/x", "https://b.example"],
     });
   });
 
   it("URL内の %2C はそのまま保ち、自動で変換しない", () => {
-    expect(check(requiredCell(urlListCell(5)), "https://a.example/?q=1%2C2")).toEqual({
+    expect(
+      check(requiredCell(urlListCell(5, httpsUrlSchema)), "https://a.example/?q=1%2C2"),
+    ).toEqual({
       output: ["https://a.example/?q=1%2C2"],
     });
   });
@@ -122,12 +124,12 @@ describe("複数URL", () => {
     const urls = (count: number) =>
       Array.from({ length: count }, (_, index) => `https://a.example/${index}`).join(",");
 
-    expect(check(requiredCell(urlListCell(5)), urls(5)).output).toHaveLength(5);
-    expect(codesOf(requiredCell(urlListCell(5)), urls(6))).toEqual(["MAX_LENGTH"]);
+    expect(check(requiredCell(urlListCell(5, httpsUrlSchema)), urls(5)).output).toHaveLength(5);
+    expect(codesOf(requiredCell(urlListCell(5, httpsUrlSchema)), urls(6))).toEqual(["MAX_LENGTH"]);
   });
 
   it("URLでない要素や空の要素は、列名の入力エラーとする", () => {
-    const { errors } = check(requiredCell(urlListCell(5)), "https://a.example,,x");
+    const { errors } = check(requiredCell(urlListCell(5, httpsUrlSchema)), "https://a.example,,x");
 
     expect(errors?.length).toBeGreaterThan(0);
     for (const error of errors ?? []) {
@@ -141,7 +143,9 @@ describe("複数URL", () => {
   });
 
   it("HTTPSでないURLを拒否する", () => {
-    expect(codesOf(requiredCell(urlListCell(5)), "http://a.example")).toEqual(["CHECK"]);
+    expect(codesOf(requiredCell(urlListCell(5, httpsUrlSchema)), "http://a.example")).toEqual([
+      "CHECK",
+    ]);
   });
 });
 

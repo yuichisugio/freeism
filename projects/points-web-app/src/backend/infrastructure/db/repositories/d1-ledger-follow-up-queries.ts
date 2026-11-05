@@ -1,11 +1,16 @@
-import { and, eq, isNull, notExists, sql } from "drizzle-orm";
+import { and, desc, eq, exists, isNull, lte, notExists, type SQL, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
+import { alias, type AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 
 import {
   IDEMPOTENCY_RESULT_TTL_MS,
   type IdempotencyResult,
 } from "../../../domain/idempotency/idempotency-result";
+import {
+  autoDistributionSettingVersion,
+  autoDistributionTargetVersion,
+} from "../schema/auto-distribution-setting";
 import { correctionTrigger } from "../schema/correction-trigger";
 import { idempotencyResult } from "../schema/idempotency-result";
 import { ledgerFollowUp } from "../schema/ledger-follow-up";
@@ -46,31 +51,38 @@ export function startLedgerFollowUpQueries(
  */
 export function registerLedgerFollowUpQueries(
   db: DrizzleD1Database,
-  {
-    idempotencyResultId,
-    originLedgerEntryIds,
-    registeredAt,
-  }: {
-    idempotencyResultId: string;
-    originLedgerEntryIds: readonly [string, ...string[]];
-    registeredAt: number;
-  },
+  registration: FollowUpRegistration,
 ) {
-  // 挿入の列は表の列の順に並べる。
-  const origins = db
-    .select({
-      originLedgerEntryId: pointLedgerEntry.id,
-      idempotencyResultId: sql`${idempotencyResultId}`.as("idempotency_result_id"),
-      evaluationCriterionId: pointLedgerEntry.evaluationCriterionId,
-      affectsEvaluationTotal: pointLedgerEntry.affectsEvaluationTotal,
-      referenceAt: pointLedgerEntry.createdAt,
-      createdAt: sql`${registeredAt}`.as("created_at"),
-    })
-    .from(pointLedgerEntry)
-    .where(
-      sql`${pointLedgerEntry.id} IN (SELECT value FROM json_each(${JSON.stringify(originLedgerEntryIds)}))`,
-    );
-  return [db.insert(ledgerFollowUp).select(origins)] as const;
+  return [db.insert(ledgerFollowUp).select(followUpOriginsOf(db, registration))] as const;
+}
+
+/**
+ * 1人の受取人の自動分配を始める元取引（譲渡・直接評価）を、受取人に確定の時刻で有効な自動分配の設定があるときだけ登録する文を返す。
+ * 有効な設定は、受取人の`registeredAt`以下で最新の設定のバージョンが有効で、登録パッケージが1件以上あることとし、分配の配り手の設定の読み出しと同じ条件にする。
+ * 設定のない元取引は分配の行を作らないため、続きを登録しない。
+ * 文は登録した元取引のIDを返し、batchの結果の行の有無で登録したかが分かる。
+ * 登録しなかった結果の続きを終えるため、同じbatchの最後に`finishIdempotencyResultQueries`を入れる。
+ * 代用評価の組のように複数の根を持つ元取引には使わず、`registerLedgerFollowUpQueries`で登録する。
+ * @see ../../../../../docs/specification/v0.2.1/details/all.ja.md#分割確定と再開
+ * @see ../../../http/routes/transfer-routes.worker.test.ts
+ */
+export function registerRecipientFollowUpQuery(
+  db: DrizzleD1Database,
+  {
+    recipientUserId,
+    ...registration
+  }: FollowUpRegistration & { recipientUserId: string | AnySQLiteColumn },
+) {
+  return db
+    .insert(ledgerFollowUp)
+    .select(
+      followUpOriginsOf(
+        db,
+        registration,
+        autoDistributionEnabledAt(db, recipientUserId, registration.registeredAt),
+      ),
+    )
+    .returning({ originLedgerEntryId: ledgerFollowUp.originLedgerEntryId });
 }
 
 /**
@@ -139,4 +151,79 @@ export function finishIdempotencyResultQueries(
         ),
       ),
   ] as const;
+}
+
+// --------------------------------------------------
+
+/**
+ * 続きを進める元取引の登録の内容。
+ */
+interface FollowUpRegistration {
+  idempotencyResultId: string;
+  originLedgerEntryIds: readonly [string, ...string[]];
+  registeredAt: number;
+}
+
+/**
+ * 続きの行に入れる、元取引の初回行から写した値を選ぶ問い合わせを返す。
+ * `condition`を渡すと、その条件を満たす初回行だけを選ぶ。
+ */
+function followUpOriginsOf(
+  db: DrizzleD1Database,
+  { idempotencyResultId, originLedgerEntryIds, registeredAt }: FollowUpRegistration,
+  condition?: SQL,
+) {
+  // 挿入の列は表の列の順に並べる。
+  return db
+    .select({
+      originLedgerEntryId: pointLedgerEntry.id,
+      idempotencyResultId: sql`${idempotencyResultId}`.as("idempotency_result_id"),
+      evaluationCriterionId: pointLedgerEntry.evaluationCriterionId,
+      affectsEvaluationTotal: pointLedgerEntry.affectsEvaluationTotal,
+      referenceAt: pointLedgerEntry.createdAt,
+      createdAt: sql`${registeredAt}`.as("created_at"),
+    })
+    .from(pointLedgerEntry)
+    .where(
+      and(
+        sql`${pointLedgerEntry.id} IN (SELECT value FROM json_each(${JSON.stringify(originLedgerEntryIds)}))`,
+        condition,
+      ),
+    );
+}
+
+/**
+ * 本人に、時刻`at`以下で最新の自動分配の設定のバージョンがあり、そのバージョンが有効で登録パッケージを1件以上持つ条件。
+ */
+function autoDistributionEnabledAt(
+  db: DrizzleD1Database,
+  userId: string | AnySQLiteColumn,
+  at: number,
+): SQL {
+  // 索引`(user_id, effective_at)`で、基準時刻以下の最新の1件だけを探す。
+  const effective = alias(autoDistributionSettingVersion, "effective");
+  const effectiveVersionId = db
+    .select({ id: effective.id })
+    .from(effective)
+    .where(and(eq(effective.userId, userId), lte(effective.effectiveAt, at)))
+    .orderBy(desc(effective.effectiveAt))
+    .limit(1);
+  return exists(
+    db
+      .select({ id: autoDistributionSettingVersion.id })
+      .from(autoDistributionSettingVersion)
+      .innerJoin(
+        autoDistributionTargetVersion,
+        eq(
+          autoDistributionTargetVersion.autoDistributionSettingVersionId,
+          autoDistributionSettingVersion.id,
+        ),
+      )
+      .where(
+        and(
+          eq(autoDistributionSettingVersion.id, effectiveVersionId),
+          sql`${autoDistributionSettingVersion.enabled} = 1`,
+        ),
+      ),
+  );
 }

@@ -23,7 +23,12 @@ import { auditContextOf } from "../audit-context";
 import { sessionUserOf } from "../auth/authentication-middleware";
 import { requireIdempotencyKey } from "../middleware/idempotency-key-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
-import { deleteQuerySchema, relatedUrlSchema } from "../request-schemas";
+import {
+  deleteQuerySchema,
+  pointPackageDescriptionTextSchema,
+  pointPackageNameSchema,
+  relatedUrlSchema,
+} from "../request-schemas";
 import { pageResponse, successResponse } from "../success-response";
 
 /**
@@ -41,28 +46,11 @@ export interface PointPackageRouteDependencies {
 }
 
 /**
- * パッケージの名前。
- * NFCへ正規化してから、Unicodeのコードポイント数で1〜30文字を検査する。
- */
-export const nameSchema = v.pipe(v.string(), v.normalize("NFC"), v.nonEmpty(), v.maxCodePoints(30));
-
-/**
- * パッケージの説明の文字列。
- * NFCへ正規化してから、0〜500文字かつUTF-8で2,000バイト以下を検査する。
- */
-export const descriptionTextSchema = v.pipe(
-  v.string(),
-  v.normalize("NFC"),
-  v.maxCodePoints(500),
-  v.maxBytes(2_000),
-);
-
-/**
  * パッケージの説明。
  * 説明の文字列か`null`とし、空文字は`null`にする。
  */
 const descriptionSchema = v.pipe(
-  v.nullable(descriptionTextSchema),
+  v.nullable(pointPackageDescriptionTextSchema),
   v.transform((description) => (description === "" ? null : description)),
 );
 
@@ -118,7 +106,7 @@ const settingEntries = {
  * パッケージの作成が受け付ける本文。
  */
 const createSchema = v.object({
-  name: nameSchema,
+  name: pointPackageNameSchema,
   components: componentsSchema,
   ...settingEntries,
 });
@@ -132,7 +120,7 @@ const createSchema = v.object({
 const patchSchema = v.pipe(
   v.object({
     expectedVersion: v.pipe(v.number(), v.safeInteger(), v.minValue(1)),
-    name: v.optional(nameSchema),
+    name: v.optional(pointPackageNameSchema),
     components: v.optional(componentsSchema),
     ...settingEntries,
   }),

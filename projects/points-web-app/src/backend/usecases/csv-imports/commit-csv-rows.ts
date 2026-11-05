@@ -1,16 +1,25 @@
 import type { IdempotencyResult } from "../../domain/idempotency/idempotency-result";
 import {
+  type AccountKey,
+  type AccountState,
+  type AccountWrite,
+  applyAccountWrites,
+} from "../../domain/points/point-account-plan";
+import {
   executeIdempotently,
   type IdempotencyDependencies,
   type IdempotentRequest,
 } from "../idempotency/execute-idempotently";
 import type { LogWriter } from "../ports/log-writer";
 import type { AuditTarget } from "../run-audited";
-import { UsecaseError } from "../usecase-error";
+import { UsecaseError, type UsecaseFieldError } from "../usecase-error";
 import {
   type CsvCommitData,
   type CsvRow,
   type CsvRowResult,
+  csvRowFailureOf,
+  evaluateCsvRow,
+  rowHash,
   type StoredCsvRowResult,
   validationHashOf,
 } from "./csv-import";
@@ -61,8 +70,7 @@ export interface CsvRowCommitter<
 
   /**
    * 単位の行を、`csvCommitResultOf()`で作った冪等性の結果と同じ一括確定で保存し、その結果を返す。
-   * 確定の直前に読み直して計算し直し、行の確認値が計画と変われば`CONFIRMATION_CHANGED`を投げる。
-   * 口座の競合は1回だけ試し直す。
+   * 確定の直前に読み直す範囲、確認値の照合、競合で試し直す条件は、操作ごとの実装が決める。
    * 同じキーの同じ行が先に確定していた場合と、競合が続いた場合は、確定せずに`null`を返す。
    */
   commitUnit(
@@ -93,6 +101,7 @@ const RESULT_REREAD_D1_CALLS = 1;
  * 途中の行の業務の失敗は、確定済みの最後の行番号を`lastCompletedRow`に付けて投げ直す。
  * 1行以上を確定した後の想定外の失敗は、構造化ログに残して確定済みの行までの結果を返す。
  * 監査は、この要求で確定した行数を付けて1要求1件で記録する。
+ * 行を確定しなかった成功（保存済みの結果を返す再送、続きの分配だけを進めた再送）は監査しない。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#検証確認確定
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#条件変更と再送
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#分割確定と再開
@@ -189,7 +198,15 @@ export async function commitCsvRows<
         }
       },
     });
-    logWriter.audit({ ...audit, outcome: "SUCCESS", code: "OK", affectedCount: committedRowCount });
+    // 保存済みの結果を返すだけの再送では、成功の監査を重ねない。
+    if (committedRowCount > 0) {
+      logWriter.audit({
+        ...audit,
+        outcome: "SUCCESS",
+        code: "OK",
+        affectedCount: committedRowCount,
+      });
+    }
     return result;
   } catch (error) {
     if (error instanceof UsecaseError) {
@@ -202,6 +219,68 @@ export async function commitCsvRows<
     }
     throw error;
   }
+}
+
+/**
+ * 口座を増減する行を計画した1行。
+ */
+export interface PlannedAccountRow<TInput, TEvaluated> extends PlannedCsvRow {
+  request: TInput;
+  evaluated: TEvaluated;
+}
+
+/**
+ * 口座を増減する行（交換・譲渡）を、全行分を1回で読んだ状態から記載順に計算する。
+ * 計算できた行の口座の最終値を状態へ反映してから次の行へ進み、計算できない行の誤りは全行分をまとめて投げる。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#行の処理順と重複
+ */
+export async function planAccountRowsInOrder<
+  TInput,
+  TState extends { accounts: ReadonlyMap<AccountKey, AccountState> },
+  TEvaluated extends { accountWrites: readonly AccountWrite[] },
+>({
+  rows,
+  state,
+  evaluate,
+  confirmationOf,
+  phase,
+}: {
+  rows: readonly CsvRow<TInput>[];
+  state: TState;
+  evaluate: (state: TState, input: TInput) => TEvaluated;
+  confirmationOf: (input: TInput, evaluated: TEvaluated) => unknown;
+  phase: "PREVIEW" | "COMMIT";
+}): Promise<PlannedAccountRow<TInput, TEvaluated>[]> {
+  let current = state;
+  const errors: UsecaseFieldError[] = [];
+  const planned: PlannedAccountRow<TInput, TEvaluated>[] = [];
+  for (const { row, input } of rows) {
+    const evaluated = evaluateCsvRow(row, () => evaluate(current, input));
+    if (Array.isArray(evaluated)) {
+      errors.push(...evaluated);
+      continue;
+    }
+    current = {
+      ...current,
+      accounts: applyAccountWrites(current.accounts, evaluated.accountWrites),
+    };
+    planned.push({
+      row,
+      request: input,
+      evaluated,
+      confirmationHash: await rowHash(confirmationOf(input, evaluated)),
+    });
+  }
+  if (errors.length > 0) throw csvRowFailureOf(errors, phase);
+  return planned;
+}
+
+/**
+ * 計画した行の先頭の1行を、1回の確定の単位として取り出す。
+ */
+export function takeFirstRow<T>(planned: readonly T[]): { unit: T[]; rest: T[] } {
+  const [first, ...rest] = planned;
+  return { unit: [first!], rest };
 }
 
 // --------------------------------------------------

@@ -6,20 +6,19 @@ import {
   type EvaluationCriterionSettings,
 } from "../../../domain/evaluation-criteria/evaluation-criterion";
 import type { EvaluationCriterionCsvChange } from "../../../usecases/csv-imports/evaluation-criteria-csv";
-import { positiveAmountSchema } from "../../request-schemas";
 import {
-  descriptionSchema as criterionDescriptionSchema,
-  nameSchema as criterionNameSchema,
-} from "../../routes/evaluation-criterion-routes";
+  evaluationCriterionDescriptionSchema,
+  evaluationCriterionNameSchema,
+  positiveAmountSchema,
+  versionTextSchema,
+} from "../../request-schemas";
 import {
   blankWhen,
   booleanCell,
-  enumCell,
   optionalCell,
   relatedUrlUpdateCell,
   requiredCell,
   requiredWhen,
-  versionCell,
 } from "../csv-cells";
 import type { CsvRowSpec } from "../read-csv-rows";
 
@@ -56,18 +55,18 @@ const COLUMNS = [
  * 設定の値の条件は、フォームの作成・更新と同じとする。
  */
 const cellsSchema = v.object({
-  operation: requiredCell(enumCell(["SAVE", "DELETE"])),
+  operation: requiredCell(v.picklist(["SAVE", "DELETE"])),
   evaluationCriterionId: optionalCell(v.string()),
-  expectedVersion: optionalCell(versionCell),
-  status: optionalCell(enumCell(EVALUATION_CRITERION_STATUSES)),
+  expectedVersion: optionalCell(versionTextSchema),
+  status: optionalCell(v.picklist(EVALUATION_CRITERION_STATUSES)),
   isPublic: optionalCell(booleanCell),
-  name: optionalCell(criterionNameSchema),
-  description: optionalCell(criterionDescriptionSchema),
+  name: optionalCell(evaluationCriterionNameSchema),
+  description: optionalCell(evaluationCriterionDescriptionSchema),
   minimumUnit: optionalCell(positiveAmountSchema),
   transferEnabled: optionalCell(booleanCell),
   exchangeEnabled: optionalCell(booleanCell),
   buyNowEnabled: optionalCell(booleanCell),
-  autoDistributionMode: optionalCell(enumCell(AUTO_DISTRIBUTION_MODES)),
+  autoDistributionMode: optionalCell(v.picklist(AUTO_DISTRIBUTION_MODES)),
   relatedUrl: relatedUrlUpdateCell,
 });
 

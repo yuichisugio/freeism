@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { D1_CALL_LIMIT_PER_WORKER_INVOCATION } from "../../domain/distribution/distribution-limits";
 import { CountingD1Database } from "../../infrastructure/db/counting-d1-database";
 import { D1TransferRepository } from "../../infrastructure/db/repositories/d1-transfer-repository";
+import { insertAutoDistributionSetting } from "../../test/support/auto-distribution";
 import { accountOf, creditsOf, registerSetting, runCron } from "../../test/support/corrections";
 import {
   changeMinimumUnit,
@@ -462,7 +463,7 @@ describe("譲渡の確定", () => {
       balance: "3",
       evaluation_total: "0",
     });
-    // 自動分配のない受取人でも続きを登録し、同じ要求の中で終えて結果を完了にする。
+    // 自動分配のない受取人には続きを登録せず、確定と同じbatchで結果を完了にする。
     const stored = await storedResultOf(senderId, idempotencyKey);
     expect(stored).toMatchObject({ follow_up_pending: 0, input_pending: 0 });
     expect(stored!.expires_at).not.toBeNull();
@@ -509,6 +510,61 @@ describe("譲渡の確定", () => {
     expect(await accountOf(c, criterionId)).toEqual({ balance: "2", evaluation_total: "0" });
     expect(await followUpCountOf(originId)).toBe(0);
   });
+
+  it.each([
+    ["設定がない", async () => {}],
+    [
+      "確定の時刻で最新の設定が無効",
+      async (actorId: string, recipientId: string, criterionId: string) => {
+        await registerSetting(actorId, recipientId, [criterionId]);
+        await insertAutoDistributionSetting({
+          userId: recipientId,
+          enabled: false,
+          distributionValue: "50",
+          targets: [],
+          effectiveAt: 1,
+        });
+      },
+    ],
+    [
+      "設定の適用開始が確定の時刻より後",
+      (actorId: string, recipientId: string, criterionId: string) =>
+        registerSetting(actorId, recipientId, [criterionId], {
+          effectiveAt: Date.now() + 86_400_000,
+        }),
+    ],
+  ])(
+    "受取人の自動分配の%sなら、続きを登録せずに確定と同じbatchで結果を完了にする",
+    async (_, arrange) => {
+      const scenario = await setUp();
+      const { browser, senderId, recipientId } = scenario;
+      const x = await insertEvaluationCriterion({ updatedByUserId: senderId });
+      await arrange(senderId, recipientId, x);
+      const idempotencyKey = crypto.randomUUID();
+      // 譲渡を確定した直後に、要求のD1の呼び出しの予算を使い切ったことにする。
+      vi.spyOn(D1TransferRepository.prototype, "commit").mockImplementationOnce(async function (
+        this: D1TransferRepository,
+        ...args
+      ) {
+        // 1回分の差し替えは呼び出しで使い切るため、同じメソッドの呼び出しは元の実装を通る。
+        const outcome = await this.commit(...args);
+        vi.spyOn(CountingD1Database.prototype, "callCount", "get").mockReturnValue(
+          D1_CALL_LIMIT_PER_WORKER_INVOCATION,
+        );
+        return outcome;
+      });
+
+      const response = await previewAndCommit(browser, bodyOf(scenario), { idempotencyKey });
+
+      expect(response.status).toBe(201);
+      const { data } = await response.json<{ data: Record<string, unknown> }>();
+      expect(await followUpCountOf(data.firstLedgerEntryId as string)).toBe(0);
+      const stored = await storedResultOf(senderId, idempotencyKey);
+      expect(stored).toMatchObject({ follow_up_pending: 0, input_pending: 0 });
+      expect(stored!.expires_at).not.toBeNull();
+      expect(JSON.parse(stored!.result_body)).toEqual(data);
+    },
+  );
 
   it("予算の手前で止めた受取人の分配は、結果を未完了で残し、日次Cronが終えて結果を完了にする", async () => {
     const scenario = await setUp();

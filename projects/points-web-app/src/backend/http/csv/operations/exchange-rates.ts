@@ -2,15 +2,8 @@ import * as v from "valibot";
 
 import { EXCHANGE_RATE_STATUSES } from "../../../domain/exchange-rates/exchange-rate";
 import type { ExchangeRateCsvChange } from "../../../usecases/csv-imports/exchange-rates-csv";
-import { positiveAmountSchema } from "../../request-schemas";
-import {
-  blankWhen,
-  enumCell,
-  optionalCell,
-  requiredCell,
-  requiredWhen,
-  versionCell,
-} from "../csv-cells";
+import { positiveAmountSchema, versionTextSchema } from "../../request-schemas";
+import { blankWhen, optionalCell, requiredCell, requiredWhen } from "../csv-cells";
 import type { CsvRowSpec } from "../read-csv-rows";
 
 /**
@@ -32,12 +25,12 @@ const COLUMNS = [
  * 倍率は、金額と同じ書式と桁数の正の値とする。
  */
 const cellsSchema = v.object({
-  operation: requiredCell(enumCell(["SAVE", "DELETE"])),
+  operation: requiredCell(v.picklist(["SAVE", "DELETE"])),
   sourceEvaluationCriterionId: requiredCell(v.string()),
   targetEvaluationCriterionId: requiredCell(v.string()),
   multiplier: optionalCell(positiveAmountSchema),
-  status: optionalCell(enumCell(EXCHANGE_RATE_STATUSES)),
-  expectedVersion: optionalCell(versionCell),
+  status: optionalCell(v.picklist(EXCHANGE_RATE_STATUSES)),
+  expectedVersion: optionalCell(versionTextSchema),
 });
 
 type Cells = v.InferOutput<typeof cellsSchema>;

@@ -3,19 +3,18 @@ import * as v from "valibot";
 import { POINT_PACKAGE_STATUSES } from "../../../domain/point-packages/point-package";
 import type { PointPackageCsvChange } from "../../../usecases/csv-imports/point-packages-csv";
 import {
-  descriptionTextSchema as packageDescriptionSchema,
-  nameSchema as packageNameSchema,
-} from "../../routes/point-package-routes";
+  pointPackageDescriptionTextSchema,
+  pointPackageNameSchema,
+  versionTextSchema,
+} from "../../request-schemas";
 import {
   blankWhen,
   booleanCell,
   componentsCell,
-  enumCell,
   optionalCell,
   relatedUrlUpdateCell,
   requiredCell,
   requiredWhen,
-  versionCell,
 } from "../csv-cells";
 import type { CsvRowSpec } from "../read-csv-rows";
 
@@ -43,13 +42,13 @@ const COLUMNS = ["operation", "pointPackageId", "expectedVersion", ...SETTING_CO
  * 設定の値の条件は、フォームの作成・更新と同じとする。
  */
 const cellsSchema = v.object({
-  operation: requiredCell(enumCell(["SAVE", "DELETE"])),
+  operation: requiredCell(v.picklist(["SAVE", "DELETE"])),
   pointPackageId: optionalCell(v.string()),
-  expectedVersion: optionalCell(versionCell),
-  status: optionalCell(enumCell(POINT_PACKAGE_STATUSES)),
+  expectedVersion: optionalCell(versionTextSchema),
+  status: optionalCell(v.picklist(POINT_PACKAGE_STATUSES)),
   isPublic: optionalCell(booleanCell),
-  name: optionalCell(packageNameSchema),
-  description: optionalCell(packageDescriptionSchema),
+  name: optionalCell(pointPackageNameSchema),
+  description: optionalCell(pointPackageDescriptionTextSchema),
   relatedUrl: relatedUrlUpdateCell,
   components: optionalCell(componentsCell),
 });

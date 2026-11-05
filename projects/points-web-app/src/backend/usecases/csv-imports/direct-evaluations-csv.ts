@@ -16,7 +16,10 @@ import {
   planDirectEvaluations,
   PLANNING_D1_CALLS,
 } from "../direct-evaluations/plan-direct-evaluations";
-import type { DirectEvaluationPreviewEntry } from "../direct-evaluations/preview-direct-evaluations";
+import {
+  type DirectEvaluationPreviewEntry,
+  previewEntryOf,
+} from "../direct-evaluations/preview-direct-evaluations";
 import type { IdempotentRequest } from "../idempotency/execute-idempotently";
 import type { AuditContext } from "../ports/log-writer";
 import { UsecaseError, type UsecaseFieldError } from "../usecase-error";
@@ -84,7 +87,7 @@ export async function previewDirectEvaluationsCsv(
   });
   return csvRowPreviewOf(
     planned.map((entry) => {
-      const { recipient: _recipient, memo: _memo, ...confirmation } = confirmationOf(entry);
+      const confirmation = previewEntryOf(confirmationOf(entry));
       const { row, confirmationHash, evaluationCriterionId, amount } = entry;
       return {
         row,
@@ -218,6 +221,8 @@ function entryFailureOf(error: UsecaseError, phase: "PREVIEW" | "COMMIT"): Useca
 
 /**
  * 直接評価のCSVの行を、確定の単位ごとに初回行・口座・冪等性の結果・続きの元取引の1回のbatchで確定する。
+ * フォームと同じく、確定の直前には口座だけを読み直し、確認値は照らさない。
+ * 口座の競合か位置の逆転では、1回だけ試し直す。
  */
 class DirectEvaluationRowCommitter implements CsvRowCommitter<
   IndexedCsvInput,

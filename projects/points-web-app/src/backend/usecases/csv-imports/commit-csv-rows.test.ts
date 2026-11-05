@@ -230,14 +230,15 @@ describe("commitCsvRows", () => {
     });
   });
 
-  it("保存した結果が完了なら、計画も確定もせずにその結果を返す", async () => {
-    const { committer, commit } = await setUp();
+  it("保存した結果が完了なら、計画も確定も監査もせずにその結果を返す", async () => {
+    const { committer, logWriter, commit } = await setUp();
     await commit(100);
 
     const resent = await commit(100);
 
     expect(committer.plannedRows).toEqual([[2, 3, 5]]);
     expect(resent.data.completion).toBe("COMPLETED");
+    expect(logWriter.audit).toHaveBeenCalledTimes(1);
   });
 
   it("確認値が変わっていれば、何も確定せずに CONFIRMATION_CHANGED とする", async () => {

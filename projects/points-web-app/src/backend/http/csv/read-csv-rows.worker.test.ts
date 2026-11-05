@@ -2,7 +2,8 @@ import * as v from "valibot";
 import { describe, expect, it } from "vite-plus/test";
 
 import { ProblemError } from "../problem-details";
-import { amountCell, optionalCell, requiredCell } from "./csv-cells";
+import { amountSchema } from "../request-schemas";
+import { optionalCell, requiredCell } from "./csv-cells";
 import { readCsvRows } from "./read-csv-rows";
 
 const SPEC = {
@@ -10,7 +11,7 @@ const SPEC = {
   columns: ["name", "amount", "memo"] as const,
   rowSchema: v.object({
     name: requiredCell(v.string()),
-    amount: requiredCell(amountCell),
+    amount: requiredCell(amountSchema),
     memo: optionalCell(v.pipe(v.string(), v.maxLength(3))),
   }),
 };

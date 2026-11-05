@@ -4,8 +4,10 @@ import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { createApp } from "../../app";
+import { D1_CALL_LIMIT_PER_WORKER_INVOCATION } from "../../domain/distribution/distribution-limits";
 import { createPrefixedId } from "../../domain/ids/prefixed-id";
 import { CountingD1Database } from "../../infrastructure/db/counting-d1-database";
+import { D1DirectEvaluationRepository } from "../../infrastructure/db/repositories/d1-direct-evaluation-repository";
 import {
   insertAccountsLink,
   insertActiveConnection,
@@ -1050,6 +1052,42 @@ describe("直接評価の登録", () => {
       .first<{ id: string }>();
     const thirdEntry = (await directEvaluationRows(criterionId))[2]!;
     expect(firstCredit!.id < String(thirdEntry.id)).toBe(true);
+  });
+
+  it("自動分配の設定のない本人への正の即時受領の評価は、続きを登録せずに確定と同じbatchで結果を完了にする", async () => {
+    const { browser, userId, criterionId, connectionA } = await setUp();
+    await insertLinkedUser(connectionA, "a-r");
+    resolveWith(fakeA, { "url:https://github.com/r": "a-r" });
+    const idempotencyKey = crypto.randomUUID();
+    // 評価を確定した直後に、要求のD1の呼び出しの予算を使い切ったことにする。
+    vi.spyOn(D1DirectEvaluationRepository.prototype, "commitUnit").mockImplementationOnce(
+      async function (this: D1DirectEvaluationRepository, ...args) {
+        // 1回分の差し替えは呼び出しで使い切るため、同じメソッドの呼び出しは元の実装を通る。
+        const outcome = await this.commitUnit(...args);
+        vi.spyOn(CountingD1Database.prototype, "callCount", "get").mockReturnValue(
+          D1_CALL_LIMIT_PER_WORKER_INVOCATION,
+        );
+        return outcome;
+      },
+    );
+
+    const response = await previewAndCommit(
+      browser,
+      {
+        evaluationCriterionId: criterionId,
+        entries: [entryOf(urlRecipient("https://github.com/r"))],
+      },
+      idempotencyKey,
+    );
+
+    expect(response.status).toBe(201);
+    expect((await response.json<{ data: CommitData }>()).data.completion).toBe("COMPLETED");
+    expect(await followUpCount()).toBe(0);
+    expect(await storedResultOf(userId, idempotencyKey)).toMatchObject({
+      follow_up_pending: 0,
+      input_pending: 0,
+      expires_at: expect.any(Number),
+    });
   });
 
   it("正の即時受領の後に分配しない件が上限まで続いても、1回の登録で全件を確定する", async () => {

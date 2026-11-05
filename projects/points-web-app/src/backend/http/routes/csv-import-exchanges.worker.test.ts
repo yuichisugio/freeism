@@ -282,6 +282,20 @@ describe("交換のCSVの確定", () => {
     ]);
   });
 
+  it("完了後の同じキーの再送は、保存した結果を返し、成功の監査を重ねない", async () => {
+    const { browser, a, b } = await setUp();
+    const csv = csvOf(bySource(a, "1", b));
+    const validationHash = await validationHashOf(browser, csv);
+    const send = () => commitCsv(browser, OPERATION, csv, validationHash, "resent-key");
+    const first = await commitDataOf(await send());
+    const audits = captureAuditLogs();
+
+    const resent = await commitDataOf(await send());
+
+    expect(resent).toEqual(first);
+    expect(audits()).toEqual([]);
+  });
+
   it("確定の前に残高が足りなくなった行があれば、最初の行のコードで全行を反映しない", async () => {
     const scenario = await setUp();
     const { browser, userId, a, b } = scenario;

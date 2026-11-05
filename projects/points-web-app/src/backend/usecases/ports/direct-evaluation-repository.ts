@@ -18,6 +18,7 @@ export interface AccountsUserRef {
 /**
  * 直接評価の1回の確定。
  * `entries`は単位の各件の初回行、`originLedgerEntryIds`はその中で分配を始め得る件の行IDとする。
+ * 続きは、分配を始め得る件のうち、受取人に確定の時刻で有効な自動分配の設定がある件だけを登録する。
  * `result`は確定後の冪等性の結果とし、最初の単位（`start`）ではそのまま保存し、後の単位では保存した結果を`result`で書き直す。
  */
 export interface DirectEvaluationUnitCommit {
@@ -33,9 +34,11 @@ export interface DirectEvaluationUnitCommit {
  * 1回の確定の結果。
  * `ACCOUNT_CONFLICT`は読んだ後にほかの要求が口座を更新・作成した場合、`DUPLICATE_INPUT`は同じキーの同じ件か結果が先に確定していた場合とする。
  * `POSITION_INVERTED`は、確定の時刻と最初の行IDの位置より後の元取引か訂正の契機が先に確定していた場合とする。
+ * `COMMITTED_WITHOUT_FOLLOW_UP`は、分配を始め得る件の続きを1件も登録せずに、結果の続きを終えて確定した場合とする。
  */
 export type DirectEvaluationCommitOutcome =
   | "COMMITTED"
+  | "COMMITTED_WITHOUT_FOLLOW_UP"
   | "ACCOUNT_CONFLICT"
   | "DUPLICATE_INPUT"
   | "POSITION_INVERTED";

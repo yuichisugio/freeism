@@ -2,16 +2,8 @@ import * as v from "valibot";
 
 import { MONTHLY_EVALUATION_MODES } from "../../../domain/monthly-evaluation-settings/monthly-evaluation-setting";
 import type { MonthlyEvaluationSettingCsvInput } from "../../../usecases/csv-imports/monthly-evaluation-settings-csv";
-import {
-  amountCell,
-  blankWhen,
-  enumCell,
-  evaluationMonthCell,
-  optionalCell,
-  requiredCell,
-  requiredWhen,
-  versionCell,
-} from "../csv-cells";
+import { amountSchema, evaluationMonthSchema, versionTextSchema } from "../../request-schemas";
+import { blankWhen, optionalCell, requiredCell, requiredWhen } from "../csv-cells";
 import type { CsvRowSpec } from "../read-csv-rows";
 
 /**
@@ -34,11 +26,11 @@ const COLUMNS = [
  */
 const cellsSchema = v.object({
   targetEvaluationCriterionId: requiredCell(v.string()),
-  evaluationMonth: requiredCell(evaluationMonthCell),
-  evaluationMode: requiredCell(enumCell(MONTHLY_EVALUATION_MODES)),
+  evaluationMonth: requiredCell(evaluationMonthSchema),
+  evaluationMode: requiredCell(v.picklist(MONTHLY_EVALUATION_MODES)),
   sourceEvaluationCriterionId: optionalCell(v.string()),
-  coefficient: optionalCell(amountCell),
-  expectedVersion: optionalCell(versionCell),
+  coefficient: optionalCell(amountSchema),
+  expectedVersion: optionalCell(versionTextSchema),
 });
 
 type Cells = v.InferOutput<typeof cellsSchema>;

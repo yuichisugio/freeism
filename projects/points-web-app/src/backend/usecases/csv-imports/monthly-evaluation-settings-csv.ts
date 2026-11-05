@@ -23,6 +23,7 @@ import {
   type CsvRowCommitter,
   commitCsvRows,
   type PlannedCsvRow,
+  takeFirstRow,
 } from "./commit-csv-rows";
 import {
   type CsvCommitData,
@@ -97,15 +98,6 @@ interface PlannedMonthlyEvaluationSettingRow extends PlannedCsvRow {
  * 付与先の評価軸と管理権限・月別設定の状態・評価結果の読み出しを1回ずつとする。
  */
 const PLANNING_D1_CALLS = 3;
-
-/**
- * 計画の誤りの項目名に対応する、CSVの列名。
- */
-const COLUMN_OF_FIELD = {
-  sourceEvaluationCriterionId: "sourceEvaluationCriterionId",
-  coefficient: "coefficient",
-  expectedVersion: "expectedVersion",
-} as const;
 
 /**
  * 月別設定のCSVの全行をファイルの記載順に試算し、確認画面の結果を返す。
@@ -205,14 +197,14 @@ async function planMonthlyRows(
   const targets: MonthlyEvaluationSettingTarget[] = [];
   const earlierTargets = new Set<string>();
   rows.forEach(({ row, input: { evaluationCriterionId, item } }, index) => {
-    const key = pairKeyOf(evaluationCriterionId, item.evaluationMonth);
+    const key = targetMonthKeyOf(evaluationCriterionId, item.evaluationMonth);
     if (earlierTargets.has(key)) {
       errors.push(rowErrorOf(row, "evaluationMonth", "CSV_DUPLICATE_TARGET"));
       return;
     }
     const dependsOnEarlierRow =
       item.evaluationMode === "SUBSTITUTION" &&
-      earlierTargets.has(pairKeyOf(item.sourceEvaluationCriterionId, item.evaluationMonth));
+      earlierTargets.has(targetMonthKeyOf(item.sourceEvaluationCriterionId, item.evaluationMonth));
     earlierTargets.add(key);
     const criterion = criteria.get(evaluationCriterionId);
     if (criterion === undefined || !criterion.manageable) {
@@ -268,6 +260,7 @@ async function planMonthlyRows(
 
 /**
  * 計画の誤りを、行番号と列名を付けた行の誤りにする。
+ * 月の項目名は、CSVの列名と同じとする。
  */
 function rowErrorOfIssue(
   rows: readonly CsvRow<MonthlyEvaluationSettingCsvInput>[],
@@ -275,7 +268,7 @@ function rowErrorOfIssue(
 ): UsecaseFieldError {
   return {
     row: rows[index]!.row,
-    ...(field === null ? {} : { field: COLUMN_OF_FIELD[field] }),
+    ...(field === null ? {} : { field }),
     code,
     message,
   };
@@ -284,12 +277,13 @@ function rowErrorOfIssue(
 /**
  * 付与先と評価対象月の組の鍵を作る。
  */
-function pairKeyOf(evaluationCriterionId: string, evaluationMonth: string): string {
+function targetMonthKeyOf(evaluationCriterionId: string, evaluationMonth: string): string {
   return JSON.stringify([evaluationCriterionId, evaluationMonth]);
 }
 
 /**
  * 月別設定のCSVの行を、1行を1単位として、設定・バージョン・契機・冪等性の結果の1回のbatchで確定する。
+ * 確定の直前にその行を計画し直し、確認値が計画と変われば`CONFIRMATION_CHANGED`とし、位置の逆転では1回だけ試し直す。
  */
 class MonthlyEvaluationSettingRowCommitter implements CsvRowCommitter<
   MonthlyEvaluationSettingCsvInput,
@@ -318,8 +312,7 @@ class MonthlyEvaluationSettingRowCommitter implements CsvRowCommitter<
   }
 
   takeUnit(planned: readonly PlannedMonthlyEvaluationSettingRow[]) {
-    const [first, ...rest] = planned;
-    return { unit: [first!], rest };
+    return takeFirstRow(planned);
   }
 
   async commitUnit(

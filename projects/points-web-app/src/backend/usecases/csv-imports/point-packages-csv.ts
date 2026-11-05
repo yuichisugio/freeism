@@ -8,6 +8,8 @@ import {
   type PointPackageSettings,
   type PointPackageStatus,
 } from "../../domain/point-packages/point-package";
+import type { PointPackageVersionSource } from "../../domain/point-packages/point-package-expansion";
+import { PointPackageVersionCache } from "../distribution/point-package-version-cache";
 import type { IdempotentRequest } from "../idempotency/execute-idempotently";
 import type { AuditContext } from "../ports/log-writer";
 import type {
@@ -118,6 +120,7 @@ type SaveChange = Exclude<PointPackageCsvChange, { operation: "DELETE" }>;
 /**
  * 全行のパッケージを検証し、確定する変更を計画する。
  * 既存のパッケージの最新の構成と管理権限、全行の構成要素の情報を、それぞれ1回で読む。
+ * 子パッケージのバージョンと構成は、全行の分を階層ごとにまとめて先に読み、行ごとの検証では読み直さない。
  * 構成は、ファイルで更新するパッケージの変更後の構成を重ねて、参照・循環・追加権限・展開の上限を検証する。
  * 削除する行のパッケージを構成に入れた行は、`POINT_PACKAGE_COMPONENT_UNAVAILABLE`とする。
  * 保存の行の直接の構成要素は、ファイル全体で1,000件までとする。
@@ -162,7 +165,12 @@ async function planPointPackageRows(
     saves.flatMap(({ input }) => input.settings.components),
   );
   for (const id of deletedIds) targets.delete(componentKeyOf({ type: "PACKAGE", id }));
-  const source = csvOverlaySourceOf(pointPackages, targets, saves);
+  const source = csvOverlaySourceOf(new PointPackageVersionCache(pointPackages), targets, saves);
+  await prefetchChildPackages(
+    source,
+    saves.flatMap(({ input }) => input.settings.components),
+    now,
+  );
 
   const normalized = new Map<number, PointPackageComponent[]>();
   for (const { row, input } of saves) {
@@ -279,13 +287,43 @@ function componentLimitErrorOf(saves: readonly CsvRow<SaveChange>[]): UsecaseFie
 }
 
 /**
+ * 構成から辿れる子パッケージのバージョンと構成を、階層ごとにまとめて読む。
+ * 読んだ結果は、`source`が包むキャッシュに覚えさせる。
+ * ファイルで更新するパッケージは、`source`が重ねた変更後の構成から辿る。
+ */
+async function prefetchChildPackages(
+  source: PointPackageVersionSource,
+  components: readonly PointPackageComponent[],
+  referenceAt: number,
+): Promise<void> {
+  const visited = new Set<string>();
+  let frontier = components;
+  while (true) {
+    const ids = [
+      ...new Set(
+        frontier.flatMap((component) =>
+          component.type === "PACKAGE" && !visited.has(component.id) ? [component.id] : [],
+        ),
+      ),
+    ];
+    if (ids.length === 0) return;
+    for (const id of ids) visited.add(id);
+    const versions = await source.listEffectiveVersions(ids, referenceAt);
+    frontier = await source.listComponents(
+      versions.map((version) => version.id),
+      versions.length * POINT_PACKAGE_COMPONENT_LIMIT,
+    );
+  }
+}
+
+/**
  * 構成の検証で読む情報に、ファイルの変更を重ねたものを作る。
  * 構成要素の情報は、全行の分を先に読んだ`targets`を返す。
  * ファイルで更新するパッケージは、変更後の利用状態と構成を持つ合成したバージョン`csv:<ID>`を返し、それ以外は保存先から読む。
  * 新しく作るパッケージはファイル内で参照できないため、重ねない。
  */
 function csvOverlaySourceOf(
-  pointPackages: PointPackageRepository,
+  pointPackages: PointPackageVersionSource,
   targets: Map<string, ComponentTarget>,
   saves: readonly CsvRow<SaveChange>[],
 ): PointPackageCompositionSource {

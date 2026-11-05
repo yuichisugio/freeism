@@ -27,9 +27,16 @@ const HEADER_ERROR_MESSAGES: Record<CsvHeaderErrorCode, string> = {
 };
 
 /**
+ * 重複・未定義の列名の誤りを返す上限の件数。
+ * 細かい列名を大量に並べた見出しで、誤りの配列と応答がWorkerのメモリを使い切らないようにする。
+ */
+const MAX_HEADER_NAME_ERRORS = 20;
+
+/**
  * 見出しが操作の列名をちょうど1回ずつ持つことを確かめ、列名でセルを対応付ける形にする。
  * 列の順序は問わない。
  * 重複・未定義・不足の列名は、`row: 1`と列名の入力エラーをまとめて`422 VALIDATION_FAILED`とする。
+ * 重複・未定義の列名の誤りは、先頭から`MAX_HEADER_NAME_ERRORS`件で打ち切る。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#列名と入力値
  * @see ./csv-header.test.ts
  */
@@ -41,7 +48,8 @@ export function mapHeader<C extends string>(
   const indexes = new Map<string, number>();
   const errors: ProblemFieldError[] = [];
   const reported = new Set<string>();
-  header.forEach((name, index) => {
+  for (const [index, name] of header.entries()) {
+    if (errors.length >= MAX_HEADER_NAME_ERRORS) break;
     if (!indexes.has(name)) {
       indexes.set(name, index);
       if (!defined.has(name)) errors.push(headerError(name, "CSV_HEADER_UNKNOWN"));
@@ -49,9 +57,10 @@ export function mapHeader<C extends string>(
       reported.add(name);
       errors.push(headerError(name, "CSV_HEADER_DUPLICATED"));
     }
-  });
+  }
+  // 打ち切った後ろの列も見るため、不足は見出しの全体から探す。
   for (const column of columns) {
-    if (!indexes.has(column)) errors.push(headerError(column, "CSV_HEADER_MISSING"));
+    if (!header.includes(column)) errors.push(headerError(column, "CSV_HEADER_MISSING"));
   }
   if (errors.length > 0) throw new ProblemError("VALIDATION_FAILED", { errors });
   return {

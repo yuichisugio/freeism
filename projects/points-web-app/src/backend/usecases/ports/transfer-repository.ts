@@ -61,10 +61,15 @@ export interface TransferCommit<TData> {
 
 /**
  * 確定の結果。
+ * `COMMITTED_WITHOUT_FOLLOW_UP`は、受取人に確定の時刻で有効な自動分配の設定がないため、続きを登録せずに結果の続きを終えて確定した場合とする。
  * `PRECONDITION_CHANGED`は、読んだ後に口座・評価軸・宛先の利用状態のどれかが変わったか、位置が後の元取引か訂正の契機が先に確定したために、何も確定しなかった場合とする。
  * `DUPLICATE_INPUT`は、同じキーの結果か、同じキー・行番号の入力の行が先に確定していた場合とする。
  */
-export type TransferCommitOutcome = "COMMITTED" | "PRECONDITION_CHANGED" | "DUPLICATE_INPUT";
+export type TransferCommitOutcome =
+  | "COMMITTED"
+  | "COMMITTED_WITHOUT_FOLLOW_UP"
+  | "PRECONDITION_CHANGED"
+  | "DUPLICATE_INPUT";
 
 /**
  * 本人の譲渡が読む状態と、確定の保存先。
@@ -87,6 +92,7 @@ export interface TransferRepository {
 
   /**
    * 2行の履歴・口座・冪等性の結果・受取人の分配の続きを、計算の前提を照らす1回のbatchで確定する。
+   * 続きは、受取人に確定の時刻で有効な自動分配の設定があるときだけ登録する。
    */
   commit<TData>(commit: TransferCommit<TData>): Promise<TransferCommitOutcome>;
 }

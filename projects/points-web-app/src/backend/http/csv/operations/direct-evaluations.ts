@@ -9,7 +9,6 @@ import { RECIPIENT_PROFILE_URL_LIMIT } from "../../../domain/recipients/recipien
 import type { DirectEvaluationCsvInput } from "../../../usecases/csv-imports/direct-evaluations-csv";
 import { amountSchema } from "../../request-schemas";
 import { optionalCell, requiredCell, urlListCell } from "../csv-cells";
-import type { CsvItemFieldMapping } from "../csv-errors";
 import type { CsvRowSpec } from "../read-csv-rows";
 
 /**
@@ -115,18 +114,15 @@ export const directEvaluationCsv: CsvRowSpec<(typeof COLUMNS)[number], DirectEva
 };
 
 /**
- * 直接評価のユースケースの件の項目のパスを、CSVの列名へ対応付ける方法。
+ * 直接評価のユースケースの件の項目のパスを、CSVの列名にする。
  * 宛先の中の項目（`recipient.profileUrls.0`など）は宛先の列名にし、宛先全体の誤りは列を持たない。
  * @see ../csv-errors.ts
  */
-export const directEvaluationCsvFields: CsvItemFieldMapping = {
-  itemsPath: "entries",
-  columnOf: (itemField) => {
-    const [first = "", second = ""] = itemField.split(".");
-    if (first === "recipient") return recipientColumnOf(second);
-    return (COLUMNS as readonly string[]).includes(first) ? first : undefined;
-  },
-};
+export function directEvaluationColumnOf(itemField: string): string | undefined {
+  const [first = "", second = ""] = itemField.split(".");
+  if (first === "recipient") return recipientColumnOf(second);
+  return (COLUMNS as readonly string[]).includes(first) ? first : undefined;
+}
 
 // --------------------------------------------------
 

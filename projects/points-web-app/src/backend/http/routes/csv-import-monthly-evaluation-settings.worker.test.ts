@@ -114,7 +114,7 @@ async function commitDataOf(response: Response): Promise<CsvRowCommitData> {
 }
 
 /**
- * 付与先の月別設定のバージョンと契機を、適用開始時刻の順にD1から読む。
+ * 付与先の月別設定のバージョンと契機を、適用開始時刻とCSVの行番号の順にD1から読む。
  */
 async function csvVersionsOf(criterionIds: readonly string[]) {
   const { results } = await env.DB.prepare(
@@ -123,7 +123,7 @@ async function csvVersionsOf(criterionIds: readonly string[]) {
     FROM monthly_evaluation_setting_version AS v
     LEFT JOIN correction_trigger AS t ON t.monthly_evaluation_setting_version_id = v.id
     WHERE v.target_evaluation_criterion_id IN (SELECT value FROM json_each(?))
-    ORDER BY v.effective_at`,
+    ORDER BY v.effective_at, v.csv_row_number`,
   )
     .bind(JSON.stringify(criterionIds))
     .all<{
@@ -241,9 +241,9 @@ describe("月別設定のCSVの検証", () => {
     });
   });
 
-  it("今の設定とファイルの全行の代用関係で循環する行を、422 SUBSTITUTION_CYCLE とする", async () => {
+  it("今の設定に記載順に前の行までの代用関係を重ねて循環する行を、422 SUBSTITUTION_CYCLE とする", async () => {
     const { browser, userId, t1, t2, t3 } = await setUp();
-    // t2の同じ月はt3を代用元にしているため、t3→t1・t1→t2の行と合わせて循環する。
+    // t2の同じ月はt3を代用元にしているため、t3→t1の行の後のt1→t2の行で循環する。
     await insertSetting(t2, M1, userId, { mode: "SUBSTITUTION", sourceId: t3, coefficient: "1" });
 
     const response = await previewCsv(
@@ -254,10 +254,25 @@ describe("月別設定のCSVの検証", () => {
 
     expect(await csvProblemOf(response)).toMatchObject({
       status: 422,
-      errors: [
-        { row: 2, field: "sourceEvaluationCriterionId", code: "SUBSTITUTION_CYCLE" },
-        { row: 3, field: "sourceEvaluationCriterionId", code: "SUBSTITUTION_CYCLE" },
-      ],
+      errors: [{ row: 3, field: "sourceEvaluationCriterionId", code: "SUBSTITUTION_CYCLE" }],
+    });
+  });
+
+  it("後の行で解消する循環も、その行を確定する時点で循環する行として検証で拒否する", async () => {
+    const { browser, userId, t1, t2, t3 } = await setUp();
+    // t2の同じ月はt1を代用元にしているため、t1→t2の行の時点で循環する。
+    // 後の行でt2を直接評価に戻すと全行の後には循環しないが、行順の確定ではt1→t2の行で止まる。
+    await insertSetting(t2, M1, userId, { mode: "SUBSTITUTION", sourceId: t1, coefficient: "1" });
+
+    const response = await previewCsv(
+      browser,
+      OPERATION,
+      csvOf(directRow(t3, M1), substitutionRow(t1, M1, t2), directRow(t2, M1, "1")),
+    );
+
+    expect(await csvProblemOf(response)).toMatchObject({
+      status: 422,
+      errors: [{ row: 3, field: "sourceEvaluationCriterionId", code: "SUBSTITUTION_CYCLE" }],
     });
   });
 

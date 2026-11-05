@@ -12,6 +12,7 @@ import {
   createIdempotencyResult,
   type IdempotencyResult,
   progressIdempotencyResult,
+  withoutFollowUp,
 } from "../../domain/idempotency/idempotency-result";
 import { createPrefixedId } from "../../domain/ids/prefixed-id";
 import {
@@ -358,9 +359,9 @@ export class DirectEvaluationUnitCommitter<T extends PlannedDirectEvaluation, TD
         start: current === null,
       });
       if (outcome === "DUPLICATE_INPUT") return null;
-      if (outcome === "COMMITTED") {
+      if (outcome === "COMMITTED" || outcome === "COMMITTED_WITHOUT_FOLLOW_UP") {
         this.committedCount += unit.length;
-        return result;
+        return outcome === "COMMITTED" ? result : withoutFollowUp(result);
       }
     }
     return null;

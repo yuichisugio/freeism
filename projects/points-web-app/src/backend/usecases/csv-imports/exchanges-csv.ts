@@ -1,6 +1,5 @@
 import type { IdempotencyResult } from "../../domain/idempotency/idempotency-result";
 import { formatAmount } from "../../domain/money/amount";
-import { applyAccountWrites } from "../../domain/points/point-account-plan";
 import { ledgerEntriesOf } from "../exchanges/create-exchange";
 import {
   confirmationOf,
@@ -12,12 +11,14 @@ import {
 import type { IdempotentRequest } from "../idempotency/execute-idempotently";
 import type { ExchangeRepository } from "../ports/exchange-repository";
 import type { AuditContext } from "../ports/log-writer";
-import { UsecaseError, type UsecaseFieldError } from "../usecase-error";
+import { UsecaseError } from "../usecase-error";
 import {
   type CsvRowCommitDependencies,
   type CsvRowCommitter,
   commitCsvRows,
-  type PlannedCsvRow,
+  type PlannedAccountRow,
+  planAccountRowsInOrder,
+  takeFirstRow,
 } from "./commit-csv-rows";
 import {
   type CsvCommitData,
@@ -56,10 +57,7 @@ export interface ExchangeCsvCommitDependencies extends CsvRowCommitDependencies 
 /**
  * 計画した交換の1行。
  */
-interface PlannedExchangeRow extends PlannedCsvRow {
-  request: ExchangeRequest;
-  evaluated: EvaluatedExchange;
-}
+type PlannedExchangeRow = PlannedAccountRow<ExchangeRequest, EvaluatedExchange>;
 
 /**
  * 1行の確定の、状態の読み出しとbatchの呼び出し回数。
@@ -150,7 +148,6 @@ export function commitExchangesCsv(
 
 /**
  * 全行の状態を1回で読み、各行を記載順に計算する。
- * 計算できた行の口座の最終値を状態へ反映してから次の行へ進み、計算できない行の誤りは全行分をまとめて投げる。
  */
 async function planExchangeRows(
   exchanges: Pick<ExchangeRepository, "readStateForRows">,
@@ -160,32 +157,18 @@ async function planExchangeRows(
     phase,
   }: { userId: string; rows: readonly CsvRow<ExchangeRequest>[]; phase: "PREVIEW" | "COMMIT" },
 ): Promise<PlannedExchangeRow[]> {
-  let state = await exchanges.readStateForRows({
-    userId,
-    pairs: rows.map(({ input }) => input),
+  return planAccountRowsInOrder({
+    rows,
+    state: await exchanges.readStateForRows({ userId, pairs: rows.map(({ input }) => input) }),
+    evaluate: (state, input) => evaluateExchange(state, userId, input),
+    confirmationOf: (input, { view }) => confirmationOf(input, view),
+    phase,
   });
-  const errors: UsecaseFieldError[] = [];
-  const planned: PlannedExchangeRow[] = [];
-  for (const { row, input } of rows) {
-    const evaluated = evaluateCsvRow(row, () => evaluateExchange(state, userId, input));
-    if (Array.isArray(evaluated)) {
-      errors.push(...evaluated);
-      continue;
-    }
-    state = { ...state, accounts: applyAccountWrites(state.accounts, evaluated.accountWrites) };
-    planned.push({
-      row,
-      request: input,
-      evaluated,
-      confirmationHash: await rowHash(confirmationOf(input, evaluated.view)),
-    });
-  }
-  if (errors.length > 0) throw csvRowFailureOf(errors, phase);
-  return planned;
 }
 
 /**
  * 交換のCSVの行を、1行を1単位として、2行の履歴・口座・冪等性の結果の1回のbatchで確定する。
+ * 確定の直前に状態を読み直して計算し直し、確認値が計画と変われば`CONFIRMATION_CHANGED`とし、口座・評価軸・倍率の競合は1回だけ試し直す。
  */
 class ExchangeRowCommitter implements CsvRowCommitter<
   ExchangeRequest,
@@ -216,8 +199,7 @@ class ExchangeRowCommitter implements CsvRowCommitter<
   }
 
   takeUnit(planned: readonly PlannedExchangeRow[]) {
-    const [first, ...rest] = planned;
-    return { unit: [first!], rest };
+    return takeFirstRow(planned);
   }
 
   async commitUnit(

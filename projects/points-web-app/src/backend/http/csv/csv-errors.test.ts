@@ -27,7 +27,7 @@ describe("csvRowErrorOf", () => {
       ],
     });
 
-    const mapped = csvRowErrorOf(error, ROWS, { itemsPath: "entries", columnOf });
+    const mapped = csvRowErrorOf(error, ROWS, columnOf);
 
     expect(mapped.code).toBe("VALIDATION_FAILED");
     expect(mapped.details.errors).toEqual([
@@ -37,27 +37,13 @@ describe("csvRowErrorOf", () => {
     ]);
   });
 
-  it("失敗した件の位置を、そのコードの行ごとの失敗にする", () => {
-    const error = new UsecaseError("VERSION_CONFLICT", { itemIndexes: [0, 2] });
-
-    const mapped = csvRowErrorOf(error, ROWS, { itemsPath: "items", columnOf });
-
-    expect(mapped.code).toBe("VERSION_CONFLICT");
-    expect(mapped.details).toEqual({
-      errors: [
-        { row: 2, code: "VERSION_CONFLICT", message: expect.any(String) },
-        { row: 5, code: "VERSION_CONFLICT", message: expect.any(String) },
-      ],
-    });
-  });
-
   it("件に対応しない項目の失敗と、ほかの補足情報はそのまま保つ", () => {
     const error = new UsecaseError("DEPENDENCY_UNAVAILABLE", {
       status: 503,
       errors: [{ field: "evaluationCriterionId", code: "X", message: "Fix." }],
     });
 
-    const mapped = csvRowErrorOf(error, ROWS, { itemsPath: "entries", columnOf });
+    const mapped = csvRowErrorOf(error, ROWS, columnOf);
 
     expect(mapped.details).toEqual({
       status: 503,

@@ -235,7 +235,7 @@ export async function planMonthlyEvaluationSettings(
  * 付与先を決めた各月を、渡された順に検証し、評価結果の現在額と試算後の額から、月ごとの確認内容と検証値を求める。
  * 付与先の管理権限は、呼び出し側が確かめる。
  * 誤りは、代用元と循環、金額の桁、月の競合の段階ごとに`onIssues`へ渡す。
- * 循環は、その月の各評価軸の最新の代用評価の辺を、渡した全部の月の付与先から代用元への辺で置き換えて探す。
+ * 循環は、その月の各評価軸の最新の代用評価の辺に、渡した順に前の月までとその月の付与先から代用元への辺を重ねて探す。
  * CSVは複数の付与先をファイルの記載順に渡し、フォームは1つの付与先の月を古い順に渡す。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#貢献評価を代用する仕組みの設定
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#行の処理順と重複
@@ -415,13 +415,14 @@ export function monthlyEvaluationSettingValueOf(value: {
 
 /**
  * 月別設定の状態の読み出しを、月・評価軸から引く。
- * 計画する全部の月の付与先から代用元への辺も、月ごとに持つ。
+ * 計画する全部の月の付与先から代用元への辺も、渡した位置と合わせて月ごとに持つ。
  */
 class SnapshotContext {
   private readonly states: Map<string, MonthlyEvaluationSettingState>;
   private readonly criteria: Map<string, MonthlyEvaluationSettingSnapshot["criteria"][number]>;
-  private readonly plannedTargets = new Map<string, Set<string>>();
-  private readonly plannedEdges = new Map<string, SubstitutionEdge[]>();
+  // 月ごとの、計画で変える付与先の評価軸IDと、その位置。
+  private readonly plannedTargets = new Map<string, Map<string, number>>();
+  private readonly plannedEdges = new Map<string, { index: number; edge: SubstitutionEdge }[]>();
 
   constructor(
     readonly snapshot: MonthlyEvaluationSettingSnapshot,
@@ -434,15 +435,18 @@ class SnapshotContext {
       ]),
     );
     this.criteria = new Map(snapshot.criteria.map((source) => [source.id, source]));
-    for (const { criterion, item } of targets) {
-      const changed = this.plannedTargets.get(item.evaluationMonth) ?? new Set();
-      changed.add(criterion.id);
+    for (const { index, criterion, item } of targets) {
+      const changed = this.plannedTargets.get(item.evaluationMonth) ?? new Map();
+      changed.set(criterion.id, index);
       this.plannedTargets.set(item.evaluationMonth, changed);
       if (item.evaluationMode !== "SUBSTITUTION") continue;
       const edges = this.plannedEdges.get(item.evaluationMonth) ?? [];
       edges.push({
-        evaluationCriterionId: criterion.id,
-        sourceEvaluationCriterionId: item.sourceEvaluationCriterionId,
+        index,
+        edge: {
+          evaluationCriterionId: criterion.id,
+          sourceEvaluationCriterionId: item.sourceEvaluationCriterionId,
+        },
       });
       this.plannedEdges.set(item.evaluationMonth, edges);
     }
@@ -464,17 +468,22 @@ class SnapshotContext {
   }
 
   /**
-   * 月の代用関係の辺を返す。
-   * 計画する月の付与先の今の辺は、計画する辺で置き換える。
+   * 位置`uptoIndex`の月を確定した時点の、月の代用関係の辺を返す。
+   * 位置が`uptoIndex`以下の計画する月の付与先の今の辺は、計画する辺で置き換える。
+   * 後の位置の計画は、まだ確定していないため重ねない。
    */
-  edgesOf(evaluationMonth: string): SubstitutionEdge[] {
-    const changed = this.plannedTargets.get(evaluationMonth) ?? new Set();
+  edgesOf(evaluationMonth: string, uptoIndex: number): SubstitutionEdge[] {
+    const changed = this.plannedTargets.get(evaluationMonth) ?? new Map<string, number>();
+    const isReplaced = (evaluationCriterionId: string) =>
+      (changed.get(evaluationCriterionId) ?? Number.POSITIVE_INFINITY) <= uptoIndex;
     return [
       ...this.snapshot.substitutionEdges.filter(
         (edge) =>
-          edge.evaluationMonth === evaluationMonth && !changed.has(edge.evaluationCriterionId),
+          edge.evaluationMonth === evaluationMonth && !isReplaced(edge.evaluationCriterionId),
       ),
-      ...(this.plannedEdges.get(evaluationMonth) ?? []),
+      ...(this.plannedEdges.get(evaluationMonth) ?? []).flatMap(({ index, edge }) =>
+        index <= uptoIndex ? [edge] : [],
+      ),
     ];
   }
 
@@ -597,7 +606,7 @@ async function withCurrentSources(
 /**
  * 代用元の誤りを返す。
  * 今の代用元から変える場合だけ、公開か操作者が管理できる軸であることを確かめ、存在しない軸も同じ誤りとする。
- * 循環は、付与先から代用元を辿る経路の辺から探し、自分自身を代用元にする設定も循環とする。
+ * 循環は、付与先から代用元を辿る経路の辺を、その月の位置までの計画を重ねた形で探し、自分自身を代用元にする設定も循環とする。
  */
 function sourceIssuesOf(
   context: SnapshotContext,
@@ -625,7 +634,8 @@ function sourceIssuesOf(
     );
   }
   if (
-    findSubstitutionCycle(chainOf(context.edgesOf(item.evaluationMonth), criterion.id)) === null
+    findSubstitutionCycle(chainOf(context.edgesOf(item.evaluationMonth, index), criterion.id)) ===
+    null
   ) {
     return [];
   }

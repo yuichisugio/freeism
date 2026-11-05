@@ -49,7 +49,7 @@ import { sessionUserOf } from "../auth/authentication-middleware";
 import { csvRowErrorOf } from "../csv/csv-errors";
 import {
   directEvaluationCsv,
-  directEvaluationCsvFields,
+  directEvaluationColumnOf,
 } from "../csv/operations/direct-evaluations";
 import { evaluationCriterionCsv } from "../csv/operations/evaluation-criteria";
 import { exchangeRateCsv } from "../csv/operations/exchange-rates";
@@ -111,7 +111,7 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
   });
   const directEvaluationPlanningOf = <E extends V1Env>(
     c: Context<E>,
-  ): DirectEvaluationPlanningDependencies => ({
+  ): DirectEvaluationPlanningDependencies & { directEvaluations: DirectEvaluationRepository } => ({
     criteria: dependencies.createEvaluationCriterionRepository(c.env),
     connections: dependencies.createAccountsConnectionRepository(c.env),
     gateway: dependencies.createAccountsGateway(c.env, auditContextOf(c)),
@@ -293,7 +293,7 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
               rows,
               validationHash,
               request: await commitRequestOf(c, "EXCHANGE_CSV_COMMIT", { bytes, validationHash }),
-              audit: { environment: c.env.APP_ENV, requestId: c.var.requestId },
+              audit: auditContextOf(c),
             },
           );
           return successResponse(c, csvCommitResponseOf(result.data), result.status);
@@ -336,7 +336,7 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
               rows,
               validationHash,
               request: await commitRequestOf(c, "TRANSFER_CSV_COMMIT", { bytes, validationHash }),
-              audit: { environment: c.env.APP_ENV, requestId: c.var.requestId },
+              audit: auditContextOf(c),
             },
           );
           return successResponse(c, csvCommitResponseOf(result.data), result.status);
@@ -370,7 +370,6 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
             {
               ...directEvaluationPlanningOf(c),
               ...commitDependenciesOf(c.env, auditContextOf(c)),
-              directEvaluations: dependencies.createDirectEvaluationRepository(c.env),
             },
             {
               actorId: sessionUserOf(c).id,
@@ -380,7 +379,7 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
                 bytes,
                 validationHash,
               }),
-              audit: { environment: c.env.APP_ENV, requestId: c.var.requestId },
+              audit: auditContextOf(c),
             },
           ).catch((error: unknown) => rethrowAsCsvRows(error, rows));
           return successResponse(c, csvCommitResponseOf(result.data), result.status);
@@ -428,7 +427,7 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
                 bytes,
                 validationHash,
               }),
-              audit: { environment: c.env.APP_ENV, requestId: c.var.requestId },
+              audit: auditContextOf(c),
             },
           );
           return successResponse(c, csvCommitResponseOf(result.data), result.status);
@@ -470,6 +469,6 @@ async function commitRequestOf(
  * 直接評価のユースケースの件ごとの失敗（`entries.<位置>.<項目>`）を、CSVの行番号と列名の失敗にして投げ直す。
  */
 function rethrowAsCsvRows(error: unknown, rows: readonly { row: number }[]): never {
-  if (error instanceof UsecaseError) throw csvRowErrorOf(error, rows, directEvaluationCsvFields);
+  if (error instanceof UsecaseError) throw csvRowErrorOf(error, rows, directEvaluationColumnOf);
   throw error;
 }

@@ -1,6 +1,8 @@
-import type { IdempotencyResult } from "../../domain/idempotency/idempotency-result";
+import {
+  type IdempotencyResult,
+  withoutFollowUp,
+} from "../../domain/idempotency/idempotency-result";
 import { formatAmount } from "../../domain/money/amount";
-import { applyAccountWrites } from "../../domain/points/point-account-plan";
 import type { IdempotentRequest } from "../idempotency/execute-idempotently";
 import type { AuditContext } from "../ports/log-writer";
 import type { TransferRepository } from "../ports/transfer-repository";
@@ -12,12 +14,14 @@ import {
   type TransferRequest,
   type TransferView,
 } from "../transfers/plan-transfer";
-import { UsecaseError, type UsecaseFieldError } from "../usecase-error";
+import { UsecaseError } from "../usecase-error";
 import {
   type CsvRowCommitDependencies,
   type CsvRowCommitter,
   commitCsvRows,
-  type PlannedCsvRow,
+  type PlannedAccountRow,
+  planAccountRowsInOrder,
+  takeFirstRow,
 } from "./commit-csv-rows";
 import {
   type CsvCommitData,
@@ -56,10 +60,7 @@ export interface TransferCsvCommitDependencies extends CsvRowCommitDependencies 
 /**
  * 計画した譲渡の1行。
  */
-interface PlannedTransferRow extends PlannedCsvRow {
-  request: TransferRequest;
-  evaluated: EvaluatedTransfer;
-}
+type PlannedTransferRow = PlannedAccountRow<TransferRequest, EvaluatedTransfer>;
 
 /**
  * 1行の確定の、状態の読み出しとbatchの呼び出し回数。
@@ -142,7 +143,6 @@ export function commitTransfersCsv(
 
 /**
  * 全行の状態を1回で読み、各行を記載順に計算する。
- * 計算できた行の口座の最終値を状態へ反映してから次の行へ進み、計算できない行の誤りは全行分をまとめて投げる。
  */
 async function planTransferRows(
   transfers: Pick<TransferRepository, "readStateForRows">,
@@ -152,32 +152,18 @@ async function planTransferRows(
     phase,
   }: { senderId: string; rows: readonly CsvRow<TransferRequest>[]; phase: "PREVIEW" | "COMMIT" },
 ): Promise<PlannedTransferRow[]> {
-  let state = await transfers.readStateForRows({
-    senderId,
-    targets: rows.map(({ input }) => input),
+  return planAccountRowsInOrder({
+    rows,
+    state: await transfers.readStateForRows({ senderId, targets: rows.map(({ input }) => input) }),
+    evaluate: (state, input) => evaluateTransfer(state, senderId, input),
+    confirmationOf: (_input, { view }) => confirmationOf(view),
+    phase,
   });
-  const errors: UsecaseFieldError[] = [];
-  const planned: PlannedTransferRow[] = [];
-  for (const { row, input } of rows) {
-    const evaluated = evaluateCsvRow(row, () => evaluateTransfer(state, senderId, input));
-    if (Array.isArray(evaluated)) {
-      errors.push(...evaluated);
-      continue;
-    }
-    state = { ...state, accounts: applyAccountWrites(state.accounts, evaluated.accountWrites) };
-    planned.push({
-      row,
-      request: input,
-      evaluated,
-      confirmationHash: await rowHash(confirmationOf(evaluated.view)),
-    });
-  }
-  if (errors.length > 0) throw csvRowFailureOf(errors, phase);
-  return planned;
 }
 
 /**
  * 譲渡のCSVの行を、1行を1単位として、2行の履歴・口座・冪等性の結果・受取人の分配の続きの1回のbatchで確定する。
+ * 確定の直前に状態を読み直して計算し直し、確認値が計画と変われば`CONFIRMATION_CHANGED`とし、口座・評価軸・宛先の競合は1回だけ試し直す。
  */
 class TransferRowCommitter implements CsvRowCommitter<
   TransferRequest,
@@ -208,8 +194,7 @@ class TransferRowCommitter implements CsvRowCommitter<
   }
 
   takeUnit(planned: readonly PlannedTransferRow[]) {
-    const [first, ...rest] = planned;
-    return { unit: [first!], rest };
+    return takeFirstRow(planned);
   }
 
   async commitUnit(
@@ -238,7 +223,7 @@ class TransferRowCommitter implements CsvRowCommitter<
         committedAt,
         csvInput: { idempotencyKey: request.scope.idempotencyKey, inputRowNumber: row },
       });
-      // 受取人に自動分配がなくても続きを登録し、分配のエンジンがすぐに終えて行を完了にする。
+      // 受取人に自動分配の設定がなければ、保存先が続きを登録せずに同じ確定で続きを終える。
       const result = csvCommitResultOf(current, {
         request,
         results: [{ row, firstLedgerEntryId: entries[0].id, confirmationHash }],
@@ -256,6 +241,7 @@ class TransferRowCommitter implements CsvRowCommitter<
         start: current === null,
       });
       if (outcome === "COMMITTED") return result;
+      if (outcome === "COMMITTED_WITHOUT_FOLLOW_UP") return withoutFollowUp(result);
       if (outcome === "DUPLICATE_INPUT") return null;
     }
     return null;

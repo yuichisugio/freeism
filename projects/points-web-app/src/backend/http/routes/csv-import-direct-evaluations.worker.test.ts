@@ -431,6 +431,42 @@ describe("直接評価のCSVの確定", () => {
     expect(await directEvaluationRowsOf(userId)).toEqual([]);
   });
 
+  it("2つ目以降の単位の業務の失敗は、行番号と列名の誤りに確定済みの最後の行番号を付けて返し、確定済みの行を保つ", async () => {
+    const { browser, userId, first, connectionA } = await setUp();
+    const alice = await insertLinkedUser(connectionA, "a-alice");
+    resolveUrls({ "https://github.com/alice": "a-alice" });
+    // 正の即時受領の行は、それぞれ1行で単位を閉じる。
+    const csv = csvOf(
+      urlRow("https://github.com/alice", first, "1"),
+      urlRow("https://github.com/alice", first, "1"),
+    );
+    const validationHash = await validationHashOf(browser, csv);
+    // 1つ目の単位を確定した直後に、受取人の口座を金額の上限にする。
+    vi.spyOn(D1DirectEvaluationRepository.prototype, "commitUnit").mockImplementationOnce(
+      async function (this: D1DirectEvaluationRepository, ...args) {
+        // 1回分の差し替えは呼び出しで使い切るため、同じメソッドの呼び出しは元の実装を通る。
+        const outcome = await this.commitUnit(...args);
+        const max = "9".repeat(30);
+        await env.DB.prepare(
+          "UPDATE point_account SET balance = ?, evaluation_total = ? WHERE user_id = ? AND evaluation_criterion_id = ?",
+        )
+          .bind(max, max, alice, first)
+          .run();
+        return outcome;
+      },
+    );
+
+    const response = await commitCsv(browser, OPERATION, csv, validationHash);
+
+    expect(await csvProblemOf(response)).toEqual({
+      status: 422,
+      code: "VALIDATION_FAILED",
+      errors: [{ row: 3, field: "amount", code: "AMOUNT_OUT_OF_RANGE" }],
+      lastCompletedRow: 2,
+    });
+    expect((await directEvaluationRowsOf(userId)).map((row) => row.input_row_number)).toEqual([2]);
+  });
+
   it("分配を始めない行は100行ずつの単位で確定し、全行をCSVの行番号の順に保存する", async () => {
     const { browser, userId, first } = await setUp();
     const commitUnit = vi.spyOn(D1DirectEvaluationRepository.prototype, "commitUnit");
