@@ -86,7 +86,16 @@ export function createHttpAccountsGateway(
       return {
         resolve: (identifiers) =>
           reportFailure(logging, "resolveAccountsIdentities", async () => {
-            session ??= openSession(connection);
+            // 照合の途中のメタデータの誤りは、接続先の設定ではなく応答の誤りとして扱う。
+            session ??= openSession(connection).catch((error: unknown) => {
+              if (
+                error instanceof AccountsDependencyError &&
+                error.reason === "DISCOVERY_INVALID"
+              ) {
+                throw new AccountsDependencyError("INVALID_RESPONSE", null, { cause: error });
+              }
+              throw error;
+            });
             return resolveAccountsIdentifiers(await session, identifiers);
           }),
       };

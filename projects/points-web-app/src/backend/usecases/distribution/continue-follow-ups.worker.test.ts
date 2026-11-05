@@ -728,10 +728,7 @@ async function commitNextUnit(
       originLedgerEntryIds: originIds,
       registeredAt: NOW,
     }),
-    ...progressIdempotencyResultQueries(db, {
-      result: next,
-      bodyChanges: originIds.map((originId) => ({ path: "$.origins[#]", value: originId })),
-    }),
+    ...progressIdempotencyResultQueries(db, next),
   ]);
   return next;
 }

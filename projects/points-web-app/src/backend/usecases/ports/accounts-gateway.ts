@@ -93,6 +93,7 @@ export interface AccountsGateway {
   /**
    * 1つの要求の中で、その接続先へ識別子を照合する。
    * Access TokenとDPoPのnonceは、返した照合の中で使い回す。
+   * トークンの取得の途中でメタデータを読めなければ、`INVALID_RESPONSE`で失敗する。
    */
   openResolver(connection: AccountsConnectionSecret): AccountsIdentityResolver;
 }

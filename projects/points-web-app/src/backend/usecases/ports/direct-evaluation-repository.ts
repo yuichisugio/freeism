@@ -1,7 +1,4 @@
-import type {
-  DirectEvaluationEntryView,
-  DirectEvaluationResultData,
-} from "../../domain/direct-evaluations/direct-evaluation";
+import type { DirectEvaluationResultData } from "../../domain/direct-evaluations/direct-evaluation";
 import type { IdempotencyResult } from "../../domain/idempotency/idempotency-result";
 import type { MonthlyEvaluationMode } from "../../domain/monthly-evaluation-settings/monthly-evaluation-setting";
 import type {
@@ -23,15 +20,16 @@ export interface AccountsUserRef {
 /**
  * 直接評価の1回の確定。
  * `entries`は単位の各件の初回行、`originLedgerEntryIds`はその中で分配を始め得る件の行IDとする。
- * `result`は確定後の冪等性の結果とし、最初の単位（`start`）ではそのまま保存し、後の単位では`appendedEntries`を保存した結果の`entries`へ書き足す。
+ * `result`は確定後の冪等性の結果とし、最初の単位（`start`）ではそのまま保存し、後の単位では保存した結果を`result`で書き直す。
  */
-export type DirectEvaluationUnitCommit = {
+export interface DirectEvaluationUnitCommit {
   committedAt: number;
   entries: readonly NewLedgerEntry[];
   accountWrites: readonly AccountWrite[];
   originLedgerEntryIds: readonly string[];
   result: IdempotencyResult<DirectEvaluationResultData>;
-} & ({ start: true } | { start: false; appendedEntries: readonly DirectEvaluationEntryView[] });
+  start: boolean;
+}
 
 /**
  * 1回の確定の結果。

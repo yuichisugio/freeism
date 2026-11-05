@@ -31,7 +31,7 @@ export interface FollowUpContinuation {
 
 /**
  * 冪等に実行する操作が使う、結果の保存先と続きの依存。
- * 続きを登録しない操作も、保存済みの結果の続きを進めるため、`followUps`を渡す。
+ * 呼び出しを共通にするため、続きを登録しない操作も`followUps`を渡す。
  */
 export interface IdempotencyDependencies {
   results: IdempotencyResultRepository;

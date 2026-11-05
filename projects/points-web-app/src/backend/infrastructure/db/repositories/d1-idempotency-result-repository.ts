@@ -1,8 +1,7 @@
-import { and, asc, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, lte, or } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 
 import {
-  completionOf,
   type IdempotencyOwner,
   type IdempotencyResult,
   type IdempotencyScope,
@@ -87,37 +86,20 @@ export function saveIdempotencyResultQueries(db: DrizzleD1Database, result: Idem
 }
 
 /**
- * 保存済みの結果の`data`を書き換える1か所。
- * `path`はSQLiteのJSONパス（配列の末尾への追加は`$.items[#]`）とし、`value`はJSONにして入れる。
- */
-export interface IdempotencyResultBodyChange {
-  path: string;
-  value: unknown;
-}
-
-/**
  * 複数の単位で確定する操作の、次の単位の確定と同じ`db.batch()`で、保存済みの結果を進める問い合わせを返す。
- * `result`は`progressIdempotencyResult()`で進めた結果とし、残りの有無と有効期限をその値にする。
- * `data`は全体を書き直さず、`bodyChanges`を順に当て、`completion`があれば残りの有無に合わせる。
+ * `result`は`progressIdempotencyResult()`で進めた結果とし、本文・残りの有無・有効期限をその値で書き直す。
+ * 本文に`completion`を持つ操作は、残りの有無に合わせた値を`result.data`へ入れておく。
+ * 本文は1個のパラメーターで渡し、D1のパラメーターとSQL関数の引数の上限に件数が影響しないようにする。
  * @see ../../../../../docs/specification/v0.2.1/details/all.ja.md#分割確定と再開
  * @see ../../../../../docs/specification/v0.2.1/details/all.ja.md#通信idと二重処理防止
  * @see ../../../usecases/distribution/continue-follow-ups.worker.test.ts
  */
-export function progressIdempotencyResultQueries(
-  db: DrizzleD1Database,
-  {
-    result,
-    bodyChanges,
-  }: { result: IdempotencyResult; bodyChanges: readonly IdempotencyResultBodyChange[] },
-) {
-  const changes = bodyChanges.map(
-    ({ path, value }) => sql`, ${path}, json(${JSON.stringify(value)})`,
-  );
+export function progressIdempotencyResultQueries(db: DrizzleD1Database, result: IdempotencyResult) {
   return [
     db
       .update(idempotencyResult)
       .set({
-        resultBody: sql`json_replace(json_set(${idempotencyResult.resultBody}${sql.join(changes)}), '$.completion', ${completionOf(result)})`,
+        resultBody: result.data,
         expiresAt: result.expiresAt,
         followUpPending: result.followUpPending,
         inputPending: result.inputPending,

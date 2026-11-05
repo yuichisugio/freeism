@@ -3,6 +3,7 @@ import { env } from "cloudflare:workers";
 import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { CountingD1Database } from "../../infrastructure/db/counting-d1-database";
 import {
   insertAccountsLink,
   insertActiveConnection,
@@ -658,6 +659,17 @@ describe("直接評価の確認", () => {
       { status: 502, code: "DEPENDENCY_UNAVAILABLE", retryAfter: null },
     ],
     [
+      "メタデータの取得",
+      () =>
+        outboundNetwork.use(
+          http.get(
+            `${ORIGIN_A}/.well-known/openid-configuration`,
+            () => new HttpResponse(null, { status: 404 }),
+          ),
+        ),
+      { status: 502, code: "DEPENDENCY_UNAVAILABLE", retryAfter: null },
+    ],
+    [
       "時間切れ",
       () =>
         vi
@@ -971,6 +983,38 @@ describe("直接評価の登録", () => {
     expect(await accountOf(r, criterionId)).toEqual({ balance: "77", evaluation_total: "110" });
     expect(await accountOf(c, criterionId)).toEqual({ balance: "33", evaluation_total: "33" });
     expect(await followUpCount()).toBe(0);
+    // 履歴のIDは作った順に増えるため、1件目の分配の受取の行は3件目の初回行より小さい。
+    const firstCredit = await env.DB.prepare(
+      "SELECT id FROM point_ledger_entry WHERE evaluation_criterion_id = ? AND entry_type = 'DISTRIBUTION_CREDIT' AND delta_amount = '30'",
+    )
+      .bind(criterionId)
+      .first<{ id: string }>();
+    const thirdEntry = (await directEvaluationRows(criterionId))[2]!;
+    expect(firstCredit!.id < String(thirdEntry.id)).toBe(true);
+  });
+
+  it("正の即時受領の後に分配しない件が上限まで続いても、1回の登録で全件を確定する", async () => {
+    const { browser, criterionId, connectionA } = await setUp();
+    await insertLinkedUser(connectionA, "a-r");
+    resolveWith(fakeA, { "url:https://github.com/r": "a-r" });
+
+    const response = await previewAndCommit(browser, {
+      evaluationCriterionId: criterionId,
+      entries: [
+        entryOf(urlRecipient("https://github.com/r")),
+        ...Array.from({ length: 99 }, (_, index) =>
+          entryOf(urlRecipient(`https://github.com/unlinked-${index}`)),
+        ),
+      ],
+    });
+
+    expect(response.status).toBe(201);
+    const data = (await response.json<{ data: CommitData }>()).data;
+    expect(data.completion).toBe("COMPLETED");
+    expect(data.entries).toHaveLength(100);
+    expect((await directEvaluationRows(criterionId)).map((row) => row.input_row_number)).toEqual(
+      Array.from({ length: 100 }, (_, index) => index + 1),
+    );
   });
 
   it("同じ内容の再送は保存した結果を返して行と監査ログを増やさず、内容が違えば409で拒否する", async () => {
@@ -1080,6 +1124,63 @@ describe("直接評価の登録", () => {
       expect(await creditsOf(criterionId)).toEqual(
         Array.from({ length: 8 }, () => ({ user_id: c, delta_amount: "3" })),
       );
+    });
+
+    it("1回の要求で、PointsのD1の呼び出しを1回の実行の上限の40回までに収める", async () => {
+      // Better AuthはD1のbatchを使わないため、batchを呼んだD1は要求ごとのPointsのD1になる。
+      const batch = vi.spyOn(CountingD1Database.prototype, "batch");
+
+      const { first } = await startLargeCommit();
+
+      expect(first.status).toBe(201);
+      const countedDatabases = new Set(batch.mock.contexts as CountingD1Database[]);
+      expect(countedDatabases.size).toBeGreaterThan(0);
+      for (const database of countedDatabases) {
+        expect(database.callCount).toBeLessThanOrEqual(40);
+      }
+    });
+
+    it("2つ目以降の単位の確定の想定外の失敗は、確定済みの分までを未完了で返し、再送で残りを確定する", async () => {
+      const { browser, criterionId, connectionA } = await setUp();
+      await insertLinkedUser(connectionA, "a-r");
+      resolveWith(fakeA, { "url:https://github.com/r": "a-r" });
+      const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+      const body = {
+        evaluationCriterionId: criterionId,
+        entries: [
+          entryOf(urlRecipient("https://github.com/r")),
+          entryOf(urlRecipient("https://github.com/r"), { amount: "10" }),
+        ],
+      };
+      const { validationHash } = await previewData(browser, body);
+      const idempotencyKey = crypto.randomUUID();
+
+      // 2件目の初回行の挿入だけを、D1の失敗にする。
+      await env.DB.prepare(
+        `CREATE TRIGGER fail_second_direct_evaluation BEFORE INSERT ON point_ledger_entry
+        WHEN NEW.entry_type = 'DIRECT_EVALUATION' AND NEW.input_row_number = 2
+        BEGIN SELECT RAISE(ABORT, 'injected failure'); END`,
+      ).run();
+      const first = await commit(browser, { ...body, validationHash }, idempotencyKey);
+      await env.DB.prepare("DROP TRIGGER fail_second_direct_evaluation").run();
+
+      expect(first.status).toBe(201);
+      const firstData = (await first.json<{ data: CommitData }>()).data;
+      expect(firstData).toMatchObject({ completion: "INCOMPLETE" });
+      expect(firstData.entries).toHaveLength(1);
+      expect(errors.mock.calls.flat()).toContainEqual(
+        expect.objectContaining({ event: "DIRECT_EVALUATION_UNIT_FAILED", code: "INTERNAL_ERROR" }),
+      );
+
+      const resent = await commit(browser, { ...body, validationHash }, idempotencyKey);
+
+      expect(resent.status).toBe(201);
+      const resentData = (await resent.json<{ data: CommitData }>()).data;
+      expect(resentData.completion).toBe("COMPLETED");
+      expect(resentData.entries.slice(0, 1)).toEqual(firstData.entries);
+      expect((await directEvaluationRows(criterionId)).map((row) => row.input_row_number)).toEqual([
+        1, 2,
+      ]);
     });
 
     it("日次Cronは続きの分配を終えても、本文に残りの件があれば未完了のままにする", async () => {

@@ -270,7 +270,7 @@ class UnitCommitter {
           .filter((_, position) => startsDistribution(unit[position]!))
           .map(({ id }) => id),
         result,
-        ...(current === null ? { start: true } : { start: false, appendedEntries: views }),
+        start: current === null,
       });
       if (outcome === "DUPLICATE_INPUT") return null;
       if (outcome === "COMMITTED") {

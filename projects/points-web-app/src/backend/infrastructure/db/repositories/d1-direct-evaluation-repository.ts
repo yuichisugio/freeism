@@ -144,13 +144,7 @@ export class D1DirectEvaluationRepository implements DirectEvaluationRepository 
                 originLedgerEntryIds,
                 registeredAt: committedAt,
               })),
-          ...progressIdempotencyResultQueries(this.db, {
-            result,
-            bodyChanges: commit.appendedEntries.map((entry) => ({
-              path: "$.entries[#]",
-              value: entry,
-            })),
-          }),
+          ...progressIdempotencyResultQueries(this.db, result),
         ];
     const [first, ...rest] = [
       ...pointLedgerCommitQueries(this.db, { now: committedAt, entries, accountWrites }),
