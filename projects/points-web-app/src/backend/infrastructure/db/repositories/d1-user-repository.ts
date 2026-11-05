@@ -85,6 +85,15 @@ export class D1UserRepository implements UserRepository {
     return rows[0]!;
   }
 
+  async isAppAdmin(userId: string): Promise<boolean> {
+    const row = await this.db
+      .select({ id: user.id })
+      .from(user)
+      .where(and(eq(user.id, userId), eq(user.role, APP_ADMIN_ROLE)))
+      .get();
+    return row !== undefined;
+  }
+
   async listAppAdmins(): Promise<AppAdmin[]> {
     const rows = await this.db
       .select({ userId: user.id, pointsStatus: user.pointsStatus, banned: user.banned })

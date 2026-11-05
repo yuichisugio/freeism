@@ -30,12 +30,26 @@ const PROBLEM_TYPES = {
   ADMIN_LIMIT_REACHED: { status: 409, title: "Admin limit reached" },
   POINT_PACKAGE_IN_USE: { status: 409, title: "Point package in use" },
   POINT_PACKAGE_LIMIT_EXCEEDED: { status: 409, title: "Point package limit exceeded" },
+  ACCOUNTS_CONNECTION_NOT_FOUND: { status: 404, title: "Accounts connection not found" },
+  ACCOUNTS_CONNECTION_ORIGIN_DUPLICATED: {
+    status: 409,
+    title: "Accounts connection origin duplicated",
+  },
+  ACCOUNTS_CONNECTION_NOT_PENDING: { status: 409, title: "Accounts connection not pending" },
+  ACCOUNTS_CONNECTION_WITHDRAWN: { status: 409, title: "Accounts connection withdrawn" },
+  ACCOUNTS_CONNECTION_NOT_ACTIVE: { status: 409, title: "Accounts connection not active" },
+  ACCOUNTS_DISCOVERY_INVALID: { status: 422, title: "Accounts discovery invalid" },
+  ACCOUNTS_CLIENT_VERIFICATION_FAILED: {
+    status: 422,
+    title: "Accounts client verification failed",
+  },
   REQUEST_BODY_TOO_LARGE: { status: 413, title: "Request body too large" },
   CONTENT_TYPE_UNSUPPORTED: { status: 415, title: "Content type unsupported" },
   VALIDATION_FAILED: { status: 422, title: "Validation failed" },
   RATE_LIMITED: { status: 429, title: "Rate limited" },
   INTERNAL_ERROR: { status: 500, title: "Internal error" },
   DEPENDENCY_UNAVAILABLE: { status: 503, title: "Dependency unavailable" },
+  ACCOUNTS_CLIENT_UNAUTHORIZED: { status: 503, title: "Accounts client unauthorized" },
 } as const satisfies Record<string, { status: ContentfulStatusCode; title: string }>;
 
 /**
@@ -56,10 +70,12 @@ export interface ProblemFieldError {
 /**
  * Problem Detailsに加える入力エラー・各操作で定めた補足情報と、応答ヘッダー。
  * `itemIndexes`は、まとめての操作で失敗した要素の0から始まる位置とする。
+ * `status`は、同じコードで原因ごとに分ける状態コードとし、省略時はコードの既定の状態コードとする。
  */
 interface ProblemExtension {
   errors?: ProblemFieldError[];
   itemIndexes?: number[];
+  status?: ContentfulStatusCode;
   headers?: Record<string, string>;
 }
 
@@ -85,9 +101,9 @@ export class ProblemError extends HTTPException {
 export function problemResponse<E extends RequestIdEnv>(
   c: Context<E>,
   code: ProblemCode,
-  { headers, ...members }: ProblemExtension = {},
+  { headers, status = PROBLEM_TYPES[code].status, ...members }: ProblemExtension = {},
 ): Response {
-  const { status, title } = PROBLEM_TYPES[code];
+  const { title } = PROBLEM_TYPES[code];
   return c.json(
     {
       type: `https://points.freeism.app/problems/${code.toLowerCase().replaceAll("_", "-")}`,

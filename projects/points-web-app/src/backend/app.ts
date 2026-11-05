@@ -4,6 +4,7 @@ import { Hono } from "hono";
 import { createApiApp } from "./http/api-app";
 import type { V1Env } from "./http/api-env";
 import { createAccountClosureRoutes } from "./http/routes/account-closure-routes";
+import { createAccountsConnectionRoutes } from "./http/routes/accounts-connection-routes";
 import { createAutoDistributionSettingRoutes } from "./http/routes/auto-distribution-setting-routes";
 import { createEvaluationCriterionAdminRoutes } from "./http/routes/evaluation-criterion-admin-routes";
 import {
@@ -20,8 +21,10 @@ import {
 import { createPointHistoryRoutes } from "./http/routes/point-history-routes";
 import { createSearchRoutes } from "./http/routes/search-routes";
 import { createUserProfileRoutes } from "./http/routes/user-profile-routes";
+import { createHttpAccountsGateway } from "./infrastructure/accounts/http-accounts-gateway";
 import { getAuth } from "./infrastructure/auth/auth";
 import { BetterAuthTargetAdminRepository } from "./infrastructure/auth/better-auth-target-admin-repository";
+import { D1AccountsConnectionRepository } from "./infrastructure/db/repositories/d1-accounts-connection-repository";
 import { D1AuthVerificationRepository } from "./infrastructure/db/repositories/d1-auth-verification-repository";
 import { D1AutoDistributionSettingRepository } from "./infrastructure/db/repositories/d1-auto-distribution-setting-repository";
 import { D1EvaluationCriterionRepository } from "./infrastructure/db/repositories/d1-evaluation-criterion-repository";
@@ -114,6 +117,17 @@ export function createApp() {
       "/",
       createExchangeRateRoutes({
         createExchangeRateRepository: (env) => new D1ExchangeRateRepository(drizzle(env.DB)),
+        logWriter: structuredLogWriter,
+      }),
+    )
+    .route(
+      "/",
+      createAccountsConnectionRoutes({
+        createAccountsConnectionRepository: (env) =>
+          new D1AccountsConnectionRepository(drizzle(env.DB)),
+        createUserRepository,
+        createAccountsGateway: (env, logContext) =>
+          createHttpAccountsGateway(env, { logWriter: structuredLogWriter, logContext }),
         logWriter: structuredLogWriter,
       }),
     );

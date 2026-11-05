@@ -48,6 +48,11 @@ export interface UserRepository {
   updateProfileSettings(userId: string, update: ProfileSettingsUpdate): Promise<PointsUser>;
 
   /**
+   * 利用者が全体管理者（`appAdmin`）かを返す。
+   */
+  isAppAdmin(userId: string): Promise<boolean>;
+
+  /**
    * 全体管理者（`appAdmin`）の全員を、操作できるかの判定に使う状態とともに返す。
    */
   listAppAdmins(): Promise<AppAdmin[]>;

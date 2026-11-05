@@ -13,16 +13,30 @@ export type UsecaseErrorCode =
   | "ADMIN_LIMIT_REACHED"
   | "POINT_PACKAGE_IN_USE"
   | "POINT_PACKAGE_LIMIT_EXCEEDED"
-  | "VALIDATION_FAILED";
+  | "VALIDATION_FAILED"
+  | "CONFIRMATION_CHANGED"
+  | "DEPENDENCY_UNAVAILABLE"
+  | "ACCOUNTS_CONNECTION_NOT_FOUND"
+  | "ACCOUNTS_CONNECTION_ORIGIN_DUPLICATED"
+  | "ACCOUNTS_CONNECTION_NOT_PENDING"
+  | "ACCOUNTS_CONNECTION_WITHDRAWN"
+  | "ACCOUNTS_CONNECTION_NOT_ACTIVE"
+  | "ACCOUNTS_DISCOVERY_INVALID"
+  | "ACCOUNTS_CLIENT_VERIFICATION_FAILED"
+  | "ACCOUNTS_CLIENT_UNAUTHORIZED";
 
 /**
  * 失敗の応答へ加える、各操作で定めた補足情報。
  * `itemIndexes`は、まとめての操作で失敗した要素の0から始まる位置とする。
  * `errors`は、項目ごとの入力エラーとする。
+ * `status`は、外部への依存の失敗（`DEPENDENCY_UNAVAILABLE`）のように、同じコードで原因ごとに分ける状態コードとする。
+ * `retryAfter`は、待ち時間が分かる場合に`Retry-After`で返す値とする。
  */
 export interface UsecaseErrorDetails {
   itemIndexes?: number[];
   errors?: UsecaseFieldError[];
+  status?: 502 | 503 | 504;
+  retryAfter?: string;
 }
 
 /**

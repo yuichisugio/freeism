@@ -25,6 +25,12 @@ export const ACCOUNTS_CONNECTION_DISPLAY_NAME_MAX_LENGTH = 100;
 export const ACCOUNTS_CLIENT_ID_MAX_LENGTH = 255;
 
 /**
+ * Accountsへ登録するPointsアプリの推奨の名前（`registration.applicationName`）。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#接続先accountsの管理
+ */
+export const ACCOUNTS_APPLICATION_NAME = "Freeism Points";
+
+/**
  * 接続先の、Better Authの認証元のID（`account.provider_id`）を返す。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#accounts認証apiの処理
  * @see ./accounts-connection.test.ts

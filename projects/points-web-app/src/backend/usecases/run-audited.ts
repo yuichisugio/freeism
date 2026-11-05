@@ -11,7 +11,8 @@ export type AuditTarget = Pick<
 
 /**
  * 監査の対象の操作を実行し、確定した成功と、業務の条件による拒否を監査ログへ記録する。
- * 成功に加える状態の変化は`describeSuccess`で結果から求める。
+ * 成功に加える状態の変化と件数は`describeSuccess`で結果から求める。
+ * 連携の解除など、成功の内容を表すコードがある場合は、`describeSuccess`の`code`で`OK`を置き換える。
  * 想定外の例外は記録せず、共通のエラー処理に任せる。
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#監査ログ
  */
@@ -19,7 +20,11 @@ export async function runAudited<T>(
   logWriter: LogWriter,
   target: AuditTarget,
   run: () => Promise<T>,
-  describeSuccess: (result: T) => Pick<AuditEntry, "previousStatus" | "nextStatus"> = () => ({}),
+  describeSuccess: (
+    result: T,
+  ) => Partial<
+    Pick<AuditEntry, "code" | "releasedLinkCount" | "previousStatus" | "nextStatus">
+  > = () => ({}),
 ): Promise<T> {
   let result: T;
   try {

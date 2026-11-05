@@ -23,7 +23,11 @@ const STANDARD_EXCEPTION_CODES: Partial<Record<number, ProblemCode>> = {
 export function createErrorHandler(logWriter: LogWriter): ErrorHandler<ApiEnv> {
   return function handleError(error, c) {
     if (error instanceof ProblemError) return problemResponse(c, error.code, error.extension);
-    if (error instanceof UsecaseError) return problemResponse(c, error.code, error.details);
+    if (error instanceof UsecaseError) {
+      const { retryAfter, ...details } = error.details;
+      const headers = retryAfter === undefined ? undefined : { "Retry-After": retryAfter };
+      return problemResponse(c, error.code, { ...details, headers });
+    }
     const code =
       error instanceof HTTPException ? STANDARD_EXCEPTION_CODES[error.status] : undefined;
     if (code !== undefined) return problemResponse(c, code);

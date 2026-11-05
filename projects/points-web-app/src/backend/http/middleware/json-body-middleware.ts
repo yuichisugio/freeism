@@ -43,9 +43,17 @@ export function jsonBody(maxSize = JSON_BODY_MAX_BYTES) {
 }
 
 /**
+ * 経路のスキーマが、項目の業務のコードを指定する説明文の形（`SCREAMING_SNAKE_CASE`）。
+ * Valibotの既定の説明文は英文のため、この形にならない。
+ */
+const FIELD_ERROR_CODE = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$/;
+
+/**
  * `sValidator()`の検証の失敗を、全経路で共通の`422 VALIDATION_FAILED`へ変換する。
  * 入れ子の項目は`getDotPath()`のパスを`field`へ入れる。
  * 説明文に入力値を含めないため、Valibotの既定の説明文は使わない。
+ * 経路のスキーマが説明文へ業務のコード（`v.maxLength(100, "ACCOUNTS_CONNECTION_DISPLAY_NAME_INVALID")`など）を指定した問題は、そのコードを`code`に使う。
+ * 項目がない場合は、業務のコードを指定していても`REQUIRED`とする。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#失敗時の応答
  */
 export function validationHook(
@@ -68,9 +76,10 @@ function toFieldError(issue: v.BaseIssue<unknown>): ProblemFieldError {
   if (issue.kind === "schema" && issue.received === "undefined") {
     return { ...fieldPart, code: "REQUIRED", message: "Enter a value." };
   }
+  const defaultCode = issue.kind === "schema" ? "INVALID_TYPE" : issue.type.toUpperCase();
   return {
     ...fieldPart,
-    code: issue.kind === "schema" ? "INVALID_TYPE" : issue.type.toUpperCase(),
+    code: FIELD_ERROR_CODE.test(issue.message) ? issue.message : defaultCode,
     message: issue.expected === null ? "Enter a valid value." : `Expected ${issue.expected}.`,
   };
 }
