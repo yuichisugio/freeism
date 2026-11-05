@@ -28,6 +28,7 @@
     "hono": "4.13.16",
     "hono-openapi": "1.5.0",
     "nanoid": "6.0.2",
+    "oauth4webapi": "3.8.8",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "valibot": "1.5.0"
