@@ -10,6 +10,7 @@ import {
 } from "../../test/support/evaluation-criteria";
 import { insertExchangeRate } from "../../test/support/exchange-rates";
 import { signInAsClosedUser, signInAsNewUser } from "../../test/support/oauth-login";
+import { notificationsOf } from "../../test/support/notifications";
 import { insertPointAccount } from "../../test/support/point-ledger";
 import type { TestBrowser } from "../../test/support/test-browser";
 
@@ -686,5 +687,30 @@ describe("交換の確定", () => {
     );
 
     expect(await problemOf(response)).toMatchObject({ status: 409, code: "CONFIRMATION_CHANGED" });
+  });
+});
+
+/**
+ * 交換の結果を、両方の評価軸の増減を持つ1件として本人へ通知することを確かめる。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#通知する出来事と送信先
+ */
+describe("交換の結果の通知", () => {
+  it("交換元の減少と交換先の増加を、両方の軸を対象にした1件で通知する", async () => {
+    const scenario = await setUp();
+    const { browser, userId, source, target } = scenario;
+
+    const response = await previewAndCommit(browser, bodyOf(scenario, { sourceAmount: "3" }));
+
+    expect(response.status).toBe(201);
+    expect(await notificationsOf(userId)).toEqual([
+      expect.objectContaining({
+        notificationType: "POINT_RESULT",
+        targets: [
+          { type: "EVALUATION_CRITERION", id: source, name: "交換元の軸" },
+          { type: "EVALUATION_CRITERION", id: target, name: "交換先の軸" },
+        ],
+        detail: { operation: "EXCHANGE", amounts: { [source]: "-2", [target]: "0.7" } },
+      }),
+    ]);
   });
 });

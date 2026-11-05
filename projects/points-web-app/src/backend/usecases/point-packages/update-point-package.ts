@@ -66,6 +66,7 @@ export async function updatePointPackage(
         settings: { ...pointPackage, ...patch, components },
         actorId,
         now,
+        statusChanged: status !== pointPackage.status,
         compositionChange: compositionChangeOf(pointPackage, { status, components }, now),
       });
       if (!saved) throw new UsecaseError("VERSION_CONFLICT");

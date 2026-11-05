@@ -24,13 +24,17 @@ export interface ClaimSnapshot {
  * 受領本体の確定。
  * `receivedAt`は受領の時刻（受領の契機の基準時刻）とし、どの元取引・契機の時刻とも重ならない値にする。
  * `targets`は受領する対象を処理の順に持ち、先頭を代表の初回行とする。
+ * 対象の評価軸と現在額は、本人へのポイントの結果の通知に使う。
  * `receipt`は、代表の初回行へ保存する、照合したAccountsユーザーと受領の通信IDとする。
  */
 export interface ClaimCommit {
   userId: string;
   receivedAt: number;
   receipt: { accountsOrigin: string; accountsUserId: string; requestId: string };
-  targets: readonly Pick<ClaimTarget, "id" | "version" | "lastLedgerEntryId">[];
+  targets: readonly Pick<
+    ClaimTarget,
+    "id" | "version" | "lastLedgerEntryId" | "evaluationCriterionId" | "currentAmount"
+  >[];
   accountWrites: readonly AccountWrite[];
   triggerId: string;
   seeds: readonly ClosureAxis[];

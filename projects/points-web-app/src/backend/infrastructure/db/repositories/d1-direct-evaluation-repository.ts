@@ -2,6 +2,10 @@ import { and, eq, sql } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 
 import { providerIdOf } from "../../../domain/accounts-connections/accounts-connection";
+import {
+  pointResultDeltasOf,
+  pointResultOperationOf,
+} from "../../../domain/notifications/notification";
 import type {
   AccountKey,
   AccountRef,
@@ -22,6 +26,7 @@ import {
   saveIdempotencyResultQueries,
 } from "./d1-idempotency-result-repository";
 import { isOriginPositionInverted, originPositionGuardQueries } from "./d1-ledger-position-queries";
+import { pointResultNotificationQueries } from "./d1-notification-queries";
 import {
   registerLedgerFollowUpQueries,
   startLedgerFollowUpQueries,
@@ -115,6 +120,13 @@ export class D1DirectEvaluationRepository implements DirectEvaluationRepository 
     const [first, ...rest] = [
       ...originPositionGuardQueries(this.db, { at: committedAt, id: entries[0]!.id }),
       ...pointLedgerCommitQueries(this.db, { now: committedAt, entries, accountWrites }),
+      // 複数の単位で確定する同じ要求は、同じ冪等性の結果を確定元にして同じ通知へ額を足す。
+      ...pointResultNotificationQueries(this.db, {
+        sourceId: result.id,
+        operation: pointResultOperationOf(result.scope.operation),
+        at: committedAt,
+        deltas: pointResultDeltasOf(entries),
+      }),
       ...resultQueries,
     ];
     try {

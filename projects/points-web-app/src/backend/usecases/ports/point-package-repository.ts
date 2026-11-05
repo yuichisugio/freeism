@@ -35,6 +35,7 @@ export type PointPackageCompositionChange =
 /**
  * パッケージの更新。
  * `settings`は更新後の全設定と全構成とする。
+ * `statusChanged`なら、共同管理者と関係ユーザーへ状態の変更を通知する。
  */
 export interface PointPackageUpdate {
   id: string;
@@ -42,6 +43,7 @@ export interface PointPackageUpdate {
   settings: PointPackageSettings;
   actorId: string;
   now: number;
+  statusChanged: boolean;
   compositionChange: PointPackageCompositionChange;
 }
 
@@ -109,10 +111,13 @@ export interface PointPackageRepository extends PointPackageVersionSource {
 
   /**
    * 現在の`version`が`expectedVersion`の場合だけ、本体（バージョンと構成を含む）・管理者所属・Organizationを1つの原子処理で削除する。
-   * 他のパッケージの全バージョンの構成や、本人設定の全バージョンから参照されていれば、何も削除せずに`IN_USE`を返す。
+   * 同じ原子処理で、削除する直前の共同管理者と関係ユーザーへ削除を通知する。
+   * 他のパッケージの全バージョンの構成や、本人設定の全バージョンから参照されていれば、何も削除・通知せずに`IN_USE`を返す。
+   * `now`は通知の日時とする。
    */
   delete(
-    pointPackage: Pick<PointPackage, "id" | "organizationId">,
+    pointPackage: Pick<PointPackage, "id" | "organizationId" | "name" | "isPublic">,
     expectedVersion: number,
+    now: number,
   ): Promise<PointPackageDeletion>;
 }

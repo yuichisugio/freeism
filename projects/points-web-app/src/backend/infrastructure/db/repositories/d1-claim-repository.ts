@@ -4,6 +4,10 @@ import type { DrizzleD1Database } from "drizzle-orm/d1";
 
 import type { ClaimMonthVersion, ClaimRecipients } from "../../../domain/claims/claim";
 import type { IdempotencyResult } from "../../../domain/idempotency/idempotency-result";
+import {
+  pointResultDeltasOf,
+  pointResultOperationOf,
+} from "../../../domain/notifications/notification";
 import { parseAmount } from "../../../domain/money/amount";
 import { accountKeyOf } from "../../../domain/points/point-account-plan";
 import type { LedgerEntryType } from "../../../domain/points/point-ledger-entry";
@@ -18,6 +22,7 @@ import { correctionTrigger } from "../schema/correction-trigger";
 import { isOriginInitialEntry, pointAccount, pointLedgerEntry } from "../schema/point-ledger";
 import { saveIdempotencyResultQueries } from "./d1-idempotency-result-repository";
 import { isOriginPositionInverted } from "./d1-ledger-position-queries";
+import { pointResultNotificationQueries } from "./d1-notification-queries";
 import { isPointAccountConflict, pointLedgerCommitQueries } from "./d1-point-ledger-queries";
 
 /**
@@ -173,6 +178,19 @@ export class D1ClaimRepository implements ClaimRepository {
         createdAt: receivedAt,
       }),
       ...pointLedgerCommitQueries(this.db, { now: receivedAt, entries: [], accountWrites }),
+      // 受領した対象の現在額を本人へ通知し、受領の契機による訂正は契機を確定元にして別に通知する。
+      ...pointResultNotificationQueries(this.db, {
+        sourceId: result.id,
+        operation: pointResultOperationOf(result.scope.operation),
+        at: receivedAt,
+        deltas: pointResultDeltasOf(
+          targets.map(({ evaluationCriterionId, currentAmount }) => ({
+            userId,
+            evaluationCriterionId,
+            deltaAmount: currentAmount,
+          })),
+        ),
+      }),
     ];
     try {
       await this.db.batch([first, ...rest]);

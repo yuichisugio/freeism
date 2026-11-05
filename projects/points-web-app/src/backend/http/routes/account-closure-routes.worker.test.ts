@@ -11,7 +11,9 @@ import {
   createEvaluationCriterion,
   insertAdminMember,
   insertEvaluationCriterion,
+  sendJson,
 } from "../../test/support/evaluation-criteria";
+import { notificationsOf } from "../../test/support/notifications";
 import {
   findLoginOwnerId,
   googleLogin,
@@ -284,6 +286,26 @@ describe("退会の確定", () => {
         nextStatus: "CLOSED",
       }),
     );
+  });
+
+  it("本人の受信通知だけを削除し、他人の通知を残す", async () => {
+    const { browser, userId } = await signInAsNewUser();
+    const other = await insertUser();
+    const criterionId = await insertEvaluationCriterion({ updatedByUserId: userId });
+    await insertAdminMember(criterionId, userId);
+    await insertAdminMember(criterionId, other);
+    // 評価軸の停止を、本人と他の管理者へ通知しておく。
+    await sendJson(browser, "PATCH", `/api/v1/evaluation-criteria/${criterionId}`, {
+      expectedVersion: 1,
+      status: "INACTIVE",
+    });
+    expect(await notificationsOf(userId)).toHaveLength(1);
+
+    const response = await sendEmptyJson(browser, "POST", "/api/v1/me/closure");
+
+    expect(response.status).toBe(200);
+    expect(await notificationsOf(userId)).toEqual([]);
+    expect(await notificationsOf(other)).toHaveLength(1);
   });
 
   it("本人のAccounts連携の行だけを削除し、ログイン用のアカウントと他人の連携を残し、解除件数を監査ログへ記録する", async () => {

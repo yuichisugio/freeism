@@ -28,7 +28,7 @@ export async function deleteEvaluationCriterion(
     async () => {
       const { criterion } = await findManagedEvaluationCriterion(dependencies, { id, actorId });
       if (criterion.version !== expectedVersion) throw new UsecaseError("VERSION_CONFLICT");
-      const deletion = await dependencies.criteria.delete(criterion, expectedVersion);
+      const deletion = await dependencies.criteria.delete(criterion, expectedVersion, Date.now());
       if (deletion === "IN_USE") throw new UsecaseError("EVALUATION_CRITERION_IN_USE");
       if (deletion === "VERSION_CONFLICT") throw new UsecaseError("VERSION_CONFLICT");
     },

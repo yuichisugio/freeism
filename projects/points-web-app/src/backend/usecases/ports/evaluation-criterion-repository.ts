@@ -53,16 +53,20 @@ export interface EvaluationCriterionRepository {
 
   /**
    * 現在の`version`が`expectedVersion`の場合だけ、設定と必要なバージョンを1つの原子処理で保存し、`version`を1増やす。
+   * 利用状態を変えた場合は、同じ原子処理で共同管理者と関係ユーザーへ状態の変更を通知する。
    * 保存したかを返す。
    */
   update(update: EvaluationCriterionUpdate): Promise<boolean>;
 
   /**
    * 現在の`version`が`expectedVersion`の場合だけ、本体（バージョンを含む）・管理者所属・Organizationを1つの原子処理で削除する。
-   * Points内の参照（パッケージの全バージョンの構成、交換倍率の両方向など）が残っていれば、何も削除せずに`IN_USE`を返す。
+   * 同じ原子処理で、削除する直前の共同管理者と関係ユーザーへ削除を通知する。
+   * Points内の参照（パッケージの全バージョンの構成、交換倍率の両方向など）が残っていれば、何も削除・通知せずに`IN_USE`を返す。
+   * `now`は通知の日時とする。
    */
   delete(
-    criterion: Pick<EvaluationCriterion, "id" | "organizationId">,
+    criterion: Pick<EvaluationCriterion, "id" | "organizationId" | "name" | "isPublic">,
     expectedVersion: number,
+    now: number,
   ): Promise<EvaluationCriterionDeletion>;
 }

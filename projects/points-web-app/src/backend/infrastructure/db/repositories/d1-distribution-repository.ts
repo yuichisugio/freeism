@@ -7,6 +7,10 @@ import { identityAt } from "../../../domain/distribution/attribution";
 import type { LedgerPosition } from "../../../domain/distribution/correction-closure";
 import { recipientKeyOf } from "../../../domain/distribution/recipient-key";
 import { toTicks } from "../../../domain/money/amount-ticks";
+import {
+  pointResultDeltasOf,
+  pointResultOperationOf,
+} from "../../../domain/notifications/notification";
 import type {
   AccountKey,
   AccountRef,
@@ -27,10 +31,12 @@ import {
 } from "../schema/auto-distribution-setting";
 import { correctionTrigger } from "../schema/correction-trigger";
 import { evaluationCriterionVersion } from "../schema/evaluation-criterion";
+import { idempotencyResult } from "../schema/idempotency-result";
 import { ledgerFollowUp } from "../schema/ledger-follow-up";
 import { pointAccount, pointLedgerEntry } from "../schema/point-ledger";
 import { finishLedgerFollowUpQueries } from "./d1-ledger-follow-up-queries";
 import { recordOriginAxesQueries } from "./d1-ledger-origin-axis-queries";
+import { pointResultNotificationQueries } from "./d1-notification-queries";
 import {
   findPointAccountStates,
   isPointAccountConflict,
@@ -91,6 +97,7 @@ export class D1DistributionRepository implements DistributionRepository {
         .select({
           referenceAt: ledgerFollowUp.referenceAt,
           idempotencyResultId: ledgerFollowUp.idempotencyResultId,
+          operation: idempotencyResult.operation,
           affectsEvaluationTotal: ledgerFollowUp.affectsEvaluationTotal,
           evaluationCriterionId: ledgerFollowUp.evaluationCriterionId,
           mode: evaluationCriterionVersion.autoDistributionMode,
@@ -98,6 +105,8 @@ export class D1DistributionRepository implements DistributionRepository {
           rootsPending: exists(rootsPending).mapWith(Boolean),
         })
         .from(ledgerFollowUp)
+        // 続きが残る間は、冪等性の結果を期限で消さない。
+        .innerJoin(idempotencyResult, eq(idempotencyResult.id, ledgerFollowUp.idempotencyResultId))
         .innerJoin(
           evaluationCriterionVersion,
           eq(
@@ -410,12 +419,19 @@ export class D1DistributionRepository implements DistributionRepository {
     committedAt,
     entries,
     accountWrites,
-    origin: { originLedgerEntryId, referenceAt },
+    origin: { originLedgerEntryId, referenceAt, idempotencyResultId, operation },
     weightCriterionIds,
     completion,
   }: Parameters<DistributionRepository["commit"]>[0]): Promise<DistributionCommitOutcome> {
     const [first, ...rest] = [
       ...pointLedgerCommitQueries(this.db, { now: committedAt, entries, accountWrites }),
+      // Cronと再送で続けた回も、要求と同じ冪等性の結果を確定元にして同じ通知へ額を足す。
+      ...pointResultNotificationQueries(this.db, {
+        sourceId: idempotencyResultId,
+        operation: pointResultOperationOf(operation),
+        at: committedAt,
+        deltas: pointResultDeltasOf(entries),
+      }),
       ...recordOriginAxesQueries(this.db, {
         originLedgerEntryId,
         referenceAt,

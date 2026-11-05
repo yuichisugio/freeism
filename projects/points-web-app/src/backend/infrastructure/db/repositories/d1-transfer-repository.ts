@@ -2,6 +2,10 @@ import { and, eq, exists, inArray, not, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 
+import {
+  pointResultDeltasOf,
+  pointResultOperationOf,
+} from "../../../domain/notifications/notification";
 import { accountKeyOf } from "../../../domain/points/point-account-plan";
 import type {
   TransferCommit,
@@ -16,6 +20,7 @@ import { pointAccount, pointLedgerEntry } from "../schema/point-ledger";
 import { latestVersion } from "./d1-evaluation-criterion-repository";
 import { startLedgerFollowUpQueries } from "./d1-ledger-follow-up-queries";
 import { isOriginPositionInverted, originPositionGuardQueries } from "./d1-ledger-position-queries";
+import { pointResultNotificationQueries } from "./d1-notification-queries";
 import { isPointAccountConflict, pointLedgerCommitQueries } from "./d1-point-ledger-queries";
 import { personProfileColumns } from "./d1-user-repository";
 import { manageableBy } from "./manageable-sql";
@@ -102,6 +107,13 @@ export class D1TransferRepository implements TransferRepository {
     const [first, ...rest] = [
       ...originPositionGuardQueries(this.db, { at: committedAt, id: debit.id }),
       ...pointLedgerCommitQueries(this.db, { now: committedAt, entries, accountWrites }),
+      // 受取人の分配の続きも、同じ冪等性の結果を確定元にして同じ通知へ額を足す。
+      ...pointResultNotificationQueries(this.db, {
+        sourceId: result.id,
+        operation: pointResultOperationOf(result.scope.operation),
+        at: committedAt,
+        deltas: pointResultDeltasOf(entries),
+      }),
       this.preconditionGuardQuery(debit.id, criterion, recipientUserId),
       ...startLedgerFollowUpQueries(this.db, { result, originLedgerEntryIds: [debit.id] }),
     ];

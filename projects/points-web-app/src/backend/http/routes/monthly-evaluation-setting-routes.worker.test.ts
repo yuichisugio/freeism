@@ -7,6 +7,7 @@ import {
   insertEvaluationCriterion,
   sendJson,
 } from "../../test/support/evaluation-criteria";
+import { pointResultsOf } from "../../test/support/notifications";
 import { signInAsNewUser } from "../../test/support/oauth-login";
 import { insertLedgerEntry } from "../../test/support/point-ledger";
 import {
@@ -32,6 +33,7 @@ import {
   versionsOf,
 } from "../../test/support/monthly-evaluation-settings";
 import { insertPointPackage } from "../../test/support/point-packages";
+import type { TestBrowser } from "../../test/support/test-browser";
 import { insertUser } from "../../test/support/user-rows";
 
 beforeEach(closeOpenCorrectionTriggers);
@@ -578,6 +580,43 @@ describe("PATCH /api/v1/evaluation-criteria/{id}/monthly-evaluation-settings", (
       evaluationMonths: [M1],
     });
     expect(await versionsOf(targetId)).toEqual([]);
+  });
+});
+
+/**
+ * 月別設定の確定で作った代用評価と、既存の代用評価の訂正を、別々に通知することを確かめる。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#通知する出来事と送信先
+ */
+describe("月別設定の結果の通知", () => {
+  /**
+   * 月別設定を確定し、完了するまで（最大5回）同じキーで送り直す。
+   */
+  async function commitUntilCompleted(browser: TestBrowser, targetId: string, items: unknown[]) {
+    const { response, send } = await previewAndCommit(browser, targetId, items);
+    let data = (await response.json<{ data: CommitData }>()).data;
+    for (let attempt = 0; attempt < 5 && data.completion === "INCOMPLETE"; attempt += 1) {
+      data = (await (await send()).json<{ data: CommitData }>()).data;
+    }
+    expect(data.completion).toBe("COMPLETED");
+  }
+
+  it("新しい代用評価は代用評価として、係数の変更による再計算は訂正として通知する", async () => {
+    const { browser, targetId, sourceId } = await setUpTargetAndSource();
+    const personA = await insertUser();
+    await insertReceivedEvaluation(sourceId, M1, personA, "10");
+
+    await commitUntilCompleted(browser, targetId, [substitutionItem(sourceId, M1, "0.5")]);
+    expect(await pointResultsOf(personA)).toEqual([
+      { operation: "SUBSTITUTION", amounts: { [targetId]: "5" } },
+    ]);
+
+    await commitUntilCompleted(browser, targetId, [
+      { ...substitutionItem(sourceId, M1, "1"), expectedVersion: 1 },
+    ]);
+    expect(await pointResultsOf(personA)).toEqual([
+      { operation: "SUBSTITUTION", amounts: { [targetId]: "5" } },
+      { operation: "CORRECTION", amounts: { [targetId]: "5" } },
+    ]);
   });
 });
 

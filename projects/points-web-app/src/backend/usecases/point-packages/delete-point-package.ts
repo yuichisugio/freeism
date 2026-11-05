@@ -29,7 +29,11 @@ export async function deletePointPackage(
     async () => {
       const { pointPackage } = await findManagedPointPackage(dependencies, { id, actorId });
       if (pointPackage.version !== expectedVersion) throw new UsecaseError("VERSION_CONFLICT");
-      const deletion = await dependencies.pointPackages.delete(pointPackage, expectedVersion);
+      const deletion = await dependencies.pointPackages.delete(
+        pointPackage,
+        expectedVersion,
+        Date.now(),
+      );
       if (deletion === "IN_USE") throw new UsecaseError("POINT_PACKAGE_IN_USE");
       if (deletion === "VERSION_CONFLICT") throw new UsecaseError("VERSION_CONFLICT");
     },

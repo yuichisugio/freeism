@@ -199,7 +199,7 @@ function selectFromJsonEach(
 /**
  * 要素を渡された順のまま、UTF-8で上限のバイト数を超えないJSONの配列の文字列に分ける。
  */
-function jsonArrayChunks(rows: readonly unknown[]): string[] {
+export function jsonArrayChunks(rows: readonly unknown[]): string[] {
   const chunks: string[] = [];
   let members: string[] = [];
   let bytes = "[]".length;

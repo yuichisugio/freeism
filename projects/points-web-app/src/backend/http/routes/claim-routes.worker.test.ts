@@ -21,6 +21,7 @@ import {
   M2,
   closeOpenCorrectionTriggers,
 } from "../../test/support/monthly-evaluation-settings";
+import { pointResultsOf } from "../../test/support/notifications";
 import { signInAsClosedUser, signInAsNewUser } from "../../test/support/oauth-login";
 import type { TestBrowser } from "../../test/support/test-browser";
 import { insertUser } from "../../test/support/user-rows";
@@ -453,6 +454,43 @@ describe("受領の確定", () => {
     expect(await accountOf(claimer.userId, Y)).toEqual({ balance: "0", evaluation_total: "0" });
     expect(await accountOf(C, Y)).toEqual({ balance: "30", evaluation_total: "30" });
     expect(await accountOf(claimer.userId, X)).toEqual({ balance: "0", evaluation_total: "0" });
+  });
+});
+
+/**
+ * 受領の結果と、受領の契機による訂正を、別々に通知することを確かめる。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#通知する出来事と送信先
+ */
+describe("受領の結果の通知", () => {
+  it("受領した額は受領として、受領の契機による訂正は訂正として、本人と訂正を受けた人へ別々に通知する", async () => {
+    const claimer = await signInWithLink();
+    const actor = await insertUser();
+    const [X, Y] = await criteria(actor);
+    const [A, C] = [await insertUser(), await insertUser()];
+    const [positive, negative] = [destination(), destination()];
+    await registerSetting(actor, A, [X], { percent: "30" });
+    await evaluate(X, M2, "100", positive.key);
+    await evaluate(X, M2, "-100", negative.key);
+    await evaluate(X, M2, "100", `USER:${C}`);
+    await evaluate(Y, M2, "100", `USER:${A}`);
+    fakeA.setExternalAccounts(claimer.accountsUserId, [
+      externalAccount([positive.identifier, negative.identifier]),
+    ]);
+
+    await commitUntilCompleted(claimer);
+
+    // Xの受領額は＋100と−100で0のため、受領の通知に含めない。
+    const claimerResults = await pointResultsOf(claimer.userId);
+    expect(claimerResults).toHaveLength(2);
+    expect(claimerResults).toEqual(
+      expect.arrayContaining([
+        { operation: "CLAIM", amounts: { [Y]: "15" } },
+        { operation: "CORRECTION", amounts: { [Y]: "-15" } },
+      ]),
+    );
+    expect(
+      (await pointResultsOf(C)).filter((detail) => detail?.operation === "CORRECTION"),
+    ).toEqual([{ operation: "CORRECTION", amounts: { [Y]: "15" } }]);
   });
 });
 

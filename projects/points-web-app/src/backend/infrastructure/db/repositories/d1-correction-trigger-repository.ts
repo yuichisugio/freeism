@@ -24,6 +24,7 @@ import {
 } from "../../../domain/distribution/correction-closure";
 import type { MonthlyEvaluationMode } from "../../../domain/monthly-evaluation-settings/monthly-evaluation-setting";
 import { toTicks } from "../../../domain/money/amount-ticks";
+import { pointResultDeltasOf } from "../../../domain/notifications/notification";
 import type {
   AccountKey,
   AccountRef,
@@ -60,6 +61,7 @@ import {
 import { effectiveCriterionVersionIdQuery } from "./d1-distribution-repository";
 import { recordOriginAxesQueries, recordOriginsAxisQueries } from "./d1-ledger-origin-axis-queries";
 import { isOriginPositionInverted, originPositionGuardQueries } from "./d1-ledger-position-queries";
+import { pointResultNotificationQueries } from "./d1-notification-queries";
 import {
   CONTRIBUTION_ENTRY_TYPES,
   identitySql,
@@ -398,6 +400,15 @@ export class D1CorrectionTriggerRepository implements CorrectionTriggerRepositor
             ...originPositionGuardQueries(this.db, { at: committedAt, id: firstOrigin }),
           ]),
       ...pointLedgerCommitQueries(this.db, { now: committedAt, entries, accountWrites }),
+      // 新しい代用評価の組は、組の分配の続きと同じく、月別設定の冪等性の結果を確定元にする。
+      ...(idempotencyResultId === null
+        ? []
+        : pointResultNotificationQueries(this.db, {
+            sourceId: idempotencyResultId,
+            operation: "SUBSTITUTION",
+            at: committedAt,
+            deltas: pointResultDeltasOf(entries),
+          })),
       // 続きの行は初回行から写すため、初回行の後に入れる。
       ...(firstOrigin === undefined
         ? []
@@ -747,6 +758,13 @@ export class D1CorrectionTriggerRepository implements CorrectionTriggerRepositor
               ),
           ]),
       ...pointLedgerCommitQueries(this.db, { now: committedAt, entries, accountWrites }),
+      // 既存の結果の訂正は、訂正の契機を確定元にする。
+      ...pointResultNotificationQueries(this.db, {
+        sourceId: triggerId,
+        operation: "CORRECTION",
+        at: committedAt,
+        deltas: pointResultDeltasOf(entries),
+      }),
       ...recordOriginAxesQueries(this.db, {
         originLedgerEntryId,
         referenceAt,

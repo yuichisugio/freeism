@@ -19,6 +19,7 @@ import { isForeignKeyViolation } from "../d1-errors";
 import { member, organization } from "../schema/auth";
 import { evaluationCriterion, evaluationCriterionVersion } from "../schema/evaluation-criterion";
 import { saveIdempotencyResultQueries } from "./d1-idempotency-result-repository";
+import { targetStatusNotificationQuery } from "./d1-notification-queries";
 
 /**
  * 評価軸のOrganizationの`name`。
@@ -35,8 +36,10 @@ export const latestVersion = sql`(SELECT max(${evaluationCriterionVersion.effect
 /**
  * D1の`evaluation_criterion`・`evaluation_criterion_version`を保存先とする、評価軸の保存先。
  * 作成・削除では、対象のOrganizationと管理者所属も同じbatchで扱う。
+ * 停止・再開・削除では、状態の変更の通知も同じbatchで保存する。
  * @see ../../../../../docs/specification/v0.2.1/details/all.ja.md#テーブルデータ構造
  * @see ../../../http/routes/evaluation-criterion-routes.worker.test.ts
+ * @see ../../../http/routes/target-status-notification.worker.test.ts
  */
 export class D1EvaluationCriterionRepository implements EvaluationCriterionRepository {
   constructor(private readonly db: DrizzleD1Database) {}
@@ -138,33 +141,54 @@ export class D1EvaluationCriterionRepository implements EvaluationCriterionRepos
         ...(statusChanged ? { statusChangedByUserId: actorId, statusChangedAt: now } : {}),
       })
       .where(isExpectedVersion);
-    if (nextVersionEffectiveAt === null) {
-      const result = await updateCriterion;
-      return result.meta.changes > 0;
-    }
-    // バージョンの追加は、更新より前に同じ条件で判定し、更新と一緒にだけ反映する。
-    const [, result] = await this.db.batch([
-      this.db.insert(evaluationCriterionVersion).select(
-        this.db
-          .select({
-            id: sql`${createPrefixedId("ecver")}`.as("id"),
-            evaluationCriterionId: evaluationCriterion.id,
-            autoDistributionMode: sql`${autoDistributionMode}`.as("auto_distribution_mode"),
-            minimumUnit: sql`${formatAmount(minimumUnit)}`.as("minimum_unit"),
-            status: sql`${settings.status}`.as("status"),
-            effectiveAt: sql`${nextVersionEffectiveAt}`.as("effective_at"),
-          })
-          .from(evaluationCriterion)
-          .where(isExpectedVersion),
-      ),
-      updateCriterion,
-    ]);
-    return result.meta.changes > 0;
+    // 通知とバージョンの追加は、更新より前に同じ条件で判定し、更新と一緒にだけ反映する。
+    const statusNotification = statusChanged
+      ? [
+          targetStatusNotificationQuery(this.db, {
+            target: {
+              type: "EVALUATION_CRITERION",
+              id,
+              name: settings.name,
+              isPublic: settings.isPublic,
+            },
+            status: settings.status,
+            expectedVersion,
+            at: now,
+          }),
+        ]
+      : [];
+    const versionInsert =
+      nextVersionEffectiveAt === null
+        ? []
+        : [
+            this.db.insert(evaluationCriterionVersion).select(
+              this.db
+                .select({
+                  id: sql`${createPrefixedId("ecver")}`.as("id"),
+                  evaluationCriterionId: evaluationCriterion.id,
+                  autoDistributionMode: sql`${autoDistributionMode}`.as("auto_distribution_mode"),
+                  minimumUnit: sql`${formatAmount(minimumUnit)}`.as("minimum_unit"),
+                  status: sql`${settings.status}`.as("status"),
+                  effectiveAt: sql`${nextVersionEffectiveAt}`.as("effective_at"),
+                })
+                .from(evaluationCriterion)
+                .where(isExpectedVersion),
+            ),
+          ];
+    const [first, ...rest] = [...statusNotification, ...versionInsert, updateCriterion];
+    const results = await this.db.batch([first!, ...rest]);
+    return results.at(-1)!.meta.changes > 0;
   }
 
   async delete(
-    { id, organizationId }: Pick<EvaluationCriterion, "id" | "organizationId">,
+    {
+      id,
+      organizationId,
+      name,
+      isPublic,
+    }: Pick<EvaluationCriterion, "id" | "organizationId" | "name" | "isPublic">,
     expectedVersion: number,
+    now: number,
   ): Promise<EvaluationCriterionDeletion> {
     // 本体を消せた場合だけ、Organizationを参照する評価軸がなくなり、所属とOrganizationを消す。
     const isOrphaned = notExists(
@@ -174,7 +198,14 @@ export class D1EvaluationCriterionRepository implements EvaluationCriterionRepos
         .where(eq(evaluationCriterion.organizationId, organizationId)),
     );
     try {
-      const [result] = await this.db.batch([
+      // 受信者は、本体と管理者所属を消す直前の関係から決める。
+      const [, result] = await this.db.batch([
+        targetStatusNotificationQuery(this.db, {
+          target: { type: "EVALUATION_CRITERION", id, name, isPublic },
+          status: "DELETED",
+          expectedVersion,
+          at: now,
+        }),
         this.db
           .delete(evaluationCriterion)
           .where(

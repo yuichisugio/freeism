@@ -11,6 +11,7 @@ import {
   sendJson,
 } from "../../test/support/evaluation-criteria";
 import { signInAsClosedUser, signInAsNewUser } from "../../test/support/oauth-login";
+import { notificationsOf, pointResultsOf } from "../../test/support/notifications";
 import { insertPointAccount } from "../../test/support/point-ledger";
 import type { TestBrowser } from "../../test/support/test-browser";
 import { insertPublicUser, insertUser, updateUserRow } from "../../test/support/user-rows";
@@ -732,5 +733,90 @@ describe("譲渡の確定", () => {
     );
 
     expect(await problemOf(response)).toMatchObject({ status: 409, code: "CONFIRMATION_CHANGED" });
+  });
+});
+
+/**
+ * 譲渡の結果を、送り手・受け手・受け手の分配先へ、要求ごとに1件ずつ通知することを確かめる。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#通知する出来事と送信先
+ */
+describe("譲渡の結果の通知", () => {
+  /**
+   * 受取人が受け取った額の50％を、口座を持つ`c`へ分配する譲渡を用意する。
+   */
+  async function setUpDistribution() {
+    const scenario = await setUp();
+    const x = await insertEvaluationCriterion({ updatedByUserId: scenario.senderId });
+    const c = await insertUser();
+    await insertPointAccount({ userId: c, evaluationCriterionId: x, evaluationTotal: "40" });
+    await registerSetting(scenario.senderId, scenario.recipientId, [x], { percent: "50" });
+    return { ...scenario, c };
+  }
+
+  it("送り手・受け手・分配先へ1件ずつ、本人の増減を合算して未読で通知する", async () => {
+    const scenario = await setUpDistribution();
+    const { browser, senderId, criterionId, recipientId, c } = scenario;
+
+    const response = await previewAndCommit(browser, bodyOf(scenario, "4"));
+
+    expect(response.status).toBe(201);
+    const resultOf = (amount: string) => [
+      expect.objectContaining({
+        notificationType: "POINT_RESULT",
+        targets: [{ type: "EVALUATION_CRITERION", id: criterionId, name: "譲渡する軸" }],
+        detail: { operation: "TRANSFER", amounts: { [criterionId]: amount } },
+        readAt: null,
+      }),
+    ];
+    expect(await notificationsOf(senderId)).toEqual(resultOf("-4"));
+    expect(await notificationsOf(recipientId)).toEqual(resultOf("2"));
+    expect(await notificationsOf(c)).toEqual(resultOf("2"));
+  });
+
+  it("日次Cronで続けた分配は、要求の通知へ額を足し、同じキーの再送では通知を増やさない", async () => {
+    const scenario = await setUpDistribution();
+    const { browser, criterionId, recipientId, c } = scenario;
+    const idempotencyKey = crypto.randomUUID();
+    vi.spyOn(D1TransferRepository.prototype, "commit").mockImplementationOnce(async function (
+      this: D1TransferRepository,
+      ...args
+    ) {
+      const outcome = await this.commit(...args);
+      vi.spyOn(CountingD1Database.prototype, "callCount", "get").mockReturnValue(
+        D1_CALL_LIMIT_PER_WORKER_INVOCATION,
+      );
+      return outcome;
+    });
+    const body = bodyOf(scenario, "4");
+    const { validationHash } = await previewData(browser, body);
+
+    await commit(browser, { ...body, validationHash }, idempotencyKey);
+    expect(await pointResultsOf(recipientId)).toEqual([
+      { operation: "TRANSFER", amounts: { [criterionId]: "4" } },
+    ]);
+    expect(await pointResultsOf(c)).toEqual([]);
+    vi.restoreAllMocks();
+    await runCron();
+    await commit(browser, { ...body, validationHash }, idempotencyKey);
+
+    expect(await pointResultsOf(recipientId)).toEqual([
+      { operation: "TRANSFER", amounts: { [criterionId]: "2" } },
+    ]);
+    expect(await pointResultsOf(c)).toEqual([
+      { operation: "TRANSFER", amounts: { [criterionId]: "2" } },
+    ]);
+  });
+
+  it("前提が変わり取り消した確定は、通知も残さない", async () => {
+    const scenario = await setUp();
+
+    const response = await previewAndCommit(scenario.browser, bodyOf(scenario), {
+      beforeCommit: async () =>
+        changeAfterFirstRead(() => setTransferEnabled(scenario.criterionId, false)),
+    });
+
+    expect(response.status).toBe(409);
+    expect(await notificationsOf(scenario.senderId)).toEqual([]);
+    expect(await notificationsOf(scenario.recipientId)).toEqual([]);
   });
 });

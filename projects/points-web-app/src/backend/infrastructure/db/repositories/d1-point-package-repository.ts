@@ -32,6 +32,7 @@ import {
 } from "../schema/point-package";
 import { latestVersion as latestCriterionVersion } from "./d1-evaluation-criterion-repository";
 import { saveIdempotencyResultQueries } from "./d1-idempotency-result-repository";
+import { targetStatusNotificationQuery } from "./d1-notification-queries";
 import { manageableBy } from "./manageable-sql";
 
 /**
@@ -43,10 +44,12 @@ const ORGANIZATION_NAME = "point-package";
 /**
  * D1の`point_package`・`point_package_version`・`point_package_component_version`を保存先とする、パッケージの保存先。
  * 作成・削除では、対象のOrganizationと管理者所属も同じbatchで扱う。
+ * 停止・再開・削除では、状態の変更の通知も同じbatchで保存する。
  * 構成要素は件数によらず1つのパラメーターで渡すため、JSONの配列を`json_each()`で展開する。
  * @see ../../../../../docs/specification/v0.2.1/details/all.ja.md#テーブルデータ構造
  * @see ../../../http/routes/point-package-routes.worker.test.ts
  * @see ./d1-point-package-repository.worker.test.ts
+ * @see ../../../http/routes/target-status-notification.worker.test.ts
  */
 export class D1PointPackageRepository implements PointPackageRepository {
   constructor(private readonly db: DrizzleD1Database) {}
@@ -219,9 +222,10 @@ export class D1PointPackageRepository implements PointPackageRepository {
     settings,
     actorId,
     now,
+    statusChanged,
     compositionChange,
   }: PointPackageUpdate): Promise<boolean> {
-    const { name, description, relatedUrl, status, isPublic, components } = settings;
+    const { name, description, relatedUrl, status, isPublic } = settings;
     const isExpectedVersion = and(
       eq(pointPackage.id, id),
       eq(pointPackage.version, expectedVersion),
@@ -239,16 +243,41 @@ export class D1PointPackageRepository implements PointPackageRepository {
         updatedAt: now,
       })
       .where(isExpectedVersion);
-    if (compositionChange === null) {
-      const result = await updatePackage;
-      return result.meta.changes > 0;
-    }
-    // 構成の変更は、本体の更新より前に同じ条件で判定し、更新と一緒にだけ反映する。
-    const expected = exists(
-      this.db.select({ id: pointPackage.id }).from(pointPackage).where(isExpectedVersion),
-    );
+    // 通知と構成の変更は、本体の更新より前に同じ条件で判定し、更新と一緒にだけ反映する。
+    const statusNotification = statusChanged
+      ? [
+          targetStatusNotificationQuery(this.db, {
+            target: { type: "POINT_PACKAGE", id, name, isPublic },
+            status,
+            expectedVersion,
+            at: now,
+          }),
+        ]
+      : [];
+    const [first, ...rest] = [
+      ...statusNotification,
+      ...this.compositionChangeQueries(isExpectedVersion, settings, compositionChange),
+      updatePackage,
+    ];
+    const results = await this.db.batch([first!, ...rest]);
+    return results.at(-1)!.meta.changes > 0;
+  }
+
+  /**
+   * 構成の変更（表示順の並べ替えか新しいバージョン）を、本体の`version`が更新前の値の場合だけ反映する文を返す。
+   * 構成を変えなければ、文を返さない。
+   */
+  private compositionChangeQueries(
+    isExpectedVersion: SQL | undefined,
+    { status, components }: Pick<PointPackageUpdate["settings"], "status" | "components">,
+    compositionChange: PointPackageUpdate["compositionChange"],
+  ) {
+    if (compositionChange === null) return [];
     if (compositionChange.kind === "REORDER") {
-      const [, result] = await this.db.batch([
+      const expected = exists(
+        this.db.select({ id: pointPackage.id }).from(pointPackage).where(isExpectedVersion),
+      );
+      return [
         this.db
           .update(pointPackageComponentVersion)
           .set({
@@ -260,12 +289,10 @@ export class D1PointPackageRepository implements PointPackageRepository {
               expected,
             ),
           ),
-        updatePackage,
-      ]);
-      return result.meta.changes > 0;
+      ];
     }
     const versionId = createPrefixedId("pkgver");
-    const [, , result] = await this.db.batch([
+    return [
       this.db.insert(pointPackageVersion).select(
         this.db
           .select({
@@ -278,14 +305,18 @@ export class D1PointPackageRepository implements PointPackageRepository {
           .where(isExpectedVersion),
       ),
       this.insertComponents(versionId, components),
-      updatePackage,
-    ]);
-    return result.meta.changes > 0;
+    ];
   }
 
   async delete(
-    { id, organizationId }: Pick<PointPackage, "id" | "organizationId">,
+    {
+      id,
+      organizationId,
+      name,
+      isPublic,
+    }: Pick<PointPackage, "id" | "organizationId" | "name" | "isPublic">,
     expectedVersion: number,
+    now: number,
   ): Promise<PointPackageDeletion> {
     // 本体を消せた場合だけ、Organizationを参照するパッケージがなくなり、所属とOrganizationを消す。
     const isOrphaned = notExists(
@@ -295,7 +326,14 @@ export class D1PointPackageRepository implements PointPackageRepository {
         .where(eq(pointPackage.organizationId, organizationId)),
     );
     try {
-      const [result] = await this.db.batch([
+      // 受信者は、本体と管理者所属を消す直前の関係から決める。
+      const [, result] = await this.db.batch([
+        targetStatusNotificationQuery(this.db, {
+          target: { type: "POINT_PACKAGE", id, name, isPublic },
+          status: "DELETED",
+          expectedVersion,
+          at: now,
+        }),
         this.db
           .delete(pointPackage)
           .where(and(eq(pointPackage.id, id), eq(pointPackage.version, expectedVersion))),

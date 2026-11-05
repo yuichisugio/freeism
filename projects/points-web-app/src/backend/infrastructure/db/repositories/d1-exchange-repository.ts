@@ -3,6 +3,10 @@ import type { BatchItem } from "drizzle-orm/batch";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 
 import type { ExchangeRatePair } from "../../../domain/exchange-rates/exchange-rate";
+import {
+  pointResultDeltasOf,
+  pointResultOperationOf,
+} from "../../../domain/notifications/notification";
 import { accountKeyOf } from "../../../domain/points/point-account-plan";
 import type {
   ExchangeCommit,
@@ -17,6 +21,7 @@ import { pointAccount, pointLedgerEntry } from "../schema/point-ledger";
 import { latestVersion } from "./d1-evaluation-criterion-repository";
 import { saveIdempotencyResultQueries } from "./d1-idempotency-result-repository";
 import { isOriginPositionInverted, originPositionGuardQueries } from "./d1-ledger-position-queries";
+import { pointResultNotificationQueries } from "./d1-notification-queries";
 import { isPointAccountConflict, pointLedgerCommitQueries } from "./d1-point-ledger-queries";
 import { manageableBy } from "./manageable-sql";
 
@@ -106,6 +111,12 @@ export class D1ExchangeRepository implements ExchangeRepository {
     const [first, ...rest] = [
       ...originPositionGuardQueries(this.db, { at: committedAt, id: debit.id }),
       ...pointLedgerCommitQueries(this.db, { now: committedAt, entries, accountWrites }),
+      ...pointResultNotificationQueries(this.db, {
+        sourceId: result.id,
+        operation: pointResultOperationOf(result.scope.operation),
+        at: committedAt,
+        deltas: pointResultDeltasOf(entries),
+      }),
       this.preconditionGuardQuery(debit.id, criterionVersions, rate),
       ...saveIdempotencyResultQueries(this.db, result),
     ];

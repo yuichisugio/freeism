@@ -18,6 +18,7 @@ import {
 } from "../../test/support/evaluation-criteria";
 import { createFakeAccounts, type FakeAccounts } from "../../test/support/fake-accounts";
 import { signInAsNewUser } from "../../test/support/oauth-login";
+import { notificationsOf, pointResultsOf } from "../../test/support/notifications";
 import { outboundNetwork } from "../../test/support/outbound-network";
 import { insertPointAccount } from "../../test/support/point-ledger";
 import { insertPointPackage } from "../../test/support/point-packages";
@@ -1272,6 +1273,39 @@ describe("直接評価の登録", () => {
 });
 
 // --------------------------------------------------
+
+/**
+ * 直接評価の結果を、即時受領の本人と分配先へ通知し、本人未確定の宛先には通知しないことを確かめる。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#通知する出来事と送信先
+ */
+describe("直接評価の結果の通知", () => {
+  it("即時受領の本人と分配先へ、要求の全件と分配を合算した1件ずつを通知し、評価した本人には通知しない", async () => {
+    const { browser, userId, criterionId, connectionA } = await setUp();
+    const x = await insertEvaluationCriterion({ updatedByUserId: userId });
+    const [r, c] = [await insertLinkedUser(connectionA, "a-r"), await insertUser()];
+    await insertPointAccount({ userId: c, evaluationCriterionId: x, evaluationTotal: "40" });
+    await registerSetting(r, "30", x, userId);
+    resolveWith(fakeA, { "url:https://github.com/r": "a-r" });
+
+    const response = await previewAndCommit(browser, {
+      evaluationCriterionId: criterionId,
+      entries: [
+        entryOf(urlRecipient("https://github.com/r")),
+        entryOf(urlRecipient("https://github.com/unlinked"), { amount: "7" }),
+        entryOf(urlRecipient("https://github.com/r"), { amount: "10" }),
+      ],
+    });
+
+    expect(response.status).toBe(201);
+    expect(await pointResultsOf(r)).toEqual([
+      { operation: "DIRECT_EVALUATION", amounts: { [criterionId]: "77" } },
+    ]);
+    expect(await pointResultsOf(c)).toEqual([
+      { operation: "DIRECT_EVALUATION", amounts: { [criterionId]: "33" } },
+    ]);
+    expect(await notificationsOf(userId)).toEqual([]);
+  });
+});
 
 /**
  * 評価軸の評価対象月を、代用評価の月別設定のバージョンにする。

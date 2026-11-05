@@ -17,6 +17,7 @@ import type {
 } from "../../../usecases/ports/user-repository";
 import { account, member, session, user } from "../schema/auth";
 import { evaluationCriterion } from "../schema/evaluation-criterion";
+import { notification } from "../schema/notification";
 import { pointAmountVisibility } from "../schema/point-ledger";
 import { pointPackage } from "../schema/point-package";
 import { clearAutoDistributionQuery } from "./d1-auto-distribution-setting-repository";
@@ -142,6 +143,7 @@ export class D1UserRepository implements UserRepository {
       this.db.delete(member).where(eq(member.userId, userId)),
       clearAutoDistributionQuery(this.db, userId, now),
       this.db.delete(pointAmountVisibility).where(eq(pointAmountVisibility.userId, userId)),
+      this.db.delete(notification).where(eq(notification.userId, userId)),
       this.db.delete(session).where(eq(session.userId, userId)),
     ]);
     return releasedLinks.meta.changes;

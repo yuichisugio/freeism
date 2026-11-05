@@ -2,6 +2,7 @@ import type { DistributionBasis } from "../../domain/auto-distribution/auto-dist
 import type { CommittedDistributionRow } from "../../domain/distribution/commit-units";
 import type { LedgerPosition } from "../../domain/distribution/correction-closure";
 import type { AutoDistributionMode } from "../../domain/evaluation-criteria/evaluation-criterion";
+import type { IdempotencyOperation } from "../../domain/idempotency/idempotency-result";
 import type {
   AccountKey,
   AccountRef,
@@ -28,12 +29,14 @@ export interface DistributionRoot {
  * `rootsPending`は、組を作る訂正の契機が、その組を回をまたいで作っている途中で、根がまだ揃っていないことを表す。
  * `evaluationMonth`は分配の行の対象月とし、評価が起点なら元取引の対象月、譲渡が起点なら基準時刻のUTCの年月（`YYYY-MM`）とする。
  * 配る軸の分配方式と最小単位は、基準時刻のバージョンとする。
+ * `operation`は続きを持つ冪等性の結果の操作とし、分配で増減を受けた本人へ、元の操作の結果として通知するために使う。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#分配を始める時点
  */
 export interface DistributionOrigin {
   originLedgerEntryId: string;
   referenceAt: number;
   idempotencyResultId: string;
+  operation: IdempotencyOperation;
   affectsEvaluationTotal: boolean;
   evaluationCriterionId: string;
   mode: AutoDistributionMode;
@@ -123,12 +126,16 @@ export interface DistributionRepository {
    * 履歴と口座を1回のbatchで確定する。
    * 同じbatchで、その実行で読んだ計算元の軸`weightCriterionIds`を、元取引が重みに使った軸として重ねずに記録する。
    * `completion`を渡した回では、同じbatchで元取引の続きを消し、冪等性の結果を完了にする。
+   * 同じbatchで、増減を受けた本人へ、続きの冪等性の結果を確定元とするポイントの結果を通知する。
    */
   commit(input: {
     committedAt: number;
     entries: readonly NewLedgerEntry[];
     accountWrites: readonly AccountWrite[];
-    origin: Pick<DistributionOrigin, "originLedgerEntryId" | "referenceAt">;
+    origin: Pick<
+      DistributionOrigin,
+      "originLedgerEntryId" | "referenceAt" | "idempotencyResultId" | "operation"
+    >;
     weightCriterionIds: readonly string[];
     completion: { idempotencyResultId: string } | null;
   }): Promise<DistributionCommitOutcome>;
