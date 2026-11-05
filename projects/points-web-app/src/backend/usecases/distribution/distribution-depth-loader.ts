@@ -22,7 +22,7 @@ import type {
 import { PointPackageVersionCache } from "./point-package-version-cache";
 
 /**
- * 1つの深さの本人設定の読み出しの呼び出し回数。
+ * まだ読んでいない本人がいる深さの、本人設定の読み出しの呼び出し回数。
  */
 const SETTINGS_READ_CALLS = 1;
 
@@ -57,18 +57,20 @@ export type DepthLoaderOrigin = Pick<
 /**
  * 深さの読み出しの条件。
  * `reservedCalls`は、読み出しの後の確定のために残す呼び出し回数とする。
- * `waitsForEarlierOrigins`は、位置が前の未完了の元取引が計算元の軸を配っていれば止めるかとし、確定しない見積もりでは止めない。
+ * `waitsForEarlierOrigins`は、位置が前の未完了の元取引や訂正の契機が計算元の軸を変え得るなら止めるかとし、確定しない見積もりと、掃き出しの順で待つ訂正では止めない。
  * `weightContext`は、重みに訂正の行を数える文脈の位置とし、省略すると元取引の位置（初回の分配）とする。
+ * `settingsUserIds`は、最初の本人設定の読み出しでまとめて読む本人とし、森の全体を計算し直す訂正で、根の本人を1回で読むために使う。
  */
 export interface DepthLoaderOptions {
   reservedCalls: number;
   waitsForEarlierOrigins: boolean;
   weightContext?: LedgerPosition;
+  settingsUserIds?: readonly string[];
 }
 
 /**
  * 1つの元取引の深さごとに、元取引の基準時刻の本人設定と、元取引の位置での計算元の軸の重みを読む。
- * パッケージのバージョンと構成、計算元の軸の重みと利用状態は、1回の実行の中で読んだものを全段階で使い回す。
+ * 本人設定、パッケージのバージョンと構成、計算元の軸の重みと利用状態は、1回の実行の中で読んだものを全段階で使い回す。
  * 実行ごとに読み直すため、再開までの間に位置が前の行や設定が確定すると、前の実行と変わり得る。
  * @see ./advance-distribution.ts
  */
@@ -85,6 +87,13 @@ export class DepthLoader {
    * 基準時刻で停止中の軸は`null`とする。
    */
   readonly #criterionWeights = new Map<string, ReadonlyMap<string, bigint> | null>();
+
+  /**
+   * 読んだ本人ごとの、基準時刻の本人設定。
+   * 設定がない・無効・登録0件の本人は`null`とする。
+   * 基準時刻は元取引の中で一定のため、深さと根の木をまたいで使い回す。
+   */
+  readonly #settings = new Map<string, RegisteredDistributorSetting | null>();
 
   constructor(
     private readonly deps: DepthLoaderDependencies,
@@ -109,7 +118,7 @@ export class DepthLoader {
 
   /**
    * 深さの分配元の設定と重みを読む。
-   * 予算に届きそうなとき（パッケージの階層を1回読むごとにも確かめる）、または待つ条件で位置が前の未完了の元取引が計算元の軸を配っているときは、止めて`null`を返す。
+   * 予算に届きそうなとき（パッケージの階層を1回読むごとにも確かめる）、または待つ条件で、位置が前の未完了の元取引が計算元の軸を配っているか、位置が前で段階1が未完了の訂正の契機の閉包が計算元の軸を含む（閉包が未計算の場合も含む）ときは、止めて`null`を返す。
    * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#後続取引への訂正
    */
   async load({
@@ -117,16 +126,33 @@ export class DepthLoader {
     receipts,
   }: DistributionDepthRequest): Promise<DistributionDepthContext | null> {
     const { reservedCalls, waitsForEarlierOrigins } = this.options;
-    if (this.budget.remainingCalls() < SETTINGS_READ_CALLS + CRITERION_READ_CALLS + reservedCalls) {
-      return this.stop();
+    const userIds = [...new Set(distributors.map(userIdOf))];
+    const unreadUserIds = [
+      ...new Set([...userIds, ...(this.options.settingsUserIds ?? [])]),
+    ].filter((userId) => !this.#settings.has(userId));
+    let read = new Map<string, RegisteredDistributorSetting>();
+    if (unreadUserIds.length > 0) {
+      if (
+        this.budget.remainingCalls() <
+        SETTINGS_READ_CALLS + CRITERION_READ_CALLS + reservedCalls
+      ) {
+        return this.stop();
+      }
+      read = await this.deps.distributions.listDistributorSettings(
+        unreadUserIds,
+        this.origin.referenceAt,
+      );
+      for (const userId of unreadUserIds) this.#settings.set(userId, read.get(userId) ?? null);
     }
-    const settings = await this.deps.distributions.listDistributorSettings(
-      distributors.map(userIdOf),
-      this.origin.referenceAt,
+    const settings = new Map(
+      userIds.flatMap((userId) => {
+        const setting = this.#settings.get(userId);
+        return setting == null ? [] : [[userId, setting] as const];
+      }),
     );
     let expanded: Map<string, DistributorSetting>;
     try {
-      expanded = await this.expand(settings);
+      expanded = await this.expand(settings, [...read.values()]);
     } catch (error) {
       if (error instanceof PackageReadBudgetExhausted) return this.stop();
       throw error;
@@ -167,16 +193,17 @@ export class DepthLoader {
 
   /**
    * 本人設定の登録パッケージを、基準時刻のバージョンで展開する。
-   * 先に全分配元の登録をまとめて1回展開し、この深さで辿るパッケージのバージョンと構成を読んでおく。
+   * 先に全分配元の登録と、この呼び出しで読んだ本人設定の登録をまとめて1回展開し、この深さと後の深さで辿るパッケージのバージョンと構成を読んでおく。
    * 構成行が上限を超えた分配元は、計算元がない場合と同じく分配を始めないため、結果に含めない。
    * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#分配結果と計算記録の保存
    */
   private async expand(
     settings: ReadonlyMap<string, RegisteredDistributorSetting>,
+    readSettings: readonly RegisteredDistributorSetting[],
   ): Promise<Map<string, DistributorSetting>> {
     const options = { referenceAt: this.origin.referenceAt, excludesInactivePackages: true };
     const pointPackageIds = new Set(
-      [...settings.values()].flatMap(({ targets }) =>
+      [...settings.values(), ...readSettings].flatMap(({ targets }) =>
         targets.map((target) => target.pointPackageId),
       ),
     );

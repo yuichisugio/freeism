@@ -185,16 +185,19 @@ export function matchesCommittedRows(
  * 先頭の段階だけで上限を超えるときは、受取の行を上限で分け、その前の引き落とし・不成立の行を最初の回に入れる。
  * `rest`は、残りの段階ごとの行とする。
  * 訂正の計画の行など、分配の行を拡げた行も、渡した型のまま返す。
+ * `usedCount`は、同じ回に先に入れる行（訂正の根など）の数とし、受取段階の合計に足す。
+ * 先に入れる行があれば、上限を超える分配は分けずに次の回にする。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#分割確定と再開
  */
 export function takeCommitUnit<Row extends PlannedDistributionRow>(
   stages: readonly Row[][],
+  usedCount = 0,
 ): {
   rows: Row[];
   rest: Row[][];
 } {
   const rows: Row[] = [];
-  let creditCount = 0;
+  let creditCount = usedCount;
   for (const [index, stageRows] of stages.entries()) {
     const creditIndexes = stageRows.flatMap((row, rowIndex) => (isCredit(row) ? [rowIndex] : []));
     if (creditCount + creditIndexes.length <= COMMIT_UNIT_RECEIPT_STAGE_LIMIT) {
@@ -202,7 +205,7 @@ export function takeCommitUnit<Row extends PlannedDistributionRow>(
       creditCount += creditIndexes.length;
       continue;
     }
-    if (index > 0) return { rows, rest: stages.slice(index) };
+    if (index > 0 || usedCount > 0) return { rows, rest: stages.slice(index) };
     // 上限の次の受取の行から、次の回にする。
     const splitIndex = creditIndexes[COMMIT_UNIT_RECEIPT_STAGE_LIMIT]!;
     return {

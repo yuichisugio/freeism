@@ -12,6 +12,15 @@ export const DISTRIBUTION_ENTRY_TYPES = [
 ] as const;
 
 /**
+ * 分配の履歴の種別かを判定する。
+ */
+export function isDistributionEntryType(
+  entryType: LedgerEntryType,
+): entryType is (typeof DISTRIBUTION_ENTRY_TYPES)[number] {
+  return (DISTRIBUTION_ENTRY_TYPES as readonly LedgerEntryType[]).includes(entryType);
+}
+
+/**
  * 評価対象月を必ず持つ履歴の種別（評価・代用評価・分配）。
  */
 export const EVALUATION_MONTH_ENTRY_TYPES = [

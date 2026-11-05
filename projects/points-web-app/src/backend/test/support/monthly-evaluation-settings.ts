@@ -113,15 +113,17 @@ export async function insertSetting(
 }
 
 /**
- * バージョンを契機とする未完了の訂正の契機を入れる。
+ * バージョンを契機とする、位置がどの元取引よりも前の未完了の訂正の契機を入れ、そのIDを返す。
  */
-export async function insertOpenTrigger(versionId: string): Promise<void> {
+export async function insertOpenTrigger(versionId: string): Promise<string> {
+  const id = createPrefixedId("ctrg");
   await env.DB.prepare(
     `INSERT INTO correction_trigger (id, kind, monthly_evaluation_setting_version_id, reference_at, created_at)
     VALUES (?, 'MONTHLY_EVALUATION_SETTING', ?, 1, 1)`,
   )
-    .bind(createPrefixedId("ctrg"), versionId)
+    .bind(id, versionId)
     .run();
+  return id;
 }
 
 /**

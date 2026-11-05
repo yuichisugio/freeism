@@ -1,10 +1,17 @@
 import type {
+  AxisDependency,
+  ClosureAxis,
+  LedgerPosition,
+} from "../../domain/distribution/correction-closure";
+import type {
   AccountKey,
   AccountRef,
   AccountState,
   AccountWrite,
 } from "../../domain/points/point-account-plan";
-import type { NewLedgerEntry } from "../../domain/points/point-ledger-entry";
+import type { LedgerEntryType, NewLedgerEntry } from "../../domain/points/point-ledger-entry";
+import type { SubstitutionContribution } from "../../domain/substitution/substitution-roots";
+import type { DistributionCommitOutcome, DistributionOrigin } from "./distribution-repository";
 import type {
   MonthlyEvaluationSettingVersion,
   StoredSubstitutionSourceEvaluation,
@@ -18,6 +25,8 @@ import type {
  * 未完了の契機は、冪等性の結果を持つ（結果は完了後の期限で消える）。
  * `waits`は、位置が前で段階1が未完了の契機（`earlierCorrections`）、そのうち閉包が未計算か代用元の軸を含む契機（`sourceCorrections`）、代用元の月を付与先にする未完了の契機（`sourceTrigger`）があるかとする。
  * `targetUnitTicks`は、付与先の軸の、指定した時点の最小単位とする。
+ * `closure`は段階1の閉包（未計算なら`null`）、`sweepCursor`は掃き出しで訂正を終えた最後の元取引の位置（まだなければ`null`）とする。
+ * `earlierClosures`は、位置が前で段階1が未完了の契機の閉包（未計算なら`null`）とする。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#後続取引への訂正
  */
 export interface CorrectionTriggerState {
@@ -25,6 +34,9 @@ export interface CorrectionTriggerState {
   referenceAt: number;
   idempotencyResultId: string | null;
   correctionsCompleted: boolean;
+  closure: ClosureAxis[] | null;
+  sweepCursor: LedgerPosition | null;
+  earlierClosures: (ClosureAxis[] | null)[];
   version: MonthlyEvaluationSettingVersion;
   targetVersions: MonthlyEvaluationSettingVersion[];
   sourceVersions: MonthlyEvaluationSettingVersion[];
@@ -87,6 +99,77 @@ export type CorrectionTriggerCommitOutcome =
   | "DUPLICATE_ROWS";
 
 /**
+ * 訂正する元取引の、確定済みの1行。
+ * `recipientKey`は保存した受取先キー、`userId`は今の増減対象の本人とする。
+ */
+export interface CorrectedOriginRow {
+  id: string;
+  entryType: LedgerEntryType;
+  correctionTriggerId: string | null;
+  targetLedgerEntryId: string;
+  previousLedgerEntryId: string | null;
+  parentLedgerEntryId: string | null;
+  substitutionSourceLedgerEntryId: string | null;
+  recipientKey: string | null;
+  userId: string | null;
+  deltaTicks: bigint;
+  affectsEvaluationTotal: boolean;
+  evaluationMonth: string | null;
+}
+
+/**
+ * 訂正の契機の条件で計算し直す、1つの元取引。
+ * 基準時刻・配る軸・分配方式・最小単位・対象月は、`DistributionOrigin`と同じく元取引の基準時刻から選ぶ。
+ * `entryType`は元取引の初回行の種別、`rows`は元取引の全行（初回行と訂正の行）とする。
+ * `monthVersions`は、元取引の付与先の軸・対象月の月別設定のバージョンのうち、契機の基準時刻までに適用を始めたものを、適用開始時刻の古い順に持つ。
+ * `substitutionSource`は代用評価の組の元評価とし、元評価の軸と、元評価から各受取先が受けた今の額を持つ。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#元の分配時点の条件での再計算
+ */
+export interface CorrectedOrigin extends Pick<
+  DistributionOrigin,
+  | "originLedgerEntryId"
+  | "referenceAt"
+  | "affectsEvaluationTotal"
+  | "evaluationCriterionId"
+  | "mode"
+  | "unitTicks"
+  | "evaluationMonth"
+> {
+  entryType: LedgerEntryType;
+  rows: CorrectedOriginRow[];
+  monthVersions: MonthlyEvaluationSettingVersion[];
+  substitutionSource: {
+    ledgerEntryId: string;
+    evaluationCriterionId: string;
+    contributions: readonly SubstitutionContribution[];
+  } | null;
+}
+
+/**
+ * 1つの元取引の訂正の、1回の確定。
+ * `weightCriterionIds`は、その実行で重みを読んだ計算元の軸とする。
+ * `cursor`を渡した回（元取引の最後の回）では、同じbatchで契機の掃き出しのカーソルをその位置へ進める。
+ */
+export interface OriginCorrectionCommit {
+  triggerId: string;
+  committedAt: number;
+  entries: readonly NewLedgerEntry[];
+  accountWrites: readonly AccountWrite[];
+  origin: Pick<DistributionOrigin, "originLedgerEntryId" | "referenceAt">;
+  weightCriterionIds: readonly string[];
+  cursor: LedgerPosition | null;
+}
+
+/**
+ * 掃き出しの次の候補。
+ * `waits`は、初回の分配が未完了のため、訂正せずに待つ元取引かを表す。
+ */
+export interface SweepCandidate {
+  position: LedgerPosition;
+  waits: boolean;
+}
+
+/**
  * 訂正の契機の状態・入力の読み出しと、契機の進み具合の保存先。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#後続取引への訂正
  */
@@ -121,4 +204,46 @@ export interface CorrectionTriggerRepository {
    * 契機の1回分の行・口座・続き・軸と、契機の進み具合を1回のbatchで確定する。
    */
   commit(commit: CorrectionTriggerCommit): Promise<CorrectionTriggerCommitOutcome>;
+
+  /**
+   * 閉包の軸を、その軸の位置以後に計算元として読んだ、累計評価額へ反映する元取引を、配る軸ごとに位置が最も前の1件ずつ返す。
+   * 位置が閉包の最も前の位置以後の、未完了の初回の分配も、読む軸を`null`として配る軸ごとに1件ずつ返す。
+   * どちらも、位置が契機`trigger`より前の元取引だけとする。
+   */
+  findClosureDependencies(
+    trigger: LedgerPosition,
+    closure: readonly ClosureAxis[],
+  ): Promise<AxisDependency[]>;
+
+  /**
+   * 契機の閉包を保存する。
+   */
+  saveClosure(triggerId: string, closure: readonly ClosureAxis[]): Promise<void>;
+
+  /**
+   * 掃き出しの、位置がカーソルより後で`until`以前の次の候補（未完了の初回の分配と、汚れた元取引）を、1回の読み出しで返す。
+   * 汚れは、閉包の軸ごとに、位置がカーソル以前の元取引に契機の行（差額が0でなく、累計評価額へ反映する行）があるかで判定する。
+   * 重みの軸では、その軸を重みに読んだ元取引を、代用元の軸では、元評価に契機の行がある代用評価の組を汚れとする。
+   * 同じ位置の元取引は、初回の分配が未完了なら待つ候補とし、候補がなければ`null`を返す。
+   */
+  findSweepCandidate(sweep: {
+    triggerId: string;
+    cursor: LedgerPosition | null;
+    until: LedgerPosition;
+    closure: readonly ClosureAxis[];
+  }): Promise<SweepCandidate | null>;
+
+  /**
+   * 訂正する元取引と、その全行・月別設定のバージョン・代用の元評価を、1回の読み出しで返す。
+   * 月別設定のバージョンは、契機`trigger`の基準時刻までに適用を始めたものとする。
+   */
+  findCorrectedOrigin(
+    originLedgerEntryId: string,
+    trigger: LedgerPosition,
+  ): Promise<CorrectedOrigin>;
+
+  /**
+   * 訂正の1回分の行・口座・軸と、最後の回では契機のカーソルを、1回のbatchで確定する。
+   */
+  commitCorrection(commit: OriginCorrectionCommit): Promise<DistributionCommitOutcome>;
 }

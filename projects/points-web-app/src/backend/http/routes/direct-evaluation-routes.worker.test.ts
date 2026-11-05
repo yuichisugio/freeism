@@ -497,6 +497,26 @@ describe("直接評価の確認", () => {
     expect(fakeA.resolveRequests).toEqual([]);
   });
 
+  it("代用評価から直接評価へ戻した月は、戻した後の直接評価として受け付ける", async () => {
+    const { browser, userId, criterionId } = await setUp();
+    await insertSubstitutionMonth(criterionId, "2026-10", userId);
+    // 代用評価のバージョンより後に、直接評価へ戻したバージョンを入れる。
+    await env.DB.prepare(
+      `INSERT INTO monthly_evaluation_setting_version
+        (id, target_evaluation_criterion_id, evaluation_month, evaluation_mode, actor_user_id, request_id, idempotency_key, effective_at, confirmation_hash)
+      VALUES (?, ?, '2026-10', 'DIRECT', ?, 'req_test', ?, 1, '')`,
+    )
+      .bind(createPrefixedId("mesver"), criterionId, userId, crypto.randomUUID())
+      .run();
+
+    const { entries } = await previewData(browser, {
+      evaluationCriterionId: criterionId,
+      entries: [entryOf(urlRecipient("https://github.com/alice"), { evaluationAt: "2026-10" })],
+    });
+
+    expect(entries).toEqual([expect.objectContaining({ evaluationMonth: "2026-10" })]);
+  });
+
   it("有効な接続先がない場合と、AccountsユーザーIDのoriginの接続先が有効でない場合は、409で拒否する", async () => {
     const { browser, criterionId } = await setUp();
     const accountsUser = { type: "ACCOUNTS_USER", accountsOrigin: ORIGIN_B, accountsUserId: "u1" };

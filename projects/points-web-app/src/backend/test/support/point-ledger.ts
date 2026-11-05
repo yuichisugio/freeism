@@ -52,9 +52,10 @@ export async function insertLedgerEntry({
 }
 
 /**
- * 月別設定の確定を契機とする訂正の契機を、標準の処理を通さずにD1へ入れ、そのIDを返す。
+ * 月別設定の確定を契機とする、訂正を終えた契機を、標準の処理を通さずにD1へ入れ、そのIDを返す。
  * 契機には、評価軸の`referenceAt`の月を直接評価にするバージョンを、評価軸の更新者を操作者として入れる。
  * バージョンの`effective_at`と契機の基準時刻は`referenceAt`にするため、同じ評価軸では`referenceAt`を変える。
+ * 訂正の行の契機として使うため、段階1と契機の完了の時刻を`referenceAt`にし、後の分配を待たせない。
  */
 export async function insertCorrectionTrigger({
   evaluationCriterionId,
@@ -77,9 +78,9 @@ export async function insertCorrectionTrigger({
       SELECT ?, id, ?, 'DIRECT', updated_by_user_id, 'req_correction', ?, ?, '' FROM evaluation_criterion WHERE id = ?`,
     ).bind(versionId, evaluationMonth, `key-${versionId}`, referenceAt, evaluationCriterionId),
     env.DB.prepare(
-      `INSERT INTO correction_trigger (id, kind, monthly_evaluation_setting_version_id, reference_at, created_at)
-      VALUES (?, 'MONTHLY_EVALUATION_SETTING', ?, ?, ?)`,
-    ).bind(id, versionId, referenceAt, referenceAt),
+      `INSERT INTO correction_trigger (id, kind, monthly_evaluation_setting_version_id, reference_at, corrections_completed_at, completed_at, created_at)
+      VALUES (?1, 'MONTHLY_EVALUATION_SETTING', ?2, ?3, ?3, ?3, ?3)`,
+    ).bind(id, versionId, referenceAt),
   ]);
   return id;
 }

@@ -1,4 +1,10 @@
 import type { RecipientAllocation } from "../../domain/distribution/calculate-distribution";
+import {
+  type ClosureAxis,
+  comparePositions,
+  expandCorrectionClosure,
+  type LedgerPosition,
+} from "../../domain/distribution/correction-closure";
 import { COMMIT_UNIT_RECEIPT_STAGE_LIMIT } from "../../domain/distribution/distribution-limits";
 import { recipientColumnsOf } from "../../domain/distribution/recipient-key";
 import { createPrefixedId } from "../../domain/ids/prefixed-id";
@@ -12,6 +18,7 @@ import {
   type DistributionCompletion,
   ledgerReflectionOf,
 } from "../distribution/advance-distribution";
+import type { DepthLoaderDependencies } from "../distribution/distribution-depth-loader";
 import {
   monthlyEvaluationSettingValueOf,
   substitutionInputQueryOf,
@@ -23,11 +30,14 @@ import type {
   MonthlyEvaluationOrigin,
 } from "../ports/correction-trigger-repository";
 import type { D1CallBudget } from "../ports/d1-call-budget";
+import { advanceOriginCorrection } from "./advance-origin-correction";
 
 /**
  * 訂正の契機を進める処理が使う、契機の保存先と、新しい元取引を確定する時刻を取る時計。
+ * `dependencies`は、段階1で元取引を計算し直すための、設定・重み・パッケージの読み出し先とする。
  */
 export interface AdvanceCorrectionTriggerDependencies {
+  dependencies: DepthLoaderDependencies;
   corrections: CorrectionTriggerRepository;
   clock: () => number;
 }
@@ -37,6 +47,13 @@ export interface AdvanceCorrectionTriggerDependencies {
  */
 const TRIGGER_READ_CALLS = 1;
 const MONTH_READ_CALLS = 1;
+
+/**
+ * 閉包の1回の読み出しと保存、掃き出しの候補の1回の読み出しの呼び出し回数。
+ */
+const CLOSURE_READ_CALLS = 1;
+const CLOSURE_SAVE_CALLS = 1;
+const SWEEP_READ_CALLS = 1;
 
 /**
  * 1回の確定（口座の読み出しとbatch）の呼び出し回数。
@@ -63,6 +80,8 @@ interface PlannedSubstitutionGroup {
  * 訂正の契機を、1回のWorkerの実行の予算の中で進める。
  * 段階1（既存の位置の訂正）を先に終え、代用評価のバージョンの契機では段階2として、組のない元評価の代用評価の組を作る。
  * 段階1は、設定を変える契機に訂正の対象があるときだけ持ち、対象がなければ最初の確定で段階1を終えたことにする。
+ * 段階1は、最初の実行で閉包を計算して保存し、位置が前の契機の段階1が残る間は待ち、残らなければ掃き出しで位置の順に元取引を訂正する。
+ * 掃き出しで候補がなくなったら、段階2の最初の確定で段階1を終えた時刻を付ける。
  * 段階2の元評価は、契機の基準時刻に代用元の月で採用中のものを`(createdAt, id)`の順に使い、組の根は付与先の今の最小単位で計算する。
  * 組の行は、0・負の根も含めて最初の根を元取引にし、新しい組には続きの行と代用元の軸の記録を同じbatchで作る。
  * 位置が前の契機の段階1が代用元の軸を変え得る間と、代用元の月の契機が未完了の間は組を作らず、元評価の初回の分配が残れば、その元評価の前の組まで作って待つ。
@@ -74,6 +93,7 @@ interface PlannedSubstitutionGroup {
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#後続取引への訂正
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#分割確定と再開
  * @see ./advance-correction-trigger.worker.test.ts
+ * @see ./advance-origin-correction.worker.test.ts
  */
 export async function advanceCorrectionTrigger(
   deps: AdvanceCorrectionTriggerDependencies,
@@ -100,12 +120,14 @@ export async function advanceCorrectionTrigger(
       : null;
   const inputs = await deps.corrections.findMonthInputs(trigger, input);
   const committer = new TriggerCommitter(deps, trigger, budget);
-  if (!trigger.correctionsCompleted && hasCorrectionTargets(trigger, inputs.origins)) {
-    // 段階1は契機の位置の順に直列に進めるため、位置が前の契機の段階1が残る間は待つ。
-    if (trigger.waits.earlierCorrections) return "INCOMPLETE";
-    // TODO(段階4b 手順4): 段階1（既存の位置の訂正）をここで進め、終えた回で`correctionsCompletedAt`を付けて段階2へ進む。
-    // 閉包の計算、掃き出しのカーソル、元取引ごとの訂正の確定を足す。
-    return "INCOMPLETE";
+  if (!trigger.correctionsCompleted) {
+    const targets = correctionTargetsOf(trigger, inputs.origins);
+    if (
+      targets.length > 0 &&
+      (await advanceCorrections(deps, trigger, targets, budget, now)) === "INCOMPLETE"
+    ) {
+      return "INCOMPLETE";
+    }
   }
 
   // 位置が前の契機の段階1が代用元の軸を変え得る間と、代用元の月の契機が未完了の間は、元評価の額が決まらない。
@@ -136,15 +158,16 @@ export async function advanceCorrectionTrigger(
 // --------------------------------------------------
 
 /**
- * 契機の段階1に訂正の対象があるかを判定する。
+ * 契機の段階1の訂正の対象を、位置の順に返す。
  * 設定を変えない再計算は既存の結果を変えないため、対象を持たない。
- * 設定を変える契機は、前の設定で採用中の直接評価と、代用元の軸が前の代用元か新しい代用元と同じ組を対象とする。
+ * 設定を変える契機は、位置が契機より前の元取引のうち、前の設定で採用中の直接評価と、代用元の軸が前の代用元か新しい代用元と同じ組を対象とする。
+ * 新しい代用元と同じ組は、代用元を戻したときに旧い組を計算し直すために含める。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#貢献評価を代用する仕組みの設定
  */
-function hasCorrectionTargets(
-  { version, targetVersions, referenceAt }: CorrectionTriggerState,
+function correctionTargetsOf(
+  { id, version, targetVersions, referenceAt }: CorrectionTriggerState,
   origins: readonly MonthlyEvaluationOrigin[],
-): boolean {
+): MonthlyEvaluationOrigin[] {
   const previousVersions = targetVersions.filter(
     ({ effectiveAt }) => effectiveAt < version.effectiveAt,
   );
@@ -155,19 +178,113 @@ function hasCorrectionTargets(
       monthlyEvaluationSettingValueOf(version),
     )
   ) {
-    return false;
+    return [];
   }
   const sources = new Set([
     previous?.sourceEvaluationCriterionId,
     version.sourceEvaluationCriterionId,
   ]);
-  return origins.some((origin) =>
-    origin.entryType === "DIRECT_EVALUATION"
-      ? origin.createdAt <= referenceAt &&
-        isDirectEvaluationAdopted(origin.createdAt, previousVersions, referenceAt)
-      : origin.substitutionSourceCriterionId !== null &&
-        sources.has(origin.substitutionSourceCriterionId),
+  const position = { at: referenceAt, id };
+  return origins.filter(
+    (origin) =>
+      comparePositions(positionOf(origin), position) < 0 &&
+      (origin.entryType === "DIRECT_EVALUATION"
+        ? isDirectEvaluationAdopted(origin.createdAt, previousVersions, referenceAt)
+        : origin.substitutionSourceCriterionId !== null &&
+          sources.has(origin.substitutionSourceCriterionId)),
   );
+}
+
+/**
+ * 契機の段階1を、閉包の計算と掃き出しで進める。
+ * 位置が前の契機の段階1が残る間も閉包は計算して保存し、後の初回の分配が閉包の外の軸で待たずに進めるようにする。
+ * 掃き出しは、カーソルより後で契機より前の候補（訂正の対象・未完了の初回の分配・汚れた元取引）を位置の順に1つずつ取る。
+ * 未完了の初回の分配に来たら待ち、訂正の対象か汚れた元取引なら`advanceOriginCorrection`で訂正し、元取引の最後の回でカーソルを進める。
+ * 候補がなくなったら`COMPLETED`、待つ・予算が足りない・確定できないときは`INCOMPLETE`を返す。
+ * 訂正の対象は位置の順に並んでいるため、次の対象の位置までだけを候補の読み出しで探す。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#後続取引への訂正
+ * @see ./advance-origin-correction.worker.test.ts
+ */
+async function advanceCorrections(
+  deps: AdvanceCorrectionTriggerDependencies,
+  trigger: CorrectionTriggerState,
+  targets: readonly MonthlyEvaluationOrigin[],
+  budget: D1CallBudget,
+  now: number,
+): Promise<DistributionCompletion> {
+  const position = { at: trigger.referenceAt, id: trigger.id };
+  const closure = trigger.closure ?? (await closureOf(deps, trigger, targets, budget));
+  // 段階1は契機の位置の順に直列に進めるため、位置が前の契機の段階1が残る間は待つ。
+  if (trigger.waits.earlierCorrections || closure === null) return "INCOMPLETE";
+  let cursor = trigger.sweepCursor;
+  for (;;) {
+    const nextTarget = targets
+      .map(positionOf)
+      .find((target) => cursor === null || comparePositions(target, cursor) > 0);
+    if (budget.remainingCalls() < SWEEP_READ_CALLS) return "INCOMPLETE";
+    const candidate =
+      (await deps.corrections.findSweepCandidate({
+        triggerId: trigger.id,
+        cursor,
+        until: nextTarget ?? position,
+        closure,
+      })) ?? (nextTarget === undefined ? null : { position: nextTarget, waits: false });
+    if (candidate === null) return "COMPLETED";
+    if (candidate.waits) return "INCOMPLETE";
+    const completion = await advanceOriginCorrection(
+      { ...deps.dependencies, corrections: deps.corrections },
+      { originLedgerEntryId: candidate.position.id, trigger: position },
+      budget,
+      now,
+    );
+    if (completion === "INCOMPLETE") return "INCOMPLETE";
+    cursor = candidate.position;
+  }
+}
+
+/**
+ * 契機の閉包を、`ledger_origin_axis`と未完了の初回の分配から、変わらなくなるまで広げて保存する。
+ * 種は付与先の軸を最初の訂正の対象の位置からとし、位置が前で段階1が未完了の契機の閉包を足す。
+ * その契機の閉包が未計算なら、和が決まらないため計算せずに`null`を返す。
+ * 予算が足りなくなったときも保存せずに`null`を返し、次の実行で計算し直す。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#後続取引への訂正
+ */
+async function closureOf(
+  { corrections }: AdvanceCorrectionTriggerDependencies,
+  trigger: CorrectionTriggerState,
+  targets: readonly MonthlyEvaluationOrigin[],
+  budget: D1CallBudget,
+): Promise<ClosureAxis[] | null> {
+  if (trigger.earlierClosures.some((closure) => closure === null)) return null;
+  const position = { at: trigger.referenceAt, id: trigger.id };
+  let closure = expandCorrectionClosure(
+    [
+      {
+        evaluationCriterionId: trigger.version.evaluationCriterionId,
+        from: positionOf(targets[0]!),
+      },
+      ...trigger.earlierClosures.flatMap((earlier) => earlier!),
+    ],
+    [],
+  );
+  for (;;) {
+    if (budget.remainingCalls() < CLOSURE_READ_CALLS + CLOSURE_SAVE_CALLS) return null;
+    const expanded = expandCorrectionClosure(
+      closure,
+      await corrections.findClosureDependencies(position, closure),
+    );
+    if (JSON.stringify(expanded) === JSON.stringify(closure)) break;
+    closure = expanded;
+  }
+  await corrections.saveClosure(trigger.id, closure);
+  return closure;
+}
+
+/**
+ * 元取引の位置を返す。
+ */
+function positionOf({ createdAt, ledgerEntryId }: MonthlyEvaluationOrigin): LedgerPosition {
+  return { at: createdAt, id: ledgerEntryId };
 }
 
 /**

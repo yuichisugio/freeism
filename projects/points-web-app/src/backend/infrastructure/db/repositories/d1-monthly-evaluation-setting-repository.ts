@@ -37,7 +37,7 @@ import { manageableBy } from "./manageable-sql";
  * 引き落とし・不成立の行は、受け取った額ではないため含めない。
  */
 const ROOT_ENTRY_TYPES = ["DIRECT_EVALUATION", "SUBSTITUTION_EVALUATION"] as const;
-const CONTRIBUTION_ENTRY_TYPES = [...ROOT_ENTRY_TYPES, "DISTRIBUTION_CREDIT"] as const;
+export const CONTRIBUTION_ENTRY_TYPES = [...ROOT_ENTRY_TYPES, "DISTRIBUTION_CREDIT"] as const;
 
 /**
  * D1の月別設定・そのバージョン・訂正の契機・`point_ledger_entry`を読み書きする、月別設定の保存先。
@@ -533,7 +533,7 @@ export function substitutionInputQueries(
 /**
  * 増減対象の本人（決まっていなければ受取先キー）を表す式。
  */
-function identitySql(target: Record<"userId" | "recipientKey", AnySQLiteColumn>): SQL {
+export function identitySql(target: Record<"userId" | "recipientKey", AnySQLiteColumn>): SQL {
   return sql`CASE WHEN ${target.userId} IS NULL THEN ${target.recipientKey} ELSE 'USER:' || ${target.userId} END`;
 }
 

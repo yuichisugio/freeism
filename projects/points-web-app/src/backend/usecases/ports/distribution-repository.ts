@@ -57,7 +57,8 @@ export interface RegisteredDistributorSetting {
 /**
  * 計算元の軸の、元取引の位置での重みと待機の判定。
  * `weights`は基準時刻で利用中の軸だけを持ち、停止中の軸は含めない。
- * `waitingCriterionIds`は、位置が前の未完了の元取引が配る、利用中の軸とする。
+ * `waitingCriterionIds`は、利用中の軸のうち、位置が前の未完了の元取引が配る軸と、位置が前で段階1が未完了の訂正の契機の閉包の軸とする。
+ * 閉包が未計算の契機があれば、利用中の全部の軸とする。
  */
 export interface CriterionWeightSnapshot {
   weights: Map<string, Map<string, bigint>>;

@@ -1,6 +1,4 @@
-import { createScheduledController } from "cloudflare:test";
 import { env } from "cloudflare:workers";
-import { drizzle } from "drizzle-orm/d1";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { recipientKeyOf } from "../../domain/distribution/recipient-key";
@@ -10,11 +8,16 @@ import {
   type SubstitutionContribution,
   substitutionRootsOf,
 } from "../../domain/substitution/substitution-roots";
-import { CountingD1Database, d1CallBudgetOf } from "../../infrastructure/db/counting-d1-database";
-import { D1CorrectionTriggerRepository } from "../../infrastructure/db/repositories/d1-correction-trigger-repository";
-import { D1DistributionRepository } from "../../infrastructure/db/repositories/d1-distribution-repository";
-import { D1PointPackageRepository } from "../../infrastructure/db/repositories/d1-point-package-repository";
-import { insertAutoDistributionSetting } from "../../test/support/auto-distribution";
+import {
+  accountOf,
+  advanceDistributionWithin,
+  advanceTriggerWithin,
+  creditsOf,
+  insertUnclaimedCredits,
+  registerSetting,
+  runCron,
+  triggerIdOf,
+} from "../../test/support/corrections";
 import { insertEvaluationCriterion } from "../../test/support/evaluation-criteria";
 import {
   closeOpenCorrectionTriggers,
@@ -35,11 +38,7 @@ import {
   versionsOf,
 } from "../../test/support/monthly-evaluation-settings";
 import { insertLedgerEntry, insertPointAccount } from "../../test/support/point-ledger";
-import { insertPointPackage } from "../../test/support/point-packages";
 import { insertUser } from "../../test/support/user-rows";
-import worker from "../../test/support/worker-entry";
-import { advanceDistribution } from "../distribution/advance-distribution";
-import { advanceCorrectionTrigger } from "./advance-correction-trigger";
 
 const DAY_MS = 86_400_000;
 
@@ -366,7 +365,7 @@ describe("訂正の契機の段階2（代用評価の組）", () => {
     );
     expect(await followUpOriginIds()).toEqual([originId]);
     // 根を作る契機が終わるまでは、組の分配を始めない。
-    expect(await advanceDistributionOf(originId)).toBe("INCOMPLETE");
+    expect(await advanceDistributionWithin(originId)).toBe("INCOMPLETE");
 
     const resumed = await send();
 
@@ -382,28 +381,38 @@ describe("訂正の契機の段階2（代用評価の組）", () => {
     expect(await followUpOriginIds()).toEqual([]);
   });
 
-  it("段階1の対象がある契機は未完了のまま残り、位置が後の契機は代用元の軸の閉包が決まるまで組を作らない", async () => {
-    const { browser, targetId, sourceId } = await setUpTargetAndSource();
-    // 付与先の月に採用中の直接評価があるため、代用評価への切替は段階1で訂正する対象を持つ。
-    await insertReceivedEvaluation(targetId, M2, await insertUser(), "7");
-    await insertReceivedEvaluation(sourceId, M2, await insertUser(), "10");
-    const { response } = await previewAndCommit(browser, targetId, [substitutionItem(sourceId)]);
-    expect((await response.json<{ data: CommitData }>()).data.completion).toBe("INCOMPLETE");
-    expect((await versionsOf(targetId))[0]).toMatchObject({
-      trigger_corrections_completed_at: null,
-      trigger_completed_at: null,
-    });
-    expect(await storedRootsOf(targetId, M2)).toEqual([]);
-    // 閉包が未計算の前の契機は、どの代用元の軸も変え得るため、後の契機を待たせる。
-    const laterTarget = await setUpTargetAndSource();
-    await insertReceivedEvaluation(laterTarget.sourceId, M2, await insertUser(), "10");
+  it("位置が前で段階1が残る契機の閉包が未計算か代用元の軸を含む間は組を作らず、含まなければ組を作る", async () => {
+    const { browser, userId, targetId, sourceId } = await setUpTargetAndSource();
+    const personA = await insertUser();
+    await insertReceivedEvaluation(sourceId, M2, personA, "10");
+    const otherId = await insertEvaluationCriterion({ updatedByUserId: userId });
+    const earlierTrigger = await insertOpenTrigger(
+      await insertSetting(otherId, M2, userId, { mode: "DIRECT" }),
+    );
+    const closureOf = (evaluationCriterionId: string) =>
+      env.DB.prepare("UPDATE correction_trigger SET closure = ? WHERE id = ?")
+        .bind(JSON.stringify([{ evaluationCriterionId, from: { at: 0, id: "" } }]), earlierTrigger)
+        .run();
 
-    const later = await previewAndCommit(laterTarget.browser, laterTarget.targetId, [
-      substitutionItem(laterTarget.sourceId),
+    // 閉包が未計算の前の契機は、どの代用元の軸も変え得る。
+    const { response, send } = await previewAndCommit(browser, targetId, [
+      substitutionItem(sourceId),
     ]);
 
-    expect((await later.response.json<{ data: CommitData }>()).data.completion).toBe("INCOMPLETE");
-    expect(await storedRootsOf(laterTarget.targetId, M2)).toEqual([]);
+    expect((await response.json<{ data: CommitData }>()).data.completion).toBe("INCOMPLETE");
+    expect(await storedRootsOf(targetId, M2)).toEqual([]);
+
+    await closureOf(sourceId);
+    const containing = await send();
+
+    expect((await containing.json<{ data: CommitData }>()).data.completion).toBe("INCOMPLETE");
+    expect(await storedRootsOf(targetId, M2)).toEqual([]);
+
+    await closureOf(otherId);
+    const resumed = await send();
+
+    expect((await resumed.json<{ data: CommitData }>()).data.completion).toBe("COMPLETED");
+    expect(await rootKeysOf(targetId)).toEqual([`USER:${personA}=5`]);
   });
 
   it("位置が後の元取引が先に確定していれば、時刻を取り直しても逆転する間は組を作らずに未完了とする", async () => {
@@ -464,52 +473,6 @@ interface StoredRoot {
 }
 
 /**
- * 本人の、受け取った額の半分を配る自動分配の設定を、軸を割合1ずつで構成するパッケージで入れる。
- */
-async function registerSetting(
-  actorId: string,
-  userId: string,
-  criterionIds: string[],
-): Promise<void> {
-  const pointPackageId = await insertPointPackage(actorId, [
-    {
-      effectiveAt: 0,
-      components: criterionIds.map((id) => ({ type: "AXIS" as const, id, weight: 1 })),
-    },
-  ]);
-  await insertAutoDistributionSetting({
-    userId,
-    distributionValue: "50",
-    targets: [{ pointPackageId, weight: 1 }],
-    effectiveAt: 0,
-  });
-}
-
-/**
- * 元評価から、本人が決まっていない別々の宛先へ1ずつの分配の受取の行を、件数分まとめて入れる。
- * 宛先のURL候補は、受取先キーの順と入れた順がそろうよう、連番を0埋めにする。
- */
-async function insertUnclaimedCredits(
-  criterionId: string,
-  originLedgerEntryId: string,
-  count: number,
-): Promise<void> {
-  await env.DB.prepare(
-    `WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < ?3 - 1),
-    credits(id, url) AS (
-      SELECT 'ledger_bulk-' || ?4 || '-' || printf('%04d', i), 'https://bulk.example/' || ?4 || '/' || printf('%04d', i) FROM n
-    )
-    INSERT INTO point_ledger_entry
-      (id, entry_type, evaluation_criterion_id, delta_amount, affects_evaluation_total, evaluation_month, created_at,
-       origin_ledger_entry_id, target_ledger_entry_id, parent_ledger_entry_id, recipient_key, recipient_type, recipient_profile_urls)
-    SELECT id, 'DISTRIBUTION_CREDIT', ?1, '1', 1, ?5, ?6, ?2, id, ?2, 'URL:' || json_array(url), 'URL', json_array(url)
-    FROM credits`,
-  )
-    .bind(criterionId, originLedgerEntryId, count, crypto.randomUUID(), M2, Date.now() - 1_000)
-    .run();
-}
-
-/**
  * 付与先の月の代用評価の根を、確定日時・IDの順にD1から読む。
  */
 async function storedRootsOf(criterionId: string, evaluationMonth: string) {
@@ -548,23 +511,6 @@ function totalsByRecipientOf(roots: readonly StoredRoot[]): Record<string, strin
 }
 
 /**
- * 元取引の分配の受取を、`分配元の受取先キー>受取先キー=額`の形で並べて読む。
- */
-async function creditsOf(originLedgerEntryId: string): Promise<string[]> {
-  const { results } = await env.DB.prepare(
-    `SELECT parent.recipient_key AS from_key, credit.recipient_key AS to_key, credit.delta_amount
-    FROM point_ledger_entry AS credit
-    JOIN point_ledger_entry AS parent ON parent.id = credit.parent_ledger_entry_id
-    WHERE credit.origin_ledger_entry_id = ? AND credit.entry_type = 'DISTRIBUTION_CREDIT'`,
-  )
-    .bind(originLedgerEntryId)
-    .all<{ from_key: string; to_key: string; delta_amount: string }>();
-  return results
-    .map(({ from_key, to_key, delta_amount }) => `${from_key}>${to_key}=${delta_amount}`)
-    .toSorted();
-}
-
-/**
  * 元取引が計算元に使った軸の行を、種類・軸のIDの順にD1から読む。
  */
 async function originAxesOf(originLedgerEntryId: string) {
@@ -575,17 +521,6 @@ async function originAxesOf(originLedgerEntryId: string) {
     .bind(originLedgerEntryId)
     .all();
   return results;
-}
-
-/**
- * 本人と評価軸の口座の残高と累計評価額をD1から読む。
- */
-function accountOf(userId: string, evaluationCriterionId: string) {
-  return env.DB.prepare(
-    "SELECT balance, evaluation_total FROM point_account WHERE user_id = ? AND evaluation_criterion_id = ?",
-  )
-    .bind(userId, evaluationCriterionId)
-    .first();
 }
 
 /**
@@ -607,54 +542,4 @@ async function followUpOriginIds(): Promise<string[]> {
     "SELECT origin_ledger_entry_id FROM ledger_follow_up ORDER BY reference_at, origin_ledger_entry_id",
   ).all<{ origin_ledger_entry_id: string }>();
   return results.map(({ origin_ledger_entry_id }) => origin_ledger_entry_id);
-}
-
-/**
- * 月別設定のバージョンの契機のIDをD1から読む。
- */
-async function triggerIdOf(versionId: string): Promise<string> {
-  return (await env.DB.prepare(
-    "SELECT id FROM correction_trigger WHERE monthly_evaluation_setting_version_id = ?",
-  )
-    .bind(versionId)
-    .first<string>("id"))!;
-}
-
-/**
- * 契機を、指定したD1の呼び出しの上限の1回のWorker実行の分だけ直接進める。
- */
-function advanceTriggerWithin(triggerId: string, limit: number) {
-  const db = new CountingD1Database(env.DB);
-  return advanceCorrectionTrigger(
-    { corrections: new D1CorrectionTriggerRepository(drizzle(db)), clock: Date.now },
-    triggerId,
-    d1CallBudgetOf(db, limit),
-    Date.now(),
-  );
-}
-
-/**
- * 元取引の分配を、1回のWorker実行の分だけ直接進める。
- */
-function advanceDistributionOf(originLedgerEntryId: string) {
-  const db = new CountingD1Database(env.DB);
-  const database = drizzle(db);
-  return advanceDistribution(
-    {
-      distributions: new D1DistributionRepository(database),
-      pointPackages: new D1PointPackageRepository(database),
-      logWriter: { write: () => {}, audit: () => {} },
-      logContext: { environment: "local" },
-    },
-    { originLedgerEntryId },
-    d1CallBudgetOf(db),
-    Date.now(),
-  );
-}
-
-/**
- * 日次Cronを、今の時刻で1回実行する。
- */
-async function runCron(): Promise<void> {
-  await worker.scheduled(createScheduledController({ scheduledTime: Date.now() }), env);
 }

@@ -567,6 +567,17 @@ describe("確定の単位", () => {
     expect(second.rest).toEqual([]);
   });
 
+  it("同じ回に入れる根の数を受取段階に足し、収まらない分配は分けずに次の回にする", () => {
+    const stages = rowsOf([wideStageOf(root, 600), wideStageOf(nodeB, 500)]);
+
+    const fitting = takeCommitUnit(stages, 400);
+    const overflowing = takeCommitUnit(stages, 401);
+
+    expect(countCredits(fitting.rows)).toBe(600);
+    expect(fitting.rest).toEqual([stages[1]]);
+    expect(overflowing).toEqual({ rows: [], rest: stages });
+  });
+
   it("上限を超える分配の前に別の段階があれば、その段階だけを先に確定する", () => {
     const stages = rowsOf([stageB, wideStageOf(nodeC, 1_001)]);
 

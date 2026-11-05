@@ -455,6 +455,44 @@ describe("分配のエンジン", () => {
     expect(await followUpOf(originId)).toEqual(sameCriterion ? expect.anything() : null);
   });
 
+  it.each([
+    ["閉包が未計算なら、止めて未完了を返す", null, true],
+    ["閉包が今の深さの計算元の軸を含むなら、止めて未完了を返す", "SAME", true],
+    ["閉包が別の軸だけなら、待たずに進める", "OTHER", false],
+  ] as const)("位置が前で段階1が未完了の訂正の契機の%s", async (_, closure, waits) => {
+    const x = await insertCriterion();
+    const y = await insertCriterion();
+    const other = await insertCriterion();
+    const [a, c] = [await insertUser(), await insertUser()];
+    await insertUserEvaluation({ userId: c, criterionId: x, amount: "40" });
+    await registerSetting(a, "30", [await insertAxesPackage([x])]);
+    const triggerId = await insertCorrectionTrigger({
+      evaluationCriterionId: other,
+      referenceAt: REFERENCE_AT - 1,
+    });
+    const closureAxis = closure === "SAME" ? x : other;
+    await env.DB.prepare(
+      "UPDATE correction_trigger SET corrections_completed_at = NULL, completed_at = NULL, closure = ? WHERE id = ?",
+    )
+      .bind(
+        closure === null
+          ? null
+          : JSON.stringify([{ evaluationCriterionId: closureAxis, from: { at: 0, id: "" } }]),
+        triggerId,
+      )
+      .run();
+    const { originId } = await startOrigin({ userId: a, criterionId: y, amount: "100" });
+
+    const { completion } = await advance(originId);
+    // 後のテストの分配を待たせないよう、契機を完了にする。
+    await env.DB.prepare("UPDATE correction_trigger SET completed_at = 0 WHERE id = ?")
+      .bind(triggerId)
+      .run();
+
+    expect(completion).toBe(waits ? "INCOMPLETE" : "COMPLETED");
+    expect(await distributionRowsOf(originId)).toHaveLength(waits ? 0 : 2);
+  });
+
   it("D1の呼び出しが上限に届きそうなら確定済みの段階までで未完了を返し、続けて呼ぶと残りを確定して完了する", async () => {
     const x = await insertCriterion();
     const w = await insertCriterion();
@@ -498,7 +536,8 @@ describe("分配のエンジン", () => {
       "DISTRIBUTION_NOT_ESTABLISHED B -1",
     ];
     // 1回で進めた結果と、予算で止めながら進めた結果を、同じ設定の別の元取引で比べる。
-    for (const limit of [40, 10]) {
+    // 止める方は、深さ0だけを確定する予算で止め、再開で残りを確定する予算で続ける。
+    for (const limits of [[40], [7, 9]]) {
       const y = await insertCriterion();
       const [a, b] = [await insertUser(), await insertUser()];
       await insertUserEvaluation({ userId: b, criterionId: y, amount: "10" });
@@ -509,12 +548,15 @@ describe("分配のエンジン", () => {
 
       const completions = [];
       for (let call = 0; call < 5 && completions.at(-1) !== "COMPLETED"; call += 1) {
+        const limit = limits[call] ?? limits.at(-1)!;
         const { completion, callCount } = await advance(originId, { limit });
         expect(callCount).toBeLessThanOrEqual(limit);
         completions.push(completion);
       }
 
-      expect(completions).toEqual(limit === 40 ? ["COMPLETED"] : ["INCOMPLETE", "COMPLETED"]);
+      expect(completions).toEqual(
+        limits.length === 1 ? ["COMPLETED"] : ["INCOMPLETE", "COMPLETED"],
+      );
       const names = new Map([
         [`USER:${a}`, "A"],
         [`USER:${b}`, "B"],

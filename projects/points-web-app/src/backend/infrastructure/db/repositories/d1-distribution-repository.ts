@@ -11,10 +11,7 @@ import type {
   AccountRef,
   AccountState,
 } from "../../../domain/points/point-account-plan";
-import {
-  DISTRIBUTION_ENTRY_TYPES,
-  type LedgerEntryType,
-} from "../../../domain/points/point-ledger-entry";
+import { isDistributionEntryType } from "../../../domain/points/point-ledger-entry";
 import type {
   CriterionWeightSnapshot,
   DistributionCommitOutcome,
@@ -236,107 +233,126 @@ export class D1DistributionRepository implements DistributionRepository {
     const amounts = sql<string>`group_concat(${entry.deltaAmount})`;
     // 部分索引を使えるよう、索引の条件と同じ式を値の埋め込みで書く。
     const affectsEvaluationTotal = (column: AnySQLiteColumn): SQL => sql`${column} = 1`;
-    const [statuses, waits, userTotals, unclaimedTotals, laterEntries, lateReceivedEntries] =
-      await this.db.batch([
-        this.db
-          .select({
-            evaluationCriterionId: evaluationCriterionVersion.evaluationCriterionId,
-            status: evaluationCriterionVersion.status,
-          })
-          .from(sql`json_each(${criterionIds}) AS ids`)
-          .innerJoin(
-            evaluationCriterionVersion,
-            eq(
-              evaluationCriterionVersion.id,
-              this.effectiveCriterionVersionId(sql`ids.value`, referenceAt),
-            ),
+    const [
+      statuses,
+      waits,
+      earlierTriggers,
+      userTotals,
+      unclaimedTotals,
+      laterEntries,
+      lateReceivedEntries,
+    ] = await this.db.batch([
+      this.db
+        .select({
+          evaluationCriterionId: evaluationCriterionVersion.evaluationCriterionId,
+          status: evaluationCriterionVersion.status,
+        })
+        .from(sql`json_each(${criterionIds}) AS ids`)
+        .innerJoin(
+          evaluationCriterionVersion,
+          eq(
+            evaluationCriterionVersion.id,
+            this.effectiveCriterionVersionId(sql`ids.value`, referenceAt),
           ),
-        // 位置が前で、累計評価額を変える未完了の元取引が配る軸。
-        this.db
-          .selectDistinct({ evaluationCriterionId: ledgerFollowUp.evaluationCriterionId })
-          .from(ledgerFollowUp)
-          .where(
-            and(
-              isCalculationCriterion(ledgerFollowUp.evaluationCriterionId),
-              affectsEvaluationTotal(ledgerFollowUp.affectsEvaluationTotal),
-              sql`(${ledgerFollowUp.referenceAt}, ${ledgerFollowUp.originLedgerEntryId}) < ${currentPosition}`,
-            ),
+        ),
+      // 位置が前で、累計評価額を変える未完了の元取引が配る軸。
+      this.db
+        .selectDistinct({ evaluationCriterionId: ledgerFollowUp.evaluationCriterionId })
+        .from(ledgerFollowUp)
+        .where(
+          and(
+            isCalculationCriterion(ledgerFollowUp.evaluationCriterionId),
+            affectsEvaluationTotal(ledgerFollowUp.affectsEvaluationTotal),
+            sql`(${ledgerFollowUp.referenceAt}, ${ledgerFollowUp.originLedgerEntryId}) < ${currentPosition}`,
           ),
-        // 受領済みの本人の累計評価額。
-        this.db
-          .select({
-            evaluationCriterionId: pointAccount.evaluationCriterionId,
-            userId: pointAccount.userId,
-            evaluationTotal: pointAccount.evaluationTotal,
-          })
-          .from(pointAccount)
-          .where(isCalculationCriterion(pointAccount.evaluationCriterionId)),
-        // 本人が未確定の宛先の行の合計。
-        // 統計のないD1は`(user_id, created_at)`の索引で全部の軸の行を読むため、この条件の部分索引を指定する。
-        // drizzleは索引の指定を書けないため`from`を文で書き、選ぶ列も文にする。
-        this.db
-          .select({
-            evaluationCriterionId: sql<string>`${entry.evaluationCriterionId}`,
-            recipientKey: sql<string | null>`${entry.recipientKey}`,
-            amounts,
-          })
-          .from(
-            sql`${pointLedgerEntry} AS ${entry} INDEXED BY point_ledger_entry_unclaimed_evaluation_recipient_idx`,
-          )
-          .where(
-            and(
-              isCalculationCriterion(entry.evaluationCriterionId),
-              sql`${entry.userId} IS NULL`,
-              affectsEvaluationTotal(entry.affectsEvaluationTotal),
-            ),
-          )
-          .groupBy(entry.evaluationCriterionId, entry.recipientKey),
-        // 元取引の位置が今回と同じか後の行（今回の元取引の行を含む）と、契機の位置が文脈より後の訂正の行。
-        // 行の確定日時は元取引の確定日時以上、訂正の行の確定日時は契機の基準時刻以上で、文脈は元取引の位置以後のため、基準時刻以降の行から探す。
-        this.db
-          .select({
-            evaluationCriterionId: entry.evaluationCriterionId,
-            userId: entry.userId,
-            recipientKey: entry.recipientKey,
-            amounts,
-          })
-          .from(entry)
-          .innerJoin(origin, eq(origin.id, entry.originLedgerEntryId))
-          .leftJoin(correctionTrigger, eq(correctionTrigger.id, entry.correctionTriggerId))
-          .where(
-            and(
-              isCalculationCriterion(entry.evaluationCriterionId),
-              affectsEvaluationTotal(entry.affectsEvaluationTotal),
-              gte(entry.createdAt, referenceAt),
-              sql`(${positionOfEntry} >= ${currentPosition} OR ${isLaterCorrection})`,
-            ),
-          )
-          .groupBy(entry.evaluationCriterionId, entry.userId, entry.recipientKey),
-        // 元取引の位置が前で、対象の宛先を基準時刻以降に本人が受領した行のうち、重みに数える行。
-        this.db
-          .select({
-            evaluationCriterionId: entry.evaluationCriterionId,
-            userId: entry.userId,
-            recipientKey: entry.recipientKey,
-            amounts,
-          })
-          .from(target)
-          .innerJoin(entry, eq(entry.targetLedgerEntryId, target.id))
-          .innerJoin(origin, eq(origin.id, entry.originLedgerEntryId))
-          .leftJoin(correctionTrigger, eq(correctionTrigger.id, entry.correctionTriggerId))
-          .where(
-            and(
-              isCalculationCriterion(target.evaluationCriterionId),
-              gte(target.receivedAt, referenceAt),
-              sql`${target.recipientKey} NOT LIKE 'USER:%'`,
-              affectsEvaluationTotal(target.affectsEvaluationTotal),
-              affectsEvaluationTotal(entry.affectsEvaluationTotal),
-              sql`${positionOfEntry} < ${currentPosition}`,
-              sql`NOT (${isLaterCorrection})`,
-            ),
-          )
-          .groupBy(entry.evaluationCriterionId, entry.userId, entry.recipientKey),
-      ]);
+        ),
+      // 位置が前で段階1が未完了の契機の閉包。
+      // 段階1を終えるまで段階2を始めないため、未完了の契機の部分索引で引ける。
+      this.db
+        .select({ closure: correctionTrigger.closure })
+        .from(correctionTrigger)
+        .where(
+          and(
+            isNull(correctionTrigger.completedAt),
+            isNull(correctionTrigger.correctionsCompletedAt),
+            sql`(${correctionTrigger.referenceAt}, ${correctionTrigger.id}) < ${currentPosition}`,
+          ),
+        ),
+      // 受領済みの本人の累計評価額。
+      this.db
+        .select({
+          evaluationCriterionId: pointAccount.evaluationCriterionId,
+          userId: pointAccount.userId,
+          evaluationTotal: pointAccount.evaluationTotal,
+        })
+        .from(pointAccount)
+        .where(isCalculationCriterion(pointAccount.evaluationCriterionId)),
+      // 本人が未確定の宛先の行の合計。
+      // 統計のないD1は`(user_id, created_at)`の索引で全部の軸の行を読むため、この条件の部分索引を指定する。
+      // drizzleは索引の指定を書けないため`from`を文で書き、選ぶ列も文にする。
+      this.db
+        .select({
+          evaluationCriterionId: sql<string>`${entry.evaluationCriterionId}`,
+          recipientKey: sql<string | null>`${entry.recipientKey}`,
+          amounts,
+        })
+        .from(
+          sql`${pointLedgerEntry} AS ${entry} INDEXED BY point_ledger_entry_unclaimed_evaluation_recipient_idx`,
+        )
+        .where(
+          and(
+            isCalculationCriterion(entry.evaluationCriterionId),
+            sql`${entry.userId} IS NULL`,
+            affectsEvaluationTotal(entry.affectsEvaluationTotal),
+          ),
+        )
+        .groupBy(entry.evaluationCriterionId, entry.recipientKey),
+      // 元取引の位置が今回と同じか後の行（今回の元取引の行を含む）と、契機の位置が文脈より後の訂正の行。
+      // 行の確定日時は元取引の確定日時以上、訂正の行の確定日時は契機の基準時刻以上で、文脈は元取引の位置以後のため、基準時刻以降の行から探す。
+      this.db
+        .select({
+          evaluationCriterionId: entry.evaluationCriterionId,
+          userId: entry.userId,
+          recipientKey: entry.recipientKey,
+          amounts,
+        })
+        .from(entry)
+        .innerJoin(origin, eq(origin.id, entry.originLedgerEntryId))
+        .leftJoin(correctionTrigger, eq(correctionTrigger.id, entry.correctionTriggerId))
+        .where(
+          and(
+            isCalculationCriterion(entry.evaluationCriterionId),
+            affectsEvaluationTotal(entry.affectsEvaluationTotal),
+            gte(entry.createdAt, referenceAt),
+            sql`(${positionOfEntry} >= ${currentPosition} OR ${isLaterCorrection})`,
+          ),
+        )
+        .groupBy(entry.evaluationCriterionId, entry.userId, entry.recipientKey),
+      // 元取引の位置が前で、対象の宛先を基準時刻以降に本人が受領した行のうち、重みに数える行。
+      this.db
+        .select({
+          evaluationCriterionId: entry.evaluationCriterionId,
+          userId: entry.userId,
+          recipientKey: entry.recipientKey,
+          amounts,
+        })
+        .from(target)
+        .innerJoin(entry, eq(entry.targetLedgerEntryId, target.id))
+        .innerJoin(origin, eq(origin.id, entry.originLedgerEntryId))
+        .leftJoin(correctionTrigger, eq(correctionTrigger.id, entry.correctionTriggerId))
+        .where(
+          and(
+            isCalculationCriterion(target.evaluationCriterionId),
+            gte(target.receivedAt, referenceAt),
+            sql`${target.recipientKey} NOT LIKE 'USER:%'`,
+            affectsEvaluationTotal(target.affectsEvaluationTotal),
+            affectsEvaluationTotal(entry.affectsEvaluationTotal),
+            sql`${positionOfEntry} < ${currentPosition}`,
+            sql`NOT (${isLaterCorrection})`,
+          ),
+        )
+        .groupBy(entry.evaluationCriterionId, entry.userId, entry.recipientKey),
+    ]);
 
     const activeCriterionIds = new Set(
       statuses
@@ -366,11 +382,18 @@ export class D1DistributionRepository implements DistributionRepository {
       add(row.evaluationCriterionId, userKeyOf(row.userId!), -ticks);
       add(row.evaluationCriterionId, row.recipientKey!, ticks);
     }
+    // 閉包が未計算の契機は、どの軸も変え得るため、全部の軸を待たせる。
+    const waitingCriterionIds = earlierTriggers.some(({ closure }) => closure === null)
+      ? new Set(evaluationCriterionIds)
+      : new Set([
+          ...waits.map(({ evaluationCriterionId }) => evaluationCriterionId),
+          ...earlierTriggers.flatMap(({ closure }) =>
+            closure!.map(({ evaluationCriterionId }) => evaluationCriterionId),
+          ),
+        ]);
     return {
       weights,
-      waitingCriterionIds: waits
-        .map(({ evaluationCriterionId }) => evaluationCriterionId)
-        .filter((id) => activeCriterionIds.has(id)),
+      waitingCriterionIds: [...activeCriterionIds].filter((id) => waitingCriterionIds.has(id)),
     };
   }
 
@@ -415,37 +438,40 @@ export class D1DistributionRepository implements DistributionRepository {
   // --------------------------------------------------
 
   /**
-   * 評価軸ごとに、索引`(evaluation_criterion_id, effective_at)`で基準時刻以下の最新のバージョンのIDを返す副問い合わせ。
+   * 評価軸ごとに、基準時刻以下の最新のバージョンのIDを返す副問い合わせ。
    */
   private effectiveCriterionVersionId(
     evaluationCriterionId: AnySQLiteColumn | SQL,
     referenceAt: AnySQLiteColumn | number,
   ) {
-    const effective = alias(evaluationCriterionVersion, "effective");
-    return this.db
-      .select({ id: effective.id })
-      .from(effective)
-      .where(
-        and(
-          eq(effective.evaluationCriterionId, evaluationCriterionId),
-          lte(effective.effectiveAt, referenceAt),
-        ),
-      )
-      .orderBy(desc(effective.effectiveAt))
-      .limit(1);
+    return effectiveCriterionVersionIdQuery(this.db, evaluationCriterionId, referenceAt);
   }
 }
 
-// --------------------------------------------------
-
 /**
- * 分配の履歴の種別かを判定する。
+ * 評価軸ごとに、索引`(evaluation_criterion_id, effective_at)`で基準時刻以下の最新のバージョンのIDを返す副問い合わせ。
+ * 分配と訂正の元取引の、基準時刻の配る軸の分配方式・最小単位を読むために使う。
  */
-function isDistributionEntryType(
-  entryType: LedgerEntryType,
-): entryType is (typeof DISTRIBUTION_ENTRY_TYPES)[number] {
-  return (DISTRIBUTION_ENTRY_TYPES as readonly LedgerEntryType[]).includes(entryType);
+export function effectiveCriterionVersionIdQuery(
+  db: DrizzleD1Database,
+  evaluationCriterionId: AnySQLiteColumn | SQL,
+  referenceAt: AnySQLiteColumn | number,
+) {
+  const effective = alias(evaluationCriterionVersion, "effective");
+  return db
+    .select({ id: effective.id })
+    .from(effective)
+    .where(
+      and(
+        eq(effective.evaluationCriterionId, evaluationCriterionId),
+        lte(effective.effectiveAt, referenceAt),
+      ),
+    )
+    .orderBy(desc(effective.effectiveAt))
+    .limit(1);
 }
+
+// --------------------------------------------------
 
 /**
  * 本人の受取先キーを作る。
