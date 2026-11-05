@@ -1,174 +1,36 @@
 import { env } from "cloudflare:workers";
-import { describe, expect, it } from "vite-plus/test";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
 
-import { recipientKeyOf } from "../../domain/distribution/recipient-key";
-import { createPrefixedId } from "../../domain/ids/prefixed-id";
-import {
-  insertAdminMember,
-  insertEvaluationCriterion,
-  sendJson,
-} from "../../test/support/evaluation-criteria";
+import { insertAutoDistributionSetting } from "../../test/support/auto-distribution";
+import { insertEvaluationCriterion, sendJson } from "../../test/support/evaluation-criteria";
 import { signInAsNewUser } from "../../test/support/oauth-login";
 import { insertLedgerEntry } from "../../test/support/point-ledger";
-import type { TestBrowser } from "../../test/support/test-browser";
+import {
+  closeOpenCorrectionTriggers,
+  type CommitData,
+  directItem,
+  finishPendingFollowUps,
+  insertOpenTrigger,
+  insertPendingFollowUp,
+  insertReceivedEvaluation,
+  insertSetting,
+  M1,
+  M2,
+  PENDING_KEY,
+  PENDING_URL,
+  previewAndCommit,
+  previewData,
+  sendCommit,
+  sendPreview,
+  setUpTargetAndSource,
+  storedResultOf,
+  substitutionItem,
+  versionsOf,
+} from "../../test/support/monthly-evaluation-settings";
+import { insertPointPackage } from "../../test/support/point-packages";
 import { insertUser } from "../../test/support/user-rows";
 
-const M1 = "2026-08";
-const M2 = "2026-09";
-const PENDING_URL = "https://github.com/pending";
-const PENDING_KEY = recipientKeyOf({ type: "URL", profileUrls: [PENDING_URL] });
-
-/**
- * 試算の応答の`data`。
- */
-interface PreviewData {
-  months: {
-    evaluationMonth: string;
-    current: Record<string, unknown> | null;
-    proposed: Record<string, unknown>;
-    summary: Record<string, unknown>;
-  }[];
-  changes: Record<string, unknown>[];
-  validationHash: string;
-}
-
-/**
- * 確定の応答の`data`。
- */
-interface CommitData {
-  settings: Record<string, unknown>[];
-  completion: "COMPLETED" | "INCOMPLETE";
-  lastCompletedMonth: string | null;
-}
-
-/**
- * 付与先の評価軸・代用元の評価軸と、付与先を管理するログインした本人を用意する。
- * 代用元は公開で、操作者は管理しない。
- */
-async function setUp() {
-  const { browser, userId } = await signInAsNewUser();
-  const targetId = await insertEvaluationCriterion({ updatedByUserId: userId, name: "付与先" });
-  await insertAdminMember(targetId, userId);
-  const sourceId = await insertEvaluationCriterion({ updatedByUserId: userId, name: "代用元" });
-  return { browser, userId, targetId, sourceId };
-}
-
-/**
- * 本人が受け取った直接評価の初回行を入れ、そのIDを返す。
- */
-function insertReceivedEvaluation(
-  criterionId: string,
-  evaluationMonth: string,
-  userId: string,
-  amount: string,
-  createdAt = Date.now() - 1_000,
-): Promise<string> {
-  return insertLedgerEntry({
-    evaluationCriterionId: criterionId,
-    evaluationMonth,
-    deltaAmount: amount,
-    recipientKey: `USER:${userId}`,
-    userId,
-    receivedAt: createdAt,
-    createdAt,
-  });
-}
-
-/**
- * 月別設定の行と1つのバージョンを、標準の処理を通さずに入れ、バージョンのIDを返す。
- */
-async function insertSetting(
-  criterionId: string,
-  evaluationMonth: string,
-  actorId: string,
-  value: { mode: "DIRECT" } | { mode: "SUBSTITUTION"; sourceId: string; coefficient: string },
-): Promise<string> {
-  const versionId = createPrefixedId("mesver");
-  await env.DB.batch([
-    env.DB.prepare(
-      `INSERT INTO monthly_evaluation_setting (target_evaluation_criterion_id, evaluation_month, version, created_at, updated_at)
-      VALUES (?, ?, 1, 0, 0)`,
-    ).bind(criterionId, evaluationMonth),
-    env.DB.prepare(
-      `INSERT INTO monthly_evaluation_setting_version
-        (id, target_evaluation_criterion_id, evaluation_month, evaluation_mode, source_evaluation_criterion_id,
-         coefficient, actor_user_id, request_id, idempotency_key, effective_at, confirmation_hash)
-      VALUES (?, ?, ?, ?, ?, ?, ?, 'req_test', ?, 1, '')`,
-    ).bind(
-      versionId,
-      criterionId,
-      evaluationMonth,
-      value.mode,
-      value.mode === "SUBSTITUTION" ? value.sourceId : null,
-      value.mode === "SUBSTITUTION" ? value.coefficient : null,
-      actorId,
-      crypto.randomUUID(),
-    ),
-  ]);
-  return versionId;
-}
-
-/**
- * バージョンを契機とする未完了の訂正の契機を入れる。
- */
-async function insertOpenTrigger(versionId: string): Promise<void> {
-  await env.DB.prepare(
-    `INSERT INTO correction_trigger (id, kind, monthly_evaluation_setting_version_id, reference_at, created_at)
-    VALUES (?, 'MONTHLY_EVALUATION_SETTING', ?, 1, 1)`,
-  )
-    .bind(createPrefixedId("ctrg"), versionId)
-    .run();
-}
-
-/**
- * 試算を送る。
- */
-function preview(browser: TestBrowser, targetId: string, body: unknown): Promise<Response> {
-  return sendJson(
-    browser,
-    "QUERY",
-    `/api/v1/evaluation-criteria/${targetId}/monthly-evaluation-settings/preview`,
-    body,
-  );
-}
-
-/**
- * 試算の応答の`data`を返す。
- */
-async function previewData(browser: TestBrowser, targetId: string, body: unknown) {
-  const response = await preview(browser, targetId, body);
-  expect(response.status).toBe(200);
-  return response.json<{ data: PreviewData; meta: Record<string, unknown> }>();
-}
-
-/**
- * 確定を、指定した`Idempotency-Key`で送る。
- */
-function commit(
-  browser: TestBrowser,
-  targetId: string,
-  body: unknown,
-  idempotencyKey: string,
-): Promise<Response> {
-  return sendJson(
-    browser,
-    "PATCH",
-    `/api/v1/evaluation-criteria/${targetId}/monthly-evaluation-settings`,
-    body,
-    { "idempotency-key": idempotencyKey },
-  );
-}
-
-/**
- * 試算してから、その`validationHash`で確定し、応答と再送の関数を返す。
- */
-async function previewAndCommit(browser: TestBrowser, targetId: string, items: unknown[]) {
-  const { data } = await previewData(browser, targetId, { items });
-  const idempotencyKey = crypto.randomUUID();
-  const send = () =>
-    commit(browser, targetId, { items, validationHash: data.validationHash }, idempotencyKey);
-  return { response: await send(), send, idempotencyKey, preview: data };
-}
+beforeEach(closeOpenCorrectionTriggers);
 
 /**
  * Problem Detailsの主な項目を返す。
@@ -190,82 +52,12 @@ async function problemOf(response: Response) {
 }
 
 /**
- * 付与先の月別設定のバージョンと契機を、適用開始時刻の順にD1から読む。
- */
-async function versionsOf(criterionId: string) {
-  const { results } = await env.DB.prepare(
-    `SELECT v.evaluation_month, v.evaluation_mode, v.source_evaluation_criterion_id, v.coefficient,
-      v.effective_at, v.confirmation_hash, s.version, t.reference_at AS trigger_reference_at
-    FROM monthly_evaluation_setting_version AS v
-    JOIN monthly_evaluation_setting AS s
-      ON s.target_evaluation_criterion_id = v.target_evaluation_criterion_id AND s.evaluation_month = v.evaluation_month
-    LEFT JOIN correction_trigger AS t ON t.monthly_evaluation_setting_version_id = v.id
-    WHERE v.target_evaluation_criterion_id = ?
-    ORDER BY v.effective_at`,
-  )
-    .bind(criterionId)
-    .all<Record<string, unknown>>();
-  return results;
-}
-
-/**
- * 操作者の確定の、冪等性の結果の行をD1から読む。
- */
-function storedResultOf(userId: string, idempotencyKey: string) {
-  return env.DB.prepare(
-    `SELECT id, follow_up_pending, input_pending, expires_at FROM idempotency_result
-    WHERE user_id = ? AND operation = 'MONTHLY_EVALUATION_SETTING_COMMIT' AND idempotency_key = ?`,
-  )
-    .bind(userId, idempotencyKey)
-    .first<{
-      id: string;
-      follow_up_pending: number;
-      input_pending: number;
-      expires_at: number | null;
-    }>();
-}
-
-/**
- * 契機を進める処理の代わりに、結果の未完了の契機を完了にし、結果の続きを残りなしにする。
- */
-async function finishTriggersOf(resultId: string): Promise<void> {
-  await env.DB.batch([
-    env.DB.prepare(
-      "UPDATE correction_trigger SET completed_at = 1 WHERE idempotency_result_id = ?",
-    ).bind(resultId),
-    env.DB.prepare("UPDATE idempotency_result SET follow_up_pending = 0 WHERE id = ?").bind(
-      resultId,
-    ),
-  ]);
-}
-
-/**
- * 代用評価の1か月の入力を作る。
- */
-function substitutionItem(sourceId: string, evaluationMonth = M2, coefficient = "0.5") {
-  return {
-    evaluationMonth,
-    evaluationMode: "SUBSTITUTION",
-    sourceEvaluationCriterionId: sourceId,
-    coefficient,
-    expectedVersion: null,
-  };
-}
-
-/**
- * 直接評価の1か月の入力を作る。
- */
-function directItem(evaluationMonth = M1, expectedVersion: number | null = null) {
-  return { evaluationMonth, evaluationMode: "DIRECT", expectedVersion };
-}
-
-/**
  * 月別設定の試算を確かめる。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#query-apiv1evaluation-criteriaevaluationcriterionidmonthly-evaluation-settingspreview
  */
 describe("QUERY /api/v1/evaluation-criteria/{id}/monthly-evaluation-settings/preview", () => {
   it("代用元の元評価と分配の受取を、元評価・受取先ごとに係数を掛けて試算し、根の増減を返す", async () => {
-    const { browser, targetId, sourceId } = await setUp();
+    const { browser, targetId, sourceId } = await setUpTargetAndSource();
     const personA = await insertUser();
     const personB = await insertUser();
     const evaluationA = await insertReceivedEvaluation(sourceId, M2, personA, "100");
@@ -351,7 +143,7 @@ describe("QUERY /api/v1/evaluation-criteria/{id}/monthly-evaluation-settings/pre
   });
 
   it("全部の月の増減を20件ずつに分け、月の項目と検証値はページによらず同じにする", async () => {
-    const { browser, targetId, sourceId } = await setUp();
+    const { browser, targetId, sourceId } = await setUpTargetAndSource();
     for (let count = 0; count < 21; count += 1) {
       await insertReceivedEvaluation(sourceId, M2, await insertUser(), "2");
     }
@@ -369,7 +161,7 @@ describe("QUERY /api/v1/evaluation-criteria/{id}/monthly-evaluation-settings/pre
   });
 
   it("非公開で管理できない今の代用元は隠し、送り直しは受け付ける", async () => {
-    const { browser, userId, targetId } = await setUp();
+    const { browser, userId, targetId } = await setUpTargetAndSource();
     const hiddenId = await insertEvaluationCriterion({ updatedByUserId: userId, isPublic: false });
     await insertSetting(targetId, M2, userId, {
       mode: "SUBSTITUTION",
@@ -390,7 +182,7 @@ describe("QUERY /api/v1/evaluation-criteria/{id}/monthly-evaluation-settings/pre
   });
 
   it("入力の誤り・選べない代用元・循環を、月の項目のパスで422とする", async () => {
-    const { browser, userId, targetId, sourceId } = await setUp();
+    const { browser, userId, targetId, sourceId } = await setUpTargetAndSource();
     const hiddenId = await insertEvaluationCriterion({ updatedByUserId: userId, isPublic: false });
     // 代用元の同じ月が付与先を代用元にしているため、付与先から代用元への辺で循環する。
     await insertSetting(sourceId, M1, userId, {
@@ -399,7 +191,7 @@ describe("QUERY /api/v1/evaluation-criteria/{id}/monthly-evaluation-settings/pre
       coefficient: "1",
     });
 
-    const invalidInput = await preview(browser, targetId, {
+    const invalidInput = await sendPreview(browser, targetId, {
       items: [
         { ...directItem(M1), coefficient: "1" },
         {
@@ -410,10 +202,10 @@ describe("QUERY /api/v1/evaluation-criteria/{id}/monthly-evaluation-settings/pre
         },
       ],
     });
-    const duplicated = await preview(browser, targetId, {
+    const duplicated = await sendPreview(browser, targetId, {
       items: [directItem(M1), directItem(M1)],
     });
-    const invalidSources = await preview(browser, targetId, {
+    const invalidSources = await sendPreview(browser, targetId, {
       items: [
         substitutionItem(sourceId, M1),
         substitutionItem(hiddenId, M2),
@@ -421,7 +213,7 @@ describe("QUERY /api/v1/evaluation-criteria/{id}/monthly-evaluation-settings/pre
         substitutionItem("criterion_missing", "2026-11"),
       ],
     });
-    const tooMany = await preview(browser, targetId, {
+    const tooMany = await sendPreview(browser, targetId, {
       items: Array.from({ length: 13 }, (_, month) =>
         directItem(`2025-${String(month + 1).padStart(2, "0")}`),
       ),
@@ -451,17 +243,17 @@ describe("QUERY /api/v1/evaluation-criteria/{id}/monthly-evaluation-settings/pre
   });
 
   it("付与先を管理できない操作者は、非公開の軸なら404、公開の軸なら403とする", async () => {
-    const { userId, sourceId } = await setUp();
+    const { userId, sourceId } = await setUpTargetAndSource();
     const { browser } = await signInAsNewUser();
     const privateId = await insertEvaluationCriterion({ updatedByUserId: userId, isPublic: false });
     const body = { items: [directItem()] };
 
-    expect((await problemOf(await preview(browser, privateId, body))).status).toBe(404);
-    expect((await problemOf(await preview(browser, sourceId, body))).status).toBe(403);
+    expect((await problemOf(await sendPreview(browser, privateId, body))).status).toBe(404);
+    expect((await problemOf(await sendPreview(browser, sourceId, body))).status).toBe(403);
   });
 
   it("競合・進行中・代用元の未確定を、該当する月を付けて409とする", async () => {
-    const { browser, userId, targetId, sourceId } = await setUp();
+    const { browser, userId, targetId, sourceId } = await setUpTargetAndSource();
     const otherId = await insertEvaluationCriterion({ updatedByUserId: userId });
     await insertSetting(targetId, M1, userId, { mode: "DIRECT" });
     const sourceVersion = await insertSetting(sourceId, M2, userId, {
@@ -470,11 +262,11 @@ describe("QUERY /api/v1/evaluation-criteria/{id}/monthly-evaluation-settings/pre
       coefficient: "1",
     });
 
-    const conflict = await preview(browser, targetId, {
+    const conflict = await sendPreview(browser, targetId, {
       items: [directItem(M1, null), substitutionItem(sourceId)],
     });
     await insertOpenTrigger(sourceVersion);
-    const notConfirmed = await preview(browser, targetId, {
+    const notConfirmed = await sendPreview(browser, targetId, {
       items: [directItem(M1, 1), substitutionItem(sourceId)],
     });
     // 付与先を代用元にする別の軸の同じ月に未完了の契機があれば、付与先の月は進行中とする。
@@ -484,7 +276,7 @@ describe("QUERY /api/v1/evaluation-criteria/{id}/monthly-evaluation-settings/pre
       coefficient: "1",
     });
     await insertOpenTrigger(dependentVersion);
-    const inProgress = await preview(browser, targetId, {
+    const inProgress = await sendPreview(browser, targetId, {
       items: [directItem(M1, 1), substitutionItem(sourceId)],
     });
 
@@ -508,12 +300,12 @@ describe("QUERY /api/v1/evaluation-criteria/{id}/monthly-evaluation-settings/pre
 
 /**
  * 月別設定の確定を確かめる。
- * 契機を進める処理は次の段階で足すため、ここでは契機を作り、残りの月を待たせるところまでを確かめる。
+ * 契機が作る代用評価の組と、その分配は`advance-correction-trigger.worker.test.ts`で確かめる。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#patch-apiv1evaluation-criteriaevaluationcriterionidmonthly-evaluation-settings
  */
 describe("PATCH /api/v1/evaluation-criteria/{id}/monthly-evaluation-settings", () => {
   it("直接評価の新しい月は、契機を作らずに確定して201・COMPLETEDを返す", async () => {
-    const { browser, userId, targetId } = await setUp();
+    const { browser, userId, targetId } = await setUpTargetAndSource();
 
     const {
       response,
@@ -552,7 +344,7 @@ describe("PATCH /api/v1/evaluation-criteria/{id}/monthly-evaluation-settings", (
   });
 
   it("設定を変えない直接評価の再計算は、versionを進めて200を返す", async () => {
-    const { browser, userId, targetId } = await setUp();
+    const { browser, userId, targetId } = await setUpTargetAndSource();
     await insertSetting(targetId, M1, userId, { mode: "DIRECT" });
 
     const { response } = await previewAndCommit(browser, targetId, [directItem(M1, 1)]);
@@ -565,9 +357,27 @@ describe("PATCH /api/v1/evaluation-criteria/{id}/monthly-evaluation-settings", (
     expect((await versionsOf(targetId)).map(({ version }) => version)).toEqual([2, 2]);
   });
 
-  it("契機を作る月の後の月は、契機が終わるまで確定せず、再送で確定済みの月の検査を省いて続ける", async () => {
-    const { browser, userId, targetId, sourceId } = await setUp();
-    await insertReceivedEvaluation(sourceId, M1, await insertUser(), "10");
+  it("契機を作る月の後の月は、契機と組の分配が終わるまで確定せず、再送で確定済みの月の検査を省いて続ける", async () => {
+    const { browser, userId, targetId, sourceId } = await setUpTargetAndSource();
+    const personA = await insertUser();
+    await insertReceivedEvaluation(sourceId, M1, personA, "10");
+    // Aさんは別の軸の重みで配り、その軸を配る位置が前の元取引の分配が残る間は、組の分配が待つ。
+    const otherId = await insertEvaluationCriterion({ updatedByUserId: userId });
+    await insertAutoDistributionSetting({
+      userId: personA,
+      distributionValue: "50",
+      targets: [
+        {
+          pointPackageId: await insertPointPackage(userId, [
+            { effectiveAt: 0, components: [{ type: "AXIS", id: otherId, weight: 1 }] },
+          ]),
+          weight: 1,
+        },
+      ],
+      effectiveAt: 0,
+    });
+    const blocking = await insertReceivedEvaluation(otherId, M1, await insertUser(), "1");
+    await insertPendingFollowUp(userId, [blocking]);
     const items = [substitutionItem(sourceId, M1), directItem(M2)];
 
     const { response, send, idempotencyKey } = await previewAndCommit(browser, targetId, items);
@@ -587,16 +397,18 @@ describe("PATCH /api/v1/evaluation-criteria/{id}/monthly-evaluation-settings", (
     const versions = await versionsOf(targetId);
     expect(versions).toHaveLength(1);
     expect(versions[0]!.trigger_reference_at).toBe(versions[0]!.effective_at);
+    // 契機は組を作り終え、組の分配だけが残る。
+    expect(versions[0]!.trigger_completed_at).not.toBeNull();
     const stored = (await storedResultOf(userId, idempotencyKey))!;
     expect(stored).toMatchObject({ follow_up_pending: 1, input_pending: 1, expires_at: null });
 
-    // 契機が未完了の間の再送は、次の月を確定しない。
+    // 組の分配が待つ間の再送は、次の月を確定しない。
     const waiting = await send();
     expect(waiting.status).toBe(201);
     expect((await waiting.json<{ data: CommitData }>()).data.settings).toHaveLength(1);
 
     // 確定済みの1か月目は`expectedVersion`が今の値と違っても検査せず、残りの月だけを確定する。
-    await finishTriggersOf(stored.id);
+    await finishPendingFollowUps([blocking]);
     const resumed = await send();
 
     expect(resumed.status).toBe(201);
@@ -619,11 +431,14 @@ describe("PATCH /api/v1/evaluation-criteria/{id}/monthly-evaluation-settings", (
   });
 
   it("後の月の確認内容が変わったら、確定済みの月を保ってlastCompletedMonth付きの409とする", async () => {
-    const { browser, userId, targetId, sourceId } = await setUp();
+    const { browser, userId, targetId, sourceId } = await setUpTargetAndSource();
+    const sourceEvaluation = await insertReceivedEvaluation(sourceId, M1, await insertUser(), "10");
+    // 元評価の初回の分配が残る間は、1か月目の契機が組を作らずに待つ。
+    await insertPendingFollowUp(userId, [sourceEvaluation]);
     const items = [substitutionItem(sourceId, M1), directItem(M2)];
-    const { send, idempotencyKey } = await previewAndCommit(browser, targetId, items);
-    await finishTriggersOf((await storedResultOf(userId, idempotencyKey))!.id);
+    const { send } = await previewAndCommit(browser, targetId, items);
     await insertReceivedEvaluation(targetId, M2, await insertUser(), "5");
+    await finishPendingFollowUps([sourceEvaluation]);
 
     const response = await send();
 
@@ -636,9 +451,9 @@ describe("PATCH /api/v1/evaluation-criteria/{id}/monthly-evaluation-settings", (
   });
 
   it("試算と違う検証値は、何も確定せずに409 CONFIRMATION_CHANGEDとする", async () => {
-    const { browser, targetId } = await setUp();
+    const { browser, targetId } = await setUpTargetAndSource();
 
-    const response = await commit(
+    const response = await sendCommit(
       browser,
       targetId,
       { items: [directItem(M1)], validationHash: "0".repeat(64) },
@@ -650,7 +465,7 @@ describe("PATCH /api/v1/evaluation-criteria/{id}/monthly-evaluation-settings", (
   });
 
   it("結果の期限が切れた後に同じキーで送ると、409 IDEMPOTENCY_KEY_REUSEDとする", async () => {
-    const { browser, userId, targetId } = await setUp();
+    const { browser, userId, targetId } = await setUpTargetAndSource();
     const { idempotencyKey, preview: confirmed } = await previewAndCommit(browser, targetId, [
       directItem(M1),
     ]);
@@ -658,7 +473,7 @@ describe("PATCH /api/v1/evaluation-criteria/{id}/monthly-evaluation-settings", (
       .bind((await storedResultOf(userId, idempotencyKey))!.id)
       .run();
 
-    const response = await commit(
+    const response = await sendCommit(
       browser,
       targetId,
       { items: [directItem(M2)], validationHash: confirmed.validationHash },
@@ -672,7 +487,7 @@ describe("PATCH /api/v1/evaluation-criteria/{id}/monthly-evaluation-settings", (
   });
 
   it("試算の後に付与先を代用元にする月の契機が始まったら、確定を409 MONTHLY_EVALUATION_IN_PROGRESSとする", async () => {
-    const { browser, userId, targetId, sourceId } = await setUp();
+    const { browser, userId, targetId, sourceId } = await setUpTargetAndSource();
     const items = [substitutionItem(sourceId, M1)];
     const { data } = await previewData(browser, targetId, { items });
     const dependentId = await insertEvaluationCriterion({ updatedByUserId: userId });
@@ -684,7 +499,7 @@ describe("PATCH /api/v1/evaluation-criteria/{id}/monthly-evaluation-settings", (
       }),
     );
 
-    const response = await commit(
+    const response = await sendCommit(
       browser,
       targetId,
       { items, validationHash: data.validationHash },
@@ -706,7 +521,7 @@ describe("PATCH /api/v1/evaluation-criteria/{id}/monthly-evaluation-settings", (
  */
 describe("QUERY /api/v1/evaluation-criteria/{id} の月別評価方式", () => {
   it("新しい月から返し、代用評価だけが係数と代用元を持ち、非公開の代用元は隠す", async () => {
-    const { browser, userId, targetId, sourceId } = await setUp();
+    const { browser, userId, targetId, sourceId } = await setUpTargetAndSource();
     const hiddenId = await insertEvaluationCriterion({ updatedByUserId: userId, isPublic: false });
     await insertSetting(targetId, M1, userId, { mode: "DIRECT" });
     await insertSetting(targetId, M2, userId, {

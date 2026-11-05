@@ -184,13 +184,16 @@ export function matchesCommittedRows(
  * 受取段階の合計が上限以下になるまで段階を丸ごと入れ、1つの分配は回をまたがない。
  * 先頭の段階だけで上限を超えるときは、受取の行を上限で分け、その前の引き落とし・不成立の行を最初の回に入れる。
  * `rest`は、残りの段階ごとの行とする。
+ * 訂正の計画の行など、分配の行を拡げた行も、渡した型のまま返す。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#分割確定と再開
  */
-export function takeCommitUnit(stages: readonly PlannedDistributionRow[][]): {
-  rows: PlannedDistributionRow[];
-  rest: PlannedDistributionRow[][];
+export function takeCommitUnit<Row extends PlannedDistributionRow>(
+  stages: readonly Row[][],
+): {
+  rows: Row[];
+  rest: Row[][];
 } {
-  const rows: PlannedDistributionRow[] = [];
+  const rows: Row[] = [];
   let creditCount = 0;
   for (const [index, stageRows] of stages.entries()) {
     const creditIndexes = stageRows.flatMap((row, rowIndex) => (isCredit(row) ? [rowIndex] : []));

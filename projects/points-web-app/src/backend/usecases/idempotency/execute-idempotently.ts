@@ -3,13 +3,12 @@ import type {
   IdempotencyResult,
   IdempotencyScope,
 } from "../../domain/idempotency/idempotency-result";
-import { continueCorrectionTriggersOfResult } from "../corrections/continue-correction-triggers";
-import type {
-  AdvanceDistributionDependencies,
-  DistributionCompletion,
-} from "../distribution/advance-distribution";
+import {
+  type CorrectionContinuationDependencies,
+  continueCorrectionTriggersOfResult,
+} from "../corrections/continue-correction-triggers";
+import type { DistributionCompletion } from "../distribution/advance-distribution";
 import { continueFollowUpsOfResult } from "../distribution/continue-follow-ups";
-import type { CorrectionTriggerRepository } from "../ports/correction-trigger-repository";
 import type { D1CallBudget } from "../ports/d1-call-budget";
 import type { IdempotencyResultRepository } from "../ports/idempotency-result-repository";
 import { UsecaseError } from "../usecase-error";
@@ -26,11 +25,9 @@ export interface IdempotentRequest {
 
 /**
  * 結果に残る分配・訂正の続きを進めるための依存と、その実行のD1の呼び出しの予算。
- * `corrections`は、訂正の契機を作る操作の結果に残る契機を進めるために使う。
+ * `corrections`と`clock`は、訂正の契機を作る操作の結果に残る契機を進めるために使う。
  */
-export interface FollowUpContinuation {
-  dependencies: AdvanceDistributionDependencies;
-  corrections: CorrectionTriggerRepository;
+export interface FollowUpContinuation extends CorrectionContinuationDependencies {
   budget: D1CallBudget;
 }
 
@@ -137,13 +134,13 @@ async function advance<TData>(
 
 /**
  * 結果に残るサーバー側の続きを、最後の読み直しの分を残した予算まで進める。
- * 訂正の契機を作る操作の結果は、結果の契機を位置の順に進めてから、分配の続きを進める。
+ * 訂正の契機を作る操作の結果は、結果の契機を位置の順に進めながら、分配の続きを進める。
  * 結果の全契機と全続きを確定したら`COMPLETED`、残りがあれば`INCOMPLETE`を返す。
  * @see ../corrections/continue-correction-triggers.ts
  * @see ../distribution/continue-follow-ups.ts
  */
 async function continueServerWork(
-  { dependencies, corrections, budget }: FollowUpContinuation,
+  { budget, ...continuation }: FollowUpContinuation,
   { id, scope }: IdempotencyResult,
   now: number,
 ): Promise<DistributionCompletion> {
@@ -151,8 +148,7 @@ async function continueServerWork(
     remainingCalls: () => budget.remainingCalls() - RESULT_REREAD_CALLS,
   };
   if (CORRECTION_TRIGGER_OPERATIONS.has(scope.operation)) {
-    const triggers = await continueCorrectionTriggersOfResult(corrections, id, remaining);
-    if (triggers === "INCOMPLETE") return "INCOMPLETE";
+    return continueCorrectionTriggersOfResult(continuation, id, remaining, now);
   }
-  return continueFollowUpsOfResult(dependencies, id, remaining, now);
+  return continueFollowUpsOfResult(continuation.dependencies, id, remaining, now);
 }

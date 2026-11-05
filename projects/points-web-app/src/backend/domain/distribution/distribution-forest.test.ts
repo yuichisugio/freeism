@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { formatTicks, toTicks } from "../money/amount-ticks";
 import type { DistributorSetting } from "./calculate-distribution";
 import { rebuildDistributionProgress } from "./commit-units";
-import { traverseDistributionForest } from "./distribution-forest";
+import { resumedDistributorOfForest, traverseDistributionForest } from "./distribution-forest";
 import {
   type DistributionDepthRequest,
   type DistributionNode,
@@ -149,14 +149,20 @@ describe("代用評価の組の走査", () => {
       ],
     );
 
-    const { stages, receipts } = await traverse([treeA, treeC, freshFrom(D, "100")], {
+    const trees = [treeA, treeC, freshFrom(D, "100")];
+    const { stages, receipts } = await traverse(trees, {
       [A]: percentOfY("10"),
       [C]: percentOfY("10"),
     });
 
+    expect(pathOf(resumedDistributorOfForest(trees)!)).toBe("C");
     expect(stages).toEqual(["C: A=5 B=5"]);
     expect(receipts[0]).toEqual(["A=100", "A>B=10"]);
     expect(receipts.at(-1)).toEqual(["A=100", "A>B=10", "C=100", "C>A=5", "C>B=5"]);
+  });
+
+  it("何も確定していない森は、計算し直す分配元を持たない", () => {
+    expect(resumedDistributorOfForest([freshFrom(C, "100"), freshFrom(A, "100")])).toBeNull();
   });
 
   it("読み出しが止めたら、後の根へ進まない", async () => {

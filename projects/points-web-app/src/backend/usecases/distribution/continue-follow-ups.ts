@@ -28,16 +28,33 @@ export async function continueFollowUpsOfResult(
   budget: D1CallBudget,
   now: number,
 ): Promise<DistributionCompletion> {
-  if (budget.remainingCalls() < LIST_READ_CALLS) return "INCOMPLETE";
+  return (await advanceFollowUpsOfResult(deps, idempotencyResultId, budget, now)).completion;
+}
+
+/**
+ * `continueFollowUpsOfResult`と同じく結果の続きを進め、進み具合と、この呼び出しで全段階を確定した元取引の数を返す。
+ * 結果の訂正の契機が続きを待つ場合に、続きが進んだかで契機を進め直すかを決めるために使う。
+ * @see ../corrections/continue-correction-triggers.ts
+ */
+export async function advanceFollowUpsOfResult(
+  deps: AdvanceDistributionDependencies,
+  idempotencyResultId: string,
+  budget: D1CallBudget,
+  now: number,
+): Promise<{ completion: DistributionCompletion; completedOrigins: number }> {
+  let completedOrigins = 0;
+  if (budget.remainingCalls() < LIST_READ_CALLS)
+    return { completion: "INCOMPLETE", completedOrigins };
   try {
     for (const originLedgerEntryId of await listOrigins(deps, budget, idempotencyResultId)) {
       const completion = await advanceDistribution(deps, { originLedgerEntryId }, budget, now);
-      if (completion === "INCOMPLETE") return "INCOMPLETE";
+      if (completion === "INCOMPLETE") return { completion, completedOrigins };
+      completedOrigins += 1;
     }
-    return "COMPLETED";
+    return { completion: "COMPLETED", completedOrigins };
   } catch {
     writeFollowUpFailure(deps, "INTERNAL_ERROR");
-    return "INCOMPLETE";
+    return { completion: "INCOMPLETE", completedOrigins };
   }
 }
 

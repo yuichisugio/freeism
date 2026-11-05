@@ -32,6 +32,7 @@ export function createFollowUpContinuation(
       logContext,
     },
     corrections: new D1CorrectionTriggerRepository(db),
+    clock: Date.now,
     budget: d1CallBudgetOf(env.DB),
   };
 }

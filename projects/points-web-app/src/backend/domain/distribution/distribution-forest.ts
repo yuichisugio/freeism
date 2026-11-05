@@ -4,6 +4,7 @@ import {
   type DistributionResumePoint,
   type DistributionStage,
   type DistributionTreeOptions,
+  resumedDistributorOf,
   traverseDistributionTree,
 } from "./distribution-tree";
 import { compareRecipientKeys } from "./recipient-key";
@@ -24,13 +25,7 @@ export async function* traverseDistributionForest(
   options: DistributionTreeOptions,
   loadDepth: DistributionDepthLoader,
 ): AsyncGenerator<DistributionStage, void, undefined> {
-  const ordered = trees.toSorted((left, right) =>
-    compareRecipientKeys(rootOf(left).recipientKey, rootOf(right).recipientKey),
-  );
-  const resumedIndex = Math.max(
-    0,
-    ordered.findLastIndex(({ startedDistributors }) => startedDistributors.size > 0),
-  );
+  const { ordered, resumedIndex } = orderedForestOf(trees);
   const baseReceipts = ordered.slice(0, resumedIndex).flatMap(({ nodes }) => nodes);
   for (const tree of ordered.slice(resumedIndex)) {
     const loading = { stopped: false };
@@ -52,7 +47,39 @@ export async function* traverseDistributionForest(
   }
 }
 
+/**
+ * 森の再開で計算し直す分配元を返し、まだ何も確定していなければ`null`を返す。
+ * 確定済みの分配の行がある最後の根（受取先キーの順）の木の、`resumedDistributorOf`の分配元とする。
+ * `traverseDistributionForest`が最初に返す段階は、この分配元の段階になる。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#分割確定と再開
+ * @see ./distribution-forest.test.ts
+ */
+export function resumedDistributorOfForest(
+  trees: readonly DistributionResumePoint[],
+): DistributionNode | null {
+  const { ordered, resumedIndex } = orderedForestOf(trees);
+  const resumedTree = ordered[resumedIndex];
+  return resumedTree === undefined ? null : resumedDistributorOf(resumedTree);
+}
+
 // --------------------------------------------------
+
+/**
+ * 根を受取先キーの順に並べ、確定済みの分配の行がある最後の根の位置（なければ0）と返す。
+ */
+function orderedForestOf(trees: readonly DistributionResumePoint[]): {
+  ordered: DistributionResumePoint[];
+  resumedIndex: number;
+} {
+  const ordered = trees.toSorted((left, right) =>
+    compareRecipientKeys(rootOf(left).recipientKey, rootOf(right).recipientKey),
+  );
+  const resumedIndex = Math.max(
+    0,
+    ordered.findLastIndex(({ startedDistributors }) => startedDistributors.size > 0),
+  );
+  return { ordered, resumedIndex };
+}
 
 /**
  * 走査の起点の根（深さ0の節）を返す。

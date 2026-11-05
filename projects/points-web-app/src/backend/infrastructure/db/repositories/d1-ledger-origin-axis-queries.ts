@@ -31,3 +31,29 @@ export function recordOriginAxesQueries(
   const axes = sql`SELECT ${originLedgerEntryId}, value, ${kind}, ${referenceAt} FROM json_each(${JSON.stringify(evaluationCriterionIds)}) WHERE true`;
   return [db.insert(ledgerOriginAxis).select(axes).onConflictDoNothing()];
 }
+
+/**
+ * 複数の元取引が同じ軸を計算元に使ったことを、確定と同じ`db.batch()`へ入れる文を返す。
+ * 代用評価の組を作る回で、組ごとの代用元の軸を記録する。
+ * 元取引がなければ文を返さない。
+ * @see ../../../../../docs/specification/v0.2.1/details/all.ja.md#後続取引への訂正
+ * @see ../../../usecases/corrections/advance-correction-trigger.worker.test.ts
+ */
+export function recordOriginsAxisQueries(
+  db: DrizzleD1Database,
+  {
+    originLedgerEntryIds,
+    referenceAt,
+    kind,
+    evaluationCriterionId,
+  }: {
+    originLedgerEntryIds: readonly string[];
+    referenceAt: number;
+    kind: OriginAxisKind;
+    evaluationCriterionId: string;
+  },
+): BatchItem<"sqlite">[] {
+  if (originLedgerEntryIds.length === 0) return [];
+  const axes = sql`SELECT value, ${evaluationCriterionId}, ${kind}, ${referenceAt} FROM json_each(${JSON.stringify(originLedgerEntryIds)}) WHERE true`;
+  return [db.insert(ledgerOriginAxis).select(axes).onConflictDoNothing()];
+}

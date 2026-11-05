@@ -546,10 +546,10 @@ function identityOf(userId: string | null, recipientKey: string): string {
 }
 
 /**
- * 元評価と受取先ごとの行を、元評価ごとの寄与にまとめる。
+ * `substitutionInputQueries`の元評価と受取先ごとの行を、元評価ごとの寄与にまとめる。
  * 行は元評価の`(createdAt, id)`の順に並んでいる。
  */
-function sourceEvaluationsOf(
+export function sourceEvaluationsOf(
   rows: readonly {
     ledgerEntryId: string;
     createdAt: number;

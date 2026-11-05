@@ -75,9 +75,7 @@ export function registerLedgerFollowUpQueries(
 
 /**
  * 元取引の全段階を確定した回に、同じ`db.batch()`へ入れる文を返す。
- * 元取引の続きの行を消し、同じ結果に残る続きも未完了の訂正の契機もなければ、結果の`follow_up_pending`を0にする。
- * 要求本文にも残りの件がない結果（`input_pending = 0`）だけを完了にし、完了から24時間の期限を付ける。
- * 完了にする結果の`data`に`completion`があれば`COMPLETED`へ書き換え、ない操作（フォームの譲渡）では足さない。
+ * 元取引の続きの行を消し、`finishIdempotencyResultQueries`で結果の残りを判定する。
  * @see ../../../../../docs/specification/v0.2.1/details/all.ja.md#分割確定と再開
  * @see ../../../../../docs/specification/v0.2.1/details/all.ja.md#通信idと二重処理防止
  * @see ../../../usecases/distribution/continue-follow-ups.worker.test.ts
@@ -90,9 +88,27 @@ export function finishLedgerFollowUpQueries(
     completedAt,
   }: { originLedgerEntryId: string; idempotencyResultId: string; completedAt: number },
 ) {
-  const inputCompleted = sql`${idempotencyResult.inputPending} = 0`;
   return [
     db.delete(ledgerFollowUp).where(eq(ledgerFollowUp.originLedgerEntryId, originLedgerEntryId)),
+    ...finishIdempotencyResultQueries(db, { idempotencyResultId, completedAt }),
+  ] as const;
+}
+
+/**
+ * 結果の続きか訂正の契機を終えた回に、同じ`db.batch()`の最後へ入れる文を返す。
+ * 同じ結果に残る続きも未完了の訂正の契機もなければ、結果の`follow_up_pending`を0にする。
+ * 要求本文にも残りの件がない結果（`input_pending = 0`）だけを完了にし、完了から24時間の期限を付ける。
+ * 完了にする結果の`data`に`completion`があれば`COMPLETED`へ書き換え、ない操作（フォームの譲渡）では足さない。
+ * 続きの行の削除と契機の完了は、同じbatchのこの文より前に入れる。
+ * @see ../../../../../docs/specification/v0.2.1/details/all.ja.md#分割確定と再開
+ * @see ../../../../../docs/specification/v0.2.1/details/all.ja.md#通信idと二重処理防止
+ */
+export function finishIdempotencyResultQueries(
+  db: DrizzleD1Database,
+  { idempotencyResultId, completedAt }: { idempotencyResultId: string; completedAt: number },
+) {
+  const inputCompleted = sql`${idempotencyResult.inputPending} = 0`;
+  return [
     db
       .update(idempotencyResult)
       .set({

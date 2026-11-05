@@ -524,6 +524,7 @@ async function runIdempotently(
       followUps: {
         dependencies: followUpDependenciesOf(db, options),
         corrections: new D1CorrectionTriggerRepository(drizzle(db)),
+        clock: Date.now,
         budget: d1CallBudgetOf(db, limit),
       },
     },

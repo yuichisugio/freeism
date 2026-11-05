@@ -48,6 +48,7 @@ import {
 } from "./infrastructure/idempotency-dependencies";
 import { structuredLogWriter } from "./infrastructure/observability/structured-log-writer";
 import { deleteExpiredRecords } from "./usecases/delete-expired-records";
+import { continueAllCorrectionTriggers } from "./usecases/corrections/continue-correction-triggers";
 import { continueAllFollowUps } from "./usecases/distribution/continue-follow-ups";
 
 /**
@@ -166,7 +167,7 @@ export function createApp() {
 
 /**
  * Cron Triggersの日次の処理を実行する。
- * 期限切れの冪等性の結果と、Better Authの期限切れの検証情報を消した後、分配・訂正の続きを、その実行のD1の呼び出しの予算の残りで進める。
+ * 期限切れの冪等性の結果と、Better Authの期限切れの検証情報を消した後、その実行のD1の呼び出しの予算の残りで、訂正の契機を位置の順に進め、分配の続きを位置の順に進める。
  * `env.DB`は、配信入口が呼び出しを数えるD1へ替えたものとする。
  * @see ../../docs/specification/v0.2.1/details/all.ja.md#通信idと二重処理防止
  * @see ./usecases/distribution/continue-follow-ups.worker.test.ts
@@ -180,6 +181,9 @@ export async function runDailyJobs(env: Env, scheduledTime: number): Promise<voi
     },
     { now: scheduledTime, limit: DAILY_DELETION_LIMIT },
   );
-  const { dependencies, budget } = createFollowUpContinuation(env, { environment: env.APP_ENV });
-  await continueAllFollowUps(dependencies, budget, scheduledTime);
+  const { budget, ...continuation } = createFollowUpContinuation(env, {
+    environment: env.APP_ENV,
+  });
+  await continueAllCorrectionTriggers(continuation, budget, scheduledTime);
+  await continueAllFollowUps(continuation.dependencies, budget, scheduledTime);
 }

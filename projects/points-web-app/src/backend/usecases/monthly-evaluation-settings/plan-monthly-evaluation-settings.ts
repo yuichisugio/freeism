@@ -26,6 +26,7 @@ import {
   findManagedEvaluationCriterion,
 } from "../evaluation-criteria/find-managed-evaluation-criterion";
 import type {
+  CriterionMonth,
   MonthlyEvaluationSettingRepository,
   MonthlyEvaluationSettingSnapshot,
   MonthlyEvaluationSettingState,
@@ -192,9 +193,9 @@ export async function planMonthlyEvaluationSettings(
     const state = context.targetStateOf(indexed.item.evaluationMonth);
     const latestVersion = state.versions.at(-1) ?? null;
     const { changes, withinAmountDigits } = proposeMonthlyEvaluationResults({
-      current: latestVersion === null ? null : settingValueOf(latestVersion),
+      current: latestVersion === null ? null : monthlyEvaluationSettingValueOf(latestVersion),
       versions: state.versions,
-      proposal: settingValueOf(indexed.item),
+      proposal: monthlyEvaluationSettingValueOf(indexed.item),
       roots: results.roots.get(indexed.item.evaluationMonth)!,
       inputs: inputsOf.get(indexed.item.evaluationMonth) ?? [],
       currentUnitTicks: toTicks(criterion.minimumUnit),
@@ -236,6 +237,47 @@ export async function planMonthlyEvaluationSettings(
     }),
   );
   return { months, requestVersions: snapshot.requestVersions };
+}
+
+/**
+ * 代用元の月で時点`at`に採用中の元評価を読む問い合わせを作る。
+ * 時点で適用する代用元の月のバージョンが代用評価ならその組、そうでなければ時点で採用中の直接評価を元評価にする。
+ * 試算・確定では今の時刻、訂正の契機では契機の基準時刻を時点にする。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#貢献評価を代用する仕組みの設定
+ */
+export function substitutionInputQueryOf(
+  { evaluationCriterionId, evaluationMonth }: CriterionMonth,
+  sourceVersions: readonly MonthlyEvaluationSettingVersion[],
+  at: number,
+): SubstitutionInputQuery {
+  const applied = appliedVersionAt(sourceVersions, at);
+  return {
+    evaluationCriterionId,
+    evaluationMonth,
+    at,
+    adoption:
+      applied?.evaluationMode === "SUBSTITUTION"
+        ? {
+            evaluationMode: "SUBSTITUTION",
+            sourceEvaluationCriterionId: applied.sourceEvaluationCriterionId!,
+          }
+        : { evaluationMode: "DIRECT", adoptedAfter: directAdoptionStartOf(sourceVersions, at) },
+  };
+}
+
+/**
+ * 入力やバージョンの方式・代用元・係数を、試算や再計算の判定に使う設定にする。
+ */
+export function monthlyEvaluationSettingValueOf(value: {
+  evaluationMode: MonthlyEvaluationMode;
+  sourceEvaluationCriterionId?: string | null;
+  coefficient?: BigNumber | null;
+}): MonthlyEvaluationSettingValue {
+  return {
+    evaluationMode: value.evaluationMode,
+    sourceEvaluationCriterionId: value.sourceEvaluationCriterionId ?? null,
+    coefficientTicks: value.coefficient == null ? null : toTicks(value.coefficient),
+  };
 }
 
 // --------------------------------------------------
@@ -289,20 +331,12 @@ class SnapshotContext {
     item: Extract<MonthlyEvaluationSettingItem, { evaluationMode: "SUBSTITUTION" }>,
     at: number,
   ): SubstitutionInputQuery {
-    const { versions } = this.stateOf(item.sourceEvaluationCriterionId, item.evaluationMonth);
-    const applied = appliedVersionAt(versions, at);
-    return {
+    const source = {
       evaluationCriterionId: item.sourceEvaluationCriterionId,
       evaluationMonth: item.evaluationMonth,
-      at,
-      adoption:
-        applied?.evaluationMode === "SUBSTITUTION"
-          ? {
-              evaluationMode: "SUBSTITUTION",
-              sourceEvaluationCriterionId: applied.sourceEvaluationCriterionId!,
-            }
-          : { evaluationMode: "DIRECT", adoptedAfter: directAdoptionStartOf(versions, at) },
     };
+    const { versions } = this.stateOf(source.evaluationCriterionId, source.evaluationMonth);
+    return substitutionInputQueryOf(source, versions, at);
   }
 
   /**
@@ -456,21 +490,6 @@ function throwIfConflicting(
  */
 function throwIfInvalid(errors: readonly UsecaseFieldError[]): void {
   if (errors.length > 0) throw new UsecaseError("VALIDATION_FAILED", { errors: [...errors] });
-}
-
-/**
- * 入力やバージョンの方式・代用元・係数を、試算の設定にする。
- */
-function settingValueOf(value: {
-  evaluationMode: MonthlyEvaluationMode;
-  sourceEvaluationCriterionId?: string | null;
-  coefficient?: BigNumber | null;
-}): MonthlyEvaluationSettingValue {
-  return {
-    evaluationMode: value.evaluationMode,
-    sourceEvaluationCriterionId: value.sourceEvaluationCriterionId ?? null,
-    coefficientTicks: value.coefficient == null ? null : toTicks(value.coefficient),
-  };
 }
 
 /**

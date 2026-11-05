@@ -6,11 +6,11 @@ import {
   takeCommitUnit,
   uncommittedRowsOf,
 } from "../../domain/distribution/commit-units";
-import { COMMIT_UNIT_RECEIPT_STAGE_LIMIT } from "../../domain/distribution/distribution-limits";
 import {
-  resumedDistributorOf,
-  traverseDistributionTree,
-} from "../../domain/distribution/distribution-tree";
+  resumedDistributorOfForest,
+  traverseDistributionForest,
+} from "../../domain/distribution/distribution-forest";
+import { COMMIT_UNIT_RECEIPT_STAGE_LIMIT } from "../../domain/distribution/distribution-limits";
 import { recipientColumnsOf } from "../../domain/distribution/recipient-key";
 import { createPrefixedId } from "../../domain/ids/prefixed-id";
 import { fromTicks } from "../../domain/money/amount-ticks";
@@ -58,11 +58,14 @@ const COMMIT_CALLS = 2;
 /**
  * 元取引の分配・再分配を、確定済みの行の続きから、1回のWorkerの実行の予算の中で進める。
  * 元取引の基準時刻の設定で木を組み直し、受取段階が1回の上限に満ちるごとに1回のbatchで確定する。
+ * 代用評価の組は、受取先キーの順の根ごとの木を森として走査し、後の根の重みに前の根の木を含める。
+ * 本人が分からない根は受領まで、0・負の根は分配しないため、正の本人の根の木だけが段階を持つ。
+ * 組の根を作る訂正の契機が未完了の間は、根が揃うまで何も確定せずに`INCOMPLETE`を返す。
  * 各回のbatchで、その実行で重みを読んだ計算元の軸を記録し、行を書かずに終わる分配も完了の回で記録する。
  * 全段階を確定した回では、同じbatchで続きの行を消し、冪等性の結果を完了にする。
  * 重みの文脈は元取引の位置とし、契機の位置が元取引より前の訂正の行だけを重みに数える。
  * D1の呼び出しが予算に届きそうなとき、位置が前の未完了の元取引を待つとき、確定に失敗したときは、確定済みの回までで`INCOMPLETE`を返す。
- * 再開では、確定済みの行を持つ最後の分配元を、その実行で読んだ設定と重みで計算し直す。
+ * 再開では、確定済みの行を持つ最後の根の木の、確定済みの行を持つ最後の分配元を、その実行で読んだ設定と重みで計算し直す。
  * 計算し直した結果が確定済みの行と鍵と額で食い違ったら、重ねて確定しないよう、何も確定せずに構造化ログへ書いて`INCOMPLETE`を返す。
  * 続きの行がない元取引と、基準時刻以下の配る軸のバージョンがない元取引は、`findOrigin`が`null`を返すため、何も確定せずに`COMPLETED`を返す。
  * `now`は確定の時刻とし、元取引の基準時刻より前なら基準時刻を使う。
@@ -79,8 +82,10 @@ export async function advanceDistribution(
   if (budget.remainingCalls() < ORIGIN_READ_CALLS) return "INCOMPLETE";
   const origin = await deps.distributions.findOrigin(originLedgerEntryId);
   if (origin === null) return "COMPLETED";
+  if (origin.rootsPending) return "INCOMPLETE";
   const { mode, unitTicks } = origin;
-  const progress = rebuildDistributionProgress(origin.root, origin.committedRows);
+  const trees = origin.roots.map((root) => rebuildDistributionProgress(root, origin.committedRows));
+  const progress = mergedProgressOf(trees);
   const loader = new DepthLoader(deps, origin, budget, {
     reservedCalls: COMMIT_CALLS,
     waitsForEarlierOrigins: true,
@@ -95,10 +100,10 @@ export async function advanceDistribution(
   );
 
   // 再開では、最初の段階が、確定済みの行を持つ最後の分配元を計算し直した段階になる。
-  let resumed = resumedDistributorOf(progress);
+  let resumed = resumedDistributorOfForest(trees);
   let pending: PlannedDistributionRow[][] = [];
   let pendingCredits = 0;
-  for await (const stage of traverseDistributionTree(progress, { mode, unitTicks }, (request) =>
+  for await (const stage of traverseDistributionForest(trees, { mode, unitTicks }, (request) =>
     loader.load(request),
   )) {
     if (resumed !== null) {
@@ -144,7 +149,37 @@ export function writeFollowUpFailure(
   });
 }
 
+/**
+ * 本人への行を、口座へ反映する増減にする。
+ * 分配・代用評価の行は残高で拒否せず、増減0の行は口座を変えないため反映しない。
+ */
+export function ledgerReflectionOf(entry: NewLedgerEntry): AccountReflection[] {
+  if (entry.userId === undefined || entry.deltaAmount.isZero()) return [];
+  return [
+    {
+      userId: entry.userId,
+      evaluationCriterionId: entry.evaluationCriterionId,
+      deltaAmount: entry.deltaAmount,
+      affectsEvaluationTotal: entry.affectsEvaluationTotal,
+      requiresSufficientBalance: false,
+    },
+  ];
+}
+
 // --------------------------------------------------
+
+/**
+ * 根ごとの木の進み具合から、節の行IDと確定済みの行を、元取引の全部の木の分だけまとめる。
+ * 節は木ごとに別のオブジェクトのため、まとめても重ならない。
+ */
+function mergedProgressOf(
+  trees: readonly DistributionProgress[],
+): Pick<DistributionProgress, "ledgerEntryIds" | "committedRows"> {
+  return {
+    ledgerEntryIds: new Map(trees.flatMap(({ ledgerEntryIds }) => [...ledgerEntryIds])),
+    committedRows: new Map(trees.flatMap(({ committedRows }) => [...committedRows])),
+  };
+}
 
 /**
  * 再開で計算し直した分配元が確定済みの行と食い違ったことを構造化ログへ書き、何も確定せずに`INCOMPLETE`を返す。
@@ -162,7 +197,7 @@ class UnitCommitter {
   constructor(
     private readonly distributions: DistributionRepository,
     private readonly origin: DistributionOrigin,
-    private readonly progress: DistributionProgress,
+    private readonly progress: Pick<DistributionProgress, "ledgerEntryIds">,
     private readonly budget: D1CallBudget,
     private readonly committedAt: number,
     private readonly loader: DepthLoader,
@@ -178,7 +213,7 @@ class UnitCommitter {
    */
   async commit(rows: readonly PlannedDistributionRow[], completes: boolean): Promise<boolean> {
     const entries = rows.map((row) => this.entryOf(row));
-    const reflections = entries.flatMap(reflectionOf);
+    const reflections = entries.flatMap(ledgerReflectionOf);
     const { idempotencyResultId } = this.origin;
     const completion = completes ? { idempotencyResultId } : null;
     for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -229,23 +264,6 @@ class UnitCommitter {
       ...recipientColumnsOf(row.recipientKey, this.committedAt),
     };
   }
-}
-
-/**
- * 本人への行を、口座へ反映する増減にする。
- * 分配の引き落としは残高で拒否せず、増減0の行は口座を変えないため反映しない。
- */
-function reflectionOf(entry: NewLedgerEntry): AccountReflection[] {
-  if (entry.userId === undefined || entry.deltaAmount.isZero()) return [];
-  return [
-    {
-      userId: entry.userId,
-      evaluationCriterionId: entry.evaluationCriterionId,
-      deltaAmount: entry.deltaAmount,
-      affectsEvaluationTotal: entry.affectsEvaluationTotal,
-      requiresSufficientBalance: false,
-    },
-  ];
 }
 
 /**

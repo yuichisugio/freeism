@@ -1,0 +1,338 @@
+import type { RecipientAllocation } from "../../domain/distribution/calculate-distribution";
+import { COMMIT_UNIT_RECEIPT_STAGE_LIMIT } from "../../domain/distribution/distribution-limits";
+import { recipientColumnsOf } from "../../domain/distribution/recipient-key";
+import { createPrefixedId } from "../../domain/ids/prefixed-id";
+import { fromTicks, toTicks } from "../../domain/money/amount-ticks";
+import { planAccountChanges } from "../../domain/points/point-account-plan";
+import type { NewLedgerEntry } from "../../domain/points/point-ledger-entry";
+import { isDirectEvaluationAdopted } from "../../domain/substitution/monthly-evaluation-adoption";
+import { isSameMonthlyEvaluationSetting } from "../../domain/substitution/monthly-evaluation-proposal";
+import { substitutionRootsOf } from "../../domain/substitution/substitution-roots";
+import {
+  type DistributionCompletion,
+  ledgerReflectionOf,
+} from "../distribution/advance-distribution";
+import {
+  monthlyEvaluationSettingValueOf,
+  substitutionInputQueryOf,
+} from "../monthly-evaluation-settings/plan-monthly-evaluation-settings";
+import type {
+  CorrectionTriggerMonthInputs,
+  CorrectionTriggerRepository,
+  CorrectionTriggerState,
+  MonthlyEvaluationOrigin,
+} from "../ports/correction-trigger-repository";
+import type { D1CallBudget } from "../ports/d1-call-budget";
+
+/**
+ * 訂正の契機を進める処理が使う、契機の保存先と、新しい元取引を確定する時刻を取る時計。
+ */
+export interface AdvanceCorrectionTriggerDependencies {
+  corrections: CorrectionTriggerRepository;
+  clock: () => number;
+}
+
+/**
+ * 契機の状態の読み出しと、付与先・代用元の月の読み出しの呼び出し回数。
+ */
+const TRIGGER_READ_CALLS = 1;
+const MONTH_READ_CALLS = 1;
+
+/**
+ * 1回の確定（口座の読み出しとbatch）の呼び出し回数。
+ */
+const COMMIT_CALLS = 2;
+
+/**
+ * 1回分の確定の、口座の競合と位置の逆転での試行の回数。
+ */
+const COMMIT_ATTEMPTS = 2;
+
+/**
+ * 1件の元評価から作る代用評価の組のうち、まだ確定していない根。
+ * `originLedgerEntryId`は、回をまたいで作る組の確定済みの最初の根とし、まだ1つも確定していなければ`null`とする。
+ * `roots`は、受取先キーの順に並べる。
+ */
+interface PlannedSubstitutionGroup {
+  sourceLedgerEntryId: string;
+  originLedgerEntryId: string | null;
+  roots: RecipientAllocation[];
+}
+
+/**
+ * 訂正の契機を、1回のWorkerの実行の予算の中で進める。
+ * 段階1（既存の位置の訂正）を先に終え、代用評価のバージョンの契機では段階2として、組のない元評価の代用評価の組を作る。
+ * 段階1は、設定を変える契機に訂正の対象があるときだけ持ち、対象がなければ最初の確定で段階1を終えたことにする。
+ * 段階2の元評価は、契機の基準時刻に代用元の月で採用中のものを`(createdAt, id)`の順に使い、組の根は付与先の今の最小単位で計算する。
+ * 組の行は、0・負の根も含めて最初の根を元取引にし、新しい組には続きの行と代用元の軸の記録を同じbatchで作る。
+ * 位置が前の契機の段階1が代用元の軸を変え得る間と、代用元の月の契機が未完了の間は組を作らず、元評価の初回の分配が残れば、その元評価の前の組まで作って待つ。
+ * 1回の確定は最大1,000根とし、根の多い組は回をまたいで作る。
+ * 全部の組を作った回に契機を完了にし、結果に続きも未完了の契機もなければ結果も完了にする。
+ * 予算が足りないとき、待つとき、確定できなかったときは、確定済みの回までで`INCOMPLETE`を返し、完了した契機は`COMPLETED`を返す。
+ * 単位を読む時点は`now`、組を確定する時刻は確定の直前に取った時刻と契機の基準時刻の遅い方とする。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#貢献評価を代用する仕組みの設定
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#後続取引への訂正
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#分割確定と再開
+ * @see ./advance-correction-trigger.worker.test.ts
+ */
+export async function advanceCorrectionTrigger(
+  deps: AdvanceCorrectionTriggerDependencies,
+  triggerId: string,
+  budget: D1CallBudget,
+  now: number,
+): Promise<DistributionCompletion> {
+  if (budget.remainingCalls() < TRIGGER_READ_CALLS + MONTH_READ_CALLS + COMMIT_CALLS) {
+    return "INCOMPLETE";
+  }
+  const trigger = await deps.corrections.findTrigger(triggerId, now);
+  if (trigger === null) return "COMPLETED";
+  const { version } = trigger;
+  const input =
+    version.evaluationMode === "SUBSTITUTION"
+      ? substitutionInputQueryOf(
+          {
+            evaluationCriterionId: version.sourceEvaluationCriterionId!,
+            evaluationMonth: version.evaluationMonth,
+          },
+          trigger.sourceVersions,
+          trigger.referenceAt,
+        )
+      : null;
+  const inputs = await deps.corrections.findMonthInputs(trigger, input);
+  const committer = new TriggerCommitter(deps, trigger, budget);
+  if (!trigger.correctionsCompleted && hasCorrectionTargets(trigger, inputs.origins)) {
+    // 段階1は契機の位置の順に直列に進めるため、位置が前の契機の段階1が残る間は待つ。
+    if (trigger.waits.earlierCorrections) return "INCOMPLETE";
+    // TODO(段階4b 手順4): 段階1（既存の位置の訂正）をここで進め、終えた回で`correctionsCompletedAt`を付けて段階2へ進む。
+    // 閉包の計算、掃き出しのカーソル、元取引ごとの訂正の確定を足す。
+    return "INCOMPLETE";
+  }
+
+  // 位置が前の契機の段階1が代用元の軸を変え得る間と、代用元の月の契機が未完了の間は、元評価の額が決まらない。
+  const { groups, waiting } =
+    input === null
+      ? { groups: [], waiting: false }
+      : trigger.waits.sourceCorrections || trigger.waits.sourceTrigger
+        ? { groups: [], waiting: true }
+        : plannedGroupsOf(trigger, inputs);
+  let queue = groups;
+  for (;;) {
+    const { unit, rest } = takeRootUnit(queue);
+    const completes = rest.length === 0 && !waiting;
+    // 待つ回でも、段階1を終えたことは記録し、後の契機を待たせない。
+    if (unit.length === 0 && !completes && committer.correctionsFinished) return "INCOMPLETE";
+    const origins = await committer.commit(unit, completes);
+    if (origins === null) return "INCOMPLETE";
+    if (completes) return "COMPLETED";
+    if (rest.length === 0) return "INCOMPLETE";
+    queue = rest.map((group) => ({
+      ...group,
+      originLedgerEntryId:
+        group.originLedgerEntryId ?? origins.get(group.sourceLedgerEntryId) ?? null,
+    }));
+  }
+}
+
+// --------------------------------------------------
+
+/**
+ * 契機の段階1に訂正の対象があるかを判定する。
+ * 設定を変えない再計算は既存の結果を変えないため、対象を持たない。
+ * 設定を変える契機は、前の設定で採用中の直接評価と、代用元の軸が前の代用元か新しい代用元と同じ組を対象とする。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#貢献評価を代用する仕組みの設定
+ */
+function hasCorrectionTargets(
+  { version, targetVersions, referenceAt }: CorrectionTriggerState,
+  origins: readonly MonthlyEvaluationOrigin[],
+): boolean {
+  const previousVersions = targetVersions.filter(
+    ({ effectiveAt }) => effectiveAt < version.effectiveAt,
+  );
+  const previous = previousVersions.at(-1) ?? null;
+  if (
+    isSameMonthlyEvaluationSetting(
+      previous === null ? null : monthlyEvaluationSettingValueOf(previous),
+      monthlyEvaluationSettingValueOf(version),
+    )
+  ) {
+    return false;
+  }
+  const sources = new Set([
+    previous?.sourceEvaluationCriterionId,
+    version.sourceEvaluationCriterionId,
+  ]);
+  return origins.some((origin) =>
+    origin.entryType === "DIRECT_EVALUATION"
+      ? origin.createdAt <= referenceAt &&
+        isDirectEvaluationAdopted(origin.createdAt, previousVersions, referenceAt)
+      : origin.substitutionSourceCriterionId !== null &&
+        sources.has(origin.substitutionSourceCriterionId),
+  );
+}
+
+/**
+ * 段階2で作る組を、元評価の`(createdAt, id)`の順に返す。
+ * 前の契機が作った組は変えず、この契機が作り始めた組は確定済みの根を除く。
+ * 初回の分配が残る元評価に来たら、その前の組までを返し、`waiting`を`true`にする。
+ */
+function plannedGroupsOf(
+  { version, targetUnitTicks }: CorrectionTriggerState,
+  { origins, ownGroupRootKeys, evaluations, pendingSourceOriginIds }: CorrectionTriggerMonthInputs,
+): { groups: PlannedSubstitutionGroup[]; waiting: boolean } {
+  const groupOrigins = new Map(
+    origins.flatMap((origin) =>
+      origin.substitutionSourceLedgerEntryId === null
+        ? []
+        : [[origin.substitutionSourceLedgerEntryId, origin] as const],
+    ),
+  );
+  const coefficientTicks = toTicks(version.coefficient!);
+  const groups: PlannedSubstitutionGroup[] = [];
+  for (const { ledgerEntryId, contributions } of evaluations) {
+    const origin = groupOrigins.get(ledgerEntryId);
+    if (origin !== undefined && origin.monthlyEvaluationSettingVersionId !== version.id) continue;
+    const committedKeys = ownGroupRootKeys.get(ledgerEntryId);
+    const roots = substitutionRootsOf(contributions, coefficientTicks, targetUnitTicks).filter(
+      ({ recipientKey }) => committedKeys?.has(recipientKey) !== true,
+    );
+    if (roots.length === 0) continue;
+    if (pendingSourceOriginIds.has(ledgerEntryId)) return { groups, waiting: true };
+    groups.push({
+      sourceLedgerEntryId: ledgerEntryId,
+      originLedgerEntryId: origin?.ledgerEntryId ?? null,
+      roots,
+    });
+  }
+  return { groups, waiting: false };
+}
+
+/**
+ * 組の並びから、1回で確定する根を先頭から最大1,000根まで切り出す。
+ * 上限を超える組は、上限までの根を今回に入れ、残りの根を次の回の先頭にする。
+ */
+function takeRootUnit(groups: readonly PlannedSubstitutionGroup[]): {
+  unit: PlannedSubstitutionGroup[];
+  rest: PlannedSubstitutionGroup[];
+} {
+  const unit: PlannedSubstitutionGroup[] = [];
+  let rootCount = 0;
+  for (const [index, group] of groups.entries()) {
+    const room = COMMIT_UNIT_RECEIPT_STAGE_LIMIT - rootCount;
+    if (group.roots.length <= room) {
+      unit.push(group);
+      rootCount += group.roots.length;
+      continue;
+    }
+    if (room === 0) return { unit, rest: groups.slice(index) };
+    return {
+      unit: [...unit, { ...group, roots: group.roots.slice(0, room) }],
+      rest: [{ ...group, roots: group.roots.slice(room) }, ...groups.slice(index + 1)],
+    };
+  }
+  return { unit, rest: [] };
+}
+
+/**
+ * 契機の1回分の根を、ポイント増減履歴・口座・続き・軸と契機の進み具合の1回のbatchで確定する。
+ */
+class TriggerCommitter {
+  /**
+   * 段階1を終えたことを記録済みか。
+   * 段階1の対象がない契機は、最初の確定で記録する。
+   */
+  correctionsFinished: boolean;
+
+  constructor(
+    private readonly deps: AdvanceCorrectionTriggerDependencies,
+    private readonly trigger: CorrectionTriggerState,
+    private readonly budget: D1CallBudget,
+  ) {
+    this.correctionsFinished = trigger.correctionsCompleted;
+  }
+
+  /**
+   * 組の根の行IDを根の順に決め、まだ根のない組は最初の根を元取引にして確定する。
+   * 確定した回の、新しい組の元評価から最初の根の行IDへの対応を返す。
+   * 口座の`version`の競合と位置の逆転では、時刻とIDを取り直して1回だけ確定し直す。
+   * 予算が足りない、競合や逆転が続く、同じ組の根が先に確定していた場合は、確定せずに`null`を返す。
+   */
+  async commit(
+    unit: readonly PlannedSubstitutionGroup[],
+    completes: boolean,
+  ): Promise<Map<string, string> | null> {
+    const { corrections, clock } = this.deps;
+    for (let attempt = 0; attempt < COMMIT_ATTEMPTS; attempt += 1) {
+      const committedAt = Math.max(clock(), this.trigger.referenceAt);
+      const origins = new Map<string, string>();
+      const entries = unit.flatMap((group) =>
+        group.roots.map((root) => {
+          const id = createPrefixedId("ledger");
+          const originLedgerEntryId =
+            group.originLedgerEntryId ?? origins.get(group.sourceLedgerEntryId) ?? id;
+          origins.set(group.sourceLedgerEntryId, originLedgerEntryId);
+          return this.entryOf(
+            id,
+            originLedgerEntryId,
+            group.sourceLedgerEntryId,
+            root,
+            committedAt,
+          );
+        }),
+      );
+      const reflections = entries.flatMap(ledgerReflectionOf);
+      if (this.budget.remainingCalls() < (reflections.length > 0 ? COMMIT_CALLS : 1)) return null;
+      const states =
+        reflections.length > 0 ? await corrections.findAccountStates(reflections) : new Map();
+      const plan = planAccountChanges(states, reflections);
+      // 代用評価は残高で拒否しないため、金額の桁の上限を超えた場合だけになる。
+      if (!plan.ok) throw new Error(`Substitution cannot be reflected: ${plan.reason}`);
+      const outcome = await corrections.commit({
+        trigger: this.trigger,
+        committedAt,
+        entries,
+        accountWrites: plan.writes,
+        newOriginLedgerEntryIds: unit.flatMap((group) =>
+          group.originLedgerEntryId === null ? [origins.get(group.sourceLedgerEntryId)!] : [],
+        ),
+        sourceEvaluationCriterionId: this.trigger.version.sourceEvaluationCriterionId,
+        finishesCorrections: !this.correctionsFinished,
+        completes,
+      });
+      if (outcome === "COMMITTED") {
+        this.correctionsFinished = true;
+        return origins;
+      }
+      if (outcome === "DUPLICATE_ROWS") return null;
+    }
+    return null;
+  }
+
+  /**
+   * 代用評価の根の1行を作る。
+   * 操作者・通信ID・評価日時は持たず、適用したバージョンから読む。
+   * 本人への根は確定の時刻で受領済みにし、本人が未確定の宛先への根は受取先キーから宛先の列を作る。
+   */
+  private entryOf(
+    id: string,
+    originLedgerEntryId: string,
+    substitutionSourceLedgerEntryId: string,
+    { recipientKey, ticks }: RecipientAllocation,
+    committedAt: number,
+  ): NewLedgerEntry {
+    const { version } = this.trigger;
+    return {
+      id,
+      entryType: "SUBSTITUTION_EVALUATION",
+      evaluationCriterionId: version.evaluationCriterionId,
+      deltaAmount: fromTicks(ticks),
+      affectsEvaluationTotal: true,
+      evaluationMonth: version.evaluationMonth,
+      originLedgerEntryId,
+      targetLedgerEntryId: id,
+      substitutionSourceLedgerEntryId,
+      monthlyEvaluationSettingVersionId: version.id,
+      recipientKey,
+      ...recipientColumnsOf(recipientKey, committedAt),
+    };
+  }
+}

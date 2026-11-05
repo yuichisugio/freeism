@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, lte, type SQL, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gte, isNull, lte, type SQL, sql } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 import { alias, type AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 
@@ -70,6 +70,24 @@ export class D1DistributionRepository implements DistributionRepository {
   }
 
   async findOrigin(originLedgerEntryId: string): Promise<DistributionOrigin | null> {
+    const originEntry = alias(pointLedgerEntry, "origin_entry");
+    // 代用評価の組の最初の根は、組を作った契機のバージョンを持つ。
+    const rootsPending = this.db
+      .select({ id: correctionTrigger.id })
+      .from(originEntry)
+      .innerJoin(
+        correctionTrigger,
+        eq(
+          correctionTrigger.monthlyEvaluationSettingVersionId,
+          originEntry.monthlyEvaluationSettingVersionId,
+        ),
+      )
+      .where(
+        and(
+          eq(originEntry.id, ledgerFollowUp.originLedgerEntryId),
+          isNull(correctionTrigger.completedAt),
+        ),
+      );
     const [followUps, rows] = await this.db.batch([
       this.db
         .select({
@@ -79,6 +97,7 @@ export class D1DistributionRepository implements DistributionRepository {
           evaluationCriterionId: ledgerFollowUp.evaluationCriterionId,
           mode: evaluationCriterionVersion.autoDistributionMode,
           minimumUnit: evaluationCriterionVersion.minimumUnit,
+          rootsPending: exists(rootsPending).mapWith(Boolean),
         })
         .from(ledgerFollowUp)
         .innerJoin(
@@ -111,10 +130,9 @@ export class D1DistributionRepository implements DistributionRepository {
     const { minimumUnit, ...settings } = followUp;
     const originRow = rows.find((row) => row.id === originLedgerEntryId)!;
     // 譲渡は引き落としの行を元取引とし、受取人への加算の行から分配する。
-    const rootRow =
-      originRow.entryType === "TRANSFER_DEBIT"
-        ? rows.find((row) => row.entryType === "TRANSFER_CREDIT" && !row.isCorrection)!
-        : originRow;
+    // 評価は、元取引の行と同じ種別の訂正でない行（代用評価の組では受取先ごとの根）から分配する。
+    const rootType =
+      originRow.entryType === "TRANSFER_DEBIT" ? "TRANSFER_CREDIT" : originRow.entryType;
     const committedRows = rows.flatMap(
       ({ entryType, isCorrection, ...row }): CommittedDistributionRow[] =>
         isDistributionEntryType(entryType) && !isCorrection
@@ -136,15 +154,14 @@ export class D1DistributionRepository implements DistributionRepository {
       // 評価の初回行は対象月を持ち、対象月を持たない譲渡では、譲渡を確定したUTCの年月にする。
       evaluationMonth:
         originRow.evaluationMonth ?? new Date(settings.referenceAt).toISOString().slice(0, 7),
-      root: {
-        ledgerEntryId: rootRow.id,
-        // 後から受領した根は、受領した本人として分配する。
-        recipientKey:
-          rootRow.userId === null
-            ? rootRow.recipientKey!
-            : recipientKeyOf({ type: "USER", userId: rootRow.userId }),
-        receivedTicks: toTicks(rootRow.deltaAmount),
-      },
+      roots: rows
+        .filter((row) => row.entryType === rootType && !row.isCorrection)
+        .map((row) => ({
+          ledgerEntryId: row.id,
+          // 後から受領した根は、受領した本人として分配する。
+          recipientKey: row.userId === null ? row.recipientKey! : userKeyOf(row.userId),
+          receivedTicks: toTicks(row.deltaAmount),
+        })),
       committedRows,
     };
   }
