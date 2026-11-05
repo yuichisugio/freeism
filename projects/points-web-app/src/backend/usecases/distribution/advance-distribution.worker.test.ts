@@ -3,6 +3,7 @@ import { drizzle } from "drizzle-orm/d1";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { recipientKeyOf } from "../../domain/distribution/recipient-key";
+import { createIdempotencyResult } from "../../domain/idempotency/idempotency-result";
 import { CountingD1Database, d1CallBudgetOf } from "../../infrastructure/db/counting-d1-database";
 import { D1DistributionRepository } from "../../infrastructure/db/repositories/d1-distribution-repository";
 import { startLedgerFollowUpQueries } from "../../infrastructure/db/repositories/d1-ledger-follow-up-queries";
@@ -783,7 +784,7 @@ async function startFollowUps(
   committedAt = REFERENCE_AT,
 ): Promise<void> {
   const db = drizzle(env.DB);
-  const { queries } = startLedgerFollowUpQueries(db, {
+  const result = createIdempotencyResult({
     scope: {
       owner: { userId },
       operation: "DIRECT_EVALUATION_COMMIT",
@@ -794,9 +795,10 @@ async function startFollowUps(
     resultId: originLedgerEntryIds[0],
     data: { completion: "INCOMPLETE" },
     committedAt,
-    originLedgerEntryIds,
+    followUpPending: true,
+    inputPending: false,
   });
-  await db.batch(queries);
+  await db.batch(startLedgerFollowUpQueries(db, { result, originLedgerEntryIds }));
 }
 
 /**

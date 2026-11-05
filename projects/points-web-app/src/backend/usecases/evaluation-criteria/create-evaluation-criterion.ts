@@ -5,9 +5,12 @@ import {
   type EvaluationCriterionSettings,
 } from "../../domain/evaluation-criteria/evaluation-criterion";
 import { createIdempotencyResult } from "../../domain/idempotency/idempotency-result";
-import { executeIdempotently, type IdempotentRequest } from "../idempotency/execute-idempotently";
+import {
+  executeIdempotently,
+  type IdempotencyDependencies,
+  type IdempotentRequest,
+} from "../idempotency/execute-idempotently";
 import type { EvaluationCriterionRepository } from "../ports/evaluation-criterion-repository";
-import type { IdempotencyResultRepository } from "../ports/idempotency-result-repository";
 import type { AuditContext, LogWriter } from "../ports/log-writer";
 import { runAudited } from "../run-audited";
 
@@ -35,11 +38,11 @@ export interface EvaluationCriterionRevision {
 export async function createEvaluationCriterion(
   {
     criteria,
-    idempotencyResults,
+    idempotency,
     logWriter,
   }: {
     criteria: EvaluationCriterionRepository;
-    idempotencyResults: IdempotencyResultRepository;
+    idempotency: IdempotencyDependencies;
     logWriter: LogWriter;
   },
   {
@@ -54,33 +57,34 @@ export async function createEvaluationCriterion(
     audit: AuditContext;
   },
 ) {
-  return executeIdempotently(idempotencyResults, request, () =>
-    runAudited(
-      logWriter,
-      { ...audit, operation: "createEvaluationCriterion", resourceType: "EVALUATION_CRITERION" },
-      async () => {
-        const id = nanoid();
-        const result = createIdempotencyResult<EvaluationCriterionRevision>({
-          scope: request.scope,
-          requestHash: request.requestHash,
-          status: 201,
-          resultId: id,
-          data: { id, version: 1 },
-          committedAt: request.now,
-          completed: true,
-          followUpPending: false,
-        });
-        await criteria.create(
-          {
-            id,
-            settings: { ...DEFAULT_EVALUATION_CRITERION_SETTINGS, ...draft },
-            actorId,
-            now: request.now,
-          },
-          result,
-        );
-        return result;
-      },
-    ),
-  );
+  return executeIdempotently(idempotency, request, {
+    execute: () =>
+      runAudited(
+        logWriter,
+        { ...audit, operation: "createEvaluationCriterion", resourceType: "EVALUATION_CRITERION" },
+        async () => {
+          const id = nanoid();
+          const result = createIdempotencyResult<EvaluationCriterionRevision>({
+            scope: request.scope,
+            requestHash: request.requestHash,
+            status: 201,
+            resultId: id,
+            data: { id, version: 1 },
+            committedAt: request.now,
+            followUpPending: false,
+            inputPending: false,
+          });
+          await criteria.create(
+            {
+              id,
+              settings: { ...DEFAULT_EVALUATION_CRITERION_SETTINGS, ...draft },
+              actorId,
+              now: request.now,
+            },
+            result,
+          );
+          return result;
+        },
+      ),
+  });
 }

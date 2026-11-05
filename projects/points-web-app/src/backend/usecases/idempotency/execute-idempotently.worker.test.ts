@@ -8,16 +8,19 @@ import {
   createIdempotencyResult,
   type IdempotencyResult,
 } from "../../domain/idempotency/idempotency-result";
-import {
-  D1IdempotencyResultRepository,
-  saveIdempotencyResultQueries,
-} from "../../infrastructure/db/repositories/d1-idempotency-result-repository";
+import { withCountedD1 } from "../../infrastructure/db/counting-d1-database";
+import { saveIdempotencyResultQueries } from "../../infrastructure/db/repositories/d1-idempotency-result-repository";
 import { user } from "../../infrastructure/db/schema/auth";
+import { createIdempotencyDependencies } from "../../infrastructure/idempotency-dependencies";
 import { signInAsNewUser } from "../../test/support/oauth-login";
 import { probeWorker } from "../../test/support/probe-api";
 import type { TestBrowser } from "../../test/support/test-browser";
 import { UsecaseError } from "../usecase-error";
-import { executeIdempotently, type IdempotentRequest } from "./execute-idempotently";
+import {
+  executeIdempotently,
+  type IdempotencyDependencies,
+  type IdempotentRequest,
+} from "./execute-idempotently";
 
 /**
  * 業務変更と同じbatchで保存した結果による、再送の照合・期限後の置き換え・同時要求の扱いを確かめる。
@@ -100,7 +103,9 @@ describe("Idempotency-Keyによる二重処理の防止", () => {
     const request = await requestOf(userId, "boundary-key", { text: "a" });
     await commitNote(userId, noteResult(request, { committedAt: request.now - 86_400_000 }));
 
-    await executeIdempotently(repository(), request, () => commitNote(userId, noteResult(request)));
+    await executeIdempotently(dependencies(), request, {
+      execute: () => commitNote(userId, noteResult(request)),
+    });
 
     expect(await descriptionOf(userId)).toBe("aa");
     expect(await storedResultsOf(userId)).toEqual([
@@ -112,7 +117,7 @@ describe("Idempotency-Keyによる二重処理の防止", () => {
     const { browser, userId } = await signInAsNewUser(probeWorker);
     await postNote(browser, "incomplete-key", "a");
     await env.DB.prepare(
-      "UPDATE idempotency_result SET created_at = ?, expires_at = NULL WHERE user_id = ?",
+      "UPDATE idempotency_result SET created_at = ?, expires_at = NULL, input_pending = 1 WHERE user_id = ?",
     )
       .bind(Date.now() - 2 * 86_400_000, userId)
       .run();
@@ -131,9 +136,9 @@ describe("同じキーの要求が同時に届いた場合", () => {
     const { userId } = await signInAsNewUser(probeWorker);
     const request = await requestOf(userId, "concurrent-key", { text: "a" });
 
-    const result = await executeIdempotently(repository(), request, () =>
-      commitAfterCompetitor(userId, request, request.requestHash),
-    );
+    const result = await executeIdempotently(dependencies(), request, {
+      execute: () => commitAfterCompetitor(userId, request, request.requestHash),
+    });
 
     expect(result.data).toEqual({ text: "competitor" });
     expect(await descriptionOf(userId)).toBe("");
@@ -144,9 +149,9 @@ describe("同じキーの要求が同時に届いた場合", () => {
     const request = await requestOf(userId, "concurrent-key", { text: "a" });
     const competitorHash = await hashCanonicalJson({ text: "b" });
 
-    const execution = executeIdempotently(repository(), request, () =>
-      commitAfterCompetitor(userId, request, competitorHash),
-    );
+    const execution = executeIdempotently(dependencies(), request, {
+      execute: () => commitAfterCompetitor(userId, request, competitorHash),
+    });
 
     await expect(execution).rejects.toBeInstanceOf(UsecaseError);
     await expect(execution).rejects.toMatchObject({ code: "IDEMPOTENCY_KEY_REUSED" });
@@ -187,10 +192,10 @@ async function storedResultsOf(userId: string): Promise<Record<string, unknown>[
 }
 
 /**
- * D1を保存先とする結果の保存先を作る。
+ * 呼び出しを数えるD1で、冪等性の処理の依存を作る。
  */
-function repository(): D1IdempotencyResultRepository {
-  return new D1IdempotencyResultRepository(drizzle(env.DB));
+function dependencies(): IdempotencyDependencies {
+  return createIdempotencyDependencies(withCountedD1(env), { environment: env.APP_ENV });
 }
 
 /**
@@ -223,8 +228,8 @@ function noteResult(
     resultId: null,
     data: { text },
     committedAt,
-    completed: true,
     followUpPending: false,
+    inputPending: false,
   });
 }
 

@@ -5,8 +5,11 @@ import {
   DEFAULT_POINT_PACKAGE_SETTINGS,
   type PointPackageSettings,
 } from "../../domain/point-packages/point-package";
-import { executeIdempotently, type IdempotentRequest } from "../idempotency/execute-idempotently";
-import type { IdempotencyResultRepository } from "../ports/idempotency-result-repository";
+import {
+  executeIdempotently,
+  type IdempotencyDependencies,
+  type IdempotentRequest,
+} from "../idempotency/execute-idempotently";
 import type { AuditContext, LogWriter } from "../ports/log-writer";
 import type { PointPackageRepository } from "../ports/point-package-repository";
 import { runAudited } from "../run-audited";
@@ -37,11 +40,11 @@ export interface PointPackageRevision {
 export async function createPointPackage(
   {
     pointPackages,
-    idempotencyResults,
+    idempotency,
     logWriter,
   }: {
     pointPackages: PointPackageRepository;
-    idempotencyResults: IdempotencyResultRepository;
+    idempotency: IdempotencyDependencies;
     logWriter: LogWriter;
   },
   {
@@ -56,37 +59,38 @@ export async function createPointPackage(
     audit: AuditContext;
   },
 ) {
-  return executeIdempotently(idempotencyResults, request, () =>
-    runAudited(
-      logWriter,
-      { ...audit, operation: "createPointPackage", resourceType: "POINT_PACKAGE" },
-      async () => {
-        const id = nanoid();
-        const settings = { ...DEFAULT_POINT_PACKAGE_SETTINGS, ...draft };
-        const components = await validatePointPackageComposition(pointPackages, {
-          pointPackageId: id,
-          status: settings.status,
-          components: settings.components,
-          keptComponents: [],
-          actorId,
-          now: request.now,
-        });
-        const result = createIdempotencyResult<PointPackageRevision>({
-          scope: request.scope,
-          requestHash: request.requestHash,
-          status: 201,
-          resultId: id,
-          data: { id, version: 1 },
-          committedAt: request.now,
-          completed: true,
-          followUpPending: false,
-        });
-        await pointPackages.create(
-          { id, settings: { ...settings, components }, actorId, now: request.now },
-          result,
-        );
-        return result;
-      },
-    ),
-  );
+  return executeIdempotently(idempotency, request, {
+    execute: () =>
+      runAudited(
+        logWriter,
+        { ...audit, operation: "createPointPackage", resourceType: "POINT_PACKAGE" },
+        async () => {
+          const id = nanoid();
+          const settings = { ...DEFAULT_POINT_PACKAGE_SETTINGS, ...draft };
+          const components = await validatePointPackageComposition(pointPackages, {
+            pointPackageId: id,
+            status: settings.status,
+            components: settings.components,
+            keptComponents: [],
+            actorId,
+            now: request.now,
+          });
+          const result = createIdempotencyResult<PointPackageRevision>({
+            scope: request.scope,
+            requestHash: request.requestHash,
+            status: 201,
+            resultId: id,
+            data: { id, version: 1 },
+            committedAt: request.now,
+            followUpPending: false,
+            inputPending: false,
+          });
+          await pointPackages.create(
+            { id, settings: { ...settings, components }, actorId, now: request.now },
+            result,
+          );
+          return result;
+        },
+      ),
+  });
 }

@@ -7,10 +7,17 @@ import {
 } from "./advance-distribution";
 
 /**
+ * 続きの元取引の一覧の読み出しの呼び出し回数。
+ */
+const LIST_READ_CALLS = 1;
+
+/**
  * 冪等性の結果に残る続きを、元取引の位置`(referenceAt, originLedgerEntryId)`の順に進める。
- * 予算に届くか、元取引が未完了で止まったら、そこで`INCOMPLETE`を返し、全元取引を確定したら`COMPLETED`を返す。
+ * 予算に届くか、元取引が未完了で止まったら、そこで`INCOMPLETE`を返し、結果の全元取引を確定したら`COMPLETED`を返す。
+ * `COMPLETED`は結果の続きがなくなったことを表し、結果の完了は要求本文の残り（`input_pending`）にもよる。
+ * 予算が残っていなければ、D1を呼ばずに`INCOMPLETE`を返す。
  * 操作本体は確定済みのため、続きの読み出しや確定でD1などが失敗しても、構造化ログに残して`INCOMPLETE`を返す。
- * 元取引は操作の種類によらず続きの行から分かるため、どの操作の再送も同じ処理で進める。
+ * 元取引は操作の種類によらず続きの行から分かるため、どの操作の要求も同じ処理で進める。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#分割確定と再開
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#通信idと二重処理防止
  * @see ./continue-follow-ups.worker.test.ts
@@ -21,6 +28,7 @@ export async function continueFollowUpsOfResult(
   budget: D1CallBudget,
   now: number,
 ): Promise<DistributionCompletion> {
+  if (budget.remainingCalls() < LIST_READ_CALLS) return "INCOMPLETE";
   try {
     for (const originLedgerEntryId of await listOrigins(deps, budget, idempotencyResultId)) {
       const completion = await advanceDistribution(deps, { originLedgerEntryId }, budget, now);

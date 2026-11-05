@@ -8,12 +8,12 @@ import {
   POINT_PACKAGE_STATUSES,
   type PointPackageComponent,
 } from "../../domain/point-packages/point-package";
+import type { IdempotencyDependencies } from "../../usecases/idempotency/execute-idempotently";
 import { createPointPackage } from "../../usecases/point-packages/create-point-package";
 import { deletePointPackage } from "../../usecases/point-packages/delete-point-package";
 import { getPointPackage } from "../../usecases/point-packages/get-point-package";
 import { updatePointPackage } from "../../usecases/point-packages/update-point-package";
-import type { IdempotencyResultRepository } from "../../usecases/ports/idempotency-result-repository";
-import type { LogWriter } from "../../usecases/ports/log-writer";
+import type { AuditContext, LogWriter } from "../../usecases/ports/log-writer";
 import type { PointPackageRepository } from "../../usecases/ports/point-package-repository";
 import type { TargetAdminRepository } from "../../usecases/ports/target-admin-repository";
 import type { UserRepository } from "../../usecases/ports/user-repository";
@@ -34,7 +34,7 @@ export interface PointPackageRouteDependencies {
   createPointPackageRepository: (env: Env) => PointPackageRepository;
   createTargetAdminRepository: (env: Env, headers: Headers) => TargetAdminRepository;
   createUserRepository: (env: Env) => UserRepository;
-  createIdempotencyResultRepository: (env: Env) => IdempotencyResultRepository;
+  createIdempotencyDependencies: (env: Env, logContext: AuditContext) => IdempotencyDependencies;
   logWriter: LogWriter;
 }
 
@@ -166,7 +166,7 @@ export function createPointPackageRoutes(dependencies: PointPackageRouteDependen
           const result = await createPointPackage(
             {
               pointPackages: dependencies.createPointPackageRepository(c.env),
-              idempotencyResults: dependencies.createIdempotencyResultRepository(c.env),
+              idempotency: dependencies.createIdempotencyDependencies(c.env, auditContextOf(c)),
               logWriter: dependencies.logWriter,
             },
             {

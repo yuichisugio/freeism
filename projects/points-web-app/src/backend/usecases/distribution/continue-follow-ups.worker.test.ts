@@ -3,11 +3,24 @@ import { env } from "cloudflare:workers";
 import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
-import type { IdempotencyScope } from "../../domain/idempotency/idempotency-result";
+import {
+  completionOf,
+  createIdempotencyResult,
+  type IdempotencyCompletion,
+  type IdempotencyResult,
+  type IdempotencyScope,
+  progressIdempotencyResult,
+} from "../../domain/idempotency/idempotency-result";
 import { CountingD1Database, d1CallBudgetOf } from "../../infrastructure/db/counting-d1-database";
 import { D1DistributionRepository } from "../../infrastructure/db/repositories/d1-distribution-repository";
-import { D1IdempotencyResultRepository } from "../../infrastructure/db/repositories/d1-idempotency-result-repository";
-import { startLedgerFollowUpQueries } from "../../infrastructure/db/repositories/d1-ledger-follow-up-queries";
+import {
+  D1IdempotencyResultRepository,
+  progressIdempotencyResultQueries,
+} from "../../infrastructure/db/repositories/d1-idempotency-result-repository";
+import {
+  registerLedgerFollowUpQueries,
+  startLedgerFollowUpQueries,
+} from "../../infrastructure/db/repositories/d1-ledger-follow-up-queries";
 import { D1PointPackageRepository } from "../../infrastructure/db/repositories/d1-point-package-repository";
 import { insertAutoDistributionSetting } from "../../test/support/auto-distribution";
 import { insertEvaluationCriterion } from "../../test/support/evaluation-criteria";
@@ -15,10 +28,10 @@ import { insertLedgerEntry, insertPointAccount } from "../../test/support/point-
 import { insertPointPackage } from "../../test/support/point-packages";
 import { insertUser } from "../../test/support/user-rows";
 import worker from "../../test/support/worker-entry";
-import { executeIdempotently } from "../idempotency/execute-idempotently";
+import { executeIdempotently, type IdempotentOperation } from "../idempotency/execute-idempotently";
 import type { LogEntry, LogWriter } from "../ports/log-writer";
 import type { AdvanceDistributionDependencies } from "./advance-distribution";
-import { continueAllFollowUps } from "./continue-follow-ups";
+import { continueAllFollowUps, continueFollowUpsOfResult } from "./continue-follow-ups";
 
 const REFERENCE_AT = Date.UTC(2026, 8, 1, 9, 0, 0, 125);
 const NOW = REFERENCE_AT + 60_000;
@@ -130,6 +143,166 @@ describe("本人の再送での続き", () => {
     expect(retried).toMatchObject({ data: { completion: "COMPLETED" }, followUpPending: false });
     expect(await creditsOf(second)).toEqual([{ user_id: c, delta_amount: "3" }]);
   });
+
+  it("未完了の結果と内容が違う再送は、続きを進めずに IDEMPOTENCY_KEY_REUSED とする", async () => {
+    const { a, y } = await insertSimpleDistribution();
+    const { scope, originIds } = await startOperation(a, y, [{ amount: "100" }]);
+
+    const resent = resend(scope, { requestHash: "1".repeat(64) });
+
+    await expect(resent).rejects.toMatchObject({ code: "IDEMPOTENCY_KEY_REUSED" });
+    expect(await creditsOf(originIds[0]!)).toEqual([]);
+    expect(await followUpOriginIds()).toEqual(originIds);
+  });
+});
+
+/**
+ * 操作本体を確定した要求の中で、続きと、本文に残る次の単位を進めることを確かめる。
+ * 操作本体と次の単位の確定は、元取引の行を先に入れ、冪等性の結果と続きの行の保存で表す。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#分割確定と再開
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#通信idと二重処理防止
+ */
+describe("操作本体を確定した要求での続き", () => {
+  it("操作本体の確定で続きを登録したら、同じ要求の中で分配を進め、再送なしで完了した結果を返す", async () => {
+    const { a, c, y } = await insertSimpleDistribution();
+    const originIds = await insertOrigins(a, y, [{ amount: "100" }]);
+    const scope = scopeOf(a);
+
+    const { result } = await runIdempotently(scope, {
+      execute: () => commitOperation(scope, originIds),
+    });
+
+    expect(result).toMatchObject({
+      status: 201,
+      data: { origins: originIds, completion: "COMPLETED" },
+      followUpPending: false,
+      inputPending: false,
+      expiresAt: NOW + DAY_MS,
+    });
+    expect(await creditsOf(originIds[0])).toEqual([{ user_id: c, delta_amount: "30" }]);
+    expect(await followUpCount()).toBe(0);
+  });
+
+  it("同じキーの別の要求が先に確定して自身の確定が失敗しても、先に確定した結果の続きを同じ要求の中で進める", async () => {
+    const { a, c, y } = await insertSimpleDistribution();
+    const originIds = await insertOrigins(a, y, [{ amount: "100" }]);
+    const scope = scopeOf(a);
+
+    const { result } = await runIdempotently(scope, {
+      execute: async () => {
+        await commitOperation(scope, originIds);
+        throw new Error("D1_ERROR: UNIQUE constraint failed");
+      },
+    });
+
+    expect(result).toMatchObject({ data: { completion: "COMPLETED" }, followUpPending: false });
+    expect(await creditsOf(originIds[0])).toEqual([{ user_id: c, delta_amount: "30" }]);
+  });
+
+  it("本文に残りの件があれば、続きを全て確定してから次の単位を確定し、その続きも同じ要求の中で進める", async () => {
+    const { a, c, y } = await insertSimpleDistribution();
+    const [first, second] = await insertOrigins(a, y, [
+      { amount: "100" },
+      { amount: "10", createdAt: REFERENCE_AT + 1 },
+    ]);
+    const scope = scopeOf(a);
+    const creditsAtResume: unknown[] = [];
+
+    const { result } = await runIdempotently(scope, {
+      execute: () => commitOperation(scope, [first], { inputPending: true }),
+      resumeNext: async (current) => {
+        creditsAtResume.push(await creditsOf(first));
+        return commitNextUnit(current, [second!], { inputPending: false });
+      },
+    });
+
+    expect(creditsAtResume).toEqual([[{ user_id: c, delta_amount: "30" }]]);
+    expect(result).toMatchObject({
+      data: { origins: [first, second], completion: "COMPLETED" },
+      followUpPending: false,
+      inputPending: false,
+      expiresAt: NOW + DAY_MS,
+    });
+    expect(await creditsOf(second!)).toEqual([{ user_id: c, delta_amount: "3" }]);
+  });
+
+  it("続きが予算で止まった要求は、次の単位を確定せずに未完了の結果を返し、再送で続きを確定してから次の単位へ進む", async () => {
+    const x = await insertCriterion();
+    const w = await insertCriterion();
+    const y = await insertCriterion();
+    const [a, b, c] = [await insertUser(), await insertUser(), await insertUser()];
+    await insertUserEvaluation({ userId: b, criterionId: x, amount: "1" });
+    await insertUserEvaluation({ userId: c, criterionId: w, amount: "1" });
+    await registerSetting(a, "50", x);
+    await registerSetting(b, "50", w);
+    const [first, second] = await insertOrigins(a, y, [
+      { amount: "100" },
+      { amount: "20", createdAt: REFERENCE_AT + 1 },
+    ]);
+    const scope = scopeOf(a);
+    const creditsAtResume: unknown[] = [];
+    const operation: IdempotentOperation<OperationData> = {
+      execute: () => commitOperation(scope, [first], { inputPending: true }),
+      resumeNext: async (current) => {
+        creditsAtResume.push(await creditsOf(first));
+        return commitNextUnit(current, [second!], { inputPending: false });
+      },
+    };
+
+    // 深さ0の読み出しと確定はできるが、深さ1の確定はできない上限にする。
+    const stopped = await runIdempotently(scope, operation, { limit: 11 });
+
+    expect(stopped.callCount).toBeLessThanOrEqual(11);
+    expect(stopped.result).toMatchObject({
+      data: { origins: [first], completion: "INCOMPLETE" },
+      followUpPending: true,
+      inputPending: true,
+      expiresAt: null,
+    });
+    expect(creditsAtResume).toEqual([]);
+
+    const { result } = await runIdempotently(scope, operation);
+
+    expect(creditsAtResume).toEqual([
+      byUserId([
+        { user_id: b, delta_amount: "50" },
+        { user_id: c, delta_amount: "25" },
+      ]),
+    ]);
+    expect(result).toMatchObject({
+      data: { origins: [first, second], completion: "COMPLETED" },
+      followUpPending: false,
+      inputPending: false,
+    });
+    expect(await creditsOf(second!)).toEqual(
+      byUserId([
+        { user_id: b, delta_amount: "10" },
+        { user_id: c, delta_amount: "5" },
+      ]),
+    );
+  });
+});
+
+/**
+ * 1つの冪等性の結果の続きを、予算の中で進めることを確かめる。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#分割確定と再開
+ */
+describe("結果ごとの続き", () => {
+  it("予算が残っていなければ、D1を呼ばずに未完了を返す", async () => {
+    const { a, y } = await insertSimpleDistribution();
+    const { result } = await startOperation(a, y, [{ amount: "100" }]);
+    const db = new CountingD1Database(env.DB);
+
+    const completion = await continueFollowUpsOfResult(
+      followUpDependenciesOf(db, {}),
+      result.id,
+      { remainingCalls: () => 0 },
+      NOW,
+    );
+
+    expect(completion).toBe("INCOMPLETE");
+    expect(db.callCount).toBe(0);
+  });
 });
 
 /**
@@ -142,13 +315,13 @@ describe("日次Cronでの続き", () => {
     const y = await insertCriterion();
     // 入れた順と基準時刻の順を変え、本人設定のない元取引を予算に収まらない件数だけ入れる。
     const offsets = [7, 2, 11, 0, 5, 13, 9, 1, 14, 4, 8, 12, 3, 10, 6];
-    const origins: { originId: string; referenceAt: number }[] = [];
+    const origins: { originId: string; referenceAt: number; scope: IdempotencyScope }[] = [];
     for (const offset of offsets) {
       const referenceAt = REFERENCE_AT + offset;
-      const { originIds } = await startOperation(await insertUser(), y, [
+      const { scope, originIds } = await startOperation(await insertUser(), y, [
         { amount: "1", createdAt: referenceAt },
       ]);
-      origins.push({ originId: originIds[0]!, referenceAt });
+      origins.push({ originId: originIds[0]!, referenceAt, scope });
     }
     const oldestFirst = origins
       .toSorted((left, right) => left.referenceAt - right.referenceAt)
@@ -165,7 +338,7 @@ describe("日次Cronでの続き", () => {
     await worker.scheduled(createScheduledController({ scheduledTime: NOW + DAY_MS }), env);
 
     expect(await followUpOriginIds()).toEqual([]);
-    expect(await pendingResultCount()).toBe(0);
+    expect(await pendingResultCount(origins.map(({ scope }) => scope))).toBe(0);
   });
 
   it("操作した本人が退会していても、続きを進めて結果を完了にする", async () => {
@@ -177,9 +350,28 @@ describe("日次Cronでの続き", () => {
 
     expect(await creditsOf(originIds[0]!)).toEqual([{ user_id: c, delta_amount: "30" }]);
     expect(await storedResultOf(scope)).toEqual({
-      result_body: JSON.stringify({ completion: "COMPLETED" }),
+      result_body: JSON.stringify({ origins: originIds, completion: "COMPLETED" }),
       follow_up_pending: 0,
+      input_pending: 0,
       expires_at: NOW + DAY_MS,
+    });
+  });
+
+  it("本文に残りの件がある結果は、続きを全て確定しても完了にせず、期限も付けない", async () => {
+    const { a, c, y } = await insertSimpleDistribution();
+    const { scope, originIds } = await startOperation(a, y, [{ amount: "100" }], {
+      inputPending: true,
+    });
+
+    await runCron();
+
+    expect(await creditsOf(originIds[0]!)).toEqual([{ user_id: c, delta_amount: "30" }]);
+    expect(await followUpCount()).toBe(0);
+    expect(await storedResultOf(scope)).toEqual({
+      result_body: JSON.stringify({ origins: originIds, completion: "INCOMPLETE" }),
+      follow_up_pending: 0,
+      input_pending: 1,
+      expires_at: null,
     });
   });
 
@@ -312,21 +504,46 @@ interface FollowUpOptions {
 }
 
 /**
- * 同じ識別範囲・同じ内容で、1回のWorker実行の分だけ再送する。
- * 再送では操作本体を実行しないため、実行されたら失敗させる。
+ * 操作を、指定した識別範囲で、1回のWorker実行の分だけ冪等に実行する。
+ * 内容のハッシュは、指定しなければ全テストで共通の値にする。
  */
-async function resend(
+async function runIdempotently(
   scope: IdempotencyScope,
-  { limit = 40, ...options }: FollowUpOptions & { limit?: number } = {},
+  operation: IdempotentOperation<OperationData>,
+  {
+    limit = 40,
+    requestHash = REQUEST_HASH,
+    ...options
+  }: FollowUpOptions & { limit?: number; requestHash?: string } = {},
 ) {
   const db = new CountingD1Database(env.DB);
   const result = await executeIdempotently(
-    new D1IdempotencyResultRepository(drizzle(db)),
-    { scope, requestHash: REQUEST_HASH, now: NOW },
-    () => Promise.reject(new Error("The operation body must not run on resend.")),
-    { dependencies: followUpDependenciesOf(db, options), budget: d1CallBudgetOf(db, limit) },
+    {
+      results: new D1IdempotencyResultRepository(drizzle(db)),
+      followUps: {
+        dependencies: followUpDependenciesOf(db, options),
+        budget: d1CallBudgetOf(db, limit),
+      },
+    },
+    { scope, requestHash, now: NOW },
+    operation,
   );
   return { result, callCount: db.callCount };
+}
+
+/**
+ * 同じ識別範囲で、1回のWorker実行の分だけ再送する。
+ * 再送では操作本体を実行しないため、実行されたら失敗させる。
+ */
+function resend(
+  scope: IdempotencyScope,
+  options: FollowUpOptions & { limit?: number; requestHash?: string } = {},
+) {
+  return runIdempotently(
+    scope,
+    { execute: () => Promise.reject(new Error("The operation body must not run on resend.")) },
+    options,
+  );
 }
 
 /**
@@ -423,14 +640,34 @@ interface OriginInput {
 }
 
 /**
- * 本人への1つの評価軸の評価を元取引として入れ、操作本体の確定と同じく、1つの冪等性の結果と続きの行を登録する。
+ * 確認用の操作の結果の`data`。
+ * `origins`は、確定した単位の元取引のIDとする。
+ */
+interface OperationData {
+  origins: string[];
+  completion: IdempotencyCompletion;
+}
+
+/**
+ * 本人の直接評価の確定として、新しい識別範囲を作る。
+ */
+function scopeOf(userId: string): IdempotencyScope {
+  return {
+    owner: { userId },
+    operation: "DIRECT_EVALUATION_COMMIT",
+    idempotencyKey: crypto.randomUUID(),
+  };
+}
+
+/**
+ * 本人への1つの評価軸の評価を元取引として入れ、行のIDを入れた順に返す。
  * 本人の口座には、元取引の合計を入れる。
  */
-async function startOperation(
+async function insertOrigins(
   userId: string,
   criterionId: string,
   origins: [OriginInput, ...OriginInput[]],
-): Promise<{ scope: IdempotencyScope; originIds: string[] }> {
+): Promise<[string, ...string[]]> {
   const insertOrigin = ({ amount, createdAt = REFERENCE_AT }: OriginInput) =>
     insertEvaluationEntry({ userId, criterionId, amount, createdAt });
   const [first, ...rest] = origins;
@@ -443,23 +680,79 @@ async function startOperation(
     balance: total,
     evaluationTotal: total,
   });
-  const scope: IdempotencyScope = {
-    owner: { userId },
-    operation: "DIRECT_EVALUATION_COMMIT",
-    idempotencyKey: crypto.randomUUID(),
-  };
-  const db = drizzle(env.DB);
-  const { queries } = startLedgerFollowUpQueries(db, {
+  return originIds;
+}
+
+/**
+ * 操作本体の確定と同じく、入れた元取引の続きを登録した冪等性の結果を保存し、その結果を返す。
+ * `inputPending`は、本文に次の単位が残るかとする。
+ */
+async function commitOperation(
+  scope: IdempotencyScope,
+  originIds: [string, ...string[]],
+  { inputPending = false, committedAt = REFERENCE_AT } = {},
+): Promise<IdempotencyResult<OperationData>> {
+  const result = createIdempotencyResult<OperationData>({
     scope,
     requestHash: REQUEST_HASH,
     status: 201,
     resultId: originIds[0],
-    data: { completion: "INCOMPLETE" },
-    committedAt: Math.max(...origins.map(({ createdAt = REFERENCE_AT }) => createdAt)),
-    originLedgerEntryIds: originIds,
+    data: { origins: originIds, completion: "INCOMPLETE" },
+    committedAt,
+    followUpPending: true,
+    inputPending,
   });
-  await db.batch(queries);
-  return { scope, originIds };
+  const db = drizzle(env.DB);
+  await db.batch(startLedgerFollowUpQueries(db, { result, originLedgerEntryIds: originIds }));
+  return result;
+}
+
+/**
+ * 本文に残る次の単位の確定と同じく、入れた元取引の続きを登録し、結果に元取引のIDを書き足して、進めた結果を返す。
+ */
+async function commitNextUnit(
+  current: IdempotencyResult<OperationData>,
+  originIds: [string, ...string[]],
+  { inputPending }: { inputPending: boolean },
+): Promise<IdempotencyResult<OperationData>> {
+  const pending = { followUpPending: true, inputPending };
+  const next = progressIdempotencyResult(current, {
+    data: { origins: [...current.data.origins, ...originIds], completion: completionOf(pending) },
+    committedAt: NOW,
+    ...pending,
+  });
+  const db = drizzle(env.DB);
+  await db.batch([
+    ...registerLedgerFollowUpQueries(db, {
+      idempotencyResultId: next.id,
+      originLedgerEntryIds: originIds,
+      registeredAt: NOW,
+    }),
+    ...progressIdempotencyResultQueries(db, {
+      result: next,
+      bodyChanges: originIds.map((originId) => ({ path: "$.origins[#]", value: originId })),
+    }),
+  ]);
+  return next;
+}
+
+/**
+ * 本人への1つの評価軸の評価を元取引として入れ、操作本体の確定と同じく、1つの冪等性の結果と続きの行を登録する。
+ * 本人の口座には、元取引の合計を入れる。
+ */
+async function startOperation(
+  userId: string,
+  criterionId: string,
+  origins: [OriginInput, ...OriginInput[]],
+  { inputPending = false } = {},
+) {
+  const originIds = await insertOrigins(userId, criterionId, origins);
+  const scope = scopeOf(userId);
+  const result = await commitOperation(scope, originIds, {
+    inputPending,
+    committedAt: Math.max(...origins.map(({ createdAt = REFERENCE_AT }) => createdAt)),
+  });
+  return { scope, originIds, result };
 }
 
 /**
@@ -487,12 +780,16 @@ async function expiredResultCount(): Promise<number> {
 }
 
 /**
- * 続きの残る冪等性の結果の件数を返す。
+ * 識別範囲のうち、続きの残る冪等性の結果の件数を返す。
+ * 他のテストで続きの行だけを消した結果は数えない。
  */
-async function pendingResultCount(): Promise<number> {
+async function pendingResultCount(scopes: IdempotencyScope[]): Promise<number> {
   return (await env.DB.prepare(
-    "SELECT count(*) AS count FROM idempotency_result WHERE follow_up_pending = 1",
-  ).first<number>("count"))!;
+    `SELECT count(*) AS count FROM idempotency_result
+    WHERE follow_up_pending = 1 AND idempotency_key IN (SELECT value FROM json_each(?))`,
+  )
+    .bind(JSON.stringify(scopes.map(({ idempotencyKey }) => idempotencyKey)))
+    .first<number>("count"))!;
 }
 
 /**
@@ -538,7 +835,7 @@ async function followUpCount(): Promise<number> {
  */
 function storedResultOf(scope: IdempotencyScope) {
   return env.DB.prepare(
-    `SELECT result_body, follow_up_pending, expires_at FROM idempotency_result
+    `SELECT result_body, follow_up_pending, input_pending, expires_at FROM idempotency_result
     WHERE user_id = ? AND operation = ? AND idempotency_key = ?`,
   )
     .bind(

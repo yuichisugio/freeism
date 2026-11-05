@@ -1,9 +1,11 @@
 import type {
   IdempotencyResult,
   IdempotencyScope,
-  StoredIdempotencyResult,
 } from "../../domain/idempotency/idempotency-result";
-import type { AdvanceDistributionDependencies } from "../distribution/advance-distribution";
+import type {
+  AdvanceDistributionDependencies,
+  DistributionCompletion,
+} from "../distribution/advance-distribution";
 import { continueFollowUpsOfResult } from "../distribution/continue-follow-ups";
 import type { D1CallBudget } from "../ports/d1-call-budget";
 import type { IdempotencyResultRepository } from "../ports/idempotency-result-repository";
@@ -20,11 +22,32 @@ export interface IdempotentRequest {
 }
 
 /**
- * 未完了の結果の再送で、続きを進めるための依存と、その要求のD1の呼び出しの予算。
+ * 結果に残る分配・訂正の続きを進めるための依存と、その実行のD1の呼び出しの予算。
  */
 export interface FollowUpContinuation {
   dependencies: AdvanceDistributionDependencies;
   budget: D1CallBudget;
+}
+
+/**
+ * 冪等に実行する操作が使う、結果の保存先と続きの依存。
+ * 続きを登録しない操作も、保存済みの結果の続きを進めるため、`followUps`を渡す。
+ */
+export interface IdempotencyDependencies {
+  results: IdempotencyResultRepository;
+  followUps: FollowUpContinuation;
+}
+
+/**
+ * 冪等に実行する操作。
+ * `execute`は、操作本体（複数の単位で確定する操作では最初の単位）の業務変更と、`createIdempotencyResult()`で作った結果を同じ一括確定で保存し、その結果を返す。
+ * `resumeNext`は、要求本文に残る次の単位を確定し、`progressIdempotencyResult()`で進めた結果を返す。
+ * 予算（`followUps.budget`）が次の単位の確定に足りないなど、確定できる単位がなければ`null`を返す。
+ * 単位をまたいで確定する操作だけが持つ。
+ */
+export interface IdempotentOperation<TData> {
+  execute: () => Promise<IdempotencyResult<TData>>;
+  resumeNext?: (result: IdempotencyResult<TData>) => Promise<IdempotencyResult<TData> | null>;
 }
 
 /**
@@ -33,56 +56,94 @@ export interface FollowUpContinuation {
 const RESULT_REREAD_CALLS = 1;
 
 /**
- * 同じ識別範囲に有効な結果があれば、その結果を返し、なければ操作を実行する。
- * `execute`は、業務変更と`createIdempotencyResult()`で作った結果を同じ一括確定で保存し、その結果を返す。
+ * 同じ識別範囲に有効な結果があればその結果から、なければ操作を実行してその結果から、残りを進めて返す。
  * 保存済みの結果と要求内容が違えば`IDEMPOTENCY_KEY_REUSED`とする。
- * 保存済みの結果に続きが残れば、続きを進めてから読み直した結果を返す。
- * 分配・訂正の続きを登録する操作は`followUps`を渡し、登録しない操作は渡さない。
- * 同じキーの要求が先に確定して自身の確定が全件取り消された場合も、先に確定した結果を照合する。
+ * 同じキーの要求が先に確定して自身の確定が全件取り消された場合も、先に確定した結果を照合して進める。
+ * 残りは、結果に残る分配・訂正の続きを予算まで進め、続きがなくなってから要求本文に残る次の単位を確定する、を進まなくなるまで繰り返す。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#通信idと二重処理防止
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#業務変更の一括確定
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#分割確定と再開
  * @see ./execute-idempotently.worker.test.ts
  * @see ../distribution/continue-follow-ups.worker.test.ts
  */
 export async function executeIdempotently<TData>(
-  results: IdempotencyResultRepository,
+  deps: IdempotencyDependencies,
   request: IdempotentRequest,
-  execute: () => Promise<IdempotencyResult<TData>>,
-  followUps?: FollowUpContinuation,
+  operation: IdempotentOperation<TData>,
 ): Promise<IdempotencyResult<TData>> {
-  const stored = await results.findActive<TData>(request.scope, request.now);
-  if (stored !== null) return replay(results, stored, request, followUps);
+  const stored = await deps.results.findActive<TData>(request.scope, request.now);
+  if (stored !== null) return advance(deps, verifyRequest(stored, request), request, operation);
+  let executed: IdempotencyResult<TData>;
   try {
-    return await execute();
+    executed = await operation.execute();
   } catch (error) {
-    const committed = await results.findActive<TData>(request.scope, request.now);
+    const committed = await deps.results.findActive<TData>(request.scope, request.now);
     if (committed === null) throw error;
-    return replay(results, committed, request, followUps);
+    return advance(deps, verifyRequest(committed, request), request, operation);
   }
+  return advance(deps, executed, request, operation);
 }
 
 // --------------------------------------------------
 
 /**
- * 保存済みの結果を、同じ内容の要求の再送として返す。
- * 続きが残る結果は、続きを進めて、`data.completion`を更新した結果を読み直して返す。
+ * 保存済みの結果が、同じ内容の要求のものであることを確かめて返す。
+ */
+function verifyRequest<TData>(
+  stored: IdempotencyResult<TData>,
+  { requestHash }: IdempotentRequest,
+): IdempotencyResult<TData> {
+  if (stored.requestHash !== requestHash) throw new UsecaseError("IDEMPOTENCY_KEY_REUSED");
+  return stored;
+}
+
+/**
+ * 結果の残りを、進まなくなるまで進めて返す。
+ * 続きを進めた結果は、`data.completion`と期限が変わり得るため、最後に1回だけ読み直す。
+ * 要求本文の残りは、結果の続きが全て確定してから確定し、各件の後続の分配を次の件より先に終える。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#分割確定と再開
  */
-async function replay<TData>(
-  results: IdempotencyResultRepository,
-  stored: StoredIdempotencyResult<TData>,
-  { scope, requestHash, now }: IdempotentRequest,
-  followUps: FollowUpContinuation | undefined,
+async function advance<TData>(
+  { results, followUps }: IdempotencyDependencies,
+  initial: IdempotencyResult<TData>,
+  { scope, now }: IdempotentRequest,
+  { resumeNext }: IdempotentOperation<TData>,
 ): Promise<IdempotencyResult<TData>> {
-  if (stored.requestHash !== requestHash) throw new UsecaseError("IDEMPOTENCY_KEY_REUSED");
-  if (!stored.followUpPending || followUps === undefined) return stored;
-  const { dependencies, budget } = followUps;
-  await continueFollowUpsOfResult(
+  let result = initial;
+  let continuedFollowUps = false;
+  for (;;) {
+    if (result.followUpPending) {
+      continuedFollowUps = true;
+      const completion = await continueServerWork(followUps, result.id, now);
+      if (completion === "INCOMPLETE" || !result.inputPending) break;
+      // 要求本文に残りがある結果は、続きを終えても完了にしないため、変わるのは続きの有無だけになる。
+      result = { ...result, followUpPending: false };
+    }
+    if (!result.inputPending || resumeNext === undefined) break;
+    const next = await resumeNext(result);
+    if (next === null) break;
+    result = next;
+    continuedFollowUps = false;
+  }
+  if (!continuedFollowUps) return result;
+  // 未完了の結果は期限を持たず、完了にした結果は完了の時刻（今以降）から24時間有効なため、必ず読み直せる。
+  return (await results.findActive<TData>(scope, now))!;
+}
+
+/**
+ * 結果に残るサーバー側の続きを、最後の読み直しの分を残した予算まで進める。
+ * 結果の全続きを確定したら`COMPLETED`、残りがあれば`INCOMPLETE`を返す。
+ * @see ../distribution/continue-follow-ups.ts
+ */
+function continueServerWork(
+  { dependencies, budget }: FollowUpContinuation,
+  idempotencyResultId: string,
+  now: number,
+): Promise<DistributionCompletion> {
+  return continueFollowUpsOfResult(
     dependencies,
-    stored.id,
+    idempotencyResultId,
     { remainingCalls: () => budget.remainingCalls() - RESULT_REREAD_CALLS },
     now,
   );
-  // 未完了の結果は期限を持たず、完了にした結果は完了の時刻（今以降）から24時間有効なため、必ず読み直せる。
-  return (await results.findActive<TData>(scope, now))!;
 }

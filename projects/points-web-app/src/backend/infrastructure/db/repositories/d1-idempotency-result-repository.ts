@@ -1,12 +1,11 @@
-import { and, asc, eq, gt, inArray, isNull, lte, or } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 
-import { createPrefixedId } from "../../../domain/ids/prefixed-id";
-import type {
-  IdempotencyOwner,
-  IdempotencyResult,
-  IdempotencyScope,
-  StoredIdempotencyResult,
+import {
+  completionOf,
+  type IdempotencyOwner,
+  type IdempotencyResult,
+  type IdempotencyScope,
 } from "../../../domain/idempotency/idempotency-result";
 import type { IdempotencyResultRepository } from "../../../usecases/ports/idempotency-result-repository";
 import { idempotencyResult } from "../schema/idempotency-result";
@@ -21,7 +20,7 @@ export class D1IdempotencyResultRepository implements IdempotencyResultRepositor
   async findActive<TData>(
     scope: IdempotencyScope,
     now: number,
-  ): Promise<StoredIdempotencyResult<TData> | null> {
+  ): Promise<IdempotencyResult<TData> | null> {
     const row = await this.db
       .select()
       .from(idempotencyResult)
@@ -43,6 +42,7 @@ export class D1IdempotencyResultRepository implements IdempotencyResultRepositor
       createdAt: row.createdAt,
       expiresAt: row.expiresAt,
       followUpPending: row.followUpPending,
+      inputPending: row.inputPending,
     };
   }
 
@@ -61,20 +61,16 @@ export class D1IdempotencyResultRepository implements IdempotencyResultRepositor
  * 確定した結果を、業務変更と同じ`db.batch()`で保存する問い合わせを返す。
  * 同じ識別範囲に期限切れの結果が残っていれば、その行を消してから新しい結果を入れる。
  * 有効な結果が残っていれば一意索引の違反でbatch全体が取り消されるため、業務変更も反映しない。
- * 同じbatchの別の行から結果を参照するときは、`id`を指定する。
+ * 同じbatchの別の行は、`result.id`で結果を参照する。
  * @see ../../../../../docs/specification/v0.2.1/details/all.ja.md#業務変更の一括確定
  */
-export function saveIdempotencyResultQueries(
-  db: DrizzleD1Database,
-  result: IdempotencyResult,
-  id = createPrefixedId("idem"),
-) {
+export function saveIdempotencyResultQueries(db: DrizzleD1Database, result: IdempotencyResult) {
   return [
     db
       .delete(idempotencyResult)
       .where(and(scopeCondition(result.scope), lte(idempotencyResult.expiresAt, result.createdAt))),
     db.insert(idempotencyResult).values({
-      id,
+      id: result.id,
       ...ownerColumns(result.scope.owner),
       operation: result.scope.operation,
       idempotencyKey: result.scope.idempotencyKey,
@@ -85,7 +81,48 @@ export function saveIdempotencyResultQueries(
       createdAt: result.createdAt,
       expiresAt: result.expiresAt,
       followUpPending: result.followUpPending,
+      inputPending: result.inputPending,
     }),
+  ] as const;
+}
+
+/**
+ * 保存済みの結果の`data`を書き換える1か所。
+ * `path`はSQLiteのJSONパス（配列の末尾への追加は`$.items[#]`）とし、`value`はJSONにして入れる。
+ */
+export interface IdempotencyResultBodyChange {
+  path: string;
+  value: unknown;
+}
+
+/**
+ * 複数の単位で確定する操作の、次の単位の確定と同じ`db.batch()`で、保存済みの結果を進める問い合わせを返す。
+ * `result`は`progressIdempotencyResult()`で進めた結果とし、残りの有無と有効期限をその値にする。
+ * `data`は全体を書き直さず、`bodyChanges`を順に当て、`completion`があれば残りの有無に合わせる。
+ * @see ../../../../../docs/specification/v0.2.1/details/all.ja.md#分割確定と再開
+ * @see ../../../../../docs/specification/v0.2.1/details/all.ja.md#通信idと二重処理防止
+ * @see ../../../usecases/distribution/continue-follow-ups.worker.test.ts
+ */
+export function progressIdempotencyResultQueries(
+  db: DrizzleD1Database,
+  {
+    result,
+    bodyChanges,
+  }: { result: IdempotencyResult; bodyChanges: readonly IdempotencyResultBodyChange[] },
+) {
+  const changes = bodyChanges.map(
+    ({ path, value }) => sql`, ${path}, json(${JSON.stringify(value)})`,
+  );
+  return [
+    db
+      .update(idempotencyResult)
+      .set({
+        resultBody: sql`json_replace(json_set(${idempotencyResult.resultBody}${sql.join(changes)}), '$.completion', ${completionOf(result)})`,
+        expiresAt: result.expiresAt,
+        followUpPending: result.followUpPending,
+        inputPending: result.inputPending,
+      })
+      .where(eq(idempotencyResult.id, result.id)),
   ] as const;
 }
 

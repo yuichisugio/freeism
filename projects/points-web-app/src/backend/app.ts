@@ -23,9 +23,7 @@ import { createUserProfileRoutes } from "./http/routes/user-profile-routes";
 import { getAuth } from "./infrastructure/auth/auth";
 import { BetterAuthTargetAdminRepository } from "./infrastructure/auth/better-auth-target-admin-repository";
 import { D1AuthVerificationRepository } from "./infrastructure/db/repositories/d1-auth-verification-repository";
-import { d1CallBudgetOf } from "./infrastructure/db/counting-d1-database";
 import { D1AutoDistributionSettingRepository } from "./infrastructure/db/repositories/d1-auto-distribution-setting-repository";
-import { D1DistributionRepository } from "./infrastructure/db/repositories/d1-distribution-repository";
 import { D1EvaluationCriterionRepository } from "./infrastructure/db/repositories/d1-evaluation-criterion-repository";
 import { D1ExchangeRateRepository } from "./infrastructure/db/repositories/d1-exchange-rate-repository";
 import { D1IdempotencyResultRepository } from "./infrastructure/db/repositories/d1-idempotency-result-repository";
@@ -35,6 +33,10 @@ import { D1PointPackageRepository } from "./infrastructure/db/repositories/d1-po
 import { D1ProfileSectionRepository } from "./infrastructure/db/repositories/d1-profile-section-repository";
 import { D1SearchRepository } from "./infrastructure/db/repositories/d1-search-repository";
 import { D1UserRepository } from "./infrastructure/db/repositories/d1-user-repository";
+import {
+  createFollowUpContinuation,
+  createIdempotencyDependencies,
+} from "./infrastructure/idempotency-dependencies";
 import { structuredLogWriter } from "./infrastructure/observability/structured-log-writer";
 import { deleteExpiredRecords } from "./usecases/delete-expired-records";
 import { continueAllFollowUps } from "./usecases/distribution/continue-follow-ups";
@@ -58,7 +60,7 @@ export function createApp() {
     createTargetAdminRepository: (env, headers) =>
       new BetterAuthTargetAdminRepository(drizzle(env.DB), getAuth(env), headers),
     createUserRepository,
-    createIdempotencyResultRepository: (env) => new D1IdempotencyResultRepository(drizzle(env.DB)),
+    createIdempotencyDependencies,
     logWriter: structuredLogWriter,
   };
   const pointPackageDependencies: PointPackageRouteDependencies = {
@@ -134,14 +136,6 @@ export async function runDailyJobs(env: Env, scheduledTime: number): Promise<voi
     },
     { now: scheduledTime, limit: DAILY_DELETION_LIMIT },
   );
-  await continueAllFollowUps(
-    {
-      distributions: new D1DistributionRepository(db),
-      pointPackages: new D1PointPackageRepository(db),
-      logWriter: structuredLogWriter,
-      logContext: { environment: env.APP_ENV },
-    },
-    d1CallBudgetOf(env.DB),
-    scheduledTime,
-  );
+  const { dependencies, budget } = createFollowUpContinuation(env, { environment: env.APP_ENV });
+  await continueAllFollowUps(dependencies, budget, scheduledTime);
 }

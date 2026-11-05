@@ -10,14 +10,14 @@ import { hashCanonicalJson } from "../../../shared/utils/canonical-json-hash";
 import { createIdempotencyResult } from "../../domain/idempotency/idempotency-result";
 import { createApiApp } from "../../http/api-app";
 import type { V1Env } from "../../http/api-env";
+import { auditContextOf } from "../../http/audit-context";
 import { requireIdempotencyKey } from "../../http/middleware/idempotency-key-middleware";
 import { jsonBody, validationHook } from "../../http/middleware/json-body-middleware";
 import { successResponse } from "../../http/success-response";
-import {
-  D1IdempotencyResultRepository,
-  saveIdempotencyResultQueries,
-} from "../../infrastructure/db/repositories/d1-idempotency-result-repository";
+import { withCountedD1 } from "../../infrastructure/db/counting-d1-database";
+import { saveIdempotencyResultQueries } from "../../infrastructure/db/repositories/d1-idempotency-result-repository";
 import { user } from "../../infrastructure/db/schema/auth";
+import { createIdempotencyDependencies } from "../../infrastructure/idempotency-dependencies";
 import { structuredLogWriter } from "../../infrastructure/observability/structured-log-writer";
 import { executeIdempotently } from "../../usecases/idempotency/execute-idempotently";
 import type { TestWorker } from "./test-browser";
@@ -60,27 +60,29 @@ const probeRoutes = new Hono<V1Env>()
       const now = Date.now();
       const requestHash = await hashCanonicalJson(input);
       const result = await executeIdempotently(
-        new D1IdempotencyResultRepository(db),
+        createIdempotencyDependencies(c.env, auditContextOf(c)),
         { scope, requestHash, now },
-        async () => {
-          const created = createIdempotencyResult({
-            scope,
-            requestHash,
-            status: 201,
-            resultId: null,
-            data: { text: input.text },
-            committedAt: now,
-            completed: true,
-            followUpPending: false,
-          });
-          await db.batch([
-            ...saveIdempotencyResultQueries(db, created),
-            db
-              .update(user)
-              .set({ description: sql`${user.description} || ${input.text}` })
-              .where(eq(user.id, userId)),
-          ]);
-          return created;
+        {
+          execute: async () => {
+            const created = createIdempotencyResult({
+              scope,
+              requestHash,
+              status: 201,
+              resultId: null,
+              data: { text: input.text },
+              committedAt: now,
+              followUpPending: false,
+              inputPending: false,
+            });
+            await db.batch([
+              ...saveIdempotencyResultQueries(db, created),
+              db
+                .update(user)
+                .set({ description: sql`${user.description} || ${input.text}` })
+                .where(eq(user.id, userId)),
+            ]);
+            return created;
+          },
         },
       );
       return successResponse(c, result.data, result.status);
@@ -100,7 +102,8 @@ const probeApp = createApiApp(probeRoutes, { logWriter: structuredLogWriter });
 
 /**
  * 確認用の経路を加えたPoints APIへ、要求を送る。
+ * 配信入口と同じく、D1の呼び出しを数えるD1へ替えた環境を渡す。
  */
 export const probeWorker: TestWorker = {
-  fetch: async (request) => probeApp.fetch(request, env, createExecutionContext()),
+  fetch: async (request) => probeApp.fetch(request, withCountedD1(env), createExecutionContext()),
 };

@@ -43,6 +43,13 @@
       "when": 1793807108609,
       "tag": "0005_follow-up-indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1793841362499,
+      "tag": "0006_idempotency-input-pending",
+      "breakpoints": true
     }
   ]
 }

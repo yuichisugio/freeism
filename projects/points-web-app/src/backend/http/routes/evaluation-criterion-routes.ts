@@ -11,9 +11,9 @@ import { createEvaluationCriterion } from "../../usecases/evaluation-criteria/cr
 import { deleteEvaluationCriterion } from "../../usecases/evaluation-criteria/delete-evaluation-criterion";
 import { getEvaluationCriterion } from "../../usecases/evaluation-criteria/get-evaluation-criterion";
 import { updateEvaluationCriterion } from "../../usecases/evaluation-criteria/update-evaluation-criterion";
+import type { IdempotencyDependencies } from "../../usecases/idempotency/execute-idempotently";
 import type { EvaluationCriterionRepository } from "../../usecases/ports/evaluation-criterion-repository";
-import type { IdempotencyResultRepository } from "../../usecases/ports/idempotency-result-repository";
-import type { LogWriter } from "../../usecases/ports/log-writer";
+import type { AuditContext, LogWriter } from "../../usecases/ports/log-writer";
 import type { TargetAdminRepository } from "../../usecases/ports/target-admin-repository";
 import type { UserRepository } from "../../usecases/ports/user-repository";
 import type { V1Env } from "../api-env";
@@ -33,7 +33,7 @@ export interface EvaluationCriterionRouteDependencies {
   createEvaluationCriterionRepository: (env: Env) => EvaluationCriterionRepository;
   createTargetAdminRepository: (env: Env, headers: Headers) => TargetAdminRepository;
   createUserRepository: (env: Env) => UserRepository;
-  createIdempotencyResultRepository: (env: Env) => IdempotencyResultRepository;
+  createIdempotencyDependencies: (env: Env, logContext: AuditContext) => IdempotencyDependencies;
   logWriter: LogWriter;
 }
 
@@ -135,7 +135,7 @@ export function createEvaluationCriterionRoutes(
           const result = await createEvaluationCriterion(
             {
               criteria: dependencies.createEvaluationCriterionRepository(c.env),
-              idempotencyResults: dependencies.createIdempotencyResultRepository(c.env),
+              idempotency: dependencies.createIdempotencyDependencies(c.env, auditContextOf(c)),
               logWriter: dependencies.logWriter,
             },
             {

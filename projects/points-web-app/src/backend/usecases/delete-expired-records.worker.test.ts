@@ -76,7 +76,7 @@ describe("日次Cronの期限切れの削除", () => {
 
 /**
  * 精算の結果として、指定したIDと有効期限の行を保存する。
- * 有効期限が`null`の行は未完了の結果とする。
+ * 有効期限が`null`の行は、続きが残る未完了の結果とする。
  */
 async function insertIdempotencyResults(rows: [id: string, expiresAt: number | null][]) {
   await env.DB.batch(
@@ -84,8 +84,8 @@ async function insertIdempotencyResults(rows: [id: string, expiresAt: number | n
       env.DB.prepare(
         `INSERT INTO idempotency_result
           (id, client_id, operation, idempotency_key, request_hash, result_status, result_body, created_at, expires_at, follow_up_pending)
-          VALUES (?, 'client-1', 'SETTLEMENT_DEBIT', ?, ?, 201, '{}', ?, ?, 0)`,
-      ).bind(id, id, "0".repeat(64), NOW - 86_400_000, expiresAt),
+          VALUES (?, 'client-1', 'SETTLEMENT_DEBIT', ?, ?, 201, '{}', ?, ?, ?)`,
+      ).bind(id, id, "0".repeat(64), NOW - 86_400_000, expiresAt, expiresAt === null ? 1 : 0),
     ),
   );
 }

@@ -1,3 +1,5 @@
+import { createPrefixedId } from "../ids/prefixed-id";
+
 /**
  * 完了した結果を再送に返す期間（完了した確定から24時間）。
  * 再送で延長しない。
@@ -49,9 +51,12 @@ export interface IdempotencyScope {
 
 /**
  * 再送に返す、確定した操作の結果。
+ * `id`は、続きの行が結果を参照するIDとする。
+ * `followUpPending`は確定済みの操作から続く分配・訂正が残るか、`inputPending`は要求本文にだけある未確定の件が残るかを表す。
  * `expiresAt`が`null`の結果は未完了で、完了するまで期限で消さない。
  */
 export interface IdempotencyResult<TData = unknown> {
+  id: string;
   scope: IdempotencyScope;
   requestHash: string;
   status: number;
@@ -60,35 +65,72 @@ export interface IdempotencyResult<TData = unknown> {
   createdAt: number;
   expiresAt: number | null;
   followUpPending: boolean;
+  inputPending: boolean;
 }
 
 /**
- * 保存済みの結果。
- * `id`は、続きの行が結果を参照するIDとする。
+ * 結果の進み具合。
+ * 応答の`data.completion`に返す値とする。
  */
-export interface StoredIdempotencyResult<TData = unknown> extends IdempotencyResult<TData> {
-  id: string;
+export type IdempotencyCompletion = "COMPLETED" | "INCOMPLETE";
+
+/**
+ * 結果の残りの有無。
+ */
+type IdempotencyPending = Pick<IdempotencyResult, "followUpPending" | "inputPending">;
+
+/**
+ * 続きと要求本文の残りがどちらもなければ`COMPLETED`、どちらかがあれば`INCOMPLETE`を返す。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#分割確定と再開
+ */
+export function completionOf({
+  followUpPending,
+  inputPending,
+}: IdempotencyPending): IdempotencyCompletion {
+  return followUpPending || inputPending ? "INCOMPLETE" : "COMPLETED";
 }
 
 /**
  * 確定した操作の結果を作る。
  * 完了した結果は確定から24時間有効とし、未完了の結果は期限を持たない。
- * `followUpPending`は、確定済みの操作から続く分配・訂正が残るかを表す。
+ * @see ./idempotency-result.test.ts
  */
-export function createIdempotencyResult<TData>(input: {
+export function createIdempotencyResult<TData>({
+  committedAt,
+  ...result
+}: {
   scope: IdempotencyScope;
   requestHash: string;
   status: number;
   resultId: string | null;
   data: TData;
   committedAt: number;
-  completed: boolean;
-  followUpPending: boolean;
-}): IdempotencyResult<TData> {
-  const { committedAt, completed, ...result } = input;
+} & IdempotencyPending): IdempotencyResult<TData> {
   return {
+    id: createPrefixedId("idem"),
     ...result,
     createdAt: committedAt,
-    expiresAt: completed ? committedAt + IDEMPOTENCY_RESULT_TTL_MS : null,
+    expiresAt: expiresAtOf(result, committedAt),
   };
+}
+
+/**
+ * 複数の単位で確定する操作の、次の単位を確定した後の結果を返す。
+ * IDと作成日時は保ち、残りがなくなった結果は、その単位の確定から24時間有効とする。
+ * @see ./idempotency-result.test.ts
+ */
+export function progressIdempotencyResult<TData>(
+  result: IdempotencyResult<TData>,
+  { data, committedAt, ...pending }: { data: TData; committedAt: number } & IdempotencyPending,
+): IdempotencyResult<TData> {
+  return { ...result, ...pending, data, expiresAt: expiresAtOf(pending, committedAt) };
+}
+
+// --------------------------------------------------
+
+/**
+ * 残りがなければ確定から24時間後を、残りがあれば`null`を有効期限として返す。
+ */
+function expiresAtOf(pending: IdempotencyPending, committedAt: number): number | null {
+  return completionOf(pending) === "COMPLETED" ? committedAt + IDEMPOTENCY_RESULT_TTL_MS : null;
 }

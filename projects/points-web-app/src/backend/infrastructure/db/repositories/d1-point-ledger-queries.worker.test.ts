@@ -142,8 +142,8 @@ function idempotencyResultOf(idempotencyKey: string) {
     resultId: null,
     data: {},
     committedAt: NOW,
-    completed: true,
     followUpPending: false,
+    inputPending: false,
   });
   return {
     queries: [...saveIdempotencyResultQueries(db, result)],
