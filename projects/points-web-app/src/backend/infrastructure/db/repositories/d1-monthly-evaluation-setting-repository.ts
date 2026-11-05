@@ -471,7 +471,9 @@ export class D1MonthlyEvaluationSettingRepository implements MonthlyEvaluationSe
 
 /**
  * 代用元の月ごとに、時点までに登録した採用中の元評価と、受取先ごとに受けた額の行を読む問い合わせを返す。
- * 元評価から受けた額は、元評価を元取引とする根と分配の受取の行を、時点`at`の文脈の帰属ごとに合計する。
+ * 元評価から受けた額は、元評価を元取引とする根と分配の受取の行を、今の帰属ごとに合計する。
+ * 新しい組は、確定の原子処理で位置が後の契機と代用元の軸を変え得る契機がないことを照らすため、今の帰属は組の位置の文脈の帰属と一致する。
+ * 時点`at`は、元評価の凍結（`at`以前に登録したもの）と採用の判定にだけ使う。
  * 代用評価の組は、組の全行が組の最初の根を元取引とするため、同じ条件で森全体を集計できる。
  * 受領待ちの額は、受領で増減対象の本人が決まるだけで行は増えないため、一度だけ数える。
  * 月別設定の確定の試算と、訂正の契機の計算で使う。
@@ -490,7 +492,7 @@ export function substitutionInputQueries(
       .select({
         ledgerEntryId: sourceEvaluation.id,
         createdAt: sourceEvaluation.createdAt,
-        recipientKey: identitySql(target, at).as("recipient_identity"),
+        recipientKey: identitySql(target).as("recipient_identity"),
         amounts: sql<string>`json_group_array(${row.deltaAmount})`,
       })
       .from(sourceEvaluation)
@@ -522,7 +524,7 @@ export function substitutionInputQueries(
               ),
         ),
       )
-      .groupBy(sourceEvaluation.id, identitySql(target, at))
+      .groupBy(sourceEvaluation.id, identitySql(target))
       .orderBy(asc(sourceEvaluation.createdAt), asc(sourceEvaluation.id)),
   );
 }
@@ -530,13 +532,18 @@ export function substitutionInputQueries(
 /**
  * 対象の初回行`target`の、時刻`contextAt`の文脈での帰属を受取先キーで表す式。
  * `identityAt`と同じく、文脈の時刻以前に受領した対象は受領した本人、それ以外は保存した受取先キーとする。
+ * `contextAt`を省略すると今の帰属とし、受領済みの対象は受領した本人とする。
  * @see ../../../domain/distribution/attribution.ts
  */
 export function identitySql(
   target: Record<"userId" | "recipientKey" | "receivedAt", AnySQLiteColumn>,
-  contextAt: number,
+  contextAt?: number,
 ): SQL<string> {
-  return sql<string>`CASE WHEN ${target.userId} IS NOT NULL AND ${target.receivedAt} <= ${contextAt} THEN 'USER:' || ${target.userId} ELSE ${target.recipientKey} END`;
+  const received =
+    contextAt === undefined
+      ? sql`${target.userId} IS NOT NULL`
+      : sql`${target.userId} IS NOT NULL AND ${target.receivedAt} <= ${contextAt}`;
+  return sql<string>`CASE WHEN ${received} THEN 'USER:' || ${target.userId} ELSE ${target.recipientKey} END`;
 }
 
 /**

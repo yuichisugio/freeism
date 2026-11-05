@@ -19,6 +19,7 @@ import {
   registerSetting,
   runCron,
   triggerIdOf,
+  triggerStateOf,
 } from "../../test/support/corrections";
 import {
   insertAdminMember,
@@ -44,6 +45,7 @@ import {
   versionsOf,
 } from "../../test/support/monthly-evaluation-settings";
 import { insertLedgerEntry, insertPointAccount } from "../../test/support/point-ledger";
+import { claimForTest } from "../../test/support/receipts";
 import { insertUser } from "../../test/support/user-rows";
 
 const DAY_MS = 86_400_000;
@@ -571,6 +573,57 @@ describe("訂正の契機の段階2（代用評価の組）", () => {
 
     expect((await resumed.json<{ data: CommitData }>()).data.completion).toBe("COMPLETED");
     expect(await rootKeysOf(targetId)).toEqual([`USER:${personA}=5`]);
+  });
+
+  it("契機の確定の後、組を作る前に元評価の宛先を受領すると、受領した本人の根で組を作り、最初から本人の場合と同じ額を反映する", async () => {
+    const { browser, userId, targetId, sourceId } = await setUpTargetAndSource();
+    const personB = await insertUser();
+    const destination = recipientKeyOf({
+      type: "PROVIDER_ACCOUNT",
+      provider: "github",
+      providerAccountId: crypto.randomUUID(),
+    });
+    await registerEvaluation({
+      criterionId: sourceId,
+      evaluationMonth: M2,
+      userId,
+      recipientKey: destination,
+      amount: "100",
+    });
+    // 代用元の月を付与先にする未完了の契機（段階1は完了）がある間は、組を作らずに待つ。
+    const sourceVersion = await insertSetting(sourceId, M2, userId, { mode: "DIRECT" });
+    const blockingTrigger = await insertOpenTrigger(sourceVersion);
+    await env.DB.prepare("UPDATE correction_trigger SET corrections_completed_at = 1 WHERE id = ?")
+      .bind(blockingTrigger)
+      .run();
+    const { response, send } = await previewAndCommit(browser, targetId, [
+      substitutionItem(sourceId, M2, "1"),
+    ]);
+    expect((await response.json<{ data: CommitData }>()).data.completion).toBe("INCOMPLETE");
+    expect(await storedRootsOf(targetId, M2)).toEqual([]);
+
+    // 付与先の契機の基準時刻より後に、Bさんが元評価の宛先を受領する。
+    const receipt = await claimForTest({ userId: personB, recipientKeys: [destination] });
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      if ((await advanceTriggerWithin(receipt.triggerId, 50)) === "COMPLETED") break;
+    }
+    expect(await triggerStateOf(receipt.triggerId)).toMatchObject({
+      completed_at: expect.any(Number),
+    });
+    await env.DB.prepare("UPDATE correction_trigger SET completed_at = 1 WHERE id = ?")
+      .bind(blockingTrigger)
+      .run();
+
+    const resumed = await send();
+
+    expect((await resumed.json<{ data: CommitData }>()).data.completion).toBe("COMPLETED");
+    expect(await storedRootsOf(targetId, M2)).toEqual([
+      expect.objectContaining({ recipient_key: `USER:${personB}`, user_id: personB }),
+    ]);
+    expect(await accountOf(personB, targetId)).toEqual({
+      balance: "100",
+      evaluation_total: "100",
+    });
   });
 });
 

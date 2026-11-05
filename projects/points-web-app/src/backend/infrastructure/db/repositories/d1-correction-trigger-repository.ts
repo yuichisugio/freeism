@@ -800,8 +800,9 @@ function sourceChangingCondition(
  * (a) 受領した対象の元取引と、(c) その元取引を元評価にする代用評価の組は、索引`(receipt_representative_ledger_entry_id)`で受領した対象から引く。
  * (a′) 受領した対象の受取先キーを持つ未受領の対象は、部分索引`(recipient_key) WHERE 未受領の初回行`で引く。
  * (b) 種の軸を種の位置より後に重みとして読んだ元取引は、索引`(evaluation_criterion_id, reference_at, origin_ledger_entry_id)`で引く。
- * (b)は、受領した本人と受領した宛先のうち2つ以上が重みに現れる位置より後に読んだ元取引に絞れるが、種の位置より後に読んだ元取引を全部候補にする。
- * @see ../../../../../docs/specification/v0.2.1/details/all.ja.md#帰属統合と訂正対象
+ * (b)は、種の位置より後に重みとして読んだ元取引を全部候補にする。
+ * 同じ受取先キーの対象が受領した分と受領していない分に分かれると、重みが本人と宛先に分かれて、受取の対象も不成立の行もない元取引の結果が変わり得るため、それ以上は絞らない。
+ * @see ../../../../../docs/specification/v0.2.1/details/all.ja.md#後続取引への訂正
  */
 function receiptCandidatesQuery(
   db: DrizzleD1Database,

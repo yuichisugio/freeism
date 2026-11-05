@@ -53,6 +53,8 @@ export const correctionTrigger = sqliteTable(
     index("correction_trigger_open_reference_at_idx")
       .on(table.referenceAt, table.id)
       .where(sql`${table.completedAt} IS NULL`),
+    // 確定の位置の検査と受領の時刻を決める最大値は、完了した契機も含めて位置で引く。
+    index("correction_trigger_reference_at_idx").on(table.referenceAt, table.id),
     // 再送で結果の契機を選ぶ。
     // 冪等性の結果を消すときの`SET NULL`でも引くため、完了した契機も含める。
     index("correction_trigger_idempotency_result_idx").on(table.idempotencyResultId),

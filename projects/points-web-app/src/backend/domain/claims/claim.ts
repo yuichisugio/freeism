@@ -206,7 +206,7 @@ export function claimValidationHashOf(
 /**
  * 受領の契機の閉包の種を、評価軸IDの順に返す。
  * 累計評価額へ反映する対象の軸ごとに、元取引の位置が最も前のものとし、譲渡が起点の受取（反映しない対象）は種にしない。
- * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#帰属統合と訂正対象
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#後続取引への訂正
  * @see ./claim.test.ts
  */
 export function claimSeedsOf(
