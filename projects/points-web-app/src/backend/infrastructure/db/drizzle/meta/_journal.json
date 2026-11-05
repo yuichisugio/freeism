@@ -78,6 +78,13 @@
       "when": 1793860065361,
       "tag": "0010_trigger-pending-group",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1793869461696,
+      "tag": "0011_receipt-trigger",
+      "breakpoints": true
     }
   ]
 }

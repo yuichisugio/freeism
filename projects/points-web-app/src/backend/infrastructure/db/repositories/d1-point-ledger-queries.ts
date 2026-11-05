@@ -10,8 +10,10 @@ import {
   type AccountWrite,
   accountKeyOf,
 } from "../../../domain/points/point-account-plan";
+import { parseRecipientKey } from "../../../domain/distribution/recipient-key";
 import type { NewLedgerEntry } from "../../../domain/points/point-ledger-entry";
 import { isNotNullViolation } from "../d1-errors";
+import { ledgerRecipientUrl } from "../schema/ledger-recipient-url";
 import { pointAccount, pointLedgerEntry } from "../schema/point-ledger";
 
 /**
@@ -34,6 +36,7 @@ const utf8 = new TextEncoder();
 /**
  * 増減履歴の追記と口座の最終値の保存を、業務変更と同じ`db.batch()`へ入れる文を返す。
  * 履歴と口座はそれぞれJSONの配列1つを`json_each`で展開して書き、JSONが上限を超える場合は渡した順のまま複数の文に分ける。
+ * URL候補を宛先にした対象の初回行は、受領でURLから引けるよう、受取先キーの正規化したURL候補ごとに補助表へも書く。
  * 親の行・初回行を先に渡せば、分けた後も参照先の行が先に挿入される。
  * 口座は、読んだ時点の`version`の次の値で保存する。
  * 読んだ後にほかの要求が口座を更新・作成していれば`version`がNULLになり、NOT NULLの違反でbatch全体を取り消す。
@@ -61,6 +64,11 @@ export function pointLedgerCommitQueries(
       .select(
         selectFromJsonEach(LEDGER_COLUMNS, rows, { createdAt: sql`${now}`, version: sql`1` }),
       ),
+  );
+  const recipientUrlQueries = jsonArrayChunks(entries.flatMap(recipientUrlRowsOf)).map((rows) =>
+    db
+      .insert(ledgerRecipientUrl)
+      .select(sql`SELECT value ->> 0, value ->> 1 FROM json_each(${rows})`),
   );
   const accountRows = accountWrites.map((write) => {
     const values: AccountValues = {
@@ -91,7 +99,7 @@ export function pointLedgerCommitQueries(
         },
       }),
   );
-  return [...ledgerQueries, ...accountQueries];
+  return [...ledgerQueries, ...recipientUrlQueries, ...accountQueries];
 }
 
 /**
@@ -144,6 +152,16 @@ type LedgerValues = Omit<typeof pointLedgerEntry.$inferInsert, "createdAt" | "ve
  * 口座の1行として保存する値。
  */
 type AccountValues = Omit<typeof pointAccount.$inferInsert, "createdAt" | "updatedAt">;
+
+/**
+ * URL候補を宛先にした対象の初回行から、補助表の`[正規化したURL, 初回行ID]`の組を作る。
+ * それ以外の行は組を持たない。
+ */
+function recipientUrlRowsOf({ id, targetLedgerEntryId, recipientKey }: NewLedgerEntry): string[][] {
+  if (id !== targetLedgerEntryId || recipientKey === undefined) return [];
+  const recipient = parseRecipientKey(recipientKey);
+  return recipient.type === "URL" ? recipient.profileUrls.map((url) => [url, id]) : [];
+}
 
 /**
  * 1行の値を、列名をキーとし、列の保存形式（金額の文字列、真偽値の0・1など）の値を持つJSONの要素にする。

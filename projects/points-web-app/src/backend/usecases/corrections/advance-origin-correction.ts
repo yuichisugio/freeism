@@ -13,11 +13,11 @@ import {
   type DistributionStage,
   rootNodeOf,
 } from "../../domain/distribution/distribution-tree";
+import { identityAt } from "../../domain/distribution/attribution";
 import {
   compareRecipientKeys,
   parseRecipientKey,
   recipientColumnsOf,
-  recipientKeyOf,
 } from "../../domain/distribution/recipient-key";
 import { createPrefixedId } from "../../domain/ids/prefixed-id";
 import { fromTicks, toTicks } from "../../domain/money/amount-ticks";
@@ -77,13 +77,14 @@ const COMMIT_ATTEMPTS = 2;
  * 根の新しい額は、直接評価なら契機の基準時刻までのバージョンで採用中の登録額（採用しなければ0）とする。
  * 代用評価の組なら、契機の基準時刻に適用するバージョンが組の元評価の軸を代用元にする代用評価のとき、元評価の今の額から組の単位で計算し、そうでなければ全員0とする。
  * それ以外の元取引は、根の額を変えない。
- * 森の全体を、元取引の基準時刻の本人設定・パッケージ・分配方式・最小単位と、契機の位置を文脈にした重みで、毎回最初から計算し直す。
+ * 森の全体を、元取引の基準時刻の本人設定・パッケージ・分配方式・最小単位と、契機の位置を文脈にした重みと帰属で、毎回最初から計算し直す。
  * 元取引の根はどれも位置が同じため、本人設定と軸ごとの重みは1回だけ読み、深さと根の木をまたいで使い回す。
  * 旧結果との対応は`planCorrectionRows`に任せ、今の契機の行がない対象だけを、根を先に、受取段階が1,000以下の回ごとに確定する。
  * 行は訂正の行（`is_correction = 1`、今の契機）とし、既存の対象には初回行と末尾の行へつなぐ差額、新しい対象には自分を初回行とする行を、差額が0でも書く。
  * 口座へは残高で拒否せずに反映し、負の残高も確定する。
  * 元取引の最後の回のbatchで、契機の掃き出しのカーソルを元取引の位置へ進める。
- * 予算が足りないとき、口座の競合が続くとき、同時の実行が先に同じ行を確定していたときは、確定済みの回までで`INCOMPLETE`を返す。
+ * 予算が足りないとき、口座の競合が続くとき、同時の実行が先に同じ行を確定していたとき、本人が未確定として差額を書く対象が読んだ後に受領されていたときは、確定済みの回までで`INCOMPLETE`を返す。
+ * 受領された対象は、次の実行で読み直して受領した本人へ差額を書く。
  * 確定の時刻は、`now`と契機の基準時刻の遅い方とする。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#元の分配時点の条件での再計算
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#後続取引への訂正
@@ -122,7 +123,7 @@ export async function advanceOriginCorrection(
   if (loader.stopped) return "INCOMPLETE";
   const plan = planCorrectionRows(
     { mode, roots, stages },
-    { correctionTriggerId: trigger.id, rows: committedRowsOf(origin) },
+    { correctionTriggerId: trigger.id, rows: committedRowsOf(origin, trigger) },
   );
   const committer = new CorrectionCommitter(deps, origin, trigger, plan.targetIds, budget, {
     committedAt: Math.max(now, trigger.at),
@@ -149,7 +150,7 @@ export async function advanceOriginCorrection(
 
 /**
  * 根の新しい額の節を、受取先キーの順に返す。
- * 受取先キーは、旧結果と同じく今の帰属（受領した根は受領した本人）とする。
+ * 受取先キーは、旧結果と同じく契機の文脈の帰属（契機の時刻以前に受領した根は受領した本人）とする。
  */
 function newRootsOf(origin: CorrectedOrigin, trigger: LedgerPosition): DistributionNode[] {
   const { entryType, rows, monthVersions, substitutionSource, unitTicks } = origin;
@@ -158,7 +159,7 @@ function newRootsOf(origin: CorrectedOrigin, trigger: LedgerPosition): Distribut
   if (entryType === "DIRECT_EVALUATION") {
     const initial = rows.find(({ id }) => id === origin.originLedgerEntryId)!;
     const adopted = isDirectEvaluationAdopted(origin.referenceAt, monthVersions, trigger.at);
-    roots = [rootNodeOf(identityOf(initial), adopted ? initial.deltaTicks : 0n)];
+    roots = [rootNodeOf(identityOf(initial, trigger), adopted ? initial.deltaTicks : 0n)];
   } else if (entryType === "SUBSTITUTION_EVALUATION") {
     const recalculates =
       applied?.evaluationMode === "SUBSTITUTION" &&
@@ -177,7 +178,7 @@ function newRootsOf(origin: CorrectedOrigin, trigger: LedgerPosition): Distribut
       .filter((row) => row.id === row.targetLedgerEntryId && row.entryType === rootType)
       .map((initial) =>
         rootNodeOf(
-          identityOf(initial),
+          identityOf(initial, trigger),
           rows
             .filter(
               (row) =>
@@ -194,9 +195,10 @@ function newRootsOf(origin: CorrectedOrigin, trigger: LedgerPosition): Distribut
 
 /**
  * 元取引の全行のうち、根の対象と分配の対象の行を、訂正の計画に渡す行にする。
+ * 受取先キーは、対象の初回行の契機の文脈の帰属とする。
  * 譲渡の引き落としの行は、分配の木の外にあるため含めない。
  */
-function committedRowsOf(origin: CorrectedOrigin): CommittedOriginRow[] {
+function committedRowsOf(origin: CorrectedOrigin, trigger: LedgerPosition): CommittedOriginRow[] {
   const rootType = rootTypeOf(origin.entryType);
   const initials = new Map(
     origin.rows.filter((row) => row.id === row.targetLedgerEntryId).map((row) => [row.id, row]),
@@ -207,9 +209,10 @@ function committedRowsOf(origin: CorrectedOrigin): CommittedOriginRow[] {
       id: row.id,
       targetLedgerEntryId: row.targetLedgerEntryId,
       previousLedgerEntryId: row.previousLedgerEntryId,
-      recipientKey: identityOf(row),
+      recipientKey: identityOf(initial, trigger),
       deltaTicks: row.deltaTicks,
       correctionTriggerId: row.correctionTriggerId,
+      receivedAt: row.receivedAt,
     };
     if (isDistributionEntryType(initial.entryType)) {
       return [
@@ -235,10 +238,11 @@ function rootTypeOf(entryType: LedgerEntryType): LedgerEntryType {
 }
 
 /**
- * 行の増減対象の本人（決まっていなければ保存した受取先キー）を、受取先キーにする。
+ * 対象の初回行の、契機の文脈での帰属を受取先キーにする。
+ * 元取引の行は、どれも受取先キーを持つ。
  */
-function identityOf({ userId, recipientKey }: CorrectedOriginRow): string {
-  return userId === null ? recipientKey! : recipientKeyOf({ type: "USER", userId });
+function identityOf(initial: CorrectedOriginRow, trigger: LedgerPosition): string {
+  return identityAt({ ...initial, recipientKey: initial.recipientKey! }, trigger.at);
 }
 
 /**

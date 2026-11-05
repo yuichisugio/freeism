@@ -3,6 +3,7 @@ import type { DrizzleD1Database } from "drizzle-orm/d1";
 import { alias, type AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 
 import type { CommittedDistributionRow } from "../../../domain/distribution/commit-units";
+import { identityAt } from "../../../domain/distribution/attribution";
 import type { LedgerPosition } from "../../../domain/distribution/correction-closure";
 import { recipientKeyOf } from "../../../domain/distribution/recipient-key";
 import { toTicks } from "../../../domain/money/amount-ticks";
@@ -48,18 +49,25 @@ export class D1DistributionRepository implements DistributionRepository {
 
   async listFollowUpOrigins({
     idempotencyResultId,
+    before,
     limit,
   }: {
     idempotencyResultId?: string;
+    before?: LedgerPosition;
     limit: number;
   }): Promise<string[]> {
     const rows = await this.db
       .select({ originLedgerEntryId: ledgerFollowUp.originLedgerEntryId })
       .from(ledgerFollowUp)
       .where(
-        idempotencyResultId === undefined
-          ? undefined
-          : eq(ledgerFollowUp.idempotencyResultId, idempotencyResultId),
+        and(
+          idempotencyResultId === undefined
+            ? undefined
+            : eq(ledgerFollowUp.idempotencyResultId, idempotencyResultId),
+          before === undefined
+            ? undefined
+            : sql`(${ledgerFollowUp.referenceAt}, ${ledgerFollowUp.originLedgerEntryId}) < (${before.at}, ${before.id})`,
+        ),
       )
       .orderBy(asc(ledgerFollowUp.referenceAt), asc(ledgerFollowUp.originLedgerEntryId))
       .limit(limit);
@@ -109,6 +117,7 @@ export class D1DistributionRepository implements DistributionRepository {
           parentLedgerEntryId: pointLedgerEntry.parentLedgerEntryId,
           recipientKey: pointLedgerEntry.recipientKey,
           userId: pointLedgerEntry.userId,
+          receivedAt: pointLedgerEntry.receivedAt,
           deltaAmount: pointLedgerEntry.deltaAmount,
           evaluationMonth: pointLedgerEntry.evaluationMonth,
         })
@@ -148,8 +157,11 @@ export class D1DistributionRepository implements DistributionRepository {
         .filter((row) => row.entryType === rootType && !row.isCorrection)
         .map((row) => ({
           ledgerEntryId: row.id,
-          // 後から受領した根は、受領した本人として分配する。
-          recipientKey: row.userId === null ? row.recipientKey! : userKeyOf(row.userId),
+          // 根の帰属は元取引の位置の文脈で決め、それより後に受領した根は宛先のまま分配する。
+          recipientKey: identityAt(
+            { ...row, recipientKey: row.recipientKey! },
+            settings.referenceAt,
+          ),
           receivedTicks: toTicks(row.deltaAmount),
         })),
       committedRows,
@@ -321,7 +333,7 @@ export class D1DistributionRepository implements DistributionRepository {
           ),
         )
         .groupBy(entry.evaluationCriterionId, entry.userId, entry.recipientKey),
-      // 元取引の位置が前で、対象の宛先を基準時刻以降に本人が受領した行のうち、重みに数える行。
+      // 元取引の位置が前で、対象の宛先を文脈の時刻より後に本人が受領した行のうち、重みに数える行。
       this.db
         .select({
           evaluationCriterionId: entry.evaluationCriterionId,
@@ -336,7 +348,7 @@ export class D1DistributionRepository implements DistributionRepository {
         .where(
           and(
             isCalculationCriterion(target.evaluationCriterionId),
-            gte(target.receivedAt, referenceAt),
+            sql`${target.receivedAt} > ${context.at}`,
             sql`${target.recipientKey} NOT LIKE 'USER:%'`,
             affectsEvaluationTotal(target.affectsEvaluationTotal),
             affectsEvaluationTotal(entry.affectsEvaluationTotal),
@@ -368,7 +380,7 @@ export class D1DistributionRepository implements DistributionRepository {
       const recipientKey = row.userId === null ? row.recipientKey! : userKeyOf(row.userId);
       add(row.evaluationCriterionId, recipientKey, -sumOfAmounts(row.amounts));
     }
-    // 帰属を元取引の位置に固定し、受領した本人から受領前の宛先へ移す。
+    // 帰属を文脈の位置で決め、文脈より後に受領した分は、受領した本人から受領前の宛先へ移す。
     // 契機の位置が文脈より後の訂正の行は、上で本人から引いたため移さない。
     for (const row of lateReceivedEntries) {
       const ticks = sumOfAmounts(row.amounts);

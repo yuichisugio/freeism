@@ -12,7 +12,7 @@ import {
   type DistributionStage,
   rootNodeOf,
 } from "./distribution-tree";
-import { compareRecipientKeys } from "./recipient-key";
+import { compareRecipientKeys, compareTexts } from "./recipient-key";
 
 /**
  * 訂正の契機の条件で計算し直した、1つの元取引の新しい結果全体。
@@ -27,7 +27,8 @@ export interface RecalculatedForest {
 
 /**
  * 確定済みの行の、訂正の計画に使う列。
- * `recipientKey`は、新しい結果の計算と同じ今の帰属の受取先キーとする。
+ * `recipientKey`は、新しい結果の計算と同じ文脈の帰属の受取先キーとする。
+ * `receivedAt`は、初回行の受領日時（未受領と初回行でない行は`null`）とする。
  */
 interface CommittedRowColumns {
   id: string;
@@ -36,6 +37,7 @@ interface CommittedRowColumns {
   recipientKey: string;
   deltaTicks: bigint;
   correctionTriggerId: string | null;
+  receivedAt: number | null;
 }
 
 /**
@@ -102,6 +104,9 @@ export interface CorrectionPlan {
 /**
  * 新しい結果全体と旧結果の確定済みの行から、訂正の行を計画する。
  * 新旧の対象は、経路（分配元の対象・種別・受取先キー）で対応させる。
+ * 帰属統合で同じ経路の旧対象が複数あれば、初回行の`(受領日時, ID)`が最も小さい対象を対応させ、残りは部分木ごと0へ訂正する。
+ * 未受領の対象の受領日時は、どの受領よりも後として比べる。
+ * 後から別の受領で統合しても、残す対象は変わらない。
  * 旧結果の額は、対象ごとに今の契機以外の行（初回行と訂正差額）の合計とし、新しい結果にない旧対象は0へ訂正する。
  * 分配の成立・不成立が変われば、引き落としか不成立の旧対象を0へ訂正し、新しい種別の対象を作る。
  * 並びは、新しい結果の処理順の後に、旧結果にだけある対象を旧結果の木の順とし、差額が0の対象も含める。
@@ -115,12 +120,9 @@ export function planCorrectionRows(
   committed: CommittedOrigin,
 ): CorrectionPlan {
   const { roots: oldRoots, children: oldChildren } = oldTargetsOf(committed);
-  const rootsByKey = new Map(oldRoots.map((target) => [target.recipientKey, target]));
-  const childrenByPath = new Map(
-    oldChildren.map((target) => [
-      pathKeyOf(target.parentLedgerEntryId, target.entryType, target.recipientKey),
-      target,
-    ]),
+  const rootsByKey = earliestReceivedBy(oldRoots, ({ recipientKey }) => recipientKey);
+  const childrenByPath = earliestReceivedBy(oldChildren, (target) =>
+    pathKeyOf(target.parentLedgerEntryId, target.entryType, target.recipientKey),
   );
   const matched = new Set<OldTarget>();
   const targetIds = new Map<DistributionNode, string>();
@@ -186,9 +188,11 @@ export function planCorrectionRows(
 /**
  * 旧結果の1つの対象。
  * `ticks`は今の契機以外の行の合計、`corrected`は今の契機の行があるかとする。
+ * `receivedAt`は対象の初回行の受領日時とする。
  */
 interface OldTarget extends CorrectionTarget {
   recipientKey: string;
+  receivedAt: number | null;
   ticks: bigint;
   corrected: boolean;
 }
@@ -236,6 +240,7 @@ function oldTargetsOf({ correctionTriggerId, rows }: CommittedOrigin): {
       ledgerEntryId,
       lastLedgerEntryId: targetRows.find(({ id }) => !previousIds.has(id))!.id,
       recipientKey: initial.recipientKey,
+      receivedAt: initial.receivedAt,
       ticks: targetRows
         .filter((row) => row.correctionTriggerId !== correctionTriggerId)
         .reduce((sum, { deltaTicks }) => sum + deltaTicks, 0n),
@@ -249,6 +254,26 @@ function oldTargetsOf({ correctionTriggerId, rows }: CommittedOrigin): {
     }
   }
   return { roots, children };
+}
+
+/**
+ * 旧結果の対象を、キーごとに初回行の`(受領日時, ID)`が最も小さい1件にまとめる。
+ */
+function earliestReceivedBy<Target extends OldTarget>(
+  targets: readonly Target[],
+  keyOf: (target: Target) => string,
+): Map<string, Target> {
+  const receivedOrder = ({ receivedAt }: OldTarget) => receivedAt ?? Number.POSITIVE_INFINITY;
+  const earliest = new Map<string, Target>();
+  for (const target of targets.toSorted(
+    (left, right) =>
+      receivedOrder(left) - receivedOrder(right) ||
+      compareTexts(left.ledgerEntryId, right.ledgerEntryId),
+  )) {
+    const key = keyOf(target);
+    if (!earliest.has(key)) earliest.set(key, target);
+  }
+  return earliest;
 }
 
 /**

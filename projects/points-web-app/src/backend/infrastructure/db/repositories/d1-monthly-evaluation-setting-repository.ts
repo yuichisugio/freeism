@@ -471,7 +471,7 @@ export class D1MonthlyEvaluationSettingRepository implements MonthlyEvaluationSe
 
 /**
  * 代用元の月ごとに、時点までに登録した採用中の元評価と、受取先ごとに受けた額の行を読む問い合わせを返す。
- * 元評価から受けた額は、元評価を元取引とする根と分配の受取の行を、増減対象の本人（決まっていなければ受取先キー）ごとに合計する。
+ * 元評価から受けた額は、元評価を元取引とする根と分配の受取の行を、時点`at`の文脈の帰属ごとに合計する。
  * 代用評価の組は、組の全行が組の最初の根を元取引とするため、同じ条件で森全体を集計できる。
  * 受領待ちの額は、受領で増減対象の本人が決まるだけで行は増えないため、一度だけ数える。
  * 月別設定の確定の試算と、訂正の契機の計算で使う。
@@ -490,8 +490,7 @@ export function substitutionInputQueries(
       .select({
         ledgerEntryId: sourceEvaluation.id,
         createdAt: sourceEvaluation.createdAt,
-        userId: target.userId,
-        recipientKey: target.recipientKey,
+        recipientKey: identitySql(target, at).as("recipient_identity"),
         amounts: sql<string>`json_group_array(${row.deltaAmount})`,
       })
       .from(sourceEvaluation)
@@ -523,48 +522,52 @@ export function substitutionInputQueries(
               ),
         ),
       )
-      .groupBy(sourceEvaluation.id, identitySql(target))
+      .groupBy(sourceEvaluation.id, identitySql(target, at))
       .orderBy(asc(sourceEvaluation.createdAt), asc(sourceEvaluation.id)),
   );
 }
 
 /**
- * 増減対象の本人（決まっていなければ受取先キー）を表す式。
+ * 対象の初回行`target`の、時刻`contextAt`の文脈での帰属を受取先キーで表す式。
+ * `identityAt`と同じく、文脈の時刻以前に受領した対象は受領した本人、それ以外は保存した受取先キーとする。
+ * @see ../../../domain/distribution/attribution.ts
  */
-export function identitySql(target: Record<"userId" | "recipientKey", AnySQLiteColumn>): SQL {
-  return sql`CASE WHEN ${target.userId} IS NULL THEN ${target.recipientKey} ELSE 'USER:' || ${target.userId} END`;
+export function identitySql(
+  target: Record<"userId" | "recipientKey" | "receivedAt", AnySQLiteColumn>,
+  contextAt: number,
+): SQL<string> {
+  return sql<string>`CASE WHEN ${target.userId} IS NOT NULL AND ${target.receivedAt} <= ${contextAt} THEN 'USER:' || ${target.userId} ELSE ${target.recipientKey} END`;
 }
 
 /**
  * 増減対象の本人（決まっていなければ受取先キー）を、受取先キーにする。
- * `identitySql`と同じ規則とする。
+ * 試算の今の帰属に使い、受領済みの対象は受領した本人とする。
  */
 function identityOf(userId: string | null, recipientKey: string): string {
   return userId === null ? recipientKey : recipientKeyOf({ type: "USER", userId });
 }
 
 /**
- * `substitutionInputQueries`の元評価と受取先ごとの行を、元評価ごとの寄与にまとめる。
+ * `substitutionInputQueries`の元評価と帰属ごとの行を、元評価ごとの寄与にまとめる。
  * 行は元評価の`(createdAt, id)`の順に並んでいる。
  */
 export function sourceEvaluationsOf(
   rows: readonly {
     ledgerEntryId: string;
     createdAt: number;
-    userId: string | null;
-    recipientKey: string | null;
+    recipientKey: string;
     amounts: string;
   }[],
 ): StoredSubstitutionSourceEvaluation[] {
   const evaluations: StoredSubstitutionSourceEvaluation[] = [];
-  for (const { ledgerEntryId, createdAt, userId, recipientKey, amounts } of rows) {
+  for (const { ledgerEntryId, createdAt, recipientKey, amounts } of rows) {
     let evaluation = evaluations.at(-1);
     if (evaluation?.ledgerEntryId !== ledgerEntryId) {
       evaluation = { ledgerEntryId, createdAt, contributions: [] };
       evaluations.push(evaluation);
     }
     (evaluation.contributions as { recipientKey: string; ticks: bigint }[]).push({
-      recipientKey: identityOf(userId, recipientKey!),
+      recipientKey,
       ticks: sumOfAmounts(amounts),
     });
   }

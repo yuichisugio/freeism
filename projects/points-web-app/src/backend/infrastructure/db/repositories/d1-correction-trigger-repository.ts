@@ -37,10 +37,12 @@ import type {
   CorrectionTriggerRepository,
   CorrectionTriggerState,
   MonthlyEvaluationOrigin,
+  MonthlyEvaluationTriggerState,
   OriginCorrectionCommit,
+  OriginCorrectionCommitOutcome,
+  ReceiptTriggerState,
   SweepCandidate,
 } from "../../../usecases/ports/correction-trigger-repository";
-import type { DistributionCommitOutcome } from "../../../usecases/ports/distribution-repository";
 import type {
   MonthlyEvaluationSettingVersion,
   SubstitutionInputQuery,
@@ -86,9 +88,11 @@ export class D1CorrectionTriggerRepository implements CorrectionTriggerRepositor
 
   async listOpenTriggerIds({
     idempotencyResultId,
+    before,
     limit,
   }: {
     idempotencyResultId?: string;
+    before?: LedgerPosition;
     limit: number;
   }): Promise<string[]> {
     // 結果を指定すれば索引`(idempotency_result_id)`、しなければ部分索引`(reference_at, id) WHERE completed_at IS NULL`で引く。
@@ -100,12 +104,31 @@ export class D1CorrectionTriggerRepository implements CorrectionTriggerRepositor
           idempotencyResultId === undefined
             ? undefined
             : eq(correctionTrigger.idempotencyResultId, idempotencyResultId),
+          before === undefined
+            ? undefined
+            : sql`(${correctionTrigger.referenceAt}, ${correctionTrigger.id}) < (${before.at}, ${before.id})`,
           isNull(correctionTrigger.completedAt),
         ),
       )
       .orderBy(asc(correctionTrigger.referenceAt), asc(correctionTrigger.id))
       .limit(limit);
     return rows.map(({ id }) => id);
+  }
+
+  async findEarliestOpenPosition(idempotencyResultId: string): Promise<LedgerPosition | null> {
+    // 結果の契機は索引`(idempotency_result_id)`、続きは索引`(idempotency_result_id, reference_at, origin_ledger_entry_id)`で引く。
+    const positions = sql`
+      SELECT reference_at AS at, id FROM correction_trigger
+      WHERE idempotency_result_id = ${idempotencyResultId} AND completed_at IS NULL
+      UNION ALL
+      SELECT reference_at, origin_ledger_entry_id FROM ledger_follow_up
+      WHERE idempotency_result_id = ${idempotencyResultId}`;
+    const [earliest] = await this.db
+      .select({ at: sql<number>`positions.at`, id: sql<string>`positions.id` })
+      .from(sql`(${positions}) AS positions`)
+      .orderBy(sql`positions.at`, sql`positions.id`)
+      .limit(1);
+    return earliest ?? null;
   }
 
   async findTrigger(triggerId: string, unitAt: number): Promise<CorrectionTriggerState | null> {
@@ -135,6 +158,9 @@ export class D1CorrectionTriggerRepository implements CorrectionTriggerRepositor
           sweepReferenceAt: trigger.sweepReferenceAt,
           sweepOriginLedgerEntryId: trigger.sweepOriginLedgerEntryId,
           pendingGroupOriginLedgerEntryId: trigger.pendingGroupOriginLedgerEntryId,
+          kind: trigger.kind,
+          receiptLedgerEntryId: trigger.receiptLedgerEntryId,
+          seeds: trigger.seeds,
           versionId: trigger.monthlyEvaluationSettingVersionId,
           sourceCorrections: exists(
             this.db
@@ -167,7 +193,7 @@ export class D1CorrectionTriggerRepository implements CorrectionTriggerRepositor
                 ),
               ),
           ).mapWith(Boolean),
-          minimumUnit: sql<string>`(${this.db
+          minimumUnit: sql<string | null>`(${this.db
             .select({ minimumUnit: unit.minimumUnit })
             .from(unit)
             .where(
@@ -180,7 +206,8 @@ export class D1CorrectionTriggerRepository implements CorrectionTriggerRepositor
             .limit(1)})`,
         })
         .from(trigger)
-        .innerJoin(version, eq(version.id, trigger.monthlyEvaluationSettingVersionId))
+        // 受領の契機は月別設定のバージョンを持たないため、外部結合にする。
+        .leftJoin(version, eq(version.id, trigger.monthlyEvaluationSettingVersionId))
         .where(and(eq(trigger.id, triggerId), isNull(trigger.completedAt))),
       // 契機の付与先の月と、代用元の同じ月の全バージョン。
       this.db
@@ -216,12 +243,7 @@ export class D1CorrectionTriggerRepository implements CorrectionTriggerRepositor
     ]);
     const [row] = triggers;
     if (row === undefined) return null;
-    const settingVersions = versions.map((stored): MonthlyEvaluationSettingVersion => ({
-      ...stored,
-      evaluationMode: stored.evaluationMode as MonthlyEvaluationMode,
-    }));
-    const applied = settingVersions.find(({ id }) => id === row.versionId)!;
-    return {
+    const progress = {
       id: row.id,
       referenceAt: row.referenceAt,
       idempotencyResultId: row.idempotencyResultId,
@@ -233,6 +255,29 @@ export class D1CorrectionTriggerRepository implements CorrectionTriggerRepositor
           : { at: row.sweepReferenceAt, id: row.sweepOriginLedgerEntryId! },
       earlierClosures: earlierTriggers.map(({ closure }) => closure),
       pendingGroupOriginLedgerEntryId: row.pendingGroupOriginLedgerEntryId,
+    };
+    if (row.kind === "RECEIPT") {
+      // 受領の契機は、代表行と種を必ず持つ（CHECKで保つ）。
+      return {
+        ...progress,
+        kind: row.kind,
+        receiptLedgerEntryId: row.receiptLedgerEntryId!,
+        seeds: row.seeds!,
+        waits: {
+          earlierCorrections: earlierTriggers.length > 0,
+          sourceCorrections: false,
+          sourceTrigger: false,
+        },
+      };
+    }
+    const settingVersions = versions.map((stored): MonthlyEvaluationSettingVersion => ({
+      ...stored,
+      evaluationMode: stored.evaluationMode as MonthlyEvaluationMode,
+    }));
+    const applied = settingVersions.find(({ id }) => id === row.versionId)!;
+    return {
+      ...progress,
+      kind: row.kind,
       version: applied,
       targetVersions: settingVersions.filter(
         ({ evaluationCriterionId }) => evaluationCriterionId === applied.evaluationCriterionId,
@@ -246,12 +291,12 @@ export class D1CorrectionTriggerRepository implements CorrectionTriggerRepositor
         sourceCorrections: row.sourceCorrections,
         sourceTrigger: row.sourceTrigger,
       },
-      targetUnitTicks: toTicks(row.minimumUnit),
+      targetUnitTicks: toTicks(row.minimumUnit!),
     };
   }
 
   async findMonthInputs(
-    { version }: Pick<CorrectionTriggerState, "version">,
+    { version }: Pick<MonthlyEvaluationTriggerState, "version">,
     input: SubstitutionInputQuery | null,
   ): Promise<CorrectionTriggerMonthInputs> {
     const { evaluationCriterionId, evaluationMonth } = version;
@@ -457,6 +502,7 @@ export class D1CorrectionTriggerRepository implements CorrectionTriggerRepositor
     cursor,
     until,
     closure,
+    receipt,
   }: Parameters<
     CorrectionTriggerRepository["findSweepCandidate"]
   >[0]): Promise<SweepCandidate | null> {
@@ -506,13 +552,27 @@ export class D1CorrectionTriggerRepository implements CorrectionTriggerRepositor
         ) AS first
         FROM json_each(${axes}) AS axes
       ) WHERE first IS NOT NULL`;
-    const rows = await this.db
+    const candidatesQuery = this.db
       .select({
         waits: sql<number>`candidates.waits`,
         at: sql<number>`candidates.at`,
         id: sql<string>`candidates.id`,
       })
       .from(sql`(${candidates}) AS candidates`);
+    // D1は複合SELECTの項の数を少なく制限するため、受領の候補は1行の列にして同じbatchで読む。
+    const rows =
+      receipt === null
+        ? await candidatesQuery
+        : await this.db
+            .batch([candidatesQuery, receiptCandidatesQuery(this.db, receipt, inRange)])
+            .then(([common, [receiptRow]]) => [
+              ...common,
+              ...Object.values(receiptRow!).flatMap((first) => {
+                if (first === null) return [];
+                const [at, id] = JSON.parse(first) as [number, string];
+                return [{ waits: 0, at, id }];
+              }),
+            ]);
     // 位置が最も前の候補とし、同じ位置なら初回の分配を待つ候補を先にする。
     const [next] = rows.toSorted(
       (left, right) => comparePositions(left, right) || Number(right.waits) - Number(left.waits),
@@ -573,6 +633,7 @@ export class D1CorrectionTriggerRepository implements CorrectionTriggerRepositor
           substitutionSourceLedgerEntryId: pointLedgerEntry.substitutionSourceLedgerEntryId,
           recipientKey: pointLedgerEntry.recipientKey,
           userId: pointLedgerEntry.userId,
+          receivedAt: pointLedgerEntry.receivedAt,
           deltaAmount: pointLedgerEntry.deltaAmount,
           affectsEvaluationTotal: pointLedgerEntry.affectsEvaluationTotal,
           evaluationMonth: pointLedgerEntry.evaluationMonth,
@@ -600,14 +661,13 @@ export class D1CorrectionTriggerRepository implements CorrectionTriggerRepositor
         )
         .where(and(eq(origin.id, originLedgerEntryId), lte(version.effectiveAt, trigger.at)))
         .orderBy(asc(version.effectiveAt)),
-      // 代用評価の組の元評価から、各受取先が受けた今の額。
+      // 代用評価の組の元評価から、各受取先が受けた今の額を、契機の文脈の帰属ごとに合計する。
       // 重みと同じく、契機の位置が今の契機より後の訂正の行は数えない。
       this.db
         .select({
           ledgerEntryId: sourceEntry.id,
           createdAt: sourceEntry.createdAt,
-          userId: contributionTarget.userId,
-          recipientKey: contributionTarget.recipientKey,
+          recipientKey: identitySql(contributionTarget, trigger.at).as("recipient_identity"),
           amounts: sql<string>`json_group_array(${contribution.deltaAmount})`,
         })
         .from(origin)
@@ -627,7 +687,7 @@ export class D1CorrectionTriggerRepository implements CorrectionTriggerRepositor
             sql`(${contribution.isCorrection} = 0 OR (${contributionTrigger.referenceAt}, ${contributionTrigger.id}) <= (${trigger.at}, ${trigger.id}))`,
           ),
         )
-        .groupBy(sourceEntry.id, identitySql(contributionTarget)),
+        .groupBy(sourceEntry.id, identitySql(contributionTarget, trigger.at)),
     ]);
     const { minimumUnit, substitutionSourceLedgerEntryId, substitutionSourceCriterionId, ...row } =
       origins[0]!;
@@ -664,8 +724,28 @@ export class D1CorrectionTriggerRepository implements CorrectionTriggerRepositor
     origin: { originLedgerEntryId, referenceAt },
     weightCriterionIds,
     cursor,
-  }: OriginCorrectionCommit): Promise<DistributionCommitOutcome> {
+  }: OriginCorrectionCommit): Promise<OriginCorrectionCommitOutcome> {
+    // 本人が未確定として差額を書く既存の対象。
+    const unclaimedTargetIds = entries
+      .filter(
+        ({ id, targetLedgerEntryId, userId }) => id !== targetLedgerEntryId && userId === undefined,
+      )
+      .map(({ targetLedgerEntryId }) => targetLedgerEntryId);
     const [first, ...rest] = [
+      // 読んだ後に受領された対象があれば、差額が本人へ反映されないため、NOT NULLの違反でbatch全体を取り消す。
+      ...(unclaimedTargetIds.length === 0
+        ? []
+        : [
+            this.db
+              .update(correctionTrigger)
+              .set({ createdAt: sql`NULL` })
+              .where(
+                and(
+                  eq(correctionTrigger.id, triggerId),
+                  sql`EXISTS (SELECT 1 FROM json_each(${JSON.stringify(unclaimedTargetIds)}) AS targets JOIN ${pointLedgerEntry} ON ${pointLedgerEntry.id} = targets.value WHERE ${pointLedgerEntry.receivedAt} IS NOT NULL)`,
+                ),
+              ),
+          ]),
       ...pointLedgerCommitQueries(this.db, { now: committedAt, entries, accountWrites }),
       ...recordOriginAxesQueries(this.db, {
         originLedgerEntryId,
@@ -687,6 +767,7 @@ export class D1CorrectionTriggerRepository implements CorrectionTriggerRepositor
       return "COMMITTED";
     } catch (error) {
       if (isPointAccountConflict(error)) return "ACCOUNT_CONFLICT";
+      if (isNotNullViolation(error, "correction_trigger.created_at")) return "TARGET_CLAIMED";
       if (isUniqueViolation(error)) return "DUPLICATE_ROWS";
       throw error;
     }
@@ -712,6 +793,58 @@ function sourceChangingCondition(
     isNull(other.correctionsCompletedAt),
     sql`(${other.closure} IS NULL OR EXISTS (SELECT 1 FROM json_each(${other.closure}) WHERE value ->> '$.evaluationCriterionId' = ${sourceEvaluationCriterionId}))`,
   );
+}
+
+/**
+ * 受領の契機の掃き出しで足す候補を、種類ごとに位置（カーソルより後で`until`以前）が最も前の元取引の`[at, id]`のJSON配列（なければ`NULL`）にして、1行で読む問い合わせ。
+ * (a) 受領した対象の元取引と、(c) その元取引を元評価にする代用評価の組は、索引`(receipt_representative_ledger_entry_id)`で受領した対象から引く。
+ * (a′) 受領した対象の受取先キーを持つ未受領の対象は、部分索引`(recipient_key) WHERE 未受領の初回行`で引く。
+ * (b) 種の軸を種の位置より後に重みとして読んだ元取引は、索引`(evaluation_criterion_id, reference_at, origin_ledger_entry_id)`で引く。
+ * (b)は、受領した本人と受領した宛先のうち2つ以上が重みに現れる位置より後に読んだ元取引に絞れるが、種の位置より後に読んだ元取引を全部候補にする。
+ * @see ../../../../../docs/specification/v0.2.1/details/all.ja.md#帰属統合と訂正対象
+ */
+function receiptCandidatesQuery(
+  db: DrizzleD1Database,
+  { receiptLedgerEntryId, seeds }: Pick<ReceiptTriggerState, "receiptLedgerEntryId" | "seeds">,
+  inRange: (at: SQL, id: SQL) => SQL,
+) {
+  const claimed = sql`claimed.receipt_representative_ledger_entry_id = ${receiptLedgerEntryId}`;
+  const firstOf = (select: SQL) =>
+    sql<string | null>`(SELECT json_array(at, id) FROM (${select} ORDER BY at, id LIMIT 1))`;
+  return db
+    .select({
+      claimedOrigin: firstOf(sql`
+      SELECT origin.created_at AS at, origin.id AS id FROM point_ledger_entry AS claimed
+      JOIN point_ledger_entry AS origin ON origin.id = claimed.origin_ledger_entry_id
+      WHERE ${claimed} AND ${inRange(sql`origin.created_at`, sql`origin.id`)}`).as(
+        "claimed_origin",
+      ),
+      unclaimedOrigin: firstOf(sql`
+      SELECT origin.created_at AS at, origin.id AS id FROM point_ledger_entry AS claimed
+      JOIN point_ledger_entry AS unclaimed ON unclaimed.recipient_key = claimed.recipient_key
+        AND unclaimed.received_at IS NULL AND unclaimed.recipient_key IS NOT NULL
+        AND unclaimed.id = unclaimed.target_ledger_entry_id
+      JOIN point_ledger_entry AS origin ON origin.id = unclaimed.origin_ledger_entry_id
+      WHERE ${claimed} AND ${inRange(sql`origin.created_at`, sql`origin.id`)}`).as(
+        "unclaimed_origin",
+      ),
+      seedReader: firstOf(sql`
+      SELECT axis.reference_at AS at, axis.origin_ledger_entry_id AS id FROM json_each(${JSON.stringify(seeds)}) AS seed
+      JOIN ledger_origin_axis AS axis
+        ON axis.evaluation_criterion_id = seed.value ->> '$.evaluationCriterionId' AND axis.kind = 'WEIGHT'
+        AND (axis.reference_at, axis.origin_ledger_entry_id) > (seed.value ->> '$.from.at', seed.value ->> '$.from.id')
+      WHERE ${inRange(sql`axis.reference_at`, sql`axis.origin_ledger_entry_id`)}`).as(
+        "seed_reader",
+      ),
+      substitutionGroup: firstOf(sql`
+      SELECT grouped.created_at AS at, grouped.id AS id FROM point_ledger_entry AS claimed
+      JOIN point_ledger_entry AS grouped ON grouped.substitution_source_ledger_entry_id = claimed.origin_ledger_entry_id
+        AND grouped.id = grouped.origin_ledger_entry_id
+      WHERE ${claimed} AND ${inRange(sql`grouped.created_at`, sql`grouped.id`)}`).as(
+        "substitution_group",
+      ),
+    })
+    .from(sql`(SELECT 0) AS receipt`);
 }
 
 /**

@@ -104,14 +104,18 @@ export async function runCron(): Promise<void> {
 }
 
 /**
- * 本人の、受け取った額の割合を配る自動分配の設定を、軸を割合1ずつで構成するパッケージで入れる。
+ * 本人の、受け取った額の割合（`fixedAmount`を指定すれば固定額）を配る自動分配の設定を、軸を割合1ずつで構成するパッケージで入れる。
  * 指定しない割合は50％、適用開始時刻は0とする。
  */
 export async function registerSetting(
   actorId: string,
   userId: string,
   criterionIds: string[],
-  { percent = "50", effectiveAt = 0 }: { percent?: string; effectiveAt?: number } = {},
+  {
+    percent = "50",
+    fixedAmount,
+    effectiveAt = 0,
+  }: { percent?: string; fixedAmount?: string; effectiveAt?: number } = {},
 ): Promise<void> {
   const pointPackageId = await insertPointPackage(actorId, [
     {
@@ -121,7 +125,9 @@ export async function registerSetting(
   ]);
   await insertAutoDistributionSetting({
     userId,
-    distributionValue: percent,
+    ...(fixedAmount === undefined
+      ? { distributionValue: percent }
+      : { distributionBasis: "FIXED_AMOUNT", distributionValue: fixedAmount }),
     targets: [{ pointPackageId, weight: 1 }],
     effectiveAt,
   });
@@ -142,7 +148,8 @@ export async function nextPositionAt(): Promise<number> {
 }
 
 /**
- * 直接評価の登録と同じく、本人が受け取った評価の初回行と口座を確定し、続きの行を登録する。
+ * 直接評価の登録と同じく、本人`userId`が登録した評価の初回行と口座を確定し、続きの行を登録する。
+ * 評価の宛先は、指定しなければ本人とし、`recipientKey`を指定すれば本人が決まっていないその宛先とする。
  * `distributes`なら、続けて分配のエンジンを全段階を確定するまで（最大5回）進め、その結果を返す。
  * 確定日時は、指定しなければ`nextPositionAt`とする。
  */
@@ -150,6 +157,7 @@ export async function registerEvaluation({
   criterionId,
   evaluationMonth,
   userId,
+  recipientKey = `USER:${userId}`,
   amount,
   createdAt,
   distributes = true,
@@ -157,6 +165,7 @@ export async function registerEvaluation({
   criterionId: string;
   evaluationMonth: string;
   userId: string;
+  recipientKey?: string;
   amount: string;
   createdAt?: number;
   distributes?: boolean;
@@ -164,7 +173,6 @@ export async function registerEvaluation({
   const db = drizzle(env.DB);
   const committedAt = createdAt ?? (await nextPositionAt());
   const id = createPrefixedId("ledger");
-  const recipientKey = `USER:${userId}`;
   const entry: NewLedgerEntry = {
     id,
     entryType: "DIRECT_EVALUATION",

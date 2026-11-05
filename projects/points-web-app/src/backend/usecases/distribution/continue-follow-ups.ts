@@ -1,3 +1,4 @@
+import type { LedgerPosition } from "../../domain/distribution/correction-closure";
 import type { D1CallBudget } from "../ports/d1-call-budget";
 import {
   advanceDistribution,
@@ -63,6 +64,7 @@ export async function advanceFollowUpsOfResult(
  * 操作した本人の退会や権限の解除の後も進め、残りは次回の日次実行で進める。
  * 元取引が未完了で止まっても後の元取引へ進み、失敗したら構造化ログに残して後の元取引へ進む。
  * 止まった元取引の続きの行は残るため、その配る軸を計算元にする後の元取引は待機の判定で止まり、位置の順は崩れない。
+ * `before`を指定すると、位置がそれより前の元取引だけを進める（要求の続きを待たせる、ほかの要求の続きを進めるときに使う）。
  * 予算が残っていなければ、D1を呼ばずに0を返す。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#通信idと二重処理防止
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#後続取引への訂正
@@ -72,10 +74,14 @@ export async function continueAllFollowUps(
   deps: AdvanceDistributionDependencies,
   budget: D1CallBudget,
   now: number,
+  before?: LedgerPosition,
 ): Promise<number> {
   if (budget.remainingCalls() < LIST_READ_CALLS) return 0;
   let completedOrigins = 0;
-  for (const originLedgerEntryId of await listOrigins(deps, budget)) {
+  for (const originLedgerEntryId of await deps.distributions.listFollowUpOrigins({
+    before,
+    limit: budget.remainingCalls(),
+  })) {
     try {
       if ((await advanceDistribution(deps, { originLedgerEntryId }, budget, now)) === "COMPLETED") {
         completedOrigins += 1;

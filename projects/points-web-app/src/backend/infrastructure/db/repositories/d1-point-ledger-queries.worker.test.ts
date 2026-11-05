@@ -11,6 +11,7 @@ import {
   accountKeyOf,
   planAccountChanges,
 } from "../../../domain/points/point-account-plan";
+import { recipientKeyOf } from "../../../domain/distribution/recipient-key";
 import type { NewLedgerEntry } from "../../../domain/points/point-ledger-entry";
 import { insertPointAccount } from "../../../test/support/point-ledger";
 import { insertPublicAxes } from "../../../test/support/point-packages";
@@ -326,6 +327,37 @@ describe("ポイント増減履歴と口座の確定", () => {
     });
   });
 
+  it("URL候補を宛先にした対象の初回行は、受取先キーの正規化したURL候補ごとに補助表へも書く", async () => {
+    const evaluation = initialEntry({
+      entryType: "DIRECT_EVALUATION",
+      evaluationCriterionId: axis,
+      deltaAmount: new BigNumber("10"),
+      affectsEvaluationTotal: true,
+      evaluationMonth: "2026-11",
+      // 入力のURL候補は入力のまま保存し、受取先キーは正規化した候補を持つ。
+      recipientKey: recipientKeyOf({
+        type: "URL",
+        profileUrls: ["https://example.com/a", "https://example.com/b"],
+      }),
+      recipientType: "URL",
+      recipientProfileUrls: ["https://EXAMPLE.com/a#x", "https://example.com/b"],
+    });
+    const userEvaluation = directEvaluation(otherUserId, "5");
+
+    await commit([evaluation, userEvaluation], await accountWritesOf([userEvaluation]));
+
+    const { results } = await env.DB.prepare(
+      `SELECT normalized_url, target_ledger_entry_id FROM ledger_recipient_url
+      WHERE target_ledger_entry_id IN (?, ?) ORDER BY normalized_url`,
+    )
+      .bind(evaluation.id, userEvaluation.id)
+      .all();
+    expect(results).toEqual([
+      { normalized_url: "https://example.com/a", target_ledger_entry_id: evaluation.id },
+      { normalized_url: "https://example.com/b", target_ledger_entry_id: evaluation.id },
+    ]);
+  });
+
   it("1つの文字列の上限（2MB）を超える量の履歴は、JSONを分けた文にして1回のbatchで保存する", async () => {
     const entries = largeEntries();
 
@@ -402,7 +434,7 @@ function largeEntries(): NewLedgerEntry[] {
       deltaAmount: new BigNumber(index),
       affectsEvaluationTotal: true,
       evaluationMonth: "2026-11",
-      recipientKey: `URL:${index}`,
+      recipientKey: recipientKeyOf({ type: "URL", profileUrls: urls }),
       recipientType: "URL",
       recipientProfileUrls: urls,
       memo: "評".repeat(200),

@@ -148,6 +148,16 @@ export const pointLedgerEntry = sqliteTable(
       .where(
         sql`${table.receivedAt} IS NULL AND ${table.recipientKey} IS NOT NULL AND ${table.id} = ${table.targetLedgerEntryId}`,
       ),
+    // 受領で、受取先キーが一致する未受領の対象の初回行を引く。
+    index("point_ledger_entry_unclaimed_recipient_idx")
+      .on(table.recipientKey)
+      .where(
+        sql`${table.receivedAt} IS NULL AND ${table.recipientKey} IS NOT NULL AND ${table.id} = ${table.targetLedgerEntryId}`,
+      ),
+    // 受領の契機の掃き出しで、同じ受領で受け取った対象の初回行を引く。
+    index("point_ledger_entry_receipt_representative_idx")
+      .on(table.receiptRepresentativeLedgerEntryId)
+      .where(sql`${table.receiptRepresentativeLedgerEntryId} IS NOT NULL`),
     index("point_ledger_entry_criterion_month_idx").on(
       table.evaluationCriterionId,
       table.evaluationMonth,
@@ -165,7 +175,7 @@ export const pointLedgerEntry = sqliteTable(
     index("point_ledger_entry_evaluation_created_at_idx")
       .on(table.evaluationCriterionId, table.createdAt)
       .where(sql`${table.affectsEvaluationTotal} = 1`),
-    // 分配の重みの計算で、元取引の基準時刻以降に本人が受領した宛先の初回行を引き、受領前の宛先へ戻す。
+    // 分配の重みの計算で、計算の文脈の時刻より後に本人が受領した宛先の初回行を引き、受領前の宛先へ戻す。
     index("point_ledger_entry_received_destination_idx")
       .on(table.evaluationCriterionId, table.receivedAt)
       .where(

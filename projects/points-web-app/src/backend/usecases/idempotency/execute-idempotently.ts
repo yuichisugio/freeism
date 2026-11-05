@@ -1,4 +1,7 @@
-import { CORRECTION_TRIGGER_OPERATIONS } from "../../domain/corrections/correction-trigger";
+import {
+  CORRECTION_TRIGGER_OPERATIONS,
+  EARLIER_WORK_ADVANCING_OPERATIONS,
+} from "../../domain/corrections/correction-trigger";
 import type {
   IdempotencyResult,
   IdempotencyScope,
@@ -148,7 +151,9 @@ async function continueServerWork(
     remainingCalls: () => budget.remainingCalls() - RESULT_REREAD_CALLS,
   };
   if (CORRECTION_TRIGGER_OPERATIONS.has(scope.operation)) {
-    return continueCorrectionTriggersOfResult(continuation, id, remaining, now);
+    return continueCorrectionTriggersOfResult(continuation, id, remaining, now, {
+      advancesEarlierWork: EARLIER_WORK_ADVANCING_OPERATIONS.has(scope.operation),
+    });
   }
   return continueFollowUpsOfResult(continuation.dependencies, id, remaining, now);
 }

@@ -131,6 +131,7 @@ function initialRowsOf({ mode, roots, stages }: RecalculatedForest): CommittedOr
       recipientKey: root.recipientKey,
       deltaTicks: root.receivedTicks,
       correctionTriggerId: null,
+      receivedAt: null,
     });
   }
   for (const row of stages.flatMap((stage) => plannedRowsOf(stage, mode))) {
@@ -145,6 +146,7 @@ function initialRowsOf({ mode, roots, stages }: RecalculatedForest): CommittedOr
       recipientKey: row.recipientKey,
       deltaTicks: row.deltaTicks,
       correctionTriggerId: null,
+      receivedAt: null,
     });
   }
   return rows;
@@ -165,6 +167,7 @@ function commitUnderTrigger(
     targetLedgerEntryId: target?.ledgerEntryId ?? id,
     previousLedgerEntryId: target?.lastLedgerEntryId ?? null,
     correctionTriggerId: TRIGGER,
+    receivedAt: null,
   });
   for (const root of roots) {
     const id = `x_${result.length + 1}`;
@@ -361,6 +364,7 @@ describe("訂正の行の計画", () => {
       previousLedgerEntryId: creditB.id,
       deltaTicks: toTicks("-5"),
       correctionTriggerId: "ctrg_earlier",
+      receivedAt: null,
     };
     const forest = await forestOf({ [A]: "100" }, { [A]: fixed("30", { [B]: "1", [C]: "1" }) });
 
@@ -404,6 +408,57 @@ describe("訂正の行の計画", () => {
       roots: [],
       stages: [],
     });
+  });
+
+  it("同じ経路の旧対象が一人にまとまったら、受領が最も前の対象を残し、他は部分木ごと0にする", async () => {
+    // 先の受領で本人として再分配した対象（K）が、後の受領でBと同じ本人に統合された場合を表す。
+    const K = "USER:k";
+    const committed = initialRowsOf(
+      await forestOf(
+        { [A]: "100" },
+        {
+          [A]: fixed("30", { [B]: "100", [K]: "100" }),
+          [B]: fixed("10", { [D]: "1" }),
+          [K]: fixed("10", { [E]: "1" }),
+        },
+      ),
+    );
+    const merged = committed.map((row) => ({
+      ...row,
+      recipientKey: row.recipientKey === K ? B : row.recipientKey,
+      receivedAt: row.recipientKey === K ? 50 : 10,
+    }));
+    const forest = await forestOf(
+      { [A]: "100" },
+      { [A]: fixed("30", { [B]: "200" }), [B]: fixed("10", { [D]: "1" }) },
+    );
+
+    const plan = planCorrectionRows(forest, { correctionTriggerId: TRIGGER, rows: merged });
+
+    expect(summaryOf(plan)).toEqual({
+      roots: ["ROOT A 0"],
+      stages: [
+        ["A DEBIT 0", "A CREDIT B +15"],
+        ["A>B DEBIT 0", "A>B CREDIT D 0"],
+        ["A CREDIT B -15"],
+        ["A>B DEBIT +10", "A>B CREDIT E -10"],
+      ],
+    });
+    const kept = plan.stages[0]![1]!.target!.ledgerEntryId;
+    expect(merged.find(({ id }) => id === kept)!.receivedAt).toBe(10);
+  });
+
+  it("受領の時刻が同じ旧対象がまとまったら、初回行のIDが小さい対象を残す", async () => {
+    const committed = initialRowsOf(
+      await forestOf({ [PENDING_POS]: "50", [PENDING_NEG]: "20" }, {}),
+    );
+    const merged = committed.map((row) => ({ ...row, recipientKey: B, receivedAt: 50 }));
+    const forest = await forestOf({ [B]: "70" }, {});
+
+    const plan = planCorrectionRows(forest, { correctionTriggerId: TRIGGER, rows: merged });
+
+    expect(summaryOf(plan).roots).toEqual(["ROOT B +20", "ROOT B -20"]);
+    expect(plan.roots.map(({ target }) => target!.ledgerEntryId)).toEqual(["row_1", "row_2"]);
   });
 
   it("受取1,001件の分配は、引き落としと受取1,000件を最初の回にして分けられる", async () => {
