@@ -112,8 +112,16 @@ export async function findPointAccountStates(
   refs: readonly AccountRef[],
 ): Promise<Map<AccountKey, AccountState>> {
   if (refs.length === 0) return new Map();
+  return accountStatesOf(await pointAccountStatesQuery(db, refs));
+}
+
+/**
+ * 本人と評価軸の組の口座を読む問い合わせを返す。
+ * ほかの読み出しと同じ`db.batch()`へ入れ、結果は`accountStatesOf`で口座のキーごとの現在値にする。
+ */
+export function pointAccountStatesQuery(db: DrizzleD1Database, refs: readonly AccountRef[]) {
   const pairs = JSON.stringify(refs.map((ref) => [ref.userId, ref.evaluationCriterionId]));
-  const rows = await db
+  return db
     .select({
       userId: pointAccount.userId,
       evaluationCriterionId: pointAccount.evaluationCriterionId,
@@ -125,6 +133,14 @@ export async function findPointAccountStates(
     .where(
       sql`(${pointAccount.userId}, ${pointAccount.evaluationCriterionId}) IN (SELECT value ->> 0, value ->> 1 FROM json_each(${pairs}))`,
     );
+}
+
+/**
+ * `pointAccountStatesQuery`の結果を、口座のキーごとの現在値にする。
+ */
+export function accountStatesOf(
+  rows: readonly ({ userId: string; evaluationCriterionId: string } & AccountState)[],
+): Map<AccountKey, AccountState> {
   return new Map(
     rows.map(({ userId, evaluationCriterionId, ...state }) => [
       accountKeyOf(userId, evaluationCriterionId),

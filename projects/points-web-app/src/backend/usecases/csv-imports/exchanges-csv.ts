@@ -1,4 +1,5 @@
 import type { IdempotencyResult } from "../../domain/idempotency/idempotency-result";
+import { pairKeyOf } from "../../domain/exchange-rates/exchange-rate";
 import { formatAmount } from "../../domain/money/amount";
 import { ledgerEntriesOf } from "../exchanges/create-exchange";
 import {
@@ -9,27 +10,26 @@ import {
   type ExchangeView,
 } from "../exchanges/plan-exchange";
 import type { IdempotentRequest } from "../idempotency/execute-idempotently";
-import type { ExchangeRepository } from "../ports/exchange-repository";
+import type { ExchangeRepository, ExchangeState } from "../ports/exchange-repository";
 import type { AuditContext } from "../ports/log-writer";
-import { UsecaseError } from "../usecase-error";
 import {
+  type CommittedCsvUnit,
   type CsvRowCommitDependencies,
   type CsvRowCommitter,
   commitCsvRows,
   type PlannedAccountRow,
   planAccountRowsInOrder,
-  takeFirstRow,
+  replanAccountUnit,
+  takeRowsUntil,
+  uniqueBy,
 } from "./commit-csv-rows";
 import {
   type CsvCommitData,
   csvCommitResultOf,
   type CsvRow,
   type CsvRowPreview,
-  csvRowFailureOf,
   csvRowPreviewOf,
   type CsvRowResult,
-  evaluateCsvRow,
-  rowHash,
 } from "./csv-import";
 
 /**
@@ -60,12 +60,12 @@ export interface ExchangeCsvCommitDependencies extends CsvRowCommitDependencies 
 type PlannedExchangeRow = PlannedAccountRow<ExchangeRequest, EvaluatedExchange>;
 
 /**
- * 1行の確定の、状態の読み出しとbatchの呼び出し回数。
+ * 1単位の確定の、状態の読み出しとbatchの呼び出し回数。
  */
 const UNIT_D1_CALLS = 2;
 
 /**
- * 1行の確定の、口座・評価軸・倍率の競合での試行の回数。
+ * 1単位の確定の、口座・評価軸・倍率の競合での試行の回数。
  */
 const UNIT_COMMIT_ATTEMPTS = 2;
 
@@ -111,8 +111,8 @@ export async function previewExchangesCsv(
 }
 
 /**
- * 交換のCSVを、行順に1行ずつ確定する。
- * 各行は確定の直前に読み直して計算し直し、確認値が変われば`CONFIRMATION_CHANGED`とする。
+ * 交換のCSVを、行順に100行までの単位ごとに確定する。
+ * 各単位は確定の直前に読み直して記載順に計算し直し、確認値が変われば`CONFIRMATION_CHANGED`とする。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#post-apiv1csv-importsoperation
  * @see ../../http/routes/csv-import-exchanges.worker.test.ts
  */
@@ -157,18 +157,34 @@ async function planExchangeRows(
     phase,
   }: { userId: string; rows: readonly CsvRow<ExchangeRequest>[]; phase: "PREVIEW" | "COMMIT" },
 ): Promise<PlannedExchangeRow[]> {
+  const state = await exchanges.readStateForRows({ userId, pairs: rows.map(({ input }) => input) });
+  return planExchangeRowsFrom(state, { userId, rows, phase });
+}
+
+/**
+ * 読んだ状態から、各行を記載順に計算する。
+ */
+function planExchangeRowsFrom(
+  state: ExchangeState,
+  {
+    userId,
+    rows,
+    phase,
+  }: { userId: string; rows: readonly CsvRow<ExchangeRequest>[]; phase: "PREVIEW" | "COMMIT" },
+): Promise<PlannedExchangeRow[]> {
   return planAccountRowsInOrder({
     rows,
-    state: await exchanges.readStateForRows({ userId, pairs: rows.map(({ input }) => input) }),
-    evaluate: (state, input) => evaluateExchange(state, userId, input),
+    state,
+    evaluate: (current, input) => evaluateExchange(current, userId, input),
     confirmationOf: (input, { view }) => confirmationOf(input, view),
     phase,
   });
 }
 
 /**
- * 交換のCSVの行を、1行を1単位として、2行の履歴・口座・冪等性の結果の1回のbatchで確定する。
- * 確定の直前に状態を読み直して計算し直し、確認値が計画と変われば`CONFIRMATION_CHANGED`とし、口座・評価軸・倍率の競合は1回だけ試し直す。
+ * 交換のCSVの行を、100行までを1単位として、各行の2行の履歴・口座・冪等性の結果の1回のbatchで確定する。
+ * 交換は自動分配を始めないため、単位を行の内容で閉じない。
+ * 確定の直前に単位の行の状態を読み直して記載順に計算し直し、確認値が計画と変われば`CONFIRMATION_CHANGED`とし、口座・評価軸・倍率の競合は1回だけ試し直す。
  */
 class ExchangeRowCommitter implements CsvRowCommitter<
   ExchangeRequest,
@@ -198,53 +214,62 @@ class ExchangeRowCommitter implements CsvRowCommitter<
     });
   }
 
-  takeUnit(planned: readonly PlannedExchangeRow[]) {
-    return takeFirstRow(planned);
-  }
-
   async commitUnit(
-    [planned]: readonly PlannedExchangeRow[],
+    planned: readonly PlannedExchangeRow[],
     current: IdempotencyResult<CsvCommitData<ExchangeCsvResult>> | null,
-    inputPending: boolean,
-  ): Promise<IdempotencyResult<CsvCommitData<ExchangeCsvResult>> | null> {
+  ): Promise<CommittedCsvUnit<ExchangeCsvResult> | null> {
     const { exchanges, clock, idempotency } = this.deps;
     const { userId, request, requestId } = this.context;
-    const { row, request: exchange, confirmationHash } = planned!;
+    const { unit, rest } = takeRowsUntil(planned);
     for (let attempt = 0; attempt < UNIT_COMMIT_ATTEMPTS; attempt += 1) {
       if (attempt > 0 && idempotency.followUps.budget.remainingCalls() < UNIT_D1_CALLS) {
         return null;
       }
-      const state = await exchanges.readStateForRows({ userId, pairs: [exchange] });
-      const evaluated = evaluateCsvRow(row, () => evaluateExchange(state, userId, exchange));
-      if (Array.isArray(evaluated)) throw csvRowFailureOf(evaluated, "COMMIT");
-      if ((await rowHash(confirmationOf(exchange, evaluated.view))) !== confirmationHash) {
-        throw new UsecaseError("CONFIRMATION_CHANGED");
-      }
-      const committedAt = clock();
-      const entries = ledgerEntriesOf(evaluated, {
+      const state = await exchanges.readStateForRows({
         userId,
-        request: exchange,
-        requestId,
-        committedAt,
-        csvInput: { idempotencyKey: request.scope.idempotencyKey, inputRowNumber: row },
+        pairs: unit.map(({ request: exchange }) => exchange),
       });
+      const { rows, accountWrites } = await replanAccountUnit(unit, (unitRows) =>
+        planExchangeRowsFrom(state, { userId, rows: unitRows, phase: "COMMIT" }),
+      );
+      const committedAt = clock();
+      const entriesOfRows = rows.map(({ row, request: exchange, evaluated }) =>
+        ledgerEntriesOf(evaluated, {
+          userId,
+          request: exchange,
+          requestId,
+          committedAt,
+          csvInput: { idempotencyKey: request.scope.idempotencyKey, inputRowNumber: row },
+        }),
+      );
       const result = csvCommitResultOf(current, {
         request,
-        results: [{ row, firstLedgerEntryId: entries[0].id, confirmationHash }],
+        results: rows.map(({ row, confirmationHash }, index) => ({
+          row,
+          firstLedgerEntryId: entriesOfRows[index]![0].id,
+          confirmationHash,
+        })),
         committedAt,
         followUpPending: false,
-        inputPending,
+        inputPending: rest.length > 0,
       });
+      const evaluated = rows.map((row) => row.evaluated);
       const outcome = await exchanges.commit({
         committedAt,
-        entries,
-        accountWrites: evaluated.accountWrites,
-        criterionVersions: [evaluated.criteria.source, evaluated.criteria.target],
-        rate: evaluated.rate,
+        entries: entriesOfRows.flat(),
+        accountWrites,
+        criterionVersions: uniqueBy(
+          evaluated.flatMap(({ criteria }) => [criteria.source, criteria.target]),
+          ({ id }) => id,
+        ),
+        rates: uniqueBy(
+          evaluated.map(({ rate }) => rate),
+          pairKeyOf,
+        ),
         result,
         start: current === null,
       });
-      if (outcome === "COMMITTED") return result;
+      if (outcome === "COMMITTED") return { result, rowCount: unit.length };
       if (outcome === "DUPLICATE_INPUT") return null;
     }
     return null;

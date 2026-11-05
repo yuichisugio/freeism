@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { D1TransferRepository } from "../../infrastructure/db/repositories/d1-transfer-repository";
 import { accountOf, registerSetting } from "../../test/support/corrections";
 import {
   commitCsv,
@@ -98,6 +99,46 @@ async function debitRowNumbersOf(senderId: string): Promise<number[]> {
     .bind(senderId)
     .all<{ input_row_number: number }>();
   return results.map(({ input_row_number }) => input_row_number);
+}
+
+/**
+ * 本人の確定の結果の`input_pending`を返す。
+ */
+async function inputPendingOf(userId: string, idempotencyKey: string): Promise<number | null> {
+  return env.DB.prepare(
+    "SELECT input_pending FROM idempotency_result WHERE user_id = ? AND idempotency_key = ?",
+  )
+    .bind(userId, idempotencyKey)
+    .first<number>("input_pending");
+}
+
+/**
+ * 受取人に、評価軸Xの累計評価額を持つ本人へ配る自動分配の設定を入れ、その受取人を返す。
+ * 受取人を省くと、新しい本人を作る。
+ */
+async function withDistributionSetting(senderId: string, recipientId?: string): Promise<string> {
+  const x = await insertEvaluationCriterion({ updatedByUserId: senderId });
+  await insertPointAccount({
+    userId: await insertUser(),
+    evaluationCriterionId: x,
+    evaluationTotal: "40",
+  });
+  const distributor = recipientId ?? (await insertUser());
+  await registerSetting(senderId, distributor, [x], { percent: "50" });
+  return distributor;
+}
+
+/**
+ * 譲渡の確定のbatchを見張り、確定を試みた単位ごとのCSVの行番号を返す関数を作る。
+ */
+function watchCommitUnits(): () => number[][] {
+  const commit = vi.spyOn(D1TransferRepository.prototype, "commit");
+  return () =>
+    commit.mock.calls.map(([{ entries }]) =>
+      entries.flatMap(({ inputRowNumber }) =>
+        inputRowNumber === undefined ? [] : [inputRowNumber],
+      ),
+    );
 }
 
 // --------------------------------------------------
@@ -253,6 +294,7 @@ describe("譲渡のCSVの確定", () => {
 
     expect(first.completion).toBe("INCOMPLETE");
     expect(first.completedRowCount).toBeLessThan(12);
+    expect(await inputPendingOf(senderId, "transfer-large-key")).toBe(1);
     const last = (await resendUntilCompleted(send, first)).at(-1)!;
     expect(last).toMatchObject({
       completion: "COMPLETED",
@@ -268,19 +310,168 @@ describe("譲渡のCSVの確定", () => {
     expect(followUps).toEqual([]);
   });
 
-  it("自動分配の設定のない受取人への行は続きを登録せず、1要求で12行以上を確定する", async () => {
-    const { browser, senderId, criterionId, recipientId } = await setUp("100");
-    const csv = csvOf(...Array.from({ length: 20 }, () => [criterionId, "1", recipientId]));
+  it("自動分配の設定のない受取人の行は100行までを1単位にまとめ、続きを登録せずに1要求で確定する", async () => {
+    const { browser, senderId, criterionId, recipientId } = await setUp("300");
+    const commit = watchCommitUnits();
+    const csv = csvOf(...Array.from({ length: 250 }, () => [criterionId, "1", recipientId]));
     const validationHash = await validationHashOf(browser, csv);
-    const send = () => commitCsv(browser, OPERATION, csv, validationHash, "transfer-plain-key");
 
-    const first = await commitDataOf(await send());
+    const data = await commitDataOf(await commitCsv(browser, OPERATION, csv, validationHash));
 
-    // 1行の確定は、状態の読み出しと確定のbatchの2回で終える。
-    expect(first.completedRowCount).toBeGreaterThanOrEqual(12);
-    const last = (await resendUntilCompleted(send, first)).at(-1)!;
-    expect(last).toMatchObject({ completion: "COMPLETED", completedRowCount: 20 });
-    expect(await debitRowNumbersOf(senderId)).toHaveLength(20);
+    expect(data).toMatchObject({
+      completion: "COMPLETED",
+      completedRowCount: 250,
+      lastCompletedRow: 251,
+    });
+    expect(commit().map((rows) => rows.length)).toEqual([100, 100, 50]);
+    expect(await debitRowNumbersOf(senderId)).toHaveLength(250);
+    expect(await accountOf(recipientId, criterionId)).toEqual({
+      balance: "250",
+      evaluation_total: "0",
+    });
+    const { results: followUps } = await env.DB.prepare("SELECT * FROM ledger_follow_up").all();
+    expect(followUps).toEqual([]);
+  });
+
+  it("自動分配の設定のある受取人の行で単位を閉じ、その行の分配を終えてから次の単位を確定する", async () => {
+    const { browser, senderId, criterionId, recipientId } = await setUp();
+    const distributor = await withDistributionSetting(senderId);
+    const commit = watchCommitUnits();
+    const csv = csvOf(
+      [criterionId, "1", recipientId],
+      [criterionId, "1", recipientId],
+      [criterionId, "4", distributor],
+      [criterionId, "1", recipientId],
+      [criterionId, "1", recipientId],
+    );
+
+    const data = await commitDataOf(
+      await commitCsv(browser, OPERATION, csv, await validationHashOf(browser, csv)),
+    );
+
+    expect(data).toMatchObject({ completion: "COMPLETED", completedRowCount: 5 });
+    expect(commit()).toEqual([
+      [2, 3, 4],
+      [5, 6],
+    ]);
+    expect(await ledgerSequenceOf(criterionId)).toEqual([
+      "TRANSFER_DEBIT:2",
+      "TRANSFER_CREDIT:2",
+      "TRANSFER_DEBIT:3",
+      "TRANSFER_CREDIT:3",
+      "TRANSFER_DEBIT:4",
+      "TRANSFER_CREDIT:4",
+      "DISTRIBUTION_DEBIT:4",
+      "DISTRIBUTION_CREDIT:4",
+      "TRANSFER_DEBIT:5",
+      "TRANSFER_CREDIT:5",
+      "TRANSFER_DEBIT:6",
+      "TRANSFER_CREDIT:6",
+    ]);
+  });
+
+  it("確認の後に受取人が自動分配の設定を有効にしても確認値は変わらず、その行で単位を閉じて分配する", async () => {
+    const { browser, senderId, criterionId, recipientId } = await setUp();
+    const later = await insertUser();
+    const csv = csvOf(
+      [criterionId, "1", recipientId],
+      [criterionId, "4", later],
+      [criterionId, "1", recipientId],
+    );
+    const validationHash = await validationHashOf(browser, csv);
+    await withDistributionSetting(senderId, later);
+    const commit = watchCommitUnits();
+
+    const data = await commitDataOf(await commitCsv(browser, OPERATION, csv, validationHash));
+
+    expect(data).toMatchObject({ completion: "COMPLETED", completedRowCount: 3 });
+    expect(commit()).toEqual([[2, 3], [4]]);
+    expect(await ledgerSequenceOf(criterionId)).toContain("DISTRIBUTION_CREDIT:3");
+  });
+
+  it("確定のbatchの直前に受取人が自動分配の設定を有効にしたら、その単位を取り消し、読み直してその行で単位を閉じる", async () => {
+    const { browser, senderId, criterionId, recipientId } = await setUp();
+    const later = await insertUser();
+    const csv = csvOf(
+      [criterionId, "1", recipientId],
+      [criterionId, "4", later],
+      [criterionId, "1", recipientId],
+    );
+    const validationHash = await validationHashOf(browser, csv);
+    const commit = vi.spyOn(D1TransferRepository.prototype, "commit");
+    // 確定の直前の読み直しの直後に、受取人が設定を有効にする。
+    vi.spyOn(D1TransferRepository.prototype, "readUnitStateForRows").mockImplementationOnce(
+      async function (this: D1TransferRepository, ...args) {
+        // 1回分の差し替えは呼び出しで使い切るため、同じメソッドの呼び出しは元の実装を通る。
+        const state = await this.readUnitStateForRows(...args);
+        await withDistributionSetting(senderId, later);
+        return state;
+      },
+    );
+
+    const data = await commitDataOf(await commitCsv(browser, OPERATION, csv, validationHash));
+
+    expect(data).toMatchObject({ completion: "COMPLETED", completedRowCount: 3 });
+    expect(commit.mock.calls.map(([{ entries }]) => entries.length / 2)).toEqual([3, 2, 1]);
+    expect(await ledgerSequenceOf(criterionId)).toEqual([
+      "TRANSFER_DEBIT:2",
+      "TRANSFER_CREDIT:2",
+      "TRANSFER_DEBIT:3",
+      "TRANSFER_CREDIT:3",
+      "DISTRIBUTION_DEBIT:3",
+      "DISTRIBUTION_CREDIT:3",
+      "TRANSFER_DEBIT:4",
+      "TRANSFER_CREDIT:4",
+    ]);
+  });
+
+  it("単位の途中の行が業務の条件で失敗したら、その単位を確定せず、前の単位の最後の行を lastCompletedRow で返し、再送で続きを確定する", async () => {
+    const { browser, senderId, criterionId, recipientId } = await setUp();
+    const distributor = await withDistributionSetting(senderId);
+    const other = await insertUser();
+    const csv = csvOf(
+      [criterionId, "1", recipientId],
+      [criterionId, "2", distributor],
+      [criterionId, "1", recipientId],
+      [criterionId, "1", other],
+      [criterionId, "1", recipientId],
+    );
+    const validationHash = await validationHashOf(browser, csv);
+    const send = () => commitCsv(browser, OPERATION, csv, validationHash, "failing-key");
+    const setOtherStatus = (status: string) =>
+      env.DB.prepare("UPDATE user SET points_status = ? WHERE id = ?").bind(status, other).run();
+    // 1つ目の単位を確定した直後に、2つ目の単位の2行目の宛先を退会させる。
+    vi.spyOn(D1TransferRepository.prototype, "commit").mockImplementationOnce(async function (
+      this: D1TransferRepository,
+      ...args
+    ) {
+      // 1回分の差し替えは呼び出しで使い切るため、同じメソッドの呼び出しは元の実装を通る。
+      const outcome = await this.commit(...args);
+      await setOtherStatus("CLOSED");
+      return outcome;
+    });
+
+    const failed = await send();
+
+    expect(await csvProblemOf(failed)).toEqual({
+      status: 422,
+      code: "VALIDATION_FAILED",
+      errors: [{ row: 5, field: "recipientUserId", code: "TRANSFER_RECIPIENT_UNAVAILABLE" }],
+      lastCompletedRow: 3,
+    });
+    expect(await debitRowNumbersOf(senderId)).toEqual([2, 3]);
+    expect(await inputPendingOf(senderId, "failing-key")).toBe(1);
+
+    await setOtherStatus("ACTIVE");
+    const resent = await commitDataOf(await send());
+
+    expect(resent).toMatchObject({
+      completion: "COMPLETED",
+      completedRowCount: 5,
+      lastCompletedRow: 6,
+    });
+    expect(await debitRowNumbersOf(senderId)).toEqual([2, 3, 4, 5, 6]);
+    expect(await inputPendingOf(senderId, "failing-key")).toBe(0);
   });
 
   it("確定の前に宛先が退会したら、その行の誤りで全行を反映しない", async () => {

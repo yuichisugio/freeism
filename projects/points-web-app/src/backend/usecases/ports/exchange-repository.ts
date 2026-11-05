@@ -37,15 +37,17 @@ export interface ExchangeState {
 
 /**
  * 交換の1回の確定。
- * `entries`は引き落としの初回行と加算行の順とし、`criterionVersions`と`rate`は計算に使った評価軸と倍率の`version`とする。
- * `result`は、最初の確定（`start`）では新しく保存し、CSVの2行目以降では保存した結果を書き直す。
+ * `entries`は、確定する各行の引き落としの初回行と加算行を、行の順に並べたものとする。
+ * `accountWrites`は、単位全体で口座ごとに1件へまとめた最終値とする。
+ * `criterionVersions`と`rates`は、計算に使った評価軸と倍率の`version`を重複なく並べたものとする。
+ * `result`は、最初の確定（`start`）では新しく保存し、CSVの2つ目以降の単位では保存した結果を書き直す。
  */
 export interface ExchangeCommit<TData> {
   committedAt: number;
-  entries: readonly [NewLedgerEntry, NewLedgerEntry];
+  entries: readonly NewLedgerEntry[];
   accountWrites: readonly AccountWrite[];
   criterionVersions: readonly { id: string; version: number }[];
-  rate: ExchangeRatePair & { version: number };
+  rates: readonly (ExchangeRatePair & { version: number })[];
   result: IdempotencyResult<TData>;
   start: boolean;
 }
@@ -77,7 +79,8 @@ export interface ExchangeRepository {
   hasInputRows(userId: string, idempotencyKey: string): Promise<boolean>;
 
   /**
-   * 2行の履歴・口座・冪等性の結果を、計算の前提を照らす1回のbatchで確定する。
+   * 1行以上の交換の履歴・口座・冪等性の結果を、計算の前提を照らす1回のbatchで確定する。
+   * フォームは1行、CSVは確定の単位の行を渡す。
    */
   commit<TData>(commit: ExchangeCommit<TData>): Promise<ExchangeCommitOutcome>;
 }

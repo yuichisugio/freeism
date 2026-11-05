@@ -2,7 +2,6 @@ import {
   confirmationOf,
   type DirectEvaluationInput,
   type PlannedDirectEvaluation,
-  takeCommitUnit,
 } from "../../domain/direct-evaluations/direct-evaluation";
 import type { IdempotencyResult } from "../../domain/idempotency/idempotency-result";
 import { formatAmount } from "../../domain/money/amount";
@@ -23,7 +22,12 @@ import {
 import type { IdempotentRequest } from "../idempotency/execute-idempotently";
 import type { AuditContext } from "../ports/log-writer";
 import { UsecaseError, type UsecaseFieldError } from "../usecase-error";
-import { type CsvRowCommitter, commitCsvRows, type PlannedCsvRow } from "./commit-csv-rows";
+import {
+  type CommittedCsvUnit,
+  type CsvRowCommitter,
+  commitCsvRows,
+  type PlannedCsvRow,
+} from "./commit-csv-rows";
 import {
   type CsvCommitData,
   csvCommitResultOf,
@@ -111,7 +115,7 @@ export async function previewDirectEvaluationsCsv(
 
 /**
  * 直接評価のCSVを、行順に確定の単位ごとに確定する。
- * 分配を始めない行は100行までを1単位にまとめ、分配を始め得る行はその1行で単位を閉じて、分配を次の単位より先に終える。
+ * 分配を始めない行は100行までを1単位にまとめ、分配を始める行（自動分配の設定のある本人への正の即時受領）はその1行で単位を閉じて、分配を次の単位より先に終える。
  * 誤りは`entries.<全行での位置>.<項目>`の項目のパスで返す。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#post-apiv1csv-importsoperation
  * @see ../../http/routes/csv-import-direct-evaluations.worker.test.ts
@@ -221,8 +225,8 @@ function entryFailureOf(error: UsecaseError, phase: "PREVIEW" | "COMMIT"): Useca
 
 /**
  * 直接評価のCSVの行を、確定の単位ごとに初回行・口座・冪等性の結果・続きの元取引の1回のbatchで確定する。
- * フォームと同じく、確定の直前には口座だけを読み直し、確認値は照らさない。
- * 口座の競合か位置の逆転では、1回だけ試し直す。
+ * フォームと同じく、確定の直前には口座と受取人の自動分配の設定の有無だけを読み直し、確認値は照らさない。
+ * 口座の競合・位置の逆転と、分配を始めない件の受取人の設定が読んだ後に有効になった場合は、1回だけ読み直して単位を切り直す。
  */
 class DirectEvaluationRowCommitter implements CsvRowCommitter<
   IndexedCsvInput,
@@ -274,15 +278,11 @@ class DirectEvaluationRowCommitter implements CsvRowCommitter<
     });
   }
 
-  takeUnit(planned: readonly PlannedDirectEvaluationRow[]) {
-    return takeCommitUnit(planned);
-  }
-
-  commitUnit(
-    unit: readonly PlannedDirectEvaluationRow[],
+  async commitUnit(
+    planned: readonly PlannedDirectEvaluationRow[],
     current: IdempotencyResult<CsvCommitData<DirectEvaluationCsvResult>> | null,
-    inputPending: boolean,
-  ): Promise<IdempotencyResult<CsvCommitData<DirectEvaluationCsvResult>> | null> {
-    return this.unitCommitter.commitUnit(unit, current, inputPending);
+  ): Promise<CommittedCsvUnit<DirectEvaluationCsvResult> | null> {
+    const committed = await this.unitCommitter.commitUnit(planned, current);
+    return committed === null ? null : { result: committed.result, rowCount: committed.entryCount };
   }
 }

@@ -6,6 +6,7 @@ import {
   type AccountState,
   accountKeyOf,
   applyAccountWrites,
+  mergeAccountWrites,
   planAccountChanges,
 } from "./point-account-plan";
 
@@ -220,5 +221,39 @@ describe("applyAccountWrites", () => {
       evaluationTotal: "7",
       version: 3,
     });
+  });
+});
+
+/**
+ * 行ごとの口座の最終値を、1回の確定へまとめることを確かめる。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#検証確認確定
+ */
+describe("mergeAccountWrites", () => {
+  it("口座ごとに、最初の行の照合するversionと最後の行の値の1件へまとめ、最初に書いた順に並べる", () => {
+    const write = (userId: string, expectedVersion: number | null, balance: string) => ({
+      userId,
+      evaluationCriterionId: AXIS,
+      expectedVersion,
+      balance: new BigNumber(balance),
+      evaluationTotal: new BigNumber(0),
+    });
+
+    const merged = mergeAccountWrites([
+      write(USER, 3, "5"),
+      write("user-2", null, "1"),
+      write(USER, 4, "2"),
+      write("user-2", 1, "3"),
+    ]);
+
+    expect(
+      merged.map(({ userId, expectedVersion, balance }) => [
+        userId,
+        expectedVersion,
+        balance.toFixed(),
+      ]),
+    ).toEqual([
+      [USER, 3, "2"],
+      ["user-2", null, "3"],
+    ]);
   });
 });

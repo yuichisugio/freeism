@@ -1,8 +1,10 @@
 import {
   confirmationOf,
+  DIRECT_EVALUATION_ENTRY_LIMIT,
   type DirectEvaluationEntryView,
   type DirectEvaluationInput,
   type DirectEvaluationResultData,
+  distributionRecipientOf,
   type PlannedDirectEvaluation,
   startsDistribution,
   takeCommitUnit,
@@ -49,7 +51,7 @@ export interface DirectEvaluationCommitDependencies extends DirectEvaluationPlan
 }
 
 /**
- * 1回の確定の単位の、口座の読み出しとbatchの呼び出し回数。
+ * 1回の確定の単位の、口座と自動分配の設定の読み出しとbatchの呼び出し回数。
  */
 const UNIT_COMMIT_D1_CALLS = 2;
 
@@ -59,7 +61,7 @@ const UNIT_COMMIT_D1_CALLS = 2;
 const RESULT_REREAD_D1_CALLS = 1;
 
 /**
- * 確定の単位の、口座の`version`の競合での試行の回数。
+ * 確定の単位の、口座の`version`・位置・自動分配の設定の競合での試行の回数。
  */
 const UNIT_COMMIT_ATTEMPTS = 2;
 
@@ -71,7 +73,7 @@ export const UNIT_COMMIT_MAX_D1_CALLS = UNIT_COMMIT_D1_CALLS * UNIT_COMMIT_ATTEM
 /**
  * 確認した直接評価を、要求の順に確定の単位ごとに登録する。
  * 最初の要求では全件を計画して`validationHash`を照らし、最初の単位を確定する。
- * 正の即時受領の件の分配は、冪等な実行が次の単位より先に同じ要求の中で進め、予算の手前で止めた残りは201 `INCOMPLETE`で返す。
+ * 自動分配の設定のある本人への正の即時受領の件の分配は、冪等な実行が次の単位より先に同じ要求の中で進め、予算の手前で止めた残りは201 `INCOMPLETE`で返す。
  * 同じキーの再送では、確定済みの件を保存した結果から取り、残りの件だけを計画し直して、保存した件の確認項目と合わせた`validationHash`を照らす。
  * 期限切れで結果がないのに同じキーの入力の行があれば`IDEMPOTENCY_KEY_REUSED`、確認の後に確認項目が変わったら`CONFIRMATION_CHANGED`とする。
  * 1件以上を確定した後の想定外の失敗は、構造化ログに残して確定済みの分までの結果を返す。
@@ -124,9 +126,10 @@ export async function createDirectEvaluations(
     planned: readonly PlannedDirectEvaluation[],
     current: IdempotencyResult<DirectEvaluationResultData> | null,
   ) => {
-    const { unit, rest } = takeCommitUnit(planned);
-    const result = await committer.commitUnit(unit, current, rest.length > 0);
-    return result === null ? null : { result, rest };
+    const committed = await committer.commitUnit(planned, current);
+    return committed === null
+      ? null
+      : { result: committed.result, rest: planned.slice(committed.entryCount) };
   };
   // この要求で計画した、まだ確定していない件。
   let remaining: PlannedDirectEvaluation[] | null = null;
@@ -318,50 +321,66 @@ export class DirectEvaluationUnitCommitter<T extends PlannedDirectEvaluation, TD
   ) {}
 
   /**
-   * 単位の件を確定し、確定後の結果を返す。
+   * 計画した残りの件の先頭から1回の確定の単位を取って確定し、確定後の結果と確定した件数を返す。
+   * 確定の直前に、単位の候補の100件の即時受領の本人の口座と、正の即時受領の受取人の自動分配の設定の有無を1回で読む。
+   * 設定のある受取人への正の即時受領の件（分配を始める件）で単位を閉じ、それ以外の件は100件までまとめる。
    * `current`が`null`なら最初の単位として結果を作り、それ以外は保存した結果へ件を書き足す。
    * 確定の時刻は、照合などの外部の呼び出しの後、batchを作る直前に取る。
    * 口座の`version`が競合したら、予算が残っていれば読み直して1回だけ確定し直す。
    * 位置が後の元取引か訂正の契機が先に確定していたら、同じく確定の時刻と行IDを取り直して1回だけ確定し直す。
+   * 分配を始めない件の受取人の設定が読んだ後に有効になったら、同じく読み直して単位を切り直し、1回だけ確定し直す。
    * 同じキーの同じ件か結果が先に確定していた場合と、競合が続いた場合は、確定せずに`null`を返す。
    */
   async commitUnit(
-    unit: readonly T[],
+    planned: readonly T[],
     current: IdempotencyResult<TData> | null,
-    inputPending: boolean,
-  ): Promise<IdempotencyResult<TData> | null> {
+  ): Promise<{ result: IdempotencyResult<TData>; entryCount: number } | null> {
     const { directEvaluations, clock, idempotency } = this.deps;
-    const followUpPending = unit.some(startsDistribution);
+    const candidates = planned.slice(0, DIRECT_EVALUATION_ENTRY_LIMIT);
     for (let attempt = 0; attempt < UNIT_COMMIT_ATTEMPTS; attempt += 1) {
       if (attempt > 0 && idempotency.followUps.budget.remainingCalls() < UNIT_COMMIT_D1_CALLS) {
         return null;
       }
-      const reflections = unit.flatMap(reflectionOf);
-      const states =
-        reflections.length > 0 ? await directEvaluations.findAccountStates(reflections) : new Map();
-      const accountPlan = planAccountChanges(states, reflections);
+      const reflections = candidates.flatMap(reflectionOf);
+      // 分配を始め得る件は即時受領の件に含まれるため、即時受領の件がなければ読まない。
+      const state =
+        reflections.length > 0
+          ? await directEvaluations.readUnitState({
+              accounts: reflections,
+              recipientUserIds: [...new Set(candidates.flatMap(recipientOf))],
+              at: clock(),
+            })
+          : { accounts: new Map(), distributingUserIds: new Set<string>() };
+      const { unit, rest } = takeCommitUnit(planned, state.distributingUserIds);
+      const accountPlan = planAccountChanges(state.accounts, unit.flatMap(reflectionOf));
       if (!accountPlan.ok) throw amountOutOfRangeError(unit, accountPlan);
+      const starts = (entry: T) => startsDistribution(entry, state.distributingUserIds);
       const committedAt = clock();
       const ledgerEntries = unit.map((entry) => this.ledgerEntryOf(entry, committedAt));
+      const followUpPending = starts(unit.at(-1)!);
       const result = this.context.resultOf(
         current,
         unit.map((entry, position) => ({ entry, firstLedgerEntryId: ledgerEntries[position]!.id })),
-        { committedAt, followUpPending, inputPending },
+        { committedAt, followUpPending, inputPending: rest.length > 0 },
       );
       const outcome = await directEvaluations.commitUnit({
         committedAt,
         entries: ledgerEntries,
         accountWrites: accountPlan.writes,
-        originLedgerEntryIds: ledgerEntries
-          .filter((_, position) => startsDistribution(unit[position]!))
-          .map(({ id }) => id),
+        originLedgerEntryIds: followUpPending ? [ledgerEntries.at(-1)!.id] : [],
+        undistributedRecipientUserIds: [
+          ...new Set(unit.filter((entry) => !starts(entry)).flatMap(recipientOf)),
+        ],
         result,
         start: current === null,
       });
       if (outcome === "DUPLICATE_INPUT") return null;
       if (outcome === "COMMITTED" || outcome === "COMMITTED_WITHOUT_FOLLOW_UP") {
         this.committedCount += unit.length;
-        return outcome === "COMMITTED" ? result : withoutFollowUp(result);
+        return {
+          result: outcome === "COMMITTED" ? result : withoutFollowUp(result),
+          entryCount: unit.length,
+        };
       }
     }
     return null;
@@ -405,6 +424,14 @@ export class DirectEvaluationUnitCommitter<T extends PlannedDirectEvaluation, TD
       ...(entry.memo === null ? {} : { memo: entry.memo }),
     };
   }
+}
+
+/**
+ * 件が正の即時受領なら、分配を始め得る受取人のIDを1件の配列で返す。
+ */
+function recipientOf(entry: PlannedDirectEvaluation): string[] {
+  const recipientUserId = distributionRecipientOf(entry);
+  return recipientUserId === null ? [] : [recipientUserId];
 }
 
 /**

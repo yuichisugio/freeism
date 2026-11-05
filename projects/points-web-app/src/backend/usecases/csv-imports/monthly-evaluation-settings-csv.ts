@@ -19,11 +19,11 @@ import type { AuditContext } from "../ports/log-writer";
 import type { MonthlyEvaluationSettingRepository } from "../ports/monthly-evaluation-setting-repository";
 import { UsecaseError, type UsecaseFieldError } from "../usecase-error";
 import {
+  type CommittedCsvUnit,
   type CsvRowCommitDependencies,
   type CsvRowCommitter,
   commitCsvRows,
   type PlannedCsvRow,
-  takeFirstRow,
 } from "./commit-csv-rows";
 import {
   type CsvCommitData,
@@ -311,15 +311,10 @@ class MonthlyEvaluationSettingRowCommitter implements CsvRowCommitter<
     return planMonthlyRows(this.deps, { actorId: this.context.actorId, rows, phase: "COMMIT" });
   }
 
-  takeUnit(planned: readonly PlannedMonthlyEvaluationSettingRow[]) {
-    return takeFirstRow(planned);
-  }
-
   async commitUnit(
-    [planned]: readonly PlannedMonthlyEvaluationSettingRow[],
+    [planned, ...rest]: readonly PlannedMonthlyEvaluationSettingRow[],
     current: IdempotencyResult<CsvCommitData<MonthlyEvaluationSettingCsvResult>> | null,
-    inputPending: boolean,
-  ): Promise<IdempotencyResult<CsvCommitData<MonthlyEvaluationSettingCsvResult>> | null> {
+  ): Promise<CommittedCsvUnit<MonthlyEvaluationSettingCsvResult> | null> {
     const { actorId, request, requestId } = this.context;
     const { row, input, confirmationHash } = planned!;
     // 前の行の確定と訂正の後の状態で、この行だけを計画し直す。
@@ -343,7 +338,7 @@ class MonthlyEvaluationSettingRowCommitter implements CsvRowCommitter<
             committedAt,
             ...pending,
           }),
-        inputPending,
+        inputPending: rest.length > 0,
       },
     );
     if (outcome === "VERSION_CONFLICT" || outcome === "MONTHLY_EVALUATION_IN_PROGRESS") {
@@ -359,6 +354,6 @@ class MonthlyEvaluationSettingRowCommitter implements CsvRowCommitter<
         "COMMIT",
       );
     }
-    return outcome;
+    return outcome === null ? null : { result: outcome, rowCount: 1 };
   }
 }

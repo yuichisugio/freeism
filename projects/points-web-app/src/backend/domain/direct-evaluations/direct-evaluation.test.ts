@@ -9,12 +9,13 @@ import {
 } from "./direct-evaluation";
 
 /**
- * 受領状態と額だけを変えた、計画した件を作る。
+ * 受領状態と額と即時受領の本人だけを変えた、計画した件を作る。
  */
 function plannedOf(
   index: number,
   status: "RECEIVED" | "UNCLAIMED",
   amount: string,
+  userId = "user",
 ): PlannedDirectEvaluation {
   return {
     index,
@@ -25,7 +26,7 @@ function plannedOf(
     evaluationAt: null,
     memo: null,
     resolution: { result: "NO_MATCH" },
-    receipt: status === "RECEIVED" ? { status, userId: "user" } : { status },
+    receipt: status === "RECEIVED" ? { status, userId } : { status },
     recipientKey: "USER:user",
     resolvedAt: 0,
   };
@@ -63,30 +64,32 @@ describe("評価日時の入力", () => {
 });
 
 describe("確定の単位", () => {
-  it("分配を始めない件をまとめ、正の即時受領の件で単位を閉じる", () => {
+  it("分配を始めない件をまとめ、自動分配の設定のある本人への正の即時受領の件で単位を閉じる", () => {
     const planned = [
       plannedOf(0, "UNCLAIMED", "100"),
       plannedOf(1, "RECEIVED", "0"),
       plannedOf(2, "RECEIVED", "-5"),
-      plannedOf(3, "RECEIVED", "10"),
-      plannedOf(4, "RECEIVED", "20"),
-      plannedOf(5, "UNCLAIMED", "1"),
+      plannedOf(3, "RECEIVED", "10", "plain"),
+      plannedOf(4, "RECEIVED", "10"),
+      plannedOf(5, "RECEIVED", "20"),
+      plannedOf(6, "UNCLAIMED", "1"),
     ];
+    const distributing = new Set(["user"]);
 
-    const first = takeCommitUnit(planned);
-    const second = takeCommitUnit(first.rest);
-    const third = takeCommitUnit(second.rest);
+    const first = takeCommitUnit(planned, distributing);
+    const second = takeCommitUnit(first.rest, distributing);
+    const third = takeCommitUnit(second.rest, distributing);
 
-    expect(first.unit.map(({ index }) => index)).toEqual([0, 1, 2, 3]);
-    expect(second.unit.map(({ index }) => index)).toEqual([4]);
-    expect(third).toEqual({ unit: [planned[5]], rest: [] });
+    expect(first.unit.map(({ index }) => index)).toEqual([0, 1, 2, 3, 4]);
+    expect(second.unit.map(({ index }) => index)).toEqual([5]);
+    expect(third).toEqual({ unit: [planned[6]], rest: [] });
   });
 
   it("分配を始めない件が続いても、1単位を上限の件数で閉じる", () => {
     const planned = Array.from({ length: 5 }, (_, index) => plannedOf(index, "UNCLAIMED", "1"));
 
-    const first = takeCommitUnit(planned, 2);
-    const second = takeCommitUnit(first.rest, 2);
+    const first = takeCommitUnit(planned, new Set(), 2);
+    const second = takeCommitUnit(first.rest, new Set(), 2);
 
     expect(first.unit.map(({ index }) => index)).toEqual([0, 1]);
     expect(second.unit.map(({ index }) => index)).toEqual([2, 3]);

@@ -119,6 +119,7 @@ function commitAt(committedAt: number, entry: NewLedgerEntry) {
     entries: [entry],
     accountWrites: [],
     originLedgerEntryIds: [],
+    undistributedRecipientUserIds: [],
     result,
     start: true,
   });

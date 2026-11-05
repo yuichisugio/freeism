@@ -1238,8 +1238,12 @@ describe("直接評価の登録", () => {
     });
 
     it("2つ目以降の単位の確定の想定外の失敗は、確定済みの分までを未完了で返し、再送で残りを確定する", async () => {
-      const { browser, criterionId, connectionA } = await setUp();
-      await insertLinkedUser(connectionA, "a-r");
+      const { browser, userId, criterionId, connectionA } = await setUp();
+      const x = await insertEvaluationCriterion({ updatedByUserId: userId });
+      const [r, c] = [await insertLinkedUser(connectionA, "a-r"), await insertUser()];
+      await insertPointAccount({ userId: c, evaluationCriterionId: x, evaluationTotal: "40" });
+      // 自動分配の設定のある本人への正の評価は、1件で単位を閉じる。
+      await registerSetting(r, "30", x, userId);
       resolveWith(fakeA, { "url:https://github.com/r": "a-r" });
       const errors = vi.spyOn(console, "error").mockImplementation(() => {});
       const body = {

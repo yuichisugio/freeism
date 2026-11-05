@@ -7,6 +7,8 @@ import {
   IDEMPOTENCY_RESULT_TTL_MS,
   type IdempotencyResult,
 } from "../../../domain/idempotency/idempotency-result";
+import { isNotNullViolation } from "../d1-errors";
+import { user } from "../schema/auth";
 import {
   autoDistributionSettingVersion,
   autoDistributionTargetVersion,
@@ -83,6 +85,65 @@ export function registerRecipientFollowUpQuery(
       ),
     )
     .returning({ originLedgerEntryId: ledgerFollowUp.originLedgerEntryId });
+}
+
+/**
+ * 指定した本人のうち、時刻`at`で有効な自動分配の設定を持つ本人のIDを選ぶ問い合わせを返す。
+ * 条件は、`registerRecipientFollowUpQuery`が続きを登録する条件と同じとする。
+ * 行順に確定するCSVと直接評価が、確定の単位を分配を始める行で閉じるために、確定の直前の読み出しのbatchへ入れる。
+ * @see ../../../../../docs/specification/v0.2.1/details/all.ja.md#検証確認確定
+ */
+export function distributingUsersQuery(
+  db: DrizzleD1Database,
+  userIds: readonly string[],
+  at: number,
+) {
+  return db
+    .select({ id: user.id })
+    .from(user)
+    .where(
+      and(
+        sql`${user.id} IN (SELECT value FROM json_each(${JSON.stringify(userIds)}))`,
+        autoDistributionEnabledAt(db, user.id, at),
+      ),
+    );
+}
+
+/**
+ * 確定の単位にまとめた、分配を始めない行の受取人に、確定の時刻`at`で有効な自動分配の設定ができていれば、batch全体を取り消す文を返す。
+ * 単位の最初の初回行`ledgerEntryId`の`version`をNULLにし、NOT NULLの違反で取り消す。
+ * 取り消しの理由は`isDistributionSettingChanged`で見分ける。
+ * 受取人がなければ文を返さない。
+ * 初回行の挿入より後に入れる。
+ * @see ../../../../../docs/specification/v0.2.1/details/all.ja.md#検証確認確定
+ */
+export function distributionNotStartedGuardQueries(
+  db: DrizzleD1Database,
+  {
+    ledgerEntryId,
+    recipientUserIds,
+    at,
+  }: { ledgerEntryId: string; recipientUserIds: readonly string[]; at: number },
+): BatchItem<"sqlite">[] {
+  if (recipientUserIds.length === 0) return [];
+  return [
+    db
+      .update(pointLedgerEntry)
+      .set({ version: sql`NULL` })
+      .where(
+        and(
+          eq(pointLedgerEntry.id, ledgerEntryId),
+          exists(distributingUsersQuery(db, recipientUserIds, at)),
+        ),
+      ),
+  ];
+}
+
+/**
+ * 確定の単位にまとめた受取人の自動分配の設定が読んだ後に有効になったために、確定のbatchが取り消されたかを判定する。
+ */
+export function isDistributionSettingChanged(error: unknown): boolean {
+  return isNotNullViolation(error, "point_ledger_entry.version");
 }
 
 /**

@@ -101,7 +101,7 @@ export async function createExchange(
               entries,
               accountWrites: planned.accountWrites,
               criterionVersions: [planned.criteria.source, planned.criteria.target],
-              rate: planned.rate,
+              rates: [planned.rate],
               result,
               start: true,
             });

@@ -5,7 +5,7 @@ import {
 import { formatAmount } from "../../domain/money/amount";
 import type { IdempotentRequest } from "../idempotency/execute-idempotently";
 import type { AuditContext } from "../ports/log-writer";
-import type { TransferRepository } from "../ports/transfer-repository";
+import type { TransferRepository, TransferState } from "../ports/transfer-repository";
 import { ledgerEntriesOf } from "../transfers/create-transfer";
 import {
   confirmationOf,
@@ -14,25 +14,25 @@ import {
   type TransferRequest,
   type TransferView,
 } from "../transfers/plan-transfer";
-import { UsecaseError } from "../usecase-error";
 import {
+  type CommittedCsvUnit,
+  CSV_UNIT_MAX_ROWS,
   type CsvRowCommitDependencies,
   type CsvRowCommitter,
   commitCsvRows,
   type PlannedAccountRow,
   planAccountRowsInOrder,
-  takeFirstRow,
+  replanAccountUnit,
+  takeRowsUntil,
+  uniqueBy,
 } from "./commit-csv-rows";
 import {
   type CsvCommitData,
   csvCommitResultOf,
   type CsvRow,
   type CsvRowPreview,
-  csvRowFailureOf,
   csvRowPreviewOf,
   type CsvRowResult,
-  evaluateCsvRow,
-  rowHash,
 } from "./csv-import";
 
 /**
@@ -63,12 +63,12 @@ export interface TransferCsvCommitDependencies extends CsvRowCommitDependencies 
 type PlannedTransferRow = PlannedAccountRow<TransferRequest, EvaluatedTransfer>;
 
 /**
- * 1行の確定の、状態の読み出しとbatchの呼び出し回数。
+ * 1単位の確定の、状態の読み出しとbatchの呼び出し回数。
  */
 const UNIT_D1_CALLS = 2;
 
 /**
- * 1行の確定の、口座・評価軸・宛先の競合での試行の回数。
+ * 1単位の確定の、口座・評価軸・宛先・設定の競合での試行の回数。
  */
 const UNIT_COMMIT_ATTEMPTS = 2;
 
@@ -105,9 +105,10 @@ export async function previewTransfersCsv(
 }
 
 /**
- * 譲渡のCSVを、行順に1行ずつ確定する。
- * 各行の受取人の自動分配は、冪等な実行が次の行より先に同じ要求の中で進める。
- * 各行は確定の直前に読み直して計算し直し、確認値が変われば`CONFIRMATION_CHANGED`とする。
+ * 譲渡のCSVを、行順に確定の単位ごとに確定する。
+ * 自動分配の設定のない宛先への行は100行までを1単位にまとめ、設定のある宛先への行はその行で単位を閉じる。
+ * その行の受取人の自動分配は、冪等な実行が次の単位より先に同じ要求の中で進める。
+ * 各単位は確定の直前に読み直して記載順に計算し直し、確認値が変われば`CONFIRMATION_CHANGED`とする。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#post-apiv1csv-importsoperation
  * @see ../../http/routes/csv-import-transfers.worker.test.ts
  */
@@ -152,18 +153,39 @@ async function planTransferRows(
     phase,
   }: { senderId: string; rows: readonly CsvRow<TransferRequest>[]; phase: "PREVIEW" | "COMMIT" },
 ): Promise<PlannedTransferRow[]> {
+  const state = await transfers.readStateForRows({
+    senderId,
+    targets: rows.map(({ input }) => input),
+  });
+  return planTransferRowsFrom(state, { senderId, rows, phase });
+}
+
+/**
+ * 読んだ状態から、各行を記載順に計算する。
+ */
+function planTransferRowsFrom(
+  state: TransferState,
+  {
+    senderId,
+    rows,
+    phase,
+  }: { senderId: string; rows: readonly CsvRow<TransferRequest>[]; phase: "PREVIEW" | "COMMIT" },
+): Promise<PlannedTransferRow[]> {
   return planAccountRowsInOrder({
     rows,
-    state: await transfers.readStateForRows({ senderId, targets: rows.map(({ input }) => input) }),
-    evaluate: (state, input) => evaluateTransfer(state, senderId, input),
+    state,
+    evaluate: (current, input) => evaluateTransfer(current, senderId, input),
     confirmationOf: (_input, { view }) => confirmationOf(view),
     phase,
   });
 }
 
 /**
- * 譲渡のCSVの行を、1行を1単位として、2行の履歴・口座・冪等性の結果・受取人の分配の続きの1回のbatchで確定する。
- * 確定の直前に状態を読み直して計算し直し、確認値が計画と変われば`CONFIRMATION_CHANGED`とし、口座・評価軸・宛先の競合は1回だけ試し直す。
+ * 譲渡のCSVの行を、確定の単位ごとに、各行の2行の履歴・口座・冪等性の結果・受取人の分配の続きの1回のbatchで確定する。
+ * 確定の直前に、単位の候補の100行の状態と、宛先の自動分配の設定の有無を1回で読み直す。
+ * 確定の時刻で有効な自動分配の設定を持つ宛先への行（分配を始める行）はその行で単位を閉じ、それ以外の行は100行までまとめる。
+ * 単位の行を記載順に計算し直し、確認値が計画と変われば`CONFIRMATION_CHANGED`とする。
+ * 口座・評価軸・宛先の競合と、分配を始めない行の宛先の設定が読んだ後に有効になった場合は、1回だけ読み直して単位を切り直す。
  */
 class TransferRowCommitter implements CsvRowCommitter<
   TransferRequest,
@@ -193,55 +215,75 @@ class TransferRowCommitter implements CsvRowCommitter<
     });
   }
 
-  takeUnit(planned: readonly PlannedTransferRow[]) {
-    return takeFirstRow(planned);
-  }
-
   async commitUnit(
-    [planned]: readonly PlannedTransferRow[],
+    planned: readonly PlannedTransferRow[],
     current: IdempotencyResult<CsvCommitData<TransferCsvResult>> | null,
-    inputPending: boolean,
-  ): Promise<IdempotencyResult<CsvCommitData<TransferCsvResult>> | null> {
+  ): Promise<CommittedCsvUnit<TransferCsvResult> | null> {
     const { transfers, clock, idempotency } = this.deps;
     const { senderId, request, requestId } = this.context;
-    const { row, request: transfer, confirmationHash } = planned!;
     for (let attempt = 0; attempt < UNIT_COMMIT_ATTEMPTS; attempt += 1) {
       if (attempt > 0 && idempotency.followUps.budget.remainingCalls() < UNIT_D1_CALLS) {
         return null;
       }
-      const state = await transfers.readStateForRows({ senderId, targets: [transfer] });
-      const evaluated = evaluateCsvRow(row, () => evaluateTransfer(state, senderId, transfer));
-      if (Array.isArray(evaluated)) throw csvRowFailureOf(evaluated, "COMMIT");
-      if ((await rowHash(confirmationOf(evaluated.view))) !== confirmationHash) {
-        throw new UsecaseError("CONFIRMATION_CHANGED");
-      }
-      const committedAt = clock();
-      const entries = ledgerEntriesOf({
+      const state = await transfers.readUnitStateForRows({
         senderId,
-        request: transfer,
-        requestId,
-        committedAt,
-        csvInput: { idempotencyKey: request.scope.idempotencyKey, inputRowNumber: row },
+        targets: planned.slice(0, CSV_UNIT_MAX_ROWS).map(({ request: transfer }) => transfer),
+        at: clock(),
       });
-      // 受取人に自動分配の設定がなければ、保存先が続きを登録せずに同じ確定で続きを終える。
+      const distributes = ({ request: transfer }: PlannedTransferRow) =>
+        state.distributingRecipientIds.has(transfer.recipientUserId);
+      const { unit, rest } = takeRowsUntil(planned, distributes);
+      const { rows, accountWrites } = await replanAccountUnit(unit, (unitRows) =>
+        planTransferRowsFrom(state, { senderId, rows: unitRows, phase: "COMMIT" }),
+      );
+      const committedAt = clock();
+      const entriesOfRows = rows.map(({ row, request: transfer }) =>
+        ledgerEntriesOf({
+          senderId,
+          request: transfer,
+          requestId,
+          committedAt,
+          csvInput: { idempotencyKey: request.scope.idempotencyKey, inputRowNumber: row },
+        }),
+      );
+      const last = unit.at(-1)!;
+      const distributingOrigin = distributes(last)
+        ? {
+            ledgerEntryId: entriesOfRows.at(-1)![0].id,
+            recipientUserId: last.request.recipientUserId,
+          }
+        : null;
+      // 受取人に確定の時刻で自動分配の設定がなければ、保存先が続きを登録せずに同じ確定で続きを終える。
       const result = csvCommitResultOf(current, {
         request,
-        results: [{ row, firstLedgerEntryId: entries[0].id, confirmationHash }],
+        results: rows.map(({ row, confirmationHash }, index) => ({
+          row,
+          firstLedgerEntryId: entriesOfRows[index]![0].id,
+          confirmationHash,
+        })),
         committedAt,
-        followUpPending: true,
-        inputPending,
+        followUpPending: distributingOrigin !== null,
+        inputPending: rest.length > 0,
       });
       const outcome = await transfers.commit({
         committedAt,
-        entries,
-        accountWrites: evaluated.accountWrites,
-        criterion: evaluated.criterion,
-        recipientUserId: transfer.recipientUserId,
+        entries: entriesOfRows.flat(),
+        accountWrites,
+        criteria: uniqueBy(
+          rows.map(({ evaluated }) => evaluated.criterion),
+          ({ id }) => id,
+        ),
+        recipientUserIds: [
+          ...new Set(unit.map(({ request: transfer }) => transfer.recipientUserId)),
+        ],
+        distributingOrigin,
         result,
         start: current === null,
       });
-      if (outcome === "COMMITTED") return result;
-      if (outcome === "COMMITTED_WITHOUT_FOLLOW_UP") return withoutFollowUp(result);
+      if (outcome === "COMMITTED") return { result, rowCount: unit.length };
+      if (outcome === "COMMITTED_WITHOUT_FOLLOW_UP") {
+        return { result: withoutFollowUp(result), rowCount: unit.length };
+      }
       if (outcome === "DUPLICATE_INPUT") return null;
     }
     return null;

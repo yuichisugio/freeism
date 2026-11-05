@@ -157,27 +157,45 @@ export function confirmationOf(planned: PlannedDirectEvaluation): DirectEvaluati
 }
 
 /**
- * 件が、確定の後に分配を始め得るか（正の即時受領か）を判定する。
- * 未受領と、0・負の評価は分配を始めない。
+ * 件が正の即時受領なら、分配を始め得る受取人として、帰属した本人のIDを返す。
+ * 未受領と、0・負の評価は分配を始めないため、`null`を返す。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#分配を始める時点
  */
-export function startsDistribution(planned: PlannedDirectEvaluation): boolean {
-  return planned.receipt.status === "RECEIVED" && planned.amount.isGreaterThan(0);
+export function distributionRecipientOf(planned: PlannedDirectEvaluation): string | null {
+  return planned.receipt.status === "RECEIVED" && planned.amount.isGreaterThan(0)
+    ? planned.receipt.userId
+    : null;
+}
+
+/**
+ * 件が、確定の後に分配を始めるかを判定する。
+ * 正の即時受領で、受取人が確定の時刻で有効な自動分配の設定を持つ（`distributingUserIds`に含まれる）件だけが始める。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#分配を始める時点
+ */
+export function startsDistribution(
+  planned: PlannedDirectEvaluation,
+  distributingUserIds: ReadonlySet<string>,
+): boolean {
+  const recipientUserId = distributionRecipientOf(planned);
+  return recipientUserId !== null && distributingUserIds.has(recipientUserId);
 }
 
 /**
  * 計画した件の先頭から、1回の確定の単位を取り出す。
- * 分配を始めない件は`maxEntries`件までまとめ、分配を始め得る件はその1件で単位を閉じる。
- * 分配を始め得る件の分配は次の単位より先に終えるため、後の件は位置が後の新しい単位で確定する。
+ * 分配を始めない件は`maxEntries`件までまとめ、分配を始める件はその1件で単位を閉じる。
+ * 分配を始める件の分配は次の単位より先に終えるため、後の件は位置が後の新しい単位で確定する。
  * フォームは1要求が100件以下のため、上限はCSVの1,000行を分けるときに効く。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#直接評価のapi
  * @see ./direct-evaluation.test.ts
  */
 export function takeCommitUnit<T extends PlannedDirectEvaluation>(
   planned: readonly T[],
+  distributingUserIds: ReadonlySet<string>,
   maxEntries = DIRECT_EVALUATION_ENTRY_LIMIT,
 ): { unit: T[]; rest: T[] } {
-  const distributing = planned.slice(0, maxEntries).findIndex(startsDistribution);
+  const distributing = planned
+    .slice(0, maxEntries)
+    .findIndex((entry) => startsDistribution(entry, distributingUserIds));
   const end = distributing === -1 ? Math.min(planned.length, maxEntries) : distributing + 1;
   return { unit: planned.slice(0, end), rest: planned.slice(end) };
 }

@@ -130,6 +130,26 @@ export function applyAccountWrites(
   return applied;
 }
 
+/**
+ * 行ごとに計算した口座の最終値を、口座ごとに1件へまとめる。
+ * 照合する`expectedVersion`は口座を最初に書いた行の値、残高・累計評価額は最後に書いた行の値とし、口座を最初に書いた順に並べる。
+ * 行順に計算するCSVで、`applyAccountWrites()`で先の行を反映して計算した複数の行を、1回の確定にまとめるために使う。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#検証確認確定
+ * @see ./point-account-plan.test.ts
+ */
+export function mergeAccountWrites(writes: readonly AccountWrite[]): AccountWrite[] {
+  const merged = new Map<AccountKey, AccountWrite>();
+  for (const write of writes) {
+    const key = accountKeyOf(write.userId, write.evaluationCriterionId);
+    const first = merged.get(key);
+    merged.set(
+      key,
+      first === undefined ? write : { ...write, expectedVersion: first.expectedVersion },
+    );
+  }
+  return [...merged.values()];
+}
+
 // --------------------------------------------------
 
 /**

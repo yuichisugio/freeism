@@ -6,17 +6,14 @@ import {
   pointResultDeltasOf,
   pointResultOperationOf,
 } from "../../../domain/notifications/notification";
-import type {
-  AccountKey,
-  AccountRef,
-  AccountState,
-} from "../../../domain/points/point-account-plan";
+import type { AccountRef } from "../../../domain/points/point-account-plan";
 import {
   type AccountsUserRef,
   accountsUserKeyOf,
   type DirectEvaluationCommitOutcome,
   type DirectEvaluationRepository,
   type DirectEvaluationUnitCommit,
+  type DirectEvaluationUnitState,
 } from "../../../usecases/ports/direct-evaluation-repository";
 import { isUniqueViolation } from "../d1-errors";
 import { account } from "../schema/auth";
@@ -28,18 +25,22 @@ import {
 import { isOriginPositionInverted, originPositionGuardQueries } from "./d1-ledger-position-queries";
 import { pointResultNotificationQueries } from "./d1-notification-queries";
 import {
+  distributingUsersQuery,
+  distributionNotStartedGuardQueries,
   finishIdempotencyResultQueries,
+  isDistributionSettingChanged,
   registerRecipientFollowUpQuery,
 } from "./d1-ledger-follow-up-queries";
 import {
-  findPointAccountStates,
+  accountStatesOf,
   hasLedgerInputRows,
   isPointAccountConflict,
+  pointAccountStatesQuery,
   pointLedgerCommitQueries,
 } from "./d1-point-ledger-queries";
 
 /**
- * D1の標準Account・`point_ledger_entry`・`point_account`・冪等性の結果を読み書きする、直接評価の保存先。
+ * D1の標準Account・`point_ledger_entry`・`point_account`・自動分配の設定・冪等性の結果を読み書きする、直接評価の保存先。
  * 連携の一覧は件数によらず1つのパラメーターで渡すため、JSONの配列を`json_each()`で展開する。
  * @see ../../../../../docs/specification/v0.2.1/details/all.ja.md#評価軸ポイントの加算減算
  * @see ../../../http/routes/direct-evaluation-routes.worker.test.ts
@@ -81,12 +82,27 @@ export class D1DirectEvaluationRepository implements DirectEvaluationRepository 
     return hasLedgerInputRows(this.db, actorUserId, idempotencyKey);
   }
 
-  findAccountStates(refs: readonly AccountRef[]): Promise<Map<AccountKey, AccountState>> {
-    return findPointAccountStates(this.db, refs);
+  async readUnitState({
+    accounts,
+    recipientUserIds,
+    at,
+  }: {
+    accounts: readonly AccountRef[];
+    recipientUserIds: readonly string[];
+    at: number;
+  }): Promise<DirectEvaluationUnitState> {
+    const [states, distributing] = await this.db.batch([
+      pointAccountStatesQuery(this.db, accounts),
+      distributingUsersQuery(this.db, recipientUserIds, at),
+    ]);
+    return {
+      accounts: accountStatesOf(states),
+      distributingUserIds: new Set(distributing.map(({ id }) => id)),
+    };
   }
 
   async commitUnit(commit: DirectEvaluationUnitCommit): Promise<DirectEvaluationCommitOutcome> {
-    const { committedAt, entries, accountWrites, result } = commit;
+    const { committedAt, entries, accountWrites, undistributedRecipientUserIds, result } = commit;
     const [firstOrigin, ...restOrigins] = commit.originLedgerEntryIds;
     const originLedgerEntryIds =
       firstOrigin === undefined ? null : ([firstOrigin, ...restOrigins] as const);
@@ -127,6 +143,11 @@ export class D1DirectEvaluationRepository implements DirectEvaluationRepository 
         at: committedAt,
         deltas: pointResultDeltasOf(entries),
       }),
+      ...distributionNotStartedGuardQueries(this.db, {
+        ledgerEntryId: entries[0]!.id,
+        recipientUserIds: undistributedRecipientUserIds,
+        at: committedAt,
+      }),
       ...resultQueries,
     ];
     const [first, ...rest] = queries;
@@ -138,6 +159,7 @@ export class D1DirectEvaluationRepository implements DirectEvaluationRepository 
     } catch (error) {
       if (isPointAccountConflict(error)) return "ACCOUNT_CONFLICT";
       if (isOriginPositionInverted(error)) return "POSITION_INVERTED";
+      if (isDistributionSettingChanged(error)) return "DISTRIBUTION_SETTING_CHANGED";
       if (isUniqueViolation(error)) return "DUPLICATE_INPUT";
       throw error;
     }

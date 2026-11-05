@@ -1,4 +1,4 @@
-import { and, eq, exists, not, or, sql } from "drizzle-orm";
+import { and, eq, not, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 
@@ -128,12 +128,12 @@ export class D1ExchangeRepository implements ExchangeRepository {
     entries,
     accountWrites,
     criterionVersions,
-    rate,
+    rates,
     result,
     start,
   }: ExchangeCommit<TData>): Promise<ExchangeCommitOutcome> {
-    const [debit] = entries;
-    // 引き落としの行は元取引の初回行のため、その位置より後の元取引・契機がないことを先に確かめる。
+    const debit = entries[0]!;
+    // 引き落としの行は元取引の初回行のため、最初の行の位置より後の元取引・契機がないことを先に確かめる。
     const [first, ...rest] = [
       ...originPositionGuardQueries(this.db, { at: committedAt, id: debit.id }),
       ...pointLedgerCommitQueries(this.db, { now: committedAt, entries, accountWrites }),
@@ -143,7 +143,7 @@ export class D1ExchangeRepository implements ExchangeRepository {
         at: committedAt,
         deltas: pointResultDeltasOf(entries),
       }),
-      this.preconditionGuardQuery(debit.id, criterionVersions, rate),
+      this.preconditionGuardQuery(debit.id, criterionVersions, rates),
       ...(start
         ? saveIdempotencyResultQueries(this.db, result)
         : progressIdempotencyResultQueries(this.db, result)),
@@ -165,31 +165,38 @@ export class D1ExchangeRepository implements ExchangeRepository {
   }
 
   /**
-   * 挿入した引き落としの行で、計算に使った評価軸と倍率の`version`を照らす文。
+   * 挿入した最初の引き落としの行で、計算に使った評価軸と倍率の`version`を照らす文。
    * 倍率が消えたか、どれかの`version`が変わっていれば、その行の`version`をNULLにしてbatch全体を取り消す。
-   * 条件付きの更新は対象の行がなくても失敗しないため、倍率の存在もこの文で確かめる。
+   * 条件付きの更新は対象の行がなくても失敗しないため、倍率の存在も件数で確かめる。
+   * 評価軸と倍率は件数によらず1つのパラメーターで渡すため、JSONの配列を`json_each()`で展開する。
    * 前提が保たれていれば、どの行も書き換えない。
    */
   private preconditionGuardQuery(
     debitId: string,
     criterionVersions: ExchangeCommit<unknown>["criterionVersions"],
-    rate: ExchangeCommit<unknown>["rate"],
+    rates: ExchangeCommit<unknown>["rates"],
   ): BatchItem<"sqlite"> {
-    const rateUnchanged = exists(
-      this.db
-        .select({ version: exchangeRate.version })
-        .from(exchangeRate)
-        .where(and(isPairOf(rate), eq(exchangeRate.version, rate.version))),
+    const rateValues = JSON.stringify(
+      rates.map((rate) => [
+        rate.sourceEvaluationCriterionId,
+        rate.targetEvaluationCriterionId,
+        rate.version,
+      ]),
+    );
+    const unchangedRates = this.db
+      .select({ count: sql<number>`count(*)` })
+      .from(exchangeRate)
+      .where(
+        sql`(${exchangeRate.sourceEvaluationCriterionId}, ${exchangeRate.targetEvaluationCriterionId}, ${exchangeRate.version}) IN (SELECT value ->> 0, value ->> 1, value ->> 2 FROM json_each(${rateValues}))`,
+      );
+    const criterionValues = JSON.stringify(
+      criterionVersions.map(({ id, version }) => [id, version]),
     );
     const unchangedCriteria = this.db
       .select({ count: sql<number>`count(*)` })
       .from(evaluationCriterion)
       .where(
-        or(
-          ...criterionVersions.map(({ id, version }) =>
-            and(eq(evaluationCriterion.id, id), eq(evaluationCriterion.version, version)),
-          ),
-        ),
+        sql`(${evaluationCriterion.id}, ${evaluationCriterion.version}) IN (SELECT value ->> 0, value ->> 1 FROM json_each(${criterionValues}))`,
       );
     return this.db
       .update(pointLedgerEntry)
@@ -197,23 +204,18 @@ export class D1ExchangeRepository implements ExchangeRepository {
       .where(
         and(
           eq(pointLedgerEntry.id, debitId),
-          not(and(rateUnchanged, sql`(${unchangedCriteria}) = ${criterionVersions.length}`)!),
+          not(
+            and(
+              sql`(${unchangedRates}) = ${rates.length}`,
+              sql`(${unchangedCriteria}) = ${criterionVersions.length}`,
+            )!,
+          ),
         ),
       );
   }
 }
 
 // --------------------------------------------------
-
-/**
- * 交換倍率の行が、指定した方向の行であるという条件を作る。
- */
-function isPairOf(pair: ExchangeRatePair) {
-  return and(
-    eq(exchangeRate.sourceEvaluationCriterionId, pair.sourceEvaluationCriterionId),
-    eq(exchangeRate.targetEvaluationCriterionId, pair.targetEvaluationCriterionId),
-  );
-}
 
 /**
  * 計算に使った評価軸か倍率が読んだ後に変わったために、確定のbatchが取り消されたかを判定する。

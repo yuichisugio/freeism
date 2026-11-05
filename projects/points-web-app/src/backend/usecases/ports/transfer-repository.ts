@@ -36,6 +36,14 @@ export interface TransferState {
 }
 
 /**
+ * CSVの確定の単位を決めるために読む、譲渡の状態。
+ * `distributingRecipientIds`は、宛先のうち、読んだ時刻で有効な自動分配の設定を持つ宛先とする。
+ */
+export interface TransferUnitState extends TransferState {
+  distributingRecipientIds: ReadonlySet<string>;
+}
+
+/**
  * 譲渡の評価軸と宛先の組。
  */
 export interface TransferTarget {
@@ -45,16 +53,20 @@ export interface TransferTarget {
 
 /**
  * 譲渡の1回の確定。
- * `entries`は引き落としの初回行と加算行の順とし、`criterion`は計算に使った評価軸の`version`とする。
- * `result`は続きの残る冪等性の結果とし、引き落としの行を元取引として受取人の分配の続きを登録する。
- * `result`は、最初の確定（`start`）では新しく保存し、CSVの2行目以降では保存した結果を書き直す。
+ * `entries`は、確定する各行の引き落としの初回行と加算行を、行の順に並べたものとする。
+ * `accountWrites`は、単位全体で口座ごとに1件へまとめた最終値とする。
+ * `criteria`は計算に使った評価軸の`version`、`recipientUserIds`は利用中であることを照らす宛先を、それぞれ重複なく並べたものとする。
+ * `distributingOrigin`は、受取人の自動分配を始める行（単位の最後の行）の引き落としの行IDと宛先とし、なければ`null`とする。
+ * `distributingOrigin`の宛先を除いた宛先には、確定の時刻で有効な自動分配の設定がまだないことを照らす。
+ * `result`は、`distributingOrigin`があれば続きの残る結果とし、最初の確定（`start`）では新しく保存し、CSVの2つ目以降の単位では保存した結果を書き直す。
  */
 export interface TransferCommit<TData> {
   committedAt: number;
-  entries: readonly [NewLedgerEntry, NewLedgerEntry];
+  entries: readonly NewLedgerEntry[];
   accountWrites: readonly AccountWrite[];
-  criterion: { id: string; version: number };
-  recipientUserId: string;
+  criteria: readonly { id: string; version: number }[];
+  recipientUserIds: readonly string[];
+  distributingOrigin: { ledgerEntryId: string; recipientUserId: string } | null;
   result: IdempotencyResult<TData>;
   start: boolean;
 }
@@ -62,7 +74,7 @@ export interface TransferCommit<TData> {
 /**
  * 確定の結果。
  * `COMMITTED_WITHOUT_FOLLOW_UP`は、受取人に確定の時刻で有効な自動分配の設定がないため、続きを登録せずに結果の続きを終えて確定した場合とする。
- * `PRECONDITION_CHANGED`は、読んだ後に口座・評価軸・宛先の利用状態のどれかが変わったか、位置が後の元取引か訂正の契機が先に確定したために、何も確定しなかった場合とする。
+ * `PRECONDITION_CHANGED`は、読んだ後に口座・評価軸・宛先の利用状態・分配を始めない行の宛先の自動分配の設定のどれかが変わったか、位置が後の元取引か訂正の契機が先に確定したために、何も確定しなかった場合とする。
  * `DUPLICATE_INPUT`は、同じキーの結果か、同じキー・行番号の入力の行が先に確定していた場合とする。
  */
 export type TransferCommitOutcome =
@@ -86,13 +98,24 @@ export interface TransferRepository {
   }): Promise<TransferState>;
 
   /**
+   * `readStateForRows`の状態に、宛先のうち時刻`at`で有効な自動分配の設定を持つ宛先を加えて、1回の読み取り用のbatchで返す。
+   * CSVの確定の直前に、確定の単位を分配を始める行で閉じるために使う。
+   */
+  readUnitStateForRows(request: {
+    senderId: string;
+    targets: readonly TransferTarget[];
+    at: number;
+  }): Promise<TransferUnitState>;
+
+  /**
    * 送信者が同じ`Idempotency-Key`で確定した入力の行があるかを返す。
    */
   hasInputRows(senderId: string, idempotencyKey: string): Promise<boolean>;
 
   /**
-   * 2行の履歴・口座・冪等性の結果・受取人の分配の続きを、計算の前提を照らす1回のbatchで確定する。
-   * 続きは、受取人に確定の時刻で有効な自動分配の設定があるときだけ登録する。
+   * 1行以上の譲渡の履歴・口座・冪等性の結果・受取人の分配の続きを、計算の前提を照らす1回のbatchで確定する。
+   * フォームは1行、CSVは確定の単位の行を渡す。
+   * 続きは、`distributingOrigin`の受取人に確定の時刻で有効な自動分配の設定があるときだけ登録する。
    */
   commit<TData>(commit: TransferCommit<TData>): Promise<TransferCommitOutcome>;
 }

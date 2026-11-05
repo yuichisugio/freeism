@@ -10,7 +10,13 @@ import type {
 } from "../idempotency/execute-idempotently";
 import type { LogWriter } from "../ports/log-writer";
 import { UsecaseError } from "../usecase-error";
-import { commitCsvRows, type CsvRowCommitter, type PlannedCsvRow } from "./commit-csv-rows";
+import {
+  type CommittedCsvUnit,
+  commitCsvRows,
+  type CsvRowCommitter,
+  type PlannedCsvRow,
+  takeRowsUntil,
+} from "./commit-csv-rows";
 import {
   type CsvCommitData,
   csvCommitResultOf,
@@ -54,7 +60,7 @@ const AUDIT = {
 };
 
 /**
- * 1行を1単位として確定し、確定した行と結果をメモリに保つ確定役。
+ * 先頭の1行を1単位として確定し、確定した行と結果をメモリに保つ確定役。
  * 計画は1回、単位の確定は2回の呼び出しとして予算を使う。
  * `adjustment`を変えると、計画し直した行の確認項目が変わる。
  */
@@ -86,29 +92,24 @@ class FakeCommitter implements CsvRowCommitter<Input, Planned, CsvRowResult & { 
     );
   }
 
-  takeUnit(planned: readonly Planned[]) {
-    const [first, ...rest] = planned;
-    return { unit: [first!], rest };
-  }
-
   async commitUnit(
-    unit: readonly Planned[],
+    [first, ...rest]: readonly Planned[],
     current: IdempotencyResult<Data> | null,
-    inputPending: boolean,
-  ): Promise<IdempotencyResult<Data> | null> {
+  ): Promise<CommittedCsvUnit<CsvRowResult & { amount: number }> | null> {
     this.budget.use(this.unitCalls);
-    const failure = this.failingRows.get(unit[0]!.row);
+    const failure = this.failingRows.get(first!.row);
     if (failure !== undefined) throw failure;
+    const { row, amount, confirmationHash } = first!;
     const result = csvCommitResultOf(current, {
       request: { scope: SCOPE, requestHash: this.store.requestHash },
-      results: unit.map(({ row, amount, confirmationHash }) => ({ row, amount, confirmationHash })),
+      results: [{ row, amount, confirmationHash }],
       committedAt: 1_000,
       followUpPending: false,
-      inputPending,
+      inputPending: rest.length > 0,
     });
-    this.committedRows.push(...unit.map(({ row }) => row));
+    this.committedRows.push(row);
     this.store.result = result;
-    return result;
+    return { result, rowCount: 1 };
   }
 }
 
@@ -313,5 +314,33 @@ describe("commitCsvRows", () => {
 
     expect(error.code).toBe("IDEMPOTENCY_KEY_REUSED");
     expect(committer.plannedRows).toEqual([[2, 3, 5]]);
+  });
+});
+
+/**
+ * 確定の単位の取り出しを確かめる。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#検証確認確定
+ */
+describe("takeRowsUntil", () => {
+  it("閉じる条件を満たす行まで、満たす行がなければ100行までを1単位にする", () => {
+    const rows = Array.from({ length: 250 }, (_, index) => index);
+
+    const closing = takeRowsUntil(rows, (row) => row === 3);
+    const first = takeRowsUntil(rows);
+    const last = takeRowsUntil(rows.slice(200));
+
+    expect(closing.unit).toEqual([0, 1, 2, 3]);
+    expect(closing.rest[0]).toBe(4);
+    expect(first.unit).toHaveLength(100);
+    expect(first.rest[0]).toBe(100);
+    expect(last).toEqual({ unit: rows.slice(200), rest: [] });
+  });
+
+  it("101行目以降の行は、閉じる条件を満たしても見ない", () => {
+    const rows = Array.from({ length: 150 }, (_, index) => index);
+
+    const { unit } = takeRowsUntil(rows, (row) => row === 120);
+
+    expect(unit).toHaveLength(100);
   });
 });

@@ -1,6 +1,8 @@
 import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { D1_CALL_LIMIT_PER_WORKER_INVOCATION } from "../../domain/distribution/distribution-limits";
+import { CountingD1Database } from "../../infrastructure/db/counting-d1-database";
 import { D1ExchangeRepository } from "../../infrastructure/db/repositories/d1-exchange-repository";
 import {
   captureAuditLogs,
@@ -103,6 +105,47 @@ async function debitRowsOf(userId: string) {
     .bind(userId)
     .all<{ id: string; input_row_number: number; idempotency_key: string }>();
   return results;
+}
+
+/**
+ * 本人の確定の結果の`input_pending`を返す。
+ */
+async function inputPendingOf(userId: string, idempotencyKey: string): Promise<number | null> {
+  return env.DB.prepare(
+    "SELECT input_pending FROM idempotency_result WHERE user_id = ? AND idempotency_key = ?",
+  )
+    .bind(userId, idempotencyKey)
+    .first<number>("input_pending");
+}
+
+/**
+ * 交換の確定のbatchを見張り、確定を試みた単位ごとのCSVの行番号を返す関数を作る。
+ */
+function watchCommitUnits(): () => number[][] {
+  const commit = vi.spyOn(D1ExchangeRepository.prototype, "commit");
+  return () =>
+    commit.mock.calls.map(([{ entries }]) =>
+      entries.flatMap(({ inputRowNumber }) =>
+        inputRowNumber === undefined ? [] : [inputRowNumber],
+      ),
+    );
+}
+
+/**
+ * 最初の単位を確定した直後に、要求のD1の呼び出しの予算を使い切ったことにする。
+ */
+function exhaustBudgetAfterFirstCommit(): void {
+  vi.spyOn(D1ExchangeRepository.prototype, "commit").mockImplementationOnce(async function (
+    this: D1ExchangeRepository,
+    ...args
+  ) {
+    // 1回分の差し替えは呼び出しで使い切るため、同じメソッドの呼び出しは元の実装を通る。
+    const outcome = await this.commit(...args);
+    vi.spyOn(CountingD1Database.prototype, "callCount", "get").mockReturnValue(
+      D1_CALL_LIMIT_PER_WORKER_INVOCATION,
+    );
+    return outcome;
+  });
 }
 
 /**
@@ -367,23 +410,52 @@ describe("交換のCSVの確定", () => {
     expect(await debitRowsOf(userId)).toHaveLength(1);
   });
 
+  it("分配を始めないため100行までを1単位にまとめ、300行を3回の確定で1要求に収め、先の行で受け取ったポイントを後の単位の行でも記載順に使う", async () => {
+    const scenario = await setUp("151");
+    const { browser, a, b, c } = scenario;
+    const commit = watchCommitUnits();
+    // A→Bで受け取ったBを次の行のB→Cで使い切る組を、単位の境目（101行目と102行目の間）をまたぐように並べる。
+    const csv = csvOf(
+      bySource(a, "1", c),
+      ...Array.from({ length: 149 }, () => [bySource(a, "1", b), bySource(b, "1", c)]).flat(),
+      bySource(a, "1", b),
+    );
+    const validationHash = await validationHashOf(browser, csv);
+    const send = () => commitCsv(browser, OPERATION, csv, validationHash, "batched-key");
+
+    const responses = await resendUntilCompleted(send, await commitDataOf(await send()));
+
+    expect(responses).toHaveLength(1);
+    expect(responses[0]).toMatchObject({
+      completion: "COMPLETED",
+      completedRowCount: 300,
+      lastCompletedRow: 301,
+    });
+    expect(commit().map((rows) => rows.length)).toEqual([100, 100, 100]);
+    expect(await balancesOf(scenario)).toEqual({ a: "0", b: "1", c: "76.5" });
+  });
+
   it("D1の呼び出しの予算の手前で未完了を返し、再送では確定済みの行を計算し直さずに残りの行を確定する", async () => {
-    const scenario = await setUp("100");
+    const scenario = await setUp("200");
     const { browser, userId, a, b, c } = scenario;
     // 先頭の5行だけがA→Cの倍率を使う。
     const csv = csvOf(
       ...Array.from({ length: 5 }, () => bySource(a, "1", c)),
-      ...Array.from({ length: 35 }, () => bySource(a, "1", b)),
+      ...Array.from({ length: 145 }, () => bySource(a, "1", b)),
     );
     const validationHash = await validationHashOf(browser, csv);
     const send = () => commitCsv(browser, OPERATION, csv, validationHash, "large-key");
+    exhaustBudgetAfterFirstCommit();
 
     const first = await commitDataOf(await send());
+    vi.restoreAllMocks();
 
-    expect(first.completion).toBe("INCOMPLETE");
-    expect(first.completedRowCount).toBeGreaterThanOrEqual(5);
-    expect(first.completedRowCount).toBeLessThan(40);
-    expect(first.lastCompletedRow).toBe(first.completedRowCount + 1);
+    expect(first).toMatchObject({
+      completion: "INCOMPLETE",
+      completedRowCount: 100,
+      lastCompletedRow: 101,
+    });
+    expect(await inputPendingOf(userId, "large-key")).toBe(1);
     // 確定済みの行の倍率を変えても、再送は確定済みの行を計算し直さない。
     await env.DB.prepare(
       "UPDATE exchange_rate SET multiplier = '3', version = version + 1 WHERE target_evaluation_criterion_id = ?",
@@ -395,27 +467,34 @@ describe("交換のCSVの確定", () => {
 
     expect(last).toMatchObject({
       completion: "COMPLETED",
-      completedRowCount: 40,
-      lastCompletedRow: 41,
+      completedRowCount: 150,
+      lastCompletedRow: 151,
     });
     expect(last.results.slice(0, first.completedRowCount)).toEqual(first.results);
+    expect(await inputPendingOf(userId, "large-key")).toBe(0);
     expect((await debitRowsOf(userId)).map(({ input_row_number }) => input_row_number)).toEqual(
-      Array.from({ length: 40 }, (_, index) => index + 2),
+      Array.from({ length: 150 }, (_, index) => index + 2),
     );
-    expect(await balancesOf(scenario)).toEqual({ a: "60", b: "35", c: "10" });
+    expect(await balancesOf(scenario)).toEqual({ a: "50", b: "145", c: "10" });
   });
 
-  it("途中の行が業務の条件で失敗したら、確定済みの行を保って lastCompletedRow を返し、再送で続きを確定する", async () => {
-    const { browser, userId, a, b } = await setUp();
-    const csv = csvOf(bySource(a, "1", b), bySource(a, "1", b), bySource(a, "1", b));
+  it("単位の途中の行が業務の条件で失敗したら、その単位を確定せず、前の単位の最後の行を lastCompletedRow で返し、再送で続きを確定する", async () => {
+    const { browser, userId, a, b, c } = await setUp("200");
+    const csv = csvOf(
+      ...Array.from({ length: 100 }, () => bySource(a, "1", b)),
+      bySource(a, "1", b),
+      bySource(a, "1", c),
+      bySource(a, "1", b),
+    );
     const validationHash = await validationHashOf(browser, csv);
     const send = () => commitCsv(browser, OPERATION, csv, validationHash, "failing-key");
     const setExchangeEnabled = (enabled: boolean) =>
       env.DB.prepare(
         "UPDATE evaluation_criterion SET exchange_enabled = ?, version = version + 1 WHERE id = ?",
       )
-        .bind(enabled ? 1 : 0, b)
+        .bind(enabled ? 1 : 0, c)
         .run();
+    // 1つ目の単位を確定した直後に、2つ目の単位の2行目の交換先を交換できなくする。
     vi.spyOn(D1ExchangeRepository.prototype, "commit").mockImplementationOnce(async function (
       this: D1ExchangeRepository,
       ...args
@@ -431,33 +510,33 @@ describe("交換のCSVの確定", () => {
     expect(await csvProblemOf(failed)).toEqual({
       status: 409,
       code: "EXCHANGE_DISABLED",
-      errors: [{ row: 3, field: undefined, code: "EXCHANGE_DISABLED" }],
-      lastCompletedRow: 2,
+      errors: [{ row: 103, field: undefined, code: "EXCHANGE_DISABLED" }],
+      lastCompletedRow: 101,
     });
-    expect(await debitRowsOf(userId)).toHaveLength(1);
+    expect(await debitRowsOf(userId)).toHaveLength(100);
 
     await setExchangeEnabled(true);
     const resent = await commitDataOf(await send());
 
     expect(resent).toMatchObject({
       completion: "COMPLETED",
-      completedRowCount: 3,
-      lastCompletedRow: 4,
+      completedRowCount: 103,
+      lastCompletedRow: 104,
     });
-    expect((await debitRowsOf(userId)).map(({ input_row_number }) => input_row_number)).toEqual([
-      2, 3, 4,
-    ]);
+    expect((await debitRowsOf(userId)).map(({ input_row_number }) => input_row_number)).toEqual(
+      Array.from({ length: 103 }, (_, index) => index + 2),
+    );
   });
 
-  it("2行目以降の想定外の失敗は、確定済みの行までを未完了で返し、再送で残りを確定する", async () => {
-    const { browser, userId, a, b } = await setUp();
-    const csv = csvOf(bySource(a, "1", b), bySource(a, "1", b));
+  it("2つ目以降の単位の想定外の失敗は、確定済みの単位までを未完了で返し、再送で残りを確定する", async () => {
+    const { browser, userId, a, b } = await setUp("200");
+    const csv = csvOf(...Array.from({ length: 101 }, () => bySource(a, "1", b)));
     const validationHash = await validationHashOf(browser, csv);
     const send = () => commitCsv(browser, OPERATION, csv, validationHash, "broken-key");
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
     await env.DB.prepare(
       `CREATE TRIGGER fail_second_exchange BEFORE INSERT ON point_ledger_entry
-      WHEN NEW.entry_type = 'EXCHANGE_DEBIT' AND NEW.input_row_number = 3
+      WHEN NEW.entry_type = 'EXCHANGE_DEBIT' AND NEW.input_row_number = 102
       BEGIN SELECT RAISE(ABORT, 'injected failure'); END`,
     ).run();
 
@@ -466,15 +545,15 @@ describe("交換のCSVの確定", () => {
 
     expect(first).toMatchObject({
       completion: "INCOMPLETE",
-      completedRowCount: 1,
-      lastCompletedRow: 2,
+      completedRowCount: 100,
+      lastCompletedRow: 101,
     });
     expect(errors.mock.calls.flat()).toContainEqual(
       expect.objectContaining({ event: "CSV_ROW_UNIT_FAILED", code: "INTERNAL_ERROR" }),
     );
     const resent = await commitDataOf(await send());
-    expect(resent).toMatchObject({ completion: "COMPLETED", completedRowCount: 2 });
-    expect(await debitRowsOf(userId)).toHaveLength(2);
+    expect(resent).toMatchObject({ completion: "COMPLETED", completedRowCount: 101 });
+    expect(await debitRowsOf(userId)).toHaveLength(101);
   });
 
   it("ファイルの本文を通常のログへ出さない", async () => {

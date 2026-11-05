@@ -109,8 +109,12 @@ export async function createTransfer(
               committedAt,
               entries,
               accountWrites: planned.accountWrites,
-              criterion: planned.criterion,
-              recipientUserId: request.recipientUserId,
+              criteria: [planned.criterion],
+              recipientUserIds: [request.recipientUserId],
+              distributingOrigin: {
+                ledgerEntryId: debit.id,
+                recipientUserId: request.recipientUserId,
+              },
               result,
               start: true,
             });

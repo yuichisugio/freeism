@@ -4,6 +4,7 @@ import {
   type AccountState,
   type AccountWrite,
   applyAccountWrites,
+  mergeAccountWrites,
 } from "../../domain/points/point-account-plan";
 import {
   executeIdempotently,
@@ -64,20 +65,23 @@ export interface CsvRowCommitter<
   planRows(rows: readonly CsvRow<TInput>[]): Promise<TPlanned[]>;
 
   /**
-   * 計画した行の先頭から、1回の確定の単位を取り出す。
-   */
-  takeUnit(planned: readonly TPlanned[]): { unit: TPlanned[]; rest: TPlanned[] };
-
-  /**
-   * 単位の行を、`csvCommitResultOf()`で作った冪等性の結果と同じ一括確定で保存し、その結果を返す。
-   * 確定の直前に読み直す範囲、確認値の照合、競合で試し直す条件は、操作ごとの実装が決める。
-   * 同じキーの同じ行が先に確定していた場合と、競合が続いた場合は、確定せずに`null`を返す。
+   * 計画した残りの行の先頭から1回の確定の単位を取り、`csvCommitResultOf()`で作った冪等性の結果と同じ一括確定で保存する。
+   * 単位の取り方、確定の直前に読み直す範囲、確認値の照合、競合で試し直す条件は、操作ごとの実装が決める。
+   * 単位の後に行が残れば、結果の`inputPending`を`true`にする。
+   * 確定した結果と行数を返し、同じキーの同じ行が先に確定していた場合と、競合が続いた場合は、確定せずに`null`を返す。
    */
   commitUnit(
-    unit: readonly TPlanned[],
+    planned: readonly TPlanned[],
     current: IdempotencyResult<CsvCommitData<TResult>> | null,
-    inputPending: boolean,
-  ): Promise<IdempotencyResult<CsvCommitData<TResult>> | null>;
+  ): Promise<CommittedCsvUnit<TResult> | null>;
+}
+
+/**
+ * 確定した単位の、確定後の冪等性の結果と、確定した行数。
+ */
+export interface CommittedCsvUnit<TResult extends CsvRowResult> {
+  result: IdempotencyResult<CsvCommitData<TResult>>;
+  rowCount: number;
 }
 
 /**
@@ -153,12 +157,11 @@ export async function commitCsvRows<
     planned: readonly TPlanned[],
     current: IdempotencyResult<CsvCommitData<TResult>> | null,
   ) => {
-    const { unit, rest } = committer.takeUnit(planned);
-    const result = await committer.commitUnit(unit, current, rest.length > 0);
-    if (result === null) return null;
-    committedRowCount += unit.length;
-    remaining = rest;
-    return result;
+    const committed = await committer.commitUnit(planned, current);
+    if (committed === null) return null;
+    committedRowCount += committed.rowCount;
+    remaining = planned.slice(committed.rowCount);
+    return committed.result;
   };
 
   try {
@@ -276,11 +279,58 @@ export async function planAccountRowsInOrder<
 }
 
 /**
- * 計画した行の先頭の1行を、1回の確定の単位として取り出す。
+ * 分配を始めない行を1回の確定の単位にまとめる、行数の上限。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#検証確認確定
  */
-export function takeFirstRow<T>(planned: readonly T[]): { unit: T[]; rest: T[] } {
-  const [first, ...rest] = planned;
-  return { unit: [first!], rest };
+export const CSV_UNIT_MAX_ROWS = 100;
+
+/**
+ * 計画した行の先頭から、1回の確定の単位を取り出す。
+ * `closesUnit`を満たす行（分配を始める行）はその行で単位を閉じ、それ以外の行は`CSV_UNIT_MAX_ROWS`行までまとめる。
+ * `closesUnit`は、先頭から`CSV_UNIT_MAX_ROWS`行までの行だけに使う。
+ * @see ./commit-csv-rows.test.ts
+ */
+export function takeRowsUntil<T>(
+  planned: readonly T[],
+  closesUnit: (row: T) => boolean = () => false,
+): { unit: T[]; rest: T[] } {
+  const closing = planned.slice(0, CSV_UNIT_MAX_ROWS).findIndex(closesUnit);
+  const end = closing === -1 ? Math.min(planned.length, CSV_UNIT_MAX_ROWS) : closing + 1;
+  return { unit: planned.slice(0, end), rest: planned.slice(end) };
+}
+
+/**
+ * 確定の単位の口座を増減する行（交換・譲渡）を、確定の直前に読み直した状態で記載順に計算し直し、計画した確認値と照らす。
+ * `plan`は、読み直した状態から`planAccountRowsInOrder()`で行を計算し、計算できない行があれば全行分の誤りを投げる。
+ * 確認値が計画と変わった行があれば`CONFIRMATION_CHANGED`とする。
+ * 計算し直した行と、単位全体で口座ごとに1件へまとめた最終値を返す。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#検証確認確定
+ */
+export async function replanAccountUnit<
+  TInput,
+  TEvaluated extends { accountWrites: readonly AccountWrite[] },
+>(
+  unit: readonly PlannedAccountRow<TInput, TEvaluated>[],
+  plan: (rows: CsvRow<TInput>[]) => Promise<PlannedAccountRow<TInput, TEvaluated>[]>,
+): Promise<{ rows: PlannedAccountRow<TInput, TEvaluated>[]; accountWrites: AccountWrite[] }> {
+  const rows = await plan(unit.map(({ row, request }) => ({ row, input: request })));
+  if (
+    rows.some(({ confirmationHash }, index) => confirmationHash !== unit[index]!.confirmationHash)
+  ) {
+    throw new UsecaseError("CONFIRMATION_CHANGED");
+  }
+  return {
+    rows,
+    accountWrites: mergeAccountWrites(rows.flatMap(({ evaluated }) => evaluated.accountWrites)),
+  };
+}
+
+/**
+ * 鍵が同じ要素を1つにまとめる。
+ * 確定の単位の行が同じ読み出しから使った評価軸・倍率などを、batchで照らすために重複なく並べる。
+ */
+export function uniqueBy<T>(items: readonly T[], keyOf: (item: T) => string): T[] {
+  return [...new Map(items.map((item) => [keyOf(item), item] as const)).values()];
 }
 
 // --------------------------------------------------

@@ -7,6 +7,8 @@ import {
   insertAccountsLink,
   insertActiveConnection,
 } from "../../test/support/accounts-connections";
+import { insertAutoDistributionSetting } from "../../test/support/auto-distribution";
+import { registerSetting } from "../../test/support/corrections";
 import {
   captureAuditLogs,
   commitCsv,
@@ -22,6 +24,7 @@ import {
 import { createFakeAccounts, type FakeAccounts } from "../../test/support/fake-accounts";
 import { signInAsNewUser } from "../../test/support/oauth-login";
 import { outboundNetwork } from "../../test/support/outbound-network";
+import { insertPointAccount } from "../../test/support/point-ledger";
 import type { TestBrowser } from "../../test/support/test-browser";
 import { insertUser } from "../../test/support/user-rows";
 
@@ -155,6 +158,34 @@ async function directEvaluationRowsOf(actorId: string) {
       memo: string | null;
     }>();
   return results;
+}
+
+/**
+ * 評価軸で分配の引き落としを作った元取引の、CSVの行番号を返す。
+ */
+async function distributedRowsOf(criterionId: string): Promise<number[]> {
+  const { results } = await env.DB.prepare(
+    `SELECT DISTINCT origin.input_row_number FROM point_ledger_entry AS entry
+    JOIN point_ledger_entry AS origin ON origin.id = entry.origin_ledger_entry_id
+    WHERE entry.evaluation_criterion_id = ? AND entry.entry_type = 'DISTRIBUTION_DEBIT'
+    ORDER BY origin.input_row_number`,
+  )
+    .bind(criterionId)
+    .all<{ input_row_number: number }>();
+  return results.map(({ input_row_number }) => input_row_number);
+}
+
+/**
+ * 本人に、評価軸Xの累計評価額を持つ本人へ配る自動分配の設定を入れる。
+ */
+async function withDistributionSetting(actorId: string, userId: string): Promise<void> {
+  const x = await insertEvaluationCriterion({ updatedByUserId: actorId });
+  await insertPointAccount({
+    userId: await insertUser(),
+    evaluationCriterionId: x,
+    evaluationTotal: "40",
+  });
+  await registerSetting(actorId, userId, [x], { percent: "50" });
 }
 
 // --------------------------------------------------
@@ -434,8 +465,9 @@ describe("直接評価のCSVの確定", () => {
   it("2つ目以降の単位の業務の失敗は、行番号と列名の誤りに確定済みの最後の行番号を付けて返し、確定済みの行を保つ", async () => {
     const { browser, userId, first, connectionA } = await setUp();
     const alice = await insertLinkedUser(connectionA, "a-alice");
+    await withDistributionSetting(userId, alice);
     resolveUrls({ "https://github.com/alice": "a-alice" });
-    // 正の即時受領の行は、それぞれ1行で単位を閉じる。
+    // 自動分配の設定のある本人への正の即時受領の行は、それぞれ1行で単位を閉じる。
     const csv = csvOf(
       urlRow("https://github.com/alice", first, "1"),
       urlRow("https://github.com/alice", first, "1"),
@@ -465,6 +497,101 @@ describe("直接評価のCSVの確定", () => {
       lastCompletedRow: 2,
     });
     expect((await directEvaluationRowsOf(userId)).map((row) => row.input_row_number)).toEqual([2]);
+  });
+
+  it("自動分配の設定のない本人への正の即時受領の行もまとめ、設定のある本人の行で単位を閉じてその行の分配を終えてから次の単位を確定する", async () => {
+    const { browser, userId, first, connectionA } = await setUp();
+    await insertLinkedUser(connectionA, "a-alice");
+    const bob = await insertLinkedUser(connectionA, "a-bob");
+    await withDistributionSetting(userId, bob);
+    resolveUrls({ "https://github.com/alice": "a-alice", "https://github.com/bob": "a-bob" });
+    const commitUnit = vi.spyOn(D1DirectEvaluationRepository.prototype, "commitUnit");
+    const csv = csvOf(
+      urlRow("https://github.com/alice", first, "1"),
+      urlRow("https://github.com/nobody", first, "1"),
+      urlRow("https://github.com/alice", first, "1"),
+      urlRow("https://github.com/bob", first, "4"),
+      urlRow("https://github.com/alice", first, "1"),
+      urlRow("https://github.com/bob", first, "-1"),
+    );
+
+    const response = await commitCsv(browser, OPERATION, csv, await validationHashOf(browser, csv));
+
+    expect(response.status).toBe(200);
+    const { data } = await response.json<{ data: CsvRowCommitData }>();
+    expect(data).toMatchObject({ completion: "COMPLETED", completedRowCount: 6 });
+    expect(commitUnit.mock.calls.map(([unit]) => unit.entries.length)).toEqual([4, 2]);
+    expect(await distributedRowsOf(first)).toEqual([5]);
+  });
+
+  it("確定のbatchの直前に受取人が自動分配の設定を有効にしたら、その単位を取り消し、読み直してその行で単位を閉じる", async () => {
+    const { browser, userId, first, connectionA } = await setUp();
+    const alice = await insertLinkedUser(connectionA, "a-alice");
+    resolveUrls({ "https://github.com/alice": "a-alice" });
+    const csv = csvOf(
+      urlRow("https://github.com/nobody", first, "1"),
+      urlRow("https://github.com/alice", first, "4"),
+      urlRow("https://github.com/nobody", first, "1"),
+    );
+    const validationHash = await validationHashOf(browser, csv);
+    const commitUnit = vi.spyOn(D1DirectEvaluationRepository.prototype, "commitUnit");
+    // 確定の直前の読み直しの直後に、受取人が設定を有効にする。
+    vi.spyOn(D1DirectEvaluationRepository.prototype, "readUnitState").mockImplementationOnce(
+      async function (this: D1DirectEvaluationRepository, ...args) {
+        // 1回分の差し替えは呼び出しで使い切るため、同じメソッドの呼び出しは元の実装を通る。
+        const state = await this.readUnitState(...args);
+        await withDistributionSetting(userId, alice);
+        return state;
+      },
+    );
+
+    const response = await commitCsv(browser, OPERATION, csv, validationHash);
+
+    expect(response.status).toBe(200);
+    const { data } = await response.json<{ data: CsvRowCommitData }>();
+    expect(data).toMatchObject({ completion: "COMPLETED", completedRowCount: 3 });
+    expect(commitUnit.mock.calls.map(([unit]) => unit.entries.length)).toEqual([3, 2, 1]);
+    expect(await distributedRowsOf(first)).toEqual([3]);
+  });
+
+  it("確定のbatchの直前に受取人が自動分配の設定を無効にしたら、その行を分配せずに確定し、続きを残さない", async () => {
+    const { browser, userId, first, connectionA } = await setUp();
+    const alice = await insertLinkedUser(connectionA, "a-alice");
+    await withDistributionSetting(userId, alice);
+    resolveUrls({ "https://github.com/alice": "a-alice" });
+    const csv = csvOf(
+      urlRow("https://github.com/alice", first, "4"),
+      urlRow("https://github.com/nobody", first, "1"),
+    );
+    const validationHash = await validationHashOf(browser, csv);
+    const commitUnit = vi.spyOn(D1DirectEvaluationRepository.prototype, "commitUnit");
+    // 確定の直前の読み直しの直後に、受取人が設定を無効にする。
+    vi.spyOn(D1DirectEvaluationRepository.prototype, "readUnitState").mockImplementationOnce(
+      async function (this: D1DirectEvaluationRepository, ...args) {
+        // 1回分の差し替えは呼び出しで使い切るため、同じメソッドの呼び出しは元の実装を通る。
+        const state = await this.readUnitState(...args);
+        await insertAutoDistributionSetting({
+          userId: alice,
+          enabled: false,
+          distributionValue: "50",
+          targets: [],
+          effectiveAt: 1,
+        });
+        return state;
+      },
+    );
+
+    const response = await commitCsv(browser, OPERATION, csv, validationHash);
+
+    expect(response.status).toBe(200);
+    const { data } = await response.json<{ data: CsvRowCommitData }>();
+    expect(data).toMatchObject({ completion: "COMPLETED", completedRowCount: 2 });
+    expect(commitUnit.mock.calls.map(([unit]) => unit.entries.length)).toEqual([1, 1]);
+    expect(await distributedRowsOf(first)).toEqual([]);
+    const followUps = await env.DB.prepare("SELECT COUNT(*) AS count FROM ledger_follow_up").first<{
+      count: number;
+    }>();
+    expect(followUps?.count).toBe(0);
   });
 
   it("分配を始めない行は100行ずつの単位で確定し、全行をCSVの行番号の順に保存する", async () => {
