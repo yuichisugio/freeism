@@ -75,7 +75,7 @@ export async function planDirectEvaluations(
     evaluationCriterionId: string;
     entries: readonly IndexedDirectEvaluationInput[];
   },
-): Promise<{ criterion: EvaluationCriterion; planned: PlannedDirectEvaluation[] }> {
+): Promise<PlannedDirectEvaluation[]> {
   const { criterion } = await findManagedEvaluationCriterion(deps, {
     id: evaluationCriterionId,
     actorId,
@@ -111,12 +111,11 @@ export async function planDirectEvaluations(
       resolvedAt,
     };
   });
-  return { criterion, planned };
+  return planned;
 }
 
 /**
  * 利用者が確認した項目から、`validationHash`を求める。
- * 分配の見積もりは、確定までに変わり得るため含めない。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#直接評価のapi
  */
 export function validationHashOf(

@@ -239,7 +239,6 @@ export class D1MonthlyEvaluationSettingRepository implements MonthlyEvaluationSe
   async listSettings({
     evaluationCriterionId,
     evaluationMonth,
-    viewerId,
     offset,
     limit,
   }: Parameters<MonthlyEvaluationSettingRepository["listSettings"]>[0]): Promise<
@@ -256,7 +255,6 @@ export class D1MonthlyEvaluationSettingRepository implements MonthlyEvaluationSe
         sourceId: source.id,
         sourceName: source.name,
         sourceIsPublic: source.isPublic,
-        sourceManageable: manageableBy(this.db, viewerId, source.organizationId).mapWith(Boolean),
       })
       .from(monthlyEvaluationSetting)
       .innerJoin(
@@ -281,7 +279,7 @@ export class D1MonthlyEvaluationSettingRepository implements MonthlyEvaluationSe
       .orderBy(desc(monthlyEvaluationSetting.evaluationMonth))
       .limit(limit)
       .offset(offset);
-    return rows.map(({ sourceId, sourceName, sourceIsPublic, sourceManageable, ...row }) => ({
+    return rows.map(({ sourceId, sourceName, sourceIsPublic, ...row }) => ({
       ...row,
       source:
         sourceId === null
@@ -290,7 +288,6 @@ export class D1MonthlyEvaluationSettingRepository implements MonthlyEvaluationSe
               id: sourceId,
               name: sourceName!,
               isPublic: sourceIsPublic!,
-              manageable: sourceManageable,
             },
     }));
   }

@@ -75,7 +75,7 @@ export interface EvaluationCriterionView {
  * 公開の軸は誰でも、非公開の軸は管理者と`appAdmin`だけが取得でき、取得できない軸は`RESOURCE_NOT_FOUND`とする。
  * 管理者と`appAdmin`には、非公開の管理者・更新者も表示する。
  * 月別評価方式は評価対象月の新しい順に20件ずつ返し、`evaluationMonth`でその月へ絞り込む。
- * 代用元は、公開か閲覧者がその代用元を管理できる場合だけ名前とIDを返す。
+ * 代用元は、公開の場合だけ名前とIDを返し、非公開なら管理者にも隠す。
  * 未ログインの閲覧者は`viewerId`を`null`とする。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#query-apiv1evaluation-criteriaevaluationcriterionid
  * @see ../../http/routes/evaluation-criterion-routes.worker.test.ts
@@ -118,7 +118,6 @@ export async function getEvaluationCriterion(
   const settings = await monthlySettings.listSettings({
     evaluationCriterionId: criterion.id,
     evaluationMonth,
-    viewerId,
     offset: (page - 1) * MONTHLY_EVALUATION_SETTINGS_PAGE_SIZE,
     limit: MONTHLY_EVALUATION_SETTINGS_PAGE_SIZE + 1,
   });

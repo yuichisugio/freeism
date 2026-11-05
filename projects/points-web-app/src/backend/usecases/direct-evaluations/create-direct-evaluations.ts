@@ -113,7 +113,7 @@ export async function createDirectEvaluations(
         index: committed.length + offset,
         input,
       }));
-    const { planned } = await planDirectEvaluations(deps, {
+    const planned = await planDirectEvaluations(deps, {
       actorId,
       evaluationCriterionId,
       entries: indexed,

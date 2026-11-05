@@ -129,12 +129,11 @@ export function createDirectEvaluationRoutes(dependencies: DirectEvaluationRoute
         sValidator("json", previewSchema, validationHook),
         async (c) => {
           const { evaluationCriterionId, entries } = c.req.valid("json");
-          const { dependencies: distributionSources, budget } =
-            dependencies.createFollowUpContinuation(c.env, auditContextOf(c));
-          const preview = await previewDirectEvaluations(
-            { ...planningOf(c), distributionSources, budget },
-            { actorId: sessionUserOf(c).id, evaluationCriterionId, entries },
-          );
+          const preview = await previewDirectEvaluations(planningOf(c), {
+            actorId: sessionUserOf(c).id,
+            evaluationCriterionId,
+            entries,
+          });
           return successResponse(c, preview);
         },
       )

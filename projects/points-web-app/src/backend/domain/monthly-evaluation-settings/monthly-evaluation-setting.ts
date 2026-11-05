@@ -16,7 +16,7 @@ export const MONTHLY_EVALUATION_SETTING_ITEM_LIMIT = 12;
 
 /**
  * 代用元の評価軸の表示。
- * 非公開で閲覧者が管理できない代用元は、名前とIDを隠す。
+ * 非公開の代用元は、名前とIDを隠す。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#query-apiv1evaluation-criteriaevaluationcriterionid
  */
 export type SubstitutionSourceView =
@@ -25,17 +25,16 @@ export type SubstitutionSourceView =
 
 /**
  * 代用元の評価軸を、閲覧者に見せる形にする。
- * 公開の軸か、閲覧者が管理できる軸なら名前とIDを返し、それ以外は隠す。
- * 付与先の管理権限とは別に、代用元の管理権限で判定する。
+ * 公開の軸なら名前とIDを返す。
+ * 非公開の軸は、閲覧者がその軸を管理できても隠す。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#query-apiv1evaluation-criteriaevaluationcriterionid
  */
 export function describeSubstitutionSource(source: {
   id: string;
   name: string;
   isPublic: boolean;
-  manageable: boolean;
 }): SubstitutionSourceView {
-  return source.isPublic || source.manageable
+  return source.isPublic
     ? { hidden: false, evaluationCriterionId: source.id, name: source.name }
     : { hidden: true };
 }

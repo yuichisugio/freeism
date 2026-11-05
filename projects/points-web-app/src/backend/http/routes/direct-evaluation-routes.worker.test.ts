@@ -1,8 +1,9 @@
-import { createScheduledController } from "cloudflare:test";
+import { createExecutionContext, createScheduledController } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { createApp } from "../../app";
 import { createPrefixedId } from "../../domain/ids/prefixed-id";
 import { CountingD1Database } from "../../infrastructure/db/counting-d1-database";
 import {
@@ -20,7 +21,7 @@ import { signInAsNewUser } from "../../test/support/oauth-login";
 import { outboundNetwork } from "../../test/support/outbound-network";
 import { insertPointAccount } from "../../test/support/point-ledger";
 import { insertPointPackage } from "../../test/support/point-packages";
-import type { TestBrowser } from "../../test/support/test-browser";
+import type { TestBrowser, TestWorker } from "../../test/support/test-browser";
 import { insertUser } from "../../test/support/user-rows";
 import worker from "../../test/support/worker-entry";
 
@@ -43,7 +44,6 @@ interface PreviewEntry {
   amount: string;
   evaluationMonth: string;
   evaluationAt: string | null;
-  distributedAmount: string;
 }
 
 /**
@@ -51,7 +51,7 @@ interface PreviewEntry {
  */
 interface CommitData {
   evaluationCriterionId: string;
-  entries: (Omit<PreviewEntry, "distributedAmount"> & {
+  entries: (PreviewEntry & {
     firstLedgerEntryId: string;
     memo: string | null;
     recipient: unknown;
@@ -92,12 +92,31 @@ afterEach(() => {
  */
 async function setUp({
   minimumUnits = ["1"],
-}: { minimumUnits?: string[] } = {}): Promise<Scenario> {
-  const { browser, userId } = await signInAsNewUser();
+  worker,
+}: { minimumUnits?: string[]; worker?: TestWorker } = {}): Promise<Scenario> {
+  const { browser, userId } = await signInAsNewUser(worker);
   const criterionId = await insertEvaluationCriterion({ updatedByUserId: userId, minimumUnits });
   await insertAdminMember(criterionId, userId);
   const connectionA = await insertActiveConnection(fakeA, { createdAt: 1 });
   return { browser, userId, criterionId, connectionA };
+}
+
+/**
+ * 要求ごとにPointsのD1の呼び出しを数えるD1を作り、Honoアプリへ送るWorkerを作る。
+ * `lastCallCount`は、最後の要求のD1の呼び出し回数を返す。
+ */
+function createCountingWorker(): { worker: TestWorker; lastCallCount: () => number } {
+  const app = createApp();
+  let database: CountingD1Database | undefined;
+  return {
+    worker: {
+      fetch: async (request) => {
+        database = new CountingD1Database(env.DB);
+        return app.fetch(request, { ...env, DB: database }, createExecutionContext());
+      },
+    },
+    lastCallCount: () => database!.callCount,
+  };
 }
 
 /**
@@ -722,7 +741,7 @@ describe("直接評価の確認", () => {
     });
   });
 
-  it("即時受領の正の評価だけ、本人の設定と今の重みで最初の分配額を見積もり、前の件の額を重みへ足し、何も書かない", async () => {
+  it("受取人の自動分配で渡る額を返さず、何も書かない", async () => {
     const { browser, userId, criterionId, connectionA } = await setUp();
     const [r, c] = [
       await insertLinkedUser(connectionA, "a-r"),
@@ -750,7 +769,6 @@ describe("直接評価の確認", () => {
       evaluationCriterionId: criterionId,
       entries: [
         entryOf(urlRecipient("https://github.com/c")),
-        // Rの額は重みから除き、前の件のCの100を足すため、Rの50とCの150で40を分ける。
         entryOf(urlRecipient("https://github.com/r")),
         entryOf(urlRecipient("https://github.com/r"), { amount: "0" }),
         entryOf(urlRecipient("https://github.com/unlinked")),
@@ -758,13 +776,32 @@ describe("直接評価の確認", () => {
     });
 
     expect(entries).toEqual([
-      expect.objectContaining({ receiptStatus: "RECEIVED", distributedAmount: "0" }),
-      expect.objectContaining({ receiptStatus: "RECEIVED", distributedAmount: "30" }),
-      expect.objectContaining({ amount: "0", distributedAmount: "0" }),
-      expect.objectContaining({ receiptStatus: "UNCLAIMED", distributedAmount: "0" }),
+      expect.objectContaining({ receiptStatus: "RECEIVED" }),
+      expect.objectContaining({ receiptStatus: "RECEIVED" }),
+      expect.objectContaining({ amount: "0" }),
+      expect.objectContaining({ receiptStatus: "UNCLAIMED" }),
     ]);
+    for (const entry of entries) expect(entry).not.toHaveProperty("distributedAmount");
     expect(validationHash).toMatch(/^[0-9a-f]{64}$/);
     expect(await countRows(criterionId)).toEqual(before);
+  });
+
+  it("分配を始める件があっても、自動分配の設定と重みを読まず、D1の呼び出しを増やさない", async () => {
+    const counting = createCountingWorker();
+    const { browser, userId, criterionId, connectionA } = await setUp({ worker: counting.worker });
+    const r = await insertLinkedUser(connectionA, "a-r");
+    await registerSetting(r, "40", criterionId, userId);
+    resolveWith(fakeA, { "url:https://github.com/r": "a-r" });
+    const bodyOf = (amount: string) => ({
+      evaluationCriterionId: criterionId,
+      entries: [entryOf(urlRecipient("https://github.com/r"), { amount })],
+    });
+
+    await previewData(browser, bodyOf("0"));
+    const withoutDistribution = counting.lastCallCount();
+    await previewData(browser, bodyOf("100"));
+
+    expect(counting.lastCallCount()).toBe(withoutDistribution);
   });
 
   it("額を正規化し、評価対象月と評価日時を、入力の形に合わせて返す", async () => {

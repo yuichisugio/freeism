@@ -40,7 +40,7 @@ export interface MonthlyEvaluationSettingState extends CriterionMonth {
 
 /**
  * 代用元に指定された評価軸の、表示と選択の判定に使う情報。
- * `manageable`は、操作者（閲覧者）がその軸の管理者か`appAdmin`かを表す。
+ * `manageable`は、操作者がその軸の管理者か`appAdmin`かを表す。
  */
 export interface SubstitutionSourceCriterion {
   id: string;
@@ -151,7 +151,7 @@ export interface MonthlyEvaluationSettingListRow {
   version: number;
   evaluationMode: MonthlyEvaluationMode;
   coefficient: BigNumber | null;
-  source: SubstitutionSourceCriterion | null;
+  source: Omit<SubstitutionSourceCriterion, "manageable"> | null;
 }
 
 /**
@@ -200,12 +200,10 @@ export interface MonthlyEvaluationSettingRepository {
 
   /**
    * 評価軸の月別設定を、評価対象月の新しい順に返す。
-   * 代用元の`manageable`は、閲覧者`viewerId`で判定する。
    */
   listSettings(query: {
     evaluationCriterionId: string;
     evaluationMonth: string | undefined;
-    viewerId: string | null;
     offset: number;
     limit: number;
   }): Promise<MonthlyEvaluationSettingListRow[]>;

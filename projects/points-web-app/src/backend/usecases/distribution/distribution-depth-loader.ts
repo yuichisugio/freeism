@@ -47,7 +47,6 @@ export interface DepthLoaderDependencies {
 
 /**
  * 深さの読み出しの対象の元取引。
- * 確認の見積もりでは、まだ確定していない元取引の位置（今の時刻と新しい行ID）を渡す。
  */
 export type DepthLoaderOrigin = Pick<
   DistributionOrigin,
@@ -57,7 +56,7 @@ export type DepthLoaderOrigin = Pick<
 /**
  * 深さの読み出しの条件。
  * `reservedCalls`は、読み出しの後の確定のために残す呼び出し回数とする。
- * `waitsForEarlierOrigins`は、位置が前の未完了の元取引や訂正の契機が計算元の軸を変え得るなら止めるかとし、確定しない見積もりと、掃き出しの順で待つ訂正では止めない。
+ * `waitsForEarlierOrigins`は、位置が前の未完了の元取引や訂正の契機が計算元の軸を変え得るなら止めるかとし、掃き出しの順で待つ訂正では止めない。
  * `weightContext`は、重みに訂正の行を数える文脈の位置とし、省略すると元取引の位置（初回の分配）とする。
  * `settingsUserIds`は、最初の本人設定の読み出しでまとめて読む本人とし、森の全体を計算し直す訂正で、根の本人を1回で読むために使う。
  */

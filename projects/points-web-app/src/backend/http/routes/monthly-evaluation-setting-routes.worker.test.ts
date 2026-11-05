@@ -2,7 +2,11 @@ import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { insertAutoDistributionSetting } from "../../test/support/auto-distribution";
-import { insertEvaluationCriterion, sendJson } from "../../test/support/evaluation-criteria";
+import {
+  insertAdminMember,
+  insertEvaluationCriterion,
+  sendJson,
+} from "../../test/support/evaluation-criteria";
 import { signInAsNewUser } from "../../test/support/oauth-login";
 import { insertLedgerEntry } from "../../test/support/point-ledger";
 import {
@@ -160,9 +164,10 @@ describe("QUERY /api/v1/evaluation-criteria/{id}/monthly-evaluation-settings/pre
     expect(first.data.months.map(({ evaluationMonth }) => evaluationMonth)).toEqual([M1, M2]);
   });
 
-  it("非公開で管理できない今の代用元は隠し、送り直しは受け付ける", async () => {
+  it("非公開の今の代用元は、操作者が管理できても隠し、送り直しは受け付ける", async () => {
     const { browser, userId, targetId } = await setUpTargetAndSource();
     const hiddenId = await insertEvaluationCriterion({ updatedByUserId: userId, isPublic: false });
+    await insertAdminMember(hiddenId, userId);
     await insertSetting(targetId, M2, userId, {
       mode: "SUBSTITUTION",
       sourceId: hiddenId,
@@ -179,6 +184,7 @@ describe("QUERY /api/v1/evaluation-criteria/{id}/monthly-evaluation-settings/pre
       coefficient: "1",
       version: 1,
     });
+    expect(data.months[0]!.proposed).toMatchObject({ sourceEvaluationCriterion: { hidden: true } });
   });
 
   it("入力の誤り・選べない代用元・循環を、月の項目のパスで422とする", async () => {
@@ -520,9 +526,10 @@ describe("PATCH /api/v1/evaluation-criteria/{id}/monthly-evaluation-settings", (
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#query-apiv1evaluation-criteriaevaluationcriterionid
  */
 describe("QUERY /api/v1/evaluation-criteria/{id} の月別評価方式", () => {
-  it("新しい月から返し、代用評価だけが係数と代用元を持ち、非公開の代用元は隠す", async () => {
+  it("新しい月から返し、代用評価だけが係数と代用元を持ち、非公開の代用元は閲覧者が管理できても隠す", async () => {
     const { browser, userId, targetId, sourceId } = await setUpTargetAndSource();
     const hiddenId = await insertEvaluationCriterion({ updatedByUserId: userId, isPublic: false });
+    await insertAdminMember(hiddenId, userId);
     await insertSetting(targetId, M1, userId, { mode: "DIRECT" });
     await insertSetting(targetId, M2, userId, {
       mode: "SUBSTITUTION",
