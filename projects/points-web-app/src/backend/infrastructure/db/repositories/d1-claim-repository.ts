@@ -178,7 +178,8 @@ export class D1ClaimRepository implements ClaimRepository {
         createdAt: receivedAt,
       }),
       ...pointLedgerCommitQueries(this.db, { now: receivedAt, entries: [], accountWrites }),
-      // 受領した対象の現在額を本人へ通知し、受領の契機による訂正は契機を確定元にして別に通知する。
+      // 受領した対象の現在額を本人へ通知する。
+      // 受領の契機による訂正は、この結果のIDに`:CORRECTION`を付けた確定元で別に通知する。
       ...pointResultNotificationQueries(this.db, {
         sourceId: result.id,
         operation: pointResultOperationOf(result.scope.operation),

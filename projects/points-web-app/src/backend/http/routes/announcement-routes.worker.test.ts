@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { insertAutoDistributionSetting } from "../../test/support/auto-distribution";
 import {
@@ -16,10 +16,6 @@ import type { TestBrowser } from "../../test/support/test-browser";
 import { insertUser, removeAllAppAdmins } from "../../test/support/user-rows";
 
 beforeEach(removeAllAppAdmins);
-
-afterEach(() => {
-  vi.restoreAllMocks();
-});
 
 const CONTENT = { ja: { title: "お知らせ", body: "本文です" } };
 
@@ -255,6 +251,23 @@ describe("お知らせの送信", () => {
     expect(await announcementsOf(registrant)).toEqual([
       [{ type: "POINT_PACKAGE", id: packageId, name: null }],
     ]);
+  });
+
+  it("アプリ全体の関係ユーザーには、利用中の利用者へ届け、退会済みには届けない", async () => {
+    const { browser } = await signInAsAppAdmin();
+    const member = await insertUser();
+    const closedMember = await insertUser({ pointsStatus: "CLOSED" });
+    const body = await confirmedBodyOf(browser, {
+      targetType: "APP",
+      audience: "RELATED_USERS",
+      content: CONTENT,
+    });
+
+    const response = await send(browser, body);
+
+    expect(response.status).toBe(201);
+    expect(await announcementsOf(member)).toEqual([[{ type: "APP", id: null, name: null }]]);
+    expect(await announcementsOf(closedMember)).toEqual([]);
   });
 
   it("確認値が違えば、409 CONFIRMATION_CHANGED で拒否し、何も保存しない", async () => {

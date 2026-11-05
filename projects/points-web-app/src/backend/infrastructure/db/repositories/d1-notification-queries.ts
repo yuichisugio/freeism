@@ -71,7 +71,8 @@ export function recipientsSql(
 
 /**
  * 1回の確定で増減を受けた本人ごとに、ポイントの結果の通知を作るか、同じ確定元の通知へ額を追記する文を返す。
- * 確定元`sourceId`は、新しい結果では冪等性の結果のID、既存の結果の訂正では訂正の契機のIDとする。
+ * 確定元`sourceId`は、新しい結果では冪等性の結果のID、既存の結果の訂正では訂正の契機の冪等性の結果のIDに`:CORRECTION`を付けた値とする。
+ * 訂正の確定元はSQLの式でも渡せる。
  * 追記では、回の額を`detail.amountParts`の末尾へ足し、対象を重ねずに加え、日時を新しくして未読に戻す。
  * 退会済みの本人には作らない。
  * 非公開の軸の名前を口座の保有者へ見せるため、口座の書き込みより後ろに置く。
@@ -86,7 +87,7 @@ export function pointResultNotificationQueries(
     at,
     deltas,
   }: {
-    sourceId: string;
+    sourceId: string | SQL;
     operation: PointResultOperation;
     at: number;
     deltas: readonly PointResultDelta[];
@@ -316,10 +317,11 @@ function relatedUsersSql(target: NotificationRecipientTarget, at: number): SQL[]
       return [sql`SELECT user_id FROM point_account WHERE evaluation_criterion_id = ${target.id}`];
     case "POINT_PACKAGE":
       return [
-        // 本人ごとに時刻`at`で有効な最新の設定が、有効でそのパッケージを登録していれば登録者とする。
+        // 本人ごとに時刻`at`で有効な最新の設定が、そのパッケージを登録していれば登録者とする。
+        // 自動分配の有効・無効は問わない。
         sql`SELECT setting.user_id FROM auto_distribution_target_version AS registration
           JOIN auto_distribution_setting_version AS setting ON setting.id = registration.auto_distribution_setting_version_id
-          WHERE registration.point_package_id = ${target.id} AND setting.enabled = 1
+          WHERE registration.point_package_id = ${target.id}
             AND setting.effective_at = (
               SELECT max(latest.effective_at) FROM auto_distribution_setting_version AS latest
               WHERE latest.user_id = setting.user_id AND latest.effective_at <= ${at}

@@ -758,9 +758,10 @@ export class D1CorrectionTriggerRepository implements CorrectionTriggerRepositor
               ),
           ]),
       ...pointLedgerCommitQueries(this.db, { now: committedAt, entries, accountWrites }),
-      // 既存の結果の訂正は、訂正の契機を確定元にする。
+      // 既存の結果の訂正は、契機を作った操作ごとに1件へまとめるため、契機の冪等性の結果のIDに`:CORRECTION`を付けて確定元にする。
+      // 同じ操作の新しい結果の通知とは、確定元を分ける。
       ...pointResultNotificationQueries(this.db, {
-        sourceId: triggerId,
+        sourceId: sql`(SELECT ${correctionTrigger.idempotencyResultId} || ':CORRECTION' FROM ${correctionTrigger} WHERE ${correctionTrigger.id} = ${triggerId})`,
         operation: "CORRECTION",
         at: committedAt,
         deltas: pointResultDeltasOf(entries),

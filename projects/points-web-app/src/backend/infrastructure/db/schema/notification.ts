@@ -51,7 +51,7 @@ export const announcement = sqliteTable(
 /**
  * 受信者ごとの、お知らせと自動通知の受信通知。
  * 期限は設けず、本人が削除するか退会すると本人の行を削除する。
- * ポイントの結果は確定元`source_id`（冪等性の結果か訂正の契機のID）ごと・本人ごとに1行とし、続きの回は額を`payload`へ追記して未読に戻す。
+ * ポイントの結果は確定元`source_id`（冪等性の結果のIDか、訂正では契機の冪等性の結果のIDに`:CORRECTION`を付けた値）ごと・本人ごとに1行とし、続きの回は額を`payload`へ追記して未読に戻す。
  * 確定元は、冪等性の結果が期限で消えても通知を残すため、外部キーを張らない。
  * @see ../../../../../docs/specification/v0.2.1/details/all.ja.md#テーブルデータ構造
  * @see ../../../../../docs/specification/v0.2.1/details/all.ja.md#通知の閲覧と保存

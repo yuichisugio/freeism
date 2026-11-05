@@ -618,6 +618,27 @@ describe("月別設定の結果の通知", () => {
       { operation: "CORRECTION", amounts: { [targetId]: "5" } },
     ]);
   });
+
+  it("複数の月を1回で変えた再計算は、月の差を合わせた1件の訂正として通知する", async () => {
+    const { browser, targetId, sourceId } = await setUpTargetAndSource();
+    const personA = await insertUser();
+    await insertReceivedEvaluation(sourceId, M1, personA, "10");
+    await insertReceivedEvaluation(sourceId, M2, personA, "20");
+    await commitUntilCompleted(browser, targetId, [
+      substitutionItem(sourceId, M1, "0.5"),
+      substitutionItem(sourceId, M2, "0.5"),
+    ]);
+
+    await commitUntilCompleted(browser, targetId, [
+      { ...substitutionItem(sourceId, M1, "1"), expectedVersion: 1 },
+      { ...substitutionItem(sourceId, M2, "1"), expectedVersion: 1 },
+    ]);
+
+    expect(await pointResultsOf(personA)).toEqual([
+      { operation: "SUBSTITUTION", amounts: { [targetId]: "15" } },
+      { operation: "CORRECTION", amounts: { [targetId]: "15" } },
+    ]);
+  });
 });
 
 /**

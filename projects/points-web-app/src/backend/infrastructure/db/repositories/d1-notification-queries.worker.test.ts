@@ -236,8 +236,15 @@ describe("受信者", () => {
 
   it("パッケージは、管理者・現在の登録者・直接と間接の親パッケージの管理者を選ぶ", async () => {
     const owner = await insertUser();
-    const [admin, registrant, formerRegistrant, parentAdmin, grandParentAdmin, oldParentAdmin] =
-      await Promise.all(Array.from({ length: 6 }, () => insertUser()));
+    const [
+      admin,
+      registrant,
+      disabledRegistrant,
+      formerRegistrant,
+      parentAdmin,
+      grandParentAdmin,
+      oldParentAdmin,
+    ] = await Promise.all(Array.from({ length: 7 }, () => insertUser()));
     const criterionId = await insertEvaluationCriterion({ updatedByUserId: owner });
     const child = await insertPointPackage(owner, [
       { effectiveAt: 0, components: [{ type: "AXIS", id: criterionId, weight: 1 }] },
@@ -263,6 +270,14 @@ describe("受信者", () => {
       targets: [{ pointPackageId: child, weight: 1 }],
       effectiveAt: 0,
     });
+    // 自動分配を無効にしたまま登録している人も、現在の登録者に含める。
+    await insertAutoDistributionSetting({
+      userId: disabledRegistrant!,
+      enabled: false,
+      distributionValue: "10",
+      targets: [{ pointPackageId: child, weight: 1 }],
+      effectiveAt: 0,
+    });
     // 後のバージョンで登録をやめた人は、現在の登録者に含めない。
     await insertAutoDistributionSetting({
       userId: formerRegistrant!,
@@ -274,15 +289,18 @@ describe("受信者", () => {
       userId: formerRegistrant!,
       enabled: false,
       distributionValue: "10",
-      targets: [{ pointPackageId: child, weight: 1 }],
+      targets: [],
       effectiveAt: 1,
     });
     const target = { type: "POINT_PACKAGE" as const, id: child };
 
     expect(await recipientsOf(target)).toEqual(
-      [admin!, registrant!, parentAdmin!, grandParentAdmin!].sort(),
+      [admin!, registrant!, disabledRegistrant!, parentAdmin!, grandParentAdmin!].sort(),
     );
     expect(await recipientsOf(target, "CO_ADMINS")).toEqual([admin]);
+    expect(await recipientsOf(target, "RELATED_USERS")).toEqual(
+      [registrant!, disabledRegistrant!, parentAdmin!, grandParentAdmin!].sort(),
+    );
   });
 });
 
