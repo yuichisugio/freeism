@@ -157,7 +157,7 @@ export class D1EvaluationCriterionRepository implements EvaluationCriterionRepos
 /**
  * 評価軸と、最新のバージョンの計算条件の列。
  */
-const criterionColumns = {
+export const criterionColumns = {
   criterion: evaluationCriterion,
   version: {
     autoDistributionMode: evaluationCriterionVersion.autoDistributionMode,
@@ -169,7 +169,7 @@ const criterionColumns = {
 /**
  * 評価軸に、最新のバージョンを結合する条件。
  */
-const isLatestVersion = and(
+export const isLatestVersion = and(
   eq(evaluationCriterionVersion.evaluationCriterionId, evaluationCriterion.id),
   eq(evaluationCriterionVersion.effectiveAt, latestVersion),
 );
@@ -177,7 +177,7 @@ const isLatestVersion = and(
 /**
  * 評価軸と最新のバージョンの行を、評価軸にする。
  */
-function toCriterion(row: {
+export function toCriterion(row: {
   criterion: typeof evaluationCriterion.$inferSelect;
   version: Pick<EvaluationCriterion, "autoDistributionMode" | "minimumUnit"> & {
     effectiveAt: number;

@@ -42,7 +42,7 @@ export class D1NotificationRepository implements NotificationRepository {
     const { userId, readFilter, notificationTypes, query, page, pageSize } = search;
     // 次のページの有無を知るため、1件多く読む。
     const [rows, unread] = await this.db.batch([
-      this.selectReceived()
+      selectReceivedNotifications(this.db)
         .where(
           and(
             eq(notification.userId, userId),
@@ -66,7 +66,9 @@ export class D1NotificationRepository implements NotificationRepository {
   }
 
   async findOwn(userId: string, notificationId: string): Promise<ReceivedNotification | null> {
-    const [row] = await this.selectReceived().where(ownCondition(userId, notificationId));
+    const [row] = await selectReceivedNotifications(this.db).where(
+      ownCondition(userId, notificationId),
+    );
     return row === undefined ? null : toReceivedNotification(row);
   }
 
@@ -113,16 +115,6 @@ export class D1NotificationRepository implements NotificationRepository {
   }
 
   /**
-   * 通知の行と、お知らせの本文を読む問い合わせ。
-   */
-  private selectReceived() {
-    return this.db
-      .select(receivedColumns)
-      .from(notification)
-      .leftJoin(announcement, eq(announcement.id, notification.announcementId));
-  }
-
-  /**
    * 本人の未読の総数を数える問い合わせ。
    */
   private unreadCountQuery(userId: string) {
@@ -134,6 +126,18 @@ export class D1NotificationRepository implements NotificationRepository {
 }
 
 // --------------------------------------------------
+
+/**
+ * 通知の行と、お知らせの本文を読む問い合わせを作る。
+ * 条件と並び順は、使う側で足す。
+ * 本人の通知の読み出しと、JSONエクスポートで使う。
+ */
+export function selectReceivedNotifications(db: DrizzleD1Database) {
+  return db
+    .select(receivedColumns)
+    .from(notification)
+    .leftJoin(announcement, eq(announcement.id, notification.announcementId));
+}
 
 /**
  * 本人の通知1件の条件。
@@ -170,7 +174,7 @@ function matchesQuery(query: string): SQL {
 /**
  * 読んだ行を、検証して受信通知の形にする。
  */
-function toReceivedNotification({
+export function toReceivedNotification({
   content,
   ...row
 }: {

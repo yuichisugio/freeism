@@ -56,6 +56,14 @@ export async function getMyNotification(
 ): Promise<NotificationDetail> {
   const found = await notifications.findOwn(userId, notificationId);
   if (found === null) throw new UsecaseError("RESOURCE_NOT_FOUND");
+  return describeNotificationDetail(found);
+}
+
+/**
+ * 受信通知を、応答に使う詳細の形にする。
+ * 通知の詳細と、JSONエクスポートで使う。
+ */
+export function describeNotificationDetail(found: ReceivedNotification): NotificationDetail {
   return { ...describeNotification(found), content: found.content };
 }
 

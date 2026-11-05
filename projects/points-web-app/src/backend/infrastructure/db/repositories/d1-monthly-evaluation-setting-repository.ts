@@ -1,3 +1,4 @@
+import type BigNumber from "bignumber.js";
 import { and, asc, desc, eq, inArray, isNull, or, type SQL, sql } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 import { alias, type AnySQLiteColumn } from "drizzle-orm/sqlite-core";
@@ -271,52 +272,19 @@ export class D1MonthlyEvaluationSettingRepository implements MonthlyEvaluationSe
   }: Parameters<MonthlyEvaluationSettingRepository["listSettings"]>[0]): Promise<
     MonthlyEvaluationSettingListRow[]
   > {
-    const latest = alias(monthlyEvaluationSettingVersion, "latest");
-    const source = alias(evaluationCriterion, "source");
-    const rows = await this.db
-      .select({
-        evaluationMonth: monthlyEvaluationSetting.evaluationMonth,
-        version: monthlyEvaluationSetting.version,
-        evaluationMode: latest.evaluationMode,
-        coefficient: latest.coefficient,
-        sourceId: source.id,
-        sourceName: source.name,
-        sourceIsPublic: source.isPublic,
-      })
-      .from(monthlyEvaluationSetting)
-      .innerJoin(
-        latest,
-        eq(
-          latest.id,
-          this.latestVersionId(
-            monthlyEvaluationSetting.targetEvaluationCriterionId,
-            monthlyEvaluationSetting.evaluationMonth,
-          ),
-        ),
-      )
-      .leftJoin(source, eq(source.id, latest.sourceEvaluationCriterionId))
-      .where(
-        and(
-          eq(monthlyEvaluationSetting.targetEvaluationCriterionId, evaluationCriterionId),
-          evaluationMonth === undefined
-            ? undefined
-            : eq(monthlyEvaluationSetting.evaluationMonth, evaluationMonth),
-        ),
-      )
+    const rows = await selectMonthlySettings(
+      this.db,
+      and(
+        eq(monthlyEvaluationSetting.targetEvaluationCriterionId, evaluationCriterionId),
+        evaluationMonth === undefined
+          ? undefined
+          : eq(monthlyEvaluationSetting.evaluationMonth, evaluationMonth),
+      )!,
+    )
       .orderBy(desc(monthlyEvaluationSetting.evaluationMonth))
       .limit(limit)
       .offset(offset);
-    return rows.map(({ sourceId, sourceName, sourceIsPublic, ...row }) => ({
-      ...row,
-      source:
-        sourceId === null
-          ? null
-          : {
-              id: sourceId,
-              name: sourceName!,
-              isPublic: sourceIsPublic!,
-            },
-    }));
+    return rows.map(toMonthlySettingListRow);
   }
 
   // --------------------------------------------------
@@ -474,27 +442,90 @@ export class D1MonthlyEvaluationSettingRepository implements MonthlyEvaluationSe
         ),
       );
   }
+}
 
-  /**
-   * 組の最新のバージョンのIDを、索引`(target_evaluation_criterion_id, evaluation_month, effective_at)`で引く副問い合わせ。
-   */
-  private latestVersionId(
-    evaluationCriterionId: AnySQLiteColumn,
-    evaluationMonth: AnySQLiteColumn,
-  ) {
-    const effective = alias(monthlyEvaluationSettingVersion, "effective");
-    return this.db
-      .select({ id: effective.id })
-      .from(effective)
-      .where(
-        and(
-          eq(effective.targetEvaluationCriterionId, evaluationCriterionId),
-          eq(effective.evaluationMonth, evaluationMonth),
+// --------------------------------------------------
+
+/**
+ * 条件に合う組の月別設定を、最新のバージョンの方式・係数と代用元の評価軸とともに読む問い合わせを作る。
+ * 並び順と件数は、使う側で足す。
+ * 評価軸の月別設定の一覧と、JSONエクスポートで使う。
+ */
+export function selectMonthlySettings(db: DrizzleD1Database, condition: SQL) {
+  const latest = alias(monthlyEvaluationSettingVersion, "latest");
+  const source = alias(evaluationCriterion, "source");
+  return db
+    .select({
+      evaluationCriterionId: monthlyEvaluationSetting.targetEvaluationCriterionId,
+      evaluationMonth: monthlyEvaluationSetting.evaluationMonth,
+      version: monthlyEvaluationSetting.version,
+      evaluationMode: latest.evaluationMode,
+      coefficient: latest.coefficient,
+      sourceId: source.id,
+      sourceName: source.name,
+      sourceIsPublic: source.isPublic,
+    })
+    .from(monthlyEvaluationSetting)
+    .innerJoin(
+      latest,
+      eq(
+        latest.id,
+        latestMonthlyVersionId(
+          db,
+          monthlyEvaluationSetting.targetEvaluationCriterionId,
+          monthlyEvaluationSetting.evaluationMonth,
         ),
-      )
-      .orderBy(desc(effective.effectiveAt))
-      .limit(1);
-  }
+      ),
+    )
+    .leftJoin(source, eq(source.id, latest.sourceEvaluationCriterionId))
+    .where(condition);
+}
+
+/**
+ * `selectMonthlySettings()`で読んだ行を、付与先の評価軸のIDを持つ月別設定の一覧の1件にする。
+ */
+export function toMonthlySettingListRow({
+  sourceId,
+  sourceName,
+  sourceIsPublic,
+  ...row
+}: {
+  evaluationCriterionId: string;
+  evaluationMonth: string;
+  version: number;
+  evaluationMode: MonthlyEvaluationMode;
+  coefficient: BigNumber | null;
+  sourceId: string | null;
+  sourceName: string | null;
+  sourceIsPublic: boolean | null;
+}): MonthlyEvaluationSettingListRow & { evaluationCriterionId: string } {
+  return {
+    ...row,
+    source:
+      sourceId === null ? null : { id: sourceId, name: sourceName!, isPublic: sourceIsPublic! },
+  };
+}
+
+/**
+ * 組の最新のバージョンのIDを、索引`(target_evaluation_criterion_id, evaluation_month, effective_at)`で引く副問い合わせ。
+ */
+function latestMonthlyVersionId(
+  db: DrizzleD1Database,
+  evaluationCriterionId: AnySQLiteColumn,
+  evaluationMonth: AnySQLiteColumn,
+) {
+  const effective = alias(monthlyEvaluationSettingVersion, "effective");
+  return db
+    .select({ id: effective.id })
+    .from(effective)
+    .where(
+      and(
+        eq(effective.targetEvaluationCriterionId, evaluationCriterionId),
+        eq(effective.evaluationMonth, evaluationMonth),
+      ),
+    )
+    .orderBy(desc(effective.effectiveAt))
+    .limit(1);
 }
 
 // --------------------------------------------------

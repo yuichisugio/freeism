@@ -115,47 +115,8 @@ export class D1ProfileSectionRepository implements ProfileSectionRepository {
     viewerId,
   }: ProfileSectionScope): Promise<ProfileConnectionItem[]> {
     const isOwner = userId === viewerId;
-    const rows = await this.db
-      .select({
-        id: account.id,
-        accountsOrigin: accountsConnection.origin,
-        accountsServiceName: accountsConnection.displayName,
-        accountsUserId: account.accountId,
-        externalAccounts: account.externalAccountsJson,
-        externalAccountsFetchedAt: account.externalAccountsFetchedAt,
-      })
-      .from(account)
-      .innerJoin(
-        accountsConnection,
-        eq(account.providerId, sql`${ACCOUNTS_PROVIDER_ID_PREFIX} || ${accountsConnection.id}`),
-      )
-      .where(
-        and(
-          eq(account.userId, userId),
-          isOwner ? undefined : sql`json_array_length(${account.externalAccountsJson}) > 0`,
-        ),
-      )
-      .orderBy(asc(account.createdAt), asc(account.id));
-    return rows.map((row) => {
-      const externalAccounts = row.externalAccounts as ExternalAccount[] | null;
-      const item = {
-        accountsOrigin: row.accountsOrigin,
-        accountsServiceName: row.accountsServiceName,
-        accountsUserId: row.accountsUserId,
-        accountsProfileUrl: accountsProfileUrlOf(row.accountsOrigin, row.accountsUserId),
-        externalAccounts: externalAccounts?.map(toExternalAccountView) ?? null,
-      };
-      if (!isOwner) return item;
-      return {
-        ...item,
-        id: row.id,
-        provisionStatus: provisionStatusOf(externalAccounts),
-        externalAccountsFetchedAt:
-          row.externalAccountsFetchedAt === null
-            ? null
-            : toRfc3339(row.externalAccountsFetchedAt.getTime()),
-      };
-    });
+    const rows = await selectAccountsLinks(this.db, userId, isOwner);
+    return rows.map((row) => describeAccountsLink(row, isOwner));
   }
 
   /**
@@ -180,10 +141,76 @@ export class D1ProfileSectionRepository implements ProfileSectionRepository {
 // --------------------------------------------------
 
 /**
+ * 標準Accountの行を接続先と結合して、Accounts連携だけを連携の作成日時・IDの昇順に読む問い合わせを作る。
+ * 本人以外には、提供中の連携だけを読む。
+ * プロフィールの連携情報と、JSONエクスポートで使う。
+ */
+export function selectAccountsLinks(db: DrizzleD1Database, userId: string, isOwner: boolean) {
+  return db
+    .select({
+      id: account.id,
+      accountsOrigin: accountsConnection.origin,
+      accountsServiceName: accountsConnection.displayName,
+      accountsUserId: account.accountId,
+      externalAccounts: account.externalAccountsJson,
+      externalAccountsFetchedAt: account.externalAccountsFetchedAt,
+    })
+    .from(account)
+    .innerJoin(
+      accountsConnection,
+      eq(account.providerId, sql`${ACCOUNTS_PROVIDER_ID_PREFIX} || ${accountsConnection.id}`),
+    )
+    .where(
+      and(
+        eq(account.userId, userId),
+        isOwner ? undefined : sql`json_array_length(${account.externalAccountsJson}) > 0`,
+      ),
+    )
+    .orderBy(asc(account.createdAt), asc(account.id));
+}
+
+/**
+ * `selectAccountsLinks()`で読んだ行を、連携情報の1件にする。
+ * 連携行のID・情報提供状態・取得日時は、本人にだけ返す。
+ */
+export function describeAccountsLink(
+  row: {
+    id: string;
+    accountsOrigin: string;
+    accountsServiceName: string;
+    accountsUserId: string;
+    externalAccounts: unknown;
+    externalAccountsFetchedAt: Date | null;
+  },
+  isOwner: boolean,
+): ProfileConnectionItem {
+  const externalAccounts = row.externalAccounts as ExternalAccount[] | null;
+  const item = {
+    accountsOrigin: row.accountsOrigin,
+    accountsServiceName: row.accountsServiceName,
+    accountsUserId: row.accountsUserId,
+    accountsProfileUrl: accountsProfileUrlOf(row.accountsOrigin, row.accountsUserId),
+    externalAccounts: externalAccounts?.map(toExternalAccountView) ?? null,
+  };
+  if (!isOwner) return item;
+  return {
+    ...item,
+    id: row.id,
+    provisionStatus: provisionStatusOf(externalAccounts),
+    externalAccountsFetchedAt:
+      row.externalAccountsFetchedAt === null
+        ? null
+        : toRfc3339(row.externalAccountsFetchedAt.getTime()),
+  };
+}
+
+// --------------------------------------------------
+
+/**
  * 口座を、閲覧者に見せてよい金額だけを持つポイント一覧の1件にする。
  * 本人以外に見せる金額が1つもない口座は、`null`とする。
  */
-function describePointItem(
+export function describePointItem(
   account: PointAccountSummary,
   isOwner: boolean,
 ): ProfilePointItem | null {

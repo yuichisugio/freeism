@@ -24,19 +24,7 @@ export class D1AutoDistributionSettingRepository implements AutoDistributionSett
   async findLatest(userId: string): Promise<AutoDistributionSettingVersion | null> {
     const [versions, targets] = await this.db.batch([
       selectLatestVersion(this.db, userId),
-      this.db
-        .select({
-          pointPackageId: autoDistributionTargetVersion.pointPackageId,
-          weight: autoDistributionTargetVersion.weight,
-        })
-        .from(autoDistributionTargetVersion)
-        .where(
-          eq(
-            autoDistributionTargetVersion.autoDistributionSettingVersionId,
-            latestVersionIdOf(userId),
-          ),
-        )
-        .orderBy(asc(autoDistributionTargetVersion.displayOrder)),
+      selectLatestTargets(this.db, userId),
     ]);
     const [version] = versions;
     return version === undefined ? null : { ...version, targets };
@@ -90,6 +78,23 @@ export function selectLatestVersion(db: DrizzleD1Database, userId: string) {
     .where(eq(autoDistributionSettingVersion.userId, userId))
     .orderBy(desc(autoDistributionSettingVersion.effectiveAt))
     .limit(1);
+}
+
+/**
+ * 本人の最新のバージョンの登録を、表示順に読む問い合わせを作る。
+ * 設定の読み出しと、JSONエクスポートで使う。
+ */
+export function selectLatestTargets(db: DrizzleD1Database, userId: string) {
+  return db
+    .select({
+      pointPackageId: autoDistributionTargetVersion.pointPackageId,
+      weight: autoDistributionTargetVersion.weight,
+    })
+    .from(autoDistributionTargetVersion)
+    .where(
+      eq(autoDistributionTargetVersion.autoDistributionSettingVersionId, latestVersionIdOf(userId)),
+    )
+    .orderBy(asc(autoDistributionTargetVersion.displayOrder));
 }
 
 /**

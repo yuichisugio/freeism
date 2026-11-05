@@ -94,63 +94,14 @@ export class D1PointPackageRepository implements PointPackageRepository {
     ids: readonly string[],
     actorId: string,
   ): Promise<Map<string, ManagedPointPackage>> {
-    // パッケージごとに、適用開始時刻が最新のバージョンを1件だけ選ぶ。
-    const latest = alias(pointPackageVersion, "latest");
-    const latestVersionOf = (pointPackageId: AnySQLiteColumn) =>
-      this.db
-        .select({ id: latest.id })
-        .from(latest)
-        .where(eq(latest.pointPackageId, pointPackageId))
-        .orderBy(desc(latest.effectiveAt))
-        .limit(1);
-    const [rows, components] = await this.db.batch([
-      this.db
-        .select({
-          pointPackage,
-          manageable: this.canManage(actorId, pointPackage.organizationId),
-          // D1のbatchの結果は列名で読むため、本体の`id`と重ならない別名を付ける。
-          latestVersion: {
-            id: sql<string>`${pointPackageVersion.id}`.as("latest_version_id"),
-            effectiveAt: sql<number>`${pointPackageVersion.effectiveAt}`.as("latest_effective_at"),
-          },
-        })
-        .from(pointPackage)
-        .innerJoin(
-          pointPackageVersion,
-          eq(pointPackageVersion.id, sql`(${latestVersionOf(pointPackage.id)})`),
-        )
-        .where(isOneOfIds(pointPackage.id, ids)),
-      this.db
-        .select({ ...componentColumns, pointPackageId: pointPackageVersion.pointPackageId })
-        .from(pointPackageComponentVersion)
-        .innerJoin(
-          pointPackageVersion,
-          eq(pointPackageVersion.id, pointPackageComponentVersion.pointPackageVersionId),
-        )
-        .where(
-          and(
-            isOneOfIds(pointPackageVersion.pointPackageId, ids),
-            eq(
-              pointPackageVersion.id,
-              sql`(${latestVersionOf(pointPackageVersion.pointPackageId)})`,
-            ),
-          ),
-        )
-        .orderBy(asc(pointPackageComponentVersion.displayOrder)),
-    ]);
-    const componentsByPackage = Map.groupBy(components, (row) => row.pointPackageId);
-    return new Map(
-      rows.map(({ pointPackage: { relatedUrls, ...columns }, manageable, latestVersion }) => [
-        columns.id,
-        {
-          ...columns,
-          relatedUrl: relatedUrls,
-          components: (componentsByPackage.get(columns.id) ?? []).map(toComponent),
-          latestVersion,
-          manageable: manageable === 1,
-        },
-      ]),
+    const [rows, components] = await this.db.batch(
+      selectLatestPointPackages(
+        this.db,
+        (pointPackageId) => isOneOfIds(pointPackageId, ids),
+        actorId,
+      ),
     );
+    return new Map(toManagedPointPackages(rows, components).map((found) => [found.id, found]));
   }
 
   async listEffectiveVersions(
@@ -318,6 +269,84 @@ export class D1PointPackageRepository implements PointPackageRepository {
 }
 
 // --------------------------------------------------
+
+/**
+ * 条件に合うパッケージと、その最新のバージョンの構成を読む2つの問い合わせを作る。
+ * 条件は、パッケージのIDの列を受け取って作る。
+ * `manageable`は、操作者がそのパッケージを管理できるかとする。
+ * 結果は`toManagedPointPackages()`でパッケージにする。
+ * 複数の対象の読み出しと、JSONエクスポートで使う。
+ */
+export function selectLatestPointPackages(
+  db: DrizzleD1Database,
+  matches: (pointPackageId: AnySQLiteColumn) => SQL,
+  actorId: string,
+) {
+  // パッケージごとに、適用開始時刻が最新のバージョンを1件だけ選ぶ。
+  const latest = alias(pointPackageVersion, "latest");
+  const latestVersionOf = (pointPackageId: AnySQLiteColumn) =>
+    db
+      .select({ id: latest.id })
+      .from(latest)
+      .where(eq(latest.pointPackageId, pointPackageId))
+      .orderBy(desc(latest.effectiveAt))
+      .limit(1);
+  return [
+    db
+      .select({
+        pointPackage,
+        manageable: manageableBy(db, actorId, pointPackage.organizationId).as("manageable"),
+        // D1のbatchの結果は列名で読むため、本体の`id`と重ならない別名を付ける。
+        latestVersion: {
+          id: sql<string>`${pointPackageVersion.id}`.as("latest_version_id"),
+          effectiveAt: sql<number>`${pointPackageVersion.effectiveAt}`.as("latest_effective_at"),
+        },
+      })
+      .from(pointPackage)
+      .innerJoin(
+        pointPackageVersion,
+        eq(pointPackageVersion.id, sql`(${latestVersionOf(pointPackage.id)})`),
+      )
+      .where(matches(pointPackage.id))
+      .orderBy(asc(pointPackage.id)),
+    db
+      .select({ ...componentColumns, pointPackageId: pointPackageVersion.pointPackageId })
+      .from(pointPackageComponentVersion)
+      .innerJoin(
+        pointPackageVersion,
+        eq(pointPackageVersion.id, pointPackageComponentVersion.pointPackageVersionId),
+      )
+      .where(
+        and(
+          matches(pointPackageVersion.pointPackageId),
+          eq(pointPackageVersion.id, sql`(${latestVersionOf(pointPackageVersion.pointPackageId)})`),
+        ),
+      )
+      .orderBy(asc(pointPackageComponentVersion.displayOrder)),
+  ] as const;
+}
+
+/**
+ * `selectLatestPointPackages()`で読んだ行を、構成を表示順に持つパッケージにする。
+ * パッケージはIDの昇順とする。
+ */
+export function toManagedPointPackages(
+  rows: {
+    pointPackage: typeof pointPackage.$inferSelect;
+    manageable: number;
+    latestVersion: { id: string; effectiveAt: number };
+  }[],
+  components: (Parameters<typeof toComponent>[0] & { pointPackageId: string })[],
+): ManagedPointPackage[] {
+  const componentsByPackage = Map.groupBy(components, (row) => row.pointPackageId);
+  return rows.map(({ pointPackage: { relatedUrls, ...columns }, manageable, latestVersion }) => ({
+    ...columns,
+    relatedUrl: relatedUrls,
+    components: (componentsByPackage.get(columns.id) ?? []).map(toComponent),
+    latestVersion,
+    manageable: manageable === 1,
+  }));
+}
 
 /**
  * 構成要素の行から読む列。

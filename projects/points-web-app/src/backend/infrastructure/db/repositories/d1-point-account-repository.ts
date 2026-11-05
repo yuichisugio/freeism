@@ -30,50 +30,67 @@ export class D1PointAccountRepository implements PointAccountRepository {
     return account ?? null;
   }
 
-  // --------------------------------------------------
-
   /**
    * 条件に合う口座を、評価軸ID昇順に読む。
-   * 公開範囲の行がない口座は、残高・累計評価額とも非公開とする。
    */
   private async selectAccounts(condition: SQL): Promise<PointAccountSummary[]> {
-    const rows = await this.db
-      .select({
-        evaluationCriterionId: pointAccount.evaluationCriterionId,
-        name: evaluationCriterion.name,
-        status: evaluationCriterion.status,
-        isCriterionPublic: evaluationCriterion.isPublic,
-        minimumUnit: evaluationCriterionVersion.minimumUnit,
-        balance: pointAccount.balance,
-        evaluationTotal: pointAccount.evaluationTotal,
-        isBalancePublic: pointAmountVisibility.isBalancePublic,
-        isEvaluationTotalPublic: pointAmountVisibility.isEvaluationTotalPublic,
-      })
-      .from(pointAccount)
-      .innerJoin(
-        evaluationCriterion,
-        eq(evaluationCriterion.id, pointAccount.evaluationCriterionId),
-      )
-      .innerJoin(
-        evaluationCriterionVersion,
-        and(
-          eq(evaluationCriterionVersion.evaluationCriterionId, evaluationCriterion.id),
-          eq(evaluationCriterionVersion.effectiveAt, latestVersion),
-        ),
-      )
-      .leftJoin(
-        pointAmountVisibility,
-        and(
-          eq(pointAmountVisibility.userId, pointAccount.userId),
-          eq(pointAmountVisibility.evaluationCriterionId, pointAccount.evaluationCriterionId),
-        ),
-      )
-      .where(condition)
-      .orderBy(asc(pointAccount.evaluationCriterionId));
-    return rows.map((row) => ({
-      ...row,
-      isBalancePublic: row.isBalancePublic ?? false,
-      isEvaluationTotalPublic: row.isEvaluationTotalPublic ?? false,
-    }));
+    const rows = await selectPointAccounts(this.db, condition);
+    return rows.map(toPointAccountSummary);
   }
+}
+
+// --------------------------------------------------
+
+/**
+ * 条件に合う口座を、評価軸と最新の計算条件のバージョン・金額の公開範囲とともに、評価軸ID昇順に読む問い合わせを作る。
+ * 口座の読み出しと、JSONエクスポートで使う。
+ */
+export function selectPointAccounts(db: DrizzleD1Database, condition: SQL) {
+  return db
+    .select({
+      evaluationCriterionId: pointAccount.evaluationCriterionId,
+      name: evaluationCriterion.name,
+      status: evaluationCriterion.status,
+      isCriterionPublic: evaluationCriterion.isPublic,
+      minimumUnit: evaluationCriterionVersion.minimumUnit,
+      balance: pointAccount.balance,
+      evaluationTotal: pointAccount.evaluationTotal,
+      isBalancePublic: pointAmountVisibility.isBalancePublic,
+      isEvaluationTotalPublic: pointAmountVisibility.isEvaluationTotalPublic,
+    })
+    .from(pointAccount)
+    .innerJoin(evaluationCriterion, eq(evaluationCriterion.id, pointAccount.evaluationCriterionId))
+    .innerJoin(
+      evaluationCriterionVersion,
+      and(
+        eq(evaluationCriterionVersion.evaluationCriterionId, evaluationCriterion.id),
+        eq(evaluationCriterionVersion.effectiveAt, latestVersion),
+      ),
+    )
+    .leftJoin(
+      pointAmountVisibility,
+      and(
+        eq(pointAmountVisibility.userId, pointAccount.userId),
+        eq(pointAmountVisibility.evaluationCriterionId, pointAccount.evaluationCriterionId),
+      ),
+    )
+    .where(condition)
+    .orderBy(asc(pointAccount.evaluationCriterionId));
+}
+
+/**
+ * `selectPointAccounts()`で読んだ行を、口座の要約にする。
+ * 公開範囲の行がない口座は、残高・累計評価額とも非公開とする。
+ */
+export function toPointAccountSummary(
+  row: Omit<PointAccountSummary, "isBalancePublic" | "isEvaluationTotalPublic"> & {
+    isBalancePublic: boolean | null;
+    isEvaluationTotalPublic: boolean | null;
+  },
+): PointAccountSummary {
+  return {
+    ...row,
+    isBalancePublic: row.isBalancePublic ?? false,
+    isEvaluationTotalPublic: row.isEvaluationTotalPublic ?? false,
+  };
 }

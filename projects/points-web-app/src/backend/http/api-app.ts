@@ -15,6 +15,7 @@ import {
   rejectClosedAccount,
   requireSessionUser,
 } from "./auth/authentication-middleware";
+import { DATA_EXPORT_PATH } from "./routes/data-export-routes";
 import {
   createErrorHandler,
   handleNotFound,
@@ -37,6 +38,7 @@ import {
  * Points APIのHonoアプリを組み立てる。
  * Better Authの認証APIは`/api/auth`、Points独自のAPIは`/api/v1`の配下へ置き、`v1Routes`を`/api/v1`へ加える。
  * すべての応答に通信ID・セキュリティヘッダーを付け、`/api/*`の応答は保存させない。
+ * 成功のJSONとProblem Detailsを整形し、整形済みのバイト列を返すJSONエクスポートは整形し直さない。
  * Better Authのフックが通信IDを監査ログへ入れられるよう、要求の文脈を`contextStorage()`で保つ。
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#httpリクエストhttpレスポンス
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#各領域の役割と依存関係
@@ -48,7 +50,7 @@ export function createApiApp(v1Routes: Hono<V1Env>, { logWriter }: { logWriter: 
     .use(exposeRequestId)
     .use(securityHeaders)
     .use("/api/*", noStore)
-    .use(except("/api/auth/*", prettyJSON({ force: true })))
+    .use(except(["/api/auth/*", DATA_EXPORT_PATH], prettyJSON({ force: true })))
     .use("/api/auth/*", retryAfterForAuthRateLimit)
     .on(["GET", "POST"], AUTH_MANAGEMENT_PATHS, rateLimitAuthManagement)
     .on(["GET", "POST"], "/api/auth/*", (c) => getAuth(c.env).handler(c.req.raw))

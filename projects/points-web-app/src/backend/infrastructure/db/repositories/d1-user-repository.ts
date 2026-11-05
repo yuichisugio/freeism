@@ -25,7 +25,7 @@ import { clearAutoDistributionQuery } from "./d1-auto-distribution-setting-repos
 /**
  * Pointsの利用者として読む、`user`の列。
  */
-const pointsUserColumns = {
+export const pointsUserColumns = {
   id: user.id,
   pointsStatus: user.pointsStatus,
   name: user.name,
@@ -105,24 +105,7 @@ export class D1UserRepository implements UserRepository {
   }
 
   async listAdminMemberships(userId: string): Promise<AdminMembership[]> {
-    const targetsOf = (
-      targetType: "EVALUATION_CRITERION" | "POINT_PACKAGE",
-      table: typeof evaluationCriterion | typeof pointPackage,
-    ) =>
-      this.db
-        .select({
-          targetType: sql<typeof targetType>`${targetType}`.as("target_type"),
-          targetId: table.id,
-          name: table.name,
-        })
-        .from(member)
-        .innerJoin(table, eq(table.organizationId, member.organizationId))
-        .where(eq(member.userId, userId))
-        .orderBy(asc(table.name), asc(table.id));
-    const [criteria, packages] = await this.db.batch([
-      targetsOf("EVALUATION_CRITERION", evaluationCriterion),
-      targetsOf("POINT_PACKAGE", pointPackage),
-    ]);
+    const [criteria, packages] = await this.db.batch(adminMembershipQueries(this.db, userId));
     return [...criteria, ...packages];
   }
 
@@ -171,6 +154,34 @@ export class D1UserRepository implements UserRepository {
     }
     return this.db.update(user).set(settings).where(where).returning(pointsUserColumns);
   }
+}
+
+// --------------------------------------------------
+
+/**
+ * 本人が管理者として登録されている評価軸とパッケージを、それぞれ名前・IDの順に読む2つの問い合わせを作る。
+ * `appAdmin`のロールは含めない。
+ * 退会の確認と、JSONエクスポートで使う。
+ */
+export function adminMembershipQueries(db: DrizzleD1Database, userId: string) {
+  const targetsOf = <TTargetType extends "EVALUATION_CRITERION" | "POINT_PACKAGE">(
+    targetType: TTargetType,
+    table: typeof evaluationCriterion | typeof pointPackage,
+  ) =>
+    db
+      .select({
+        targetType: sql<TTargetType>`${targetType}`.as("target_type"),
+        targetId: table.id,
+        name: table.name,
+      })
+      .from(member)
+      .innerJoin(table, eq(table.organizationId, member.organizationId))
+      .where(eq(member.userId, userId))
+      .orderBy(asc(table.name), asc(table.id));
+  return [
+    targetsOf("EVALUATION_CRITERION", evaluationCriterion),
+    targetsOf("POINT_PACKAGE", pointPackage),
+  ] as const;
 }
 
 // --------------------------------------------------

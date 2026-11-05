@@ -11,6 +11,7 @@ import {
   ZERO_VISIBLE_ENTRY_TYPES,
 } from "../../../domain/points/point-history";
 import type {
+  PointHistoryCursor,
   PointHistoryQuery,
   PointHistoryRepository,
 } from "../../../usecases/ports/point-history-repository";
@@ -38,6 +39,19 @@ const historyKindOfEntry = sql<PointHistoryKind>`CASE ${entry.entryType} ${sql.r
 const TRANSFER_ENTRY_TYPES = entryTypesOfKind("TRANSFER");
 
 /**
+ * 行の実行単位が、新しい順の並びで`after`の位置より後にあるという条件。
+ * 同じ実行単位の行は並び順の値が同じため、行の条件で実行単位を選べる。
+ */
+function isUnitAfter({
+  createdAt,
+  originLedgerEntryId,
+  kind,
+  isCorrection,
+}: PointHistoryCursor): SQL {
+  return sql`(${entry.createdAt}, ${entry.originLedgerEntryId}, ${historyKindOfEntry}, ${entry.isCorrection}) < (${createdAt}, ${originLedgerEntryId}, ${kind}, ${isCorrection ? 1 : 0})`;
+}
+
+/**
  * D1の`point_ledger_entry`を保存先とする、利用者の履歴の読み出し。
  * 1回の問い合わせで、ページの実行単位をCTEで選び、その実行単位の行を読む。
  * @see ../../../../../docs/specification/v0.2.1/details/all.ja.md#query-apiv1usersuseridhistory
@@ -51,6 +65,7 @@ export class D1PointHistoryRepository implements PointHistoryRepository {
     isOwner,
     kind,
     evaluationCriterionId,
+    after,
     offset,
     limit,
   }: PointHistoryQuery): Promise<PointHistoryRow[]> {
@@ -72,6 +87,7 @@ export class D1PointHistoryRepository implements PointHistoryRepository {
             evaluationCriterionId === undefined
               ? undefined
               : eq(entry.evaluationCriterionId, evaluationCriterionId),
+            after === undefined ? undefined : isUnitAfter(after),
           ),
         )
         .groupBy(entry.createdAt, entry.originLedgerEntryId, historyKindOfEntry, entry.isCorrection)

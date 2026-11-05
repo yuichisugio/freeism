@@ -53,6 +53,7 @@ const PROBLEM_TYPES = {
   REQUEST_BODY_TOO_LARGE: { status: 413, title: "Request body too large" },
   CONTENT_TYPE_UNSUPPORTED: { status: 415, title: "Content type unsupported" },
   VALIDATION_FAILED: { status: 422, title: "Validation failed" },
+  DATA_EXPORT_TOO_LARGE: { status: 422, title: "Data export too large" },
   RATE_LIMITED: { status: 429, title: "Rate limited" },
   INTERNAL_ERROR: { status: 500, title: "Internal error" },
   DEPENDENCY_UNAVAILABLE: { status: 503, title: "Dependency unavailable" },

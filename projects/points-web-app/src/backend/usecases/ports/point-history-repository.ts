@@ -5,8 +5,20 @@ import type {
 } from "../../domain/points/point-history";
 
 /**
+ * 実行単位の並び順の位置。
+ * 新しい順の読み出しで、この位置より後（古い側）の実行単位から読むために使う。
+ */
+export interface PointHistoryCursor {
+  createdAt: number;
+  originLedgerEntryId: string;
+  kind: PointHistoryKind;
+  isCorrection: boolean;
+}
+
+/**
  * 履歴の1ページを読む条件。
  * 本人の取得（`isOwner`）では全部の行を、公開の取得では公開した評価軸・金額に当たる行だけを対象にする。
+ * `after`を指定すると、その位置より後の実行単位から読む。
  * `offset`・`limit`は、実行単位の件数で数える。
  */
 export interface PointHistoryQuery {
@@ -14,6 +26,7 @@ export interface PointHistoryQuery {
   isOwner: boolean;
   kind?: PointHistoryKind;
   evaluationCriterionId?: string;
+  after?: PointHistoryCursor;
   offset: number;
   limit: number;
 }

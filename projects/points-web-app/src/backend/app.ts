@@ -9,6 +9,7 @@ import { createAnnouncementRoutes } from "./http/routes/announcement-routes";
 import { createAutoDistributionSettingRoutes } from "./http/routes/auto-distribution-setting-routes";
 import { createClaimRoutes } from "./http/routes/claim-routes";
 import { createCsvImportRoutes } from "./http/routes/csv-import-routes";
+import { createDataExportRoutes } from "./http/routes/data-export-routes";
 import { createDirectEvaluationRoutes } from "./http/routes/direct-evaluation-routes";
 import { createEvaluationCriterionAdminRoutes } from "./http/routes/evaluation-criterion-admin-routes";
 import {
@@ -32,6 +33,7 @@ import { createTransferRoutes } from "./http/routes/transfer-routes";
 import { createUserProfileRoutes } from "./http/routes/user-profile-routes";
 import { createHttpAccountsGateway } from "./infrastructure/accounts/http-accounts-gateway";
 import { getAuth } from "./infrastructure/auth/auth";
+import { d1CallBudgetOf } from "./infrastructure/db/counting-d1-database";
 import { BetterAuthTargetAdminRepository } from "./infrastructure/auth/better-auth-target-admin-repository";
 import { D1AccountsConnectionRepository } from "./infrastructure/db/repositories/d1-accounts-connection-repository";
 import { D1AccountsLinkRepository } from "./infrastructure/db/repositories/d1-accounts-link-repository";
@@ -39,6 +41,7 @@ import { D1AnnouncementRepository } from "./infrastructure/db/repositories/d1-an
 import { D1AuthVerificationRepository } from "./infrastructure/db/repositories/d1-auth-verification-repository";
 import { D1AutoDistributionSettingRepository } from "./infrastructure/db/repositories/d1-auto-distribution-setting-repository";
 import { D1ClaimRepository } from "./infrastructure/db/repositories/d1-claim-repository";
+import { D1DataExportRepository } from "./infrastructure/db/repositories/d1-data-export-repository";
 import { D1DirectEvaluationRepository } from "./infrastructure/db/repositories/d1-direct-evaluation-repository";
 import { D1EvaluationCriterionRepository } from "./infrastructure/db/repositories/d1-evaluation-criterion-repository";
 import { D1EvaluationResultRepository } from "./infrastructure/db/repositories/d1-evaluation-result-repository";
@@ -77,6 +80,7 @@ export function createApp() {
   const createUserRepository = (env: Env) => new D1UserRepository(drizzle(env.DB));
   const createPointAccountRepository = (env: Env) => new D1PointAccountRepository(drizzle(env.DB));
   const createNotificationRepository = (env: Env) => new D1NotificationRepository(drizzle(env.DB));
+  const createPointHistoryRepository = (env: Env) => new D1PointHistoryRepository(drizzle(env.DB));
   const evaluationCriterionDependencies: EvaluationCriterionRouteDependencies = {
     createEvaluationCriterionRepository: (env) =>
       new D1EvaluationCriterionRepository(drizzle(env.DB)),
@@ -110,13 +114,7 @@ export function createApp() {
       }),
     )
     .route("/", createPointAccountRoutes({ createUserRepository, createPointAccountRepository }))
-    .route(
-      "/",
-      createPointHistoryRoutes({
-        createUserRepository,
-        createPointHistoryRepository: (env) => new D1PointHistoryRepository(drizzle(env.DB)),
-      }),
-    )
+    .route("/", createPointHistoryRoutes({ createUserRepository, createPointHistoryRepository }))
     .route(
       "/",
       createSearchRoutes({
@@ -226,6 +224,14 @@ export function createApp() {
       }),
     )
     .route("/", createNotificationRoutes({ createNotificationRepository }))
+    .route(
+      "/",
+      createDataExportRoutes({
+        createDataExportRepository: (env) => new D1DataExportRepository(drizzle(env.DB)),
+        createPointHistoryRepository,
+        createD1CallBudget: (env) => d1CallBudgetOf(env.DB),
+      }),
+    )
     .route(
       "/",
       createAnnouncementRoutes({
