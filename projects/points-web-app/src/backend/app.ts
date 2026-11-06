@@ -271,6 +271,7 @@ export function createApp() {
       createAnnouncementRoutes({
         ...evaluationCriterionDependencies,
         createPointPackageRepository: pointPackageDependencies.createPointPackageRepository,
+        createOAuthClientRepository: oauthClientDependencies.createOAuthClientRepository,
         createAnnouncementRepository: (env) => new D1AnnouncementRepository(drizzle(env.DB)),
       }),
     );

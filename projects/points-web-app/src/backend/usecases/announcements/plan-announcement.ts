@@ -12,6 +12,10 @@ import {
   type EvaluationCriterionManagementDependencies,
   findManagedEvaluationCriterion,
 } from "../evaluation-criteria/find-managed-evaluation-criterion";
+import {
+  findManagedOAuthClient,
+  type OAuthClientManagementDependencies,
+} from "../oauth-clients/find-managed-oauth-client";
 import type { AnnouncementRepository } from "../ports/announcement-repository";
 import type { UserRepository } from "../ports/user-repository";
 import {
@@ -24,7 +28,8 @@ import { UsecaseError } from "../usecase-error";
  * お知らせの操作が、対象の管理権限と受信者を確かめるために使う保存先。
  */
 export type AnnouncementDependencies = EvaluationCriterionManagementDependencies &
-  PointPackageManagementDependencies & {
+  PointPackageManagementDependencies &
+  Pick<OAuthClientManagementDependencies, "oauthClients"> & {
     users: Pick<UserRepository, "isAppAdmin">;
     announcements: AnnouncementRepository;
   };
@@ -53,7 +58,7 @@ export type AnnouncementRequest = AnnouncementTargetRequest & {
  * 操作者が管理するお知らせの対象と、操作者が閲覧できる対象名を返す。
  * アプリ全体は`appAdmin`でなければ`PERMISSION_DENIED`とし、対象名を`null`とする。
  * 評価軸・パッケージは、存在しないか管理できない非公開の対象を`RESOURCE_NOT_FOUND`、管理できない公開の対象を`PERMISSION_DENIED`とする。
- * OAuthクライアントは段階8で加えるため、`RESOURCE_NOT_FOUND`とする。
+ * OAuthクライアントは公開・非公開を区別しないため、存在しない対象を`RESOURCE_NOT_FOUND`、管理できない対象を`PERMISSION_DENIED`とし、対象名を同意画面で公開するアプリ名とする。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#通知apiと確定処理
  */
 export async function findManagedAnnouncementTarget(
@@ -80,8 +85,13 @@ export async function findManagedAnnouncementTarget(
       });
       return { target: { type: targetType, id: pointPackage.id }, targetName: pointPackage.name };
     }
-    case "OAUTH_CLIENT":
-      throw new UsecaseError("RESOURCE_NOT_FOUND");
+    case "OAUTH_CLIENT": {
+      const { client } = await findManagedOAuthClient(dependencies, {
+        clientId: targetId!,
+        actorId,
+      });
+      return { target: { type: targetType, id: client.clientId }, targetName: client.name };
+    }
   }
 }
 

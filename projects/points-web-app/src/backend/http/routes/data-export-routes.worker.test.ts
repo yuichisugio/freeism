@@ -16,7 +16,13 @@ import { insertExchangeRate } from "../../test/support/exchange-rates";
 import { createFakeAccounts } from "../../test/support/fake-accounts";
 import { M1, M2, insertSetting } from "../../test/support/monthly-evaluation-settings";
 import { insertNotification } from "../../test/support/notifications";
-import { insertOAuthClient } from "../../test/support/oauth-clients";
+import {
+  insertOAuthClient,
+  insertOAuthConsent,
+  obtainTokens,
+  registerOAuthClient,
+  TEST_REDIRECT_URI,
+} from "../../test/support/oauth-clients";
 import {
   signInAsAppAdmin,
   signInAsClosedUser,
@@ -277,6 +283,53 @@ describe("復元できる設定", () => {
     ]);
   });
 
+  it("本人が管理者のOAuthクライアントを標準のクライアント情報の項目名でClient IDの順に含め、appAdminでも他人のクライアントを含めない", async () => {
+    const { browser } = await signInAsAppAdmin();
+    const described = await registerOAuthClient(browser, {
+      name: "自分のアプリ",
+      uri: "https://app.example.com",
+      description: "アプリの説明",
+      redirectUris: [TEST_REDIRECT_URI, "http://localhost:3000/callback"],
+    });
+    const minimal = await registerOAuthClient(browser, { name: "最小のアプリ" });
+    await env.DB.prepare("UPDATE oauth_client SET disabled = 1 WHERE client_id = ?")
+      .bind(minimal.clientId)
+      .run();
+    await insertOAuthClient({ adminUserIds: [await insertUser()], name: "他人のアプリ" });
+
+    const document = await exportedDocumentOf(browser);
+
+    const common = {
+      token_endpoint_auth_method: "private_key_jwt",
+      dpop_bound_access_tokens: true,
+    };
+    expect(document.settings.oauthClients).toEqual(
+      [
+        {
+          client_id: described.clientId,
+          client_name: "自分のアプリ",
+          client_uri: "https://app.example.com",
+          redirect_uris: [TEST_REDIRECT_URI, "http://localhost:3000/callback"],
+          application_type: "native",
+          jwks: { keys: [described.signingKey.publicJwk] },
+          disabled: false,
+          metadata: { description: "アプリの説明" },
+          ...common,
+        },
+        {
+          client_id: minimal.clientId,
+          client_name: "最小のアプリ",
+          redirect_uris: [TEST_REDIRECT_URI],
+          application_type: "web",
+          jwks: { keys: [minimal.signingKey.publicJwk] },
+          disabled: true,
+          metadata: { description: null },
+          ...common,
+        },
+      ].sort((left, right) => (left.client_id < right.client_id ? -1 : 1)),
+    );
+  });
+
   it("交換倍率は、交換先を本人が管理し交換元を閲覧できる方向だけを含める", async () => {
     const { browser } = await signInAsNewUser();
     const other = await insertUser();
@@ -480,6 +533,30 @@ describe("参照用データ", () => {
     expect(document.reference.loginAccounts).toEqual([
       expect.objectContaining({ providerId: "google" }),
     ]);
+  });
+
+  it("外部アプリへの本人の同意を標準の同意の一覧と同じ項目で含め、Tokenと他人の同意を含めない", async () => {
+    const { browser: owner, userId: ownerId } = await signInAsNewUser();
+    const client = await registerOAuthClient(owner);
+    const { browser } = await signInAsNewUser();
+    const tokens = await obtainTokens(browser, client, "openid offline_access points:read");
+    await insertOAuthConsent(client.clientId, ownerId);
+    const standardConsents = await (await browser.fetch("/api/auth/oauth2/get-consents")).json();
+
+    const response = await exportData(browser);
+
+    const text = await response.text();
+    const document = JSON.parse(text) as ExportDocument;
+    expect(document.reference.oauthAuthorizations).toEqual(standardConsents);
+    expect(document.reference.oauthAuthorizations).toEqual([
+      expect.objectContaining({
+        clientId: client.clientId,
+        scopes: expect.arrayContaining(["openid", "offline_access", "points:read"]),
+      }),
+    ]);
+    for (const token of [tokens.access_token, tokens.refresh_token!]) {
+      expect(text).not.toContain(token);
+    }
   });
 
   it("本人に反映済みの履歴を履歴APIの本人の形で含め、未受領と他人の履歴を含めない", async () => {

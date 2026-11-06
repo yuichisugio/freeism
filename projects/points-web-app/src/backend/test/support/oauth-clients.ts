@@ -290,6 +290,20 @@ export async function insertOAuthClient({
 }
 
 /**
+ * 利用者のクライアントへの同意（scopeは`openid`）を、標準の処理を通さずにD1へ入れる。
+ * Tokenを持たない同意として、受信者や出力の条件を用意するために使う。
+ * 標準の処理と同じく、scopeの配列は、JSONの文字列をさらにJSONの文字列にして保存する。
+ */
+export async function insertOAuthConsent(clientId: string, userId: string): Promise<void> {
+  await env.DB.prepare(
+    `INSERT INTO oauth_consent (id, client_id, user_id, scopes, created_at, updated_at)
+    VALUES (?, ?, ?, ?, 0, 0)`,
+  )
+    .bind(crypto.randomUUID(), clientId, userId, JSON.stringify(JSON.stringify(["openid"])))
+    .run();
+}
+
+/**
  * `private_key_jwt`のクライアント認証を作る。
  * oauth4webapiはEd25519鍵の`alg`を`Ed25519`にするため、Pointsが受け付ける`EdDSA`に置き換える。
  * `audience`を指定しなければ、client assertionの`aud`はissuerとする。

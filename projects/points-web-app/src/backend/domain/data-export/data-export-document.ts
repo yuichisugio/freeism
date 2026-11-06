@@ -9,6 +9,7 @@ import type {
 } from "../evaluation-criteria/evaluation-criterion";
 import type { ExchangeRate, ExchangeRateStatus } from "../exchange-rates/exchange-rate";
 import { formatAmount } from "../money/amount";
+import { type OAuthClient, toStandardClientFields } from "../oauth-clients/oauth-client";
 import type { PointPackage, PointPackageStatus } from "../point-packages/point-package";
 import type { PointAccountSummary } from "../points/point-account";
 import type { ProfileSettings } from "../users/points-user";
@@ -236,6 +237,19 @@ export function describeExchangeRateSettings(rate: ExchangeRate): ExchangeRateSe
     multiplier: formatAmount(rate.multiplier),
     status: rate.status,
     version: rate.version,
+  };
+}
+
+/**
+ * OAuthクライアントを、Better Authの標準のクライアント情報の項目名の1件にする。
+ * 標準の登録へ渡す項目に、Client IDと利用状態（標準の`disabled`）を加え、秘密の値は持たない。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#query-apiv1medata-export
+ */
+export function describeOAuthClientSettings(client: OAuthClient) {
+  return {
+    client_id: client.clientId,
+    ...toStandardClientFields(client),
+    disabled: client.status === "INACTIVE",
   };
 }
 

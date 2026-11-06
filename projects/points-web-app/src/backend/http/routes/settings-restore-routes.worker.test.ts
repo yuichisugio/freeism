@@ -14,6 +14,7 @@ import {
   sendJson,
 } from "../../test/support/evaluation-criteria";
 import { insertExchangeRate } from "../../test/support/exchange-rates";
+import { insertOAuthClient } from "../../test/support/oauth-clients";
 import {
   signInAsAppAdmin,
   signInAsClosedUser,
@@ -236,8 +237,11 @@ describe("設定復元の認証", () => {
 describe("同じ本人への設定復元", () => {
   it("エクスポートしたファイルは、管理する対象を今のversionで更新する計画にし、確定してもversionと設定を変えない", async () => {
     const { browser, userId, parent } = await setUpOwner();
+    await insertOAuthClient({ adminUserIds: [userId] });
     const settings = await exportedSettingsOf(browser);
     const versionsBefore = await findAutoDistributionVersions(userId);
+    // OAuthクライアントの区画は、復元の計画に入れず、確定しても変えない。
+    expect(settings.oauthClients).toHaveLength(1);
 
     const data = await previewDataOf(browser, settings);
 

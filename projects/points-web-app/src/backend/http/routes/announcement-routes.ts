@@ -19,11 +19,12 @@ import { requireIdempotencyKey } from "../middleware/idempotency-key-middleware"
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
 import { pageResponse, successResponse } from "../success-response";
 import type { EvaluationCriterionRouteDependencies } from "./evaluation-criterion-routes";
+import type { OAuthClientRouteDependencies } from "./oauth-client-routes";
 import type { PointPackageRouteDependencies } from "./point-package-routes";
 
 /**
  * お知らせの経路が使う実装。
- * 対象の管理権限は、評価軸・パッケージの経路と同じ保存先で確かめる。
+ * 対象の管理権限は、評価軸・パッケージ・OAuthクライアントの経路と同じ保存先で確かめる。
  */
 export type AnnouncementRouteDependencies = Pick<
   EvaluationCriterionRouteDependencies,
@@ -33,7 +34,8 @@ export type AnnouncementRouteDependencies = Pick<
   | "createIdempotencyDependencies"
   | "logWriter"
 > &
-  Pick<PointPackageRouteDependencies, "createPointPackageRepository"> & {
+  Pick<PointPackageRouteDependencies, "createPointPackageRepository"> &
+  Pick<OAuthClientRouteDependencies, "createOAuthClientRepository"> & {
     createAnnouncementRepository: (env: Env) => AnnouncementRepository;
   };
 
@@ -122,6 +124,7 @@ export function createAnnouncementRoutes(dependencies: AnnouncementRouteDependen
   const announcementDependenciesOf = (env: Env) => ({
     criteria: dependencies.createEvaluationCriterionRepository(env),
     pointPackages: dependencies.createPointPackageRepository(env),
+    oauthClients: dependencies.createOAuthClientRepository(env),
     admins: dependencies.createTargetAdminRepository(env),
     users: dependencies.createUserRepository(env),
     announcements: dependencies.createAnnouncementRepository(env),

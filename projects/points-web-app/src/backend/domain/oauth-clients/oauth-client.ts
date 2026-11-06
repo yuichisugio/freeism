@@ -138,6 +138,33 @@ export function applicationTypeOf(redirectUris: readonly string[]): "web" | "nat
 }
 
 /**
+ * 登録の設定を、Better Authの標準のクライアント情報の項目にする。
+ * クライアントは`private_key_jwt`で認証し、resourceによらずDPoPの鍵に結び付くTokenだけを受け取る。
+ * 紹介URLは、未入力なら項目を省く。
+ * 説明文は標準の列が無いため、`metadata.description`に入れる。
+ * 標準の登録へ渡す本文と、JSONエクスポートの`oauthClients`の要素に使う。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#開発者向けoauthクライアント管理
+ */
+export function toStandardClientFields({
+  name,
+  uri,
+  description,
+  redirectUris,
+  jwks,
+}: OAuthClientSettings) {
+  return {
+    client_name: name,
+    ...(uri === null ? {} : { client_uri: uri }),
+    redirect_uris: redirectUris,
+    application_type: applicationTypeOf(redirectUris),
+    token_endpoint_auth_method: "private_key_jwt" as const,
+    jwks,
+    dpop_bound_access_tokens: true,
+    metadata: { description },
+  };
+}
+
+/**
  * URLのホスト名がloopback（`localhost`、`127.0.0.0/8`、`[::1]`）かを判定する。
  * `URL`はIPv4・IPv6の書き方を正規化するため、正規化した表記で照合する。
  */

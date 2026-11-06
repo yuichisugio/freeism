@@ -36,6 +36,8 @@ function emptyDataExports(calls: { count: number }): DataExportRepository {
         loginAccounts: [],
         accountsLinks: [],
         notifications: [],
+        oauthClients: [],
+        oauthAuthorizations: [],
       };
     },
   };

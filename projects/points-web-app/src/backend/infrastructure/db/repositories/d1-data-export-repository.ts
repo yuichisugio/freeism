@@ -8,7 +8,8 @@ import type {
   DataExportRepository,
   DataExportSnapshot,
 } from "../../../usecases/ports/data-export-repository";
-import { account, member, user } from "../schema/auth";
+import { parseBetterAuthJson } from "../columns/better-auth-json";
+import { account, member, oauthClient, oauthConsent, user } from "../schema/auth";
 import { evaluationCriterion, evaluationCriterionVersion } from "../schema/evaluation-criterion";
 import { exchangeRate } from "../schema/exchange-rate";
 import { monthlyEvaluationSetting } from "../schema/monthly-evaluation-setting";
@@ -29,6 +30,7 @@ import {
   toMonthlySettingListRow,
 } from "./d1-monthly-evaluation-setting-repository";
 import { selectReceivedNotifications, toReceivedNotification } from "./d1-notification-repository";
+import { clientColumns, toOAuthClient } from "./d1-oauth-client-repository";
 import { selectPointAccounts, toPointAccountSummary } from "./d1-point-account-repository";
 import { selectLatestPointPackages, toManagedPointPackages } from "./d1-point-package-repository";
 import {
@@ -86,6 +88,8 @@ export class D1DataExportRepository implements DataExportRepository {
       loginAccounts,
       accountsLinks,
       notifications,
+      clients,
+      consents,
     ] = await db.batch([
       db
         .select({ ...pointsUserColumns, createdAt: user.createdAt, role: user.role })
@@ -135,6 +139,17 @@ export class D1DataExportRepository implements DataExportRepository {
       selectReceivedNotifications(db)
         .where(eq(notification.userId, userId))
         .orderBy(desc(notification.createdAt), desc(notification.id)),
+      // 秘密の値の列は読まない。
+      db
+        .select(clientColumns)
+        .from(oauthClient)
+        .where(inArray(oauthClient.referenceId, managedOrganizationIds))
+        .orderBy(asc(oauthClient.clientId)),
+      db
+        .select()
+        .from(oauthConsent)
+        .where(eq(oauthConsent.userId, userId))
+        .orderBy(asc(oauthConsent.createdAt), asc(oauthConsent.id)),
     ]);
     // 認証した本人だけを指定するため、必ず本人の行がある。
     const { createdAt, role, ...pointsUser } = users[0]!;
@@ -166,6 +181,17 @@ export class D1DataExportRepository implements DataExportRepository {
       })),
       accountsLinks: accountsLinks.map((row) => describeAccountsLink(row, true)),
       notifications: notifications.map(toReceivedNotification),
+      oauthClients: clients.map(toOAuthClient),
+      oauthAuthorizations: consents.map(
+        ({ resources, requestedUserInfoClaims, scopes, createdAt, updatedAt, ...consent }) => ({
+          ...consent,
+          resources: parseBetterAuthJson<string[]>(resources),
+          requestedUserInfoClaims: parseBetterAuthJson<string[]>(requestedUserInfoClaims),
+          scopes: parseBetterAuthJson<string[]>(scopes)!,
+          createdAt: createdAt.getTime(),
+          updatedAt: updatedAt.getTime(),
+        }),
+      ),
     };
   }
 

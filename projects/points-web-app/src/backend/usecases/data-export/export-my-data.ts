@@ -3,6 +3,7 @@ import {
   DATA_EXPORT_FORMAT_VERSION,
   describeEvaluationCriterionSettings,
   describeExchangeRateSettings,
+  describeOAuthClientSettings,
   describePointPackageRegistration,
   describePointPackageSettings,
   describeProfileSettings,
@@ -120,7 +121,6 @@ export async function exportMyData(
 
 /**
  * 復元できる設定の区画を組み立てる。
- * OAuthクライアントの設定は、OAuth Providerを作るまで空とする。
  */
 function describeSettings(snapshot: DataExportSnapshot) {
   return {
@@ -129,14 +129,14 @@ function describeSettings(snapshot: DataExportSnapshot) {
     evaluationCriteria: snapshot.evaluationCriteria.map(describeEvaluationCriterionSettings),
     pointPackages: snapshot.pointPackages.map(describePointPackageSettings),
     exchangeRates: snapshot.exchangeRates.map(describeExchangeRateSettings),
-    oauthClients: [],
+    oauthClients: snapshot.oauthClients.map(describeOAuthClientSettings),
   };
 }
 
 /**
  * 参照用データの区画を、本人用の取得APIが本人に返す項目で組み立てる。
  * 管理者所属は、`appAdmin`なら全体管理者を先頭に加える。
- * 外部アプリへのOAuth認可は、OAuth Providerを作るまで空とする。
+ * 外部アプリへのOAuth認可は、標準の`getOAuthConsents`の項目とする。
  */
 function describeReference(snapshot: DataExportSnapshot, ledgerEntries: PointHistoryItem[]) {
   const { user } = snapshot;
@@ -163,7 +163,13 @@ function describeReference(snapshot: DataExportSnapshot, ledgerEntries: PointHis
       updatedAt: toRfc3339(updatedAt),
     })),
     accountsLinks: snapshot.accountsLinks,
-    oauthAuthorizations: [],
+    oauthAuthorizations: snapshot.oauthAuthorizations.map(
+      ({ createdAt, updatedAt, ...authorization }) => ({
+        ...authorization,
+        createdAt: toRfc3339(createdAt),
+        updatedAt: toRfc3339(updatedAt),
+      }),
+    ),
   };
 }
 

@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 
 import type { PointsStatus } from "../../domain/users/points-user";
+import { parseBetterAuthJson } from "../db/columns/better-auth-json";
 import { oauthConsent, user } from "../db/schema/auth";
 import { getAuth } from "./auth";
 import type { VerifiedAccessToken } from "./oauth-access-token";
@@ -99,8 +100,6 @@ export async function findAccessTokenOwner(
   return {
     pointsStatus: row!.pointsStatus,
     banned: row!.banned === true,
-    // SQLiteのアダプターがJSONの文字列にした配列を、スキーマのJSONの列がもう一度JSONにして保存するため、Drizzleの読み出しは文字列になる。
-    consentScopes:
-      row!.consentScopes === null ? null : (JSON.parse(row!.consentScopes as string) as string[]),
+    consentScopes: parseBetterAuthJson<string[]>(row!.consentScopes),
   };
 }

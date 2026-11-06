@@ -13,6 +13,7 @@ import type {
   OAuthClientRepository,
 } from "../../../usecases/ports/oauth-client-repository";
 import { generateStandardId } from "../../auth/auth-options";
+import { parseBetterAuthJson } from "../columns/better-auth-json";
 import { member, oauthClient, organization } from "../schema/auth";
 import { oauthClientStatusNotificationQuery } from "./d1-notification-queries";
 import { manageableBy } from "./manageable-sql";
@@ -33,7 +34,7 @@ const PENDING_REGISTRATION_MILLISECONDS = 60_000;
 /**
  * クライアントとして読む、標準の`oauth_client`の列。
  */
-const clientColumns = {
+export const clientColumns = {
   clientId: oauthClient.clientId,
   referenceId: oauthClient.referenceId,
   name: oauthClient.name,
@@ -169,10 +170,9 @@ function managedClientCountSql(userId: string, now: number): SQL<number> {
 
 /**
  * `oauth_client`の行を、クライアントにする。
- * Better AuthはD1で配列とJSONの列を`JSON.stringify`して渡し、DrizzleのJSONの列がさらにJSONの文字列にするため、Drizzleが戻した文字列をもう一度JSONとして読む。
  * Pointsのクライアントは、必ずOrganizationに結び付け、アプリ名を付けて登録する。
  */
-function toOAuthClient(row: {
+export function toOAuthClient(row: {
   clientId: string;
   referenceId: string | null;
   name: string | null;
@@ -184,17 +184,14 @@ function toOAuthClient(row: {
   createdAt: Date | null;
   updatedAt: Date | null;
 }): OAuthClient {
-  const metadata =
-    row.metadata === null
-      ? null
-      : (JSON.parse(row.metadata as string) as { description?: string | null });
+  const metadata = parseBetterAuthJson<{ description?: string | null }>(row.metadata);
   return {
     clientId: row.clientId,
     organizationId: row.referenceId!,
     name: row.name!,
     uri: row.uri,
     description: metadata?.description ?? null,
-    redirectUris: JSON.parse(row.redirectUris as string) as string[],
+    redirectUris: parseBetterAuthJson<string[]>(row.redirectUris)!,
     jwks: JSON.parse(row.jwks!) as OAuthClient["jwks"],
     status: row.disabled === true ? "INACTIVE" : "ACTIVE",
     createdAt: row.createdAt!.getTime(),

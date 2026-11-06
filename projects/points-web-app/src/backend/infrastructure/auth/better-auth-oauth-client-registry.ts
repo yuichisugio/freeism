@@ -5,6 +5,7 @@ import {
   type OAuthClient,
   type OAuthClientPatch,
   type OAuthClientSettings,
+  toStandardClientFields,
 } from "../../domain/oauth-clients/oauth-client";
 import type { OAuthClientRegistry } from "../../usecases/ports/oauth-client-repository";
 import type { getAuth } from "./auth";
@@ -28,26 +29,18 @@ export class BetterAuthOAuthClientRegistry implements OAuthClientRegistry {
   }
 
   /**
-   * 登録するクライアントは、`private_key_jwt`で認証し、resourceによらずDPoPの鍵に結び付くTokenだけを受け取る。
+   * 登録の本文は`toStandardClientFields`で作る。
+   * @see ../../domain/oauth-clients/oauth-client.ts
    */
   async register(
     organizationId: string,
-    { name, uri, description, redirectUris, jwks }: OAuthClientSettings,
+    settings: OAuthClientSettings,
   ): Promise<{ clientId: string; referenceId: string | null } | "INVALID"> {
     return this.rejectingInvalid(async () => {
       await this.selectOrganization(organizationId);
       const client = await this.auth.api.adminCreateOAuthClient({
         headers: this.headers,
-        body: {
-          client_name: name,
-          ...(uri === null ? {} : { client_uri: uri }),
-          redirect_uris: redirectUris,
-          application_type: applicationTypeOf(redirectUris),
-          token_endpoint_auth_method: "private_key_jwt",
-          jwks,
-          dpop_bound_access_tokens: true,
-          metadata: { description },
-        },
+        body: toStandardClientFields(settings),
       });
       return { clientId: client.client_id, referenceId: client.reference_id ?? null };
     });

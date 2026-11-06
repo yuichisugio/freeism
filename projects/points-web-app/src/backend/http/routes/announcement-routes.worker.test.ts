@@ -9,6 +9,7 @@ import {
   sendJson,
 } from "../../test/support/evaluation-criteria";
 import { notificationsOf } from "../../test/support/notifications";
+import { insertOAuthClient, insertOAuthConsent } from "../../test/support/oauth-clients";
 import { signInAsAppAdmin, signInAsNewUser } from "../../test/support/oauth-login";
 import { insertPointAccount } from "../../test/support/point-ledger";
 import { insertPackageAdminMember, insertPointPackage } from "../../test/support/point-packages";
@@ -88,6 +89,21 @@ async function seedCriterion() {
   return { browser, admin, coAdmin, holder, id };
 }
 
+/**
+ * 2人の管理者と、管理者自身・ログイン停止中・退会済みの利用者の同意を持つOAuthクライアントを用意する。
+ * 同意はTokenを持たない（期限切れのTokenだけが残る同意と同じ）。
+ */
+async function seedOAuthClient(admin: string) {
+  const coAdmin = await insertUser();
+  const id = await insertOAuthClient({ adminUserIds: [admin, coAdmin], name: "連携アプリ" });
+  const consenter = await insertUser({ banned: true });
+  const closedConsenter = await insertUser({ pointsStatus: "CLOSED" });
+  for (const userId of [admin, consenter, closedConsenter]) {
+    await insertOAuthConsent(id, userId);
+  }
+  return { coAdmin, consenter, closedConsenter, id };
+}
+
 // --------------------------------------------------
 
 /**
@@ -122,6 +138,30 @@ describe("お知らせの確認", () => {
     },
   );
 
+  it.each([
+    ["CO_ADMINS", 2],
+    ["RELATED_USERS", 2],
+    ["BOTH", 3],
+  ])(
+    "OAuthクライアントの%sは、管理者と同意の残る利用者から、重複・退会済みを除き、ログイン停止中を含めて%i人と数え、対象名をクライアント名にする",
+    async (audience, count) => {
+      const { browser, userId: admin } = await signInAsNewUser();
+      const { id } = await seedOAuthClient(admin);
+
+      const response = await preview(browser, {
+        targetType: "OAUTH_CLIENT",
+        targetId: id,
+        audience,
+        content: CONTENT,
+      });
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({
+        data: { targetName: "連携アプリ", recipientCount: count },
+      });
+    },
+  );
+
   it("アプリ全体は、appAdminだけが確認でき、共同管理者はappAdminの人数とする", async () => {
     const { browser } = await signInAsAppAdmin();
     await insertUser({ role: "appAdmin" });
@@ -136,23 +176,29 @@ describe("お知らせの確認", () => {
     expect(await denied.json()).toMatchObject({ code: "PERMISSION_DENIED" });
   });
 
-  it("管理できない公開の対象は403、非公開・存在しない対象とOAuthクライアントは404にする", async () => {
+  it("管理できない公開の対象とOAuthクライアントは403、非公開・存在しない対象は404にする", async () => {
     const { userId: owner } = await signInAsNewUser();
-    const { browser } = await signInAsNewUser();
+    const { browser, userId: consenter } = await signInAsNewUser();
     const publicId = await insertEvaluationCriterion({ updatedByUserId: owner });
     const privateId = await insertEvaluationCriterion({ isPublic: false, updatedByUserId: owner });
+    const clientId = await insertOAuthClient({ adminUserIds: [owner] });
+    await insertOAuthConsent(clientId, consenter);
     const request = (targetType: string, targetId: string) =>
       preview(browser, { targetType, targetId, audience: "BOTH", content: CONTENT });
 
-    const forbidden = await request("EVALUATION_CRITERION", publicId);
-
-    expect(forbidden.status).toBe(403);
-    expect(await forbidden.json()).toMatchObject({ code: "PERMISSION_DENIED" });
+    for (const [targetType, targetId] of [
+      ["EVALUATION_CRITERION", publicId],
+      ["OAUTH_CLIENT", clientId],
+    ] as const) {
+      const forbidden = await request(targetType, targetId);
+      expect(forbidden.status).toBe(403);
+      expect(await forbidden.json()).toMatchObject({ code: "PERMISSION_DENIED" });
+    }
     for (const [targetType, targetId] of [
       ["EVALUATION_CRITERION", privateId],
       ["EVALUATION_CRITERION", "unknown"],
       ["POINT_PACKAGE", "unknown"],
-      ["OAUTH_CLIENT", "client"],
+      ["OAUTH_CLIENT", "unknown"],
     ] as const) {
       const response = await request(targetType, targetId);
       expect(response.status).toBe(404);
@@ -268,6 +314,61 @@ describe("お知らせの送信", () => {
     expect(response.status).toBe(201);
     expect(await announcementsOf(member)).toEqual([[{ type: "APP", id: null, name: null }]]);
     expect(await announcementsOf(closedMember)).toEqual([]);
+  });
+
+  it("appAdminは管理者でないOAuthクライアントにも送信でき、管理者と同意の残る利用者へクライアント名を付けて届ける", async () => {
+    const { browser, userId: appAdmin } = await signInAsAppAdmin();
+    const admin = await insertUser();
+    const { coAdmin, consenter, closedConsenter, id } = await seedOAuthClient(admin);
+    const body = await confirmedBodyOf(browser, {
+      targetType: "OAUTH_CLIENT",
+      targetId: id,
+      audience: "BOTH",
+      content: CONTENT,
+    });
+
+    const response = await send(browser, body);
+    const listed = await sendJson(browser, "QUERY", "/api/v1/announcements", {
+      targetType: "OAUTH_CLIENT",
+      targetId: id,
+    });
+
+    expect(response.status).toBe(201);
+    const { data } = await response.json<{
+      data: { announcementId: string; recipientCount: number };
+    }>();
+    expect(data.recipientCount).toBe(3);
+    for (const userId of [admin, coAdmin, consenter]) {
+      expect(await announcementsOf(userId)).toEqual([
+        [{ type: "OAUTH_CLIENT", id, name: "連携アプリ" }],
+      ]);
+    }
+    for (const userId of [closedConsenter, appAdmin]) {
+      expect(await announcementsOf(userId)).toEqual([]);
+    }
+    expect(listed.status).toBe(200);
+    expect(await listed.json()).toMatchObject({
+      data: [{ announcementId: data.announcementId, senderUserId: appAdmin, recipientCount: 3 }],
+    });
+  });
+
+  it("OAuthクライアントの確認の後に同意する人が増えれば、409 CONFIRMATION_CHANGED で拒否し、何も保存しない", async () => {
+    const { browser, userId: admin } = await signInAsNewUser();
+    const { id } = await seedOAuthClient(admin);
+    const body = await confirmedBodyOf(browser, {
+      targetType: "OAUTH_CLIENT",
+      targetId: id,
+      audience: "RELATED_USERS",
+      content: CONTENT,
+    });
+    await insertOAuthConsent(id, await insertUser());
+
+    const response = await send(browser, body);
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ code: "CONFIRMATION_CHANGED" });
+    expect(await announcementCountOf(id)).toBe(0);
+    expect(await announcementsOf(admin)).toEqual([]);
   });
 
   it("確認値が違えば、409 CONFIRMATION_CHANGED で拒否し、何も保存しない", async () => {

@@ -9,6 +9,7 @@ import {
   DpopTestBrowser,
   generateClientSigningKey,
   insertOAuthClient,
+  insertOAuthConsent,
   obtainTokens,
   registerOAuthClient,
   requestAuthorization,
@@ -109,18 +110,6 @@ async function oauthOrganizationCountOf(userId: string): Promise<number> {
     .bind(userId)
     .first<number>("count");
   return count ?? 0;
-}
-
-/**
- * 利用者のクライアントへの同意を、標準の処理を通さずにD1へ入れる。
- */
-async function insertConsent(clientId: string, userId: string): Promise<void> {
-  await env.DB.prepare(
-    `INSERT INTO oauth_consent (id, client_id, user_id, scopes, created_at, updated_at)
-    VALUES (?, ?, ?, '"[\\"openid\\"]"', 0, 0)`,
-  )
-    .bind(crypto.randomUUID(), clientId, userId)
-    .run();
 }
 
 /**
@@ -439,8 +428,8 @@ describe("OAuthクライアントの更新", () => {
     const consenter = await insertUser({ banned: true });
     const closedConsenter = await insertUser({ pointsStatus: "CLOSED" });
     const unrelated = await insertUser();
-    await insertConsent(clientId, consenter);
-    await insertConsent(clientId, closedConsenter);
+    await insertOAuthConsent(clientId, consenter);
+    await insertOAuthConsent(clientId, closedConsenter);
 
     const stopped = await patchClient(browser, clientId, { status: "INACTIVE" });
     const again = await patchClient(browser, clientId, { status: "INACTIVE" });
