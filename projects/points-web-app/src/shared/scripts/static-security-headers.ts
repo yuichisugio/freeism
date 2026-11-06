@@ -19,7 +19,7 @@ const INLINE_SCRIPT = /<script\b(?![^>]*\bsrc\s*=)[^>]*>([\s\S]*?)<\/script>/gi;
  * ヘッダーと値は、WorkerのHono標準の`secureHeaders()`に同じ設定を渡して作り、デフォルトのヘッダーも含める。
  * CSPの接続先のホストは、Cloudflare Vite pluginが出力したWorkerの設定の`APP_HOST`を使う。
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#セキュリティヘッダー
- * @see ../../backend/test/integration/static-security-headers.test.ts
+ * @see ../../backend/test/integration/static-assets.test.ts
  */
 export function staticSecurityHeaders(): Plugin {
   return {

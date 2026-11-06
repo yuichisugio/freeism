@@ -47,7 +47,7 @@ export const httpsUrlSchema = v.pipe(v.string(), v.maxLength(2_048), v.url(), v.
 /**
  * 評価軸・パッケージの関連URLの件数の上限。
  */
-export const RELATED_URL_LIMIT = 20;
+const RELATED_URL_LIMIT = 20;
 
 /**
  * 評価軸・パッケージの関連URL。

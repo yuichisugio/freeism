@@ -198,10 +198,7 @@ export function describeHistoryUnit(
  * 交換は一組の整数倍で確定するため、この比は適用した倍率と一致する。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#ポイント交換する機能
  */
-export function exchangeMultiplierOf(
-  consumedAmount: BigNumber,
-  receivedAmount: BigNumber,
-): BigNumber {
+function exchangeMultiplierOf(consumedAmount: BigNumber, receivedAmount: BigNumber): BigNumber {
   return receivedAmount.dividedBy(consumedAmount);
 }
 

@@ -1,0 +1,18 @@
+import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
+import { render } from "@testing-library/react";
+
+import type { Language } from "../../i18n/language";
+import { getRouter } from "../../router";
+
+/**
+ * 実際の経路の一覧とRouterの設定で、指定したURLの画面をメモリ上の履歴で描画する。
+ * `language`は、描画前のスクリプトが`<html lang>`へ反映した初期言語として扱う。
+ * 全体の枠が`<html>`から描画するため、文書全体へ描画する。
+ * 経路の読み込みは非同期のため、テストでは`findBy*`で要素を待つ。
+ */
+export function renderRoute(path: string, { language = "ja" }: { language?: Language } = {}) {
+  document.documentElement.lang = language;
+  const router = getRouter();
+  router.update({ ...router.options, history: createMemoryHistory({ initialEntries: [path] }) });
+  return { ...render(<RouterProvider router={router} />, { container: document }), router };
+}

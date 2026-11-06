@@ -1,0 +1,18 @@
+/*
+ * 画面全体のスタイル。
+ * Tailwind CSSを先に読み込み、HeroUIのスタイルを重ねる。
+ * 配色はHeroUIのライトとダークを使い、ダークは`<html>`の`.dark`と`data-theme`で切り替える（`color-scheme.ts`）。
+ * 書体はCSPで外部の書体を読み込まないため、OSの書体を使う。
+ * @see https://heroui.com/docs/react/getting-started/quick-start
+ * @see ../../../docs/specification/v0.2.1/details/all.ja.md#画面画面遷移取得データ
+ */
+@import "tailwindcss";
+@import "@heroui/styles";
+
+@layer base {
+  body {
+    min-height: 100dvh;
+    background-color: var(--background);
+    color: var(--foreground);
+  }
+}

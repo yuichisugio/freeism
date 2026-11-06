@@ -9,8 +9,6 @@ import type { IdempotencyOperation } from "../idempotency/idempotency-result";
  */
 export const CORRECTION_TRIGGER_KINDS = ["MONTHLY_EVALUATION_SETTING", "RECEIPT"] as const;
 
-export type CorrectionTriggerKind = (typeof CORRECTION_TRIGGER_KINDS)[number];
-
 /**
  * 確定で訂正の契機を作る、`Idempotency-Key`を要求する操作。
  * これらの操作の結果は、続きを進めるときに結果の契機も進める。

@@ -13,6 +13,11 @@ export default defineConfig({
     },
     overrides: [
       {
+        // 画面のアクセシビリティを、HeroUIの標準の対応に加えて静的解析でも確かめる。
+        files: ["projects/points-web-app/**"],
+        plugins: ["react", "jsx-a11y"],
+      },
+      {
         files: ["projects/accounts-web-app/**"],
         plugins: ["typescript", "react", "vitest"],
         rules: {

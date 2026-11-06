@@ -324,7 +324,7 @@ export function clientAuthOf(signingKey: ClientSigningKey, audience?: string): C
  * DPoP proofを作るhandleを作る。
  * client assertionと同じく、`alg`を`EdDSA`に置き換える。
  */
-export function dpopHandleOf(metadata: Client, dpopKey: CryptoKeyPair): DPoPHandle {
+function dpopHandleOf(metadata: Client, dpopKey: CryptoKeyPair): DPoPHandle {
   return DPoP(metadata, dpopKey, {
     [modifyAssertion]: (header) => {
       header.alg = "EdDSA";

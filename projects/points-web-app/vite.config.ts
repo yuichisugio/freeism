@@ -1,5 +1,6 @@
 import { cloudflare } from "@cloudflare/vite-plugin";
 import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
+import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import react from "@vitejs/plugin-react";
 import { configDefaults, defineConfig } from "vite-plus";
@@ -12,6 +13,21 @@ import { staticSecurityHeaders } from "./src/shared/scripts/static-security-head
  * `drizzle.config.ts`の`out`と`wrangler.jsonc`の`migrations_dir`も同じ場所にする。
  */
 const D1_MIGRATIONS_DIR = "src/backend/infrastructure/db/drizzle";
+
+/**
+ * ビルド時に静的生成するページと、その出力先。
+ * 経路の`ssr: true`と合わせて、本文を含むHTMLを出力する。
+ * @see ./docs/specification/v0.2.1/details/all.ja.md#画面静的ファイルビルド
+ */
+const STATIC_PAGES = [
+  { path: "/terms", outputPath: "/terms.html" },
+  { path: "/privacy", outputPath: "/privacy.html" },
+  { path: "/docs/", outputPath: "/docs/index.html" },
+  { path: "/docs/concept", outputPath: "/docs/concept.html" },
+  { path: "/docs/usage", outputPath: "/docs/usage.html" },
+  { path: "/docs/api", outputPath: "/docs/api.html" },
+  { path: "/licenses", outputPath: "/licenses.html" },
+];
 
 /**
  * 開発・ビルド・テストの設定。
@@ -34,10 +50,26 @@ export default defineConfig(({ mode }) => ({
               enabled: true,
               prerender: { outputPath: "/index.html", crawlLinks: false, retryCount: 0 },
             },
+            // 静的生成の対象は`pages`に明示したページだけとする。
+            prerender: {
+              enabled: true,
+              autoStaticPathsDiscovery: false,
+              crawlLinks: false,
+              failOnError: true,
+            },
+            pages: STATIC_PAGES.map(({ path, outputPath }) => ({
+              path,
+              prerender: { enabled: true, outputPath },
+            })),
           }),
           react(),
+          tailwindcss(),
           staticSecurityHeaders(),
         ],
+  environments: {
+    // 画面に含む依存パッケージのライセンスをJSONで出力し、OSSライセンス画面で使う。
+    client: { build: { license: { fileName: "licenses.json" } } },
+  },
   // Google・GitHubのcallbackに登録したローカルのoriginに合わせる。
   server: { port: 3000, strictPort: true },
   // 実装しない古い版の仕様書は、書かれた当時の書式のまま残す。
@@ -69,6 +101,7 @@ export default defineConfig(({ mode }) => ({
           name: "frontend",
           include: ["src/frontend/**/*.test.{ts,tsx}"],
           environment: "happy-dom",
+          setupFiles: ["./src/frontend/test/support/setup.ts"],
         },
       },
       {

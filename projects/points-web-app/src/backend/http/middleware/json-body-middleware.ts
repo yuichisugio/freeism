@@ -10,7 +10,7 @@ import { ProblemError, type ProblemFieldError } from "../problem-details";
  * パッケージの直接の構成1,000件を、関連URLと説明を含めて1回で送れる大きさとする。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#csvの要求形式と容量上限
  */
-export const JSON_BODY_MAX_BYTES = 262_144;
+const JSON_BODY_MAX_BYTES = 262_144;
 
 /**
  * パラメーターを付けてもよい`application/json`。

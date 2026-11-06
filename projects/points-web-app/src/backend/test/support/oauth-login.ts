@@ -49,7 +49,7 @@ export function githubLogin(profile: Partial<GitHubTestProfile> = {}): GitHubLog
 /**
  * Googleの`sub`、GitHubの数値のアカウントIDを、標準Accountの`account_id`の文字列で返す。
  */
-export function accountIdOf(login: TestLogin): string {
+function accountIdOf(login: TestLogin): string {
   return login.provider === "google" ? login.profile.sub : String(login.profile.id);
 }
 
