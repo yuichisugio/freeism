@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { describeRoute, resolver } from "hono-openapi";
 import * as v from "valibot";
 
+import { successBodySchema } from "../../../shared/contracts/success-body";
 import { EVALUATION_CRITERION_STATUSES } from "../../domain/evaluation-criteria/evaluation-criterion";
 import { POINT_AMOUNT_METRICS } from "../../domain/points/point-account";
 import { getPointBadge } from "../../usecases/point-accounts/get-point-badge";
@@ -11,7 +12,7 @@ import type { UserRepository } from "../../usecases/ports/user-repository";
 import type { V1Env } from "../api-env";
 import { requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
-import { NO_SECURITY, problemResponses, requestValidator, successSchema } from "../openapi";
+import { NO_SECURITY, problemResponses, requestValidator } from "../openapi";
 import { successResponse } from "../success-response";
 
 /**
@@ -33,7 +34,7 @@ const emptyBodySchema = v.object({});
  * 金額は、共通の書式の十進数の文字列とする。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#本人の残高一覧api
  */
-const pointBalancesResponseSchema = successSchema(
+const pointBalancesResponseSchema = successBodySchema(
   v.array(
     v.object({
       evaluationCriterionId: v.string(),

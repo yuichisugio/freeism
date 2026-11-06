@@ -2,6 +2,8 @@ import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import * as v from "valibot";
 
+import { boundedArray, idSchema } from "../../../shared/schemas/common";
+import { profileSettingsSchema } from "../../../shared/schemas/user-profile";
 import { hashCanonicalJson } from "../../../shared/utils/canonical-json-hash";
 import {
   DATA_EXPORT_BYTE_LIMIT,
@@ -24,12 +26,11 @@ import { hasScopes, requireScope, sessionUserOf } from "../auth/authentication-m
 import { requireIdempotencyKey } from "../middleware/idempotency-key-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
 import { requestValidator } from "../openapi";
-import { boundedArray, idSchema, positiveAmountSchema } from "../request-schemas";
+import { positiveAmountSchema } from "../request-schemas";
 import {
   autoDistributionSettingSchema,
   evaluationCriterionCreateSchema,
   pointPackageCreateSchema,
-  profileSettingsSchema,
 } from "../schemas/settings-schemas";
 import { successResponse } from "../success-response";
 

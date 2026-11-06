@@ -1,4 +1,5 @@
-import { ProblemError, type ProblemFieldError } from "../problem-details";
+import type { ProblemFieldError } from "../../../shared/contracts/problem-details";
+import { ProblemError } from "../problem-details";
 import type { CsvRecord } from "./parse-csv-file";
 
 /**

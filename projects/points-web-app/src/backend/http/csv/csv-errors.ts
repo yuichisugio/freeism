@@ -1,8 +1,8 @@
 import type * as v from "valibot";
 
+import type { ProblemFieldError } from "../../../shared/contracts/problem-details";
 import { UsecaseError, type UsecaseFieldError } from "../../usecases/usecase-error";
 import { toFieldError } from "../middleware/json-body-middleware";
-import type { ProblemFieldError } from "../problem-details";
 
 /**
  * セルの検証の問題を、行番号と列名を付けた入力エラーにする。

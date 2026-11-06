@@ -1,6 +1,8 @@
 import { env } from "cloudflare:workers";
+import * as v from "valibot";
 import { describe, expect, it } from "vite-plus/test";
 
+import { userProfileBodySchema } from "../../../shared/contracts/user-profile";
 import {
   insertAccountsLink,
   insertActiveConnection,
@@ -24,25 +26,38 @@ import {
 } from "../../test/support/user-rows";
 
 /**
+ * 成功の応答の本文を、`shared/contracts`の利用者の詳細の本文の定義で検査して、応答を返す。
+ * 画面とOpenAPIが使う定義と、実際の応答の形のずれを見つける。
+ */
+async function checkedAgainstContract(response: Response): Promise<Response> {
+  if (response.ok) v.parse(userProfileBodySchema, await response.clone().json());
+  return response;
+}
+
+/**
  * 利用者の詳細を、本文`{}`のQUERYで取得する。
  */
-function queryUser(browser: TestBrowser, userId: string) {
-  return browser.fetch(`/api/v1/users/${userId}`, {
-    method: "QUERY",
-    headers: { "content-type": "application/json" },
-    body: "{}",
-  });
+async function queryUser(browser: TestBrowser, userId: string) {
+  return checkedAgainstContract(
+    await browser.fetch(`/api/v1/users/${userId}`, {
+      method: "QUERY",
+      headers: { "content-type": "application/json" },
+      body: "{}",
+    }),
+  );
 }
 
 /**
  * 利用者のプロフィールの設定を、PATCHで保存する。
  */
-function patchUser(browser: TestBrowser, userId: string, body: unknown) {
-  return browser.fetch(`/api/v1/users/${userId}`, {
-    method: "PATCH",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
+async function patchUser(browser: TestBrowser, userId: string, body: unknown) {
+  return checkedAgainstContract(
+    await browser.fetch(`/api/v1/users/${userId}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+  );
 }
 
 /**

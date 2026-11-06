@@ -8,8 +8,9 @@ beforeAll(() => {
 });
 
 // Vitestのglobalsを使わないため、Testing Libraryの自動の片付けの代わりに各テストの後で片付ける。
-// `localStorage`の置き換えは、保存した値を消す前に戻す。
+// `localStorage`の置き換えと`fetch()`の監視は、保存した値を消す前に戻す。
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   cleanup();
   server.resetHandlers();

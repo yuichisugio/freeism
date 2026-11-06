@@ -1,7 +1,8 @@
 import * as v from "valibot";
 
+import type { ProblemFieldError } from "../../../shared/contracts/problem-details";
 import type { CsvRow } from "../../usecases/csv-imports/csv-import";
-import { ProblemError, type ProblemFieldError } from "../problem-details";
+import { ProblemError } from "../problem-details";
 import { mapHeader } from "./csv-header";
 import { cellErrorOf } from "./csv-errors";
 import { parseCsvFile } from "./parse-csv-file";

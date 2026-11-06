@@ -8,8 +8,9 @@ import {
   uniqueSymbol,
   validator,
 } from "hono-openapi";
-import * as v from "valibot";
+import type * as v from "valibot";
 
+import { problemDetailsSchema } from "../../shared/contracts/problem-details";
 import type { PointsScope } from "../infrastructure/auth/oauth-provider-options";
 
 /**
@@ -139,40 +140,6 @@ export const REQUIRED_REQUEST_BODY: DescribeRouteOptions = {
 // --------------------------------------------------
 
 /**
- * Problem Detailsの共通の項目。
- * 各操作の拡張項目は、この項目に加えて返す。
- * @see ../../../docs/specification/v0.2.1/details/all.ja.md#失敗時の応答
- */
-const problemDetailsEntries = {
-  type: v.pipe(v.string(), v.url()),
-  title: v.string(),
-  status: v.pipe(v.number(), v.integer()),
-  code: v.string(),
-  requestId: v.string(),
-  detail: v.optional(v.string()),
-  instance: v.optional(v.string()),
-  errors: v.optional(
-    v.array(
-      v.object({
-        row: v.optional(v.pipe(v.number(), v.integer())),
-        field: v.optional(v.string()),
-        code: v.string(),
-        message: v.string(),
-      }),
-    ),
-  ),
-};
-
-/**
- * Problem Details（`application/problem+json`）の本文。
- * 拡張項目を許すため、未定義の項目も受け付ける形にする。
- */
-const problemDetailsSchema = v.pipe(
-  v.looseObject(problemDetailsEntries),
-  v.metadata({ ref: "ProblemDetails" }),
-);
-
-/**
  * 状態コードごとの説明から、Problem Detailsの失敗の応答を作る。
  * 拡張項目を持つ操作は、その本文の`schema`を渡す。
  */
@@ -186,24 +153,6 @@ export function problemResponses(
       { description, content: { "application/problem+json": { schema: resolver(schema) } } },
     ]),
   );
-}
-
-/**
- * Problem Detailsの項目に、操作の拡張項目を加えた本文を作る。
- */
-export function extendedProblemDetailsSchema<TEntries extends v.ObjectEntries>(
-  name: string,
-  entries: TEntries,
-) {
-  return v.pipe(v.looseObject({ ...problemDetailsEntries, ...entries }), v.metadata({ ref: name }));
-}
-
-/**
- * 成功の本文`{ data, meta }`のうち、`meta`が通信IDだけのもの。
- * @see ../../../docs/specification/v0.2.1/details/all.ja.md#成功時の応答
- */
-export function successSchema<TData extends v.GenericSchema>(data: TData) {
-  return v.object({ data, meta: v.object({ requestId: v.string() }) });
 }
 
 // --------------------------------------------------

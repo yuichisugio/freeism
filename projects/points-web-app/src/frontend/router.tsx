@@ -1,6 +1,7 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
 
+import { createQueryClient } from "./query/query-client";
 import { routeTree } from "./routeTree.gen";
 
 /**
@@ -17,7 +18,7 @@ export interface RouterContext {
  * @see https://tanstack.com/router/latest/docs/integrations/query
  */
 export function getRouter() {
-  const queryClient = new QueryClient();
+  const queryClient = createQueryClient();
   return createRouter({
     routeTree,
     context: { queryClient },

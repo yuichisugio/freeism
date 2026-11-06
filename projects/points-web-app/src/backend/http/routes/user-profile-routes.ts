@@ -1,7 +1,9 @@
 import { Hono } from "hono";
-import { describeRoute } from "hono-openapi";
+import { describeRoute, resolver } from "hono-openapi";
 import * as v from "valibot";
 
+import { type UserProfile, userProfileBodySchema } from "../../../shared/contracts/user-profile";
+import { userProfilePatchSchema } from "../../../shared/schemas/user-profile";
 import type { ProfileSectionRepository } from "../../usecases/ports/profile-section-repository";
 import type { UserRepository } from "../../usecases/ports/user-repository";
 import { getUserProfile } from "../../usecases/user-profile/get-user-profile";
@@ -9,8 +11,7 @@ import { updateUserProfile } from "../../usecases/user-profile/update-user-profi
 import type { V1Env } from "../api-env";
 import { optionalReadScope, requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
-import { requestValidator } from "../openapi";
-import { profileSettingsSchema } from "../schemas/settings-schemas";
+import { problemResponses, requestValidator } from "../openapi";
 import { successResponse } from "../success-response";
 
 /**
@@ -28,15 +29,12 @@ export interface UserProfileRouteDependencies {
 const emptyBodySchema = v.object({});
 
 /**
- * 本人のプロフィールの設定で指定できる、金額の公開設定の最大件数。
- * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#本人のプロフィール設定api
+ * 利用者の詳細の取得と、本人のプロフィールの設定の成功の応答。
  */
-const POINT_ITEM_LIMIT = 100;
-
-/**
- * 本人のプロフィールの設定が受け付ける本文。
- */
-const userProfilePatchSchema = profileSettingsSchema(POINT_ITEM_LIMIT);
+const userProfileResponse = {
+  description: "The user profile within the range the viewer can see",
+  content: { "application/json": { schema: resolver(userProfileBodySchema) } },
+};
 
 /**
  * 利用者の詳細の取得と、本人のプロフィールの設定の経路を作る。
@@ -57,12 +55,27 @@ export function createUserProfileRoutes({
   return new Hono<V1Env>()
     .query(
       "/users/:userId",
-      describeRoute({ operationId: "getPointsUser", summary: "Get a user profile" }),
+      describeRoute({
+        operationId: "getPointsUser",
+        summary: "Get a user profile",
+        responses: {
+          200: userProfileResponse,
+          ...problemResponses({
+            400: "Malformed request",
+            401: "Invalid access token",
+            404: "The user does not exist, has closed the account, or has a private profile",
+            413: "Request body too large",
+            415: "Content type unsupported",
+            422: "Validation failed",
+            429: "Rate limited",
+          }),
+        },
+      }),
       optionalReadScope,
       jsonBody(),
       requestValidator("json", emptyBodySchema, validationHook),
       async (c) =>
-        successResponse(
+        successResponse<UserProfile>(
           c,
           await getUserProfile(dependenciesOf(c.env), {
             userId: c.req.param("userId"),
@@ -72,12 +85,28 @@ export function createUserProfileRoutes({
     )
     .patch(
       "/users/:userId",
-      describeRoute({ operationId: "updatePointsUser", summary: "Update my user profile" }),
+      describeRoute({
+        operationId: "updatePointsUser",
+        summary: "Update my user profile",
+        responses: {
+          200: userProfileResponse,
+          ...problemResponses({
+            400: "Malformed request",
+            401: "Authentication required or invalid access token",
+            403: "Insufficient scope, permission denied, account closed, or request origin rejected",
+            404: "The user or an evaluation criterion in the points settings is not found",
+            413: "Request body too large",
+            415: "Content type unsupported",
+            422: "Validation failed",
+            429: "Rate limited",
+          }),
+        },
+      }),
       requireScope("points:edit"),
       jsonBody(),
       requestValidator("json", userProfilePatchSchema, validationHook),
       async (c) =>
-        successResponse(
+        successResponse<UserProfile>(
           c,
           await updateUserProfile(dependenciesOf(c.env), {
             userId: c.req.param("userId"),

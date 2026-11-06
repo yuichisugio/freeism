@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from "vite-plus/test";
 
+import { POINTS_ERROR_CODES } from "../../shared/contracts/problem-details";
 import { createApp } from "../app";
 import {
   ROUTE_AUTHORIZATIONS,
@@ -160,6 +161,32 @@ describe("OpenAPIの文書", () => {
     );
     expect(document.components?.schemas?.ProblemDetails).toMatchObject({
       required: ["type", "title", "status", "code", "requestId"],
+    });
+  });
+
+  it("利用者の詳細と検索は、共通の応答の定義を成功の本文として出し、エラーコードを列挙する", () => {
+    const getUser = operations.get("QUERY /api/v1/users/{userId}")!;
+    const updateUser = operations.get("PATCH /api/v1/users/{userId}")!;
+    const search = operations.get("QUERY /api/v1/search")!;
+
+    expect(schemaRefOf(getUser, "200", "application/json")).toBe("UserProfileBody");
+    expect(schemaRefOf(updateUser, "200", "application/json")).toBe("UserProfileBody");
+    expect(schemaRefOf(search, "200", "application/json")).toBe("SearchBody");
+    expect(schemaRefOf(getUser, "404", "application/problem+json")).toBe("ProblemDetails");
+    expect(document.components?.schemas?.UserProfileBody).toMatchObject({
+      properties: {
+        data: { required: expect.arrayContaining(["basicInfo", "points", "history"]) },
+        meta: { required: ["requestId"] },
+      },
+    });
+    expect(document.components?.schemas?.SearchBody).toMatchObject({
+      properties: {
+        data: { type: "array", items: { required: expect.arrayContaining(["type", "editable"]) } },
+        meta: { required: ["requestId", "page", "pageSize", "hasPrevious", "hasNext"] },
+      },
+    });
+    expect(document.components?.schemas?.ProblemDetails).toMatchObject({
+      properties: { code: { enum: [...POINTS_ERROR_CODES] } },
     });
   });
 

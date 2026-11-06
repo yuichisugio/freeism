@@ -2,12 +2,14 @@ import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 
+import type { PointsErrorCode, ProblemFieldError } from "../../shared/contracts/problem-details";
 import type { RejectedWinner } from "../domain/settlements/settlement";
 import type { RequestIdEnv } from "./api-env";
 
 /**
  * Points独自APIのエラーコードと、その状態コード・固定の短い説明。
  * 共通のエラーコードと、各操作で定めたエラーコードを含める。
+ * エラーコードの一覧は`shared/contracts`に置き、`satisfies`で過不足を型検査で見つける。
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#失敗時の応答
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#http状態コード
  */
@@ -63,24 +65,7 @@ const PROBLEM_TYPES = {
   INTERNAL_ERROR: { status: 500, title: "Internal error" },
   DEPENDENCY_UNAVAILABLE: { status: 503, title: "Dependency unavailable" },
   ACCOUNTS_CLIENT_UNAUTHORIZED: { status: 503, title: "Accounts client unauthorized" },
-} as const satisfies Record<string, { status: ContentfulStatusCode; title: string }>;
-
-/**
- * Points独自APIの失敗を表すコード。
- */
-export type ProblemCode = keyof typeof PROBLEM_TYPES;
-
-/**
- * 入力エラーの1件。
- * 項目に対応するエラーは`field`へ項目名を入れる。
- * CSVの行別エラーは、見出しを1行目とする行番号を`row`へ入れる。
- */
-export interface ProblemFieldError {
-  row?: number;
-  field?: string;
-  code: string;
-  message: string;
-}
+} as const satisfies Record<PointsErrorCode, { status: ContentfulStatusCode; title: string }>;
 
 /**
  * Problem Detailsに加える入力エラー・各操作で定めた補足情報と、応答ヘッダー。
@@ -108,7 +93,7 @@ interface ProblemExtension {
  */
 export class ProblemError extends HTTPException {
   constructor(
-    readonly code: ProblemCode,
+    readonly code: PointsErrorCode,
     readonly extension: ProblemExtension = {},
   ) {
     super(PROBLEM_TYPES[code].status, { message: code });
@@ -122,7 +107,7 @@ export class ProblemError extends HTTPException {
  */
 export function problemResponse<E extends RequestIdEnv>(
   c: Context<E>,
-  code: ProblemCode,
+  code: PointsErrorCode,
   { headers, status = PROBLEM_TYPES[code].status, ...members }: ProblemExtension = {},
 ): Response {
   const { title } = PROBLEM_TYPES[code];

@@ -1,13 +1,14 @@
 import { Hono } from "hono";
-import { describeRoute } from "hono-openapi";
-import * as v from "valibot";
+import { describeRoute, resolver } from "hono-openapi";
 
+import { searchBodySchema, type SearchResultItem } from "../../../shared/contracts/search";
+import { searchRequestSchema } from "../../../shared/schemas/search";
 import type { SearchRepository } from "../../usecases/ports/search-repository";
 import { searchItems } from "../../usecases/search/search-items";
 import type { V1Env } from "../api-env";
 import { optionalReadScope } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
-import { requestValidator } from "../openapi";
+import { problemResponses, requestValidator } from "../openapi";
 import { pageResponse } from "../success-response";
 
 /**
@@ -17,47 +18,6 @@ import { pageResponse } from "../success-response";
 export interface SearchRouteDependencies {
   createSearchRepository: (env: Env) => SearchRepository;
 }
-
-/**
- * 重複のない配列か。
- */
-function hasNoDuplicates(items: readonly unknown[]): boolean {
-  return new Set(items).size === items.length;
-}
-
-/**
- * 検索が受け付ける本文。
- * 検索語は前後の空白を除いてNFCへ正規化してから、Unicodeのコードポイント数で上限を検査する。
- * 省いた絞り込み・並び順・ページは既定値にする。
- * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#検索api
- */
-const searchRequestSchema = v.object({
-  q: v.optional(v.pipe(v.string(), v.trim(), v.normalize("NFC"), v.maxCodePoints(100)), ""),
-  types: v.optional(
-    v.pipe(
-      v.array(v.picklist(["USER", "EVALUATION_CRITERION", "POINT_PACKAGE"])),
-      v.minLength(1),
-      v.check((items) => hasNoDuplicates(items)),
-    ),
-  ),
-  ids: v.optional(
-    v.pipe(
-      v.array(v.string()),
-      v.minLength(1),
-      v.maxLength(100),
-      v.check((items) => hasNoDuplicates(items)),
-    ),
-  ),
-  statusFilter: v.optional(v.picklist(["ALL", "ACTIVE", "INACTIVE"]), "ALL"),
-  visibilityFilter: v.optional(v.picklist(["ALL", "PUBLIC", "PRIVATE"]), "ALL"),
-  permissionFilter: v.optional(v.picklist(["ALL", "EDITABLE", "NOT_EDITABLE"]), "ALL"),
-  sort: v.optional(
-    v.picklist(["RELEVANCE", "NAME", "CREATED_AT_ASC", "CREATED_AT_DESC"]),
-    "RELEVANCE",
-  ),
-  page: v.optional(v.pipe(v.number(), v.safeInteger(), v.minValue(1)), 1),
-  pageSize: v.optional(v.picklist([5, 20]), 20),
-});
 
 /**
  * 利用者・評価軸・パッケージの検索の経路を作る。
@@ -71,6 +31,20 @@ export function createSearchRoutes({ createSearchRepository }: SearchRouteDepend
     describeRoute({
       operationId: "search",
       summary: "Search evaluation criteria, point packages, and users",
+      responses: {
+        200: {
+          description: "A page of the search results",
+          content: { "application/json": { schema: resolver(searchBodySchema) } },
+        },
+        ...problemResponses({
+          400: "Malformed request",
+          401: "Invalid access token",
+          413: "Request body too large",
+          415: "Content type unsupported",
+          422: "Validation failed",
+          429: "Rate limited",
+        }),
+      },
     }),
     optionalReadScope,
     jsonBody(),
@@ -81,7 +55,11 @@ export function createSearchRoutes({ createSearchRepository }: SearchRouteDepend
         request,
         viewerId: c.var.sessionUser?.id ?? null,
       });
-      return pageResponse(c, items, { page: request.page, pageSize: request.pageSize, hasNext });
+      return pageResponse<SearchResultItem[]>(c, items, {
+        page: request.page,
+        pageSize: request.pageSize,
+        hasNext,
+      });
     },
   );
 }

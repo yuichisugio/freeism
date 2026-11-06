@@ -2,8 +2,9 @@ import { bodyLimit } from "hono/body-limit";
 import { createMiddleware } from "hono/factory";
 import * as v from "valibot";
 
+import type { ProblemFieldError } from "../../../shared/contracts/problem-details";
 import { documentMiddleware, REQUIRED_REQUEST_BODY } from "../openapi";
-import { ProblemError, type ProblemFieldError } from "../problem-details";
+import { ProblemError } from "../problem-details";
 
 /**
  * 通常のJSON要求の本文全体の上限（256KiB）。

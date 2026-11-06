@@ -2,6 +2,9 @@ import { Hono } from "hono";
 import { describeRoute, resolver } from "hono-openapi";
 import * as v from "valibot";
 
+import { extendedProblemDetailsSchema } from "../../../shared/contracts/problem-details";
+import { successBodySchema } from "../../../shared/contracts/success-body";
+import { idSchema } from "../../../shared/schemas/common";
 import type { SettlementWinner } from "../../domain/settlements/settlement";
 import type { BatchedDpopReplayStore } from "../../infrastructure/auth/batched-dpop-replay-store";
 import type { IdempotencyDependencies } from "../../usecases/idempotency/execute-idempotently";
@@ -14,15 +17,9 @@ import { reserveWinnerProofs, verifyWinnerTokens } from "../auth/settlement-winn
 import { requireIdempotencyKey } from "../middleware/idempotency-key-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
 import { rateLimitClient } from "../middleware/rate-limit-middleware";
-import {
-  extendedProblemDetailsSchema,
-  NO_SECURITY,
-  problemResponses,
-  requestValidator,
-  successSchema,
-} from "../openapi";
+import { NO_SECURITY, problemResponses, requestValidator } from "../openapi";
 import { ProblemError } from "../problem-details";
-import { amountSchema, idSchema } from "../request-schemas";
+import { amountSchema } from "../request-schemas";
 import { successResponse } from "../success-response";
 
 /**
@@ -92,7 +89,7 @@ const settlementSchema = v.object({ winners: v.pipe(v.array(winnerSchema), v.min
  * 一括精算の成功の本文。
  * `status`は、引き落としを確定したことを表す`DEBITED`だけとする。
  */
-const settlementResponseSchema = successSchema(
+const settlementResponseSchema = successBodySchema(
   v.object({ status: v.literal("DEBITED"), debitedAt: v.pipe(v.string(), v.isoTimestamp()) }),
 );
 

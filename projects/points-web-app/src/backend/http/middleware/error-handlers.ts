@@ -1,16 +1,17 @@
 import type { Context, ErrorHandler, NotFoundHandler } from "hono";
 import { HTTPException } from "hono/http-exception";
 
+import type { PointsErrorCode } from "../../../shared/contracts/problem-details";
 import type { LogWriter } from "../../usecases/ports/log-writer";
 import { UsecaseError } from "../../usecases/usecase-error";
 import type { ApiEnv, RequestIdEnv } from "../api-env";
-import { problemResponse, ProblemError, type ProblemCode } from "../problem-details";
+import { problemResponse, ProblemError } from "../problem-details";
 
 /**
  * コードを持たない`HTTPException`を投げるHono標準の処理と、そのコード。
  * `csrf()`は他サイトからの要求を403、`sValidator()`は解析できない本文を400で拒否する。
  */
-const STANDARD_EXCEPTION_CODES: Partial<Record<number, ProblemCode>> = {
+const STANDARD_EXCEPTION_CODES: Partial<Record<number, PointsErrorCode>> = {
   400: "MALFORMED_REQUEST",
   403: "REQUEST_ORIGIN_REJECTED",
 };

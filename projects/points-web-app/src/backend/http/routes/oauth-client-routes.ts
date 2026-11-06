@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import * as v from "valibot";
 
+import { boundedArray } from "../../../shared/schemas/common";
 import {
   isAllowedRedirectUri,
   jwksSchema,
@@ -23,7 +24,7 @@ import { auditContextOf } from "../audit-context";
 import { requireCookieSession, sessionUserOf } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
 import { requestValidator } from "../openapi";
-import { boundedArray, isHttpsUrl } from "../request-schemas";
+import { isHttpsUrl } from "../request-schemas";
 import { pageResponse, successResponse } from "../success-response";
 
 /**
