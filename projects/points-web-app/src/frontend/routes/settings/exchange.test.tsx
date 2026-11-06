@@ -10,6 +10,7 @@ import {
   problemResponse,
   sequentialResponses,
 } from "../../test/support/api-responses";
+import { expectFocusOn } from "../../test/support/focus";
 import { mockSignedIn } from "../../test/support/msw-server";
 import { renderRoute } from "../../test/support/render-route";
 import { exchangePreviewFactory, ownProfileFactory } from "../../test/support/settings-factories";
@@ -283,7 +284,7 @@ describe("ポイントの交換のフォーム", () => {
     await within(confirmation).findByText("0.7");
     await user.click(within(confirmation).getByRole("button", { name: "確定する" }));
 
-    await waitFor(() => expect(document.activeElement?.textContent).toContain("交換しました。"));
+    await waitFor(() => expectFocusOn(screen.getByText("交換しました。")));
   });
 });
 
@@ -371,8 +372,7 @@ describe("ポイントの交換のCSV", () => {
       ),
     ).toBeTruthy();
     await act(() => vi.advanceTimersByTimeAsync(3_000));
-    expect(await screen.findByText("2行を確定しました。")).toBeTruthy();
-    expect(document.activeElement?.textContent).toContain("2行を確定しました。");
+    expectFocusOn(await screen.findByText("2行を確定しました。"));
     expect(keys).toHaveLength(2);
     expect(keys[1]).toBe(keys[0]);
     expect(commits[0]).toMatchObject({ validationHash: "c".repeat(64) });

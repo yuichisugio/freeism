@@ -5,6 +5,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { UserProfile } from "../../../shared/contracts/user-profile";
 import { bodyOf, mockApi, problemResponse } from "../../test/support/api-responses";
+import { expectFocusOn } from "../../test/support/focus";
 import { mockSignedIn } from "../../test/support/msw-server";
 import { pointPackageFactory } from "../../test/support/public-factories";
 import { renderRoute } from "../../test/support/render-route";
@@ -95,8 +96,7 @@ describe("公式パッケージと自動分配の設定", () => {
     ).toEqual(["パッケージA 1/5・20%", "パッケージB 3/5・60%", "パッケージC 1/5・20%"]);
     await user.click(within(confirmation).getByRole("button", { name: "保存" }));
 
-    expect(await screen.findByText("保存しました。")).toBeTruthy();
-    expect(document.activeElement?.textContent).toContain("保存しました。");
+    expectFocusOn(await screen.findByText("保存しました。"));
     expect(bodies).toEqual([
       {
         enabled: true,

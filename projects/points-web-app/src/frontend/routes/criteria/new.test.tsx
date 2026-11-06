@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { EvaluationCriterionCsvPreview } from "../../../shared/contracts/csv-import";
 import { bodyOf, mockApi, problemResponse } from "../../test/support/api-responses";
+import { expectFocusOn } from "../../test/support/focus";
 import { mockSignedIn } from "../../test/support/msw-server";
 import { renderRoute } from "../../test/support/render-route";
 
@@ -78,9 +79,7 @@ describe("評価軸の作成のフォーム", () => {
     await user.click(within(confirmation).getByRole("button", { name: "確定する" }));
 
     const notice = await screen.findByText("評価軸を作成しました。");
-    await waitFor(() =>
-      expect(document.activeElement?.textContent).toContain("評価軸を作成しました。"),
-    );
+    await waitFor(() => expectFocusOn(notice));
     expect(
       within(notice.closest("[role]") ?? document.body)
         .getByRole("link", { name: "管理画面を開く" })

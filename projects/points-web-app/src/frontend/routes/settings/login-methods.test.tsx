@@ -4,6 +4,7 @@ import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vite-plus/test";
 
 import { problemResponse } from "../../test/support/api-responses";
+import { expectFocusOn } from "../../test/support/focus";
 import { mockSignedIn, server } from "../../test/support/msw-server";
 import { renderRoute } from "../../test/support/render-route";
 
@@ -116,7 +117,7 @@ describe("ログイン手段", () => {
     renderRoute("/settings/login-methods?linkResult=LINKED");
 
     const notice = await screen.findByText("ログイン手段を追加しました。");
-    expect(notice.closest("[tabindex='-1']")).toBe(document.activeElement);
+    expectFocusOn(notice);
   });
 
   it("別の本人に連携済みのアカウントで戻ると、その理由とエラーコードを示す", async () => {

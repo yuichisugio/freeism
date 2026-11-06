@@ -4,6 +4,7 @@ import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vite-plus/test";
 
 import { problemResponse } from "../../test/support/api-responses";
+import { expectFocusOn } from "../../test/support/focus";
 import { mockSignedIn, server } from "../../test/support/msw-server";
 import { renderRoute } from "../../test/support/render-route";
 
@@ -89,7 +90,7 @@ describe("許可したアプリ", () => {
     await user.click(within(dialog).getByRole("button", { name: "取り消す" }));
 
     const notice = await screen.findByText("許可を取り消しました。");
-    expect(notice.closest("[tabindex='-1']")).toBe(document.activeElement);
+    expectFocusOn(notice);
     expect(deletions).toEqual([{ id: "consent_1" }]);
     await expect.poll(() => screen.queryByText("client_markets")).toBeNull();
   });

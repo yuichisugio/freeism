@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { SettingsRestorePreview } from "../../../shared/contracts/settings-restore";
 import { bodyOf, mockApi, problemResponse } from "../../test/support/api-responses";
+import { expectFocusOn } from "../../test/support/focus";
 import { mockSignedIn } from "../../test/support/msw-server";
 import { renderRoute } from "../../test/support/render-route";
 
@@ -117,7 +118,7 @@ describe("データの出力と復元", () => {
     await user.click(await screen.findByRole("button", { name: "JSONを出力" }));
 
     const notice = await screen.findByText("JSONファイルを保存しました。");
-    expect(notice.closest("[tabindex='-1']")).toBe(document.activeElement);
+    expectFocusOn(notice);
     expect(exports).toEqual([{}]);
     const blob = createObjectURL.mock.calls[0]![0] as Blob;
     expect(JSON.parse(await blob.text())).toEqual(exportedFile);
@@ -190,7 +191,7 @@ describe("データの出力と復元", () => {
     await user.click(within(confirmation).getByRole("button", { name: "確定する" }));
 
     const notice = await screen.findByText("設定を復元しました。");
-    expect(notice.closest("[tabindex='-1']")).toBe(document.activeElement);
+    expectFocusOn(notice);
     expect(notice.closest("[tabindex='-1']")!.textContent).toContain("criterion_new");
     expect(commits).toEqual([{ ...previews[0], validationHash: "c".repeat(64) }]);
     expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/);

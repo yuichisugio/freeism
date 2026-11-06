@@ -5,6 +5,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { MyNotification } from "../../../shared/contracts/notifications";
 import { bodyOf, mockApi } from "../../test/support/api-responses";
+import { expectFocusOn } from "../../test/support/focus";
 import { mockSignedIn } from "../../test/support/msw-server";
 import {
   announcementNotification,
@@ -106,7 +107,7 @@ describe("通知の一覧", () => {
     await user.click(await screen.findByRole("button", { name: "すべて既読にする" }));
 
     const notice = await screen.findByText("すべての通知を既読にしました。");
-    await waitFor(() => expect(document.activeElement?.contains(notice)).toBe(true));
+    await waitFor(() => expectFocusOn(notice));
     expect(readAll).toEqual([{}]);
     expect(await screen.findByText("未読0件")).toBeTruthy();
     expect(
@@ -136,7 +137,7 @@ describe("通知の一覧", () => {
     );
 
     const notice = await screen.findByText("未読に戻しました。");
-    await waitFor(() => expect(notice.closest("[tabindex='-1']")).toBe(document.activeElement));
+    await waitFor(() => expectFocusOn(notice));
     expect(changes).toEqual([{ read: false }]);
     expect(
       await within(screen.getByRole("banner")).findByRole("link", { name: "通知（未読1件）" }),

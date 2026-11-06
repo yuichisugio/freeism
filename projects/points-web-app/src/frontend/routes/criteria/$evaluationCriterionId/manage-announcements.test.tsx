@@ -5,6 +5,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { SentAnnouncement } from "../../../../shared/contracts/notifications";
 import { bodyOf, mockApi, problemResponse } from "../../../test/support/api-responses";
+import { expectFocusOn } from "../../../test/support/focus";
 import { mockManagedCriterion } from "../../../test/support/manage-support";
 import { renderRoute } from "../../../test/support/render-route";
 
@@ -111,7 +112,7 @@ describe("評価軸のお知らせ", () => {
     await user.click(within(confirmation).getByRole("button", { name: "送信する" }));
 
     const notice = await screen.findByText("お知らせを12人へ送信しました。");
-    await waitFor(() => expect(document.activeElement?.contains(notice)).toBe(true));
+    await waitFor(() => expectFocusOn(notice));
     expect(lists.filter((body) => "validationHash" in body)).toEqual([
       { ...request, validationHash: HASH_1 },
     ]);

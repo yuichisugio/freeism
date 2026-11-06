@@ -5,6 +5,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { AdminAccountsConnection } from "../../../shared/contracts/accounts-connections";
 import { bodyOf, mockApi, problemResponse } from "../../test/support/api-responses";
+import { expectFocusOn } from "../../test/support/focus";
 import { mockSignedIn } from "../../test/support/msw-server";
 import { renderRoute } from "../../test/support/render-route";
 
@@ -107,7 +108,7 @@ describe("接続先Accountsの管理", () => {
 
     await user.click(screen.getByRole("button", { name: "追加する" }));
     const notice = await screen.findByText(/接続先を追加しました。/);
-    await waitFor(() => expect(document.activeElement?.contains(notice)).toBe(true));
+    await waitFor(() => expectFocusOn(notice));
     expect(bodies).toEqual([
       { origin: "https://accounts.example.com", displayName: "Freeism Accounts" },
       { origin: "https://accounts.example.com", displayName: "Freeism Accounts" },

@@ -5,6 +5,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { OAuthClient } from "../../../shared/contracts/oauth-clients";
 import { bodyOf, mockApi, problemResponse } from "../../test/support/api-responses";
+import { expectFocusOn } from "../../test/support/focus";
 import { mockSignedIn, server } from "../../test/support/msw-server";
 import { renderRoute } from "../../test/support/render-route";
 
@@ -98,7 +99,7 @@ describe("開発者向け", () => {
     await user.click(screen.getByRole("button", { name: "登録する" }));
 
     const notice = await screen.findByText("OAuthクライアントを登録しました。");
-    await waitFor(() => expect(document.activeElement?.contains(notice)).toBe(true));
+    await waitFor(() => expectFocusOn(notice));
     expect(screen.getByText("client_new")).toBeTruthy();
     expect(requests.filter((body) => "name" in body)).toEqual([
       {
@@ -194,7 +195,7 @@ describe("開発者向け", () => {
     await user.click(await screen.findByRole("button", { name: "再開する" }));
 
     const notice = await screen.findByText("OAuthクライアントを再開しました。");
-    await waitFor(() => expect(notice.closest("[tabindex='-1']")).toBe(document.activeElement));
+    await waitFor(() => expectFocusOn(notice));
     expect(patches).toEqual([{ status: "ACTIVE" }]);
   });
 
@@ -245,7 +246,7 @@ describe("開発者向け", () => {
     await user.click(within(dialog).getByRole("button", { name: "管理者から抜ける" }));
 
     const notice = await screen.findByText("OAuthクライアントの管理者から抜けました。");
-    await waitFor(() => expect(notice.closest("[tabindex='-1']")).toBe(document.activeElement));
+    await waitFor(() => expectFocusOn(notice));
     expect(await screen.findByText("管理しているOAuthクライアントはありません。")).toBeTruthy();
     expect(leaves).toHaveLength(1);
   });
@@ -275,11 +276,7 @@ describe("開発者向け", () => {
       await user.click(within(dialog).getByRole("button", { name: "削除する" }));
 
       await waitFor(() => expect(screen.queryByRole("article", { name })).toBeNull());
-      await waitFor(() =>
-        expect(
-          screen.getByText("OAuthクライアントを削除しました。").closest("[tabindex='-1']"),
-        ).toBe(document.activeElement),
-      );
+      await waitFor(() => expectFocusOn(screen.getByText("OAuthクライアントを削除しました。")));
     }
     expect(deletes).toEqual(["client_1", "client_2"]);
   });

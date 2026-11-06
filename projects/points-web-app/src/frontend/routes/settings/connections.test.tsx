@@ -7,6 +7,7 @@ import type { AccountsConnection } from "../../../shared/contracts/accounts-conn
 import type { ClaimPreview, ClaimResult } from "../../../shared/contracts/claims";
 import type { ProfileConnectionItem } from "../../../shared/contracts/user-profile";
 import { bodyOf, mockApi, problemResponse } from "../../test/support/api-responses";
+import { expectFocusOn } from "../../test/support/focus";
 import { mockSignedIn, server } from "../../test/support/msw-server";
 import { renderRoute } from "../../test/support/render-route";
 import { ownProfileFactory } from "../../test/support/settings-factories";
@@ -259,7 +260,7 @@ describe("Accounts連携", () => {
     const notice = await screen.findByText(
       "Accountsと連携しました。情報を取得して、未受領のポイントを受け取ります。",
     );
-    expect(notice.closest("[tabindex='-1']")).toBe(document.activeElement);
+    expectFocusOn(notice);
     await expect
       .poll(() => claims)
       .toEqual([{ accountsLinkId: "link_1" }, { accountsLinkId: "link_2" }]);
@@ -273,7 +274,7 @@ describe("Accounts連携", () => {
     );
     expect(first.textContent).not.toContain("すべて受領済み");
     // 自動の受け取りの結果は、連携の完了の案内からフォーカスを奪わない。
-    expect(notice.closest("[tabindex='-1']")).toBe(document.activeElement);
+    expectFocusOn(notice);
   });
 
   it("情報の更新は、前の連携の応答を受けてから次の連携へ送る", async () => {
@@ -418,7 +419,7 @@ describe("Accounts連携", () => {
     await user.click(within(confirmation).getByRole("button", { name: "確定する" }));
 
     const notice = await screen.findByText("情報を更新し、2件を受け取りました。");
-    expect(notice.closest("[tabindex='-1']")).toBe(document.activeElement);
+    expectFocusOn(notice);
     expect(previews).toEqual([{ accountsLinkId: "link_1" }]);
     expect(claims).toEqual([{ accountsLinkId: "link_1", validationHash: "d".repeat(64) }]);
   });
@@ -503,7 +504,7 @@ describe("Accounts連携", () => {
     await user.click(within(dialog).getByRole("button", { name: "解除" }));
 
     const notice = await screen.findByText(/連携を解除しました。/);
-    expect(notice.closest("[tabindex='-1']")).toBe(document.activeElement);
+    expectFocusOn(notice);
     expect(notice.textContent).toContain("AccountsでPointsへの公開の選択をすべて外してください。");
     expect(unlinks).toEqual([{ accountId: "link_1" }]);
   });
