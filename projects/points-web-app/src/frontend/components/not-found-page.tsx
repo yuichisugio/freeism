@@ -1,0 +1,21 @@
+import { Link } from "@tanstack/react-router";
+
+import { useMessages } from "../i18n/messages";
+import { PageLayout } from "./page-layout";
+
+/**
+ * 存在しないURLと、見られない対象の画面。
+ * 経路の`notFoundComponent`と、取得が`404 RESOURCE_NOT_FOUND`の画面で使う。
+ * @see ../routes/__root.test.tsx
+ */
+export function NotFoundPage() {
+  const messages = useMessages();
+  return (
+    <PageLayout title={messages.notFound.title}>
+      <p className="mt-2">{messages.notFound.description}</p>
+      <Link to="/" className="mt-4 inline-block underline">
+        {messages.notFound.backToHome}
+      </Link>
+    </PageLayout>
+  );
+}

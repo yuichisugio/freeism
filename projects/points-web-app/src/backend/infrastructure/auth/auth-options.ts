@@ -1,3 +1,5 @@
+import { i18n } from "@better-auth/i18n";
+import { en, ja } from "@better-auth/i18n/locales";
 import type { BetterAuthOptions, BetterAuthPlugin } from "better-auth";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { generateRandomString } from "better-auth/crypto";
@@ -7,6 +9,7 @@ import { oAuthProxy } from "better-auth/plugins/oauth-proxy";
 import { organization } from "better-auth/plugins/organization";
 import { nanoid } from "nanoid";
 
+import { AUTH_ERROR_PATH, MAXIMUM_ACCOUNTS } from "../../../shared/contracts/auth";
 import {
   OAUTH_CLIENT_ADMIN_ROLE,
   OAUTH_CLIENT_LIMIT_PER_USER,
@@ -118,6 +121,8 @@ export function parseBetterAuthSecrets(value: string): NonNullable<BetterAuthOpt
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#oauthログイン
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#複数のpointsアカウントの切り替え
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#accounts認証apiの処理
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#多言語に対応
+ * @see ./auth-i18n.worker.test.ts
  */
 export function createAuthOptions(
   config: AuthConfig,
@@ -162,6 +167,8 @@ export function createAuthOptions(
       enabled: true,
       storage: "database",
     },
+    // 認証元から戻った後の失敗は、Pointsの画面で`error`の値を表示言語で説明する。
+    onAPIError: { errorURL: AUTH_ERROR_PATH },
     advanced: {
       cookiePrefix: "points",
       disableCSRFCheck: false,
@@ -256,7 +263,7 @@ export function createAuthOptions(
         adminUserIds: [],
       }),
       organizationPlugin,
-      multiSession({ maximumSessions: 10 }),
+      multiSession({ maximumSessions: MAXIMUM_ACCOUNTS }),
       accountsLinking({
         environment: config.APP_ENV,
         keyEncryptionKey: config.ACCOUNTS_KEY_ENCRYPTION_KEY,
@@ -272,6 +279,8 @@ export function createAuthOptions(
         notifications,
       }),
       ...createOAuthProviderPlugins(config.APP_ORIGIN),
+      // Points画面が送る`Accept-Language`の`ja`・`en`で、エラーコードを保ったままメッセージを翻訳する。
+      i18n({ translations: { en, ja } }),
       pointsIndexes,
     ],
   } satisfies BetterAuthOptions;

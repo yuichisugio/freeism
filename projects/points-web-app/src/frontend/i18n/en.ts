@@ -8,6 +8,9 @@ export const en = {
   format: {
     approximately: "≈",
   },
+  common: {
+    close: "Close",
+  },
   notFound: {
     title: "Page not found",
     description: "Check that the URL is correct.",
@@ -92,5 +95,117 @@ export const en = {
   loadState: {
     loading: "Loading",
     reload: "Reload",
+  },
+  header: {
+    skipToContent: "Skip to content",
+    navigation: "Site navigation",
+    home: "Freeism Points home",
+    search: "Search",
+    notifications: "Notifications",
+    otherLanguage: "日本語",
+    login: "Sign in",
+    accountMenu: "Account menu",
+  },
+  footer: {
+    navigation: "Site information",
+  },
+  login: {
+    title: "Sign in",
+    addAccountTitle: "Add account",
+    continueWith: "Continue with {provider}",
+    consent:
+      "If this is your first time, signing up with this button means you agree to the Terms of Service and the Privacy Policy.",
+    discardNotice: "Signing in discards any unsaved input and pending confirmations.",
+    startFailed: "Could not start signing in. Wait a moment and try again.",
+    required: "Sign in to use this page.",
+  },
+  accounts: {
+    signedIn: "Signed-in accounts",
+    current: "Current",
+    userId: "User ID: {userId}",
+    add: "Add account",
+    limitReached: "You can add up to 10 accounts. Sign out of an account to add another.",
+    list: "All accounts",
+    signOutCurrent: "Sign out of this account",
+    signOut: "Sign out",
+    signOutAll: "Sign out of all accounts in this browser",
+    expired:
+      "This account's sign-in has expired or is no longer valid, so it was removed from the list. Sign in again.",
+    failed: "The operation failed. Wait a moment and try again.",
+    selectTitle: "Choose an account",
+    selectDescription: "Choose the account to continue with.",
+    continueAs: "Continue with this account",
+    none: "No accounts are signed in.",
+  },
+  unsavedChanges: {
+    title: "Discard your input?",
+    description: "Unsaved input and pending confirmations will be discarded.",
+    discard: "Discard and continue",
+    cancel: "Go back",
+  },
+  home: {
+    introTitle: "Freeism Points",
+    intro:
+      "Points records evaluations of contributions as points that you can distribute, exchange, and transfer. Search for evaluation criteria and packages, or sign in to manage your points.",
+    search: "Search",
+    docs: "Read the documentation",
+    title: "Home",
+    balances: "Balances",
+    balancesEmpty: "You have no points yet.",
+    inactive: "Inactive",
+    notifications: "Notifications",
+    notificationsDescription: "Check notifications about evaluations and administration changes.",
+    notificationsLink: "View notifications",
+    receipt: "Receiving evaluations",
+    receiptDescription:
+      "Connect Accounts to receive evaluations and distributions addressed to you. Add or check your connections.",
+    receiptLink: "Open Accounts connections",
+    managed: "Managed items",
+    managedDescription: "Check the evaluation criteria and packages you manage.",
+    managedLink: "Open managed items",
+  },
+  reopen: {
+    title: "Reopen account",
+    description:
+      "This account is closed. Reopening keeps the same user ID and carries over the balances and evaluation totals below.",
+    criterion: "Evaluation criterion",
+    balance: "Balance",
+    evaluationTotal: "Evaluation total",
+    empty: "There are no points to carry over.",
+    profileReset:
+      "After reopening, your display name is a placeholder, the description is empty, your profile is private, and auto-distribution is off. Register your profile and settings again. Administrator memberships and connections and authorizations for external services are obtained again through the usual steps.",
+    receiptAfterReopen:
+      "Evaluations and distributions that arrived while the account was closed can be received after you reopen it and connect Accounts again.",
+    confirm: "Reopen",
+  },
+  authError: {
+    title: "Could not sign in",
+    oauthClientTitle: "Could not authorize",
+    denied: "Signing in was canceled at the provider. Sign in again to continue.",
+    restart:
+      "The sign-in process was interrupted. This happens when too much time passes or another tab was used. Start over.",
+    communication: "Communication with the provider failed. Wait a moment and sign in again.",
+    linkedToOtherUser: "This account is linked to another Points user.",
+    oauthClient:
+      "Authorization failed because of a problem with the connecting app's settings. Contact the app provider.",
+    banned: "Sign-in for this account has been suspended. Contact the operator.",
+    unknown: "Authentication failed. Sign in again.",
+    code: "Error code: {code}",
+    retry: "Sign in again",
+  },
+  pendingPage: {
+    description: "This page is under construction.",
+  },
+  pageTitles: {
+    search: "Search",
+    notifications: "Notifications",
+    settings: "Settings",
+    connections: "Accounts connections",
+    managed: "Managed items",
+  },
+  welcome: {
+    title: "Registration complete",
+    description:
+      "You can set up your profile and connect Accounts. You can keep using Points before finishing the setup.",
   },
 } satisfies Messages;

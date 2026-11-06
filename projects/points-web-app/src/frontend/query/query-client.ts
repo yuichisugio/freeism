@@ -1,4 +1,4 @@
-import { QueryClient } from "@tanstack/react-query";
+import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
 
 import { ApiError } from "../api/api-client";
 
@@ -23,13 +23,29 @@ function shouldRetryQuery(failureCount: number, error: Error): boolean {
 }
 
 /**
+ * 退会済みの本人の失敗（`403 ACCOUNT_CLOSED`）か。
+ */
+function isAccountClosed(error: Error): boolean {
+  return error instanceof ApiError && error.code === "ACCOUNT_CLOSED";
+}
+
+/**
  * 画面の取得データを管理するQueryClientを作る。
  * 取得は一時的な失敗だけを再試行し、更新・確定は本人の再試行の操作で送るため自動で再試行しない。
+ * 取得・更新が`403 ACCOUNT_CLOSED`で失敗したら、`onAccountClosed`で再開の画面へ案内する。
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#画面画面遷移取得データ
+ * @see ../../../docs/specification/v0.2.1/details/all.ja.md#退会ボタン
  * @see ./query-client.test.ts
  */
-export function createQueryClient(): QueryClient {
+export function createQueryClient({
+  onAccountClosed = () => {},
+}: { onAccountClosed?: () => void } = {}): QueryClient {
+  const onError = (error: Error) => {
+    if (isAccountClosed(error)) onAccountClosed();
+  };
   return new QueryClient({
+    queryCache: new QueryCache({ onError }),
+    mutationCache: new MutationCache({ onError }),
     defaultOptions: {
       queries: { staleTime: QUERY_STALE_TIME_MS, retry: shouldRetryQuery },
       mutations: { retry: false },

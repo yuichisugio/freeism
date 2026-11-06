@@ -8,7 +8,7 @@ import {
   linkLoginAccount,
   signInWith,
 } from "../../test/support/oauth-login";
-import { createTestBrowser } from "../../test/support/test-browser";
+import { APP_ORIGIN, createTestBrowser } from "../../test/support/test-browser";
 
 /**
  * ログイン手段の明示連携と、ログイン手段の解除の拒否を確かめる。
@@ -46,7 +46,7 @@ describe("ログイン手段の明示連携", () => {
     const response = await linkLoginAccount(other, github);
 
     expect(response.status).toBe(302);
-    const location = new URL(response.headers.get("location") ?? "");
+    const location = new URL(response.headers.get("location") ?? "", APP_ORIGIN);
     expect(location.searchParams.get("error")).toBe("account_already_linked_to_different_user");
     expect(await findLoginOwnerId(github)).toBe(await findLoginOwnerId(ownerGoogle));
     const otherAccounts = await env.DB.prepare("SELECT provider_id FROM account WHERE user_id = ?")

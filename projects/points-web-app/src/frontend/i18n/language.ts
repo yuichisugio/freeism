@@ -52,8 +52,9 @@ function subscribe(listener: () => void) {
 
 /**
  * `<html lang>`を正として、現在の表示言語を読む。
+ * Reactの描画の外で、Better Authへ送る要求の`Accept-Language`にも使う。
  */
-function readLanguage(): Language {
+export function readLanguage(): Language {
   return document.documentElement.lang === "ja" ? "ja" : "en";
 }
 

@@ -619,5 +619,5 @@ async function tokenCountsOf(
  */
 function authorizationErrorOf(response: Response): string | null {
   expect(response.status).toBe(302);
-  return new URL(response.headers.get("location") ?? "").searchParams.get("error");
+  return new URL(response.headers.get("location") ?? "", APP_ORIGIN).searchParams.get("error");
 }

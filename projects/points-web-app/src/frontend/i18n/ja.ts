@@ -8,6 +8,9 @@ export const ja = {
   format: {
     approximately: "約",
   },
+  common: {
+    close: "閉じる",
+  },
   notFound: {
     title: "ページが見つかりません",
     description: "URLが正しいか確かめてください。",
@@ -86,5 +89,119 @@ export const ja = {
   loadState: {
     loading: "読み込み中",
     reload: "再読み込み",
+  },
+  header: {
+    skipToContent: "本文へ移動",
+    navigation: "サイト内の移動",
+    home: "Freeism Points ホーム",
+    search: "検索",
+    notifications: "通知",
+    otherLanguage: "English",
+    login: "ログイン",
+    accountMenu: "アカウントのメニュー",
+  },
+  footer: {
+    navigation: "サイトの情報",
+  },
+  login: {
+    title: "ログイン",
+    addAccountTitle: "アカウントを追加",
+    continueWith: "{provider}で続ける",
+    consent:
+      "初めての場合は、このボタンから登録すると、利用規約とプライバシーポリシーに同意したことになります。",
+    discardNotice: "ログインを始めると、保存していない入力と確認中の内容は破棄されます。",
+    startFailed: "ログインを始められませんでした。しばらく待ってからやり直してください。",
+    required: "この画面を使うには、ログインしてください。",
+  },
+  accounts: {
+    signedIn: "ログイン中のアカウント",
+    current: "選択中",
+    userId: "ユーザーID：{userId}",
+    add: "アカウントを追加",
+    limitReached:
+      "追加できるのは10件までです。追加するには、いずれかのアカウントをログアウトしてください。",
+    list: "アカウントの一覧",
+    signOutCurrent: "このアカウントをログアウト",
+    signOut: "ログアウト",
+    signOutAll: "このブラウザの全アカウントをログアウト",
+    expired:
+      "このアカウントのログインは期限切れか無効になったため、一覧から外しました。もう一度ログインしてください。",
+    failed: "操作できませんでした。しばらく待ってからやり直してください。",
+    selectTitle: "アカウントを選ぶ",
+    selectDescription: "続けるアカウントを選んでください。",
+    continueAs: "このアカウントで続ける",
+    none: "ログイン中のアカウントはありません。",
+  },
+  unsavedChanges: {
+    title: "入力を破棄しますか",
+    description: "保存していない入力と確認中の内容は破棄されます。",
+    discard: "破棄して続ける",
+    cancel: "戻る",
+  },
+  home: {
+    introTitle: "Freeism Points",
+    intro:
+      "Pointsは、貢献への評価をポイントとして記録し、分配・交換・譲渡できるサービスです。評価軸やパッケージを検索したり、ログインして自分のポイントを管理したりできます。",
+    search: "検索する",
+    docs: "ドキュメントを読む",
+    title: "ホーム",
+    balances: "残高",
+    balancesEmpty: "まだポイントはありません。",
+    inactive: "停止中",
+    notifications: "通知",
+    notificationsDescription: "評価や管理の変更などの通知を確認できます。",
+    notificationsLink: "通知を見る",
+    receipt: "評価の受領",
+    receiptDescription:
+      "Accountsと連携すると、あなた宛ての評価や分配を受け取れます。連携を追加・確認してください。",
+    receiptLink: "Accounts連携を開く",
+    managed: "管理対象",
+    managedDescription: "管理している評価軸・パッケージを確認できます。",
+    managedLink: "管理対象を開く",
+  },
+  reopen: {
+    title: "アカウントの再開",
+    description:
+      "このアカウントは退会済みです。再開すると、同じユーザーIDで次の残高と累計評価額を引き継ぎます。",
+    criterion: "評価軸",
+    balance: "残高",
+    evaluationTotal: "累計評価額",
+    empty: "引き継ぐポイントはありません。",
+    profileReset:
+      "再開後は、表示名が「仮ユーザー」、説明が空、プロフィールが非公開、自動分配が無効の状態になります。プロフィールと設定は登録し直してください。管理者の所属や外部サービスとの連携・認可も、通常の操作で取得し直します。",
+    receiptAfterReopen:
+      "退会中に届いた評価や分配は、再開した後にAccountsへ再び連携すると受け取れます。",
+    confirm: "再開する",
+  },
+  authError: {
+    title: "ログインできませんでした",
+    oauthClientTitle: "認可できませんでした",
+    denied: "認証元でログインが中止されました。続けるには、もう一度ログインしてください。",
+    restart:
+      "ログインの手続きが途中で切れました。時間が経った場合や別のタブで操作した場合に起きます。最初からやり直してください。",
+    communication:
+      "認証元との通信に失敗しました。しばらく待ってから、もう一度ログインしてください。",
+    linkedToOtherUser: "このアカウントは、別のPointsのユーザーに連携されています。",
+    oauthClient:
+      "連携先のアプリの設定に問題があるため、認可できませんでした。アプリの提供者に問い合わせてください。",
+    banned: "このアカウントはログインが停止されています。運営者に問い合わせてください。",
+    unknown: "認証に失敗しました。もう一度ログインしてください。",
+    code: "エラーコード：{code}",
+    retry: "もう一度ログインする",
+  },
+  pendingPage: {
+    description: "この画面は準備中です。",
+  },
+  pageTitles: {
+    search: "検索",
+    notifications: "通知",
+    settings: "設定",
+    connections: "Accounts連携",
+    managed: "管理対象",
+  },
+  welcome: {
+    title: "登録が完了しました",
+    description:
+      "プロフィールの設定とAccountsとの連携ができます。設定を終える前も、そのまま利用できます。",
   },
 } satisfies Messages;

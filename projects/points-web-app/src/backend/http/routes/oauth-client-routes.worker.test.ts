@@ -19,7 +19,7 @@ import {
   TEST_REDIRECT_URI,
 } from "../../test/support/oauth-clients";
 import { signInAsAppAdmin, signInAsNewUser } from "../../test/support/oauth-login";
-import type { TestBrowser } from "../../test/support/test-browser";
+import { APP_ORIGIN, type TestBrowser } from "../../test/support/test-browser";
 import { insertUser, removeAllAppAdmins, updateUserRow } from "../../test/support/user-rows";
 
 beforeEach(removeAllAppAdmins);
@@ -535,7 +535,9 @@ describe("OAuthクライアントの更新", () => {
     const resumed = await requestAuthorization(browser, client, { scope: "openid points:read" });
 
     expect(
-      new URL(newAuthorization.response.headers.get("location")!).searchParams.get("error"),
+      new URL(newAuthorization.response.headers.get("location")!, APP_ORIGIN).searchParams.get(
+        "error",
+      ),
     ).toBe("client_disabled");
     expect(exchange.status).toBe(400);
     expect(issued.status).toBe(200);

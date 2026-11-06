@@ -17,6 +17,10 @@ export interface Messages {
     /** 丸めた百分率の前に付ける語。 */
     approximately: string;
   };
+  common: {
+    /** 閉じるボタンの名前。 */
+    close: string;
+  };
   notFound: {
     title: string;
     description: string;
@@ -50,6 +54,117 @@ export interface Messages {
   loadState: {
     loading: string;
     reload: string;
+  };
+  header: {
+    skipToContent: string;
+    /** ヘッダーの移動の区画の名前。 */
+    navigation: string;
+    home: string;
+    search: string;
+    notifications: string;
+    /** 切替先の言語の名前。切替先の言語で書く。 */
+    otherLanguage: string;
+    login: string;
+    accountMenu: string;
+  };
+  footer: {
+    navigation: string;
+  };
+  login: {
+    title: string;
+    addAccountTitle: string;
+    /** `{provider}`は認証元の名前。 */
+    continueWith: string;
+    /** 初回登録で規約に同意したことになる旨。 */
+    consent: string;
+    discardNotice: string;
+    startFailed: string;
+    required: string;
+  };
+  accounts: {
+    /** アカウントのメニューの、ログイン中のアカウントの区画の名前。 */
+    signedIn: string;
+    current: string;
+    /** `{userId}`のユーザーID。 */
+    userId: string;
+    add: string;
+    limitReached: string;
+    list: string;
+    signOutCurrent: string;
+    signOut: string;
+    signOutAll: string;
+    expired: string;
+    /** 通信の失敗などで、切替・ログアウトができなかった案内。 */
+    failed: string;
+    selectTitle: string;
+    selectDescription: string;
+    continueAs: string;
+    none: string;
+  };
+  unsavedChanges: {
+    title: string;
+    description: string;
+    discard: string;
+    cancel: string;
+  };
+  home: {
+    introTitle: string;
+    intro: string;
+    search: string;
+    docs: string;
+    title: string;
+    balances: string;
+    balancesEmpty: string;
+    inactive: string;
+    notifications: string;
+    notificationsDescription: string;
+    notificationsLink: string;
+    receipt: string;
+    receiptDescription: string;
+    receiptLink: string;
+    managed: string;
+    managedDescription: string;
+    managedLink: string;
+  };
+  reopen: {
+    title: string;
+    description: string;
+    criterion: string;
+    balance: string;
+    evaluationTotal: string;
+    empty: string;
+    profileReset: string;
+    receiptAfterReopen: string;
+    confirm: string;
+  };
+  authError: {
+    title: string;
+    /** 外部アプリからのOAuthの認可の失敗の見出し。 */
+    oauthClientTitle: string;
+    denied: string;
+    restart: string;
+    communication: string;
+    linkedToOtherUser: string;
+    oauthClient: string;
+    banned: string;
+    unknown: string;
+    /** `{code}`は認証エラーのコード。 */
+    code: string;
+    retry: string;
+  };
+  pendingPage: {
+    description: string;
+  };
+  pageTitles: {
+    search: string;
+    notifications: string;
+    settings: string;
+    connections: string;
+    managed: string;
+  };
+  welcome: {
+    title: string;
+    description: string;
   };
 }
 

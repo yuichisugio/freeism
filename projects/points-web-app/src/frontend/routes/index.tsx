@@ -1,188 +1,129 @@
-import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { Button, buttonVariants, Chip, Spinner } from "@heroui/react";
+import { useQuery } from "@tanstack/react-query";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 
-import { authClient, notifySessionChange } from "../auth/auth-client";
+import type { PointBalance } from "../../shared/contracts/point-balances";
+import type { SuccessBody } from "../../shared/contracts/success-body";
+import { formatAmountForDisplay } from "../../shared/utils/amount-display";
+import { useSessionUser } from "../auth/session-user";
+import { LoadState } from "../components/load-state";
+import { useOpenLogin } from "../components/login-dialog";
+import { PageLayout } from "../components/page-layout";
+import { useMessages } from "../i18n/messages";
+import { apiQueryOptions } from "../query/api-query";
 
 export const Route = createFileRoute("/")({
-  component: IndexPage,
+  component: HomePage,
 });
 
 /**
- * ログインに使う認証元。
+ * 本人の残高一覧の取得。
  */
-const LOGIN_PROVIDERS = [
-  { id: "google", label: "Google" },
-  { id: "github", label: "GitHub" },
-] as const;
+const pointBalancesQueryOptions = apiQueryOptions<SuccessBody<PointBalance[]>>({
+  path: "/me/point-balances",
+  access: "session",
+});
 
 /**
- * 同じブラウザで保持できるPointsアカウントの数。
- * サーバーのmultiSessionの`maximumSessions`と同じ値にする。
+ * ホーム。
+ * 未ログインでは紹介と、検索・ログイン・ドキュメントへの導線を表示する。
+ * ログイン中は、残高一覧・お知らせ・受領の案内・管理対象への導線を表示する。
+ * @see ../../../docs/specification/v0.2.1/details/all.ja.md#画面画面遷移取得データ
+ * @see ./index.test.tsx
  */
-const MAXIMUM_SESSIONS = 10;
-
-type LoginProviderId = (typeof LOGIN_PROVIDERS)[number]["id"];
-
-interface DeviceSession {
-  session: { token: string };
-  user: { id: string; name: string };
+function HomePage() {
+  const messages = useMessages();
+  const user = useSessionUser();
+  if (user === undefined)
+    return <Spinner className="m-4" aria-label={messages.loadState.loading} />;
+  return user ? <SignedInHome /> : <IntroHome />;
 }
 
 /**
- * 画面全体を読み込み直して、ホームを表示する。
- * 未保存の入力の破棄は切替・ログアウトの前に確かめるため、`useBlocker`の確認を省く。
+ * 未ログインのホーム。
  */
-function reloadHome(router: ReturnType<typeof useRouter>) {
-  return router.navigate({ to: "/", reloadDocument: true, replace: true, ignoreBlocker: true });
-}
-
-/**
- * トップ画面。
- * 本人の表示、ログイン、アカウントの追加・切替、ログアウト、ログイン手段の連携だけを置く。
- * @see ../../../docs/specification/v0.2.1/details/all.ja.md#複数のpointsアカウントの切り替え
- */
-function IndexPage() {
-  const router = useRouter();
-  const session = authClient.useSession();
-  const [deviceSessions, setDeviceSessions] = useState<DeviceSession[]>([]);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const displayedUserId = useRef<string | null | undefined>(undefined);
-  const currentUserId = session.isPending ? undefined : (session.data?.user.id ?? null);
-
-  // ほかのタブの切替・ログアウトで本人が変わったら、画面全体を読み込み直す。
-  useEffect(() => {
-    if (currentUserId === undefined) return;
-    if (displayedUserId.current === undefined) {
-      displayedUserId.current = currentUserId;
-      return;
-    }
-    if (displayedUserId.current !== currentUserId) void reloadHome(router);
-  }, [currentUserId, router]);
-
-  useEffect(() => {
-    if (!currentUserId) return;
-    void authClient.multiSession.listDeviceSessions().then(({ data }) => {
-      setDeviceSessions(
-        (data ?? []).toSorted(
-          (a, b) => a.user.name.localeCompare(b.user.name) || a.user.id.localeCompare(b.user.id),
-        ),
-      );
-    });
-  }, [currentUserId]);
-
-  /**
-   * 認証元の画面へ移動して、ログインまたはアカウントの追加を始める。
-   */
-  const signIn = async (provider: LoginProviderId) => {
-    const { error } = await authClient.signIn.social({ provider, callbackURL: "/" });
-    if (error) setErrorMessage("ログインを開始できませんでした。");
-  };
-
-  /**
-   * 認証元の画面へ移動して、現在の本人へのログイン手段の連携を始める。
-   */
-  const linkLoginAccount = async (provider: LoginProviderId) => {
-    const { error } = await authClient.linkSocial({ provider, callbackURL: "/" });
-    if (error) setErrorMessage("ログイン手段の連携を開始できませんでした。");
-  };
-
-  /**
-   * 選んだアカウントへ切り替え、ほかのタブへ知らせてから画面全体を読み込み直す。
-   */
-  const switchAccount = async (sessionToken: string) => {
-    const { error } = await authClient.multiSession.setActive({ sessionToken });
-    if (error) {
-      setErrorMessage("このアカウントのログインは期限切れです。もう一度ログインしてください。");
-      return;
-    }
-    notifySessionChange();
-    await reloadHome(router);
-  };
-
-  /**
-   * 選んだアカウントだけをログアウトし、ほかのタブへ知らせてから画面全体を読み込み直す。
-   */
-  const signOutAccount = async (sessionToken: string) => {
-    await authClient.multiSession.revoke({ sessionToken });
-    notifySessionChange();
-    await reloadHome(router);
-  };
-
-  /**
-   * このブラウザの全アカウントをログアウトし、画面全体を読み込み直す。
-   * ほかのタブへの知らせは、標準の`signOut`が送る。
-   */
-  const signOutAll = async () => {
-    await authClient.signOut();
-    await reloadHome(router);
-  };
-
-  if (session.isPending) return <p>読み込み中</p>;
-
-  if (!session.data) {
-    return (
-      <main>
-        <h1>Points</h1>
-        {LOGIN_PROVIDERS.map((provider) => (
-          <button key={provider.id} type="button" onClick={() => signIn(provider.id)}>
-            {provider.label}でログイン
-          </button>
-        ))}
-        {errorMessage && <p role="alert">{errorMessage}</p>}
-      </main>
-    );
-  }
-
-  const { user } = session.data;
+function IntroHome() {
+  const messages = useMessages();
+  const openLogin = useOpenLogin();
   return (
-    <main>
-      <h1>Points</h1>
-      <p>
-        {user.name}（{user.id}）
-      </p>
-      {errorMessage && <p role="alert">{errorMessage}</p>}
+    <PageLayout title={messages.home.introTitle}>
+      <p className="mt-2">{messages.home.intro}</p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Link to="/search" className={buttonVariants({ variant: "primary" })}>
+          {messages.home.search}
+        </Link>
+        <Button variant="secondary" onPress={() => openLogin("signIn")}>
+          {messages.header.login}
+        </Button>
+        <Link to="/docs" className={buttonVariants({ variant: "tertiary" })}>
+          {messages.home.docs}
+        </Link>
+      </div>
+    </PageLayout>
+  );
+}
 
-      <section>
-        <h2>アカウント</h2>
-        <ul>
-          {deviceSessions.map((deviceSession) => (
-            <li key={deviceSession.session.token}>
-              {deviceSession.user.name}（{deviceSession.user.id}）
-              {deviceSession.user.id === user.id ? (
-                "選択中"
-              ) : (
-                <button type="button" onClick={() => switchAccount(deviceSession.session.token)}>
-                  切り替える
-                </button>
-              )}
-              <button type="button" onClick={() => signOutAccount(deviceSession.session.token)}>
-                このアカウントをログアウト
-              </button>
-            </li>
-          ))}
-        </ul>
-        {deviceSessions.length >= MAXIMUM_SESSIONS ? (
-          <p>アカウントを追加するには、いずれかのアカウントをログアウトしてください。</p>
-        ) : (
-          LOGIN_PROVIDERS.map((provider) => (
-            <button key={provider.id} type="button" onClick={() => signIn(provider.id)}>
-              {provider.label}でアカウントを追加
-            </button>
-          ))
-        )}
-        <button type="button" onClick={signOutAll}>
-          このブラウザの全アカウントをログアウト
-        </button>
-      </section>
+/**
+ * ログイン中のホーム。
+ */
+function SignedInHome() {
+  const messages = useMessages();
+  const balances = useQuery(pointBalancesQueryOptions);
+  return (
+    <PageLayout title={messages.home.title}>
+      <HomeSection title={messages.home.balances}>
+        <LoadState
+          query={balances}
+          isEmpty={({ data }) => data.length === 0}
+          empty={<p>{messages.home.balancesEmpty}</p>}
+        >
+          {({ data }) => (
+            <ul className="divide-y divide-separator">
+              {data.map((balance) => (
+                <li
+                  key={balance.evaluationCriterionId}
+                  className="flex flex-wrap items-center gap-2 py-2"
+                >
+                  <span className="mr-auto">{balance.name}</span>
+                  {balance.status === "INACTIVE" && <Chip size="sm">{messages.home.inactive}</Chip>}
+                  <span className="font-mono">{formatAmountForDisplay(balance.balance)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </LoadState>
+      </HomeSection>
+      <HomeSection title={messages.home.notifications}>
+        <p>{messages.home.notificationsDescription}</p>
+        <Link to="/notifications" className="underline">
+          {messages.home.notificationsLink}
+        </Link>
+      </HomeSection>
+      <HomeSection title={messages.home.receipt}>
+        <p>{messages.home.receiptDescription}</p>
+        <Link to="/settings/connections" className="underline">
+          {messages.home.receiptLink}
+        </Link>
+      </HomeSection>
+      <HomeSection title={messages.home.managed}>
+        <p>{messages.home.managedDescription}</p>
+        <Link to="/settings/managed" className="underline">
+          {messages.home.managedLink}
+        </Link>
+      </HomeSection>
+    </PageLayout>
+  );
+}
 
-      <section>
-        <h2>ログイン手段</h2>
-        {LOGIN_PROVIDERS.map((provider) => (
-          <button key={provider.id} type="button" onClick={() => linkLoginAccount(provider.id)}>
-            {provider.label}を連携
-          </button>
-        ))}
-      </section>
-    </main>
+/**
+ * ホームの区画。
+ */
+function HomeSection({ title, children }: Readonly<{ title: string; children: ReactNode }>) {
+  return (
+    <section className="mt-6 flex flex-col items-start gap-2">
+      <h2 className="text-lg font-bold">{title}</h2>
+      {children}
+    </section>
   );
 }

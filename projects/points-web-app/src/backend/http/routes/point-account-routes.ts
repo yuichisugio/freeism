@@ -2,8 +2,10 @@ import { Hono } from "hono";
 import { describeRoute, resolver } from "hono-openapi";
 import * as v from "valibot";
 
-import { successBodySchema } from "../../../shared/contracts/success-body";
-import { EVALUATION_CRITERION_STATUSES } from "../../domain/evaluation-criteria/evaluation-criterion";
+import {
+  type PointBalance,
+  pointBalancesBodySchema,
+} from "../../../shared/contracts/point-balances";
 import { POINT_AMOUNT_METRICS } from "../../domain/points/point-account";
 import { getPointBadge } from "../../usecases/point-accounts/get-point-badge";
 import { listPointBalances } from "../../usecases/point-accounts/list-point-balances";
@@ -28,23 +30,6 @@ export interface PointAccountRouteDependencies {
  * 本人の残高一覧が受け付ける本文`{}`。
  */
 const emptyBodySchema = v.object({});
-
-/**
- * 本人の残高一覧の成功の本文。
- * 金額は、共通の書式の十進数の文字列とする。
- * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#本人の残高一覧api
- */
-const pointBalancesResponseSchema = successBodySchema(
-  v.array(
-    v.object({
-      evaluationCriterionId: v.string(),
-      name: v.string(),
-      status: v.picklist(EVALUATION_CRITERION_STATUSES),
-      minimumUnit: v.string(),
-      balance: v.string(),
-    }),
-  ),
-);
 
 /**
  * バッジが受け付けるクエリ。
@@ -75,7 +60,7 @@ export function createPointAccountRoutes({
           responses: {
             200: {
               description: "Balances of all evaluation criteria in ascending order of the ID",
-              content: { "application/json": { schema: resolver(pointBalancesResponseSchema) } },
+              content: { "application/json": { schema: resolver(pointBalancesBodySchema) } },
             },
             ...problemResponses({
               400: "Malformed request",
@@ -92,7 +77,7 @@ export function createPointAccountRoutes({
         jsonBody(),
         requestValidator("json", emptyBodySchema, validationHook),
         async (c) =>
-          successResponse(
+          successResponse<PointBalance[]>(
             c,
             await listPointBalances(createPointAccountRepository(c.env), sessionUserOf(c).id),
           ),

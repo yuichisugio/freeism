@@ -12,11 +12,19 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as LicensesRouteImport } from './routes/licenses'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as SearchRouteImport } from './routes/search'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as AccountReopenRouteImport } from './routes/account/reopen'
+import { Route as AccountSelectRouteImport } from './routes/account/select'
+import { Route as AuthErrorRouteImport } from './routes/auth/error'
 import { Route as DocsIndexRouteImport } from './routes/docs/index'
 import { Route as DocsApiRouteImport } from './routes/docs/api'
 import { Route as DocsConceptRouteImport } from './routes/docs/concept'
 import { Route as DocsUsageRouteImport } from './routes/docs/usage'
+import { Route as NotificationsIndexRouteImport } from './routes/notifications/index'
+import { Route as SettingsIndexRouteImport } from './routes/settings/index'
+import { Route as SettingsConnectionsRouteImport } from './routes/settings/connections'
+import { Route as SettingsManagedRouteImport } from './routes/settings/managed'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -33,9 +41,29 @@ const PrivacyRoute = PrivacyRouteImport.update({
   path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SearchRoute = SearchRouteImport.update({
+  id: '/search',
+  path: '/search',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
   path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountReopenRoute = AccountReopenRouteImport.update({
+  id: '/account/reopen',
+  path: '/account/reopen',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountSelectRoute = AccountSelectRouteImport.update({
+  id: '/account/select',
+  path: '/account/select',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthErrorRoute = AuthErrorRouteImport.update({
+  id: '/auth/error',
+  path: '/auth/error',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DocsIndexRoute = DocsIndexRouteImport.update({
@@ -58,37 +86,81 @@ const DocsUsageRoute = DocsUsageRouteImport.update({
   path: '/docs/usage',
   getParentRoute: () => rootRouteImport,
 } as any)
+const NotificationsIndexRoute = NotificationsIndexRouteImport.update({
+  id: '/notifications/',
+  path: '/notifications/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsIndexRoute = SettingsIndexRouteImport.update({
+  id: '/settings/',
+  path: '/settings/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsConnectionsRoute = SettingsConnectionsRouteImport.update({
+  id: '/settings/connections',
+  path: '/settings/connections',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsManagedRoute = SettingsManagedRouteImport.update({
+  id: '/settings/managed',
+  path: '/settings/managed',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/licenses': typeof LicensesRoute
   '/privacy': typeof PrivacyRoute
+  '/search': typeof SearchRoute
   '/terms': typeof TermsRoute
+  '/account/reopen': typeof AccountReopenRoute
+  '/account/select': typeof AccountSelectRoute
+  '/auth/error': typeof AuthErrorRoute
   '/docs/api': typeof DocsApiRoute
   '/docs/concept': typeof DocsConceptRoute
   '/docs/usage': typeof DocsUsageRoute
+  '/settings/connections': typeof SettingsConnectionsRoute
+  '/settings/managed': typeof SettingsManagedRoute
   '/docs/': typeof DocsIndexRoute
+  '/notifications/': typeof NotificationsIndexRoute
+  '/settings/': typeof SettingsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/licenses': typeof LicensesRoute
   '/privacy': typeof PrivacyRoute
+  '/search': typeof SearchRoute
   '/terms': typeof TermsRoute
+  '/account/reopen': typeof AccountReopenRoute
+  '/account/select': typeof AccountSelectRoute
+  '/auth/error': typeof AuthErrorRoute
   '/docs/api': typeof DocsApiRoute
   '/docs/concept': typeof DocsConceptRoute
   '/docs/usage': typeof DocsUsageRoute
+  '/settings/connections': typeof SettingsConnectionsRoute
+  '/settings/managed': typeof SettingsManagedRoute
   '/docs': typeof DocsIndexRoute
+  '/notifications': typeof NotificationsIndexRoute
+  '/settings': typeof SettingsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/licenses': typeof LicensesRoute
   '/privacy': typeof PrivacyRoute
+  '/search': typeof SearchRoute
   '/terms': typeof TermsRoute
+  '/account/reopen': typeof AccountReopenRoute
+  '/account/select': typeof AccountSelectRoute
+  '/auth/error': typeof AuthErrorRoute
   '/docs/api': typeof DocsApiRoute
   '/docs/concept': typeof DocsConceptRoute
   '/docs/usage': typeof DocsUsageRoute
+  '/settings/connections': typeof SettingsConnectionsRoute
+  '/settings/managed': typeof SettingsManagedRoute
   '/docs/': typeof DocsIndexRoute
+  '/notifications/': typeof NotificationsIndexRoute
+  '/settings/': typeof SettingsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -96,42 +168,74 @@ export interface FileRouteTypes {
     | '/'
     | '/licenses'
     | '/privacy'
+    | '/search'
     | '/terms'
+    | '/account/reopen'
+    | '/account/select'
+    | '/auth/error'
     | '/docs/api'
     | '/docs/concept'
     | '/docs/usage'
+    | '/settings/connections'
+    | '/settings/managed'
     | '/docs/'
+    | '/notifications/'
+    | '/settings/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/licenses'
     | '/privacy'
+    | '/search'
     | '/terms'
+    | '/account/reopen'
+    | '/account/select'
+    | '/auth/error'
     | '/docs/api'
     | '/docs/concept'
     | '/docs/usage'
+    | '/settings/connections'
+    | '/settings/managed'
     | '/docs'
+    | '/notifications'
+    | '/settings'
   id:
     | '__root__'
     | '/'
     | '/licenses'
     | '/privacy'
+    | '/search'
     | '/terms'
+    | '/account/reopen'
+    | '/account/select'
+    | '/auth/error'
     | '/docs/api'
     | '/docs/concept'
     | '/docs/usage'
+    | '/settings/connections'
+    | '/settings/managed'
     | '/docs/'
+    | '/notifications/'
+    | '/settings/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   LicensesRoute: typeof LicensesRoute
   PrivacyRoute: typeof PrivacyRoute
+  SearchRoute: typeof SearchRoute
   TermsRoute: typeof TermsRoute
+  AccountReopenRoute: typeof AccountReopenRoute
+  AccountSelectRoute: typeof AccountSelectRoute
+  AuthErrorRoute: typeof AuthErrorRoute
   DocsApiRoute: typeof DocsApiRoute
   DocsConceptRoute: typeof DocsConceptRoute
   DocsUsageRoute: typeof DocsUsageRoute
+  SettingsConnectionsRoute: typeof SettingsConnectionsRoute
+  SettingsManagedRoute: typeof SettingsManagedRoute
   DocsIndexRoute: typeof DocsIndexRoute
+  NotificationsIndexRoute: typeof NotificationsIndexRoute
+  SettingsIndexRoute: typeof SettingsIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -157,11 +261,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/search': {
+      id: '/search'
+      path: '/search'
+      fullPath: '/search'
+      preLoaderRoute: typeof SearchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/terms': {
       id: '/terms'
       path: '/terms'
       fullPath: '/terms'
       preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account/reopen': {
+      id: '/account/reopen'
+      path: '/account/reopen'
+      fullPath: '/account/reopen'
+      preLoaderRoute: typeof AccountReopenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account/select': {
+      id: '/account/select'
+      path: '/account/select'
+      fullPath: '/account/select'
+      preLoaderRoute: typeof AccountSelectRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth/error': {
+      id: '/auth/error'
+      path: '/auth/error'
+      fullPath: '/auth/error'
+      preLoaderRoute: typeof AuthErrorRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/docs/': {
@@ -192,6 +324,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DocsUsageRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/notifications/': {
+      id: '/notifications/'
+      path: '/notifications'
+      fullPath: '/notifications/'
+      preLoaderRoute: typeof NotificationsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings/': {
+      id: '/settings/'
+      path: '/settings'
+      fullPath: '/settings/'
+      preLoaderRoute: typeof SettingsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings/connections': {
+      id: '/settings/connections'
+      path: '/settings/connections'
+      fullPath: '/settings/connections'
+      preLoaderRoute: typeof SettingsConnectionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings/managed': {
+      id: '/settings/managed'
+      path: '/settings/managed'
+      fullPath: '/settings/managed'
+      preLoaderRoute: typeof SettingsManagedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -199,11 +359,19 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   LicensesRoute: LicensesRoute,
   PrivacyRoute: PrivacyRoute,
+  SearchRoute: SearchRoute,
   TermsRoute: TermsRoute,
+  AccountReopenRoute: AccountReopenRoute,
+  AccountSelectRoute: AccountSelectRoute,
+  AuthErrorRoute: AuthErrorRoute,
   DocsApiRoute: DocsApiRoute,
   DocsConceptRoute: DocsConceptRoute,
   DocsUsageRoute: DocsUsageRoute,
+  SettingsConnectionsRoute: SettingsConnectionsRoute,
+  SettingsManagedRoute: SettingsManagedRoute,
   DocsIndexRoute: DocsIndexRoute,
+  NotificationsIndexRoute: NotificationsIndexRoute,
+  SettingsIndexRoute: SettingsIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

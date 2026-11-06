@@ -1,7 +1,6 @@
 import { I18nProvider } from "@heroui/react";
 import {
   HeadContent,
-  Link,
   Outlet,
   ScriptOnce,
   Scripts,
@@ -9,9 +8,9 @@ import {
 } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
-import { PageLayout } from "../components/page-layout";
+import { AppShell } from "../components/app-shell";
+import { NotFoundPage } from "../components/not-found-page";
 import { languageInitScript, useLanguage } from "../i18n/language";
-import { useMessages } from "../i18n/messages";
 import type { RouterContext } from "../router";
 import appCss from "../styles/app.css?url";
 import { colorSchemeInitScript } from "../styles/color-scheme";
@@ -45,7 +44,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
   }),
   shellComponent: RootDocument,
   component: RootLayout,
-  notFoundComponent: NotFound,
+  notFoundComponent: NotFoundPage,
 });
 
 /**
@@ -88,22 +87,9 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
 function RootLayout() {
   return (
     <I18nProvider locale={useLanguage()}>
-      <Outlet />
+      <AppShell>
+        <Outlet />
+      </AppShell>
     </I18nProvider>
-  );
-}
-
-/**
- * 存在しないURLの画面。
- */
-function NotFound() {
-  const messages = useMessages();
-  return (
-    <PageLayout title={messages.notFound.title}>
-      <p className="mt-2">{messages.notFound.description}</p>
-      <Link to="/" className="mt-4 inline-block underline">
-        {messages.notFound.backToHome}
-      </Link>
-    </PageLayout>
   );
 }
