@@ -6,12 +6,11 @@
   - [v0.2.1：基本方針](#v021基本方針)
     - [設計原則](#設計原則)
     - [機能範囲](#機能範囲)
-  - [出品とオークション作成](#出品とオークション作成)
+  - [オークションに出品](#オークションに出品)
     - [設定項目](#設定項目)
     - [計算条件のスナップショット](#計算条件のスナップショット)
     - [開始前の編集と取消](#開始前の編集と取消)
     - [CSV出品](#csv出品)
-    - [CSVのD1一括書き込み](#csvのd1一括書き込み)
   - [オークション一覧](#オークション一覧)
     - [URL](#url)
     - [一覧カード](#一覧カード)
@@ -293,7 +292,7 @@
     - DMは電気通信事業法の対象になるためである。
   - ポイントを一定期間預ける方式、消費しない方式、出品者へのポイント譲渡
 
-## 出品とオークション作成
+## オークションに出品
 
 ### 設定項目
 
@@ -346,17 +345,14 @@
   - `packageTick`の求め方は金額表現と価格刻みの章にまとめる。
 
 - Pointsが閲覧権限を確認して返した情報を、許可された範囲で表示する。
-  - 本人が管理する非公開軸（`isPublic`が`false`で`anonymized`が`false`の軸）の名前は、本人の選択画面だけに表示する。
+  - 本人が管理する非公開軸（`isPublic`が`false`で`anonymized`が`false`の軸）の名前は、本人が閲覧権限を持つ場合のみ表示する。
   - 非公開軸は、公開表示で評価軸IDを表示する。
-  - 出品ごとの追加同意は設けず、本人の認可による取得条件と情報の利用条件を守る。
 
 - 保存した条件で、開始から精算まで進める。
   - 入札には作成時に保存した全評価軸と割合を使う。
   - 精算時には保存済みの軸IDと必要額を使う。
-  - 評価軸の`minimumUnit`は作成後も変更でき、既存オークションの計算には保存した作成時の単位を使う。
-  - 新規作成時にPointsが障害でも、古い任意の構成へフォールバックしない。
-
-- 最初の有効な入札以後は、価格・数量など結果に影響する項目を変更できない。
+  - 既存オークションの計算には保存した作成時の単位を使う。
+  - 最初の有効な入札以後は、価格・数量など結果に影響する項目を変更できない。
 
 ### 開始前の編集と取消
 
@@ -367,19 +363,9 @@
   - 画面の表示判定は利便性のためであり、認可と競合判定はサーバーで必ず再実行する。
 
 - `PATCH /api/auctions/{auctionId}`
-  - 編集するAPI
+  - 取消、設定変更などを行うAPI
   - 入力は作成時と同じルールで再検証し、Pointsの現在の詳細と計算情報を再取得して、確認済みの対象・条件・金額との差を検査する。
-
-- `POST /api/auctions/{auctionId}/cancellations`
-  - 取消は確認ダイアログの明示操作
-  - 期待するバージョンと理由を送る。
-  - 作成者、開始前、`DRAFT`または`SCHEDULED`、受理済み入札0件、自動入札0件、即時購入の確保0件を、同じD1のCASガードで再確認する。
-  - 成功時はオークションを同じトランザクションで`CANCELLED`へ進め、取消イベント・冪等性の結果・監査を追加する。
-  - 成功後の画面は`CANCELLED`の終端状態を表示し、入札・即決・編集の操作をすべて隠す。
-
-- 競合は期待するバージョンとD1のガードで1件だけを成功させる。
-  - 対象は`startsAt`の到来、同時編集、同時取消、初回入札との競合である。
-  - 条件付きUPDATEが0行の場合を成功として扱わない。
+  - `CANCELLED`の終端状態を表示し、入札・即決・編集の操作をすべて隠す。
 
 | 状況                                     | 応答                                                                       |
 | ---------------------------------------- | -------------------------------------------------------------------------- |
@@ -427,8 +413,6 @@
 - CSVの再送は`Idempotency-Key`と正規化した内容のハッシュで判定する。
   - 同じキーで内容が異なる場合は`409 IDEMPOTENCY_KEY_REUSED`とする。
 
-### CSVのD1一括書き込み
-
 - 1,000行の確定では、値を並べた巨大なmulti-value SQLや1行1クエリを使わない。
   - 現行D1の上限（1クエリ100個のバインドパラメーター、SQL 100KB、文字列／BLOB 2MB、Workers Freeで1呼び出し50クエリ（`batch()`は1クエリと数える）、バッチ全体30秒）をすべて満たす。
   - この制約は精算で複数の落札者を書き込む場合にも適用する。
@@ -442,8 +426,6 @@
 
 - 全オークション、スナップショット、コマンドのガード、冪等性の結果、監査のSQL文を一つのD1 `batch()`へ入れる。
   - 1つのSQL文でも失敗すれば全件ロールバックし、複数の独立した`batch()`へ分けない。
-  - 1回のコミットのSQL文数は100以下とし、クエリ上限50に余裕を持たせる。
-  - 100を超えるスキーマ設計になる場合は、行数を黙って削らず、実装を止めて計画を見直す。
 
 ## オークション一覧
 
@@ -2614,43 +2596,43 @@ upgrade-insecure-requests
 
 ### テーブルの一覧
 
-| テーブル                           | 保存する内容                                                    |
-| ---------------------------------- | --------------------------------------------------------------- |
-| `user`                             | Better Authのユーザー                                           |
-| `session`                          | Better Authのログインセッション                                 |
-| `account`                          | Better Authのアカウント（Google・GitHub・Points連携のトークン） |
-| `verification`                     | Better AuthのOAuth stateなどの検証値                            |
-| `rate_limit`                       | Better Authの回数制限                                           |
-| `markets_user`                     | Marketsの利用者                                                 |
-| `points_provider`                  | Points提供先と、そのOAuthクライアント・鍵                       |
-| `points_connection`                | Markets利用者とPoints名義の連携                                 |
-| `points_oauth_state`               | Points連携・再認可・精算の手動再試行のOAuth state               |
-| `auction`                          | 商材情報と計算条件を含むオークション                            |
-| `auction_command`                  | 受理したオークションのコマンド                                  |
-| `bid_position`                     | 利用者ごとの現在の入札状態と、固定した支払名義                  |
-| `bid`                              | 不変の入札イベント                                              |
-| `auction_event`                    | オークションの公開イベント                                      |
-| `auto_bid`                         | 自動入札の上限                                                  |
-| `buy_now_hold`                     | 即時購入の確保                                                  |
-| `auction_blacklist`                | 残高不足で除外した利用者のブラックリスト                        |
-| `settlement`                       | 精算の状態、不変の精算計画、再試行の時刻・回数                  |
-| `auction_close_cutoff`             | 終了時点の入札の集合の不変のスナップショット                    |
-| `settlement_outbox`                | AuctionRoomへのアラーム配送のoutbox                             |
-| `settlement_round`                 | Pointsへの一括引き落とし要求の記録                              |
-| `settlement_round_winner`          | 要求に含めた落札者ごとの記録                                    |
-| `settlement_debit_receipt`         | 引き落としの受領証                                              |
-| `settlement_retry_event`           | 精算の手動再試行の記録                                          |
-| `allocation`                       | 確定した落札者ごとの配分                                        |
-| `auction_proof`                    | 公開・永続の落札証明                                            |
-| `trade_review`                     | 落札証明ごとの相互評価                                          |
-| `watchlist`                        | ウォッチリスト                                                  |
-| `auction_claim_token`              | 外部EC向けのclaim token                                         |
-| `auction_claim_token_access_log`   | claim tokenの検証のアクセスログ                                 |
-| `idempotency_result`               | HTTPの更新操作の冪等性の結果                                    |
-| `audit_event`                      | 追記専用の監査イベント                                          |
-| `websocket_connection_lease`       | WebSocketの接続スロットのリース                                 |
-| `ops_alert`                        | 運用アラート                                                    |
-| `ops_alert_cleanup_lease`          | 運用アラートの削除のリース                                      |
+| テーブル                         | 保存する内容                                                    |
+| -------------------------------- | --------------------------------------------------------------- |
+| `user`                           | Better Authのユーザー                                           |
+| `session`                        | Better Authのログインセッション                                 |
+| `account`                        | Better Authのアカウント（Google・GitHub・Points連携のトークン） |
+| `verification`                   | Better AuthのOAuth stateなどの検証値                            |
+| `rate_limit`                     | Better Authの回数制限                                           |
+| `markets_user`                   | Marketsの利用者                                                 |
+| `points_provider`                | Points提供先と、そのOAuthクライアント・鍵                       |
+| `points_connection`              | Markets利用者とPoints名義の連携                                 |
+| `points_oauth_state`             | Points連携・再認可・精算の手動再試行のOAuth state               |
+| `auction`                        | 商材情報と計算条件を含むオークション                            |
+| `auction_command`                | 受理したオークションのコマンド                                  |
+| `bid_position`                   | 利用者ごとの現在の入札状態と、固定した支払名義                  |
+| `bid`                            | 不変の入札イベント                                              |
+| `auction_event`                  | オークションの公開イベント                                      |
+| `auto_bid`                       | 自動入札の上限                                                  |
+| `buy_now_hold`                   | 即時購入の確保                                                  |
+| `auction_blacklist`              | 残高不足で除外した利用者のブラックリスト                        |
+| `settlement`                     | 精算の状態、不変の精算計画、再試行の時刻・回数                  |
+| `auction_close_cutoff`           | 終了時点の入札の集合の不変のスナップショット                    |
+| `settlement_outbox`              | AuctionRoomへのアラーム配送のoutbox                             |
+| `settlement_round`               | Pointsへの一括引き落とし要求の記録                              |
+| `settlement_round_winner`        | 要求に含めた落札者ごとの記録                                    |
+| `settlement_debit_receipt`       | 引き落としの受領証                                              |
+| `settlement_retry_event`         | 精算の手動再試行の記録                                          |
+| `allocation`                     | 確定した落札者ごとの配分                                        |
+| `auction_proof`                  | 公開・永続の落札証明                                            |
+| `trade_review`                   | 落札証明ごとの相互評価                                          |
+| `watchlist`                      | ウォッチリスト                                                  |
+| `auction_claim_token`            | 外部EC向けのclaim token                                         |
+| `auction_claim_token_access_log` | claim tokenの検証のアクセスログ                                 |
+| `idempotency_result`             | HTTPの更新操作の冪等性の結果                                    |
+| `audit_event`                    | 追記専用の監査イベント                                          |
+| `websocket_connection_lease`     | WebSocketの接続スロットのリース                                 |
+| `ops_alert`                      | 運用アラート                                                    |
+| `ops_alert_cleanup_lease`        | 運用アラートの削除のリース                                      |
 
 ### `user`
 
