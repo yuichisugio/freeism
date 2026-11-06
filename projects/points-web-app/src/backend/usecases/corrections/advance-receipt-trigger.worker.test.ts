@@ -289,6 +289,19 @@ describe("受領の契機（最終額の一致）", () => {
       8,
     );
   });
+
+  it("受領で後の分配の成否が変わる場合も、最初から本人とした場合と全員の残高と累計評価額が一致する", async () => {
+    const fromStart = await runLaterDistributionScenario("USER");
+    const claimed = await runLaterDistributionScenario("CLAIM");
+
+    expect(claimed.amounts).toEqual(fromStart.amounts);
+    // 受領の訂正で、Aさんの成立していたYの分配がすべて不成立に変わったことを確かめる。
+    expect(
+      claimed.correctionRows.filter(
+        (row) => row.startsWith("DISTRIBUTION_NOT_ESTABLISHED ") && row.endsWith("=-2"),
+      ),
+    ).toHaveLength(20);
+  });
 });
 
 // --------------------------------------------------
@@ -479,6 +492,44 @@ async function runScenario(
   }
   await evaluate(X, B, "10");
   await evaluate(Y, A, "50");
+  return amountsOf(users, axes);
+}
+
+/**
+ * 受領で後の分配の成否が変わる筋書きを1つ動かし、役割と軸ごとの`残高/累計評価額`と、受領の契機が書いた訂正の行を返す。
+ * Aさんは受け取ったYの20％をXの重みで、Bさんは受け取った額の50％をPDの重みで配り、PDの評価はEさんだけが持つ。
+ * Bさんの評価X＋100は、`USER`では最初から本人へ、`CLAIM`では宛先へ登録し、Cさんの評価X＋100とAさんへの評価Y＋10の20件の後に受領する。
+ * 受領でBさんのXの50がEさんへ配られると、Aさんの各分配の枠2ではEさんの候補額が最小単位未満になり、成立していた分配は不成立に変わる。
+ */
+async function runLaterDistributionScenario(
+  variant: "USER" | "CLAIM",
+): Promise<{ amounts: Record<string, string>; correctionRows: string[] }> {
+  const { actor, axes, users } = await setUp(["X", "Y", "PD"], ["A", "B", "C", "E"]);
+  const { X, Y, PD } = axes;
+  const { A, B, C, E } = users;
+  const pending = destination();
+  await registerSetting(actor, A, [X], { percent: "20" });
+  await registerSetting(actor, B, [PD], { percent: "50" });
+  await evaluate(PD, E, "1");
+  await evaluate(X, actor, "100", variant === "USER" ? `USER:${B}` : pending);
+  await evaluate(X, C, "100");
+  for (let index = 0; index < 20; index += 1) await evaluate(Y, A, "10");
+  let correctionRows: string[] = [];
+  if (variant === "CLAIM") {
+    const { triggerId } = await claimForTest({ userId: B, recipientKeys: [pending] });
+    await advanceUntilCompleted(triggerId);
+    correctionRows = await correctionRowsOf(triggerId);
+  }
+  return { amounts: await amountsOf(users, axes), correctionRows };
+}
+
+/**
+ * 役割と軸ごとの`残高/累計評価額`を読む（口座がなければ`0/0`）。
+ */
+async function amountsOf(
+  users: Record<string, string>,
+  axes: Record<string, string>,
+): Promise<Record<string, string>> {
   const amounts: Record<string, string> = {};
   for (const [role, person] of Object.entries(users)) {
     for (const [axis, criterionId] of Object.entries(axes)) {
