@@ -58,6 +58,7 @@ export function entryTypesOfKind(kind: PointHistoryKind): LedgerEntryType[] {
  * 本人に反映済みの、履歴に出すポイント増減履歴の1行。
  * 受領日時は対象の初回行の、評価対象月・評価日時は元取引の初回行の保存値とする。
  * 譲渡の行は、反対側の行の利用者を`counterpartyUserId`に持つ。
+ * 精算の行は、元取引の初回行に保存した呼び出し元のClient IDと、そのクライアントの今の名前（削除後は`null`）を持つ。
  */
 export interface PointHistoryRow {
   id: string;
@@ -74,6 +75,8 @@ export interface PointHistoryRow {
   evaluationMonth: string | null;
   evaluationAt: string | null;
   counterpartyUserId: string | null;
+  settlementClientId: string | null;
+  settlementClientName: string | null;
 }
 
 /**
@@ -101,8 +104,17 @@ export interface PointHistoryChange {
 }
 
 /**
+ * 精算したサービス。
+ * クライアントの削除後は、名前を`null`とする。
+ */
+export interface SettlementClientView {
+  clientId: string;
+  name: string | null;
+}
+
+/**
  * 実行単位の履歴の1件。
- * 交換の適用倍率と譲渡の相手は、本人にだけ返す。
+ * 交換の適用倍率と譲渡の相手は本人にだけ返し、精算したサービスは公開の取得でも返す。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#query-apiv1usersuseridhistory
  */
 export interface PointHistoryItem {
@@ -114,6 +126,7 @@ export interface PointHistoryItem {
   changes: PointHistoryChange[];
   exchangeMultiplier?: string;
   counterpartyUserId?: string;
+  settlementClient?: SettlementClientView;
 }
 
 // --------------------------------------------------
@@ -149,6 +162,7 @@ export function correctionTargetIdsOf(units: readonly PointHistoryRow[][]): stri
 /**
  * 実行単位の行を、履歴の1件の表示にする。
  * 受領日時・交換の適用倍率・譲渡の相手は、本人の取得でだけ返す。
+ * 精算したサービスは、精算の履歴で本人・公開の両方に返す。
  * 訂正では、`chains`から増減対象の訂正前・訂正後の額を求める。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#query-apiv1usersuseridhistory
  * @see ./point-history.test.ts
@@ -162,6 +176,10 @@ export function describeHistoryUnit(
   const kind = HISTORY_KIND_OF_ENTRY_TYPE[first.entryType];
   const exchangeMultiplier = isOwner && kind === "EXCHANGE" ? exchangeMultiplierIn(unit) : null;
   const counterpartyUserId = isOwner && kind === "TRANSFER" ? first.counterpartyUserId : null;
+  const settlementClient =
+    first.settlementClientId === null
+      ? null
+      : { clientId: first.settlementClientId, name: first.settlementClientName };
   return {
     kind,
     isCorrection: first.isCorrection,
@@ -171,6 +189,7 @@ export function describeHistoryUnit(
     changes: unit.map((row) => describeChange(row, chains, isOwner)),
     ...(exchangeMultiplier === null ? {} : { exchangeMultiplier }),
     ...(counterpartyUserId === null ? {} : { counterpartyUserId }),
+    ...(settlementClient === null ? {} : { settlementClient }),
   };
 }
 

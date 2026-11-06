@@ -64,6 +64,8 @@ function rowOf(index: number): PointHistoryRow {
     evaluationMonth: "2026-11",
     evaluationAt: null,
     counterpartyUserId: null,
+    settlementClientId: null,
+    settlementClientName: null,
   };
 }
 

@@ -1,10 +1,11 @@
 /**
  * API共通の回数制限で、枠を分ける操作主体。
- * Cookieセッションの本人は本人ID、OAuth認証は本人IDと検証済みのClient IDの組、未ログインの公開APIはCloudflareが確認した接続元IPとする。
+ * Cookieセッションの本人は本人ID、OAuth認証は本人IDと検証済みのClient IDの組、一括精算は呼び出し元の検証済みのClient ID、未ログインの公開APIはCloudflareが確認した接続元IPとする。
  */
 export type RateLimitActor =
   | { userId: string }
   | { userId: string; clientId: string }
+  | { clientId: string }
   | { ip: string };
 
 /**
@@ -17,12 +18,18 @@ export async function consumeApiRequest(
   limiter: RateLimit,
   actor: RateLimitActor,
 ): Promise<boolean> {
-  const key =
-    "clientId" in actor
-      ? `oauth:${actor.userId}:${actor.clientId}`
-      : "userId" in actor
-        ? `user:${actor.userId}`
-        : `ip:${actor.ip}`;
+  const key = rateLimitKeyOf(actor);
   const { success } = await limiter.limit({ key });
   return success;
+}
+
+// --------------------------------------------------
+
+/**
+ * 操作主体の枠のキーを、操作主体の種類を前に付けて返す。
+ */
+function rateLimitKeyOf(actor: RateLimitActor): string {
+  if ("ip" in actor) return `ip:${actor.ip}`;
+  if (!("userId" in actor)) return `client:${actor.clientId}`;
+  return "clientId" in actor ? `oauth:${actor.userId}:${actor.clientId}` : `user:${actor.userId}`;
 }

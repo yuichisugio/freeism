@@ -17,6 +17,7 @@ import {
   requireSessionUser,
 } from "./auth/authentication-middleware";
 import { DATA_EXPORT_PATH } from "./routes/data-export-routes";
+import { SETTLEMENT_DEBITS_PATH } from "./routes/settlement-routes";
 import { createWellKnownRoutes } from "./routes/well-known-routes";
 import {
   createErrorHandler,
@@ -69,6 +70,7 @@ export function createApiApp(v1Routes: Hono<V1Env>, { logWriter }: { logWriter: 
  * Cookieセッションの要求だけ要求元を検査し、公開の取得を除いて本人認証を既定で求め、操作主体の枠で回数を数える。
  * DPoPのAccess Tokenの要求は、要求元の検査から外す。
  * 退会済みの本人は、再開の確認と確定だけを呼べる。
+ * 一括精算は、本文の各落札者のAccess TokenとDPoP proofで認証し、呼び出し元のClient IDの枠で数えるため、共通の要求元の検査・本人認証・回数制限から外す。
  * 未対応のメソッドは、Better Authの404を405にしないようこのサブアプリだけで判定する。
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#管理操作の認証権限
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#cookiecsrforigin
@@ -77,10 +79,15 @@ function createV1App(v1Routes: Hono<V1Env>): Hono<V1Env> {
   const v1 = new Hono<V1Env>();
   return v1
     .use(methodNotAllowed({ app: v1, onMethodNotAllowed: respondMethodNotAllowed }))
-    .use(except(isDpopRequest, csrf()))
-    .use(authenticate)
-    .use(except(isPublicRead, requireSessionUser))
-    .use(except(isAccountReopening, rejectClosedAccount))
-    .use(rateLimit)
+    .use(except([isDpopRequest, SETTLEMENT_DEBITS_PATH], csrf()))
+    .use(
+      except(
+        SETTLEMENT_DEBITS_PATH,
+        authenticate,
+        except(isPublicRead, requireSessionUser),
+        except(isAccountReopening, rejectClosedAccount),
+        rateLimit,
+      ),
+    )
     .route("/", v1Routes);
 }

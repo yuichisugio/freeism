@@ -18,6 +18,7 @@ import { updateUserRow } from "../../test/support/user-rows";
  * `points:*`は、そのscopeのOAuth認証かCookieセッションを求める。
  * `OPTIONAL_READ`は任意の本人認証で、OAuthでは`points:read`があれば本人として扱う。
  * `COOKIE_SESSION`はCookieセッションだけを受け付け、`PUBLIC`は本人認証を使わない。
+ * `BODY_TOKENS`は共通の本人認証を使わず、本文の各落札者のAccess Tokenで`points:edit`を確かめる。
  */
 type RouteAuthorization =
   | "points:read"
@@ -25,7 +26,8 @@ type RouteAuthorization =
   | "points:admin"
   | "OPTIONAL_READ"
   | "COOKIE_SESSION"
-  | "PUBLIC";
+  | "PUBLIC"
+  | "BODY_TOKENS";
 
 /**
  * Points独自APIの全経路の認証の分類表。
@@ -50,6 +52,7 @@ const ROUTE_AUTHORIZATIONS: readonly (readonly [string, string, RouteAuthorizati
   ["QUERY", "/api/v1/evaluation-criteria/:evaluationCriterionId/exchange-rates", "OPTIONAL_READ"],
   ["QUERY", "/api/v1/point-packages/:pointPackageId", "OPTIONAL_READ"],
   ["GET", "/api/v1/users/:userId/points/:evaluationCriterionId/badge", "PUBLIC"],
+  ["POST", "/api/v1/settlement-debits", "BODY_TOKENS"],
   ["QUERY", "/api/v1/me/point-balances", "points:read"],
   ["QUERY", "/api/v1/accounts-connections", "points:read"],
   ["QUERY", "/api/v1/evaluation-criteria/:evaluationCriterionId/evaluations", "points:read"],
@@ -115,7 +118,7 @@ const ROUTE_AUTHORIZATIONS: readonly (readonly [string, string, RouteAuthorizati
 
 /**
  * 分類ごとに経路へ付ける、名前付きのミドルウェア。
- * `PUBLIC`は、どれも付けない。
+ * `PUBLIC`と`BODY_TOKENS`は、どれも付けない。
  */
 const MIDDLEWARE_NAMES: Record<RouteAuthorization, string | null> = {
   "points:read": "requireScope(points:read)",
@@ -124,6 +127,7 @@ const MIDDLEWARE_NAMES: Record<RouteAuthorization, string | null> = {
   OPTIONAL_READ: "optionalReadScope",
   COOKIE_SESSION: "requireCookieSession",
   PUBLIC: null,
+  BODY_TOKENS: null,
 };
 
 /**
@@ -137,6 +141,7 @@ const UNAUTHENTICATED_CHALLENGES: Record<RouteAuthorization, string | null> = {
   OPTIONAL_READ: null,
   COOKIE_SESSION: 'Cookie realm="Points"',
   PUBLIC: null,
+  BODY_TOKENS: null,
 };
 
 /**

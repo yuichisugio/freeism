@@ -2,6 +2,7 @@ import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 
+import type { RejectedWinner } from "../domain/settlements/settlement";
 import type { RequestIdEnv } from "./api-env";
 
 /**
@@ -16,6 +17,7 @@ const PROBLEM_TYPES = {
   AUTHENTICATION_REQUIRED: { status: 401, title: "Authentication required" },
   INVALID_ACCESS_TOKEN: { status: 401, title: "Invalid access token" },
   INSUFFICIENT_SCOPE: { status: 403, title: "Insufficient scope" },
+  ACCESS_TOKEN_CLIENT_MISMATCH: { status: 403, title: "Access token client mismatch" },
   PERMISSION_DENIED: { status: 403, title: "Permission denied" },
   ACCOUNT_CLOSED: { status: 403, title: "Account closed" },
   REQUEST_ORIGIN_REJECTED: { status: 403, title: "Request origin rejected" },
@@ -27,6 +29,8 @@ const PROBLEM_TYPES = {
   EXCHANGE_RATE_UNAVAILABLE: { status: 409, title: "Exchange rate unavailable" },
   TRANSFER_DISABLED: { status: 409, title: "Transfer disabled" },
   INSUFFICIENT_BALANCE: { status: 409, title: "Insufficient balance" },
+  AUTHORIZATION_UNAVAILABLE: { status: 409, title: "Authorization unavailable" },
+  EVALUATION_CRITERION_INACTIVE: { status: 409, title: "Evaluation criterion inactive" },
   SUBSTITUTION_SOURCE_NOT_CONFIRMED: { status: 409, title: "Substitution source not confirmed" },
   MONTHLY_EVALUATION_IN_PROGRESS: { status: 409, title: "Monthly evaluation in progress" },
   IDEMPOTENCY_KEY_REUSED: { status: 409, title: "Idempotency key reused" },
@@ -84,10 +88,12 @@ export interface ProblemFieldError {
  * `status`は、同じコードで原因ごとに分ける状態コードとし、省略時はコードの既定の状態コードとする。
  * `evaluationMonths`・`lastCompletedMonth`は、月別設定の失敗した月と、途中の月で失敗したときに確定済みの最後の月とする。
  * `lastCompletedRow`は、CSVの途中の行で確定に失敗したときに確定済みの最後の行番号とする。
+ * `rejectedWinners`は、精算で拒否した落札者の位置と理由とする。
  */
 interface ProblemExtension {
   errors?: ProblemFieldError[];
   itemIndexes?: number[];
+  rejectedWinners?: RejectedWinner[];
   evaluationMonths?: string[];
   lastCompletedMonth?: string;
   lastCompletedRow?: number;

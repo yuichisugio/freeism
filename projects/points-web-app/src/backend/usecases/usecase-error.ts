@@ -1,3 +1,5 @@
+import type { RejectedWinner } from "../domain/settlements/settlement";
+
 /**
  * ユースケースが業務の条件で処理を止めた理由のコード。
  * HTTPの層が、同じコードのProblem Detailsへ変換する。
@@ -21,6 +23,8 @@ export type UsecaseErrorCode =
   | "EXCHANGE_RATE_UNAVAILABLE"
   | "TRANSFER_DISABLED"
   | "INSUFFICIENT_BALANCE"
+  | "AUTHORIZATION_UNAVAILABLE"
+  | "EVALUATION_CRITERION_INACTIVE"
   | "SUBSTITUTION_SOURCE_NOT_CONFIRMED"
   | "MONTHLY_EVALUATION_IN_PROGRESS"
   | "DEPENDENCY_UNAVAILABLE"
@@ -43,9 +47,11 @@ export type UsecaseErrorCode =
  * `retryAfter`は、待ち時間が分かる場合に`Retry-After`で返す値とする。
  * `evaluationMonths`は月別設定で失敗した月、`lastCompletedMonth`は途中の月で失敗したときに確定済みの最後の月とする。
  * `lastCompletedRow`は、CSVの途中の行で失敗したときに確定済みの最後の行番号とする。
+ * `rejectedWinners`は、精算で拒否した落札者の位置と理由とする。
  */
 export interface UsecaseErrorDetails {
   itemIndexes?: number[];
+  rejectedWinners?: RejectedWinner[];
   errors?: UsecaseFieldError[];
   status?: 502 | 503 | 504;
   retryAfter?: string;

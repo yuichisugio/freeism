@@ -35,6 +35,8 @@ function rowOf(
     evaluationMonth: "2026-11",
     evaluationAt: null,
     counterpartyUserId: null,
+    settlementClientId: null,
+    settlementClientName: null,
     ...rest,
     deltaAmount: parseAmount(deltaAmount),
   };
@@ -222,5 +224,31 @@ describe("履歴の表示", () => {
       counterpartyUserId: "user-receiver",
     });
     expect(describeRows(rows, false)[0]).not.toHaveProperty("counterpartyUserId");
+  });
+
+  it("精算したサービスのClient IDと名前を、本人と公開の両方に返し、クライアントの削除後は名前をnullにする", () => {
+    const settlementOf = (settlementClientName: string | null) => [
+      rowOf("ledger-settlement", {
+        entryType: "SETTLEMENT_DEBIT",
+        deltaAmount: "-60",
+        evaluationMonth: null,
+        settlementClientId: "client-markets",
+        settlementClientName,
+      }),
+    ];
+
+    expect(describeRows(settlementOf("Markets"), true)[0]).toMatchObject({
+      kind: "SETTLEMENT",
+      settlementClient: { clientId: "client-markets", name: "Markets" },
+    });
+    expect(describeRows(settlementOf("Markets"), false)[0]).toMatchObject({
+      settlementClient: { clientId: "client-markets", name: "Markets" },
+    });
+    expect(describeRows(settlementOf(null), false)[0]).toMatchObject({
+      settlementClient: { clientId: "client-markets", name: null },
+    });
+    expect(describeRows([rowOf("ledger-evaluation")], true)[0]).not.toHaveProperty(
+      "settlementClient",
+    );
   });
 });

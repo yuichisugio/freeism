@@ -35,11 +35,13 @@ import {
 import { createPointHistoryRoutes } from "./http/routes/point-history-routes";
 import { createSearchRoutes } from "./http/routes/search-routes";
 import { createSettingsRestoreRoutes } from "./http/routes/settings-restore-routes";
+import { createSettlementRoutes } from "./http/routes/settlement-routes";
 import { createTransferRoutes } from "./http/routes/transfer-routes";
 import { createUserProfileRoutes } from "./http/routes/user-profile-routes";
 import { createHttpAccountsGateway } from "./infrastructure/accounts/http-accounts-gateway";
 import { getAuth } from "./infrastructure/auth/auth";
 import { d1CallBudgetOf } from "./infrastructure/db/counting-d1-database";
+import { BatchedDpopReplayStore } from "./infrastructure/auth/batched-dpop-replay-store";
 import { BetterAuthOAuthClientRegistry } from "./infrastructure/auth/better-auth-oauth-client-registry";
 import { BetterAuthTargetAdminRepository } from "./infrastructure/auth/better-auth-target-admin-repository";
 import { D1AccountsConnectionRepository } from "./infrastructure/db/repositories/d1-accounts-connection-repository";
@@ -64,6 +66,7 @@ import { D1PointPackageRepository } from "./infrastructure/db/repositories/d1-po
 import { D1ProfileSectionRepository } from "./infrastructure/db/repositories/d1-profile-section-repository";
 import { D1SearchRepository } from "./infrastructure/db/repositories/d1-search-repository";
 import { D1SettingsRestoreRepository } from "./infrastructure/db/repositories/d1-settings-restore-repository";
+import { D1SettlementRepository } from "./infrastructure/db/repositories/d1-settlement-repository";
 import { D1TransferRepository } from "./infrastructure/db/repositories/d1-transfer-repository";
 import { D1UserRepository } from "./infrastructure/db/repositories/d1-user-repository";
 import {
@@ -198,6 +201,15 @@ export function createApp() {
       "/",
       createExchangeRoutes({
         createExchangeRepository: (env) => new D1ExchangeRepository(drizzle(env.DB)),
+        createIdempotencyDependencies,
+        logWriter: structuredLogWriter,
+      }),
+    )
+    .route(
+      "/",
+      createSettlementRoutes({
+        createSettlementRepository: (env) => new D1SettlementRepository(drizzle(env.DB)),
+        createDpopReplayStore: (env) => new BatchedDpopReplayStore(drizzle(env.DB)),
         createIdempotencyDependencies,
         logWriter: structuredLogWriter,
       }),

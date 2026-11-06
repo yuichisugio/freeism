@@ -35,6 +35,16 @@ export const rateLimit = createMiddleware<V1Env>(async function rateLimit(c, nex
 });
 
 /**
+ * 一括精算の要求を、Access Tokenで確かめた呼び出し元のClient IDの枠で1回数える。
+ * 落札者の人数は数えず、超過は`429 RATE_LIMITED`とする。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#rate-limit
+ * @see ../routes/settlement-routes.worker.test.ts
+ */
+export function rateLimitClient<E extends V1Env>(c: Context<E>, clientId: string): Promise<void> {
+  return consumeOrReject(c.env.RATE_LIMITER, { clientId });
+}
+
+/**
  * Better Auth配下の管理・設定操作を、Points独自APIと同じ操作主体の枠で数える。
  * Better Auth自身の回数制限は、このあとにBetter Authが適用する。
  */

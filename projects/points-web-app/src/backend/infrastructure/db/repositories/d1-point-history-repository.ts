@@ -15,6 +15,7 @@ import type {
   PointHistoryQuery,
   PointHistoryRepository,
 } from "../../../usecases/ports/point-history-repository";
+import { oauthClient } from "../schema/auth";
 import { evaluationCriterion } from "../schema/evaluation-criterion";
 import { pointAmountVisibility, pointLedgerEntry } from "../schema/point-ledger";
 
@@ -118,6 +119,9 @@ export class D1PointHistoryRepository implements PointHistoryRepository {
         evaluationMonth: entry.evaluationMonth,
         evaluationAt: origin.evaluationAt,
         counterpartyUserId: this.counterpartyUserId(),
+        // 精算の呼び出し元は元取引の初回行だけに保存し、クライアントの行が削除されても記録を残す。
+        settlementClientId: origin.settlementClientId,
+        settlementClientName: oauthClient.name,
       })
       .from(page)
       // SQLiteは`CROSS JOIN`の左右を入れ替えないため、本人の全部の行ではなく、ページの実行単位から元取引の索引で行を読む。
@@ -125,6 +129,7 @@ export class D1PointHistoryRepository implements PointHistoryRepository {
       .innerJoin(target, eq(target.id, entry.targetLedgerEntryId))
       .innerJoin(evaluationCriterion, eq(evaluationCriterion.id, entry.evaluationCriterionId))
       .innerJoin(origin, eq(origin.id, entry.originLedgerEntryId))
+      .leftJoin(oauthClient, eq(oauthClient.clientId, origin.settlementClientId))
       .where(
         and(
           eq(entry.originLedgerEntryId, page.originLedgerEntryId),
