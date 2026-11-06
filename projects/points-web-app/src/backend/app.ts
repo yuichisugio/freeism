@@ -22,6 +22,7 @@ import { createExchangeRoutes } from "./http/routes/exchange-routes";
 import { createMonthlyEvaluationSettingRoutes } from "./http/routes/monthly-evaluation-setting-routes";
 import { createNotificationRoutes } from "./http/routes/notification-routes";
 import { createOAuthClientAdminRoutes } from "./http/routes/oauth-client-admin-routes";
+import { createOAuthConsentRoutes } from "./http/routes/oauth-consent-routes";
 import {
   createOAuthClientRoutes,
   type OAuthClientRouteDependencies,
@@ -40,6 +41,7 @@ import { createTransferRoutes } from "./http/routes/transfer-routes";
 import { createUserProfileRoutes } from "./http/routes/user-profile-routes";
 import { createHttpAccountsGateway } from "./infrastructure/accounts/http-accounts-gateway";
 import { getAuth } from "./infrastructure/auth/auth";
+import { verifyOAuthQuery } from "./infrastructure/auth/oauth-query";
 import { d1CallBudgetOf } from "./infrastructure/db/counting-d1-database";
 import { BatchedDpopReplayStore } from "./infrastructure/auth/batched-dpop-replay-store";
 import { BetterAuthOAuthClientRegistry } from "./infrastructure/auth/better-auth-oauth-client-registry";
@@ -261,6 +263,13 @@ export function createApp() {
     .route("/", createNotificationRoutes({ createNotificationRepository }))
     .route("/", createOAuthClientRoutes(oauthClientDependencies))
     .route("/", createOAuthClientAdminRoutes(oauthClientDependencies))
+    .route(
+      "/",
+      createOAuthConsentRoutes({
+        createOAuthClientRepository: oauthClientDependencies.createOAuthClientRepository,
+        verifyOAuthQuery,
+      }),
+    )
     .route(
       "/",
       createDataExportRoutes({

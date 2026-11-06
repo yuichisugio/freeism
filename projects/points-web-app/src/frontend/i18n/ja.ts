@@ -29,6 +29,8 @@ export const ja = {
     MALFORMED_REQUEST: "要求の形式が正しくありません。画面を再読み込みしてやり直してください。",
     IDEMPOTENCY_KEY_REQUIRED:
       "確定の要求に必要な情報が足りません。画面を再読み込みしてやり直してください。",
+    OAUTH_QUERY_INVALID:
+      "連携の手続きが無効か、期限が切れています。連携先のアプリから最初からやり直してください。",
     AUTHENTICATION_REQUIRED: "ログインが必要です。ログインしてからやり直してください。",
     INVALID_ACCESS_TOKEN: "認証の情報が無効です。ログインし直してください。",
     INSUFFICIENT_SCOPE: "この操作は許可されていません。",
@@ -188,6 +190,46 @@ export const ja = {
     unknown: "認証に失敗しました。もう一度ログインしてください。",
     code: "エラーコード：{code}",
     retry: "もう一度ログインする",
+  },
+  oauthLogin: {
+    title: "ログインして連携を続ける",
+    description:
+      "外部アプリとの連携を続けるには、Pointsにログインしてください。ログインした後、必要に応じて連携の内容を確認する画面へ進みます。",
+    reauthentication: "連携先のアプリが、もう一度のログインを求めています。",
+    resuming: "連携を続けています。",
+    startFailed:
+      "ログインを始められませんでした。時間が経った場合は、連携先のアプリから最初からやり直してください。",
+    resumeFailed:
+      "連携を続けられませんでした。時間が経った場合は、連携先のアプリから最初からやり直してください。",
+    selectAccountTitle: "連携するアカウントを選ぶ",
+    selectAccountDescription: "外部アプリと連携するPointsアカウントを選んでください。",
+    otherAccount: "別のアカウントでログイン",
+  },
+  oauthConsent: {
+    title: "アプリとの連携",
+    request: "「{name}」が、あなたのPointsアカウントの利用を求めています。",
+    signedInAs: "ログイン中のアカウント：{name}（ユーザーID：{userId}）",
+    appUri: "アプリの紹介ページ",
+    clientId: "Client ID：{clientId}",
+    redirectOrigin: "許可・拒否の後は、{origin} へ戻ります。",
+    scopesTitle: "このアプリに許可する内容",
+    scopes: {
+      openid: "Pointsのユーザーとして、あなたを識別します（ユーザーIDを渡します）。",
+      offline_access: "あなたがPointsを開いていない間も、このアプリが連携を更新して使い続けます。",
+      "points:read":
+        "ポイント・履歴・通知・設定などを読み取ります。非公開の情報と、管理者として見られる情報も含みます。",
+      "points:edit":
+        "管理者の権限を使わない変更を行います。プロフィールと公開設定、評価軸・パッケージの作成、公式パッケージと自動分配の設定、譲渡・交換・受領、通知の既読・未読の変更と削除、設定の復元のほか、落札の支払いでポイントを引き落とします。",
+      "points:admin":
+        "管理者の権限を使う変更を行います。評価軸・パッケージの更新と削除、交換倍率、管理者の追加と解除、直接評価、月別評価、お知らせの送信、Accounts接続先の管理を含みます。",
+    },
+    displayName:
+      "あなたの表示名を、このアプリへ提供します。プロフィールを非公開にしていても提供します。",
+    revocable: "許可した後も、設定からいつでも取り消せます。",
+    approve: "許可する",
+    deny: "拒否する",
+    decisionFailed:
+      "連携を確定できませんでした。時間が経った場合は、連携先のアプリから最初からやり直してください。",
   },
   pendingPage: {
     description: "この画面は準備中です。",

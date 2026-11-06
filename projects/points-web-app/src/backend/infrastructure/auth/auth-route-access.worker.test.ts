@@ -29,6 +29,7 @@ describe("Points独自APIへ置き換えた標準の経路", () => {
     ["POST", "/api/auth/oauth2/update-client"],
     ["POST", "/api/auth/oauth2/client/rotate-secret"],
     ["POST", "/api/auth/oauth2/delete-client"],
+    ["GET", "/api/auth/oauth2/public-client?client_id={clientId}"],
   ])("ログイン中でも %s %s は 404 にする", async (method, path) => {
     const { browser } = await signInAsNewUser();
     const { clientId } = await registerOAuthClient(browser);

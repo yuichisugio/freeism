@@ -89,11 +89,13 @@ export interface TestAuthorization {
  * 認可要求の値。
  * `resource`は既定でPoints APIの資源とし、`null`なら送らない。
  * `redirectUri`は既定でテストのredirect URIとする。
+ * `prompt`は、指定したときだけ送る。
  */
 export interface TestAuthorizationRequest {
   scope: string;
   resource?: string | null;
   redirectUri?: string;
+  prompt?: string;
 }
 
 /**
@@ -334,7 +336,7 @@ function dpopHandleOf(metadata: Client, dpopKey: CryptoKeyPair): DPoPHandle {
 
 /**
  * ブラウザの本人として、PKCE S256・state・nonceを付けて認可を要求する。
- * 同意画面へ移されたら同意し、callbackへ戻るURLを返す。
+ * 同意画面へ移されたら、画面と同じく表示前の確認を通してから同意し、callbackへ戻るURLを返す。
  */
 export async function authorizeClient(
   browser: TestBrowser,
@@ -345,13 +347,27 @@ export async function authorizeClient(
   if (response.status !== 302) throw new Error(`認可要求が失敗しました: ${response.status}`);
   const location = new URL(response.headers.get("location") ?? "", APP_ORIGIN);
   if (location.origin !== APP_ORIGIN) return { callback: location, ...values };
+  const oauthQuery = location.search.slice(1);
+  const preview = await previewOAuthConsent(browser, oauthQuery);
+  if (!preview.ok) throw new Error(`同意画面の確認が失敗しました: ${preview.status}`);
   const consent = await browser.postJson("/api/auth/oauth2/consent", {
     accept: true,
-    oauth_query: location.search.slice(1),
+    oauth_query: oauthQuery,
   });
   if (!consent.ok) throw new Error(`同意が失敗しました: ${consent.status}`);
   const { url } = await consent.json<{ url: string }>();
   return { callback: new URL(url), ...values };
+}
+
+/**
+ * 同意画面の表示前の確認を、署名付きのクエリで要求する。
+ */
+export function previewOAuthConsent(browser: TestBrowser, oauthQuery: string): Promise<Response> {
+  return browser.fetch("/api/v1/me/oauth-consent/preview", {
+    method: "QUERY",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ oauthQuery }),
+  });
 }
 
 /**
@@ -364,6 +380,7 @@ export async function requestAuthorization(
     scope,
     resource = POINTS_API_RESOURCE,
     redirectUri = TEST_REDIRECT_URI,
+    prompt,
   }: TestAuthorizationRequest,
 ): Promise<{ response: Response } & Omit<TestAuthorization, "callback">> {
   const state = generateRandomState();
@@ -380,6 +397,7 @@ export async function requestAuthorization(
     code_challenge: await calculatePKCECodeChallenge(codeVerifier),
     code_challenge_method: "S256",
     ...(resource === null ? {} : { resource }),
+    ...(prompt === undefined ? {} : { prompt }),
   }).toString();
   const response = await browser.fetch(`${url.pathname}${url.search}`);
   return { response, redirectUri, state, nonce, codeVerifier };

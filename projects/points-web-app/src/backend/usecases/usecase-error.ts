@@ -7,6 +7,7 @@ import type { RejectedWinner } from "../domain/settlements/settlement";
 export type UsecaseErrorCode =
   | "PERMISSION_DENIED"
   | "INSUFFICIENT_SCOPE"
+  | "OAUTH_QUERY_INVALID"
   | "RESOURCE_NOT_FOUND"
   | "VERSION_CONFLICT"
   | "IDEMPOTENCY_KEY_REUSED"

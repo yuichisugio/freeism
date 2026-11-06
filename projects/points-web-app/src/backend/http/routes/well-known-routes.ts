@@ -6,7 +6,8 @@ import { oauthProviderResourceClient } from "@better-auth/oauth-provider/resourc
 import { Hono } from "hono";
 
 import { getAuth } from "../../infrastructure/auth/auth";
-import { POINTS_SCOPES, pointsApiResource } from "../../infrastructure/auth/oauth-provider-options";
+import { POINTS_SCOPES } from "../../../shared/utils/oauth-scopes";
+import { pointsApiResource } from "../../infrastructure/auth/oauth-provider-options";
 import type { ApiEnv } from "../api-env";
 
 /**

@@ -4,27 +4,10 @@ import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/a
 import { jwt } from "better-auth/plugins/jwt";
 import * as v from "valibot";
 
+import { OAUTH_SCOPES } from "../../../shared/utils/oauth-scopes";
 import { jwksSchema } from "../../domain/oauth-clients/oauth-client";
 import { isOperableUser } from "../../domain/users/app-admin";
 import type { PointsStatus } from "../../domain/users/points-user";
-
-/**
- * Points独自の業務scope。
- * 各scopeはほかのscopeを含まない。
- * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#開発者向けoauthクライアント管理
- */
-export const POINTS_SCOPES = ["points:read", "points:edit", "points:admin"] as const;
-
-/**
- * Points独自の業務scopeの1つ。
- */
-export type PointsScope = (typeof POINTS_SCOPES)[number];
-
-/**
- * OAuth Providerが受け付けるscope。
- * 標準の`email`は、本人識別に使わない代用メールを外部アプリへ渡さないよう含めない。
- */
-const OAUTH_SCOPES = ["openid", "profile", "offline_access", ...POINTS_SCOPES] as const;
 
 /**
  * DPoP proofで受け付ける署名方式。
@@ -34,7 +17,7 @@ export const DPOP_SIGNING_ALGORITHMS = ["EdDSA"] as const;
 
 /**
  * OAuth Providerの画面のパス。
- * 認可要求にログインが必要なときはログイン画面へ、同意が必要なときは同意画面へ、署名付きのクエリを付けて移す。
+ * 認可要求にログインが必要なときと、外部アプリがアカウントの選択を求めたときはログイン画面へ、同意が必要なときは同意画面へ、署名付きのクエリを付けて移す。
  */
 const LOGIN_PAGE_PATH = "/login";
 const CONSENT_PAGE_PATH = "/oauth/consent";
@@ -62,7 +45,7 @@ const REFRESH_TOKEN_EXPIRES_IN_SECONDS = 7_776_000;
 const REFRESH_TOKEN_REUSE_INTERVAL_SECONDS = 30;
 
 /**
- * Points独自APIに置き換える、OAuth Providerのクライアント管理の標準のHTTP経路と、セッションからJWTを出すJWTプラグインの経路。
+ * Points独自APIに置き換える、OAuth Providerのクライアント管理・同意画面のアプリ情報の標準のHTTP経路と、セッションからJWTを出すJWTプラグインの経路。
  * サーバーからの`auth.api.*`の呼び出しは、`disabledPaths`の影響を受けない。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#better-auth共通設定
  */
@@ -74,6 +57,7 @@ export const OAUTH_PROVIDER_DISABLED_PATHS = [
   "/oauth2/update-client",
   "/oauth2/client/rotate-secret",
   "/oauth2/delete-client",
+  "/oauth2/public-client",
 ] as const;
 
 /**
@@ -90,11 +74,14 @@ export function pointsApiResource(origin: string): string {
  * セッションからJWTを出さないよう、`get-session`の`set-auth-jwt`ヘッダーを付けない。
  * Points APIの資源はDPoPの鍵に結び付くTokenだけを発行し、クライアントと資源の紐付けの行は作らない。
  * 退会済み・ログイン停止中の本人の認可コードの交換とRefresh Tokenの更新は、Tokenを作る前に`invalid_grant`で拒否する。
+ * アカウントの選択は、外部アプリが`prompt=select_account`で求めたときだけ、ログイン画面で行う。
  * 本人が同意を取り消すと、その本人とクライアントのRefresh Tokenと不透明なAccess Tokenも消す。
  * クライアントが標準の`rotate-keys`で送る公開鍵は、登録と同じ条件で検査する。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#開発者向けoauthクライアント管理
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#access-tokenとresource-apiの検証
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#同意と連携の開始
  * @see ./oauth-provider.worker.test.ts
+ * @see ../../http/routes/oauth-consent-routes.worker.test.ts
  */
 export function createOAuthProviderPlugins(origin: string) {
   return [
@@ -128,6 +115,7 @@ export function createOAuthProviderPlugins(origin: string) {
           : undefined,
       loginPage: LOGIN_PAGE_PATH,
       consentPage: CONSENT_PAGE_PATH,
+      selectAccount: { page: LOGIN_PAGE_PATH, shouldRedirect: () => false },
       customTokenResponseFields: ({ user }) => {
         if (user) rejectUnavailableTokenOwner(user);
         return {};

@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as LicensesRouteImport } from './routes/licenses'
+import { Route as LoginRouteImport } from './routes/login'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as TermsRouteImport } from './routes/terms'
@@ -22,6 +23,7 @@ import { Route as DocsApiRouteImport } from './routes/docs/api'
 import { Route as DocsConceptRouteImport } from './routes/docs/concept'
 import { Route as DocsUsageRouteImport } from './routes/docs/usage'
 import { Route as NotificationsIndexRouteImport } from './routes/notifications/index'
+import { Route as OauthConsentRouteImport } from './routes/oauth/consent'
 import { Route as SettingsIndexRouteImport } from './routes/settings/index'
 import { Route as SettingsConnectionsRouteImport } from './routes/settings/connections'
 import { Route as SettingsManagedRouteImport } from './routes/settings/managed'
@@ -34,6 +36,11 @@ const IndexRoute = IndexRouteImport.update({
 const LicensesRoute = LicensesRouteImport.update({
   id: '/licenses',
   path: '/licenses',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrivacyRoute = PrivacyRouteImport.update({
@@ -91,6 +98,11 @@ const NotificationsIndexRoute = NotificationsIndexRouteImport.update({
   path: '/notifications/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OauthConsentRoute = OauthConsentRouteImport.update({
+  id: '/oauth/consent',
+  path: '/oauth/consent',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SettingsIndexRoute = SettingsIndexRouteImport.update({
   id: '/settings/',
   path: '/settings/',
@@ -110,6 +122,7 @@ const SettingsManagedRoute = SettingsManagedRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/licenses': typeof LicensesRoute
+  '/login': typeof LoginRoute
   '/privacy': typeof PrivacyRoute
   '/search': typeof SearchRoute
   '/terms': typeof TermsRoute
@@ -119,6 +132,7 @@ export interface FileRoutesByFullPath {
   '/docs/api': typeof DocsApiRoute
   '/docs/concept': typeof DocsConceptRoute
   '/docs/usage': typeof DocsUsageRoute
+  '/oauth/consent': typeof OauthConsentRoute
   '/settings/connections': typeof SettingsConnectionsRoute
   '/settings/managed': typeof SettingsManagedRoute
   '/docs/': typeof DocsIndexRoute
@@ -128,6 +142,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/licenses': typeof LicensesRoute
+  '/login': typeof LoginRoute
   '/privacy': typeof PrivacyRoute
   '/search': typeof SearchRoute
   '/terms': typeof TermsRoute
@@ -137,6 +152,7 @@ export interface FileRoutesByTo {
   '/docs/api': typeof DocsApiRoute
   '/docs/concept': typeof DocsConceptRoute
   '/docs/usage': typeof DocsUsageRoute
+  '/oauth/consent': typeof OauthConsentRoute
   '/settings/connections': typeof SettingsConnectionsRoute
   '/settings/managed': typeof SettingsManagedRoute
   '/docs': typeof DocsIndexRoute
@@ -147,6 +163,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/licenses': typeof LicensesRoute
+  '/login': typeof LoginRoute
   '/privacy': typeof PrivacyRoute
   '/search': typeof SearchRoute
   '/terms': typeof TermsRoute
@@ -156,6 +173,7 @@ export interface FileRoutesById {
   '/docs/api': typeof DocsApiRoute
   '/docs/concept': typeof DocsConceptRoute
   '/docs/usage': typeof DocsUsageRoute
+  '/oauth/consent': typeof OauthConsentRoute
   '/settings/connections': typeof SettingsConnectionsRoute
   '/settings/managed': typeof SettingsManagedRoute
   '/docs/': typeof DocsIndexRoute
@@ -167,6 +185,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/licenses'
+    | '/login'
     | '/privacy'
     | '/search'
     | '/terms'
@@ -176,6 +195,7 @@ export interface FileRouteTypes {
     | '/docs/api'
     | '/docs/concept'
     | '/docs/usage'
+    | '/oauth/consent'
     | '/settings/connections'
     | '/settings/managed'
     | '/docs/'
@@ -185,6 +205,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/licenses'
+    | '/login'
     | '/privacy'
     | '/search'
     | '/terms'
@@ -194,6 +215,7 @@ export interface FileRouteTypes {
     | '/docs/api'
     | '/docs/concept'
     | '/docs/usage'
+    | '/oauth/consent'
     | '/settings/connections'
     | '/settings/managed'
     | '/docs'
@@ -203,6 +225,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/licenses'
+    | '/login'
     | '/privacy'
     | '/search'
     | '/terms'
@@ -212,6 +235,7 @@ export interface FileRouteTypes {
     | '/docs/api'
     | '/docs/concept'
     | '/docs/usage'
+    | '/oauth/consent'
     | '/settings/connections'
     | '/settings/managed'
     | '/docs/'
@@ -222,6 +246,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   LicensesRoute: typeof LicensesRoute
+  LoginRoute: typeof LoginRoute
   PrivacyRoute: typeof PrivacyRoute
   SearchRoute: typeof SearchRoute
   TermsRoute: typeof TermsRoute
@@ -231,6 +256,7 @@ export interface RootRouteChildren {
   DocsApiRoute: typeof DocsApiRoute
   DocsConceptRoute: typeof DocsConceptRoute
   DocsUsageRoute: typeof DocsUsageRoute
+  OauthConsentRoute: typeof OauthConsentRoute
   SettingsConnectionsRoute: typeof SettingsConnectionsRoute
   SettingsManagedRoute: typeof SettingsManagedRoute
   DocsIndexRoute: typeof DocsIndexRoute
@@ -252,6 +278,13 @@ declare module '@tanstack/react-router' {
       path: '/licenses'
       fullPath: '/licenses'
       preLoaderRoute: typeof LicensesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/privacy': {
@@ -331,6 +364,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NotificationsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/oauth/consent': {
+      id: '/oauth/consent'
+      path: '/oauth/consent'
+      fullPath: '/oauth/consent'
+      preLoaderRoute: typeof OauthConsentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings/': {
       id: '/settings/'
       path: '/settings'
@@ -358,6 +398,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   LicensesRoute: LicensesRoute,
+  LoginRoute: LoginRoute,
   PrivacyRoute: PrivacyRoute,
   SearchRoute: SearchRoute,
   TermsRoute: TermsRoute,
@@ -367,6 +408,7 @@ const rootRouteChildren: RootRouteChildren = {
   DocsApiRoute: DocsApiRoute,
   DocsConceptRoute: DocsConceptRoute,
   DocsUsageRoute: DocsUsageRoute,
+  OauthConsentRoute: OauthConsentRoute,
   SettingsConnectionsRoute: SettingsConnectionsRoute,
   SettingsManagedRoute: SettingsManagedRoute,
   DocsIndexRoute: DocsIndexRoute,

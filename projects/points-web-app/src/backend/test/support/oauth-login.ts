@@ -56,11 +56,17 @@ function accountIdOf(login: TestLogin): string {
 /**
  * Google・GitHubでログインし、認証元からPointsのcallbackへ戻った応答を返す。
  * ログイン済みのブラウザでは、アカウントの追加になる。
+ * `oauthQuery`は、OAuth Providerのログイン画面からのログインで、画面の標準のクライアントが付ける署名付きのクエリとする。
  */
-export async function signInWith(browser: TestBrowser, login: TestLogin): Promise<Response> {
+export async function signInWith(
+  browser: TestBrowser,
+  login: TestLogin,
+  { oauthQuery }: { oauthQuery?: string } = {},
+): Promise<Response> {
   const start = await browser.postJson("/api/auth/sign-in/social", {
     provider: login.provider,
     callbackURL: "/",
+    oauth_query: oauthQuery,
   });
   return returnFromProvider(browser, start, login);
 }
@@ -109,6 +115,17 @@ export async function linkLoginAccount(browser: TestBrowser, login: TestLogin): 
 }
 
 /**
+ * 標準のmulti-sessionで、同じブラウザでログイン済みの本人へ切り替える。
+ */
+export async function switchActiveSession(browser: TestBrowser, userId: string): Promise<void> {
+  const sessions = await (
+    await browser.fetch("/api/auth/multi-session/list-device-sessions")
+  ).json<{ session: { token: string }; user: { id: string } }[]>();
+  const sessionToken = sessions.find(({ user }) => user.id === userId)!.session.token;
+  await browser.postJson("/api/auth/multi-session/set-active", { sessionToken });
+}
+
+/**
  * Google・GitHubのアカウントに対応するPointsユーザーのIDを、標準AccountからD1で引く。
  * 対応する本人がいなければ例外にする。
  */
@@ -138,7 +155,10 @@ async function returnFromProvider(
   const state = new URL(url).searchParams.get("state") ?? "";
   outboundNetwork.use(...providerHandlers(login));
   const query = new URLSearchParams({ code: "test-authorization-code", state });
-  return browser.fetch(`/api/auth/callback/${login.provider}?${query}`);
+  // 認証元からcallbackへは、ブラウザの画面の移動で戻る。
+  return browser.fetch(`/api/auth/callback/${login.provider}?${query}`, {
+    headers: { "sec-fetch-mode": "navigate" },
+  });
 }
 
 /**

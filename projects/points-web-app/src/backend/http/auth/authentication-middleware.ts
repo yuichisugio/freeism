@@ -10,7 +10,7 @@ import {
   rejectedAccessTokenError,
   verifyPointsAccessToken,
 } from "../../infrastructure/auth/oauth-access-token";
-import type { PointsScope } from "../../infrastructure/auth/oauth-provider-options";
+import type { PointsScope } from "../../../shared/utils/oauth-scopes";
 import {
   type CookieSessionUser,
   findAccessTokenOwner,
@@ -64,7 +64,7 @@ export const isAccountReopening = createRouteMatcher(ACCOUNT_REOPENING_ROUTES);
 
 /**
  * Cookieセッションだけで受け付け、OAuth認証では受け付けない経路。
- * OAuthクライアントの管理と、退会と再開が対象で、どのメソッドも含める。
+ * OAuthクライアントの管理、同意画面の表示前の確認、退会と再開が対象で、どのメソッドも含める。
  * `/api/v1/oauth-clients/*`は、`/api/v1/oauth-clients`にも一致する。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#開発者向けoauthクライアント管理
  */
@@ -74,6 +74,7 @@ const COOKIE_SESSION_ONLY_PATHS = [
   "/api/v1/me/closure/preview",
   "/api/v1/me/reopening",
   "/api/v1/me/reopening/preview",
+  "/api/v1/me/oauth-consent/preview",
 ] as const;
 
 /**

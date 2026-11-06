@@ -16,6 +16,7 @@ import type { RequestIdEnv } from "./api-env";
 const PROBLEM_TYPES = {
   MALFORMED_REQUEST: { status: 400, title: "Malformed request" },
   IDEMPOTENCY_KEY_REQUIRED: { status: 400, title: "Idempotency key required" },
+  OAUTH_QUERY_INVALID: { status: 400, title: "OAuth query invalid" },
   AUTHENTICATION_REQUIRED: { status: 401, title: "Authentication required" },
   INVALID_ACCESS_TOKEN: { status: 401, title: "Invalid access token" },
   INSUFFICIENT_SCOPE: { status: 403, title: "Insufficient scope" },

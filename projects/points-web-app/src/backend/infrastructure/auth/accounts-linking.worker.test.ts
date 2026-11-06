@@ -21,6 +21,7 @@ import {
   googleLogin,
   signInAsNewUser,
   signInWith,
+  switchActiveSession,
 } from "../../test/support/oauth-login";
 import { APP_ORIGIN, createTestBrowser, type TestBrowser } from "../../test/support/test-browser";
 import { updateUserRow } from "../../test/support/user-rows";
@@ -50,17 +51,6 @@ function newSub(): string {
 function errorOf(response: Response): string | null {
   const location = response.headers.get("location") ?? "";
   return new URL(location, APP_ORIGIN).searchParams.get("error");
-}
-
-/**
- * 標準のmulti-sessionで、同じブラウザでログイン済みの本人へ切り替える。
- */
-async function switchActiveSession(browser: TestBrowser, userId: string): Promise<void> {
-  const sessions = await (
-    await browser.fetch("/api/auth/multi-session/list-device-sessions")
-  ).json<{ session: { token: string }; user: { id: string } }[]>();
-  const sessionToken = sessions.find(({ user }) => user.id === userId)!.session.token;
-  await browser.postJson("/api/auth/multi-session/set-active", { sessionToken });
 }
 
 /**

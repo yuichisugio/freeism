@@ -1,23 +1,39 @@
-import { getGlobalBroadcastChannel } from "better-auth/client";
+import { oauthProviderClient } from "@better-auth/oauth-provider/client";
+import { getGlobalBroadcastChannel, type RequestContext } from "better-auth/client";
 import { multiSessionClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 
 import { readLanguage } from "../i18n/language";
 
 /**
+ * Better Authへの要求に、選択中の表示言語を`Accept-Language`で付ける。
+ * サーバーの`@better-auth/i18n`が、認証エラーを翻訳する。
+ */
+const fetchOptions = {
+  onRequest: (context: RequestContext) => {
+    context.headers.set("Accept-Language", readLanguage());
+  },
+};
+
+/**
  * 同一originの`/api/auth`を呼ぶBetter Authのクライアント。
  * 複数のPointsアカウントの保持と切替に、標準のmultiSessionを使う。
- * 要求には選択中の表示言語を`Accept-Language`で付け、サーバーの`@better-auth/i18n`が認証エラーを翻訳する。
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#複数のpointsアカウントの切り替え
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#多言語に対応
  */
-export const authClient = createAuthClient({
-  plugins: [multiSessionClient()],
-  fetchOptions: {
-    onRequest: (context) => {
-      context.headers.set("Accept-Language", readLanguage());
-    },
-  },
+export const authClient = createAuthClient({ plugins: [multiSessionClient()], fetchOptions });
+
+/**
+ * 外部アプリの認可の途中のログイン画面・同意画面で、認可を進める要求だけに使うBetter Authのクライアント。
+ * 標準の`oauthProviderClient`が、画面のURLの署名付きのクエリをGET以外の要求へ付ける。
+ * サーバーは、そのクエリを付けたログインの後・再開・同意の確定で標準の認可の処理を続け、標準のクライアントが返った移動先へ画面を移す。
+ * ヘッダーの切替・ログアウト・アカウントの追加は`authClient`で送り、認可を進めない。
+ * @see ../../../docs/specification/v0.2.1/details/all.ja.md#同意と連携の開始
+ * @see ../routes/login.test.tsx
+ */
+export const oauthAuthClient = createAuthClient({
+  plugins: [oauthProviderClient()],
+  fetchOptions,
 });
 
 /**

@@ -86,7 +86,7 @@ describe("ログインのモーダル", () => {
       .toEqual(["/"]);
   });
 
-  it("ログインを始められなければ、モーダルに失敗を表示する", async () => {
+  it("ログインを始められなければ、モーダルに失敗を表示し、閉じて開き直すと失敗の表示を消す", async () => {
     const user = userEvent.setup();
     server.use(
       http.post("/api/auth/sign-in/social", () =>
@@ -101,5 +101,12 @@ describe("ログインのモーダル", () => {
     expect((await screen.findByRole("alert")).textContent).toContain(
       "ログインを始められませんでした",
     );
+
+    const dialog = screen.getByRole("dialog", { name: "ログイン" });
+    await user.click(within(dialog).getAllByRole("button", { name: "閉じる" })[0]!);
+    await user.click(await screen.findByRole("button", { name: "ログイン" }));
+
+    expect(await screen.findByRole("button", { name: "Googleで続ける" })).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

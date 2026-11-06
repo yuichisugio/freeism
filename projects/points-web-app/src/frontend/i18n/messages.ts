@@ -1,3 +1,4 @@
+import type { OAuthScope } from "../../shared/utils/oauth-scopes";
 import type { PointsErrorCode } from "../../shared/contracts/problem-details";
 import { en } from "./en";
 import { ja } from "./ja";
@@ -151,6 +152,41 @@ export interface Messages {
     /** `{code}`は認証エラーのコード。 */
     code: string;
     retry: string;
+  };
+  oauthLogin: {
+    title: string;
+    description: string;
+    /** 外部アプリがもう一度のログインを求めている案内。 */
+    reauthentication: string;
+    /** ログイン済みの本人の認可を続けている間の案内。 */
+    resuming: string;
+    startFailed: string;
+    resumeFailed: string;
+    /** 外部アプリがアカウントの選択を求めたときの見出し。 */
+    selectAccountTitle: string;
+    selectAccountDescription: string;
+    /** ログイン中のアカウント以外で連携するときの、ログインのボタンの見出し。 */
+    otherAccount: string;
+  };
+  oauthConsent: {
+    title: string;
+    /** `{name}`はアプリ名。 */
+    request: string;
+    /** `{name}`はログイン中の本人の表示名、`{userId}`はユーザーID。 */
+    signedInAs: string;
+    appUri: string;
+    /** `{clientId}`はClient ID。 */
+    clientId: string;
+    /** `{origin}`は承認・拒否の後に戻る先のorigin。 */
+    redirectOrigin: string;
+    scopesTitle: string;
+    /** scopeごとに委任する内容。`profile`は`displayName`で説明する。 */
+    scopes: Record<Exclude<OAuthScope, "profile">, string>;
+    displayName: string;
+    revocable: string;
+    approve: string;
+    deny: string;
+    decisionFailed: string;
   };
   pendingPage: {
     description: string;

@@ -29,6 +29,8 @@ export const en = {
     MALFORMED_REQUEST: "The request is malformed. Reload the page and try again.",
     IDEMPOTENCY_KEY_REQUIRED:
       "The request is missing required information. Reload the page and try again.",
+    OAUTH_QUERY_INVALID:
+      "This authorization request is invalid or has expired. Start again from the app you are connecting.",
     AUTHENTICATION_REQUIRED: "Sign in to continue.",
     INVALID_ACCESS_TOKEN: "Your credentials are invalid. Sign in again.",
     INSUFFICIENT_SCOPE: "This operation is not allowed.",
@@ -192,6 +194,45 @@ export const en = {
     unknown: "Authentication failed. Sign in again.",
     code: "Error code: {code}",
     retry: "Sign in again",
+  },
+  oauthLogin: {
+    title: "Sign in to continue connecting",
+    description:
+      "To continue connecting an external app, sign in to Points. After signing in, you will review what the app requests if needed.",
+    reauthentication: "The app you are connecting asks you to sign in again.",
+    resuming: "Continuing the connection.",
+    startFailed:
+      "Could not start signing in. If some time has passed, start again from the app you are connecting.",
+    resumeFailed:
+      "Could not continue the connection. If some time has passed, start again from the app you are connecting.",
+    selectAccountTitle: "Choose an account to connect",
+    selectAccountDescription: "Choose the Points account to connect with the external app.",
+    otherAccount: "Sign in with another account",
+  },
+  oauthConsent: {
+    title: "Connect an app",
+    request: "“{name}” wants to use your Points account.",
+    signedInAs: "Signed in as {name} (user ID: {userId})",
+    appUri: "About this app",
+    clientId: "Client ID: {clientId}",
+    redirectOrigin: "After you allow or deny, you will return to {origin}.",
+    scopesTitle: "What you allow this app to do",
+    scopes: {
+      openid: "Identify you as a Points user (your user ID is shared).",
+      offline_access: "Keep refreshing the connection and using it while you are not using Points.",
+      "points:read":
+        "Read your points, history, notifications, settings, and more, including private information and information you can see as an admin.",
+      "points:edit":
+        "Make changes that do not use admin permissions: your profile and visibility, creating evaluation criteria and packages, official package and auto distribution settings, transfers, exchanges, and receipts, marking notifications as read or unread and deleting them, and restoring settings. This also includes debiting points to pay for won auctions.",
+      "points:admin":
+        "Make changes that use admin permissions: updating and deleting evaluation criteria and packages, exchange rates, adding and removing admins, direct evaluations, monthly evaluations, sending announcements, and managing Accounts connections.",
+    },
+    displayName: "Share your display name with this app, even if your profile is private.",
+    revocable: "You can revoke this permission at any time in your settings.",
+    approve: "Allow",
+    deny: "Deny",
+    decisionFailed:
+      "Could not complete the connection. If some time has passed, start again from the app you are connecting.",
   },
   pendingPage: {
     description: "This page is under construction.",

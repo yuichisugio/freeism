@@ -1,15 +1,15 @@
-import { Alert, Button, Chip } from "@heroui/react";
+import { Alert, Button } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { useId } from "react";
 
 import { MAXIMUM_ACCOUNTS } from "../../../shared/contracts/auth";
 import { deviceAccountsQueryOptions, useAccountActions } from "../../auth/accounts";
+import { DeviceAccountList } from "../../components/device-account-list";
 import { LoadState } from "../../components/load-state";
 import { useOpenLogin } from "../../components/login-dialog";
 import { PageLayout } from "../../components/page-layout";
 import { SignInGate } from "../../components/sign-in-gate";
-import { formatMessage, useMessages } from "../../i18n/messages";
+import { useMessages } from "../../i18n/messages";
 
 export const Route = createFileRoute("/account/select")({
   component: AccountSelectPage,
@@ -34,14 +34,12 @@ function AccountSelectPage() {
 
 /**
  * ログイン中のアカウントの一覧と操作。
- * 現在のアカウントの行に選択中の印を出し、各行のボタンは行の表示名とユーザーIDを説明として読み上げる。
  */
 function AccountList({ currentUserId }: Readonly<{ currentUserId: string }>) {
   const messages = useMessages();
   const openLogin = useOpenLogin();
   const accounts = useQuery(deviceAccountsQueryOptions);
   const { switchAccount, signOutAccount, signOutAll, notice } = useAccountActions();
-  const rowIdPrefix = useId();
   const isLimitReached = (accounts.data?.length ?? 0) >= MAXIMUM_ACCOUNTS;
 
   return (
@@ -62,41 +60,29 @@ function AccountList({ currentUserId }: Readonly<{ currentUserId: string }>) {
           empty={<p>{messages.accounts.none}</p>}
         >
           {(data) => (
-            <ul className="divide-y divide-separator">
-              {data.map((account) => {
-                const accountLabelId = `${rowIdPrefix}-${account.userId}`;
-                return (
-                  <li key={account.sessionToken} className="flex flex-wrap items-center gap-2 py-3">
-                    <div id={accountLabelId} className="mr-auto flex flex-col">
-                      <span className="font-bold">{account.name}</span>
-                      <span className="text-sm">
-                        {formatMessage(messages.accounts.userId, { userId: account.userId })}
-                      </span>
-                    </div>
-                    {account.userId === currentUserId && (
-                      <Chip color="accent" size="sm">
-                        {messages.accounts.current}
-                      </Chip>
-                    )}
-                    <Button
-                      size="sm"
-                      aria-describedby={accountLabelId}
-                      onPress={() => void switchAccount(account)}
-                    >
-                      {messages.accounts.continueAs}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="tertiary"
-                      aria-describedby={accountLabelId}
-                      onPress={() => void signOutAccount(account, currentUserId)}
-                    >
-                      {messages.accounts.signOut}
-                    </Button>
-                  </li>
-                );
-              })}
-            </ul>
+            <DeviceAccountList
+              accounts={data}
+              currentUserId={currentUserId}
+              actions={(account, labelId) => (
+                <>
+                  <Button
+                    size="sm"
+                    aria-describedby={labelId}
+                    onPress={() => void switchAccount(account)}
+                  >
+                    {messages.accounts.continueAs}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="tertiary"
+                    aria-describedby={labelId}
+                    onPress={() => void signOutAccount(account, currentUserId)}
+                  >
+                    {messages.accounts.signOut}
+                  </Button>
+                </>
+              )}
+            />
           )}
         </LoadState>
       </div>

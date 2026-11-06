@@ -31,6 +31,7 @@ export const ROUTE_AUTHORIZATIONS: readonly (readonly [
   ["POST", "/api/v1/me/closure", "COOKIE_SESSION", "closeAccount"],
   ["QUERY", "/api/v1/me/reopening/preview", "COOKIE_SESSION", "previewAccountReopening"],
   ["POST", "/api/v1/me/reopening", "COOKIE_SESSION", "reopenAccount"],
+  ["QUERY", "/api/v1/me/oauth-consent/preview", "COOKIE_SESSION", "previewOAuthConsent"],
   ["QUERY", "/api/v1/oauth-clients", "COOKIE_SESSION", "listOAuthClients"],
   ["POST", "/api/v1/oauth-clients", "COOKIE_SESSION", "createOAuthClient"],
   ["PATCH", "/api/v1/oauth-clients/:clientId", "COOKIE_SESSION", "updateOAuthClient"],

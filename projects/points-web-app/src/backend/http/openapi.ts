@@ -11,7 +11,7 @@ import {
 import type * as v from "valibot";
 
 import { problemDetailsSchema } from "../../shared/contracts/problem-details";
-import type { PointsScope } from "../infrastructure/auth/oauth-provider-options";
+import type { PointsScope } from "../../shared/utils/oauth-scopes";
 
 /**
  * 要求のValibotの定義をJSON Schemaへ変える`@valibot/to-json-schema`の設定。
