@@ -21,6 +21,11 @@ import { createExchangeRateRoutes } from "./http/routes/exchange-rate-routes";
 import { createExchangeRoutes } from "./http/routes/exchange-routes";
 import { createMonthlyEvaluationSettingRoutes } from "./http/routes/monthly-evaluation-setting-routes";
 import { createNotificationRoutes } from "./http/routes/notification-routes";
+import { createOAuthClientAdminRoutes } from "./http/routes/oauth-client-admin-routes";
+import {
+  createOAuthClientRoutes,
+  type OAuthClientRouteDependencies,
+} from "./http/routes/oauth-client-routes";
 import { createPointAccountRoutes } from "./http/routes/point-account-routes";
 import { createPointPackageAdminRoutes } from "./http/routes/point-package-admin-routes";
 import {
@@ -35,6 +40,7 @@ import { createUserProfileRoutes } from "./http/routes/user-profile-routes";
 import { createHttpAccountsGateway } from "./infrastructure/accounts/http-accounts-gateway";
 import { getAuth } from "./infrastructure/auth/auth";
 import { d1CallBudgetOf } from "./infrastructure/db/counting-d1-database";
+import { BetterAuthOAuthClientRegistry } from "./infrastructure/auth/better-auth-oauth-client-registry";
 import { BetterAuthTargetAdminRepository } from "./infrastructure/auth/better-auth-target-admin-repository";
 import { D1AccountsConnectionRepository } from "./infrastructure/db/repositories/d1-accounts-connection-repository";
 import { D1AccountsLinkRepository } from "./infrastructure/db/repositories/d1-accounts-link-repository";
@@ -51,6 +57,7 @@ import { D1ExchangeRateRepository } from "./infrastructure/db/repositories/d1-ex
 import { D1IdempotencyResultRepository } from "./infrastructure/db/repositories/d1-idempotency-result-repository";
 import { D1MonthlyEvaluationSettingRepository } from "./infrastructure/db/repositories/d1-monthly-evaluation-setting-repository";
 import { D1NotificationRepository } from "./infrastructure/db/repositories/d1-notification-repository";
+import { D1OAuthClientRepository } from "./infrastructure/db/repositories/d1-oauth-client-repository";
 import { D1PointAccountRepository } from "./infrastructure/db/repositories/d1-point-account-repository";
 import { D1PointHistoryRepository } from "./infrastructure/db/repositories/d1-point-history-repository";
 import { D1PointPackageRepository } from "./infrastructure/db/repositories/d1-point-package-repository";
@@ -104,6 +111,14 @@ export function createApp() {
   const pointPackageDependencies: PointPackageRouteDependencies = {
     ...evaluationCriterionDependencies,
     createPointPackageRepository: (env) => new D1PointPackageRepository(drizzle(env.DB)),
+  };
+  const oauthClientDependencies: OAuthClientRouteDependencies = {
+    createOAuthClientRepository: (env) => new D1OAuthClientRepository(drizzle(env.DB)),
+    createOAuthClientRegistry: (env, headers) =>
+      new BetterAuthOAuthClientRegistry(getAuth(env), headers),
+    createTargetAdminRepository: evaluationCriterionDependencies.createTargetAdminRepository,
+    createNotificationRepository,
+    logWriter: structuredLogWriter,
   };
   const v1Routes = new Hono<V1Env>()
     .route(
@@ -232,6 +247,8 @@ export function createApp() {
       }),
     )
     .route("/", createNotificationRoutes({ createNotificationRepository }))
+    .route("/", createOAuthClientRoutes(oauthClientDependencies))
+    .route("/", createOAuthClientAdminRoutes(oauthClientDependencies))
     .route(
       "/",
       createDataExportRoutes({

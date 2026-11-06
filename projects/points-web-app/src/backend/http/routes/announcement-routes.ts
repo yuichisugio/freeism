@@ -23,7 +23,7 @@ import type { PointPackageRouteDependencies } from "./point-package-routes";
 
 /**
  * お知らせの経路が使う実装。
- * 対象の管理権限は評価軸・パッケージの経路と同じ保存先で確かめ、管理者所属の保存先は要求のヘッダーも受け取る。
+ * 対象の管理権限は、評価軸・パッケージの経路と同じ保存先で確かめる。
  */
 export type AnnouncementRouteDependencies = Pick<
   EvaluationCriterionRouteDependencies,

@@ -30,6 +30,7 @@ async function substituteEmailOf(
     {
       accountsConnections: { findActiveSecret: async () => null },
       notifications: { saveAdminRoleChange: async () => {} },
+      oauthClients: { countManagedClients: async () => 0 },
     },
   );
   const user =

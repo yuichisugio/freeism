@@ -4,6 +4,7 @@ import { drizzle } from "drizzle-orm/d1";
 
 import { D1AccountsConnectionRepository } from "../db/repositories/d1-accounts-connection-repository";
 import { D1NotificationRepository } from "../db/repositories/d1-notification-repository";
+import { D1OAuthClientRepository } from "../db/repositories/d1-oauth-client-repository";
 import * as authSchema from "../db/schema/auth";
 import { createAuthOptions } from "./auth-options";
 
@@ -18,6 +19,7 @@ export function createAuth(env: Env) {
     ...createAuthOptions(env, {
       accountsConnections: new D1AccountsConnectionRepository(db),
       notifications: new D1NotificationRepository(db),
+      oauthClients: new D1OAuthClientRepository(db),
     }),
     database: drizzleAdapter(db, { provider: "sqlite", schema: authSchema }),
   });

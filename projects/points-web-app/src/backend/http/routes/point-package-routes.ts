@@ -30,7 +30,6 @@ import { pageResponse, successResponse } from "../success-response";
 /**
  * パッケージの経路が使う実装。
  * D1のbindingは要求ごとの`env`から得るため、保存先は作成関数で受け取る。
- * 管理者所属の保存先は、標準の解除に操作者のセッションを渡すため、要求のヘッダーも受け取る。
  */
 export interface PointPackageRouteDependencies {
   createPointPackageRepository: (env: Env) => PointPackageRepository;

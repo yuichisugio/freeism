@@ -34,7 +34,7 @@ export const idSchema = v.pipe(v.string(), v.nonEmpty(), v.maxLength(ID_LENGTH_L
  * HTTPSのURLか。
  * `v.url()`の失敗の後にも呼ばれるため、URLとして読めない文字列は例外を投げずに`false`とする。
  */
-function isHttpsUrl(text: string): boolean {
+export function isHttpsUrl(text: string): boolean {
   return URL.parse(text)?.protocol === "https:";
 }
 

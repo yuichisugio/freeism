@@ -4,13 +4,14 @@ import { hashCanonicalJson } from "../../../shared/utils/canonical-json-hash";
 import type { AnnouncementAudience, AnnouncementContent } from "./notification";
 
 /**
- * お知らせの対象。
- * 管理者が送れる対象とし、OAuthクライアントは段階8で加える。
+ * お知らせと通知の対象。
+ * 管理者が送れる対象とし、OAuthクライアントのIDはClient IDとする。
  */
 export type AnnouncementTarget =
   | { type: "APP" }
   | { type: "EVALUATION_CRITERION"; id: string }
-  | { type: "POINT_PACKAGE"; id: string };
+  | { type: "POINT_PACKAGE"; id: string }
+  | { type: "OAUTH_CLIENT"; id: string };
 
 /**
  * 送信者が確認したお知らせの内容。

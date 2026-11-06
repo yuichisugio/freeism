@@ -18,6 +18,7 @@ import {
   account,
   member,
   oauthAccessToken,
+  oauthClient,
   oauthConsent,
   oauthRefreshToken,
   session,
@@ -109,8 +110,8 @@ export class D1UserRepository implements UserRepository {
   }
 
   async listAdminMemberships(userId: string): Promise<AdminMembership[]> {
-    const [criteria, packages] = await this.db.batch(adminMembershipQueries(this.db, userId));
-    return [...criteria, ...packages];
+    const memberships = await this.db.batch(adminMembershipQueries(this.db, userId));
+    return memberships.flat();
   }
 
   async closeAccount(userId: string, now: number): Promise<number> {
@@ -151,7 +152,7 @@ export class D1UserRepository implements UserRepository {
 // --------------------------------------------------
 
 /**
- * 本人が管理者として登録されている評価軸とパッケージを、それぞれ名前・IDの順に読む2つの問い合わせを作る。
+ * 本人が管理者として登録されている評価軸・パッケージ・OAuthクライアントを、種類ごとに名前・IDの順に読む3つの問い合わせを作る。
  * `appAdmin`のロールは含めない。
  * 退会の確認と、JSONエクスポートで使う。
  */
@@ -173,6 +174,17 @@ export function adminMembershipQueries(db: DrizzleD1Database, userId: string) {
   return [
     targetsOf("EVALUATION_CRITERION", evaluationCriterion),
     targetsOf("POINT_PACKAGE", pointPackage),
+    db
+      .select({
+        targetType: sql<"OAUTH_CLIENT">`'OAUTH_CLIENT'`.as("target_type"),
+        targetId: oauthClient.clientId,
+        // Pointsのクライアントは、必ずアプリ名を付けて登録する。
+        name: sql<string>`${oauthClient.name}`,
+      })
+      .from(member)
+      .innerJoin(oauthClient, eq(oauthClient.referenceId, member.organizationId))
+      .where(eq(member.userId, userId))
+      .orderBy(asc(oauthClient.name), asc(oauthClient.clientId)),
   ] as const;
 }
 

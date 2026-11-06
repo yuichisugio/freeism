@@ -16,6 +16,7 @@ import { insertExchangeRate } from "../../test/support/exchange-rates";
 import { createFakeAccounts } from "../../test/support/fake-accounts";
 import { M1, M2, insertSetting } from "../../test/support/monthly-evaluation-settings";
 import { insertNotification } from "../../test/support/notifications";
+import { insertOAuthClient } from "../../test/support/oauth-clients";
 import {
   signInAsAppAdmin,
   signInAsClosedUser,
@@ -232,6 +233,8 @@ describe("復元できる設定", () => {
       },
     ]);
     await insertPackageAdminMember(ownPackage, userId);
+    const ownClient = await insertOAuthClient({ adminUserIds: [userId], name: "自分のアプリ" });
+    await insertOAuthClient({ adminUserIds: [other], name: "他人のアプリ" });
 
     const document = await exportedDocumentOf(browser);
 
@@ -270,6 +273,7 @@ describe("復元できる設定", () => {
       { targetType: "APP", targetId: null, name: null },
       { targetType: "EVALUATION_CRITERION", targetId: ownCriterion, name: "自分の軸" },
       { targetType: "POINT_PACKAGE", targetId: ownPackage, name: "テストのパッケージ" },
+      { targetType: "OAUTH_CLIENT", targetId: ownClient, name: "自分のアプリ" },
     ]);
   });
 

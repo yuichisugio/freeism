@@ -14,7 +14,11 @@ import {
   sendJson,
 } from "../../test/support/evaluation-criteria";
 import { notificationsOf } from "../../test/support/notifications";
-import { obtainTokens, registerOAuthClient } from "../../test/support/oauth-clients";
+import {
+  insertOAuthClient,
+  obtainTokens,
+  registerOAuthClient,
+} from "../../test/support/oauth-clients";
 import {
   findLoginOwnerId,
   googleLogin,
@@ -166,7 +170,7 @@ describe("退会の確認", () => {
 });
 
 describe("退会の確認の管理者所属", () => {
-  it("appAdmin・評価軸・パッケージの順に、解除する管理者所属を対象の種類・ID・名前で返す", async () => {
+  it("appAdmin・評価軸・パッケージ・OAuthクライアントの順に、解除する管理者所属を対象の種類・ID・名前で返す", async () => {
     const admin = await signInAsAppAdmin();
     await insertUser({ role: "appAdmin" });
     const other = await signInAsNewUser();
@@ -176,6 +180,10 @@ describe("退会の確認の管理者所属", () => {
     });
     await insertAdminMember(criterion, admin.userId);
     await insertPackageAdminMember(pointPackage, admin.userId);
+    const clientId = await insertOAuthClient({
+      adminUserIds: [admin.userId, other.userId],
+      name: "アプリ",
+    });
 
     const response = await sendEmptyJson(admin.browser, "QUERY", "/api/v1/me/closure/preview");
 
@@ -186,6 +194,7 @@ describe("退会の確認の管理者所属", () => {
         { targetType: "APP", targetId: null, name: null },
         { targetType: "EVALUATION_CRITERION", targetId: criterion, name: "軸" },
         { targetType: "POINT_PACKAGE", targetId: pointPackage, name: "パッケージ" },
+        { targetType: "OAUTH_CLIENT", targetId: clientId, name: "アプリ" },
       ],
     });
   });
@@ -202,10 +211,11 @@ async function packageAdminUserIdsOf(pointPackageId: string): Promise<string[]> 
 }
 
 describe("退会の確定の管理者所属と自動分配", () => {
-  it("最後の1人でも評価軸・パッケージの管理者所属を解除し、自動分配を登録0件・無効のバージョンで解除する", async () => {
+  it("最後の1人でも評価軸・パッケージ・OAuthクライアントの管理者所属を解除してクライアントを残し、自動分配を登録0件・無効のバージョンで解除する", async () => {
     const { browser, userId } = await signInAsNewUser();
     const criterion = await createEvaluationCriterion(browser);
     const pointPackage = await createPointPackage(browser, [axisOf(criterion)]);
+    const { clientId } = await registerOAuthClient(browser);
     await putAutoDistributionSetting(browser, {
       enabled: true,
       distributionBasis: "PERCENT",
@@ -218,6 +228,14 @@ describe("退会の確定の管理者所属と自動分配", () => {
     expect(response.status).toBe(200);
     expect(await adminUserIdsOf(criterion)).toEqual([]);
     expect(await packageAdminUserIdsOf(pointPackage)).toEqual([]);
+    const client = await env.DB.prepare(
+      `SELECT (SELECT count(*) FROM oauth_client WHERE client_id = ?1) AS clients,
+        (SELECT count(*) FROM member JOIN oauth_client ON oauth_client.reference_id = member.organization_id
+          WHERE oauth_client.client_id = ?1) AS admins`,
+    )
+      .bind(clientId)
+      .first();
+    expect(client).toEqual({ clients: 1, admins: 0 });
     const versions = await findAutoDistributionVersions(userId);
     expect(versions).toHaveLength(2);
     expect(versions[0]!.targets).toHaveLength(1);

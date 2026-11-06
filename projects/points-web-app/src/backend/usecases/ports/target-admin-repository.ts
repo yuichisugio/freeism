@@ -4,10 +4,10 @@ import type { PersonProfile } from "../../domain/users/points-user";
 /**
  * 対象ごとのOrganizationで、管理者を表す`member.role`。
  */
-export type TargetAdminRole = "evaluationCriterionAdmin" | "packageAdmin";
+export type TargetAdminRole = "evaluationCriterionAdmin" | "packageAdmin" | "oauthClientAdmin";
 
 /**
- * 対象（評価軸・パッケージ）の管理者の1人。
+ * 対象（評価軸・パッケージ・OAuthクライアント）の管理者の1人。
  * `addedAt`は追加日時のUnixミリ秒とする。
  */
 export interface TargetAdmin extends PersonProfile {
@@ -34,8 +34,13 @@ export interface AdminCandidate extends UserAvailability {
 /**
  * 管理者の追加の結果。
  * 追加できた場合は、追加日時を持つ。
+ * `OAUTH_CLIENT_LIMIT_REACHED`は、OAuthクライアントの追加先の管理件数が上限に達していることを表す。
  */
-export type TargetAdminAddition = { addedAt: number } | "LIMIT_REACHED" | "TARGET_UNAVAILABLE";
+export type TargetAdminAddition =
+  | { addedAt: number }
+  | "LIMIT_REACHED"
+  | "TARGET_UNAVAILABLE"
+  | "OAUTH_CLIENT_LIMIT_REACHED";
 
 /**
  * 対象ごとのOrganizationの管理者所属の保存先。
@@ -54,6 +59,12 @@ export interface TargetAdminRepository {
   listAdmins(organizationId: string): Promise<TargetAdmin[]>;
 
   /**
+   * 複数のOrganizationの管理者を、Organizationごとに`listAdmins`と同じ順で返す。
+   * 管理者のいないOrganizationは含めない。
+   */
+  listAdminsByOrganization(organizationIds: readonly string[]): Promise<Map<string, TargetAdmin[]>>;
+
+  /**
    * 管理者に追加する利用者を返す。
    * いなければ`null`を返す。
    */
@@ -61,7 +72,7 @@ export interface TargetAdminRepository {
 
   /**
    * 標準の`addMember`で管理者を追加し、追加日時を返す。
-   * 人数の上限に達していれば`LIMIT_REACHED`、操作できない追加先なら`TARGET_UNAVAILABLE`を返す。
+   * 人数の上限に達していれば`LIMIT_REACHED`、操作できない追加先なら`TARGET_UNAVAILABLE`、OAuthクライアントの追加先の管理件数が上限なら`OAUTH_CLIENT_LIMIT_REACHED`を返す。
    */
   add(organizationId: string, userId: string, role: TargetAdminRole): Promise<TargetAdminAddition>;
 

@@ -8,6 +8,10 @@ import { organization } from "better-auth/plugins/organization";
 import { nanoid } from "nanoid";
 
 import {
+  OAUTH_CLIENT_ADMIN_ROLE,
+  OAUTH_CLIENT_LIMIT_PER_USER,
+} from "../../domain/oauth-clients/oauth-client";
+import {
   APP_ADMIN_ROLE,
   isOperableUser,
   type UserAvailability,
@@ -15,6 +19,7 @@ import {
 import { INITIAL_PROFILE } from "../../domain/users/points-user";
 import type { AccountsConnectionRepository } from "../../usecases/ports/accounts-connection-repository";
 import type { NotificationRepository } from "../../usecases/ports/notification-repository";
+import type { OAuthClientRepository } from "../../usecases/ports/oauth-client-repository";
 import { structuredLogWriter } from "../observability/structured-log-writer";
 import { adminAccess, organizationAccess } from "./access-control";
 import { accountsLinking, rejectAccountsSignIn } from "./accounts-linking";
@@ -45,10 +50,12 @@ export type AuthConfig = Pick<
  * 認証設定が要求ごとに読む保存先。
  * `accountsConnections`は、Accounts連携の要求で利用可能な接続先を読む。
  * `notifications`は、全体管理者の付与・解除を変更された本人へ通知する。
+ * `oauthClients`は、OAuthクライアントの管理者の追加先の管理件数を数える。
  */
 export interface AuthDependencies {
   accountsConnections: Pick<AccountsConnectionRepository, "findActiveSecret">;
   notifications: Pick<NotificationRepository, "saveAdminRoleChange">;
+  oauthClients: Pick<OAuthClientRepository, "countManagedClients">;
 }
 
 /**
@@ -114,7 +121,7 @@ export function parseBetterAuthSecrets(value: string): NonNullable<BetterAuthOpt
  */
 export function createAuthOptions(
   config: AuthConfig,
-  { accountsConnections, notifications }: AuthDependencies,
+  { accountsConnections, notifications, oauthClients }: AuthDependencies,
 ) {
   const organizationPlugin = organization({
     ac: organizationAccess.ac,
@@ -122,8 +129,12 @@ export function createAuthOptions(
     membershipLimit: 20,
     organizationHooks: {
       // フックに渡るUserは、Pointsの追加列とAdminプラグインの列を含む全列を持つ。
-      beforeAddMember: async ({ user }) =>
-        rejectUnavailableAdminTarget({ pointsStatus: user.pointsStatus, banned: user.banned }),
+      beforeAddMember: async ({ user, member }) => {
+        rejectUnavailableAdminTarget({ pointsStatus: user.pointsStatus, banned: user.banned });
+        if (member.role === OAUTH_CLIENT_ADMIN_ROLE) {
+          await rejectOAuthClientLimit(oauthClients, user.id);
+        }
+      },
     },
   });
   // `disabledPaths`は経路の完全一致で照合するため、Organizationの経路を持つ標準のAPIを集める。
@@ -352,6 +363,22 @@ function rejectUnavailableAdminTarget(user: UserAvailability): void {
     throw new APIError("CONFLICT", {
       code: "ADMIN_TARGET_UNAVAILABLE",
       message: "The user cannot be added as an administrator",
+    });
+  }
+}
+
+/**
+ * OAuthクライアントの管理者の追加先が、既に5件のクライアントを管理していれば、`409 OAUTH_CLIENT_LIMIT_REACHED`で拒否する。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#権限
+ */
+async function rejectOAuthClientLimit(
+  oauthClients: AuthDependencies["oauthClients"],
+  userId: string,
+): Promise<void> {
+  if ((await oauthClients.countManagedClients(userId, Date.now())) >= OAUTH_CLIENT_LIMIT_PER_USER) {
+    throw new APIError("CONFLICT", {
+      code: "OAUTH_CLIENT_LIMIT_REACHED",
+      message: "The user already manages the maximum number of OAuth clients",
     });
   }
 }

@@ -17,9 +17,7 @@ import { createDpopTestProof, jwkThumbprintOf } from "../../test/support/dpop";
 import {
   authorizeClient,
   clientAuthOf,
-  type ClientPublicJwk,
   consentIdOf,
-  type ClientSigningKey,
   decodeJwt,
   generateClientSigningKey,
   obtainTokens,
@@ -29,12 +27,12 @@ import {
   requestAuthorization,
   requestTokenWithCode,
   requestTokenWithRefresh,
+  rotateClientKeys,
 } from "../../test/support/oauth-clients";
 import { signInAsNewUser } from "../../test/support/oauth-login";
-import { APP_ORIGIN, createTestBrowser } from "../../test/support/test-browser";
+import { APP_ORIGIN, createTestBrowser, type TestBrowser } from "../../test/support/test-browser";
 import { updateUserRow } from "../../test/support/user-rows";
 import worker from "../../test/support/worker-entry";
-import { getAuth } from "./auth";
 
 /**
  * 利用者の委任で外部アプリが求める、標準と業務のscope。
@@ -63,17 +61,15 @@ async function oauthErrorOf(response: Response): Promise<{ status: number; error
 }
 
 /**
- * 標準の`adminUpdateOAuthClient`を、クライアントを登録した本人のセッションで呼び、停止・再開する。
+ * クライアントを登録した本人のCookieセッションで、Pointsの更新APIから停止・再開する。
  */
-async function setClientDisabled(
-  owner: { cookieHeader(): string },
-  client: OAuthTestClient,
-  disabled: boolean,
-) {
-  await getAuth(env).api.adminUpdateOAuthClient({
-    headers: new Headers({ cookie: owner.cookieHeader() }),
-    body: { client_id: client.clientId, update: { disabled } },
+async function setClientDisabled(owner: TestBrowser, client: OAuthTestClient, disabled: boolean) {
+  const response = await owner.fetch(`/api/v1/oauth-clients/${client.clientId}`, {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ status: disabled ? "INACTIVE" : "ACTIVE" }),
   });
+  if (response.status !== 200) throw new Error(`停止・再開が失敗しました: ${response.status}`);
 }
 
 /**
@@ -515,11 +511,11 @@ describe("introspection・失効・公開鍵の更新", () => {
     const tokens = await obtainTokens(browser, client, DELEGATION_SCOPE);
     const newKey = await generateClientSigningKey();
 
-    const overlapped = await rotateKeys(client, client.signingKey, [
+    const overlapped = await rotateClientKeys(client, client.signingKey, [
       client.signingKey.publicJwk,
       newKey.publicJwk,
     ]);
-    const switched = await rotateKeys(client, newKey, [newKey.publicJwk]);
+    const switched = await rotateClientKeys(client, newKey, [newKey.publicJwk]);
     const withOldKey = await introspectionRequest(
       client.authorizationServer,
       client.metadata,
@@ -624,31 +620,4 @@ async function tokenCountsOf(
 function authorizationErrorOf(response: Response): string | null {
   expect(response.status).toBe(302);
   return new URL(response.headers.get("location") ?? "").searchParams.get("error");
-}
-
-/**
- * 現在の鍵で署名したclient assertion（`aud`はこの経路のURL）と新しいJWKSを、標準の`rotate-keys`へ送る。
- */
-async function rotateKeys(
-  client: OAuthTestClient,
-  signingKey: ClientSigningKey,
-  keys: ClientPublicJwk[],
-): Promise<Response> {
-  const endpoint = `${APP_ORIGIN}/api/auth/oauth2/client/rotate-keys`;
-  const body = new URLSearchParams();
-  await clientAuthOf(signingKey, endpoint)(
-    client.authorizationServer,
-    client.metadata,
-    body,
-    new Headers(),
-  );
-  return fetch(endpoint, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      client_assertion: body.get("client_assertion"),
-      client_assertion_type: body.get("client_assertion_type"),
-      jwks: { keys },
-    }),
-  });
 }

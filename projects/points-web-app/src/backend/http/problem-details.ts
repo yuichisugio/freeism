@@ -34,6 +34,7 @@ const PROBLEM_TYPES = {
   EVALUATION_CRITERION_IN_USE: { status: 409, title: "Evaluation criterion in use" },
   ADMIN_TARGET_UNAVAILABLE: { status: 409, title: "Admin target unavailable" },
   ADMIN_LIMIT_REACHED: { status: 409, title: "Admin limit reached" },
+  OAUTH_CLIENT_LIMIT_REACHED: { status: 409, title: "OAuth client limit reached" },
   POINT_PACKAGE_IN_USE: { status: 409, title: "Point package in use" },
   POINT_PACKAGE_LIMIT_EXCEEDED: { status: 409, title: "Point package limit exceeded" },
   ACCOUNTS_CONNECTION_NOT_FOUND: { status: 404, title: "Accounts connection not found" },

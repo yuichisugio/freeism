@@ -12,7 +12,7 @@ import type {
   TargetStatus,
 } from "../../../domain/notifications/notification";
 import { APP_ADMIN_ROLE } from "../../../domain/users/app-admin";
-import { user } from "../schema/auth";
+import { oauthClient, user } from "../schema/auth";
 import { evaluationCriterion } from "../schema/evaluation-criterion";
 import { notification } from "../schema/notification";
 import { pointPackage } from "../schema/point-package";
@@ -21,7 +21,6 @@ import { jsonArrayChunks } from "./d1-point-ledger-queries";
 
 /**
  * 受信者をSQLの中で決める通知の対象。
- * OAuthクライアントは段階8で加える。
  */
 export type NotificationRecipientTarget = AnnouncementTarget;
 
@@ -49,8 +48,8 @@ export const notificationIdSql = sql`'ntf_' || lower(hex(randomblob(4))) || '-' 
 /**
  * 対象と送信範囲から、受信者の`user_id`を重複なく選ぶ`SELECT`を作る。
  * 退会済みの利用者は除き、ログイン停止中の利用者は含める。
- * 共同管理者は、アプリ全体では`appAdmin`、評価軸・パッケージでは対象の管理者とする。
- * 関係ユーザーは、アプリ全体では利用中の全員、評価軸ではその軸の口座を持つ人、パッケージでは現在の登録者と、直接・間接にそのパッケージを含む親パッケージの管理者とする。
+ * 共同管理者は、アプリ全体では`appAdmin`、評価軸・パッケージ・OAuthクライアントでは対象の管理者とする。
+ * 関係ユーザーは、アプリ全体では利用中の全員、評価軸ではその軸の口座を持つ人、パッケージでは現在の登録者と、直接・間接にそのパッケージを含む親パッケージの管理者、OAuthクライアントでは同意が残る人とする。
  * パッケージの登録者は時刻`at`で有効な自動分配の設定、親パッケージは各パッケージの最新のバージョンの構成で決める。
  * @see ../../../../../docs/specification/v0.2.1/details/all.ja.md#通知する出来事と送信先
  * @see ./d1-notification-queries.worker.test.ts
@@ -193,18 +192,32 @@ export function adminRoleChangeQuery(
       createdAt: at,
     });
   }
-  const table = target.type === "EVALUATION_CRITERION" ? evaluationCriterion : pointPackage;
-  const row = alias(table, "target");
-  const recipientId = sql`${userId}`;
-  const name =
-    target.type === "EVALUATION_CRITERION"
-      ? criterionNameSql(db, recipientId, row)
-      : pointPackageNameSql(db, recipientId, row);
+  const { source, condition, json } = targetRowOf(db, target, sql`${userId}`);
   return db.insert(notification).select(
     sql`SELECT ${notificationIdSql}, ${userId}, 'ADMIN_ROLE_CHANGE', NULL, NULL,
-      ${payloadOf(sql`json_object('type', ${target.type}, 'id', ${row.id}, 'name', ${name})`)},
+      ${payloadOf(json)},
       NULL, ${at}
-    FROM ${table} AS ${row} WHERE ${row.id} = ${target.id}`,
+    FROM ${source} WHERE ${condition}`,
+  );
+}
+
+/**
+ * OAuthクライアントの停止・再開・削除を、その共同管理者と関係ユーザーへ通知する文を返す。
+ * 削除では、クライアントとOrganizationを消す直前の関係から受信者を決めるため、削除の文より前に置く。
+ * @see ../../../../../docs/specification/v0.2.1/details/all.ja.md#通知する出来事と送信先
+ * @see ../../../http/routes/oauth-client-routes.worker.test.ts
+ */
+export function oauthClientStatusNotificationQuery(
+  db: DrizzleD1Database,
+  { clientId, status, at }: { clientId: string; status: TargetStatus; at: number },
+): BatchItem<"sqlite"> {
+  const target = { type: "OAUTH_CLIENT", id: clientId } as const;
+  const { source, condition, json } = targetRowOf(db, target, sql`recipient.user_id`);
+  return db.insert(notification).select(
+    sql`SELECT ${notificationIdSql}, recipient.user_id, 'TARGET_STATUS_CHANGE', NULL, NULL,
+      json_object('targets', json_array(${json}), 'detail', json_object('status', ${status})),
+      NULL, ${at}
+    FROM (${recipientsSql(target, "BOTH", at)}) AS recipient JOIN ${source} ON ${condition}`,
   );
 }
 
@@ -239,20 +252,41 @@ export function announcementNotificationQuery(
   if (target.type === "APP") {
     return insertOf(sql`json_object('type', 'APP', 'id', NULL, 'name', NULL)`, sql``);
   }
+  const { source, condition, json } = targetRowOf(db, target, sql`recipient.user_id`);
+  return insertOf(json, sql`JOIN ${source} ON ${condition}`);
+}
+
+// --------------------------------------------------
+
+/**
+ * アプリ全体を除く対象の行を読む表と条件、通知に入れる対象のJSONを作る。
+ * 対象名は、受信者が閲覧できるときだけ入れる。
+ * OAuthクライアントの名前は、同意画面で公開するアプリ名のため、受信者によらず入れる。
+ */
+function targetRowOf(
+  db: DrizzleD1Database,
+  target: Exclude<NotificationRecipientTarget, { type: "APP" }>,
+  recipientId: SQL,
+): { source: SQL; condition: SQL; json: SQL } {
+  if (target.type === "OAUTH_CLIENT") {
+    return {
+      source: sql`${oauthClient}`,
+      condition: sql`${oauthClient.clientId} = ${target.id}`,
+      json: sql`json_object('type', 'OAUTH_CLIENT', 'id', ${oauthClient.clientId}, 'name', ${oauthClient.name})`,
+    };
+  }
   const table = target.type === "EVALUATION_CRITERION" ? evaluationCriterion : pointPackage;
   const row = alias(table, "target");
-  const recipientId = sql`recipient.user_id`;
   const name =
     target.type === "EVALUATION_CRITERION"
       ? criterionNameSql(db, recipientId, row)
       : pointPackageNameSql(db, recipientId, row);
-  return insertOf(
-    sql`json_object('type', ${target.type}, 'id', ${row.id}, 'name', ${name})`,
-    sql`JOIN ${table} AS ${row} ON ${row.id} = ${target.id}`,
-  );
+  return {
+    source: sql`${table} AS ${row}`,
+    condition: sql`${row.id} = ${target.id}`,
+    json: sql`json_object('type', ${target.type}, 'id', ${row.id}, 'name', ${name})`,
+  };
 }
-
-// --------------------------------------------------
 
 /**
  * 名前の公開を判定する対象の列か式。
@@ -303,6 +337,10 @@ function coAdminsSql(target: NotificationRecipientTarget): SQL {
       return sql`SELECT member.user_id FROM member
         JOIN point_package ON point_package.organization_id = member.organization_id
         WHERE point_package.id = ${target.id}`;
+    case "OAUTH_CLIENT":
+      return sql`SELECT member.user_id FROM member
+        JOIN oauth_client ON oauth_client.reference_id = member.organization_id
+        WHERE oauth_client.client_id = ${target.id}`;
   }
 }
 
@@ -344,5 +382,8 @@ function relatedUsersSql(target: NotificationRecipientTarget, at: number): SQL[]
         JOIN point_package ON point_package.id = parent_package.id
         JOIN member ON member.organization_id = point_package.organization_id`,
       ];
+    case "OAUTH_CLIENT":
+      // トークンの期限切れは問わず、Points側に同意が残る人とする。
+      return [sql`SELECT user_id FROM oauth_consent WHERE client_id = ${target.id}`];
   }
 }

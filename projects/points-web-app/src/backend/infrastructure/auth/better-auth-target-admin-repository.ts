@@ -1,5 +1,5 @@
 import { isAPIError } from "better-auth/api";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 
 import { APP_ADMIN_ROLE } from "../../domain/users/app-admin";
@@ -17,11 +17,12 @@ import type { getAuth } from "./auth";
 
 /**
  * 標準の`addMember`の拒否のうち、追加の結果へ写すもの。
- * 人数の上限は`membershipLimit`、操作できない追加先は`beforeAddMember`のフックが拒否する。
+ * 人数の上限は`membershipLimit`、操作できない追加先とOAuthクライアントの追加先の管理件数は`beforeAddMember`のフックが拒否する。
  */
 const ADD_MEMBER_REJECTIONS = {
   ORGANIZATION_MEMBERSHIP_LIMIT_REACHED: "LIMIT_REACHED",
   ADMIN_TARGET_UNAVAILABLE: "TARGET_UNAVAILABLE",
+  OAUTH_CLIENT_LIMIT_REACHED: "OAUTH_CLIENT_LIMIT_REACHED",
 } as const;
 
 /**
@@ -48,13 +49,30 @@ export class BetterAuthTargetAdminRepository implements TargetAdminRepository {
   }
 
   async listAdmins(organizationId: string): Promise<TargetAdmin[]> {
+    return (await this.listAdminsByOrganization([organizationId])).get(organizationId) ?? [];
+  }
+
+  async listAdminsByOrganization(
+    organizationIds: readonly string[],
+  ): Promise<Map<string, TargetAdmin[]>> {
     const rows = await this.db
-      .select({ memberId: member.id, addedAt: member.createdAt, ...personProfileColumns })
+      .select({
+        organizationId: member.organizationId,
+        memberId: member.id,
+        addedAt: member.createdAt,
+        ...personProfileColumns,
+      })
       .from(member)
       .innerJoin(user, eq(user.id, member.userId))
-      .where(eq(member.organizationId, organizationId))
+      .where(inArray(member.organizationId, [...organizationIds]))
       .orderBy(asc(member.createdAt), asc(member.userId));
-    return rows.map((row) => ({ ...row, addedAt: row.addedAt.getTime() }));
+    const admins = new Map<string, TargetAdmin[]>();
+    for (const { organizationId, addedAt, ...admin } of rows) {
+      const list = admins.get(organizationId) ?? [];
+      list.push({ ...admin, addedAt: addedAt.getTime() });
+      admins.set(organizationId, list);
+    }
+    return admins;
   }
 
   async findCandidate(userId: string): Promise<AdminCandidate | null> {

@@ -68,7 +68,8 @@ export class D1DataExportRepository implements DataExportRepository {
       (pointPackageId) => inArray(pointPackageId, managedPackageIds),
       userId,
     );
-    const [criterionMembershipsQuery, packageMembershipsQuery] = adminMembershipQueries(db, userId);
+    const [criterionMembershipsQuery, packageMembershipsQuery, clientMembershipsQuery] =
+      adminMembershipQueries(db, userId);
     const [
       users,
       accounts,
@@ -81,6 +82,7 @@ export class D1DataExportRepository implements DataExportRepository {
       monthlySettings,
       criterionMemberships,
       packageMemberships,
+      clientMemberships,
       loginAccounts,
       accountsLinks,
       notifications,
@@ -110,6 +112,7 @@ export class D1DataExportRepository implements DataExportRepository {
       ),
       criterionMembershipsQuery,
       packageMembershipsQuery,
+      clientMembershipsQuery,
       // トークン・パスワードの列は読まない。
       db
         .select({
@@ -150,7 +153,7 @@ export class D1DataExportRepository implements DataExportRepository {
       pointPackages: toManagedPointPackages(packageRows, packageComponents),
       exchangeRates: rates,
       monthlyEvaluationSettings: monthlySettings.map(toMonthlySettingListRow),
-      adminMemberships: [...criterionMemberships, ...packageMemberships],
+      adminMemberships: [...criterionMemberships, ...packageMemberships, ...clientMemberships],
       loginAccounts: loginAccounts.map(({ scope, createdAt, updatedAt, ...loginAccount }) => ({
         ...loginAccount,
         // Better Authの`listUserAccounts`と同じく、保存したscopeをカンマで分ける。

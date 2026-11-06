@@ -23,7 +23,6 @@ import {
 } from "oauth4webapi";
 
 import { decodeBase64Url } from "../../infrastructure/accounts/base64url";
-import { getAuth } from "../../infrastructure/auth/auth";
 import { pointsApiResource } from "../../infrastructure/auth/oauth-provider-options";
 import { createDpopTestProof, generateDpopTestKey } from "./dpop";
 import { signInAsNewUser } from "./oauth-login";
@@ -80,6 +79,7 @@ export interface OAuthTestClient {
  */
 export interface TestAuthorization {
   callback: URL;
+  redirectUri: string;
   state: string;
   nonce: string;
   codeVerifier: string;
@@ -88,10 +88,12 @@ export interface TestAuthorization {
 /**
  * 認可要求の値。
  * `resource`は既定でPoints APIの資源とし、`null`なら送らない。
+ * `redirectUri`は既定でテストのredirect URIとする。
  */
 export interface TestAuthorizationRequest {
   scope: string;
   resource?: string | null;
+  redirectUri?: string;
 }
 
 /**
@@ -185,31 +187,51 @@ export async function generateClientSigningKey(): Promise<ClientSigningKey> {
 }
 
 /**
- * ログインした本人のセッションで、標準の`adminCreateOAuthClient`を直に呼び、`private_key_jwt`のクライアントを登録する。
+ * 登録の本文で、テストが指定できる項目。
+ * 指定しない項目は、テスト用のアプリ名とredirect URIにする。
+ */
+export interface TestClientRegistration {
+  name?: string;
+  uri?: string;
+  description?: string;
+  redirectUris?: string[];
+}
+
+/**
+ * ログインした本人のCookieセッションで、Pointsの`POST /api/v1/oauth-clients`へ`private_key_jwt`の公開鍵を付けてクライアントを登録する。
  * 認可サーバーのメタデータは、Pointsのoriginのdiscoveryから読む。
  * Pointsのoriginへの通信は、テスト用の入口のWorkerへ回す。
  */
-export async function registerOAuthClient(owner: TestBrowser): Promise<OAuthTestClient> {
-  routeAppOriginToWorker();
+export async function registerOAuthClient(
+  owner: TestBrowser,
+  registration: TestClientRegistration = {},
+): Promise<OAuthTestClient> {
   const signingKey = await generateClientSigningKey();
-  const registered = await getAuth(env).api.adminCreateOAuthClient({
-    headers: new Headers({ cookie: owner.cookieHeader() }),
-    body: {
-      client_name: "テスト用アプリ",
-      redirect_uris: [TEST_REDIRECT_URI],
-      token_endpoint_auth_method: "private_key_jwt",
-      application_type: "web",
-      jwks: { keys: [signingKey.publicJwk] },
-    },
+  const response = await owner.postJson("/api/v1/oauth-clients", {
+    name: "テスト用アプリ",
+    redirectUris: [TEST_REDIRECT_URI],
+    ...registration,
+    jwks: { keys: [signingKey.publicJwk] },
   });
+  if (response.status !== 201) throw new Error(`登録が失敗しました: ${response.status}`);
+  const { data } = await response.json<{ data: { clientId: string } }>();
+  return toOAuthTestClient(data.clientId, signingKey);
+}
+
+/**
+ * 登録済みのClient IDと`private_key_jwt`の鍵から、認可とToken取得に使うテストのクライアントを作る。
+ * DPoPの鍵は新しく作る。
+ */
+async function toOAuthTestClient(
+  clientId: string,
+  signingKey: ClientSigningKey,
+): Promise<OAuthTestClient> {
+  routeAppOriginToWorker();
   const authorizationServer = await discoverAuthorizationServer();
-  const metadata: Client = {
-    client_id: registered.client_id,
-    id_token_signed_response_alg: "EdDSA",
-  };
+  const metadata: Client = { client_id: clientId, id_token_signed_response_alg: "EdDSA" };
   const dpopKey = await generateDpopTestKey();
   return {
-    clientId: registered.client_id,
+    clientId,
     authorizationServer,
     metadata,
     signingKey,
@@ -217,6 +239,54 @@ export async function registerOAuthClient(owner: TestBrowser): Promise<OAuthTest
     dpopKey,
     dpop: dpopHandleOf(metadata, dpopKey),
   };
+}
+
+/**
+ * OAuthクライアントを、標準の処理を通さずにD1へ入れ、そのClient IDを返す。
+ * Organizationと、指定した利用者の管理者所属も作る。
+ * 一覧の並びと件数の上限の条件を、登録を繰り返さずに用意するために使う。
+ * 標準の処理と同じく、配列とmetadataの列は、JSONの文字列をさらにJSONの文字列にして保存する。
+ */
+export async function insertOAuthClient({
+  clientId = `client_${crypto.randomUUID()}`,
+  adminUserIds,
+  name = "テスト用アプリ",
+  createdAt = Date.now(),
+}: {
+  clientId?: string;
+  adminUserIds: readonly string[];
+  name?: string;
+  createdAt?: number;
+}): Promise<string> {
+  const organizationId = crypto.randomUUID();
+  const { publicJwk } = await generateClientSigningKey();
+  await env.DB.batch([
+    env.DB.prepare(
+      "INSERT INTO organization (id, name, slug, created_at) VALUES (?1, 'oauth-client', 'oauth-client-' || ?1, ?2)",
+    ).bind(organizationId, createdAt),
+    ...adminUserIds.map((userId) =>
+      env.DB.prepare(
+        "INSERT INTO member (id, organization_id, user_id, role, created_at) VALUES (?, ?, ?, 'oauthClientAdmin', ?)",
+      ).bind(crypto.randomUUID(), organizationId, userId, createdAt),
+    ),
+    env.DB.prepare(
+      `INSERT INTO oauth_client (id, client_id, disabled, client_credentials_scopes, created_at, updated_at, name, redirect_uris,
+        token_endpoint_auth_method, application_type, jwks, grant_types, response_types, dpop_bound_access_tokens, reference_id, metadata)
+      VALUES (?1, ?2, 0, '"[]"', ?3, ?3, ?4, ?5, 'private_key_jwt', 'web', ?6, ?7, ?8, 1, ?9, ?10)`,
+    ).bind(
+      crypto.randomUUID(),
+      clientId,
+      createdAt,
+      name,
+      JSON.stringify(JSON.stringify([TEST_REDIRECT_URI])),
+      JSON.stringify({ keys: [publicJwk] }),
+      JSON.stringify(JSON.stringify(["authorization_code"])),
+      JSON.stringify(JSON.stringify(["code"])),
+      organizationId,
+      JSON.stringify(JSON.stringify({ description: null })),
+    ),
+  ]);
+  return clientId;
 }
 
 /**
@@ -276,7 +346,11 @@ export async function authorizeClient(
 export async function requestAuthorization(
   browser: TestBrowser,
   client: OAuthTestClient,
-  { scope, resource = POINTS_API_RESOURCE }: TestAuthorizationRequest,
+  {
+    scope,
+    resource = POINTS_API_RESOURCE,
+    redirectUri = TEST_REDIRECT_URI,
+  }: TestAuthorizationRequest,
 ): Promise<{ response: Response } & Omit<TestAuthorization, "callback">> {
   const state = generateRandomState();
   const nonce = generateRandomNonce();
@@ -285,7 +359,7 @@ export async function requestAuthorization(
   url.search = new URLSearchParams({
     response_type: "code",
     client_id: client.clientId,
-    redirect_uri: TEST_REDIRECT_URI,
+    redirect_uri: redirectUri,
     scope,
     state,
     nonce,
@@ -294,17 +368,19 @@ export async function requestAuthorization(
     ...(resource === null ? {} : { resource }),
   }).toString();
   const response = await browser.fetch(`${url.pathname}${url.search}`);
-  return { response, state, nonce, codeVerifier };
+  return { response, redirectUri, state, nonce, codeVerifier };
 }
 
 /**
  * 認可コードを、PKCE・`private_key_jwt`・DPoPでTokenへ交換する要求を送り、Pointsの応答を返す。
  * `resource`は既定でPoints APIの資源とし、`null`なら送らない。
+ * `dpop`を`false`にすると、DPoP proofを付けない。
  */
 export async function requestTokenWithCode(
   client: OAuthTestClient,
   authorization: TestAuthorization,
   resource: string | null = POINTS_API_RESOURCE,
+  { dpop = true }: { dpop?: boolean } = {},
 ): Promise<Response> {
   const callbackParameters = validateAuthResponse(
     client.authorizationServer,
@@ -317,10 +393,10 @@ export async function requestTokenWithCode(
     client.metadata,
     client.clientAuth,
     callbackParameters,
-    TEST_REDIRECT_URI,
+    authorization.redirectUri,
     authorization.codeVerifier,
     {
-      DPoP: client.dpop,
+      ...(dpop ? { DPoP: client.dpop } : {}),
       additionalParameters: resource === null ? {} : { resource },
       [allowInsecureRequests]: true,
     },
@@ -376,6 +452,34 @@ export async function authorizeDpopAccess(
   const client = await registerOAuthClient(browser);
   const tokens = await obtainTokens(browser, client, scope);
   return { browser, userId, client, tokens, api: new DpopTestBrowser(client, tokens.access_token) };
+}
+
+/**
+ * 指定した鍵で署名したclient assertion（`aud`はこの経路のURL）と新しいJWKSを、標準の`rotate-keys`へ送る。
+ * 拒否される公開鍵も送れるよう、JWKは文字列のキーの記録で受け取る。
+ */
+export async function rotateClientKeys(
+  client: OAuthTestClient,
+  signingKey: ClientSigningKey,
+  keys: Record<string, unknown>[],
+): Promise<Response> {
+  const endpoint = `${APP_ORIGIN}/api/auth/oauth2/client/rotate-keys`;
+  const body = new URLSearchParams();
+  await clientAuthOf(signingKey, endpoint)(
+    client.authorizationServer,
+    client.metadata,
+    body,
+    new Headers(),
+  );
+  return fetch(endpoint, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      client_assertion: body.get("client_assertion"),
+      client_assertion_type: body.get("client_assertion_type"),
+      jwks: { keys },
+    }),
+  });
 }
 
 /**

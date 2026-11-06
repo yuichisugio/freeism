@@ -2,7 +2,9 @@ import { oauthProvider } from "@better-auth/oauth-provider";
 import type { BetterAuthPlugin } from "better-auth";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { jwt } from "better-auth/plugins/jwt";
+import * as v from "valibot";
 
+import { jwksSchema } from "../../domain/oauth-clients/oauth-client";
 import { isOperableUser } from "../../domain/users/app-admin";
 import type { PointsStatus } from "../../domain/users/points-user";
 
@@ -84,6 +86,7 @@ export function pointsApiResource(origin: string): string {
  * Points APIの資源はDPoPの鍵に結び付くTokenだけを発行し、クライアントと資源の紐付けの行は作らない。
  * 退会済み・ログイン停止中の本人の認可コードの交換とRefresh Tokenの更新は、Tokenを作る前に`invalid_grant`で拒否する。
  * 本人が同意を取り消すと、その本人とクライアントのRefresh Tokenと不透明なAccess Tokenも消す。
+ * クライアントが標準の`rotate-keys`で送る公開鍵は、登録と同じ条件で検査する。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#開発者向けoauthクライアント管理
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#access-tokenとresource-apiの検証
  * @see ./oauth-provider.worker.test.ts
@@ -126,6 +129,7 @@ export function createOAuthProviderPlugins(origin: string) {
       },
     }),
     revokeTokensOnConsentDeletion,
+    validateRotatedClientKeys,
   ] as const;
 }
 
@@ -166,6 +170,32 @@ const revokeTokensOnConsentDeletion = {
           ];
           await ctx.context.adapter.deleteMany({ model: "oauthAccessToken", where });
           await ctx.context.adapter.deleteMany({ model: "oauthRefreshToken", where });
+        }),
+      },
+    ],
+  },
+} satisfies BetterAuthPlugin;
+
+/**
+ * クライアントが標準の`/oauth2/client/rotate-keys`で送る公開鍵を、登録と同じ条件で検査する。
+ * 標準の検査はEd25519以外の公開鍵・`kid`のない鍵・件数・大きさを縛らないため、登録の条件を外せないようにする。
+ * 条件に合わなければ、標準のJWKSの誤りと同じ`400 invalid_client_metadata`で拒否する。
+ * 標準の検査と同じく、client assertionの検証より前に行う。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#開発者向けoauthクライアント管理
+ * @see ../../http/routes/oauth-client-routes.worker.test.ts
+ */
+const validateRotatedClientKeys = {
+  id: "points-client-key-rotation-validation",
+  hooks: {
+    before: [
+      {
+        matcher: (ctx) => ctx.path === "/oauth2/client/rotate-keys",
+        handler: createAuthMiddleware(async (ctx) => {
+          if (v.is(jwksSchema, ctx.body?.jwks)) return;
+          throw new APIError("BAD_REQUEST", {
+            error: "invalid_client_metadata",
+            error_description: "jwks must contain 1 to 10 Ed25519 public keys with kid",
+          });
         }),
       },
     ],
