@@ -1,20 +1,19 @@
 import type BigNumber from "bignumber.js";
 
+import {
+  DIRECT_EVALUATION_ENTRY_LIMIT,
+  DIRECT_EVALUATION_MEMO_MAX_LENGTH,
+} from "../../../shared/schemas/direct-evaluation";
 import type { IdempotencyCompletion } from "../idempotency/idempotency-result";
 import { formatAmount } from "../money/amount";
 import type { ResolutionResult } from "../points/point-ledger-entry";
 import type { RecipientInput } from "../recipients/recipient-input";
 
 /**
- * 1回の確認・登録で受け付ける評価の件数の上限。
- * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#直接評価のapi
+ * 1回の確認・登録で受け付ける評価の件数と、メモの文字数（コードポイント数）の上限。
+ * 画面のフォームと共通の値とする。
  */
-export const DIRECT_EVALUATION_ENTRY_LIMIT = 100;
-
-/**
- * メモの文字数（コードポイント数）の上限。
- */
-export const DIRECT_EVALUATION_MEMO_MAX_LENGTH = 200;
+export { DIRECT_EVALUATION_ENTRY_LIMIT, DIRECT_EVALUATION_MEMO_MAX_LENGTH };
 
 /**
  * 確認・登録の要求の1件。

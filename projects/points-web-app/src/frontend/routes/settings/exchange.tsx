@@ -17,7 +17,7 @@ import {
   WarningNotice,
 } from "../../components/confirmation-panel";
 import { RadioFormField, SelectFormField, TextFormField } from "../../components/form-fields";
-import { LedgerCsvImport } from "../../components/ledger-csv-import";
+import { CsvAmountTotals, CsvImport } from "../../components/csv-import";
 import { LoadState } from "../../components/load-state";
 import { ProblemMessage } from "../../components/problem-message";
 import { SettingsLayout } from "../../components/settings-layout";
@@ -127,7 +127,7 @@ function ExchangePage() {
         <>
           <ExchangeFormSection userId={user.id} search={search} />
           <ProfileSection title={messages.exchange.csvTitle}>
-            <LedgerCsvImport<ExchangeCsvPreview>
+            <CsvImport<ExchangeCsvPreview>
               userId={user.id}
               operation="exchanges"
               columns={CSV_COLUMNS.map((name) => ({
@@ -135,15 +135,20 @@ function ExchangePage() {
                 description: messages.exchange.csvColumns[name],
               }))}
               example={CSV_EXAMPLE}
+              renderSummary={(preview) => (
+                <CsvAmountTotals
+                  totals={preview.amountTotals}
+                  criterionNames={
+                    new Map(
+                      preview.rows.flatMap((row) => [
+                        [row.source.evaluationCriterionId, row.source.name],
+                        [row.target.evaluationCriterionId, row.target.name],
+                      ]),
+                    )
+                  }
+                />
+              )}
               renderRows={(preview) => <ExchangeCsvRows preview={preview} />}
-              criterionNamesOf={(preview) =>
-                new Map(
-                  preview.rows.flatMap((row) => [
-                    [row.source.evaluationCriterionId, row.source.name],
-                    [row.target.evaluationCriterionId, row.target.name],
-                  ]),
-                )
-              }
             />
           </ProfileSection>
         </>

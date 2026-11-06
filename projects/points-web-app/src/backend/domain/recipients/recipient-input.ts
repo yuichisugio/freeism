@@ -1,14 +1,16 @@
+import type { ProviderId, RecipientInput } from "../../../shared/contracts/recipient";
 import { serializeOrigin } from "../accounts-connections/accounts-origin";
 import { compareTexts, type Recipient } from "../distribution/recipient-key";
 import type { NewLedgerEntry } from "../points/point-ledger-entry";
 import type { AccountsIdentifier } from "./accounts-identity";
 import { normalizeProfileUrl } from "./profile-url";
-import { normalizeProviderUsername, type ProviderId } from "./providers";
+import { normalizeProviderUsername } from "./providers";
 
 /**
  * 1つの宛先に指定できるURL候補の件数の上限。
+ * 画面のフォームと共通の値とする。
  */
-export const RECIPIENT_PROFILE_URL_LIMIT = 5;
+export { RECIPIENT_PROFILE_URL_LIMIT } from "../../../shared/contracts/recipient";
 
 /**
  * URL候補1件の文字数の上限。
@@ -23,13 +25,9 @@ export const RECIPIENT_IDENTIFIER_MAX_BYTES = 256;
 /**
  * 評価の宛先として入力した値。
  * 入力形式の検証を通った値とし、URL候補・ユーザー名・originは入力のまま持つ。
- * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#宛先の指定
+ * 画面と共通の型とする。
  */
-export type RecipientInput =
-  | { type: "URL"; profileUrls: readonly string[] }
-  | { type: "ACCOUNTS_USER"; accountsOrigin: string; accountsUserId: string }
-  | { type: "PROVIDER_ACCOUNT"; provider: ProviderId; providerAccountId: string }
-  | { type: "PROVIDER_USERNAME"; provider: ProviderId; providerUsername: string };
+export type { RecipientInput };
 
 /**
  * 本人が決まっていない受取先。

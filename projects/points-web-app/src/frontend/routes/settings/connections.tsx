@@ -329,7 +329,7 @@ function LinkForm({
         value={connectionId}
         options={connections.map(({ id, displayName, origin }) => ({
           value: id,
-          label: `${displayName}（${origin}）`,
+          label: formatMessage(messages.common.nameWithId, { name: displayName, id: origin }),
         }))}
         onChange={setSelected}
       />

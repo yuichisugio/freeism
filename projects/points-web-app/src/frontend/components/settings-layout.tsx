@@ -1,9 +1,9 @@
-import { Tabs } from "@heroui/react";
 import { linkOptions, useLocation } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 import type { SessionUser } from "../auth/session-user";
 import { type Messages, useMessages } from "../i18n/messages";
+import { LinkTabs } from "./link-tabs";
 import { PageLayout } from "./page-layout";
 import { SignInGate } from "./sign-in-gate";
 
@@ -46,6 +46,10 @@ const SETTINGS_PAGES = [
     label: (messages: Messages) => messages.pageTitles.oauthConsents,
   },
   {
+    link: linkOptions({ to: "/settings/managed" }),
+    label: (messages: Messages) => messages.pageTitles.managed,
+  },
+  {
     link: linkOptions({ to: "/settings/data" }),
     label: (messages: Messages) => messages.pageTitles.data,
   },
@@ -55,26 +59,14 @@ const SETTINGS_PAGES = [
   },
 ];
 
-/**
- * 選んでいるタブを、表示したときに帯の中の見える位置までスクロールする。
- * 各画面が枠を描くため、画面を移るたびに帯は作り直され、先頭から表示される。
- * 端のタブは帯のぼかし（ScrollShadow）にかからないよう、帯の中央へ寄せる。
- */
-function scrollTabIntoView(element: HTMLElement | null) {
-  element?.scrollIntoView({ block: "nearest", inline: "center" });
-}
-
 // --------------------------------------------------
 
 /**
  * 本人の設定の画面の枠。
  * ログインが要り、未ログインではログインを案内する。
- * 設定の画面を移るタブは、HeroUI（React Aria）のリンクのタブとし、今の画面を選んだ状態にする。
- * 矢印キーではフォーカスだけを移し、Enter・Spaceで画面を移る（`keyboardActivation="manual"`）。
- * 矢印キーを押すたびに画面を移って、フォーカスを失ったり未保存の確認を開いたりしないためである。
- * 表示したときに、選んでいるタブを見える位置までスクロールする。
+ * 設定の画面を移るタブは、リンクのタブとし、今の画面を選んだ状態にする。
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#公開プロフィールと本人の設定画面
- * @see https://react-aria.adobe.com/Tabs
+ * @see ./link-tabs.tsx
  */
 export function SettingsLayout({
   title,
@@ -89,26 +81,18 @@ export function SettingsLayout({
     <SignInGate title={title}>
       {(user) => (
         <PageLayout title={title}>
-          <Tabs selectedKey={pathname} keyboardActivation="manual" className="mt-4">
-            <Tabs.ListContainer>
-              <Tabs.List aria-label={messages.settings.navigation}>
-                {SETTINGS_PAGES.map((page) => (
-                  <Tabs.Tab
-                    key={page.link.to}
-                    id={page.link.to}
-                    href={page.link}
-                    ref={page.link.to === pathname ? scrollTabIntoView : undefined}
-                  >
-                    {page.label(messages)}
-                    <Tabs.Indicator />
-                  </Tabs.Tab>
-                ))}
-              </Tabs.List>
-            </Tabs.ListContainer>
-            <Tabs.Panel id={pathname}>
-              <div className="mt-4 flex flex-col gap-6">{children(user)}</div>
-            </Tabs.Panel>
-          </Tabs>
+          <LinkTabs
+            label={messages.settings.navigation}
+            tabs={SETTINGS_PAGES.map((page) => ({
+              id: page.link.to,
+              label: page.label(messages),
+              href: page.link,
+            }))}
+            selectedKey={pathname}
+            className="mt-4"
+          >
+            <div className="mt-4 flex flex-col gap-6">{children(user)}</div>
+          </LinkTabs>
         </PageLayout>
       )}
     </SignInGate>

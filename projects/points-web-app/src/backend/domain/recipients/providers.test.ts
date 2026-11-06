@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { isProviderId, normalizeProviderUsername, PROVIDER_IDS } from "./providers";
+import { PROVIDER_IDS } from "../../../shared/contracts/recipient";
+import { isProviderId, normalizeProviderUsername } from "./providers";
 
 /**
  * Provider表とユーザー名の正規化が、Accountsと同じ規則であることを確かめる。

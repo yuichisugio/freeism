@@ -33,3 +33,8 @@ export const adminSchema = v.variant("hidden", [
   v.object({ ...shownPersonEntries, addedAt: v.string() }),
   v.strictObject({ hidden: v.literal(true), addedAt: v.string() }),
 ]);
+
+/**
+ * 管理者の1人の型。
+ */
+export type Admin = v.InferOutput<typeof adminSchema>;

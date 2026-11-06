@@ -9,9 +9,8 @@ import type { EvaluationCriterionCsvChange } from "../../../usecases/csv-imports
 import {
   evaluationCriterionDescriptionSchema,
   evaluationCriterionNameSchema,
-  positiveAmountSchema,
-  versionTextSchema,
-} from "../../request-schemas";
+} from "../../../../shared/schemas/managed-target";
+import { positiveAmountSchema, versionTextSchema } from "../../request-schemas";
 import {
   blankWhen,
   booleanCell,

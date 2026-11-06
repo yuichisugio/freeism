@@ -24,7 +24,7 @@ import { auditContextOf } from "../audit-context";
 import { requireCookieSession, sessionUserOf } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
 import { requestValidator } from "../openapi";
-import { isHttpsUrl } from "../request-schemas";
+import { isHttpsUrl } from "../../../shared/schemas/managed-target";
 import { pageResponse, successResponse } from "../success-response";
 
 /**

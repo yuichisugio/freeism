@@ -2,6 +2,10 @@ import { type Context, Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import * as v from "valibot";
 
+import type {
+  DirectEvaluationPreview,
+  DirectEvaluationResult,
+} from "../../../shared/contracts/direct-evaluation";
 import { hashCanonicalJson } from "../../../shared/utils/canonical-json-hash";
 import {
   DIRECT_EVALUATION_ENTRY_LIMIT,
@@ -131,7 +135,7 @@ export function createDirectEvaluationRoutes(dependencies: DirectEvaluationRoute
           evaluationCriterionId,
           entries,
         });
-        return successResponse(c, preview);
+        return successResponse<DirectEvaluationPreview>(c, preview);
       },
     )
     .post(
@@ -171,7 +175,7 @@ export function createDirectEvaluationRoutes(dependencies: DirectEvaluationRoute
             audit: { environment: c.env.APP_ENV, requestId: c.var.requestId },
           },
         );
-        return successResponse(c, result.data, result.status);
+        return successResponse<DirectEvaluationResult>(c, result.data, result.status);
       },
     );
 }

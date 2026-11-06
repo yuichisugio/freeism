@@ -95,7 +95,15 @@ function ClosureView({ userId }: Readonly<{ userId: string }>) {
                     <li key={`${membership.targetType} ${membership.targetId}`}>
                       {membership.targetType === "APP"
                         ? messages.closure.adminTypes.APP
-                        : `${messages.closure.adminTypes[membership.targetType]}：${membership.name ?? ""}（${formatMessage(messages.targets.id, { id: membership.targetId ?? "" })}）`}
+                        : formatMessage(messages.common.labeledValue, {
+                            label: messages.closure.adminTypes[membership.targetType],
+                            value: formatMessage(messages.common.nameWithId, {
+                              name: membership.name ?? "",
+                              id: formatMessage(messages.targets.id, {
+                                id: membership.targetId ?? "",
+                              }),
+                            }),
+                          })}
                     </li>
                   ))}
                 </ul>

@@ -11,6 +11,9 @@ export const ja = {
   },
   common: {
     close: "閉じる",
+    nameWithId: "{name}（{id}）",
+    labeledValue: "{label}：{value}",
+    listSeparator: "・",
   },
   notFound: {
     title: "ページが見つかりません",
@@ -123,6 +126,29 @@ export const ja = {
     CSV_HEADER_UNKNOWN: "使えない列名です。テンプレートの列名にしてください。",
     CSV_COLUMN_COUNT_MISMATCH: "見出しと列の数が違います。区切りのカンマを確かめてください。",
     CSV_DUPLICATE_TARGET: "同じ対象が、ファイルの中で重なっています。1行にまとめてください。",
+    RELATED_URL_TOO_MANY: "関連URLは20件までにしてください。",
+    RELATED_URL_INVALID: "関連URLは、https:// で始まるURLを1行に1つずつ入れてください。",
+    COMPONENT_WEIGHT_INVALID: "割合は1以上の整数にしてください。",
+    POINT_PACKAGE_COMPONENT_DUPLICATED:
+      "同じ評価軸・パッケージが構成に重なっています。1つにまとめてください。",
+    POINT_PACKAGE_COMPONENT_UNAVAILABLE:
+      "この評価軸・パッケージは構成に加えられません。IDを確かめ、非公開のものはあなたが管理するものを指定してください。",
+    POINT_PACKAGE_CYCLE_DETECTED:
+      "パッケージの構成が循環しています。自分自身や親のパッケージを構成に入れないでください。",
+    EVALUATION_AT_INVALID:
+      "評価日時は 2026-11、2026-11-06、2026-11-06T09:00:00Z のどれかの形で入れてください。",
+    PROFILE_URL_TOO_MANY: "URLは5件までにしてください。",
+    EVALUATION_MODE_NOT_DIRECT:
+      "この月は直接評価ではありません。月別の評価方式のタブで、直接評価に切り替えてから登録してください。",
+    RECIPIENT_IDENTIFIER_REQUIRED: "宛先を指定してください。",
+    RECIPIENT_IDENTIFIER_AMBIGUOUS: "宛先は1つの種類だけで指定してください。",
+    RECIPIENT_IDENTIFIER_INVALID: "宛先の形式が正しくないか、宛先として使えません。",
+    EVALUATION_MONTH_INVALID: "2026-11 のように、年と月を入れてください。",
+    EVALUATION_MONTH_DUPLICATED: "同じ月を重ねて指定しています。1つにまとめてください。",
+    SUBSTITUTION_SOURCE_REQUIRED: "今の設定が代用評価でない月は、代用元を指定してください。",
+    SUBSTITUTION_SOURCE_NOT_ALLOWED:
+      "この評価軸は代用元に選べません。公開の評価軸か、あなたが管理する評価軸を指定してください。",
+    SUBSTITUTION_CYCLE: "代用の関係が循環します。ほかの評価軸を代用元にしてください。",
   },
   problem: {
     unknown: "エラーが起きました（状態コード{status}）。しばらく待ってからやり直してください。",
@@ -131,6 +157,10 @@ export const ja = {
     requestId: "通信ID：{requestId}",
     rowAndField: "{row}行目の{field}",
     row: "{row}行目",
+    itemIndexes: "対象：{items}件目",
+    evaluationMonths: "対象の月：{months}",
+    lastCompletedMonth: "{month}まで確定しました。残りの月は確定していません。",
+    lastCompletedEntry: "{count}件目まで登録しました。残りの件は登録していません。",
   },
   loadState: {
     loading: "読み込み中",
@@ -293,6 +323,8 @@ export const ja = {
     oauthConsents: "許可したアプリ",
     data: "データの出力と復元",
     closure: "アプリ退会",
+    criterionCreate: "評価軸の作成",
+    packageCreate: "パッケージの作成",
   },
   displayNames: {
     provisionalUser: "仮ユーザー",
@@ -839,6 +871,338 @@ export const ja = {
     confirmDescription:
       "退会すると、このアカウントからログアウトします。同じログイン手段でログインすると、再開の手続きができます。",
   },
+  managed: {
+    types: {
+      EVALUATION_CRITERION: {
+        title: "管理している評価軸",
+        create: "評価軸を作成",
+        empty: "管理している評価軸はありません。",
+      },
+      POINT_PACKAGE: {
+        title: "管理しているパッケージ",
+        create: "パッケージを作成",
+        empty: "管理しているパッケージはありません。",
+      },
+    },
+    profile: "プロフィール",
+    deleted: {
+      EVALUATION_CRITERION: "評価軸を削除しました。",
+      POINT_PACKAGE: "パッケージを削除しました。",
+    },
+  },
+  criterionForm: {
+    formTitle: "フォームで作成",
+    csvTitle: "CSVでまとめて作成・更新・削除",
+    name: "名前",
+    descriptionDescription: "200文字まで。必須です。",
+    relatedUrlDescription: "1行に1つ、https:// で始まるURLを20件まで入れます。",
+    statuses: { ACTIVE: "有効", INACTIVE: "停止中" },
+    isPublic: "公開する",
+    visibility: "公開範囲",
+    public: "公開",
+    private: "非公開",
+    transferEnabled: "譲渡を許可する",
+    exchangeEnabled: "交換を許可する",
+    buyNowEnabled: "即決価格を許可する",
+    none: "なし",
+    created: "評価軸を作成しました。",
+    csvColumns: {
+      operation:
+        "SAVE（作成・更新・停止・再開・公開範囲の変更）か DELETE（使われていない評価軸の完全削除）",
+      evaluationCriterionId: "更新・削除する評価軸のID。作成では空欄",
+      expectedVersion: "更新・削除する評価軸の今の更新番号。作成では空欄",
+      status: "ACTIVE か INACTIVE。更新で空欄なら今の値のまま",
+      isPublic: "true か false。更新で空欄なら今の値のまま",
+      name: "名前（30文字まで）。作成では必須",
+      description: "説明（200文字まで）。作成では必須",
+      minimumUnit: "最小単位（0より大きい、小数4桁まで）",
+      transferEnabled: "譲渡の許可。true か false",
+      exchangeEnabled: "交換の許可。true か false",
+      buyNowEnabled: "即決価格の許可。true か false",
+      autoDistributionMode:
+        "OWN_SHARE（本人の取り分から配る）か ADDITIONAL_ISSUANCE（追加発行して配る）",
+      relatedUrl:
+        "関連URL。複数はカンマで区切ってセル全体を二重引用符で囲む。更新で空欄なら今のまま、[] で全削除",
+    },
+  },
+  manage: {
+    before: "変更前：",
+    after: "変更後：",
+    action: "操作",
+    actions: { CREATE: "作成", UPDATE: "更新", DELETE: "削除" },
+    titleOf: "{name}の管理",
+    tabs: "管理のタブ",
+    record: "作成と更新の記録",
+    settings: "設定の変更",
+    viewProfile: "公開プロフィールを見る",
+    saved: "設定を保存しました。",
+    noChanges: "変更した項目がありません。",
+  },
+  packageForm: {
+    descriptionDescription: "500文字まで。空欄にもできます。",
+    componentsDescription:
+      "評価軸か子パッケージのIDと、1以上の整数の割合を、表示する順に1,000件まで入れます。割合は保存のときに最大公約数で割ります。新しく加えられるのは、公開の要素か、あなたが管理する非公開の要素です。",
+    componentType: "{index}件目の種類",
+    componentId: "{index}件目のID",
+    componentWeight: "{index}件目の割合",
+    moveUp: "{index}件目を上へ",
+    moveDown: "{index}件目を下へ",
+    remove: "{index}件目を外す",
+    addComponent: "構成要素を追加",
+    componentsBefore: "変更前の構成",
+    componentsAfter: "変更後の構成",
+    created: "パッケージを作成しました。",
+    showComponents: "{row}行目の構成を見る",
+    csvColumns: {
+      operation:
+        "SAVE（作成・更新・停止・再開・公開範囲の変更）か DELETE（使われていないパッケージの完全削除）",
+      pointPackageId: "更新・削除するパッケージのID。作成では空欄",
+      expectedVersion: "更新・削除するパッケージの今の更新番号。作成では空欄",
+      status: "ACTIVE か INACTIVE。保存では必須",
+      isPublic: "true か false。保存では必須",
+      name: "名前（30文字まで）。保存では必須",
+      description: "説明（500文字まで）。空欄なら説明を空にする",
+      relatedUrl:
+        "関連URL。複数はカンマで区切ってセル全体を二重引用符で囲む。空欄なら関連URLを空にする",
+      components:
+        "全構成。AXIS:評価軸ID:割合,PACKAGE:子パッケージID:割合 の形でセル全体を二重引用符で囲む。書いた順を表示順とし、今の構成を置き換える",
+    },
+  },
+  criterionManage: {
+    tabs: {
+      settings: "設定",
+      "direct-evaluations": "直接評価の登録",
+      evaluations: "評価結果",
+      monthly: "月別の評価方式",
+      "exchange-rates": "交換倍率",
+      admins: "管理者",
+    },
+  },
+  criterionSettings: {
+    inactiveNotice: "停止すると、決済での利用が止まり、新しい分配の計算元から除かれます。",
+    privateNotice:
+      "非公開にすると、管理者のほかは評価軸を見つけられず、新しくパッケージや代用元に選べなくなります。",
+    minimumUnitNotice: "最小単位を変えても、これまでの金額はそのまま残ります。",
+  },
+  targetDeletion: {
+    title: "完全削除",
+    delete: "完全に削除",
+    titles: {
+      EVALUATION_CRITERION: "評価軸を完全に削除しますか？",
+      POINT_PACKAGE: "パッケージを完全に削除しますか？",
+    },
+    descriptions: {
+      EVALUATION_CRITERION:
+        "評価・残高・交換倍率・パッケージなどで一度も使われていない評価軸だけを削除できます。",
+      POINT_PACKAGE:
+        "公式パッケージの登録やほかのパッケージの構成で使われていないパッケージだけを削除できます。",
+    },
+    confirm: "削除すると元に戻せません。",
+    inUseHint: "削除の代わりに、利用を停止してください。",
+  },
+  adminSettings: {
+    count: "{count}/{limit}人",
+    userId: "追加する利用者のユーザーID",
+    userIdDescription:
+      "利用者のプロフィールのURLの末尾のIDです。追加した人とあなたに通知が届きます。",
+    add: "管理者に追加",
+    leave: "管理者から抜ける",
+    leaveTitle: "管理者から抜けますか？",
+    leaveDescription: "抜けると、この管理画面を開けなくなります。",
+    lastAdminNotice: "あなたは最後の管理者のため、抜けた後は全体管理者だけが管理できます。",
+    remove: "{name}さんを解除",
+    removeTitle: "管理者を解除しますか？",
+    removeDescription: "{name}さんを管理者から外します。本人に通知が届きます。",
+    notices: {
+      added: "{name}さんを管理者に追加しました。",
+      alreadyAdmin: "{name}さんはすでに管理者です。",
+      removed: "{name}さんを管理者から解除しました。",
+    },
+  },
+  directEvaluations: {
+    description:
+      "登録した評価は直せません。額を変えるときは差額を新しい評価として登録し、評価軸や月を移すときは元の評価を打ち消す逆符号の評価と、移し先の評価を登録してください。",
+    formTitle: "フォームで登録（この評価軸に100件まで）",
+    csvTitle: "CSVでまとめて登録（評価軸をまたいで1,000行まで）",
+    fields: {
+      recipientType: "{index}件目の宛先の種類",
+      profileUrls: "{index}件目のプロフィールのURL",
+      accountsOrigin: "{index}件目のAccountsのorigin",
+      accountsUserId: "{index}件目のAccountsのユーザーID",
+      provider: "{index}件目のサービス",
+      providerAccountId: "{index}件目のサービスの固有ID",
+      providerUsername: "{index}件目のサービスのユーザー名",
+      amount: "{index}件目の評価額",
+      evaluationAt: "{index}件目の評価日時",
+      memo: "{index}件目のメモ",
+    },
+    recipientTypes: {
+      URL: "プロフィールのURL",
+      ACCOUNTS_USER: "Accountsの利用者",
+      PROVIDER_ACCOUNT: "サービスの固有ID",
+      PROVIDER_USERNAME: "サービスのユーザー名",
+    },
+    profileUrlsDescription: "同じ人のURLを1行に1つ、5件まで入れます。",
+    amountDescription: "符号付きの額。0も登録でき、評価軸の最小単位の倍数にします。",
+    evaluationAtDescription: "UTCで 2026-11、2026-11-06、2026-11-06T09:00:00Z のどれかの形。",
+    remove: "{index}件目を外す",
+    addEntry: "評価を追加",
+    entry: "件",
+    entries: "登録する評価",
+    recipient: "宛先",
+    resolution: "照合の結果",
+    matched: "Accountsの利用者を特定しました：",
+    noMatch: "該当する人が見つかりません",
+    receipt: "受領",
+    receiptStatuses: { RECEIVED: "受領済み", UNCLAIMED: "未受領" },
+    amount: "評価額",
+    evaluationMonth: "評価対象月",
+    evaluationAt: "評価日時",
+    matchingUnavailable:
+      "宛先の照合を終えられなかったため、どの件も登録していません。人が見つからない場合は未受領として登録できますが、照合ができないときは登録できません。時間をおいてやり直してください。",
+    incomplete: "未完了です。{count}件を登録し、続きを自動で送っています。",
+    completed: "{count}件の評価を登録しました。",
+    csvColumns: {
+      recipientProfileUrl:
+        "宛先のプロフィールのURL。複数はカンマで区切ってセル全体を二重引用符で囲む（5件まで）",
+      recipientAccountsOrigin: "宛先のAccountsのorigin。ユーザーIDと組で指定する",
+      recipientAccountsUserId: "宛先のAccountsのユーザーID",
+      recipientProvider: "宛先のサービス（github など）。固有IDかユーザー名と組で指定する",
+      recipientProviderAccountId: "宛先のサービスの固有ID",
+      recipientProviderUsername: "宛先のサービスのユーザー名",
+      evaluationCriterionId: "評価軸のID。必須",
+      amount: "符号付きの評価額。必須",
+      evaluationAt: "評価日時（UTCの 2026-11・2026-11-06・2026-11-06T09:00:00Z）。必須",
+      memo: "メモ（200文字まで）。任意",
+    },
+    resuming: "前の登録を続けています。",
+    stoppedKeptRemaining:
+      "登録済みの件を重ねないよう、登録を止めて、残りの件だけをフォームに残しました。内容を確かめて、もう一度確認してください。登録済みの件は評価結果のタブで確かめられます。",
+    stoppedReenter:
+      "登録済みの件を重ねないよう、登録を止めました。{next}件目以降だけを入力し直して確認してください。登録済みの件は評価結果のタブで確かめられます。",
+  },
+  evaluationResults: {
+    empty: "評価結果はありません。",
+    filters: {
+      month: "評価対象月（YYYY-MM）",
+      entry: "初回履歴ID",
+      actor: "操作者のユーザーID",
+      requestId: "通信ID",
+    },
+    firstLedgerEntryId: "初回履歴ID",
+    kind: "種類",
+    initialAmount: "初回の額",
+    currentAmount: "現在の額",
+    recipientUserId: "受領した本人",
+    receivedAt: "受領日時",
+    memo: "メモ",
+    actorUserId: "操作者",
+    requestId: "通信ID",
+    createdAt: "登録日時",
+  },
+  monthlySettings: {
+    description:
+      "設定のない月は直接評価です。代用評価の月は、代用元の評価軸の評価に係数を掛けて評価します。変更と再計算は、全員の増減を試算して確かめてから確定します。",
+    currentTitle: "今の月別設定",
+    formTitle: "変更と再計算（12か月まで）",
+    csvTitle: "CSVでまとめて変更・再計算",
+    edit: "{month}を再計算・変更",
+    item: "{index}件目",
+    fields: {
+      evaluationMonth: "{index}件目の評価対象月",
+      evaluationMode: "{index}件目の方式",
+      sourceEvaluationCriterionId: "{index}件目の代用元の評価軸ID",
+      coefficient: "{index}件目の係数",
+    },
+    sourceDescription:
+      "空欄なら今の代用元のままにします。新しく選べるのは、公開の評価軸か、あなたが管理する評価軸です。",
+    coefficientDescription: "符号付き・小数4桁まで。0や負の値、1より大きい値も使えます。",
+    remove: "{index}件目を外す",
+    addMonth: "月を追加",
+    preview: "試算する",
+    newMonth: "新しい月",
+    summary:
+      "受取先 {recipientCount}人（未受領 {unclaimedCount}人）・増加 {positiveTotal}・減少 {negativeTotal}",
+    summaryHeading: "増減",
+    changes: "受取先ごとの増減",
+    changesDescription: "分配による増減は含みません。",
+    amounts: "今の額 → 新しい額",
+    delta: "増減",
+    incomplete: "未完了です。続きの月を自動で送っています。",
+    completedThrough: "{month}まで確定しました。",
+    completed: "月別の評価方式を確定しました。",
+    inProgressHint: "前の変更による訂正が終わってから、もう一度試算してください。",
+    sourceNotConfirmedHint:
+      "代用元の評価軸の管理者がその月の確定を終えてから、もう一度試算してください。",
+    csvColumns: {
+      targetEvaluationCriterionId: "付与先の評価軸のID",
+      evaluationMonth: "評価対象月（YYYY-MM）",
+      evaluationMode: "DIRECT（直接評価）か SUBSTITUTION（代用評価）",
+      sourceEvaluationCriterionId: "代用元の評価軸のID。代用評価では必須、直接評価では空欄",
+      coefficient: "符号付きの係数。代用評価では必須、直接評価では空欄",
+      expectedVersion: "既存の月の今の更新番号。新しい月では空欄",
+    },
+    resuming: "前の確定を続けています。",
+    stoppedKeptRemaining:
+      "確定を止めて、確定済みの月をフォームから外しました。今の月別設定を確かめ、残りの月をもう一度試算してください。",
+    stoppedReenter:
+      "確定を止めました。今の月別設定を確かめ、{month}より後の月だけを試算し直してください。",
+  },
+  exchangeRateSettings: {
+    description:
+      "倍率と有効・無効を決めるのは交換先の評価軸の管理者です。交換元の評価軸の管理者は、倍率の削除だけができます。交換を許可していない評価軸や停止中の評価軸でも設定できます。",
+    formTitle: "交換倍率の変更（100件まで）",
+    csvTitle: "CSVでまとめて設定・削除",
+    multiplierOf: "{pair}の倍率",
+    statusOf: "{pair}の状態",
+    removeOf: "{pair}を削除",
+    deleteOnly: "交換先の評価軸の管理者が倍率を決めます。交換元として削除だけができます。",
+    add: "交換倍率を追加",
+    directions: {
+      TO_THIS: "ほかの評価軸からこの評価軸へ",
+      FROM_THIS: "この評価軸からほかの評価軸へ",
+    },
+    items: {
+      item: "{index}件目",
+      targetEvaluationCriterionId: "{index}件目の交換先の評価軸ID",
+      multiplier: "{index}件目の倍率",
+    },
+    addition: {
+      direction: "追加{index}件目の向き",
+      otherId: "追加{index}件目の相手の評価軸ID",
+      multiplier: "追加{index}件目の倍率",
+      status: "追加{index}件目の状態",
+      remove: "追加{index}件目を外す",
+    },
+    actions: {
+      CREATE: "作成",
+      UPDATE: "更新",
+      DISABLE: "無効化",
+      ENABLE: "再有効化",
+      DELETE: "削除",
+    },
+    confirmNotice:
+      "確定すると、これからの交換に新しい倍率を使います。全件をまとめて確定し、1件でも失敗したら何も保存しません。",
+    saved: "交換倍率を保存しました。",
+    source: "交換元",
+    target: "交換先",
+    multiplier: "倍率",
+    csvColumns: {
+      operation: "SAVE（作成・更新・無効化・再有効化）か DELETE（完全削除）",
+      sourceEvaluationCriterionId: "交換元の評価軸のID",
+      targetEvaluationCriterionId: "交換先の評価軸のID",
+      multiplier: "正の倍率（小数4桁まで）。作成では必須、更新で空欄なら今の倍率のまま",
+      status: "ACTIVE か DISABLED。保存では必須、削除では空欄",
+      expectedVersion: "既存の倍率の今の更新番号。作成では空欄",
+    },
+  },
+  packageManage: {
+    tabs: { settings: "設定", admins: "管理者" },
+  },
+  packageSettings: {
+    inactiveNotice:
+      "停止すると、このパッケージを通る構成を新しい自動分配から外します。公式パッケージの登録と割合は残り、構成する評価軸の利用状態は変わりません。",
+  },
   confirmDialog: {
     cancel: "やめる",
   },
@@ -853,12 +1217,14 @@ export const ja = {
     selectedFile: "選んだファイル：{name}",
     rowCount: "{count}行",
     row: "行",
+    rows: "行ごとの内容",
     amountTotals: "評価軸ごとの増減の合計",
     positiveTotal: "増加",
     negativeTotal: "減少",
     duplicates: "同じ内容の行があります。意図したものか確かめてください。",
     duplicateGroup: "{rows}行目（合計 {total}）",
     duplicateGroupWithoutAmount: "{rows}行目",
+    changeSummary: "作成 {createCount}件・更新 {updateCount}件・削除 {deleteCount}件",
     commit: "確定する",
     incomplete:
       "未完了です。{rowCount}行のうち{count}行（{lastRow}行目まで）を確定し、続きを自動で送っています。",
@@ -870,9 +1236,23 @@ export const ja = {
     pendingTitle: "未完了のCSVがあります",
     pendingDescription:
       "前に確定を始めたCSV（{rowCount}行）が未完了です。同じファイルを選び直すと、前の確定の続きとして送ります。残りの行だけのファイルを送る場合や、同じファイルでも続けられない場合は、先に「取りやめる」を押してください。",
+    bulkPendingDescription:
+      "前に確定を始めたCSV（{rowCount}行）の結果が分かりません。同じファイルを選び直すと、前の確定と同じ要求として送ります。別のファイルを送る場合や、同じファイルでも続けられない場合は、先に「取りやめる」を押してください。",
     discard: "取りやめる",
     discardNotice:
-      "確定済みの行を含むファイルを新しく送ると、その行を重ねて反映します。残りの行だけのファイルを送ってください。確定済みの行は「ポイントと履歴」の履歴で確かめられます。",
+      "確定済みの行を含むファイルを新しく送ると、その行を重ねて反映します。残りの行だけのファイルを送ってください。",
+    bulkDiscardNotice:
+      "前の確定が保存されたか分かりません。同じファイルで再送すると重ねて反映しません。取りやめて新しく送る前に、反映済みか確かめてください。",
+    verifyNotices: {
+      "evaluation-criteria": "反映済みかは、管理対象の一覧で確かめられます。",
+      "point-packages": "反映済みかは、管理対象の一覧で確かめられます。",
+      "direct-evaluations": "確定済みの行は、評価軸の管理画面の評価結果のタブで確かめられます。",
+      "monthly-evaluation-settings":
+        "確定済みの行は、評価軸の管理画面の今の月別設定で確かめられます。",
+      "exchange-rates": "反映済みかは、評価軸の管理画面の交換倍率のタブで確かめられます。",
+      transfers: "確定済みの行は「ポイントと履歴」の履歴で確かめられます。",
+      exchanges: "確定済みの行は「ポイントと履歴」の履歴で確かめられます。",
+    },
     completed: "{count}行を確定しました。",
     waitingRetry: "{seconds}秒待ってから続きを送ります。",
   },

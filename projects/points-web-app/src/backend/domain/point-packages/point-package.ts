@@ -23,10 +23,9 @@ export const POINT_PACKAGE_ADMIN_ROLE = "packageAdmin" as const;
 
 /**
  * 直接の構成要素の最大件数。
- * 子パッケージまで展開して辿る構成行も、同じ件数を上限とする。
- * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#公式パッケージの作成更新削除
+ * 画面のフォームと共通の値とする。
  */
-export const POINT_PACKAGE_COMPONENT_LIMIT = 1_000;
+export { POINT_PACKAGE_COMPONENT_LIMIT } from "../../../shared/schemas/managed-target";
 
 /**
  * パッケージの直接の構成要素。

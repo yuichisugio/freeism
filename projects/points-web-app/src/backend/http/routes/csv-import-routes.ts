@@ -4,10 +4,16 @@ import { describeRoute, resolver } from "hono-openapi";
 import type * as v from "valibot";
 
 import {
+  type CsvChangeCommit,
+  type DirectEvaluationCsvPreview,
+  type EvaluationCriterionCsvPreview,
   type ExchangeCsvPreview,
   exchangeCsvPreviewBodySchema,
+  type ExchangeRateCsvPreview,
   type LedgerCsvCommit,
   ledgerCsvCommitBodySchema,
+  type MonthlyEvaluationSettingCsvPreview,
+  type PointPackageCsvPreview,
   type TransferCsvPreview,
   transferCsvPreviewBodySchema,
 } from "../../../shared/contracts/csv-import";
@@ -182,7 +188,7 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
       requestValidator("form", csvPreviewFormSchema, csvValidationHook),
       async (c) => {
         const rows = readCsvRows(await bytesOf(c.req.valid("form").file), exchangeRateCsv);
-        return successResponse(
+        return successResponse<ExchangeRateCsvPreview>(
           c,
           await previewExchangeRatesCsv(
             { exchangeRates: dependencies.createExchangeRateRepository(c.env) },
@@ -221,7 +227,7 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
             audit: auditContextOf(c),
           },
         );
-        return successResponse(c, csvCommitResponseOf(result.data), result.status);
+        return successResponse<CsvChangeCommit>(c, csvCommitResponseOf(result.data), result.status);
       },
     )
     .query(
@@ -236,7 +242,7 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
       async (c) => {
         const rows = readCsvRows(await bytesOf(c.req.valid("form").file), evaluationCriterionCsv);
         assertAdminScopeForChanges(c, rows);
-        return successResponse(
+        return successResponse<EvaluationCriterionCsvPreview>(
           c,
           await previewEvaluationCriteriaCsv(
             { criteria: dependencies.createEvaluationCriterionRepository(c.env) },
@@ -276,7 +282,7 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
             audit: auditContextOf(c),
           },
         );
-        return successResponse(c, csvCommitResponseOf(result.data), result.status);
+        return successResponse<CsvChangeCommit>(c, csvCommitResponseOf(result.data), result.status);
       },
     )
     .query(
@@ -291,7 +297,7 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
       async (c) => {
         const rows = readCsvRows(await bytesOf(c.req.valid("form").file), pointPackageCsv);
         assertAdminScopeForChanges(c, rows);
-        return successResponse(
+        return successResponse<PointPackageCsvPreview>(
           c,
           await previewPointPackagesCsv(
             { pointPackages: dependencies.createPointPackageRepository(c.env) },
@@ -331,7 +337,7 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
             audit: auditContextOf(c),
           },
         );
-        return successResponse(c, csvCommitResponseOf(result.data), result.status);
+        return successResponse<CsvChangeCommit>(c, csvCommitResponseOf(result.data), result.status);
       },
     )
     .query(
@@ -467,7 +473,7 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
           actorId: sessionUserOf(c).id,
           rows,
         }).catch((error: unknown) => rethrowAsCsvRows(error, rows));
-        return successResponse(c, preview);
+        return successResponse<DirectEvaluationCsvPreview>(c, preview);
       },
     )
     .post(
@@ -500,7 +506,7 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
             audit: auditContextOf(c),
           },
         ).catch((error: unknown) => rethrowAsCsvRows(error, rows));
-        return successResponse(c, csvCommitResponseOf(result.data), result.status);
+        return successResponse<LedgerCsvCommit>(c, csvCommitResponseOf(result.data), result.status);
       },
     )
     .query(
@@ -517,7 +523,7 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
           await bytesOf(c.req.valid("form").file),
           monthlyEvaluationSettingCsv,
         );
-        return successResponse(
+        return successResponse<MonthlyEvaluationSettingCsvPreview>(
           c,
           await previewMonthlyEvaluationSettingsCsv(monthlyPlanningOf(c.env), {
             actorId: sessionUserOf(c).id,
@@ -556,7 +562,7 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
             audit: auditContextOf(c),
           },
         );
-        return successResponse(c, csvCommitResponseOf(result.data), result.status);
+        return successResponse<LedgerCsvCommit>(c, csvCommitResponseOf(result.data), result.status);
       },
     );
 }

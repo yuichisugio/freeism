@@ -74,6 +74,7 @@ const PROBLEM_TYPES = {
  * `status`は、同じコードで原因ごとに分ける状態コードとし、省略時はコードの既定の状態コードとする。
  * `evaluationMonths`・`lastCompletedMonth`は、月別設定の失敗した月と、途中の月で失敗したときに確定済みの最後の月とする。
  * `lastCompletedRow`は、CSVの途中の行で確定に失敗したときに確定済みの最後の行番号とする。
+ * `lastCompletedEntry`は、直接評価の途中の件で確定に失敗したときに確定済みの最後の件の1から始まる番号とする。
  * `rejectedWinners`は、精算で拒否した落札者の位置と理由とする。
  */
 interface ProblemExtension {
@@ -83,6 +84,7 @@ interface ProblemExtension {
   evaluationMonths?: string[];
   lastCompletedMonth?: string;
   lastCompletedRow?: number;
+  lastCompletedEntry?: number;
   status?: ContentfulStatusCode;
   headers?: Record<string, string>;
 }

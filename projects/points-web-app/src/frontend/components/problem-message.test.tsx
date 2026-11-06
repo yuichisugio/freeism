@@ -98,6 +98,25 @@ describe("APIの失敗の表示", () => {
     expect(screen.getByRole("listitem").textContent).toBe(`amount: ${text}`);
   });
 
+  it("一覧の何件目かまで指す項目は、見出しがなければ一覧の項目の見出しで示す", () => {
+    renderProblem(
+      apiErrorOf({
+        code: "VALIDATION_FAILED",
+        status: 422,
+        errors: [
+          {
+            field: "entries.0.recipient.profileUrls.2",
+            code: "SOMETHING_NEW",
+            message: "Fix the URL.",
+          },
+        ],
+      }),
+      { fieldLabels: { "entries.0.recipient.profileUrls": "1件目のプロフィールのURL" } },
+    );
+
+    expect(screen.getByRole("listitem").textContent).toBe("1件目のプロフィールのURL: Fix the URL.");
+  });
+
   it("辞書にない入力エラーのコードは、APIの英語の説明を示す", () => {
     renderProblem(
       apiErrorOf({

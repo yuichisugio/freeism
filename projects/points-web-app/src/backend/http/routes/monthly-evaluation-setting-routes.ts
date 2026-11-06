@@ -2,6 +2,10 @@ import { type Context, Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import * as v from "valibot";
 
+import type {
+  MonthlyEvaluationPreview,
+  MonthlyEvaluationSettingResult,
+} from "../../../shared/contracts/monthly-evaluation-setting";
 import { hashCanonicalJson } from "../../../shared/utils/canonical-json-hash";
 import { MONTHLY_EVALUATION_SETTING_ITEM_LIMIT } from "../../domain/monthly-evaluation-settings/monthly-evaluation-setting";
 import type { IdempotencyDependencies } from "../../usecases/idempotency/execute-idempotently";
@@ -136,7 +140,7 @@ export function createMonthlyEvaluationSettingRoutes(
           items,
           page,
         });
-        return pageResponse(c, preview, pageInfo);
+        return pageResponse<MonthlyEvaluationPreview>(c, preview, pageInfo);
       },
     )
     .patch(
@@ -176,7 +180,11 @@ export function createMonthlyEvaluationSettingRoutes(
             audit: { environment: c.env.APP_ENV, requestId: c.var.requestId },
           },
         );
-        return successResponse(c, monthlyEvaluationSettingResponseOf(result), result.status);
+        return successResponse<MonthlyEvaluationSettingResult>(
+          c,
+          monthlyEvaluationSettingResponseOf(result),
+          result.status,
+        );
       },
     );
 }

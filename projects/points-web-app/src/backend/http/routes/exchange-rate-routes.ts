@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { describeRoute, resolver } from "hono-openapi";
 import * as v from "valibot";
 
+import type { ExchangeRatesUpdate } from "../../../shared/contracts/exchange-rates";
 import {
   EXCHANGE_RATE_DIRECTIONS,
   type ExchangeRate,
@@ -172,7 +173,7 @@ export function createExchangeRateRoutes({
             audit: auditContextOf(c),
           },
         );
-        return successResponse(c, { results });
+        return successResponse<ExchangeRatesUpdate>(c, { results });
       },
     );
 }

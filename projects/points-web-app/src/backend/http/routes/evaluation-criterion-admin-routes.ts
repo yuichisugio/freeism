@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import * as v from "valibot";
 
+import type { Admin } from "../../../shared/contracts/person";
 import { addEvaluationCriterionAdmin } from "../../usecases/evaluation-criteria/add-evaluation-criterion-admin";
 import { removeEvaluationCriterionAdmin } from "../../usecases/evaluation-criteria/remove-evaluation-criterion-admin";
 import type { V1Env } from "../api-env";
@@ -59,7 +60,7 @@ export function createEvaluationCriterionAdminRoutes({
           userId: c.req.valid("json").userId,
           audit: auditContextOf(c),
         });
-        return successResponse(c, admin, created ? 201 : 200);
+        return successResponse<Admin>(c, admin, created ? 201 : 200);
       },
     )
     .delete(

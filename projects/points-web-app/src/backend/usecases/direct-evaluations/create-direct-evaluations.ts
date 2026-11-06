@@ -76,6 +76,7 @@ export const UNIT_COMMIT_MAX_D1_CALLS = UNIT_COMMIT_D1_CALLS * UNIT_COMMIT_ATTEM
  * 自動分配の設定のある本人への正の即時受領の件の分配は、冪等な実行が次の単位より先に同じ要求の中で進め、予算の手前で止めた残りは201 `INCOMPLETE`で返す。
  * 同じキーの再送では、確定済みの件を保存した結果から取り、残りの件だけを計画し直して、保存した件の確認項目と合わせた`validationHash`を照らす。
  * 期限切れで結果がないのに同じキーの入力の行があれば`IDEMPOTENCY_KEY_REUSED`、確認の後に確認項目が変わったら`CONFIRMATION_CHANGED`とする。
+ * 1件以上を確定した後の業務の条件による失敗は、確定済みの最後の件の番号を`lastCompletedEntry`に入れる。
  * 1件以上を確定した後の想定外の失敗は、構造化ログに残して確定済みの分までの結果を返す。
  * 監査には、この要求で確定した件数を記録する。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#post-apiv1direct-evaluations
@@ -208,7 +209,13 @@ export async function createDirectEvaluations(
           remaining = committed.rest;
           return committed.result;
         } catch (error) {
-          if (error instanceof UsecaseError) return auditRejection(error);
+          if (error instanceof UsecaseError) {
+            // 確定済みの件は要求の先頭から連続するため、その件数を確定済みの最後の件の番号とする。
+            const lastCompletedEntry = result.data.entries.length;
+            return auditRejection(
+              new UsecaseError(error.code, { ...error.details, lastCompletedEntry }),
+            );
+          }
           // 確定済みの件は保つため、構造化ログに残して、確定済みの分までの結果を返す。
           deps.logWriter.write({
             level: "error",

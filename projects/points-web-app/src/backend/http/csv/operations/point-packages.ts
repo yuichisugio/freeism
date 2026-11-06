@@ -5,8 +5,8 @@ import type { PointPackageCsvChange } from "../../../usecases/csv-imports/point-
 import {
   pointPackageDescriptionTextSchema,
   pointPackageNameSchema,
-  versionTextSchema,
-} from "../../request-schemas";
+} from "../../../../shared/schemas/managed-target";
+import { versionTextSchema } from "../../request-schemas";
 import {
   blankWhen,
   booleanCell,

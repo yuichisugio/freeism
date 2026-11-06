@@ -18,12 +18,14 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AccountReopenRouteImport } from './routes/account/reopen'
 import { Route as AccountSelectRouteImport } from './routes/account/select'
 import { Route as AuthErrorRouteImport } from './routes/auth/error'
+import { Route as CriteriaNewRouteImport } from './routes/criteria/new'
 import { Route as DocsIndexRouteImport } from './routes/docs/index'
 import { Route as DocsApiRouteImport } from './routes/docs/api'
 import { Route as DocsConceptRouteImport } from './routes/docs/concept'
 import { Route as DocsUsageRouteImport } from './routes/docs/usage'
 import { Route as NotificationsIndexRouteImport } from './routes/notifications/index'
 import { Route as OauthConsentRouteImport } from './routes/oauth/consent'
+import { Route as PackageNewRouteImport } from './routes/package/new'
 import { Route as SettingsIndexRouteImport } from './routes/settings/index'
 import { Route as SettingsAutoDistributionRouteImport } from './routes/settings/auto-distribution'
 import { Route as SettingsClosureRouteImport } from './routes/settings/closure'
@@ -87,6 +89,11 @@ const AuthErrorRoute = AuthErrorRouteImport.update({
   path: '/auth/error',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CriteriaNewRoute = CriteriaNewRouteImport.update({
+  id: '/criteria/new',
+  path: '/criteria/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DocsIndexRoute = DocsIndexRouteImport.update({
   id: '/docs/',
   path: '/docs/',
@@ -115,6 +122,11 @@ const NotificationsIndexRoute = NotificationsIndexRouteImport.update({
 const OauthConsentRoute = OauthConsentRouteImport.update({
   id: '/oauth/consent',
   path: '/oauth/consent',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PackageNewRoute = PackageNewRouteImport.update({
+  id: '/package/new',
+  path: '/package/new',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsIndexRoute = SettingsIndexRouteImport.update({
@@ -219,10 +231,12 @@ export interface FileRoutesByFullPath {
   '/account/reopen': typeof AccountReopenRoute
   '/account/select': typeof AccountSelectRoute
   '/auth/error': typeof AuthErrorRoute
+  '/criteria/new': typeof CriteriaNewRoute
   '/docs/api': typeof DocsApiRoute
   '/docs/concept': typeof DocsConceptRoute
   '/docs/usage': typeof DocsUsageRoute
   '/oauth/consent': typeof OauthConsentRoute
+  '/package/new': typeof PackageNewRoute
   '/settings/auto-distribution': typeof SettingsAutoDistributionRoute
   '/settings/closure': typeof SettingsClosureRoute
   '/settings/connections': typeof SettingsConnectionsRoute
@@ -253,10 +267,12 @@ export interface FileRoutesByTo {
   '/account/reopen': typeof AccountReopenRoute
   '/account/select': typeof AccountSelectRoute
   '/auth/error': typeof AuthErrorRoute
+  '/criteria/new': typeof CriteriaNewRoute
   '/docs/api': typeof DocsApiRoute
   '/docs/concept': typeof DocsConceptRoute
   '/docs/usage': typeof DocsUsageRoute
   '/oauth/consent': typeof OauthConsentRoute
+  '/package/new': typeof PackageNewRoute
   '/settings/auto-distribution': typeof SettingsAutoDistributionRoute
   '/settings/closure': typeof SettingsClosureRoute
   '/settings/connections': typeof SettingsConnectionsRoute
@@ -288,10 +304,12 @@ export interface FileRoutesById {
   '/account/reopen': typeof AccountReopenRoute
   '/account/select': typeof AccountSelectRoute
   '/auth/error': typeof AuthErrorRoute
+  '/criteria/new': typeof CriteriaNewRoute
   '/docs/api': typeof DocsApiRoute
   '/docs/concept': typeof DocsConceptRoute
   '/docs/usage': typeof DocsUsageRoute
   '/oauth/consent': typeof OauthConsentRoute
+  '/package/new': typeof PackageNewRoute
   '/settings/auto-distribution': typeof SettingsAutoDistributionRoute
   '/settings/closure': typeof SettingsClosureRoute
   '/settings/connections': typeof SettingsConnectionsRoute
@@ -324,10 +342,12 @@ export interface FileRouteTypes {
     | '/account/reopen'
     | '/account/select'
     | '/auth/error'
+    | '/criteria/new'
     | '/docs/api'
     | '/docs/concept'
     | '/docs/usage'
     | '/oauth/consent'
+    | '/package/new'
     | '/settings/auto-distribution'
     | '/settings/closure'
     | '/settings/connections'
@@ -358,10 +378,12 @@ export interface FileRouteTypes {
     | '/account/reopen'
     | '/account/select'
     | '/auth/error'
+    | '/criteria/new'
     | '/docs/api'
     | '/docs/concept'
     | '/docs/usage'
     | '/oauth/consent'
+    | '/package/new'
     | '/settings/auto-distribution'
     | '/settings/closure'
     | '/settings/connections'
@@ -392,10 +414,12 @@ export interface FileRouteTypes {
     | '/account/reopen'
     | '/account/select'
     | '/auth/error'
+    | '/criteria/new'
     | '/docs/api'
     | '/docs/concept'
     | '/docs/usage'
     | '/oauth/consent'
+    | '/package/new'
     | '/settings/auto-distribution'
     | '/settings/closure'
     | '/settings/connections'
@@ -427,10 +451,12 @@ export interface RootRouteChildren {
   AccountReopenRoute: typeof AccountReopenRoute
   AccountSelectRoute: typeof AccountSelectRoute
   AuthErrorRoute: typeof AuthErrorRoute
+  CriteriaNewRoute: typeof CriteriaNewRoute
   DocsApiRoute: typeof DocsApiRoute
   DocsConceptRoute: typeof DocsConceptRoute
   DocsUsageRoute: typeof DocsUsageRoute
   OauthConsentRoute: typeof OauthConsentRoute
+  PackageNewRoute: typeof PackageNewRoute
   SettingsAutoDistributionRoute: typeof SettingsAutoDistributionRoute
   SettingsClosureRoute: typeof SettingsClosureRoute
   SettingsConnectionsRoute: typeof SettingsConnectionsRoute
@@ -517,6 +543,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthErrorRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/criteria/new': {
+      id: '/criteria/new'
+      path: '/criteria/new'
+      fullPath: '/criteria/new'
+      preLoaderRoute: typeof CriteriaNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/docs/': {
       id: '/docs/'
       path: '/docs'
@@ -557,6 +590,13 @@ declare module '@tanstack/react-router' {
       path: '/oauth/consent'
       fullPath: '/oauth/consent'
       preLoaderRoute: typeof OauthConsentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/package/new': {
+      id: '/package/new'
+      path: '/package/new'
+      fullPath: '/package/new'
+      preLoaderRoute: typeof PackageNewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings/': {
@@ -691,10 +731,12 @@ const rootRouteChildren: RootRouteChildren = {
   AccountReopenRoute: AccountReopenRoute,
   AccountSelectRoute: AccountSelectRoute,
   AuthErrorRoute: AuthErrorRoute,
+  CriteriaNewRoute: CriteriaNewRoute,
   DocsApiRoute: DocsApiRoute,
   DocsConceptRoute: DocsConceptRoute,
   DocsUsageRoute: DocsUsageRoute,
   OauthConsentRoute: OauthConsentRoute,
+  PackageNewRoute: PackageNewRoute,
   SettingsAutoDistributionRoute: SettingsAutoDistributionRoute,
   SettingsClosureRoute: SettingsClosureRoute,
   SettingsConnectionsRoute: SettingsConnectionsRoute,

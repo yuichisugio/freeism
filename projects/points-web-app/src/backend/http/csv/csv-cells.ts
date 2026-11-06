@@ -1,7 +1,7 @@
 import * as v from "valibot";
 
 import { POINT_PACKAGE_COMPONENT_LIMIT } from "../../domain/point-packages/point-package";
-import { relatedUrlSchema } from "../request-schemas";
+import { relatedUrlSchema } from "../../../shared/schemas/managed-target";
 
 /**
  * セルの値の検証。

@@ -29,6 +29,12 @@ export interface Messages {
   common: {
     /** 閉じるボタンの名前。 */
     close: string;
+    /** 名前とIDの表示。`{name}`は名前、`{id}`はIDか、IDの表示。 */
+    nameWithId: string;
+    /** 見出しと値の表示。`{label}`は見出し、`{value}`は値。 */
+    labeledValue: string;
+    /** 1行に並べる項目の区切り。 */
+    listSeparator: string;
   };
   notFound: {
     title: string;
@@ -61,6 +67,14 @@ export interface Messages {
     /** 入力エラーの位置。`{row}`はCSVの行番号、`{field}`は項目名。 */
     rowAndField: string;
     row: string;
+    /** `{items}`は1から数えた、まとめて送った要素の位置の一覧。 */
+    itemIndexes: string;
+    /** `{months}`は評価対象月の一覧。 */
+    evaluationMonths: string;
+    /** `{month}`は確定した最後の評価対象月。 */
+    lastCompletedMonth: string;
+    /** `{count}`は登録した最後の件の、1から数えた番号。 */
+    lastCompletedEntry: string;
   };
   loadState: {
     loading: string;
@@ -216,6 +230,8 @@ export interface Messages {
     oauthConsents: string;
     data: string;
     closure: string;
+    criterionCreate: string;
+    packageCreate: string;
   };
   /** APIが日本語で返す名前の、表示言語での名前。`{label}`は匿名名の英字。 */
   displayNames: {
@@ -674,6 +690,309 @@ export interface Messages {
     confirmTitle: string;
     confirmDescription: string;
   };
+  /** 管理対象の一覧。 */
+  managed: {
+    types: Record<
+      "EVALUATION_CRITERION" | "POINT_PACKAGE",
+      { title: string; create: string; empty: string }
+    >;
+    profile: string;
+    deleted: Record<"EVALUATION_CRITERION" | "POINT_PACKAGE", string>;
+  };
+  /** 評価軸の作成と管理画面の設定のフォーム。 */
+  criterionForm: {
+    formTitle: string;
+    csvTitle: string;
+    name: string;
+    descriptionDescription: string;
+    relatedUrlDescription: string;
+    statuses: Record<"ACTIVE" | "INACTIVE", string>;
+    isPublic: string;
+    visibility: string;
+    public: string;
+    private: string;
+    transferEnabled: string;
+    exchangeEnabled: string;
+    buyNowEnabled: string;
+    none: string;
+    created: string;
+    csvColumns: Record<
+      | "operation"
+      | "evaluationCriterionId"
+      | "expectedVersion"
+      | "status"
+      | "isPublic"
+      | "name"
+      | "description"
+      | "minimumUnit"
+      | "transferEnabled"
+      | "exchangeEnabled"
+      | "buyNowEnabled"
+      | "autoDistributionMode"
+      | "relatedUrl",
+      string
+    >;
+  };
+  /** 評価軸・パッケージの管理画面に共通する表示。 */
+  manage: {
+    before: string;
+    after: string;
+    action: string;
+    actions: Record<"CREATE" | "UPDATE" | "DELETE", string>;
+    /** `{name}`は評価軸・パッケージの名前。 */
+    titleOf: string;
+    tabs: string;
+    record: string;
+    settings: string;
+    viewProfile: string;
+    saved: string;
+    noChanges: string;
+  };
+  /** パッケージの作成と管理画面の設定のフォーム。 */
+  packageForm: {
+    descriptionDescription: string;
+    componentsDescription: string;
+    /** `{index}`は何件目の構成要素か。 */
+    componentType: string;
+    /** `{index}`は何件目の構成要素か。 */
+    componentId: string;
+    /** `{index}`は何件目の構成要素か。 */
+    componentWeight: string;
+    /** `{index}`は何件目の構成要素か。 */
+    moveUp: string;
+    /** `{index}`は何件目の構成要素か。 */
+    moveDown: string;
+    /** `{index}`は何件目の構成要素か。 */
+    remove: string;
+    addComponent: string;
+    componentsBefore: string;
+    componentsAfter: string;
+    created: string;
+    /** `{row}`はCSVの行番号。 */
+    showComponents: string;
+    csvColumns: Record<
+      | "operation"
+      | "pointPackageId"
+      | "expectedVersion"
+      | "status"
+      | "isPublic"
+      | "name"
+      | "description"
+      | "relatedUrl"
+      | "components",
+      string
+    >;
+  };
+  /** 評価軸の管理画面。 */
+  criterionManage: {
+    tabs: Record<
+      "settings" | "direct-evaluations" | "evaluations" | "monthly" | "exchange-rates" | "admins",
+      string
+    >;
+  };
+  /** 評価軸の管理画面の設定の確認の案内。 */
+  criterionSettings: {
+    inactiveNotice: string;
+    privateNotice: string;
+    minimumUnitNotice: string;
+  };
+  /** 評価軸・パッケージの完全削除。 */
+  targetDeletion: {
+    title: string;
+    delete: string;
+    titles: Record<"EVALUATION_CRITERION" | "POINT_PACKAGE", string>;
+    descriptions: Record<"EVALUATION_CRITERION" | "POINT_PACKAGE", string>;
+    confirm: string;
+    inUseHint: string;
+  };
+  /** 評価軸・パッケージの管理者。 */
+  adminSettings: {
+    /** `{count}`は今の人数、`{limit}`は上限の人数。 */
+    count: string;
+    userId: string;
+    userIdDescription: string;
+    add: string;
+    leave: string;
+    leaveTitle: string;
+    leaveDescription: string;
+    lastAdminNotice: string;
+    /** `{name}`は解除する管理者の名前。 */
+    remove: string;
+    removeTitle: string;
+    /** `{name}`は解除する管理者の名前。 */
+    removeDescription: string;
+    /** `{name}`は対象の利用者の名前。 */
+    notices: Record<"added" | "alreadyAdmin" | "removed", string>;
+  };
+  /** 評価軸の管理画面の直接評価の登録。 */
+  directEvaluations: {
+    description: string;
+    formTitle: string;
+    csvTitle: string;
+    /** `{index}`は何件目か。 */
+    fields: Record<
+      | "recipientType"
+      | "profileUrls"
+      | "accountsOrigin"
+      | "accountsUserId"
+      | "provider"
+      | "providerAccountId"
+      | "providerUsername"
+      | "amount"
+      | "evaluationAt"
+      | "memo",
+      string
+    >;
+    recipientTypes: Record<
+      "URL" | "ACCOUNTS_USER" | "PROVIDER_ACCOUNT" | "PROVIDER_USERNAME",
+      string
+    >;
+    profileUrlsDescription: string;
+    amountDescription: string;
+    evaluationAtDescription: string;
+    /** `{index}`は何件目か。 */
+    remove: string;
+    addEntry: string;
+    entry: string;
+    entries: string;
+    recipient: string;
+    resolution: string;
+    matched: string;
+    noMatch: string;
+    receipt: string;
+    receiptStatuses: Record<"RECEIVED" | "UNCLAIMED", string>;
+    amount: string;
+    evaluationMonth: string;
+    evaluationAt: string;
+    matchingUnavailable: string;
+    /** `{count}`は登録した件数。 */
+    incomplete: string;
+    /** `{count}`は登録した件数。 */
+    completed: string;
+    csvColumns: Record<
+      | "recipientProfileUrl"
+      | "recipientAccountsOrigin"
+      | "recipientAccountsUserId"
+      | "recipientProvider"
+      | "recipientProviderAccountId"
+      | "recipientProviderUsername"
+      | "evaluationCriterionId"
+      | "amount"
+      | "evaluationAt"
+      | "memo",
+      string
+    >;
+    resuming: string;
+    stoppedKeptRemaining: string;
+    /** `{next}`は入力し直す最初の件の、1から数えた番号。 */
+    stoppedReenter: string;
+  };
+  /** 評価軸の管理画面の評価結果の一覧。 */
+  evaluationResults: {
+    empty: string;
+    filters: Record<"month" | "entry" | "actor" | "requestId", string>;
+    firstLedgerEntryId: string;
+    kind: string;
+    initialAmount: string;
+    currentAmount: string;
+    recipientUserId: string;
+    receivedAt: string;
+    memo: string;
+    actorUserId: string;
+    requestId: string;
+    createdAt: string;
+  };
+  /** 評価軸の管理画面の月別評価方式。 */
+  monthlySettings: {
+    description: string;
+    currentTitle: string;
+    formTitle: string;
+    csvTitle: string;
+    /** `{month}`は評価対象月。 */
+    edit: string;
+    /** `{index}`は何件目か。 */
+    item: string;
+    /** `{index}`は何件目か。 */
+    fields: Record<
+      "evaluationMonth" | "evaluationMode" | "sourceEvaluationCriterionId" | "coefficient",
+      string
+    >;
+    sourceDescription: string;
+    coefficientDescription: string;
+    /** `{index}`は何件目か。 */
+    remove: string;
+    addMonth: string;
+    preview: string;
+    newMonth: string;
+    /** `{recipientCount}`は受取先の数、`{unclaimedCount}`は未受領の数、`{positiveTotal}`・`{negativeTotal}`は増減の正負別の合計。 */
+    summary: string;
+    summaryHeading: string;
+    changes: string;
+    changesDescription: string;
+    amounts: string;
+    delta: string;
+    incomplete: string;
+    /** `{month}`は確定した最後の評価対象月。 */
+    completedThrough: string;
+    completed: string;
+    inProgressHint: string;
+    sourceNotConfirmedHint: string;
+    csvColumns: Record<
+      | "targetEvaluationCriterionId"
+      | "evaluationMonth"
+      | "evaluationMode"
+      | "sourceEvaluationCriterionId"
+      | "coefficient"
+      | "expectedVersion",
+      string
+    >;
+    resuming: string;
+    stoppedKeptRemaining: string;
+    /** `{month}`は確定した最後の評価対象月。 */
+    stoppedReenter: string;
+  };
+  /** 評価軸の管理画面の交換倍率。 */
+  exchangeRateSettings: {
+    description: string;
+    formTitle: string;
+    csvTitle: string;
+    /** `{pair}`は交換元と交換先の名前。 */
+    multiplierOf: string;
+    /** `{pair}`は交換元と交換先の名前。 */
+    statusOf: string;
+    /** `{pair}`は交換元と交換先の名前。 */
+    removeOf: string;
+    deleteOnly: string;
+    add: string;
+    directions: Record<"TO_THIS" | "FROM_THIS", string>;
+    /** `{index}`は何件目の追加か。 */
+    /** 確認の何件目かで示す、まとめて送った要素の項目。`{index}`は1から数えた番号。 */
+    items: Record<"item" | "targetEvaluationCriterionId" | "multiplier", string>;
+    addition: Record<"direction" | "otherId" | "multiplier" | "status" | "remove", string>;
+    actions: Record<"CREATE" | "UPDATE" | "DISABLE" | "ENABLE" | "DELETE", string>;
+    confirmNotice: string;
+    saved: string;
+    source: string;
+    target: string;
+    multiplier: string;
+    csvColumns: Record<
+      | "operation"
+      | "sourceEvaluationCriterionId"
+      | "targetEvaluationCriterionId"
+      | "multiplier"
+      | "status"
+      | "expectedVersion",
+      string
+    >;
+  };
+  /** パッケージの管理画面。 */
+  packageManage: {
+    tabs: Record<"settings" | "admins", string>;
+  };
+  /** パッケージの管理画面の設定の確認の案内。 */
+  packageSettings: {
+    inactiveNotice: string;
+  };
   /** 取り消し・解除・退会のように、取り消せない操作の前の確認。 */
   confirmDialog: {
     cancel: string;
@@ -691,6 +1010,7 @@ export interface Messages {
     /** `{count}`は行数。 */
     rowCount: string;
     row: string;
+    rows: string;
     amountTotals: string;
     positiveTotal: string;
     negativeTotal: string;
@@ -699,6 +1019,8 @@ export interface Messages {
     duplicateGroup: string;
     /** `{rows}`は行番号の一覧。 */
     duplicateGroupWithoutAmount: string;
+    /** `{createCount}`・`{updateCount}`・`{deleteCount}`は作成・更新・削除の件数。 */
+    changeSummary: string;
     commit: string;
     /** `{count}`は確定した行数、`{lastRow}`は確定した最後の行番号、`{rowCount}`は全行数。 */
     incomplete: string;
@@ -710,8 +1032,22 @@ export interface Messages {
     pendingTitle: string;
     /** `{rowCount}`は全行数。 */
     pendingDescription: string;
+    /** `{rowCount}`は全行数。 */
+    bulkPendingDescription: string;
     discard: string;
     discardNotice: string;
+    bulkDiscardNotice: string;
+    /** 確定済みの行・反映済みかを確かめる先の案内。CSVの操作（経路の`{operation}`）ごとに持つ。 */
+    verifyNotices: Record<
+      | "evaluation-criteria"
+      | "point-packages"
+      | "direct-evaluations"
+      | "monthly-evaluation-settings"
+      | "exchange-rates"
+      | "transfers"
+      | "exchanges",
+      string
+    >;
     /** `{count}`は確定した行数。 */
     completed: string;
     /** `{seconds}`は待つ秒数。 */
@@ -761,7 +1097,24 @@ export type FieldErrorCode =
   | "CSV_HEADER_MISSING"
   | "CSV_HEADER_UNKNOWN"
   | "CSV_COLUMN_COUNT_MISMATCH"
-  | "CSV_DUPLICATE_TARGET";
+  | "CSV_DUPLICATE_TARGET"
+  | "RELATED_URL_TOO_MANY"
+  | "RELATED_URL_INVALID"
+  | "COMPONENT_WEIGHT_INVALID"
+  | "POINT_PACKAGE_COMPONENT_DUPLICATED"
+  | "POINT_PACKAGE_COMPONENT_UNAVAILABLE"
+  | "POINT_PACKAGE_CYCLE_DETECTED"
+  | "EVALUATION_AT_INVALID"
+  | "PROFILE_URL_TOO_MANY"
+  | "EVALUATION_MODE_NOT_DIRECT"
+  | "RECIPIENT_IDENTIFIER_REQUIRED"
+  | "RECIPIENT_IDENTIFIER_AMBIGUOUS"
+  | "RECIPIENT_IDENTIFIER_INVALID"
+  | "EVALUATION_MONTH_INVALID"
+  | "EVALUATION_MONTH_DUPLICATED"
+  | "SUBSTITUTION_SOURCE_REQUIRED"
+  | "SUBSTITUTION_SOURCE_NOT_ALLOWED"
+  | "SUBSTITUTION_CYCLE";
 
 /**
  * Accounts連携のcallbackの`error`から決める、連携の失敗の種類。

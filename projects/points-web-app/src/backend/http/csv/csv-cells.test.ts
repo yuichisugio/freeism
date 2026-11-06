@@ -3,12 +3,8 @@ import * as v from "valibot";
 import { describe, expect, it } from "vite-plus/test";
 
 import { formatAmount } from "../../domain/money/amount";
-import {
-  amountSchema,
-  evaluationMonthSchema,
-  httpsUrlSchema,
-  positiveAmountSchema,
-} from "../request-schemas";
+import { httpsUrlSchema } from "../../../shared/schemas/managed-target";
+import { amountSchema, evaluationMonthSchema, positiveAmountSchema } from "../request-schemas";
 import {
   booleanCell,
   componentsCell,

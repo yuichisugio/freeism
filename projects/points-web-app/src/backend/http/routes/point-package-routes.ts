@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { describeRoute, resolver } from "hono-openapi";
 import * as v from "valibot";
 
+import type { TargetRevision } from "../../../shared/contracts/managed-target";
 import {
   pointPackageBodySchema,
   type PointPackageDetail,
@@ -24,7 +25,8 @@ import { optionalReadScope, requireScope, sessionUserOf } from "../auth/authenti
 import { requireIdempotencyKey } from "../middleware/idempotency-key-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
 import { problemResponses, requestValidator } from "../openapi";
-import { deleteQuerySchema, pointPackageNameSchema } from "../request-schemas";
+import { pointPackageNameSchema } from "../../../shared/schemas/managed-target";
+import { deleteQuerySchema } from "../request-schemas";
 import {
   pointPackageComponentsSchema,
   pointPackageCreateSchema,
@@ -119,7 +121,7 @@ export function createPointPackageRoutes(dependencies: PointPackageRouteDependen
             audit: auditContextOf(c),
           },
         );
-        return successResponse(c, result.data, result.status);
+        return successResponse<TargetRevision>(c, result.data, result.status);
       },
     )
     .query(
@@ -172,7 +174,7 @@ export function createPointPackageRoutes(dependencies: PointPackageRouteDependen
       requestValidator("json", patchSchema, validationHook),
       async (c) => {
         const { expectedVersion, ...patch } = c.req.valid("json");
-        return successResponse(
+        return successResponse<TargetRevision>(
           c,
           await updatePointPackage(managementOf(c.env), {
             id: c.req.param("pointPackageId"),

@@ -17,28 +17,54 @@ import { ProblemMessage } from "./problem-message";
 import { useUnsavedChanges } from "./unsaved-changes";
 
 /**
- * ポイントの増減を伴うCSVの検証の内容のうち、画面で共通に使う項目。
+ * CSVの検証の内容のうち、全操作で共通に使う項目。
+ * 同じ内容の新規行の組は、金額を扱わない操作では`totalAmount`を`null`とする。
  */
-interface LedgerCsvPreview {
+interface CsvPreview {
   rowCount: number;
-  amountTotals: { evaluationCriterionId: string; positiveTotal: string; negativeTotal: string }[];
   duplicateGroups: { rows: number[]; totalAmount: string | null }[];
   validationHash: string;
 }
 
 /**
- * CSVで行う、ポイントの増減を伴う操作。
- * 経路の`{operation}`とする。
+ * CSVの確定の応答のうち、画面で使う進み具合。
  */
-type LedgerCsvOperation = "exchanges" | "transfers";
+type CsvCommitProgress = Pick<
+  LedgerCsvCommit,
+  "completion" | "completedRowCount" | "lastCompletedRow"
+>;
 
 /**
- * 確定の操作の種別（operationId）。
- * 未完了の確定要求を、操作ごとに保存して再開するために使う。
+ * CSVで行う操作。
+ * 経路の`{operation}`とする。
+ * @see ../../../docs/specification/v0.2.1/details/all.ja.md#csvアップロードのapi
  */
-const COMMIT_OPERATION_IDS: Record<LedgerCsvOperation, string> = {
-  exchanges: "commitExchangesCsv",
-  transfers: "commitTransfersCsv",
+type CsvOperation =
+  | "evaluation-criteria"
+  | "point-packages"
+  | "direct-evaluations"
+  | "monthly-evaluation-settings"
+  | "exchange-rates"
+  | "transfers"
+  | "exchanges";
+
+/**
+ * CSVの操作ごとの、確定の操作の種別（operationId）と、全行を一括で確定するか（`bulk`）。
+ * 操作の種別は、未完了の確定要求を操作ごとに保存して再開するために使う。
+ * 一括で確定する操作は途中の行で止まらないため、残りの行ではなく、前の確定が反映されたかを確かめるよう案内する。
+ * @see ../../../docs/specification/v0.2.1/details/all.ja.md#分割確定と再開
+ */
+const CSV_OPERATIONS: Record<CsvOperation, { commitOperationId: string; bulk: boolean }> = {
+  "evaluation-criteria": { commitOperationId: "commitEvaluationCriteriaCsv", bulk: true },
+  "point-packages": { commitOperationId: "commitPointPackagesCsv", bulk: true },
+  "direct-evaluations": { commitOperationId: "commitDirectEvaluationsCsv", bulk: false },
+  "monthly-evaluation-settings": {
+    commitOperationId: "commitMonthlyEvaluationSettingsCsv",
+    bulk: false,
+  },
+  "exchange-rates": { commitOperationId: "commitExchangeRatesCsv", bulk: true },
+  transfers: { commitOperationId: "commitTransfersCsv", bulk: false },
+  exchanges: { commitOperationId: "commitExchangesCsv", bulk: false },
 };
 
 /**
@@ -54,11 +80,16 @@ function lastCompletedRowOf(error: unknown): number | null {
 // --------------------------------------------------
 
 /**
- * ポイントの増減を伴うCSV（交換・譲渡）の、テンプレート・入力例・列の説明・ファイルの選択・検証・確認・確定。
+ * CSVの、テンプレート・入力例・列の説明・ファイルの選択・検証・確認・確定。
+ * 全操作で共通に使い、確認に示す集計（`renderSummary`）と行ごとの内容（`renderRows`）を操作ごとに渡す。
+ * テンプレートは列の見出しの1行に、`templateRows`の行（作成の初期値など）を続ける。
  * ファイルを選ぶとサーバーが全行を検証し、誤りは行・列・理由をまとめて示す。
  * 選び直したファイルは、全行を検証し直す。
  * 確定は`Idempotency-Key`を付けて送り、`INCOMPLETE`では同じファイルを自動で再送する。
- * 途中の行の失敗と、通信の失敗・5xxのように成否が分からない失敗では、確定済みの行を重ねて反映しないよう案内し、本人が同じファイルを同じキーで再送できる。
+ * 途中の行の失敗と、通信の失敗・5xxのように成否が分からない失敗では、本人が同じファイルを同じキーで再送できる。
+ * そのとき、確定済みの行を重ねて反映しないよう案内し、確かめる先を操作ごとに示す。
+ * 評価軸・パッケージ・交換倍率のCSVは全行を一括で確定するため、`INCOMPLETE`と途中の行の失敗は起きない。
+ * これらの操作では、残りの行ではなく、前の確定が反映されたかを確かめてから取りやめるよう案内する。
  * 開き直した後の未完了の確定は、同じファイルを選び直して続けるか、取りやめるかを選ばせる。
  * 確定の前に確認した内容が変わった（`409 CONFIRMATION_CHANGED`）ら、同じファイルを検証し直して最新の内容を示す。
  * ただし一部の行を確定した後に変わった場合は、確定済みの行を重ねて反映しないよう、確定要求を取りやめて残りの行だけのファイルを選び直させる。
@@ -66,21 +97,24 @@ function lastCompletedRowOf(error: unknown): number | null {
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#分割確定と再開
  * @see ../routes/settings/exchange.test.tsx
  * @see ../routes/settings/transfer.test.tsx
+ * @see ../routes/criteria/new.test.tsx
  */
-export function LedgerCsvImport<TPreview extends LedgerCsvPreview>({
+export function CsvImport<TPreview extends CsvPreview>({
   userId,
   operation,
   columns,
   example,
+  templateRows = [],
+  renderSummary,
   renderRows,
-  criterionNamesOf,
 }: Readonly<{
   userId: string;
-  operation: LedgerCsvOperation;
+  operation: CsvOperation;
   columns: readonly { name: string; description: string }[];
   example: string;
+  templateRows?: readonly string[];
+  renderSummary: (preview: TPreview) => ReactNode;
   renderRows: (preview: TPreview) => ReactNode;
-  criterionNamesOf: (preview: TPreview) => ReadonlyMap<string, string>;
 }>) {
   const messages = useMessages();
   const [file, setFile] = useState<File | null>(null);
@@ -108,9 +142,9 @@ export function LedgerCsvImport<TPreview extends LedgerCsvPreview>({
     setConfirmationChanged(false);
     preview.reset();
   };
-  const commit = useConfirmedCommit<LedgerCsvCommit>({
+  const commit = useConfirmedCommit<CsvCommitProgress>({
     userId,
-    operationId: COMMIT_OPERATION_IDS[operation],
+    operationId: CSV_OPERATIONS[operation].commitOperationId,
     path: `/csv-imports/${operation}`,
     onConfirmationChanged: (error) => {
       if (file === null) return;
@@ -134,7 +168,8 @@ export function LedgerCsvImport<TPreview extends LedgerCsvPreview>({
   // 選んだファイルと確認の結果は、確定が完了するまで未保存の入力として扱う。
   useUnsavedChanges(file !== null, () => clearSelection());
 
-  // 確定に使う確認の結果。検証した結果か、再開した確定の保存していた結果とする。
+  // 確定に使う確認の結果。
+  // 検証した結果か、再開した確定の保存していた結果とする。
   const confirmation: CsvConfirmation | null =
     preview.data === undefined
       ? resumed
@@ -162,7 +197,8 @@ export function LedgerCsvImport<TPreview extends LedgerCsvPreview>({
     preview.mutate(selected);
   };
 
-  // 確定した最後の行。失敗の応答になければ、失敗の前に受け取った進み具合の値とする。
+  // 確定した最後の行。
+  // 失敗の応答になければ、失敗の前に受け取った進み具合の値とする。
   // 通信の失敗や5xxの応答には行がないため、自動の再送の途中で止まった場合も、確定済みの行を示す。
   const lastCompletedRow =
     lastCompletedRowOf(commit.error) ?? commit.progress?.lastCompletedRow ?? null;
@@ -171,6 +207,14 @@ export function LedgerCsvImport<TPreview extends LedgerCsvPreview>({
     commit.error instanceof ApiError && commit.error.code === "CONFIRMATION_CHANGED"
       ? null
       : commit.error;
+  // 前の確定を取りやめて新しく送るときの、重ねて反映しないための案内と、確かめる先。
+  const { bulk } = CSV_OPERATIONS[operation];
+  const discardNotice = (
+    <>
+      <p>{bulk ? messages.csv.bulkDiscardNotice : messages.csv.discardNotice}</p>
+      <p>{messages.csv.verifyNotices[operation]}</p>
+    </>
+  );
   const fileButton = (label: string) => (
     <FileTrigger acceptedFileTypes={[".csv", "text/csv"]} onSelect={select}>
       <Button variant="secondary" isDisabled={commit.isPending || preview.isPending}>
@@ -188,7 +232,7 @@ export function LedgerCsvImport<TPreview extends LedgerCsvPreview>({
           onPress={() =>
             downloadFile(
               `${operation}.csv`,
-              `${columns.map((column) => column.name).join(",")}\n`,
+              [columns.map((column) => column.name).join(","), ...templateRows, ""].join("\n"),
               "text/csv;charset=utf-8",
             )
           }
@@ -230,11 +274,12 @@ export function LedgerCsvImport<TPreview extends LedgerCsvPreview>({
             <Alert.Title>{messages.csv.pendingTitle}</Alert.Title>
             <Alert.Description>
               <p>
-                {formatMessage(messages.csv.pendingDescription, {
-                  rowCount: commit.pendingCsv.rowCount,
-                })}
+                {formatMessage(
+                  bulk ? messages.csv.bulkPendingDescription : messages.csv.pendingDescription,
+                  { rowCount: commit.pendingCsv.rowCount },
+                )}
               </p>
-              <p>{messages.csv.discardNotice}</p>
+              {discardNotice}
               <div className="mt-2 flex flex-wrap gap-2">
                 {fileButton(messages.csv.chooseAgain)}
                 <Button variant="danger-soft" onPress={commit.discardPending}>
@@ -261,7 +306,7 @@ export function LedgerCsvImport<TPreview extends LedgerCsvPreview>({
       {preview.data !== undefined && file !== null && confirmation !== null && (
         <CsvConfirmationView
           preview={preview.data}
-          criterionNames={criterionNamesOf(preview.data)}
+          summary={renderSummary(preview.data)}
           rows={renderRows(preview.data)}
           isCommitting={commit.isPending}
           onCommit={() => commit.commit({ csv: { file, ...confirmation } })}
@@ -290,7 +335,7 @@ export function LedgerCsvImport<TPreview extends LedgerCsvPreview>({
             nextRow: stoppedAfterRow + 1,
           })}
         >
-          {messages.csv.discardNotice}
+          {discardNotice}
         </WarningNotice>
       )}
       {commitError !== null && (
@@ -303,7 +348,7 @@ export function LedgerCsvImport<TPreview extends LedgerCsvPreview>({
                   {formatMessage(messages.csv.partialFailure, { lastRow: lastCompletedRow })}
                 </p>
               )}
-              <p className="text-sm">{messages.csv.discardNotice}</p>
+              <div className="text-sm">{discardNotice}</div>
               <div className="flex flex-wrap gap-2">
                 <Button onPress={() => commit.commit({ csv: { file, ...confirmation } })}>
                   {messages.csv.retry}
@@ -333,17 +378,17 @@ export function LedgerCsvImport<TPreview extends LedgerCsvPreview>({
 
 /**
  * CSVの検証の結果の確認。
- * 行数、評価軸ごとの増減の正負別の合計、同じ内容の行の組、行ごとの内容を表示する。
+ * 行数、操作ごとの集計、同じ内容の行の組、行ごとの内容を表示する。
  */
 function CsvConfirmationView({
   preview,
-  criterionNames,
+  summary,
   rows,
   isCommitting,
   onCommit,
 }: Readonly<{
-  preview: LedgerCsvPreview;
-  criterionNames: ReadonlyMap<string, string>;
+  preview: CsvPreview;
+  summary: ReactNode;
   rows: ReactNode;
   isCommitting: boolean;
   onCommit: () => void;
@@ -358,16 +403,7 @@ function CsvConfirmationView({
       }
     >
       <p className="text-sm">{formatMessage(messages.csv.rowCount, { count: preview.rowCount })}</p>
-      <div className="flex flex-col gap-1">
-        <h4 className="text-sm font-bold">{messages.csv.amountTotals}</h4>
-        <ul className="text-sm">
-          {preview.amountTotals.map((total) => (
-            <li key={total.evaluationCriterionId}>
-              {`${criterionNames.get(total.evaluationCriterionId) ?? total.evaluationCriterionId}: ${messages.csv.positiveTotal} ${formatAmountForDisplay(total.positiveTotal)} / ${messages.csv.negativeTotal} ${formatAmountForDisplay(total.negativeTotal)}`}
-            </li>
-          ))}
-        </ul>
-      </div>
+      {summary}
       {preview.duplicateGroups.length > 0 && (
         <Alert status="warning">
           <Alert.Indicator />
@@ -395,4 +431,46 @@ function CsvConfirmationView({
       <div className="overflow-x-auto">{rows}</div>
     </ConfirmationPanel>
   );
+}
+
+// --------------------------------------------------
+
+/**
+ * ポイントの増減を伴うCSVの確認に示す、評価軸ごとの増減の正負別の合計。
+ * 評価軸の名前は`criterionNames`から引き、なければIDを示す。
+ */
+export function CsvAmountTotals({
+  totals,
+  criterionNames,
+}: Readonly<{
+  totals: readonly {
+    evaluationCriterionId: string;
+    positiveTotal: string;
+    negativeTotal: string;
+  }[];
+  criterionNames: ReadonlyMap<string, string>;
+}>) {
+  const messages = useMessages();
+  return (
+    <div className="flex flex-col gap-1">
+      <h4 className="text-sm font-bold">{messages.csv.amountTotals}</h4>
+      <ul className="text-sm">
+        {totals.map((total) => (
+          <li key={total.evaluationCriterionId}>
+            {`${criterionNames.get(total.evaluationCriterionId) ?? total.evaluationCriterionId}: ${messages.csv.positiveTotal} ${formatAmountForDisplay(total.positiveTotal)} / ${messages.csv.negativeTotal} ${formatAmountForDisplay(total.negativeTotal)}`}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/**
+ * 評価軸・パッケージ・交換倍率のCSVの確認に示す、作成・更新・削除の件数。
+ */
+export function CsvChangeSummary({
+  summary,
+}: Readonly<{ summary: { createCount: number; updateCount: number; deleteCount: number } }>) {
+  const messages = useMessages();
+  return <p className="text-sm">{formatMessage(messages.csv.changeSummary, summary)}</p>;
 }

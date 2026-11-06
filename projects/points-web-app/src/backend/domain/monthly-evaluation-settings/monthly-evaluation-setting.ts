@@ -14,9 +14,9 @@ export type MonthlyEvaluationMode = (typeof MONTHLY_EVALUATION_MODES)[number];
 
 /**
  * 一度の要求で試算・確定できる月の数の上限。
- * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#貢献評価代用のapi
+ * 画面のフォームと共通の値とする。
  */
-export const MONTHLY_EVALUATION_SETTING_ITEM_LIMIT = 12;
+export { MONTHLY_EVALUATION_SETTING_ITEM_LIMIT } from "../../../shared/schemas/monthly-evaluation-setting";
 
 /**
  * 代用元の評価軸の表示。

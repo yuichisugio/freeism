@@ -62,3 +62,27 @@ export const exchangeRatesBodySchema = v.pipe(
  * 交換倍率の一覧の成功の本文の型。
  */
 export type ExchangeRatesBody = v.InferOutput<typeof exchangeRatesBodySchema>;
+
+/**
+ * 交換倍率の設定・削除の1件の結果。
+ * 削除では、倍率・状態・`version`を`null`とする。
+ * @see ../../../docs/specification/v0.2.1/details/all.ja.md#patch-apiv1exchange-rates
+ */
+export const exchangeRateChangeSchema = v.object({
+  action: v.picklist(["CREATE", "UPDATE", "DELETE"]),
+  sourceEvaluationCriterionId: v.string(),
+  targetEvaluationCriterionId: v.string(),
+  multiplier: v.nullable(v.string()),
+  status: v.nullable(v.picklist(["ACTIVE", "DISABLED"])),
+  version: v.nullable(v.pipe(v.number(), v.integer())),
+});
+
+/**
+ * 交換倍率のまとめての設定の結果。
+ */
+const exchangeRatesUpdateSchema = v.object({ results: v.array(exchangeRateChangeSchema) });
+
+/**
+ * 交換倍率のまとめての設定の結果の型。
+ */
+export type ExchangeRatesUpdate = v.InferOutput<typeof exchangeRatesUpdateSchema>;

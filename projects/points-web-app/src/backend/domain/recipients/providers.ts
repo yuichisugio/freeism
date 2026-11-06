@@ -1,24 +1,4 @@
-/**
- * Accountsが定義するProvider識別子。
- * 宛先の`provider`の許可値に使う。
- * @see ../../../../../accounts-web-app/src/shared/providers.ts
- * @see ../../../../../accounts-web-app/docs/specification/v0.1/verify-url.ja.md#サービス別の識別
- */
-export const PROVIDER_IDS = [
-  "google",
-  "github",
-  "orcid",
-  "gitlab",
-  "stackoverflow",
-  "qiita",
-  "note",
-  "zenn",
-  "codeberg",
-  "x",
-  "huggingface",
-] as const;
-
-export type ProviderId = (typeof PROVIDER_IDS)[number];
+import type { ProviderId } from "../../../shared/contracts/recipient";
 
 /**
  * Providerごとに、サービス内のユーザー名を小文字化するか。

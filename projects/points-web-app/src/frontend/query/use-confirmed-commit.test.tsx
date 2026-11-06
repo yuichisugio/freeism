@@ -293,6 +293,7 @@ describe("確認の後の確定", () => {
       "確定済みの月を返した失敗",
       problem(409, "MONTHLY_EVALUATION_IN_PROGRESS", { lastCompletedMonth: "2026-09" }),
     ],
+    ["確定済みの件を返した失敗", problem(422, "VALIDATION_FAILED", { lastCompletedEntry: 1 })],
   ])("%sでは、同じキーで送り直せるよう保存した確定要求を残す", async (_label, response) => {
     commitRoute(TRANSFER_PATH, [response]);
     const { result } = renderCommit();

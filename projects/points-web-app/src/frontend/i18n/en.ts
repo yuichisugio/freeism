@@ -11,6 +11,9 @@ export const en = {
   },
   common: {
     close: "Close",
+    nameWithId: "{name} ({id})",
+    labeledValue: "{label}: {value}",
+    listSeparator: ", ",
   },
   notFound: {
     title: "Page not found",
@@ -135,6 +138,29 @@ export const en = {
     CSV_COLUMN_COUNT_MISMATCH:
       "The number of columns differs from the header. Check the separating commas.",
     CSV_DUPLICATE_TARGET: "The same target appears more than once in the file. Use one row.",
+    RELATED_URL_TOO_MANY: "Enter up to 20 related URLs.",
+    RELATED_URL_INVALID: "Enter related URLs starting with https://, one per line.",
+    COMPONENT_WEIGHT_INVALID: "Enter an integer weight of 1 or more.",
+    POINT_PACKAGE_COMPONENT_DUPLICATED: "The same item appears more than once. Keep only one.",
+    POINT_PACKAGE_COMPONENT_UNAVAILABLE:
+      "This item cannot be added. Check the ID, and for private items specify ones you manage.",
+    POINT_PACKAGE_CYCLE_DETECTED:
+      "The package components form a cycle. Do not include the package itself or its parents.",
+    EVALUATION_AT_INVALID:
+      "Enter the evaluation time as 2026-11, 2026-11-06, or 2026-11-06T09:00:00Z.",
+    PROFILE_URL_TOO_MANY: "Enter up to 5 URLs.",
+    EVALUATION_MODE_NOT_DIRECT:
+      "This month is not a direct evaluation month. Switch it to direct evaluation in the monthly evaluation modes tab first.",
+    RECIPIENT_IDENTIFIER_REQUIRED: "Specify the recipient.",
+    RECIPIENT_IDENTIFIER_AMBIGUOUS: "Specify the recipient with only one type.",
+    RECIPIENT_IDENTIFIER_INVALID: "The recipient is malformed or cannot be used.",
+    EVALUATION_MONTH_INVALID: "Enter a year and month such as 2026-11.",
+    EVALUATION_MONTH_DUPLICATED: "The same month is specified more than once. Keep only one.",
+    SUBSTITUTION_SOURCE_REQUIRED:
+      "Specify the source for a month whose current setting is not substitution.",
+    SUBSTITUTION_SOURCE_NOT_ALLOWED:
+      "This criterion cannot be a source. Specify a public criterion or one you manage.",
+    SUBSTITUTION_CYCLE: "The substitution relationship forms a cycle. Choose another source.",
   },
   problem: {
     unknown: "An error occurred (status {status}). Wait a moment and try again.",
@@ -143,6 +169,11 @@ export const en = {
     requestId: "Request ID: {requestId}",
     rowAndField: "Row {row}, {field}",
     row: "Row {row}",
+    itemIndexes: "Affected items: {items}",
+    evaluationMonths: "Affected months: {months}",
+    lastCompletedMonth: "Committed through {month}. The remaining months were not committed.",
+    lastCompletedEntry:
+      "Entries through #{count} were registered. The remaining entries were not registered.",
   },
   loadState: {
     loading: "Loading",
@@ -302,6 +333,8 @@ export const en = {
     oauthConsents: "Authorized apps",
     data: "Export and restore",
     closure: "Close account",
+    criterionCreate: "Create an evaluation criterion",
+    packageCreate: "Create a package",
   },
   displayNames: {
     provisionalUser: "Provisional user",
@@ -852,6 +885,348 @@ export const en = {
     confirmDescription:
       "Closing signs you out of this account. Signing in with the same method lets you reopen your account.",
   },
+  managed: {
+    types: {
+      EVALUATION_CRITERION: {
+        title: "Evaluation criteria you manage",
+        create: "Create an evaluation criterion",
+        empty: "You do not manage any evaluation criteria.",
+      },
+      POINT_PACKAGE: {
+        title: "Packages you manage",
+        create: "Create a package",
+        empty: "You do not manage any packages.",
+      },
+    },
+    profile: "Profile",
+    deleted: {
+      EVALUATION_CRITERION: "The evaluation criterion was deleted.",
+      POINT_PACKAGE: "The package was deleted.",
+    },
+  },
+  criterionForm: {
+    formTitle: "Create with the form",
+    csvTitle: "Create, update, and delete with CSV",
+    name: "Name",
+    descriptionDescription: "Up to 200 characters. Required.",
+    relatedUrlDescription: "Enter up to 20 URLs starting with https://, one per line.",
+    statuses: { ACTIVE: "Active", INACTIVE: "Inactive" },
+    isPublic: "Make public",
+    visibility: "Visibility",
+    public: "Public",
+    private: "Private",
+    transferEnabled: "Allow transfers",
+    exchangeEnabled: "Allow exchanges",
+    buyNowEnabled: "Allow buy-now prices",
+    none: "None",
+    created: "The evaluation criterion was created.",
+    csvColumns: {
+      operation:
+        "SAVE (create, update, deactivate, reactivate, or change visibility) or DELETE (permanently delete an unused criterion)",
+      evaluationCriterionId: "ID of the criterion to update or delete. Leave blank to create",
+      expectedVersion:
+        "Current version of the criterion to update or delete. Leave blank to create",
+      status: "ACTIVE or INACTIVE. Blank keeps the current value on update",
+      isPublic: "true or false. Blank keeps the current value on update",
+      name: "Name (up to 30 characters). Required to create",
+      description: "Description (up to 200 characters). Required to create",
+      minimumUnit: "Minimum unit (greater than 0, up to 4 decimal places)",
+      transferEnabled: "Allow transfers: true or false",
+      exchangeEnabled: "Allow exchanges: true or false",
+      buyNowEnabled: "Allow buy-now prices: true or false",
+      autoDistributionMode:
+        "OWN_SHARE (distribute from the recipient's share) or ADDITIONAL_ISSUANCE (issue additional points)",
+      relatedUrl:
+        "Related URLs. Separate several URLs with commas and quote the whole cell. Blank keeps them on update; [] removes all",
+    },
+  },
+  manage: {
+    before: "Before: ",
+    after: "After: ",
+    action: "Operation",
+    actions: { CREATE: "Create", UPDATE: "Update", DELETE: "Delete" },
+    titleOf: "Manage {name}",
+    tabs: "Management tabs",
+    record: "Creation and update records",
+    settings: "Change settings",
+    viewProfile: "View the public profile",
+    saved: "The settings were saved.",
+    noChanges: "No items were changed.",
+  },
+  packageForm: {
+    descriptionDescription: "Up to 500 characters. Can be left blank.",
+    componentsDescription:
+      "Enter up to 1,000 evaluation criterion or child package IDs with integer weights of 1 or more, in display order. Weights are divided by their greatest common divisor when saved. You can newly add public items or private items you manage.",
+    componentType: "Type of item {index}",
+    componentId: "ID of item {index}",
+    componentWeight: "Weight of item {index}",
+    moveUp: "Move item {index} up",
+    moveDown: "Move item {index} down",
+    remove: "Remove item {index}",
+    addComponent: "Add an item",
+    componentsBefore: "Components before",
+    componentsAfter: "Components after",
+    created: "The package was created.",
+    showComponents: "View the components in row {row}",
+    csvColumns: {
+      operation:
+        "SAVE (create, update, deactivate, reactivate, or change visibility) or DELETE (permanently delete an unused package)",
+      pointPackageId: "ID of the package to update or delete. Leave blank to create",
+      expectedVersion: "Current version of the package to update or delete. Leave blank to create",
+      status: "ACTIVE or INACTIVE. Required to save",
+      isPublic: "true or false. Required to save",
+      name: "Name (up to 30 characters). Required to save",
+      description: "Description (up to 500 characters). Blank clears the description",
+      relatedUrl:
+        "Related URLs. Separate several URLs with commas and quote the whole cell. Blank clears the related URLs",
+      components:
+        "All components as AXIS:criterion ID:weight,PACKAGE:child package ID:weight, quoting the whole cell. The order is the display order and replaces the current components",
+    },
+  },
+  criterionManage: {
+    tabs: {
+      settings: "Settings",
+      "direct-evaluations": "Register evaluations",
+      evaluations: "Evaluation results",
+      monthly: "Monthly evaluation modes",
+      "exchange-rates": "Exchange rates",
+      admins: "Administrators",
+    },
+  },
+  criterionSettings: {
+    inactiveNotice:
+      "Deactivating stops its use in settlements and excludes it from new distribution sources.",
+    privateNotice:
+      "Making it private hides it from everyone except administrators, and it can no longer be newly selected for packages or as a substitution source.",
+    minimumUnitNotice: "Changing the minimum unit keeps existing amounts as they are.",
+  },
+  targetDeletion: {
+    title: "Permanent deletion",
+    delete: "Delete permanently",
+    titles: {
+      EVALUATION_CRITERION: "Delete this evaluation criterion permanently?",
+      POINT_PACKAGE: "Delete this package permanently?",
+    },
+    descriptions: {
+      EVALUATION_CRITERION:
+        "Only evaluation criteria never used for evaluations, balances, exchange rates, packages, and so on can be deleted.",
+      POINT_PACKAGE:
+        "Only packages not registered as official packages or used as components of other packages can be deleted.",
+    },
+    confirm: "Deletion cannot be undone.",
+    inUseHint: "Deactivate it instead of deleting it.",
+  },
+  adminSettings: {
+    count: "{count}/{limit} people",
+    userId: "User ID of the person to add",
+    userIdDescription:
+      "The ID at the end of the person's profile URL. The added person and you will be notified.",
+    add: "Add as administrator",
+    leave: "Leave administrators",
+    leaveTitle: "Leave the administrators?",
+    leaveDescription: "After leaving, you can no longer open this management page.",
+    lastAdminNotice:
+      " You are the last administrator, so only app administrators can manage it afterward.",
+    remove: "Remove {name}",
+    removeTitle: "Remove the administrator?",
+    removeDescription: "{name} will be removed from the administrators and notified.",
+    notices: {
+      added: "{name} was added as an administrator.",
+      alreadyAdmin: "{name} is already an administrator.",
+      removed: "{name} was removed from the administrators.",
+    },
+  },
+  directEvaluations: {
+    description:
+      "Registered evaluations cannot be edited. To change an amount, register the difference as a new evaluation. To move it to another criterion or month, register an opposite-sign evaluation that cancels the original and a new one at the destination.",
+    formTitle: "Register with the form (up to 100 for this criterion)",
+    csvTitle: "Register with CSV (up to 1,000 rows across criteria)",
+    fields: {
+      recipientType: "Recipient type of entry {index}",
+      profileUrls: "Profile URLs of entry {index}",
+      accountsOrigin: "Accounts origin of entry {index}",
+      accountsUserId: "Accounts user ID of entry {index}",
+      provider: "Service of entry {index}",
+      providerAccountId: "Service account ID of entry {index}",
+      providerUsername: "Service username of entry {index}",
+      amount: "Amount of entry {index}",
+      evaluationAt: "Evaluation time of entry {index}",
+      memo: "Memo of entry {index}",
+    },
+    recipientTypes: {
+      URL: "Profile URLs",
+      ACCOUNTS_USER: "Accounts user",
+      PROVIDER_ACCOUNT: "Service account ID",
+      PROVIDER_USERNAME: "Service username",
+    },
+    profileUrlsDescription: "Enter up to 5 URLs of the same person, one per line.",
+    amountDescription:
+      "A signed amount. 0 is allowed. Use a multiple of the criterion's minimum unit.",
+    evaluationAtDescription: "In UTC as 2026-11, 2026-11-06, or 2026-11-06T09:00:00Z.",
+    remove: "Remove entry {index}",
+    addEntry: "Add an evaluation",
+    entry: "Entry",
+    entries: "Evaluations to register",
+    recipient: "Recipient",
+    resolution: "Matching result",
+    matched: "Identified the Accounts user:",
+    noMatch: "No matching person found",
+    receipt: "Receipt",
+    receiptStatuses: { RECEIVED: "Received", UNCLAIMED: "Unclaimed" },
+    amount: "Amount",
+    evaluationMonth: "Evaluation month",
+    evaluationAt: "Evaluation time",
+    matchingUnavailable:
+      "Recipient matching could not finish, so no entries were registered. Entries for people who are not found can be registered as unclaimed, but nothing can be registered while matching is unavailable. Try again later.",
+    incomplete:
+      "Incomplete. {count} entries were registered, and the rest is being sent automatically.",
+    completed: "{count} evaluations were registered.",
+    csvColumns: {
+      recipientProfileUrl:
+        "Recipient profile URLs. Separate several URLs with commas and quote the whole cell (up to 5)",
+      recipientAccountsOrigin: "Recipient Accounts origin, paired with the user ID",
+      recipientAccountsUserId: "Recipient Accounts user ID",
+      recipientProvider:
+        "Recipient service (such as github), paired with the account ID or username",
+      recipientProviderAccountId: "Recipient service account ID",
+      recipientProviderUsername: "Recipient service username",
+      evaluationCriterionId: "Evaluation criterion ID. Required",
+      amount: "Signed amount. Required",
+      evaluationAt: "Evaluation time (UTC 2026-11, 2026-11-06, or 2026-11-06T09:00:00Z). Required",
+      memo: "Memo (up to 200 characters). Optional",
+    },
+    resuming: "Continuing the previous registration.",
+    stoppedKeptRemaining:
+      "To avoid registering entries twice, registration stopped and only the remaining entries were left in the form. Check them and confirm again. Registered entries are shown in the evaluation results tab.",
+    stoppedReenter:
+      "To avoid registering entries twice, registration stopped. Enter only entries #{next} and later, and confirm again. Registered entries are shown in the evaluation results tab.",
+  },
+  evaluationResults: {
+    empty: "There are no evaluation results.",
+    filters: {
+      month: "Evaluation month (YYYY-MM)",
+      entry: "First ledger entry ID",
+      actor: "Operator user ID",
+      requestId: "Request ID",
+    },
+    firstLedgerEntryId: "First ledger entry ID",
+    kind: "Type",
+    initialAmount: "Initial amount",
+    currentAmount: "Current amount",
+    recipientUserId: "Recipient who received it",
+    receivedAt: "Received at",
+    memo: "Memo",
+    actorUserId: "Operator",
+    requestId: "Request ID",
+    createdAt: "Registered at",
+  },
+  monthlySettings: {
+    description:
+      "Months without a setting use direct evaluation. Substitution months evaluate by multiplying the source criterion's evaluations by a coefficient. Changes and recalculations are committed after previewing everyone's changes.",
+    currentTitle: "Current monthly settings",
+    formTitle: "Change and recalculate (up to 12 months)",
+    csvTitle: "Change and recalculate with CSV",
+    edit: "Recalculate or change {month}",
+    item: "Item {index}",
+    fields: {
+      evaluationMonth: "Evaluation month of item {index}",
+      evaluationMode: "Mode of item {index}",
+      sourceEvaluationCriterionId: "Source criterion ID of item {index}",
+      coefficient: "Coefficient of item {index}",
+    },
+    sourceDescription:
+      "Leave blank to keep the current source. You can newly select public criteria or criteria you manage.",
+    coefficientDescription:
+      "Signed, up to 4 decimal places. 0, negative values, and values above 1 are allowed.",
+    remove: "Remove item {index}",
+    addMonth: "Add a month",
+    preview: "Preview",
+    newMonth: "New month",
+    summary:
+      "{recipientCount} recipients ({unclaimedCount} unclaimed), increase {positiveTotal}, decrease {negativeTotal}",
+    summaryHeading: "Changes",
+    changes: "Changes by recipient",
+    changesDescription: "Changes from distributions are not included.",
+    amounts: "Current amount → new amount",
+    delta: "Change",
+    incomplete: "Incomplete. The remaining months are being sent automatically.",
+    completedThrough: " Committed through {month}.",
+    completed: "The monthly evaluation modes were committed.",
+    inProgressHint: "Preview again after corrections from the previous change finish.",
+    sourceNotConfirmedHint:
+      "Preview again after the source criterion's administrators finish committing that month.",
+    csvColumns: {
+      targetEvaluationCriterionId: "ID of the criterion to grant",
+      evaluationMonth: "Evaluation month (YYYY-MM)",
+      evaluationMode: "DIRECT (direct evaluation) or SUBSTITUTION (substitution)",
+      sourceEvaluationCriterionId:
+        "Source criterion ID. Required for substitution, blank for direct",
+      coefficient: "Signed coefficient. Required for substitution, blank for direct",
+      expectedVersion: "Current version of an existing month. Blank for a new month",
+    },
+    resuming: "Continuing the previous commit.",
+    stoppedKeptRemaining:
+      "The commit stopped, and the committed months were removed from the form. Check the current monthly settings and preview the remaining months again.",
+    stoppedReenter:
+      "The commit stopped. Check the current monthly settings and preview only the months after {month} again.",
+  },
+  exchangeRateSettings: {
+    description:
+      "The target criterion's administrators set the rate and whether it is active. Source criterion administrators can only delete rates. Rates can be set even for criteria that do not allow exchanges or are inactive.",
+    formTitle: "Change exchange rates (up to 100)",
+    csvTitle: "Set and delete with CSV",
+    multiplierOf: "Rate of {pair}",
+    statusOf: "Status of {pair}",
+    removeOf: "Delete {pair}",
+    deleteOnly:
+      "The target criterion's administrators set this rate. As the source, you can only delete it.",
+    add: "Add an exchange rate",
+    directions: {
+      TO_THIS: "From another criterion to this one",
+      FROM_THIS: "From this criterion to another one",
+    },
+    items: {
+      item: "Item {index}",
+      targetEvaluationCriterionId: "Target criterion ID of item {index}",
+      multiplier: "Rate of item {index}",
+    },
+    addition: {
+      direction: "Direction of addition {index}",
+      otherId: "Other criterion ID of addition {index}",
+      multiplier: "Rate of addition {index}",
+      status: "Status of addition {index}",
+      remove: "Remove addition {index}",
+    },
+    actions: {
+      CREATE: "Create",
+      UPDATE: "Update",
+      DISABLE: "Disable",
+      ENABLE: "Re-enable",
+      DELETE: "Delete",
+    },
+    confirmNotice:
+      "After committing, new exchanges use the new rates. All items are committed together, and nothing is saved if any item fails.",
+    saved: "The exchange rates were saved.",
+    source: "Source",
+    target: "Target",
+    multiplier: "Rate",
+    csvColumns: {
+      operation: "SAVE (create, update, disable, or re-enable) or DELETE (permanently delete)",
+      sourceEvaluationCriterionId: "Source criterion ID",
+      targetEvaluationCriterionId: "Target criterion ID",
+      multiplier:
+        "Positive rate (up to 4 decimal places). Required to create; blank keeps the current rate on update",
+      status: "ACTIVE or DISABLED. Required to save, blank to delete",
+      expectedVersion: "Current version of an existing rate. Blank to create",
+    },
+  },
+  packageManage: {
+    tabs: { settings: "Settings", admins: "Administrators" },
+  },
+  packageSettings: {
+    inactiveNotice:
+      "Deactivating removes the components through this package from new automatic distributions. Official package registrations and weights remain, and the component criteria keep their status.",
+  },
   confirmDialog: {
     cancel: "Cancel",
   },
@@ -866,12 +1241,14 @@ export const en = {
     selectedFile: "Selected file: {name}",
     rowCount: "{count} rows",
     row: "Row",
+    rows: "Rows",
     amountTotals: "Totals by criterion",
     positiveTotal: "Increase",
     negativeTotal: "Decrease",
     duplicates: "Some rows have the same content. Check that this is intended.",
     duplicateGroup: "Rows {rows} (total {total})",
     duplicateGroupWithoutAmount: "Rows {rows}",
+    changeSummary: "Create {createCount}, update {updateCount}, delete {deleteCount}",
     commit: "Confirm",
     incomplete:
       "Not finished yet. {count} of {rowCount} rows (up to row {lastRow}) are confirmed, and the rest is being sent automatically.",
@@ -883,9 +1260,25 @@ export const en = {
     pendingTitle: "An unfinished CSV remains",
     pendingDescription:
       'A CSV ({rowCount} rows) you started confirming is unfinished. Choose the same file again to send it as a continuation of the earlier confirmation. To send a file with only the remaining rows, or if the same file cannot continue, press "Cancel" first.',
+    bulkPendingDescription:
+      'The result of a CSV ({rowCount} rows) you started confirming is unknown. Choose the same file again to send it as the same request as the earlier confirmation. To send a different file, or if the same file cannot continue, press "Cancel" first.',
     discard: "Cancel",
     discardNotice:
-      'If you send a new file that includes confirmed rows, those rows will be applied again. Send a file with only the remaining rows. You can check the confirmed rows in the history under "Points and history".',
+      "If you send a new file that includes confirmed rows, those rows will be applied again. Send a file with only the remaining rows.",
+    bulkDiscardNotice:
+      "It is unknown whether the earlier confirmation was saved. Resending the same file does not apply it twice. Before you cancel and send a new file, check whether it was applied.",
+    verifyNotices: {
+      "evaluation-criteria": "You can check whether it was applied in the list of managed items.",
+      "point-packages": "You can check whether it was applied in the list of managed items.",
+      "direct-evaluations":
+        "You can check the confirmed rows in the evaluation results tab of the criterion's management page.",
+      "monthly-evaluation-settings":
+        "You can check the confirmed rows in the current monthly settings of the criterion's management page.",
+      "exchange-rates":
+        "You can check whether it was applied in the exchange rates tab of the criterion's management page.",
+      transfers: 'You can check the confirmed rows in the history under "Points and history".',
+      exchanges: 'You can check the confirmed rows in the history under "Points and history".',
+    },
     completed: "Confirmed {count} rows.",
     waitingRetry: "Sending the rest in {seconds} seconds.",
   },

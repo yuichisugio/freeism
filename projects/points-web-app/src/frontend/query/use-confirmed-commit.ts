@@ -100,20 +100,32 @@ function resendIntervalOf(repeatCount: number): number {
 }
 
 /**
+ * 一部を確定した後の失敗が、確定済みの位置を示すProblem Detailsの拡張項目。
+ * CSVの行`lastCompletedRow`、月別評価方式の月`lastCompletedMonth`、直接評価の件`lastCompletedEntry`とする。
+ * @see ../../../docs/specification/v0.2.1/details/all.ja.md#分割確定と再開
+ */
+const COMPLETED_POSITION_KEYS = ["lastCompletedRow", "lastCompletedMonth", "lastCompletedEntry"];
+
+/**
+ * 一部を確定した後の失敗で、確定済みの位置を返したか。
+ */
+export function hasCompletedPosition(error: ApiError): boolean {
+  const { problem } = error;
+  return problem !== null && COMPLETED_POSITION_KEYS.some((key) => key in problem);
+}
+
+/**
  * 送り直しても結果の変わらない失敗か。
  * 要求の内容や権限による失敗（4xx）は、保存した確定要求を消す。
- * ログインし直せば通る`401`、待てば通る`429`と、確定済みの行・月（`lastCompletedRow`・`lastCompletedMonth`）を返した失敗は、同じキーで送り直せるよう残す。
- * ただし`409 CONFIRMATION_CHANGED`は、確定済みの行・月があっても、同じキーで送り直すと同じ失敗になるため消す。
+ * ログインし直せば通る`401`、待てば通る`429`と、確定済みの位置を返した失敗は、同じキーで送り直せるよう残す。
+ * ただし`409 CONFIRMATION_CHANGED`は、確定済みの位置があっても、同じキーで送り直すと同じ失敗になるため消す。
  * 通信の失敗・中止とサーバーの一時的な失敗（5xx）も残す。
  */
 function isFinalFailure(error: unknown): boolean {
   if (!(error instanceof ApiError) || error.status >= 500) return false;
   if (error.status === 401 || error.status === 429) return false;
   if (error.code === "CONFIRMATION_CHANGED") return true;
-  return !(
-    error.problem !== null &&
-    ("lastCompletedRow" in error.problem || "lastCompletedMonth" in error.problem)
-  );
+  return !hasCompletedPosition(error);
 }
 
 /**
@@ -133,6 +145,7 @@ function isKeyReused(error: ApiError): boolean {
  * 同じ確定の再試行は同じキーで送り、確定が完了するか内容が変わったら次の`commit()`で新しいキーを作る。
  * 失敗した確定は、自動では再試行しない。
  * `409 CONFIRMATION_CHANGED`では`onConfirmationChanged`に失敗を渡し、確認をやり直させる。
+ * 確認の`validationHash`を持たない確定（作成など）は、`onConfirmationChanged`を省く。
  * 確定が完了したら、`onCompleted`に完了の応答の`data`を渡し、失敗したら`onFailed`に失敗を渡す。
  * 画面を離れたことによる中止は、確定の失敗として扱わない。
  * `completion: INCOMPLETE`では同じキーで3秒ごとに自動で再送し、同じ進み具合が20回続いたら間隔を倍にしていく（上限60秒）。
@@ -156,7 +169,7 @@ export function useConfirmedCommit<TData extends CommitData>({
   operationId: string;
   path: string;
   method?: "POST" | "PATCH";
-  onConfirmationChanged: (error: ApiError) => void;
+  onConfirmationChanged?: (error: ApiError) => void;
   onCompleted?: (data: TData) => void;
   onFailed?: (error: Error) => void;
 }) {
@@ -222,7 +235,7 @@ export function useConfirmedCommit<TData extends CommitData>({
     onError: (error, { signal }) => {
       if (signal.aborted) return;
       if (error instanceof ApiError && error.code === "CONFIRMATION_CHANGED") {
-        onConfirmationChanged(error);
+        onConfirmationChanged?.(error);
       }
       onFailed?.(error);
     },

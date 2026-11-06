@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import * as v from "valibot";
 
+import type { EvaluationResult } from "../../../shared/contracts/direct-evaluation";
 import { listEvaluationResults } from "../../usecases/evaluation-results/list-evaluation-results";
 import type { EvaluationResultRepository } from "../../usecases/ports/evaluation-result-repository";
 import type { V1Env } from "../api-env";
@@ -70,7 +71,7 @@ export function createEvaluationResultRoutes({
           filters,
         },
       );
-      return pageResponse(c, items, pageInfo);
+      return pageResponse<EvaluationResult[]>(c, items, pageInfo);
     },
   );
 }

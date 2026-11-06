@@ -13,14 +13,13 @@ import {
   type PointPackageComponent,
 } from "../../domain/point-packages/point-package";
 import {
-  amountSchema,
   evaluationCriterionDescriptionSchema,
   evaluationCriterionNameSchema,
   pointPackageDescriptionTextSchema,
   pointPackageNameSchema,
-  positiveAmountSchema,
   relatedUrlSchema,
-} from "../request-schemas";
+} from "../../../shared/schemas/managed-target";
+import { amountSchema, positiveAmountSchema } from "../request-schemas";
 
 // --------------------------------------------------
 // 評価軸

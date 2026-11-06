@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { describeRoute, resolver } from "hono-openapi";
 import * as v from "valibot";
 
+import type { TargetRevision } from "../../../shared/contracts/managed-target";
 import {
   type EvaluationCriterionDetail,
   evaluationCriterionBodySchema,
@@ -25,11 +26,10 @@ import { requireIdempotencyKey } from "../middleware/idempotency-key-middleware"
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
 import { problemResponses, requestValidator } from "../openapi";
 import {
-  deleteQuerySchema,
   evaluationCriterionDescriptionSchema,
   evaluationCriterionNameSchema,
-  evaluationMonthSchema,
-} from "../request-schemas";
+} from "../../../shared/schemas/managed-target";
+import { deleteQuerySchema, evaluationMonthSchema } from "../request-schemas";
 import {
   evaluationCriterionCreateSchema,
   evaluationCriterionSettingEntries,
@@ -125,7 +125,7 @@ export function createEvaluationCriterionRoutes(
             audit: auditContextOf(c),
           },
         );
-        return successResponse(c, result.data, result.status);
+        return successResponse<TargetRevision>(c, result.data, result.status);
       },
     )
     .query(
@@ -179,7 +179,7 @@ export function createEvaluationCriterionRoutes(
       requestValidator("json", patchSchema, validationHook),
       async (c) => {
         const { expectedVersion, ...patch } = c.req.valid("json");
-        return successResponse(
+        return successResponse<TargetRevision>(
           c,
           await updateEvaluationCriterion(managementOf(c.env), {
             id: c.req.param("evaluationCriterionId"),

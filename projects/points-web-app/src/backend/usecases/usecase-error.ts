@@ -48,6 +48,7 @@ export type UsecaseErrorCode =
  * `retryAfter`は、待ち時間が分かる場合に`Retry-After`で返す値とする。
  * `evaluationMonths`は月別設定で失敗した月、`lastCompletedMonth`は途中の月で失敗したときに確定済みの最後の月とする。
  * `lastCompletedRow`は、CSVの途中の行で失敗したときに確定済みの最後の行番号とする。
+ * `lastCompletedEntry`は、直接評価の途中の件で失敗したときに確定済みの最後の件の1から始まる番号とする。
  * `rejectedWinners`は、精算で拒否した落札者の位置と理由とする。
  */
 export interface UsecaseErrorDetails {
@@ -59,6 +60,7 @@ export interface UsecaseErrorDetails {
   evaluationMonths?: string[];
   lastCompletedMonth?: string;
   lastCompletedRow?: number;
+  lastCompletedEntry?: number;
 }
 
 /**

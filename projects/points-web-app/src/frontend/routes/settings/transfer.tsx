@@ -17,7 +17,7 @@ import {
   WarningNotice,
 } from "../../components/confirmation-panel";
 import { SelectFormField, TextFormField } from "../../components/form-fields";
-import { LedgerCsvImport } from "../../components/ledger-csv-import";
+import { CsvAmountTotals, CsvImport } from "../../components/csv-import";
 import { LoadState } from "../../components/load-state";
 import { ProblemMessage } from "../../components/problem-message";
 import { SettingsLayout } from "../../components/settings-layout";
@@ -82,7 +82,7 @@ function TransferPage() {
         <>
           <TransferFormSection userId={user.id} criterion={criterion} />
           <ProfileSection title={messages.transfer.csvTitle}>
-            <LedgerCsvImport<TransferCsvPreview>
+            <CsvImport<TransferCsvPreview>
               userId={user.id}
               operation="transfers"
               columns={CSV_COLUMNS.map((name) => ({
@@ -90,15 +90,20 @@ function TransferPage() {
                 description: messages.transfer.csvColumns[name],
               }))}
               example={CSV_EXAMPLE}
+              renderSummary={(preview) => (
+                <CsvAmountTotals
+                  totals={preview.amountTotals}
+                  criterionNames={
+                    new Map(
+                      preview.rows.map((row) => [
+                        row.evaluationCriterion.evaluationCriterionId,
+                        row.evaluationCriterion.name,
+                      ]),
+                    )
+                  }
+                />
+              )}
               renderRows={(preview) => <TransferCsvRows preview={preview} />}
-              criterionNamesOf={(preview) =>
-                new Map(
-                  preview.rows.map((row) => [
-                    row.evaluationCriterion.evaluationCriterionId,
-                    row.evaluationCriterion.name,
-                  ]),
-                )
-              }
             />
           </ProfileSection>
         </>

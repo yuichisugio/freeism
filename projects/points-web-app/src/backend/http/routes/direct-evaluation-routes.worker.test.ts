@@ -1284,6 +1284,60 @@ describe("直接評価の登録", () => {
       ]);
     });
 
+    it("再送で残りの件の確認が変わったら、409に確定済みの最後の件の番号を含め、確定済みの件を保つ", async () => {
+      const { criterionId, send, first } = await startLargeCommit();
+      const committed = (await first.json<{ data: CommitData }>()).data.entries.length;
+      resolveWith(fakeA, {});
+
+      const response = await send();
+
+      expect(await response.json()).toMatchObject({
+        status: 409,
+        code: "CONFIRMATION_CHANGED",
+        lastCompletedEntry: committed,
+      });
+      expect(await directEvaluationRows(criterionId)).toHaveLength(committed);
+    });
+
+    it("最初の要求の2つ目の単位が金額の上限を超えたら、422に確定済みの最後の件の番号を含める", async () => {
+      const { browser, userId, criterionId, connectionA } = await setUp();
+      const x = await insertEvaluationCriterion({ updatedByUserId: userId });
+      const r = await insertLinkedUser(connectionA, "a-r");
+      // 自動分配の設定のある本人への正の評価は、1件で単位を閉じる。
+      await registerSetting(r, "30", x, userId);
+      resolveWith(fakeA, { "url:https://github.com/r": "a-r" });
+      // 1つ目の単位を確定した直後に、受取人の口座を金額の上限にする。
+      vi.spyOn(D1DirectEvaluationRepository.prototype, "commitUnit").mockImplementationOnce(
+        async function (this: D1DirectEvaluationRepository, ...args) {
+          // 1回分の差し替えは呼び出しで使い切るため、同じメソッドの呼び出しは元の実装を通る。
+          const outcome = await this.commitUnit(...args);
+          const max = "9".repeat(30);
+          await env.DB.prepare(
+            "UPDATE point_account SET balance = ?, evaluation_total = ? WHERE user_id = ? AND evaluation_criterion_id = ?",
+          )
+            .bind(max, max, r, criterionId)
+            .run();
+          return outcome;
+        },
+      );
+
+      const response = await previewAndCommit(browser, {
+        evaluationCriterionId: criterionId,
+        entries: [
+          entryOf(urlRecipient("https://github.com/r")),
+          entryOf(urlRecipient("https://github.com/r")),
+        ],
+      });
+
+      expect(await response.json()).toMatchObject({
+        status: 422,
+        code: "VALIDATION_FAILED",
+        errors: [{ field: "entries.1.amount", code: "AMOUNT_OUT_OF_RANGE" }],
+        lastCompletedEntry: 1,
+      });
+      expect(await directEvaluationRows(criterionId)).toHaveLength(1);
+    });
+
     it("日次Cronは続きの分配を終えても、本文に残りの件があれば未完了のままにする", async () => {
       const { userId, idempotencyKey, send, first } = await startLargeCommit();
       const committed = (await first.json<{ data: CommitData }>()).data.entries.length;
