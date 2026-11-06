@@ -5,7 +5,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   bodyOf,
-  mockQuery,
+  mockApi,
   problemResponse,
   spyApiCredentials,
 } from "../../test/support/api-responses";
@@ -23,7 +23,7 @@ describe("利用者の公開プロフィール", () => {
   it("ログイン中も、Cookieを送らない公開の取得だけで4区画を表示する", async () => {
     mockSignedIn({ id: "user_1", name: "山田" });
     const profile = userProfileFactory.build({ id: "user_1" });
-    mockQuery("/users/user_1", () => HttpResponse.json(bodyOf(profile)));
+    mockApi("/users/user_1", () => HttpResponse.json(bodyOf(profile)));
     const credentialsOf = spyApiCredentials();
     renderRoute("/user-profile/user_1");
 
@@ -51,7 +51,7 @@ describe("利用者の公開プロフィール", () => {
       pointPackages: { isPublic: false },
       connections: { isPublic: false },
     };
-    mockQuery("/users/user_2", () => HttpResponse.json(bodyOf(profile)));
+    mockApi("/users/user_2", () => HttpResponse.json(bodyOf(profile)));
     renderRoute("/user-profile/user_2");
 
     expect(
@@ -80,7 +80,7 @@ describe("利用者の公開プロフィール", () => {
         ],
       },
     });
-    mockQuery("/users/user_3", () => HttpResponse.json(bodyOf(profile)));
+    mockApi("/users/user_3", () => HttpResponse.json(bodyOf(profile)));
     renderRoute("/user-profile/user_3", { language: "en" });
 
     expect(await screen.findByRole("heading", { level: 1, name: "Provisional user" })).toBeTruthy();
@@ -93,7 +93,7 @@ describe("利用者の公開プロフィール", () => {
   });
 
   it("存在しない・非公開の利用者は、見つからない画面を表示する", async () => {
-    mockQuery("/users/user_missing", () => problemResponse(404, { code: "RESOURCE_NOT_FOUND" }));
+    mockApi("/users/user_missing", () => problemResponse(404, { code: "RESOURCE_NOT_FOUND" }));
     renderRoute("/user-profile/user_missing");
 
     expect(
@@ -104,7 +104,7 @@ describe("利用者の公開プロフィール", () => {
   it("履歴のタブは、URLの絞り込みで公開の履歴を取得し、訂正の前後の額と元の履歴へのリンクを表示する", async () => {
     const user = userEvent.setup();
     const profile = userProfileFactory.build({ id: "user_4" });
-    mockQuery("/users/user_4", () => HttpResponse.json(bodyOf(profile)));
+    mockApi("/users/user_4", () => HttpResponse.json(bodyOf(profile)));
     const correction = pointHistoryItemFactory.build({
       kind: "SUBSTITUTION_EVALUATION",
       isCorrection: true,
@@ -119,7 +119,7 @@ describe("利用者の公開プロフィール", () => {
         },
       ],
     });
-    const bodies = mockQuery("/users/user_4/history", (body) =>
+    const bodies = mockApi("/users/user_4/history", (body) =>
       HttpResponse.json(bodyOf(body.firstLedgerEntryId === undefined ? [correction] : [])),
     );
     const credentialsOf = spyApiCredentials();
@@ -143,8 +143,8 @@ describe("利用者の公開プロフィール", () => {
 
   it("履歴を公開していなければ、履歴のタブで非表示であることを案内し、履歴を取得しない", async () => {
     const profile = userProfileFactory.build({ id: "user_5", history: { isPublic: false } });
-    mockQuery("/users/user_5", () => HttpResponse.json(bodyOf(profile)));
-    const bodies = mockQuery("/users/user_5/history", () => HttpResponse.json(bodyOf([])));
+    mockApi("/users/user_5", () => HttpResponse.json(bodyOf(profile)));
+    const bodies = mockApi("/users/user_5/history", () => HttpResponse.json(bodyOf([])));
     renderRoute("/user-profile/user_5?tab=history");
 
     const panel = await screen.findByRole("tabpanel");
@@ -154,8 +154,8 @@ describe("利用者の公開プロフィール", () => {
 
   it("URLで指定した評価軸がポイント一覧にない場合は、絞り込みの値をIDとして示す", async () => {
     const profile = userProfileFactory.build({ id: "user_6" });
-    mockQuery("/users/user_6", () => HttpResponse.json(bodyOf(profile)));
-    mockQuery("/users/user_6/history", () => HttpResponse.json(bodyOf([])));
+    mockApi("/users/user_6", () => HttpResponse.json(bodyOf(profile)));
+    mockApi("/users/user_6/history", () => HttpResponse.json(bodyOf([])));
     renderRoute("/user-profile/user_6?tab=history&criterion=criterion_unknown");
 
     const panel = await screen.findByRole("tabpanel");

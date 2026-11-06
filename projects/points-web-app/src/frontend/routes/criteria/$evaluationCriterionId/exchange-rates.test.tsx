@@ -2,7 +2,7 @@ import { screen, within } from "@testing-library/react";
 import { HttpResponse } from "msw";
 import { describe, expect, it } from "vite-plus/test";
 
-import { bodyOf, mockQuery, spyApiCredentials } from "../../../test/support/api-responses";
+import { bodyOf, mockApi, spyApiCredentials } from "../../../test/support/api-responses";
 import {
   evaluationCriterionFactory,
   exchangeRateFactory,
@@ -16,10 +16,10 @@ import { renderRoute } from "../../../test/support/render-route";
  */
 describe("交換倍率の一覧", () => {
   it("URLの方向とページで公開の一覧を取得し、交換できない設定は理由とともに表示する", async () => {
-    mockQuery("/evaluation-criteria/criterion_1", () =>
+    mockApi("/evaluation-criteria/criterion_1", () =>
       HttpResponse.json(bodyOf(evaluationCriterionFactory.build({ id: "criterion_1" }))),
     );
-    const bodies = mockQuery("/evaluation-criteria/criterion_1/exchange-rates", () =>
+    const bodies = mockApi("/evaluation-criteria/criterion_1/exchange-rates", () =>
       HttpResponse.json(
         bodyOf([
           exchangeRateFactory.build(),

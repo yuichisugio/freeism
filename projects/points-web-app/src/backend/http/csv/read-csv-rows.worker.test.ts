@@ -64,7 +64,7 @@ describe("readCsvRows", () => {
     expect(errorsOf("name,amount,memo\nあ,1\n,x,long\nい,1,,\nう,2,")).toEqual([
       { row: 2, code: "CSV_COLUMN_COUNT_MISMATCH", message: expect.any(String) },
       { row: 3, field: "name", code: "REQUIRED", message: expect.any(String) },
-      { row: 3, field: "amount", code: "CHECK", message: expect.any(String) },
+      { row: 3, field: "amount", code: "INVALID_AMOUNT", message: expect.any(String) },
       { row: 3, field: "memo", code: "MAX_LENGTH", message: expect.any(String) },
       { row: 4, code: "CSV_COLUMN_COUNT_MISMATCH", message: expect.any(String) },
     ]);

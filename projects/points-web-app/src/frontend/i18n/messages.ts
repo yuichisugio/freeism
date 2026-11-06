@@ -46,6 +46,8 @@ export interface Messages {
   };
   /** Points独自APIのエラーコードごとの説明。 */
   errorCodes: Record<PointsErrorCode, string>;
+  /** 入力エラー（`errors[].code`）のコードごとの説明。辞書にないコードは、APIの英語の説明を表示する。 */
+  fieldErrors: Record<FieldErrorCode, string>;
   /** 失敗の表示。`{名前}`は`formatMessage()`で値に置き換える。 */
   problem: {
     /** エラーコードを持たない、`{status}`の状態コードの失敗の応答。 */
@@ -310,6 +312,13 @@ export interface Messages {
     /** `{previous}`は訂正前、`{current}`は訂正後の額。 */
     correctionAmounts: string;
     originalEntry: string;
+    /** 本人の履歴が0件の案内。 */
+    emptyOwn: string;
+    /** `{at}`は本人が受領した日時。 */
+    receivedAt: string;
+    /** `{multiplier}`は交換の適用倍率。 */
+    exchangeMultiplier: string;
+    counterparty: string;
   };
   criterion: {
     title: string;
@@ -417,7 +426,195 @@ export interface Messages {
     title: string;
     description: string;
   };
+  /** 入力・確認・確定のフォームに共通する操作と案内。 */
+  form: {
+    save: string;
+    saved: string;
+    confirm: string;
+    commit: string;
+    edit: string;
+    confirmTitle: string;
+    confirmationChanged: string;
+  };
+  settings: {
+    navigation: string;
+    profileTab: string;
+    pointsTab: string;
+    profileUrl: string;
+    viewPublicProfile: string;
+    publicProfileNotice: string;
+    privateProfileNotice: string;
+    visibility: string;
+    profilePublic: string;
+    basicInfoPublic: string;
+    pointsPublic: string;
+    pointPackagesPublic: string;
+    connectionsPublic: string;
+    historyPublic: string;
+    sectionVisibilityNote: string;
+    displayNameDescription: string;
+    descriptionDescription: string;
+  };
+  settingsPoints: {
+    empty: string;
+    /** `{name}`は評価軸の名前。 */
+    balancePublic: string;
+    /** `{name}`は評価軸の名前。 */
+    evaluationTotalPublic: string;
+    spendableBalance: string;
+    pointsHiddenNotice: string;
+  };
+  autoDistributionSettings: {
+    status: string;
+    enabled: string;
+    enabledRequiresTarget: string;
+    basis: string;
+    bases: Record<"PERCENT" | "FIXED_AMOUNT", string>;
+    valuePercent: string;
+    valueFixedAmount: string;
+    targets: string;
+    targetsEmpty: string;
+    /** `{name}`はパッケージの名前。 */
+    weight: string;
+    /** `{name}`はパッケージの名前。 */
+    moveUp: string;
+    moveDown: string;
+    remove: string;
+    /** `{name}`はパッケージの名前。 */
+    added: string;
+    alreadyRegistered: string;
+    addNotFound: string;
+    /** `{limit}`は登録できる最大件数。 */
+    limitReached: string;
+    normalizationNote: string;
+  };
+  exchange: {
+    formTitle: string;
+    source: string;
+    target: string;
+    basis: string;
+    bases: Record<"SOURCE_AMOUNT" | "TARGET_AMOUNT", string>;
+    sourceAmount: string;
+    targetAmount: string;
+    /** `{balance}`は残高、`{spendable}`は使える額、`{unit}`は最小単位。 */
+    balanceHint: string;
+    consumedAmount: string;
+    receivedAmount: string;
+    multiplier: string;
+    minimumUnit: string;
+    unusedSourceAmount: string;
+    balanceAfter: string;
+    completed: string;
+    csvTitle: string;
+    csvColumns: Record<
+      | "sourceEvaluationCriterionId"
+      | "sourceAmount"
+      | "targetEvaluationCriterionId"
+      | "targetAmount",
+      string
+    >;
+  };
+  transfer: {
+    formTitle: string;
+    criterion: string;
+    amount: string;
+    recipient: string;
+    recipientDescription: string;
+    recipientSearch: string;
+    /** `{name}`は利用者の名前。 */
+    chooseRecipient: string;
+    recipientSearchEmpty: string;
+    recipientNameHidden: string;
+    minimumUnit: string;
+    balanceAfter: string;
+    completed: string;
+    csvTitle: string;
+    csvColumns: Record<"evaluationCriterionId" | "amount" | "recipientUserId", string>;
+  };
+  csv: {
+    template: string;
+    example: string;
+    columns: string;
+    column: string;
+    columnDescription: string;
+    chooseFile: string;
+    chooseAgain: string;
+    /** `{name}`はファイル名。 */
+    selectedFile: string;
+    /** `{count}`は行数。 */
+    rowCount: string;
+    row: string;
+    amountTotals: string;
+    positiveTotal: string;
+    negativeTotal: string;
+    duplicates: string;
+    /** `{rows}`は行番号の一覧、`{total}`は合計額。 */
+    duplicateGroup: string;
+    /** `{rows}`は行番号の一覧。 */
+    duplicateGroupWithoutAmount: string;
+    commit: string;
+    /** `{count}`は確定した行数、`{lastRow}`は確定した最後の行番号、`{rowCount}`は全行数。 */
+    incomplete: string;
+    /** `{lastRow}`は確定した最後の行番号、`{nextRow}`はその次の行番号。 */
+    stoppedAfterChange: string;
+    /** `{lastRow}`は確定した最後の行。 */
+    partialFailure: string;
+    retry: string;
+    pendingTitle: string;
+    /** `{rowCount}`は全行数。 */
+    pendingDescription: string;
+    discard: string;
+    discardNotice: string;
+    /** `{count}`は確定した行数。 */
+    completed: string;
+    /** `{seconds}`は待つ秒数。 */
+    waitingRetry: string;
+  };
 }
+
+/**
+ * 説明を辞書に持つ、入力エラー（`errors[].code`）のコード。
+ * APIの共通の入力エラー（Valibotの検証の種類を大文字にしたもの）と、本人の設定・交換・譲渡・CSVで使うコードとする。
+ * Points独自APIのエラーコードと同じ名前の行の誤り（`INSUFFICIENT_BALANCE`など）は、エラーコードの説明を使う。
+ * @see ../../../docs/specification/v0.2.1/details/all.ja.md#失敗時の応答
+ */
+export type FieldErrorCode =
+  | "REQUIRED"
+  | "INVALID_TYPE"
+  | "NON_EMPTY"
+  | "MAX_LENGTH"
+  | "MIN_LENGTH"
+  | "MAX_CODE_POINTS"
+  | "MAX_BYTES"
+  | "MIN_VALUE"
+  | "MAX_VALUE"
+  | "INTEGER"
+  | "SAFE_INTEGER"
+  | "REGEX"
+  | "URL"
+  | "CHECK"
+  | "CHECK_ITEMS"
+  | "INVALID_AMOUNT"
+  | "AMOUNT_NOT_POSITIVE"
+  | "AMOUNT_NOT_MULTIPLE_OF_MINIMUM_UNIT"
+  | "AMOUNT_OUT_OF_RANGE"
+  | "EVALUATION_CRITERION_UNAVAILABLE"
+  | "EXCHANGE_SAME_EVALUATION_CRITERION"
+  | "SOURCE_OR_TARGET_AMOUNT_REQUIRED"
+  | "EXCHANGE_AMOUNT_TOO_SMALL"
+  | "TRANSFER_RECIPIENT_SELF"
+  | "TRANSFER_RECIPIENT_UNAVAILABLE"
+  | "AUTO_DISTRIBUTION_TARGET_UNAVAILABLE"
+  | "DISTRIBUTION_PERCENT_OUT_OF_RANGE"
+  | "CSV_MALFORMED"
+  | "CSV_ENCODING_INVALID"
+  | "CSV_NO_DATA_ROWS"
+  | "CSV_TOO_MANY_ROWS"
+  | "CSV_HEADER_DUPLICATED"
+  | "CSV_HEADER_MISSING"
+  | "CSV_HEADER_UNKNOWN"
+  | "CSV_COLUMN_COUNT_MISMATCH"
+  | "CSV_DUPLICATE_TARGET";
 
 /**
  * 表示言語ごとの辞書。

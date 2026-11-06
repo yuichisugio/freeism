@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 import { describe, expect, it } from "vite-plus/test";
 
-import { bodyOf, mockQuery, spyApiCredentials } from "../../../test/support/api-responses";
+import { bodyOf, mockApi, spyApiCredentials } from "../../../test/support/api-responses";
 import { mockSignedIn } from "../../../test/support/msw-server";
 import {
   pointPackageFactory,
@@ -62,7 +62,7 @@ const pointPackage = pointPackageFactory.build({
  */
 describe("パッケージのプロフィール", () => {
   it("構成と最終的な評価軸の割合を分数と百分率で表示し、匿名の要素はIDとリンクを出さない", async () => {
-    mockQuery("/point-packages/package_1", () => HttpResponse.json(bodyOf(pointPackage)));
+    mockApi("/point-packages/package_1", () => HttpResponse.json(bodyOf(pointPackage)));
     renderRoute("/package/package_1");
 
     const components = await screen.findByRole("region", { name: "構成" });
@@ -80,7 +80,7 @@ describe("パッケージのプロフィール", () => {
   });
 
   it("英語では、匿名名を英語で組み直す", async () => {
-    mockQuery("/point-packages/package_1", () => HttpResponse.json(bodyOf(pointPackage)));
+    mockApi("/point-packages/package_1", () => HttpResponse.json(bodyOf(pointPackage)));
     renderRoute("/package/package_1", { language: "en" });
 
     expect(await screen.findByText("Anonymous package B")).toBeTruthy();
@@ -89,7 +89,7 @@ describe("パッケージのプロフィール", () => {
 
   it("未ログインで公式パッケージに追加を選ぶと、ログインを開く", async () => {
     const user = userEvent.setup();
-    mockQuery("/point-packages/package_1", () => HttpResponse.json(bodyOf(pointPackage)));
+    mockApi("/point-packages/package_1", () => HttpResponse.json(bodyOf(pointPackage)));
     renderRoute("/package/package_1");
 
     await user.click(await screen.findByRole("button", { name: "公式パッケージに追加" }));
@@ -99,12 +99,12 @@ describe("パッケージのプロフィール", () => {
 
   it("ログイン中は、本人のプロフィールで未登録なら設定画面への導線を、登録済みならその旨を表示する", async () => {
     mockSignedIn({ id: "user_1", name: "山田" });
-    mockQuery("/point-packages/package_1", () => HttpResponse.json(bodyOf(pointPackage)));
-    mockQuery("/point-packages/package_2", () =>
+    mockApi("/point-packages/package_1", () => HttpResponse.json(bodyOf(pointPackage)));
+    mockApi("/point-packages/package_2", () =>
       HttpResponse.json(bodyOf({ ...pointPackage, id: "package_2" })),
     );
-    mockQuery("/search", () => HttpResponse.json(bodyOf([searchResultFactory.build()])));
-    mockQuery("/users/user_1", () =>
+    mockApi("/search", () => HttpResponse.json(bodyOf([searchResultFactory.build()])));
+    mockApi("/users/user_1", () =>
       HttpResponse.json(bodyOf(userProfileFactory.build({ id: "user_1" }))),
     );
     const credentialsOf = spyApiCredentials();
@@ -119,9 +119,9 @@ describe("パッケージのプロフィール", () => {
 
   it("登録済みのパッケージは、追加を無効にして登録済みであることを表示する", async () => {
     mockSignedIn({ id: "user_1", name: "山田" });
-    mockQuery("/point-packages/package_1", () => HttpResponse.json(bodyOf(pointPackage)));
-    mockQuery("/search", () => HttpResponse.json(bodyOf([])));
-    mockQuery("/users/user_1", () =>
+    mockApi("/point-packages/package_1", () => HttpResponse.json(bodyOf(pointPackage)));
+    mockApi("/search", () => HttpResponse.json(bodyOf([])));
+    mockApi("/users/user_1", () =>
       HttpResponse.json(bodyOf(userProfileFactory.build({ id: "user_1" }))),
     );
     renderRoute("/package/package_1");
@@ -133,7 +133,7 @@ describe("パッケージのプロフィール", () => {
   });
 
   it("停止中のパッケージは、登録しても自動分配の計算から除かれることを案内する", async () => {
-    mockQuery("/point-packages/package_3", () =>
+    mockApi("/point-packages/package_3", () =>
       HttpResponse.json(bodyOf(pointPackageFactory.build({ id: "package_3", status: "INACTIVE" }))),
     );
     renderRoute("/package/package_3");

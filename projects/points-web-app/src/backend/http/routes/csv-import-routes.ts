@@ -1,7 +1,16 @@
 import type { Context } from "hono";
 import { Hono } from "hono";
-import { describeRoute } from "hono-openapi";
+import { describeRoute, resolver } from "hono-openapi";
+import type * as v from "valibot";
 
+import {
+  type ExchangeCsvPreview,
+  exchangeCsvPreviewBodySchema,
+  type LedgerCsvCommit,
+  ledgerCsvCommitBodySchema,
+  type TransferCsvPreview,
+  transferCsvPreviewBodySchema,
+} from "../../../shared/contracts/csv-import";
 import { sha256Hex } from "../../../shared/utils/canonical-json-hash";
 import type { IdempotencyOperation } from "../../domain/idempotency/idempotency-result";
 import {
@@ -69,7 +78,7 @@ import {
   csvValidationHook,
   multipartBody,
 } from "../middleware/multipart-body-middleware";
-import { requestValidator } from "../openapi";
+import { problemResponses, requestValidator } from "../openapi";
 import { successResponse } from "../success-response";
 
 /**
@@ -89,6 +98,42 @@ export interface CsvImportRouteDependencies {
   createIdempotencyDependencies: (env: Env, logContext: AuditContext) => IdempotencyDependencies;
   logWriter: LogWriter;
 }
+
+/**
+ * CSVの検証・確定の成功の応答を作る。
+ */
+function csvResponse(description: string, schema: v.GenericSchema) {
+  return { description, content: { "application/json": { schema: resolver(schema) } } };
+}
+
+/**
+ * 交換・譲渡のCSVの検証の失敗の応答。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#query-apiv1csv-importsoperationpreview
+ */
+const ledgerCsvPreviewProblems = problemResponses({
+  400: "Malformed request",
+  401: "Authentication required or invalid access token",
+  403: "Insufficient scope, account closed, or request origin rejected",
+  413: "Request body or file too large",
+  415: "Content type unsupported",
+  422: "Validation failed for the form, the file, or rows",
+  429: "Rate limited",
+});
+
+/**
+ * 交換・譲渡のCSVの確定の失敗の応答。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#post-apiv1csv-importsoperation
+ */
+const ledgerCsvCommitProblems = problemResponses({
+  400: "Malformed request or Idempotency-Key required",
+  401: "Authentication required or invalid access token",
+  403: "Insufficient scope, permission denied, account closed, or request origin rejected",
+  409: "Confirmation changed, an operation-specific failure of a row, or Idempotency-Key reused",
+  413: "Request body or file too large",
+  415: "Content type unsupported",
+  422: "Validation failed for the form, the file, or rows",
+  429: "Rate limited",
+});
 
 /**
  * CSVの検証と確定の経路を作る。
@@ -294,13 +339,17 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
       describeRoute({
         operationId: "previewExchangesCsv",
         summary: "Preview an exchanges CSV import",
+        responses: {
+          200: csvResponse("The validated rows to confirm", exchangeCsvPreviewBodySchema),
+          ...ledgerCsvPreviewProblems,
+        },
       }),
       requireScope("points:edit"),
       multipartBody(),
       requestValidator("form", csvPreviewFormSchema, csvValidationHook),
       async (c) => {
         const rows = readCsvRows(await bytesOf(c.req.valid("form").file), exchangeCsv);
-        return successResponse(
+        return successResponse<ExchangeCsvPreview>(
           c,
           await previewExchangesCsv(
             { exchanges: dependencies.createExchangeRepository(c.env) },
@@ -314,6 +363,10 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
       describeRoute({
         operationId: "commitExchangesCsv",
         summary: "Commit an exchanges CSV import",
+        responses: {
+          200: csvResponse("The progress and committed rows", ledgerCsvCommitBodySchema),
+          ...ledgerCsvCommitProblems,
+        },
       }),
       requireScope("points:edit"),
       multipartBody(),
@@ -337,7 +390,7 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
             audit: auditContextOf(c),
           },
         );
-        return successResponse(c, csvCommitResponseOf(result.data), result.status);
+        return successResponse<LedgerCsvCommit>(c, csvCommitResponseOf(result.data), result.status);
       },
     )
     .query(
@@ -345,13 +398,17 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
       describeRoute({
         operationId: "previewTransfersCsv",
         summary: "Preview a transfers CSV import",
+        responses: {
+          200: csvResponse("The validated rows to confirm", transferCsvPreviewBodySchema),
+          ...ledgerCsvPreviewProblems,
+        },
       }),
       requireScope("points:edit"),
       multipartBody(),
       requestValidator("form", csvPreviewFormSchema, csvValidationHook),
       async (c) => {
         const rows = readCsvRows(await bytesOf(c.req.valid("form").file), transferCsv);
-        return successResponse(
+        return successResponse<TransferCsvPreview>(
           c,
           await previewTransfersCsv(
             { transfers: dependencies.createTransferRepository(c.env) },
@@ -365,6 +422,10 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
       describeRoute({
         operationId: "commitTransfersCsv",
         summary: "Commit a transfers CSV import",
+        responses: {
+          200: csvResponse("The progress and committed rows", ledgerCsvCommitBodySchema),
+          ...ledgerCsvCommitProblems,
+        },
       }),
       requireScope("points:edit"),
       multipartBody(),
@@ -388,7 +449,7 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
             audit: auditContextOf(c),
           },
         );
-        return successResponse(c, csvCommitResponseOf(result.data), result.status);
+        return successResponse<LedgerCsvCommit>(c, csvCommitResponseOf(result.data), result.status);
       },
     )
     .query(

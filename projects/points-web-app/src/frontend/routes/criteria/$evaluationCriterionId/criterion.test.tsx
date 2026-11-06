@@ -5,7 +5,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   bodyOf,
-  mockQuery,
+  mockApi,
   problemResponse,
   spyApiCredentials,
 } from "../../../test/support/api-responses";
@@ -39,7 +39,7 @@ describe("評価軸のプロフィール", () => {
         { evaluationMonth: "2026-09", evaluationMode: "DIRECT", version: 1 },
       ],
     });
-    mockQuery("/evaluation-criteria/criterion_1", () => HttpResponse.json(bodyOf(criterion)));
+    mockApi("/evaluation-criteria/criterion_1", () => HttpResponse.json(bodyOf(criterion)));
     renderRoute("/criteria/criterion_1");
 
     expect(await screen.findByRole("heading", { level: 1, name: "開発" })).toBeTruthy();
@@ -58,7 +58,7 @@ describe("評価軸のプロフィール", () => {
 
   it("月別設定がなければその旨を案内し、URLの対象月とページで取得する", async () => {
     const criterion = evaluationCriterionFactory.build({ id: "criterion_2" });
-    const bodies = mockQuery("/evaluation-criteria/criterion_2", () =>
+    const bodies = mockApi("/evaluation-criteria/criterion_2", () =>
       HttpResponse.json(bodyOf(criterion, { page: 2, hasPrevious: true })),
     );
     renderRoute("/criteria/criterion_2?month=2026-10&page=2");
@@ -73,7 +73,7 @@ describe("評価軸のプロフィール", () => {
       id: "criterion_3",
       transferEnabled: false,
     });
-    mockQuery("/evaluation-criteria/criterion_3", () => HttpResponse.json(bodyOf(criterion)));
+    mockApi("/evaluation-criteria/criterion_3", () => HttpResponse.json(bodyOf(criterion)));
     renderRoute("/criteria/criterion_3");
 
     const actions = await screen.findByRole("region", { name: "利用と管理" });
@@ -97,8 +97,8 @@ describe("評価軸のプロフィール", () => {
   it("ログイン中は、詳細をCookieなしで取得し、本人の編集可否を別のCookie付きの検索で求めて管理画面への導線を出す", async () => {
     mockSignedIn({ id: "user_admin", name: "管理者" });
     const criterion = evaluationCriterionFactory.build({ id: "criterion_4" });
-    mockQuery("/evaluation-criteria/criterion_4", () => HttpResponse.json(bodyOf(criterion)));
-    const searchBodies = mockQuery("/search", () =>
+    mockApi("/evaluation-criteria/criterion_4", () => HttpResponse.json(bodyOf(criterion)));
+    const searchBodies = mockApi("/search", () =>
       HttpResponse.json(bodyOf([searchResultFactory.build({ id: "criterion_4", editable: true })])),
     );
     const credentialsOf = spyApiCredentials();
@@ -121,7 +121,7 @@ describe("評価軸のプロフィール", () => {
   });
 
   it("存在しない・非公開の評価軸は、見つからない画面を表示する", async () => {
-    mockQuery("/evaluation-criteria/criterion_x", () =>
+    mockApi("/evaluation-criteria/criterion_x", () =>
       problemResponse(404, { code: "RESOURCE_NOT_FOUND" }),
     );
     renderRoute("/criteria/criterion_x");
@@ -140,7 +140,7 @@ describe("評価軸のプロフィール", () => {
       }),
     );
     const criterion = evaluationCriterionFactory.build({ id: "criterion_5" });
-    mockQuery("/evaluation-criteria/criterion_5", () => HttpResponse.json(bodyOf(criterion)));
+    mockApi("/evaluation-criteria/criterion_5", () => HttpResponse.json(bodyOf(criterion)));
     renderRoute("/criteria/criterion_5");
 
     const actions = await screen.findByRole("region", { name: "利用と管理" });
@@ -153,7 +153,7 @@ describe("評価軸のプロフィール", () => {
   it("対象月は入力の途中では誤りを出さず、絞り込む時に形を検査して、正しい月だけをURLへ書く", async () => {
     const user = userEvent.setup();
     const criterion = evaluationCriterionFactory.build({ id: "criterion_6" });
-    mockQuery("/evaluation-criteria/criterion_6", () => HttpResponse.json(bodyOf(criterion)));
+    mockApi("/evaluation-criteria/criterion_6", () => HttpResponse.json(bodyOf(criterion)));
     const { router } = renderRoute("/criteria/criterion_6");
 
     const month = await screen.findByRole("textbox", { name: "評価対象月（YYYY-MM）" });
@@ -173,7 +173,7 @@ describe("評価軸のプロフィール", () => {
     const criterion = evaluationCriterionFactory.build({ id: "criterion_7" });
     const { promise: secondPageReleased, resolve: releaseSecondPage } =
       Promise.withResolvers<void>();
-    mockQuery("/evaluation-criteria/criterion_7", async (body) => {
+    mockApi("/evaluation-criteria/criterion_7", async (body) => {
       if (body.page === 2) await secondPageReleased;
       return HttpResponse.json(bodyOf(criterion, { page: body.page, hasNext: true }));
     });

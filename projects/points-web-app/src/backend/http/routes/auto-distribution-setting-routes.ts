@@ -1,6 +1,10 @@
 import { Hono } from "hono";
-import { describeRoute } from "hono-openapi";
+import { describeRoute, resolver } from "hono-openapi";
 
+import {
+  type AutoDistributionSetting,
+  autoDistributionSettingBodySchema,
+} from "../../../shared/contracts/auto-distribution";
 import { replaceAutoDistributionSetting } from "../../usecases/auto-distribution/replace-auto-distribution-setting";
 import type { AutoDistributionSettingRepository } from "../../usecases/ports/auto-distribution-setting-repository";
 import type { LogWriter } from "../../usecases/ports/log-writer";
@@ -9,7 +13,7 @@ import type { V1Env } from "../api-env";
 import { auditContextOf } from "../audit-context";
 import { requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
-import { requestValidator } from "../openapi";
+import { problemResponses, requestValidator } from "../openapi";
 import { autoDistributionSettingSchema } from "../schemas/settings-schemas";
 import { successResponse } from "../success-response";
 
@@ -38,6 +42,21 @@ export function createAutoDistributionSettingRoutes(
     describeRoute({
       operationId: "replaceAutoDistributionSetting",
       summary: "Replace my auto-distribution setting",
+      responses: {
+        200: {
+          description: "The saved auto-distribution setting",
+          content: { "application/json": { schema: resolver(autoDistributionSettingBodySchema) } },
+        },
+        ...problemResponses({
+          400: "Malformed request",
+          401: "Authentication required or invalid access token",
+          403: "Insufficient scope, account closed, or request origin rejected",
+          413: "Request body too large",
+          415: "Content type unsupported",
+          422: "Validation failed",
+          429: "Rate limited",
+        }),
+      },
     }),
     requireScope("points:edit"),
     jsonBody(),
@@ -61,7 +80,7 @@ export function createAutoDistributionSettingRoutes(
           audit: auditContextOf(c),
         },
       );
-      return successResponse(c, data);
+      return successResponse<AutoDistributionSetting>(c, data);
     },
   );
 }

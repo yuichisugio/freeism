@@ -37,6 +37,25 @@ export function useEditableByViewer(
 }
 
 /**
+ * 本人のプロフィールのポイント一覧の評価軸の1件。
+ * 本人の取得は、残高・累計評価額・使える額を返す。
+ */
+export type OwnPointItem = Extract<UserProfile["points"], { items: unknown }>["items"][number];
+
+/**
+ * 本人のプロフィールの取得。
+ * 本人には、公開設定によらず全区画の内容と、本人だけの項目を返す。
+ * 本人の設定の画面と公開画面の補助で、同じ`queryKey`の取得結果を共有する。
+ * @see ../../../docs/specification/v0.2.1/details/all.ja.md#query-apiv1usersuserid
+ */
+export function ownProfileQueryOptions(userId: string) {
+  return apiQueryOptions<SuccessBody<UserProfile>>({
+    path: `/users/${encodeURIComponent(userId)}`,
+    access: "session",
+  });
+}
+
+/**
  * ログイン中の本人が公式パッケージに登録しているパッケージのIDの一覧を返す。
  * 本人のプロフィールの取得で、公開設定によらず登録した全パッケージのIDを求める。
  * 未ログインなら`null`、確定前・取得中では`undefined`とする。
@@ -44,13 +63,7 @@ export function useEditableByViewer(
  */
 export function useRegisteredPackageIds(): string[] | null | undefined {
   const user = useSessionUser();
-  const result = useQuery({
-    ...apiQueryOptions<SuccessBody<UserProfile>>({
-      path: `/users/${encodeURIComponent(user?.id ?? "")}`,
-      access: "session",
-    }),
-    enabled: Boolean(user),
-  });
+  const result = useQuery({ ...ownProfileQueryOptions(user?.id ?? ""), enabled: Boolean(user) });
   if (user === null) return null;
   if (result.isError) return [];
   const pointPackages = result.data?.data.pointPackages;

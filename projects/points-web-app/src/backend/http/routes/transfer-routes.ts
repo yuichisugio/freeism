@@ -1,8 +1,19 @@
 import { Hono } from "hono";
-import { describeRoute } from "hono-openapi";
+import { describeRoute, resolver } from "hono-openapi";
 import * as v from "valibot";
 
+import {
+  type TransferPreview,
+  transferPreviewBodySchema,
+  type TransferResult,
+  transferResultBodySchema,
+} from "../../../shared/contracts/transfer";
+import {
+  transferCommitRequestSchema,
+  transferPreviewRequestSchema,
+} from "../../../shared/schemas/transfer";
 import { hashCanonicalJson } from "../../../shared/utils/canonical-json-hash";
+import { parseAmount } from "../../domain/money/amount";
 import type { IdempotencyDependencies } from "../../usecases/idempotency/execute-idempotently";
 import type { AuditContext, LogWriter } from "../../usecases/ports/log-writer";
 import type { TransferRepository } from "../../usecases/ports/transfer-repository";
@@ -13,8 +24,7 @@ import { auditContextOf } from "../audit-context";
 import { requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { requireIdempotencyKey } from "../middleware/idempotency-key-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
-import { requestValidator } from "../openapi";
-import { positiveAmountSchema } from "../request-schemas";
+import { problemResponses, requestValidator } from "../openapi";
 import { successResponse } from "../success-response";
 
 /**
@@ -28,30 +38,41 @@ export interface TransferRouteDependencies {
 }
 
 /**
- * 確認と確定で共通の本文の項目。
- * 単位の倍数は評価軸の現在の最小単位、宛先の可否は利用者の現在の状態で決まるため、ユースケースで検査する。
- */
-const transferEntries = {
-  evaluationCriterionId: v.pipe(v.string(), v.nonEmpty()),
-  amount: positiveAmountSchema,
-  recipientUserId: v.pipe(v.string(), v.nonEmpty()),
-};
-
-/**
  * 確認が受け付ける本文。
+ * 形と制約は画面と共通の定義とし、金額を十進数へ変える。
+ * 単位の倍数は評価軸の現在の最小単位、宛先の可否は利用者の現在の状態で決まるため、ユースケースで検査する。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#query-apiv1metransferspreview
  */
-const previewSchema = v.object(transferEntries);
+const previewSchema = v.pipe(
+  transferPreviewRequestSchema,
+  v.transform(({ amount, ...request }) => ({ ...request, amount: parseAmount(amount) })),
+);
 
 /**
  * 確定が受け付ける本文。
  * 確認と同じ項目に、確認で受け取った`validationHash`を加える。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#post-apiv1metransfers
  */
-const commitSchema = v.object({
-  ...transferEntries,
-  validationHash: v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
-});
+const commitSchema = v.pipe(
+  transferCommitRequestSchema,
+  v.transform(({ amount, ...body }) => ({ ...body, amount: parseAmount(amount) })),
+);
+
+/**
+ * 確認の成功の応答。
+ */
+const previewResponse = {
+  description: "The transfer to confirm",
+  content: { "application/json": { schema: resolver(transferPreviewBodySchema) } },
+};
+
+/**
+ * 確定の成功の応答。
+ */
+const commitResponse = {
+  description: "The committed transfer",
+  content: { "application/json": { schema: resolver(transferResultBodySchema) } },
+};
 
 /**
  * 本人の譲渡の確認と確定の経路を作る。
@@ -64,7 +85,23 @@ export function createTransferRoutes(dependencies: TransferRouteDependencies) {
   return new Hono<V1Env>()
     .query(
       "/me/transfers/preview",
-      describeRoute({ operationId: "previewTransfer", summary: "Preview a transfer" }),
+      describeRoute({
+        operationId: "previewTransfer",
+        summary: "Preview a transfer",
+        responses: {
+          200: previewResponse,
+          ...problemResponses({
+            400: "Malformed request",
+            401: "Authentication required or invalid access token",
+            403: "Insufficient scope, account closed, or request origin rejected",
+            409: "Transfer disabled or insufficient balance",
+            413: "Request body too large",
+            415: "Content type unsupported",
+            422: "Validation failed",
+            429: "Rate limited",
+          }),
+        },
+      }),
       requireScope("points:edit"),
       jsonBody(),
       requestValidator("json", previewSchema, validationHook),
@@ -73,12 +110,28 @@ export function createTransferRoutes(dependencies: TransferRouteDependencies) {
           senderId: sessionUserOf(c).id,
           request: c.req.valid("json"),
         });
-        return successResponse(c, preview);
+        return successResponse<TransferPreview>(c, preview);
       },
     )
     .post(
       "/me/transfers",
-      describeRoute({ operationId: "createTransfer", summary: "Create a transfer" }),
+      describeRoute({
+        operationId: "createTransfer",
+        summary: "Create a transfer",
+        responses: {
+          201: commitResponse,
+          ...problemResponses({
+            400: "Malformed request or Idempotency-Key required",
+            401: "Authentication required or invalid access token",
+            403: "Insufficient scope, account closed, or request origin rejected",
+            409: "Confirmation changed, transfer disabled, insufficient balance, or Idempotency-Key reused",
+            413: "Request body too large",
+            415: "Content type unsupported",
+            422: "Validation failed",
+            429: "Rate limited",
+          }),
+        },
+      }),
       requireScope("points:edit"),
       jsonBody(),
       requestValidator("json", commitSchema, validationHook),
@@ -109,7 +162,7 @@ export function createTransferRoutes(dependencies: TransferRouteDependencies) {
             audit: { environment: c.env.APP_ENV, requestId: c.var.requestId },
           },
         );
-        return successResponse(c, result.data, result.status);
+        return successResponse<TransferResult>(c, result.data, result.status);
       },
     );
 }

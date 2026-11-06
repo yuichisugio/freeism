@@ -1,22 +1,23 @@
 import { Button, Card, Chip } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 
 import {
   POINT_HISTORY_KINDS,
   type PointHistoryBody,
   type PointHistoryItem,
-} from "../../../shared/contracts/point-history";
-import type { UserProfile } from "../../../shared/contracts/user-profile";
-import { formatAmountForDisplay } from "../../../shared/utils/amount-display";
-import { FilterSelect } from "../../components/filter-select";
-import { LoadState } from "../../components/load-state";
-import { PageNavigation } from "../../components/page-navigation";
-import { HiddenNotice } from "../../components/target-display";
-import { formatDateTime, formatDeltaAmount } from "../../i18n/format";
-import { formatMessage, useMessages } from "../../i18n/messages";
-import { apiQueryOptions } from "../../query/api-query";
-import type { UserProfileSearch } from "./$userId";
+  type PointHistoryKind,
+} from "../../shared/contracts/point-history";
+import { formatAmountForDisplay } from "../../shared/utils/amount-display";
+import type { ApiAccess } from "../api/api-client";
+import { formatDateTime, formatDeltaAmount } from "../i18n/format";
+import { formatMessage, useMessages } from "../i18n/messages";
+import { apiQueryOptions } from "../query/api-query";
+import { searchChoiceOf, searchPageOf, searchTextOf } from "../search-params";
+import { FilterSelect } from "./filter-select";
+import { LoadState } from "./load-state";
+import { PageNavigation } from "./page-navigation";
+import { withUnlistedIdOptions } from "./target-display";
 
 /**
  * 絞り込みを指定しない選択肢の値。
@@ -24,27 +25,57 @@ import type { UserProfileSearch } from "./$userId";
 const ALL = "ALL";
 
 /**
- * 利用者の公開履歴のタブ。
+ * 履歴のタブのクエリ。
+ * 履歴の種類・評価軸・ページ・増減対象の初回履歴IDで絞り込む。
+ */
+export interface PointHistorySearch {
+  kind?: PointHistoryKind;
+  criterion?: string;
+  page?: number;
+  entry?: string;
+}
+
+/**
+ * 画面のクエリから、履歴のタブの絞り込みを読む。
+ * @see ../search-params.ts
+ */
+export function pointHistorySearchOf(search: Record<string, unknown>): PointHistorySearch {
+  return {
+    kind: searchChoiceOf(search.kind, POINT_HISTORY_KINDS),
+    criterion: searchTextOf(search.criterion),
+    page: searchPageOf(search.page),
+    entry: searchTextOf(search.entry),
+  };
+}
+
+/**
+ * 利用者の履歴のタブ。
  * 種類・評価軸で絞り込み、新しい順に20件ずつ表示する。
- * 訂正には訂正前後の額と、元の公開履歴（同じ初回履歴IDの初回と訂正）へのリンクを表示する。
- * 履歴区画を公開していなければ、「この情報は非表示です」と案内する。
- * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#ポイント増減履歴
- * @see ./user-profile.test.tsx
+ * 訂正には訂正前後の額と、元の履歴（同じ初回履歴IDの初回と訂正）へのリンクを表示する。
+ * 公開画面は公開の取得（`access: "public"`）、本人の設定画面は本人の取得（`access: "session"`）で同じAPIを使う。
+ * 本人の取得は、受領日時・交換の適用倍率・譲渡の相手も返すため、返した項目を表示する。
+ * 絞り込みとページは`onSearchChange`で画面のURLへ書く。
+ * @see ../../../docs/specification/v0.2.1/details/all.ja.md#ポイント増減履歴
+ * @see ../routes/user-profile/user-profile.test.tsx
+ * @see ../routes/settings/points.test.tsx
  */
 export function PointHistoryPanel({
-  profile,
+  userId,
+  access,
+  criteria,
   search,
-}: Readonly<{ profile: UserProfile; search: UserProfileSearch }>) {
+  onSearchChange,
+}: Readonly<{
+  userId: string;
+  access: ApiAccess;
+  criteria: readonly { evaluationCriterionId: string; name: string }[];
+  search: PointHistorySearch;
+  onSearchChange: (change: PointHistorySearch) => void;
+}>) {
   const messages = useMessages();
-  const navigate = useNavigate({ from: "/user-profile/$userId" });
-  if (!profile.history.isPublic) return <HiddenNotice />;
   // 絞り込みを変えたら、最初のページへ戻す。
-  const changeFilter = (filter: Pick<UserProfileSearch, "kind" | "criterion" | "entry">) =>
-    void navigate({
-      search: (previous) => ({ ...previous, ...filter, page: undefined }),
-      resetScroll: false,
-    });
-  const criteria = "items" in profile.points ? profile.points.items : [];
+  const changeFilter = (filter: Pick<PointHistorySearch, "kind" | "criterion" | "entry">) =>
+    onSearchChange({ ...filter, page: undefined });
   return (
     <div className="mt-4 flex flex-col gap-4">
       <div className="flex flex-wrap gap-4">
@@ -63,21 +94,15 @@ export function PointHistoryPanel({
         <FilterSelect
           label={messages.history.criterion}
           value={search.criterion ?? ALL}
-          options={[
-            { value: ALL, label: messages.history.allCriteria },
-            ...criteria.map((item) => ({ value: item.evaluationCriterionId, label: item.name })),
-            // URLで指定された評価軸が一覧にない場合も、選んでいる値をIDとして示す。
-            // URLの値を評価軸の名前の位置に出さず、細工したリンクで任意の文を名前のように見せない。
-            ...(search.criterion === undefined ||
-            criteria.some((item) => item.evaluationCriterionId === search.criterion)
-              ? []
-              : [
-                  {
-                    value: search.criterion,
-                    label: formatMessage(messages.targets.id, { id: search.criterion }),
-                  },
-                ]),
-          ]}
+          // URLで指定された評価軸が一覧にない場合も、選んでいる値をIDとして示す。
+          options={withUnlistedIdOptions(
+            [
+              { value: ALL, label: messages.history.allCriteria },
+              ...criteria.map((item) => ({ value: item.evaluationCriterionId, label: item.name })),
+            ],
+            [search.criterion],
+            messages,
+          )}
           onChange={(criterion) =>
             changeFilter({ criterion: criterion === ALL ? undefined : criterion })
           }
@@ -91,17 +116,31 @@ export function PointHistoryPanel({
           </Button>
         </div>
       )}
-      <HistoryList userId={profile.id} search={search} />
+      <HistoryList
+        userId={userId}
+        access={access}
+        search={search}
+        onPageChange={(page) => onSearchChange({ page: page === 1 ? undefined : page })}
+      />
     </div>
   );
 }
 
 /**
- * 公開履歴の1ページ。
+ * 履歴の1ページ。
  */
-function HistoryList({ userId, search }: Readonly<{ userId: string; search: UserProfileSearch }>) {
+function HistoryList({
+  userId,
+  access,
+  search,
+  onPageChange,
+}: Readonly<{
+  userId: string;
+  access: ApiAccess;
+  search: PointHistorySearch;
+  onPageChange: (page: number) => void;
+}>) {
   const messages = useMessages();
-  const navigate = useNavigate({ from: "/user-profile/$userId" });
   const history = useQuery(
     apiQueryOptions<PointHistoryBody>({
       path: `/users/${encodeURIComponent(userId)}/history`,
@@ -111,7 +150,7 @@ function HistoryList({ userId, search }: Readonly<{ userId: string; search: User
         evaluationCriterionId: search.criterion,
         firstLedgerEntryId: search.entry,
       },
-      access: "public",
+      access,
       keepPreviousPage: true,
     }),
   );
@@ -119,7 +158,11 @@ function HistoryList({ userId, search }: Readonly<{ userId: string; search: User
     <LoadState
       query={history}
       isEmpty={({ data }) => data.length === 0}
-      empty={<p className="text-sm">{messages.history.empty}</p>}
+      empty={
+        <p className="text-sm">
+          {access === "public" ? messages.history.empty : messages.history.emptyOwn}
+        </p>
+      }
     >
       {({ data, meta }) => (
         <>
@@ -128,19 +171,11 @@ function HistoryList({ userId, search }: Readonly<{ userId: string; search: User
               <li
                 key={`${item.occurredAt} ${item.kind} ${item.isCorrection} ${item.changes[0]?.firstLedgerEntryId}`}
               >
-                <HistoryCard item={item} search={search} />
+                <HistoryCard item={item} entry={search.entry} />
               </li>
             ))}
           </ul>
-          <PageNavigation
-            meta={meta}
-            onChange={(page) =>
-              void navigate({
-                search: (previous) => ({ ...previous, page: page === 1 ? undefined : page }),
-                resetScroll: false,
-              })
-            }
-          />
+          <PageNavigation meta={meta} onChange={onPageChange} />
         </>
       )}
     </LoadState>
@@ -150,11 +185,9 @@ function HistoryList({ userId, search }: Readonly<{ userId: string; search: User
 /**
  * 履歴の1件。
  * 発生日時・種類・評価対象月・評価日時・精算したサービスと、評価軸ごとの増減を表示する。
+ * 本人の取得で返す受領日時・適用倍率・譲渡の相手も表示する。
  */
-function HistoryCard({
-  item,
-  search,
-}: Readonly<{ item: PointHistoryItem; search: UserProfileSearch }>) {
+function HistoryCard({ item, entry }: Readonly<{ item: PointHistoryItem; entry?: string }>) {
   const messages = useMessages();
   return (
     <Card>
@@ -178,6 +211,25 @@ function HistoryCard({
             })}
           </p>
         )}
+        {item.exchangeMultiplier !== undefined && (
+          <p>
+            {formatMessage(messages.history.exchangeMultiplier, {
+              multiplier: item.exchangeMultiplier,
+            })}
+          </p>
+        )}
+        {item.counterpartyUserId !== undefined && (
+          <p className="flex flex-wrap gap-2">
+            <span className="text-muted">{messages.history.counterparty}</span>
+            <Link
+              to="/user-profile/$userId"
+              params={{ userId: item.counterpartyUserId }}
+              className="underline"
+            >
+              {item.counterpartyUserId}
+            </Link>
+          </p>
+        )}
         <ul className="flex flex-col gap-1">
           {item.changes.map((change) => (
             <li key={change.firstLedgerEntryId} className="flex flex-wrap items-center gap-2">
@@ -197,9 +249,16 @@ function HistoryCard({
                   })}
                 </span>
               )}
-              {item.isCorrection && search.entry !== change.firstLedgerEntryId && (
+              {change.receivedAt !== undefined && (
+                <span className="text-muted">
+                  {formatMessage(messages.history.receivedAt, {
+                    at: formatDateTime(change.receivedAt),
+                  })}
+                </span>
+              )}
+              {item.isCorrection && entry !== change.firstLedgerEntryId && (
                 <Link
-                  from="/user-profile/$userId"
+                  to="."
                   search={{ tab: "history", entry: change.firstLedgerEntryId }}
                   className="underline"
                 >

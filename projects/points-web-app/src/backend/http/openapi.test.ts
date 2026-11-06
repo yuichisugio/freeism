@@ -228,6 +228,28 @@ describe("OpenAPIの文書", () => {
     });
   });
 
+  it("交換・譲渡・自動分配の設定と、交換・譲渡のCSVは、共通の応答の定義を成功の本文として出す", () => {
+    const expectedRefs = [
+      ["QUERY /api/v1/me/exchanges/preview", "200", "ExchangePreviewBody"],
+      ["POST /api/v1/me/exchanges", "201", "ExchangeResultBody"],
+      ["QUERY /api/v1/me/transfers/preview", "200", "TransferPreviewBody"],
+      ["POST /api/v1/me/transfers", "201", "TransferResultBody"],
+      ["PUT /api/v1/me/auto-distribution-setting", "200", "AutoDistributionSettingBody"],
+      ["QUERY /api/v1/csv-imports/exchanges/preview", "200", "ExchangeCsvPreviewBody"],
+      ["POST /api/v1/csv-imports/exchanges", "200", "LedgerCsvCommitBody"],
+      ["QUERY /api/v1/csv-imports/transfers/preview", "200", "TransferCsvPreviewBody"],
+      ["POST /api/v1/csv-imports/transfers", "200", "LedgerCsvCommitBody"],
+    ];
+
+    expect(
+      expectedRefs.map(([key, status]) => [
+        key,
+        status,
+        schemaRefOf(operations.get(key!)!, status!, "application/json"),
+      ]),
+    ).toEqual(expectedRefs);
+  });
+
   it("本文を検証する操作は、requestBodyを必須として出し、本文のない操作には出さない", () => {
     const operationsWithBody = [...operations.values()].filter(
       (operation) => operation.requestBody !== undefined,

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 import { describe, expect, it } from "vite-plus/test";
 
-import { bodyOf, mockQuery, spyApiCredentials } from "../test/support/api-responses";
+import { bodyOf, mockApi, spyApiCredentials } from "../test/support/api-responses";
 import { mockSignedIn } from "../test/support/msw-server";
 import { evaluationCriterionFactory, searchResultFactory } from "../test/support/public-factories";
 import { renderRoute } from "../test/support/render-route";
@@ -41,7 +41,7 @@ describe("検索と移動のダイアログ", () => {
   it("入力が止まってから、ログイン中は本人のセッションで5件を検索し、上下のキーとEnterで選んだ結果のプロフィールへ移る", async () => {
     const user = userEvent.setup();
     mockSignedIn({ id: "user_1", name: "山田" });
-    const bodies = mockQuery("/search", () =>
+    const bodies = mockApi("/search", () =>
       HttpResponse.json(
         bodyOf([
           searchResultFactory.build({ type: "USER", id: "user_2", name: "開発者" }),
@@ -49,7 +49,7 @@ describe("検索と移動のダイアログ", () => {
         ]),
       ),
     );
-    mockQuery("/evaluation-criteria/criterion_1", () =>
+    mockApi("/evaluation-criteria/criterion_1", () =>
       HttpResponse.json(bodyOf(evaluationCriterionFactory.build({ id: "criterion_1" }))),
     );
     const credentialsOf = spyApiCredentials();
@@ -77,7 +77,7 @@ describe("検索と移動のダイアログ", () => {
 
   it("「検索結果をすべて見る」で、検索語を引き継いで検索の画面へ移る", async () => {
     const user = userEvent.setup();
-    mockQuery("/search", () => HttpResponse.json(bodyOf([])));
+    mockApi("/search", () => HttpResponse.json(bodyOf([])));
     const { router } = renderRoute("/terms");
 
     await user.click(await screen.findByRole("button", { name: "検索" }));
@@ -94,15 +94,13 @@ describe("検索と移動のダイアログ", () => {
 
   it("評価軸の結果の交換倍率を選ぶと、その評価軸の交換倍率の一覧へ移る", async () => {
     const user = userEvent.setup();
-    mockQuery("/search", () =>
+    mockApi("/search", () =>
       HttpResponse.json(bodyOf([searchResultFactory.build({ id: "criterion_1", name: "開発" })])),
     );
-    mockQuery("/evaluation-criteria/criterion_1", () =>
+    mockApi("/evaluation-criteria/criterion_1", () =>
       HttpResponse.json(bodyOf(evaluationCriterionFactory.build({ id: "criterion_1" }))),
     );
-    mockQuery("/evaluation-criteria/criterion_1/exchange-rates", () =>
-      HttpResponse.json(bodyOf([])),
-    );
+    mockApi("/evaluation-criteria/criterion_1/exchange-rates", () => HttpResponse.json(bodyOf([])));
     const { router } = renderRoute("/terms");
 
     await user.click(await screen.findByRole("button", { name: "検索" }));

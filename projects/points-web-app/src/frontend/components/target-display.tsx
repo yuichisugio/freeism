@@ -4,7 +4,7 @@ import { type ReactNode, useId } from "react";
 
 import type { Person } from "../../shared/contracts/person";
 import { displayUserName } from "../i18n/display-names";
-import { formatMessage, useMessages } from "../i18n/messages";
+import { formatMessage, type Messages, useMessages } from "../i18n/messages";
 
 /**
  * 利用者・評価軸・パッケージの公開画面で共通に使う表示。
@@ -158,4 +158,23 @@ export function ExternalLink({ href }: Readonly<{ href: string }>) {
       {href}
     </a>
   );
+}
+
+/**
+ * 選択肢に、一覧にないID（URLで受け取ったIDなど）を「ID：…」の選択肢として加える。
+ * URLの値を名前の位置に出さず、細工したリンクで任意の文を名前のように見せない。
+ */
+export function withUnlistedIdOptions(
+  options: readonly { value: string; label: string }[],
+  ids: readonly (string | undefined)[],
+  messages: Messages,
+): { value: string; label: string }[] {
+  const listed = new Set(options.map((option) => option.value));
+  const unlisted = [...new Set(ids)].filter(
+    (id): id is string => id !== undefined && id !== "" && !listed.has(id),
+  );
+  return [
+    ...options,
+    ...unlisted.map((id) => ({ value: id, label: formatMessage(messages.targets.id, { id }) })),
+  ];
 }

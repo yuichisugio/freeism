@@ -1,7 +1,10 @@
 import * as v from "valibot";
 
-import { boundedArray } from "../../shared/schemas/common";
-import { findAmountTextIssue } from "../../shared/utils/amount-text";
+import {
+  amountTextSchema,
+  boundedArray,
+  positiveAmountTextSchema,
+} from "../../shared/schemas/common";
 import { parseAmount } from "../domain/money/amount";
 
 /**
@@ -93,23 +96,17 @@ export const pointPackageDescriptionTextSchema = v.pipe(
 
 /**
  * 金額の文字列。
- * 書式と桁数（小数4桁まで）を検査してから十進数へ変える。
+ * 書式と桁数（小数4桁まで）を共通の定義で検査してから十進数へ変える。
  * 符号の条件は、使う側で足す。
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#金額表現
  */
-export const amountSchema = v.pipe(
-  v.string(),
-  v.check((text) => findAmountTextIssue(text) === null),
-  v.transform(parseAmount),
-);
+export const amountSchema = v.pipe(amountTextSchema, v.transform(parseAmount));
 
 /**
  * 正の金額の文字列。
+ * 正の条件も共通の定義で検査してから十進数へ変える。
  */
-export const positiveAmountSchema = v.pipe(
-  amountSchema,
-  v.check((amount) => amount.isGreaterThan(0)),
-);
+export const positiveAmountSchema = v.pipe(positiveAmountTextSchema, v.transform(parseAmount));
 
 /**
  * 評価対象月。

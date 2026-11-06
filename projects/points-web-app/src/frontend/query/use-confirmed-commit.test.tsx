@@ -262,6 +262,19 @@ describe("確認の後の確定", () => {
 
     expect(onConfirmationChanged).toHaveBeenCalledOnce();
     expect(storedOperations()).toEqual([]);
+    expect(result.current.canResend).toBe(false);
+  });
+
+  it("確定済みの行を返した409 CONFIRMATION_CHANGEDも、同じキーでは通らないため保存した確定要求を消す", async () => {
+    commitRoute(TRANSFER_PATH, [problem(409, "CONFIRMATION_CHANGED", { lastCompletedRow: 3 })]);
+    const onConfirmationChanged = vi.fn();
+    const { result } = renderCommit({ onConfirmationChanged });
+
+    act(() => result.current.commit({ body: { amount: "10" } }));
+    await advance();
+
+    expect(onConfirmationChanged).toHaveBeenCalledOnce();
+    expect(storedOperations()).toEqual([]);
   });
 
   it.each([
@@ -281,6 +294,7 @@ describe("確認の後の確定", () => {
     await advance();
 
     expect(result.current.error).not.toBeNull();
+    expect(result.current.canResend).toBe(true);
     expect(storedOperations()).toHaveLength(1);
   });
 
@@ -510,6 +524,26 @@ describe("未完了の確定要求の再開", () => {
     expect(received[0]?.form?.get("validationHash")).toBe("c".repeat(64));
     expect(await (received[0]!.form!.get("file") as File).text()).toBe(await file.text());
     expect(result.current.pendingCsv).toBeNull();
+  });
+
+  it("CSVの確定の再開で違うファイルを選ぶと、保存した確定要求を残し、選び直しを待つ", async () => {
+    store([csvTransfer(HOUR_MS)]);
+    const received = commitRoute(CSV_PATH, [
+      problem(409, "IDEMPOTENCY_KEY_REUSED"),
+      committed("COMPLETED"),
+    ]);
+    const { result } = renderCommit({ path: CSV_PATH });
+    await advance();
+    const pending = result.current.pendingCsv!;
+
+    act(() => result.current.commit({ csv: { file: new File(["x"], "wrong.csv"), ...pending } }));
+    await advance();
+
+    expect(result.current.pendingCsv).toEqual(pending);
+    expect(storedOperations()).toHaveLength(1);
+    act(() => result.current.commit({ csv: { file: new File(["y"], "right.csv"), ...pending } }));
+    await advance();
+    expect(received.map(({ idempotencyKey }) => idempotencyKey)).toEqual(["csv-key", "csv-key"]);
   });
 
   it("CSVの確定の再開を取りやめると、送らずに保存した確定要求を消す", async () => {

@@ -3,7 +3,12 @@ import * as v from "valibot";
 import { describe, expect, it } from "vite-plus/test";
 
 import { formatAmount } from "../../domain/money/amount";
-import { amountSchema, evaluationMonthSchema, httpsUrlSchema } from "../request-schemas";
+import {
+  amountSchema,
+  evaluationMonthSchema,
+  httpsUrlSchema,
+  positiveAmountSchema,
+} from "../request-schemas";
 import {
   booleanCell,
   componentsCell,
@@ -45,8 +50,8 @@ describe("必須と任意", () => {
 
   it("空白だけのセルは空欄と区別し、値として検証する", () => {
     expect(check(requiredCell(v.string()), " ")).toEqual({ output: " " });
-    expect(codesOf(requiredCell(amountSchema), " ")).toEqual(["CHECK"]);
-    expect(codesOf(optionalCell(amountSchema), " ")).toEqual(["CHECK"]);
+    expect(codesOf(requiredCell(amountSchema), " ")).toEqual(["INVALID_AMOUNT"]);
+    expect(codesOf(optionalCell(amountSchema), " ")).toEqual(["INVALID_AMOUNT"]);
   });
 
   it("任意のセルの空欄は値なしとし、値があれば検証する", () => {
@@ -90,7 +95,16 @@ describe("金額", () => {
     ["先頭の0", "01"],
     ["前後の空白", " 1"],
   ])("%sを拒否する", (_, cell) => {
-    expect(codesOf(requiredCell(amountSchema), cell)).toEqual(["CHECK"]);
+    expect(codesOf(requiredCell(amountSchema), cell)).toEqual(["INVALID_AMOUNT"]);
+  });
+
+  it.each([
+    ["0", ["AMOUNT_NOT_POSITIVE"]],
+    ["-1", ["AMOUNT_NOT_POSITIVE"]],
+    ["abc", ["INVALID_AMOUNT"]],
+    ["１００", ["INVALID_AMOUNT"]],
+  ])("正の金額の列の%sは、書式の誤りと正でない誤りを重ねずに拒否する", (cell, codes) => {
+    expect(codesOf(requiredCell(positiveAmountSchema), cell)).toEqual(codes);
   });
 });
 

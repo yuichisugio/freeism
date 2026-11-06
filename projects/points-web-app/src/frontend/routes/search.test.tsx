@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 import { describe, expect, it } from "vite-plus/test";
 
-import { bodyOf, mockQuery, problemResponse } from "../test/support/api-responses";
+import { bodyOf, mockApi, problemResponse } from "../test/support/api-responses";
 import { searchResultFactory } from "../test/support/public-factories";
 import { renderRoute } from "../test/support/render-route";
 
@@ -14,7 +14,7 @@ import { renderRoute } from "../test/support/render-route";
  */
 describe("検索の画面", () => {
   it("URLの検索語・種類・絞り込み・並び順・ページから条件を戻して検索する", async () => {
-    const bodies = mockQuery("/search", () => HttpResponse.json(bodyOf([])));
+    const bodies = mockApi("/search", () => HttpResponse.json(bodyOf([])));
     renderRoute(
       "/search?q=123&types=POINT_PACKAGE&status=ACTIVE&visibility=PRIVATE&permission=EDITABLE&sort=CREATED_AT_DESC&page=3",
     );
@@ -39,7 +39,7 @@ describe("検索の画面", () => {
   });
 
   it("結果の種類・名前・ID・状態のバッジと、評価軸の交換倍率・編集できる対象の管理画面への導線を表示する", async () => {
-    mockQuery("/search", () =>
+    mockApi("/search", () =>
       HttpResponse.json(
         bodyOf([
           searchResultFactory.build({
@@ -76,7 +76,7 @@ describe("検索の画面", () => {
 
   it("検索語や絞り込みを変えると、URLへ書いて最初のページから検索し直す", async () => {
     const user = userEvent.setup();
-    const bodies = mockQuery("/search", () =>
+    const bodies = mockApi("/search", () =>
       HttpResponse.json(bodyOf([searchResultFactory.build()], { page: 2, hasPrevious: true })),
     );
     const { router } = renderRoute("/search?q=a&page=2");
@@ -101,7 +101,7 @@ describe("検索の画面", () => {
   });
 
   it("検索の失敗は、0件と区別して失敗の内容と再読み込みを表示する", async () => {
-    mockQuery("/search", () =>
+    mockApi("/search", () =>
       problemResponse(429, { code: "RATE_LIMITED" }, { "Retry-After": "5" }),
     );
     renderRoute("/search?q=a");
@@ -113,7 +113,7 @@ describe("検索の画面", () => {
 
   it("絞り込みで既定の選択肢を選ぶと、その条件とページをURLから外して検索し直す", async () => {
     const user = userEvent.setup();
-    const bodies = mockQuery("/search", () => HttpResponse.json(bodyOf([])));
+    const bodies = mockApi("/search", () => HttpResponse.json(bodyOf([])));
     const { router } = renderRoute("/search?q=a&status=ACTIVE&page=2");
 
     await screen.findByText("条件に合う結果はありません。");

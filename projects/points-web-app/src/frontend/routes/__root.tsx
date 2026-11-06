@@ -1,10 +1,11 @@
-import { I18nProvider } from "@heroui/react";
+import { I18nProvider, RouterProvider } from "@heroui/react";
 import {
   HeadContent,
   Outlet,
   ScriptOnce,
   Scripts,
   createRootRouteWithContext,
+  useRouter,
 } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
@@ -83,13 +84,18 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
 /**
  * 全画面に共通する枠。
  * 選んだ言語を、HeroUIの部品の書式と読み上げの言語にも使う。
+ * HeroUI（React Aria）のリンクの部品は、TanStack Routerで画面の中を移動させ、未保存の入力の確認も通す。
+ * @see https://react-aria.adobe.com/routing
  */
 function RootLayout() {
+  const router = useRouter();
   return (
     <I18nProvider locale={useLanguage()}>
-      <AppShell>
-        <Outlet />
-      </AppShell>
+      <RouterProvider navigate={(href) => void router.navigate({ href })}>
+        <AppShell>
+          <Outlet />
+        </AppShell>
+      </RouterProvider>
     </I18nProvider>
   );
 }

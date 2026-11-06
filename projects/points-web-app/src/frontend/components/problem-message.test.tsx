@@ -53,7 +53,7 @@ describe("APIの失敗の表示", () => {
     expect(screen.getByRole("alert").textContent).toContain(text);
   });
 
-  it("入力エラーを、CSVの行と項目の見出しとともに示す", () => {
+  it("入力エラーを、CSVの行と項目の見出しとともに、コードの辞書の説明で示す", () => {
     renderProblem(
       apiErrorOf({
         code: "VALIDATION_FAILED",
@@ -61,6 +61,7 @@ describe("APIの失敗の表示", () => {
         errors: [
           { row: 2, field: "amount", code: "INVALID_AMOUNT", message: "Enter a valid amount." },
           { row: 3, code: "CSV_COLUMN_COUNT_MISMATCH", message: "Match the columns." },
+          { row: 4, code: "INSUFFICIENT_BALANCE", message: "Insufficient." },
           { field: "basicInfo.name", code: "REQUIRED", message: "Enter a value." },
         ],
       }),
@@ -68,10 +69,45 @@ describe("APIの失敗の表示", () => {
     );
 
     expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
-      "2行目の金額: Enter a valid amount.",
-      "3行目: Match the columns.",
-      "basicInfo.name: Enter a value.",
+      "2行目の金額: 金額は半角の数字で、整数部30桁・小数部4桁までにしてください（例：12.5）。",
+      "3行目: 見出しと列の数が違います。区切りのカンマを確かめてください。",
+      "4行目: 残高が足りません。",
+      "basicInfo.name: 入力してください。",
     ]);
+  });
+
+  it.each([
+    ["ja", "評価軸の最小単位の倍数にしてください。"],
+    ["en", "Enter a multiple of the evaluation criterion's minimum unit."],
+  ] as const)("入力エラーのコードを%sの辞書で示す", (language, text) => {
+    renderProblem(
+      apiErrorOf({
+        code: "VALIDATION_FAILED",
+        status: 422,
+        errors: [
+          {
+            field: "amount",
+            code: "AMOUNT_NOT_MULTIPLE_OF_MINIMUM_UNIT",
+            message: "Use the unit.",
+          },
+        ],
+      }),
+      { language },
+    );
+
+    expect(screen.getByRole("listitem").textContent).toBe(`amount: ${text}`);
+  });
+
+  it("辞書にない入力エラーのコードは、APIの英語の説明を示す", () => {
+    renderProblem(
+      apiErrorOf({
+        code: "VALIDATION_FAILED",
+        status: 422,
+        errors: [{ field: "x", code: "SOMETHING_NEW", message: "Fix the value of x." }],
+      }),
+    );
+
+    expect(screen.getByRole("listitem").textContent).toBe("x: Fix the value of x.");
   });
 
   it("429では、Retry-Afterの秒数だけ待ってからやり直すよう案内する", () => {

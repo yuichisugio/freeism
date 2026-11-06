@@ -103,15 +103,26 @@ function resendIntervalOf(repeatCount: number): number {
  * 送り直しても結果の変わらない失敗か。
  * 要求の内容や権限による失敗（4xx）は、保存した確定要求を消す。
  * ログインし直せば通る`401`、待てば通る`429`と、確定済みの行・月（`lastCompletedRow`・`lastCompletedMonth`）を返した失敗は、同じキーで送り直せるよう残す。
+ * ただし`409 CONFIRMATION_CHANGED`は、確定済みの行・月があっても、同じキーで送り直すと同じ失敗になるため消す。
  * 通信の失敗・中止とサーバーの一時的な失敗（5xx）も残す。
  */
 function isFinalFailure(error: unknown): boolean {
   if (!(error instanceof ApiError) || error.status >= 500) return false;
   if (error.status === 401 || error.status === 429) return false;
+  if (error.code === "CONFIRMATION_CHANGED") return true;
   return !(
     error.problem !== null &&
     ("lastCompletedRow" in error.problem || "lastCompletedMonth" in error.problem)
   );
+}
+
+/**
+ * 同じ`Idempotency-Key`で、違う内容の確定要求を送った失敗か。
+ * CSVの再開では、本人が違うファイルを選んだ場合に起きる。
+ * CSVの確定要求は本人が取りやめるまで残すため、この失敗では消さない。
+ */
+function isKeyReused(error: ApiError): boolean {
+  return error.code === "IDEMPOTENCY_KEY_REUSED";
 }
 
 // --------------------------------------------------
@@ -121,7 +132,8 @@ function isFinalFailure(error: unknown): boolean {
  * 画面を開いた後の最初の`commit()`で、`Idempotency-Key`を`crypto.randomUUID()`で作る。
  * 同じ確定の再試行は同じキーで送り、確定が完了するか内容が変わったら次の`commit()`で新しいキーを作る。
  * 失敗した確定は、自動では再試行しない。
- * `409 CONFIRMATION_CHANGED`では`onConfirmationChanged`で確認をやり直させる。
+ * `409 CONFIRMATION_CHANGED`では`onConfirmationChanged`に失敗を渡し、確認をやり直させる。
+ * 確定が完了したら、`onCompleted`に完了の応答の`data`を渡す。
  * `completion: INCOMPLETE`では同じキーで3秒ごとに自動で再送し、同じ進み具合が20回続いたら間隔を倍にしていく（上限60秒）。
  * 自動の再送が回数の制限（429）になったら、`Retry-After`だけ待つ。
  * 送る前に確定要求を`localStorage`へ保存し、完了・再送できない失敗・内容を変えた確定・取りやめ（`discardPending()`）で消す。
@@ -136,12 +148,14 @@ export function useConfirmedCommit<TData extends CommitData>({
   path,
   method = "POST",
   onConfirmationChanged,
+  onCompleted,
 }: {
   userId: string;
   operationId: string;
   path: string;
   method?: "POST" | "PATCH";
-  onConfirmationChanged: () => void;
+  onConfirmationChanged: (error: ApiError) => void;
+  onCompleted?: (data: TData) => void;
 }) {
   const queryClient = useQueryClient();
   // 画面を開いたときに、同じユーザーIDの保存した確定要求を読む。
@@ -183,6 +197,11 @@ export function useConfirmedCommit<TData extends CommitData>({
           previousProgress = progressText;
           await wait(resendIntervalOf(repeatCount), signal);
         } catch (error) {
+          if ("csv" in operation && error instanceof ApiError && isKeyReused(error)) {
+            // 再開で違うファイルを選んだ場合は、保存した確定要求を残し、ファイルの選び直しを待つ。
+            setPendingCsv(operation.csv);
+            throw error;
+          }
           if (!(continues && error instanceof ApiError && error.status === 429)) {
             if (isFinalFailure(error)) removeIncompleteOperation(operation.idempotencyKey);
             throw error;
@@ -196,9 +215,10 @@ export function useConfirmedCommit<TData extends CommitData>({
     },
     // 途中まで確定した後の失敗や中止でも、残高などが変わり得るため、成否によらず取得結果を古いものにする。
     onSettled: () => queryClient.invalidateQueries({ queryKey: API_QUERY_KEY_ROOT }),
+    onSuccess: (data) => onCompleted?.(data),
     onError: (error) => {
       if (error instanceof ApiError && error.code === "CONFIRMATION_CHANGED") {
-        onConfirmationChanged();
+        onConfirmationChanged(error);
       }
     },
   });
@@ -284,6 +304,13 @@ export function useConfirmedCommit<TData extends CommitData>({
     isPending: mutation.isPending,
     isCompleted: mutation.isSuccess,
     error: mutation.error,
+    /**
+     * 失敗の後も保存した確定要求が残り、同じキーで送り直せるか。
+     * 通信の失敗・5xxのように成否が分からない失敗も含み、一部を確定済みのことがある。
+     */
+    canResend: mutation.error !== null && !isFinalFailure(mutation.error),
+    /** 前の確定の成否の表示を消す。新しい内容の確認を始めるときに使う。 */
+    reset: mutation.reset,
   };
 }
 

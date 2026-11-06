@@ -2,6 +2,7 @@ import { Alert } from "@heroui/react";
 
 import type { ProblemFieldError } from "../../shared/contracts/problem-details";
 import { ApiError } from "../api/api-client";
+import { fieldErrorText } from "../i18n/field-errors";
 import { formatMessage, type Messages, useMessages } from "../i18n/messages";
 
 /**
@@ -37,7 +38,7 @@ function positionOf(
 /**
  * APIの失敗を、表示言語で示す。
  * エラーコードの説明、入力エラーの行・項目、`Retry-After`の待ち時間、問い合わせに使う通信IDを表示する。
- * 入力エラーの説明は、APIが返した英語の説明とする。
+ * 入力エラーの説明は、コードの日英の辞書から表示し、辞書にないコードはAPIが返した英語の説明とする。
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#失敗時の応答
  * @see ./problem-message.test.tsx
  */
@@ -65,14 +66,11 @@ export function ProblemMessage({
               <ul className="list-disc pl-5">
                 {apiError.errors.map((fieldError, index) => {
                   const position = positionOf(fieldError, messages, fieldLabels);
+                  const text = fieldErrorText(fieldError, messages);
                   return (
                     // 同じ行・項目の誤りが複数あり得るため、並び順で区別する。
                     // oxlint-disable-next-line react/no-array-index-key
-                    <li key={index}>
-                      {position === null
-                        ? fieldError.message
-                        : `${position}: ${fieldError.message}`}
-                    </li>
+                    <li key={index}>{position === null ? text : `${position}: ${text}`}</li>
                   );
                 })}
               </ul>

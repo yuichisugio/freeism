@@ -2,16 +2,17 @@ import { Chip, Tabs } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 
-import {
-  POINT_HISTORY_KINDS,
-  type PointHistoryKind,
-} from "../../../shared/contracts/point-history";
 import type { SuccessBody } from "../../../shared/contracts/success-body";
 import type { UserProfile } from "../../../shared/contracts/user-profile";
 import { formatAmountForDisplay } from "../../../shared/utils/amount-display";
 import { isResourceNotFound } from "../../api/api-client";
 import { CopyButton } from "../../components/copy-button";
 import { LoadState } from "../../components/load-state";
+import {
+  PointHistoryPanel,
+  type PointHistorySearch,
+  pointHistorySearchOf,
+} from "../../components/point-history";
 import { NotFoundPage } from "../../components/not-found-page";
 import { PageLayout } from "../../components/page-layout";
 import {
@@ -28,28 +29,20 @@ import { formatDateTime, formatShare } from "../../i18n/format";
 import { useLanguage } from "../../i18n/language";
 import { formatMessage, type Messages, useMessages } from "../../i18n/messages";
 import { apiQueryOptions } from "../../query/api-query";
-import { searchChoiceOf, searchPageOf, searchTextOf } from "../../search-params";
-import { PointHistoryPanel } from "./-point-history-panel";
+import { searchChoiceOf } from "../../search-params";
 
 /**
  * 利用者のプロフィールの画面のクエリ。
  * `tab=history`で履歴のタブを開き、履歴の種類・評価軸・ページ・初回履歴IDの絞り込みを持つ。
  */
-export interface UserProfileSearch {
+interface UserProfileSearch extends PointHistorySearch {
   tab?: "history";
-  kind?: PointHistoryKind;
-  criterion?: string;
-  page?: number;
-  entry?: string;
 }
 
 export const Route = createFileRoute("/user-profile/$userId")({
   validateSearch: (search): UserProfileSearch => ({
     tab: searchChoiceOf(search.tab, ["history"]),
-    kind: searchChoiceOf(search.kind, POINT_HISTORY_KINDS),
-    criterion: searchTextOf(search.criterion),
-    page: searchPageOf(search.page),
-    entry: searchTextOf(search.entry),
+    ...pointHistorySearchOf(search),
   }),
   component: UserProfilePage,
 });
@@ -113,7 +106,22 @@ function UserProfilePage() {
                 <ProfileSections profile={data} />
               </Tabs.Panel>
               <Tabs.Panel id="history">
-                <PointHistoryPanel profile={data} search={search} />
+                {data.history.isPublic ? (
+                  <PointHistoryPanel
+                    userId={data.id}
+                    access="public"
+                    criteria={"items" in data.points ? data.points.items : []}
+                    search={search}
+                    onSearchChange={(change) =>
+                      void navigate({
+                        search: (previous) => ({ ...previous, ...change }),
+                        resetScroll: false,
+                      })
+                    }
+                  />
+                ) : (
+                  <HiddenNotice />
+                )}
               </Tabs.Panel>
             </Tabs>
           )}

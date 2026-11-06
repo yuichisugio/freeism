@@ -29,6 +29,7 @@ import { Route as SettingsAutoDistributionRouteImport } from './routes/settings/
 import { Route as SettingsConnectionsRouteImport } from './routes/settings/connections'
 import { Route as SettingsExchangeRouteImport } from './routes/settings/exchange'
 import { Route as SettingsManagedRouteImport } from './routes/settings/managed'
+import { Route as SettingsPointsRouteImport } from './routes/settings/points'
 import { Route as SettingsTransferRouteImport } from './routes/settings/transfer'
 import { Route as UserProfileUserIdRouteImport } from './routes/user-profile/$userId'
 import { Route as CriteriaEvaluationCriterionIdIndexRouteImport } from './routes/criteria/$evaluationCriterionId/index'
@@ -138,6 +139,11 @@ const SettingsManagedRoute = SettingsManagedRouteImport.update({
   path: '/settings/managed',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsPointsRoute = SettingsPointsRouteImport.update({
+  id: '/settings/points',
+  path: '/settings/points',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SettingsTransferRoute = SettingsTransferRouteImport.update({
   id: '/settings/transfer',
   path: '/settings/transfer',
@@ -197,6 +203,7 @@ export interface FileRoutesByFullPath {
   '/settings/connections': typeof SettingsConnectionsRoute
   '/settings/exchange': typeof SettingsExchangeRoute
   '/settings/managed': typeof SettingsManagedRoute
+  '/settings/points': typeof SettingsPointsRoute
   '/settings/transfer': typeof SettingsTransferRoute
   '/user-profile/$userId': typeof UserProfileUserIdRoute
   '/docs/': typeof DocsIndexRoute
@@ -226,6 +233,7 @@ export interface FileRoutesByTo {
   '/settings/connections': typeof SettingsConnectionsRoute
   '/settings/exchange': typeof SettingsExchangeRoute
   '/settings/managed': typeof SettingsManagedRoute
+  '/settings/points': typeof SettingsPointsRoute
   '/settings/transfer': typeof SettingsTransferRoute
   '/user-profile/$userId': typeof UserProfileUserIdRoute
   '/docs': typeof DocsIndexRoute
@@ -256,6 +264,7 @@ export interface FileRoutesById {
   '/settings/connections': typeof SettingsConnectionsRoute
   '/settings/exchange': typeof SettingsExchangeRoute
   '/settings/managed': typeof SettingsManagedRoute
+  '/settings/points': typeof SettingsPointsRoute
   '/settings/transfer': typeof SettingsTransferRoute
   '/user-profile/$userId': typeof UserProfileUserIdRoute
   '/docs/': typeof DocsIndexRoute
@@ -287,6 +296,7 @@ export interface FileRouteTypes {
     | '/settings/connections'
     | '/settings/exchange'
     | '/settings/managed'
+    | '/settings/points'
     | '/settings/transfer'
     | '/user-profile/$userId'
     | '/docs/'
@@ -316,6 +326,7 @@ export interface FileRouteTypes {
     | '/settings/connections'
     | '/settings/exchange'
     | '/settings/managed'
+    | '/settings/points'
     | '/settings/transfer'
     | '/user-profile/$userId'
     | '/docs'
@@ -345,6 +356,7 @@ export interface FileRouteTypes {
     | '/settings/connections'
     | '/settings/exchange'
     | '/settings/managed'
+    | '/settings/points'
     | '/settings/transfer'
     | '/user-profile/$userId'
     | '/docs/'
@@ -375,6 +387,7 @@ export interface RootRouteChildren {
   SettingsConnectionsRoute: typeof SettingsConnectionsRoute
   SettingsExchangeRoute: typeof SettingsExchangeRoute
   SettingsManagedRoute: typeof SettingsManagedRoute
+  SettingsPointsRoute: typeof SettingsPointsRoute
   SettingsTransferRoute: typeof SettingsTransferRoute
   UserProfileUserIdRoute: typeof UserProfileUserIdRoute
   DocsIndexRoute: typeof DocsIndexRoute
@@ -529,6 +542,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsManagedRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings/points': {
+      id: '/settings/points'
+      path: '/settings/points'
+      fullPath: '/settings/points'
+      preLoaderRoute: typeof SettingsPointsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings/transfer': {
       id: '/settings/transfer'
       path: '/settings/transfer'
@@ -599,6 +619,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsConnectionsRoute: SettingsConnectionsRoute,
   SettingsExchangeRoute: SettingsExchangeRoute,
   SettingsManagedRoute: SettingsManagedRoute,
+  SettingsPointsRoute: SettingsPointsRoute,
   SettingsTransferRoute: SettingsTransferRoute,
   UserProfileUserIdRoute: UserProfileUserIdRoute,
   DocsIndexRoute: DocsIndexRoute,
