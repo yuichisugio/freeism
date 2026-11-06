@@ -6,6 +6,7 @@ import { alias } from "drizzle-orm/sqlite-core";
 import type {
   ExchangeRate,
   ExchangeRateChange,
+  ExchangeRateDirection,
   ExchangeRatePair,
 } from "../../../domain/exchange-rates/exchange-rate";
 import type { IdempotencyResult } from "../../../domain/idempotency/idempotency-result";
@@ -49,13 +50,19 @@ export class D1ExchangeRateRepository implements ExchangeRateRepository {
   async listByCriterion(
     evaluationCriterionId: string,
     viewerId: string | null,
-    { offset, limit }: { offset: number; limit: number },
+    {
+      direction,
+      offset,
+      limit,
+    }: { direction?: ExchangeRateDirection; offset: number; limit: number },
   ): Promise<ExchangeRateListing[]> {
     const source = criterionAlias("source");
     const target = criterionAlias("target");
     const sourceColumns = this.criterionColumns(source, viewerId);
     const targetColumns = this.criterionColumns(target, viewerId);
     const isOutgoing = eq(exchangeRate.sourceEvaluationCriterionId, evaluationCriterionId);
+    const isIncoming = eq(exchangeRate.targetEvaluationCriterionId, evaluationCriterionId);
+    const directionCondition = { SOURCE: isOutgoing, TARGET: isIncoming };
     const counterpart = (column: "name" | "id") =>
       sql`CASE WHEN ${isOutgoing} THEN ${target[column]} ELSE ${source[column]} END`;
     return this.db
@@ -73,7 +80,7 @@ export class D1ExchangeRateRepository implements ExchangeRateRepository {
       .innerJoin(target, eq(target.id, exchangeRate.targetEvaluationCriterionId))
       .where(
         and(
-          or(isOutgoing, eq(exchangeRate.targetEvaluationCriterionId, evaluationCriterionId)),
+          direction === undefined ? or(isOutgoing, isIncoming) : directionCondition[direction],
           or(source.isPublic, sourceColumns.manageable),
           or(target.isPublic, targetColumns.manageable),
         ),

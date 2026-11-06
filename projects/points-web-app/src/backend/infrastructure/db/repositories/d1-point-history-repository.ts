@@ -66,6 +66,7 @@ export class D1PointHistoryRepository implements PointHistoryRepository {
     isOwner,
     kind,
     evaluationCriterionId,
+    firstLedgerEntryId,
     after,
     offset,
     limit,
@@ -88,6 +89,9 @@ export class D1PointHistoryRepository implements PointHistoryRepository {
             evaluationCriterionId === undefined
               ? undefined
               : eq(entry.evaluationCriterionId, evaluationCriterionId),
+            firstLedgerEntryId === undefined
+              ? undefined
+              : eq(entry.targetLedgerEntryId, firstLedgerEntryId),
             after === undefined ? undefined : isUnitAfter(after),
           ),
         )

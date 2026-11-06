@@ -1,5 +1,11 @@
-import type { OAuthScope } from "../../shared/utils/oauth-scopes";
+import type {
+  ExchangeRateDirection,
+  ExchangeUnavailableReason,
+} from "../../shared/contracts/exchange-rates";
+import type { PointHistoryKind } from "../../shared/contracts/point-history";
 import type { PointsErrorCode } from "../../shared/contracts/problem-details";
+import type { SearchResultItem } from "../../shared/contracts/search";
+import type { OAuthScope } from "../../shared/utils/oauth-scopes";
 import { en } from "./en";
 import { ja } from "./ja";
 import { useLanguage } from "./language";
@@ -17,6 +23,8 @@ export interface Messages {
   format: {
     /** 丸めた百分率の前に付ける語。 */
     approximately: string;
+    /** 割合。`{fraction}`は分数、`{percent}`は百分率。 */
+    share: string;
   };
   common: {
     /** 閉じるボタンの名前。 */
@@ -197,6 +205,213 @@ export interface Messages {
     settings: string;
     connections: string;
     managed: string;
+    autoDistribution: string;
+    exchange: string;
+    transfer: string;
+    criterionManage: string;
+    packageManage: string;
+  };
+  /** APIが日本語で返す名前の、表示言語での名前。`{label}`は匿名名の英字。 */
+  displayNames: {
+    provisionalUser: string;
+    anonymousCriterion: string;
+    anonymousPackage: string;
+  };
+  copy: {
+    userId: string;
+    criterionId: string;
+    packageId: string;
+    url: string;
+    copied: string;
+    failed: string;
+  };
+  pagination: {
+    label: string;
+    previous: string;
+    next: string;
+    /** `{page}`は現在のページ。 */
+    page: string;
+  };
+  /** 利用者・評価軸・パッケージの公開画面に共通する表示。 */
+  targets: {
+    types: Record<SearchResultItem["type"], string>;
+    /** `{id}`はID。 */
+    id: string;
+    userId: string;
+    criterionId: string;
+    packageId: string;
+    description: string;
+    relatedUrl: string;
+    status: string;
+    active: string;
+    inactive: string;
+    private: string;
+    editable: string;
+    privateUser: string;
+    hidden: string;
+    admins: string;
+    /** `{addedAt}`は管理者へ追加した日時。 */
+    addedAt: string;
+    updatedBy: string;
+    createdAt: string;
+    updatedAt: string;
+    version: string;
+  };
+  userProfile: {
+    title: string;
+    tabs: string;
+    profileTab: string;
+    historyTab: string;
+    basicInfo: string;
+    displayName: string;
+    points: string;
+    pointsEmpty: string;
+    balance: string;
+    evaluationTotal: string;
+    pointPackages: string;
+    pointPackagesEmpty: string;
+    autoDistribution: string;
+    autoDistributionUnset: string;
+    enabled: string;
+    disabled: string;
+    /** `{state}`は有効・無効、`{value}`は割合。 */
+    distributionPercent: string;
+    /** `{state}`は有効・無効、`{value}`は固定額。 */
+    distributionFixedAmount: string;
+    effectiveAt: string;
+    connections: string;
+    connectionsEmpty: string;
+    accountsService: string;
+    accountsProfile: string;
+    unknownService: string;
+    verificationStatus: Record<"verified" | "unverified", string>;
+    verificationMethods: Record<"oauth" | "bidirectional_link" | "dns_txt", string>;
+    /** `{method}`は証明方法、`{verifiedAt}`は成功日時。 */
+    verification: string;
+    /** `{linkedAt}`は連携日時。 */
+    linkedAt: string;
+  };
+  history: {
+    kind: string;
+    allKinds: string;
+    kinds: Record<PointHistoryKind, string>;
+    criterion: string;
+    allCriteria: string;
+    entryFiltered: string;
+    clearEntry: string;
+    empty: string;
+    correction: string;
+    /** `{month}`は評価対象月。 */
+    evaluationMonth: string;
+    /** `{at}`は評価日時。 */
+    evaluationAt: string;
+    /** `{name}`は精算したサービスの名前。 */
+    settlementClient: string;
+    /** `{previous}`は訂正前、`{current}`は訂正後の額。 */
+    correctionAmounts: string;
+    originalEntry: string;
+  };
+  criterion: {
+    title: string;
+    basicInfo: string;
+    inactiveNotice: string;
+    allowed: string;
+    notAllowed: string;
+    transferEnabled: string;
+    exchangeEnabled: string;
+    buyNowEnabled: string;
+    autoDistributionMode: string;
+    autoDistributionModes: Record<"OWN_SHARE" | "ADDITIONAL_ISSUANCE", string>;
+    minimumUnit: string;
+    minimumUnitDescription: string;
+    actions: string;
+    transfer: string;
+    transferDisabled: string;
+    exchangeFrom: string;
+    exchangeTo: string;
+    exchangeDisabled: string;
+    exchangeRates: string;
+    exchangeRatesFrom: string;
+    exchangeRatesTo: string;
+    manage: string;
+    people: string;
+    statusChangedBy: string;
+    noStatusChange: string;
+    monthlySettings: string;
+    monthlySettingsEmpty: string;
+    month: string;
+    monthInvalid: string;
+    filter: string;
+    evaluationModes: Record<"DIRECT" | "SUBSTITUTION", string>;
+    source: string;
+    sourceHidden: string;
+    /** `{coefficient}`は係数。 */
+    coefficient: string;
+  };
+  exchangeRates: {
+    title: string;
+    /** `{name}`は評価軸の名前。 */
+    titleOf: string;
+    backToCriterion: string;
+    direction: string;
+    bothDirections: string;
+    directions: Record<ExchangeRateDirection, string>;
+    to: string;
+    /** `{multiplier}`は倍率。 */
+    multiplier: string;
+    statuses: Record<"ACTIVE" | "DISABLED", string>;
+    available: string;
+    unavailableReasons: Record<ExchangeUnavailableReason, string>;
+    empty: string;
+  };
+  pointPackage: {
+    title: string;
+    basicInfo: string;
+    inactiveNotice: string;
+    actions: string;
+    addToOfficial: string;
+    alreadyRegistered: string;
+    /** `{limit}`は登録できる最大件数。 */
+    limitReached: string;
+    manage: string;
+    components: string;
+    componentTypes: Record<"AXIS" | "PACKAGE", string>;
+    calculation: string;
+    calculationDescription: string;
+  };
+  search: {
+    query: string;
+    placeholder: string;
+    submit: string;
+    types: string;
+    status: string;
+    statuses: Record<"ALL" | "ACTIVE" | "INACTIVE", string>;
+    visibility: string;
+    visibilities: Record<"ALL" | "PUBLIC" | "PRIVATE", string>;
+    permission: string;
+    permissions: Record<"ALL" | "EDITABLE" | "NOT_EDITABLE", string>;
+    sort: string;
+    sorts: Record<"RELEVANCE" | "NAME" | "CREATED_AT_ASC" | "CREATED_AT_DESC", string>;
+    empty: string;
+    exchangeRates: string;
+    manage: string;
+  };
+  commandDialog: {
+    title: string;
+    input: string;
+    placeholder: string;
+    guide: string;
+    searching: string;
+    empty: string;
+    list: string;
+    results: string;
+    /** `{name}`は評価軸の名前。 */
+    exchangeRatesOf: string;
+    searchSection: string;
+    /** `{q}`は検索語。 */
+    allResults: string;
+    destinations: string;
+    home: string;
   };
   welcome: {
     title: string;

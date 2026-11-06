@@ -1,7 +1,12 @@
 import { Hono } from "hono";
-import { describeRoute } from "hono-openapi";
+import { describeRoute, resolver } from "hono-openapi";
 import * as v from "valibot";
 
+import {
+  EXCHANGE_RATE_DIRECTIONS,
+  type ExchangeRate,
+  exchangeRatesBodySchema,
+} from "../../../shared/contracts/exchange-rates";
 import {
   EXCHANGE_RATE_STATUSES,
   type ExchangeRatePair,
@@ -14,7 +19,7 @@ import type { V1Env } from "../api-env";
 import { auditContextOf } from "../audit-context";
 import { optionalReadScope, requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
-import { requestValidator } from "../openapi";
+import { problemResponses, requestValidator } from "../openapi";
 import { positiveAmountSchema } from "../request-schemas";
 import { pageResponse, successResponse } from "../success-response";
 
@@ -29,9 +34,11 @@ export interface ExchangeRateRouteDependencies {
 
 /**
  * 交換倍率の一覧の取得が受け付ける本文。
+ * 指定した軸が交換元か交換先かで絞り込める。
  */
 const listSchema = v.object({
   page: v.optional(v.pipe(v.number(), v.safeInteger(), v.minValue(1)), 1),
+  direction: v.optional(v.picklist(EXCHANGE_RATE_DIRECTIONS)),
 });
 
 /**
@@ -119,6 +126,21 @@ export function createExchangeRateRoutes({
       describeRoute({
         operationId: "listExchangeRates",
         summary: "List exchange rates of an evaluation criterion",
+        responses: {
+          200: {
+            description: "A page of the exchange rates whose both criteria the viewer can see",
+            content: { "application/json": { schema: resolver(exchangeRatesBodySchema) } },
+          },
+          ...problemResponses({
+            400: "Malformed request",
+            401: "Invalid access token",
+            404: "The evaluation criterion does not exist, or is private and the viewer cannot manage it",
+            413: "Request body too large",
+            415: "Content type unsupported",
+            422: "Validation failed",
+            429: "Rate limited",
+          }),
+        },
       }),
       optionalReadScope,
       jsonBody(),
@@ -129,10 +151,10 @@ export function createExchangeRateRoutes({
           {
             id: c.req.param("evaluationCriterionId"),
             viewerId: c.var.sessionUser?.id ?? null,
-            page: c.req.valid("json").page,
+            ...c.req.valid("json"),
           },
         );
-        return pageResponse(c, views, pageInfo);
+        return pageResponse<ExchangeRate[]>(c, views, pageInfo);
       },
     )
     .patch(

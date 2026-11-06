@@ -1,3 +1,4 @@
+import { QueryObserver } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vite-plus/test";
 
@@ -44,5 +45,23 @@ describe("Points独自APIの取得の設定", () => {
       credentials: "omit",
       signal: expect.any(AbortSignal),
     });
+  });
+
+  it("前の結果を残す指定では、同じ経路の条件を変えた取得中は前の結果を表示し、別の経路へ移ったら残さない", () => {
+    const queryClient = createQueryClient();
+    const firstPage = { data: ["page_1"], meta: { requestId: "req_1" } };
+    const pageOf = (path: string, page: number) =>
+      apiQueryOptions({ path, body: { page }, access: "public", keepPreviousPage: true });
+    queryClient.setQueryData(pageOf("/criteria/a", 1).queryKey, firstPage);
+    // 取得を始めずに、表示する結果だけを確かめる。
+    const observer = new QueryObserver(queryClient, {
+      ...pageOf("/criteria/a", 1),
+      enabled: false,
+    });
+
+    observer.setOptions({ ...pageOf("/criteria/a", 2), enabled: false });
+    expect(observer.getCurrentResult()).toMatchObject({ data: firstPage, isPlaceholderData: true });
+    observer.setOptions({ ...pageOf("/criteria/b", 1), enabled: false });
+    expect(observer.getCurrentResult().data).toBeUndefined();
   });
 });

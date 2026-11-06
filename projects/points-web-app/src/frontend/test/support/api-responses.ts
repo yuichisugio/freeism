@@ -1,4 +1,7 @@
-import { HttpResponse } from "msw";
+import { http, HttpResponse } from "msw";
+import { vi } from "vite-plus/test";
+
+import { server } from "./msw-server";
 
 /**
  * Points独自APIのProblem Details（`application/problem+json`）の失敗の応答を作る。
@@ -26,4 +29,56 @@ export function sequentialResponses(responses: (() => Response)[]): () => Respon
     count += 1;
     return responses[Math.min(count, responses.length) - 1]!();
   };
+}
+
+// --------------------------------------------------
+
+/**
+ * 一覧のページ情報の既定の値。
+ */
+const FIRST_PAGE_META = {
+  requestId: "req_1",
+  page: 1,
+  pageSize: 20,
+  hasPrevious: false,
+  hasNext: false,
+};
+
+/**
+ * 成功の本文`{ data, meta }`を作る。
+ * `meta`には、既定の1ページ目のページ情報に`meta`を重ねる。
+ */
+export function bodyOf(data: unknown, meta: Record<string, unknown> = {}) {
+  return { data, meta: { ...FIRST_PAGE_META, ...meta } };
+}
+
+/**
+ * 指定した経路の`QUERY`に`respond`の応答を返し、送られた本文を順に記録した配列を返す。
+ * `respond`は要求の本文を受け取り、応答を返す。
+ */
+export function mockQuery(
+  path: string,
+  respond: (body: Record<string, unknown>) => Response | Promise<Response>,
+): Record<string, unknown>[] {
+  const bodies: Record<string, unknown>[] = [];
+  server.use(
+    http.all(`/api/v1${path}`, async ({ request }) => {
+      const body = (await request.json()) as Record<string, unknown>;
+      bodies.push(body);
+      return respond(body);
+    }),
+  );
+  return bodies;
+}
+
+/**
+ * `fetch()`へ渡した設定を、APIの経路ごとに記録する。
+ * MSWが受け取る要求は`credentials`を保たないため、Cookieを送るかは`fetch()`の設定で確かめる。
+ */
+export function spyApiCredentials(): (path: string) => (RequestCredentials | undefined)[] {
+  const fetchSpy = vi.spyOn(globalThis, "fetch");
+  return (path) =>
+    fetchSpy.mock.calls
+      .filter(([input]) => input === `/api/v1${path}`)
+      .map(([, init]) => init?.credentials);
 }

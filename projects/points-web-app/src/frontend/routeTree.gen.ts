@@ -25,8 +25,17 @@ import { Route as DocsUsageRouteImport } from './routes/docs/usage'
 import { Route as NotificationsIndexRouteImport } from './routes/notifications/index'
 import { Route as OauthConsentRouteImport } from './routes/oauth/consent'
 import { Route as SettingsIndexRouteImport } from './routes/settings/index'
+import { Route as SettingsAutoDistributionRouteImport } from './routes/settings/auto-distribution'
 import { Route as SettingsConnectionsRouteImport } from './routes/settings/connections'
+import { Route as SettingsExchangeRouteImport } from './routes/settings/exchange'
 import { Route as SettingsManagedRouteImport } from './routes/settings/managed'
+import { Route as SettingsTransferRouteImport } from './routes/settings/transfer'
+import { Route as UserProfileUserIdRouteImport } from './routes/user-profile/$userId'
+import { Route as CriteriaEvaluationCriterionIdIndexRouteImport } from './routes/criteria/$evaluationCriterionId/index'
+import { Route as CriteriaEvaluationCriterionIdExchangeRatesRouteImport } from './routes/criteria/$evaluationCriterionId/exchange-rates'
+import { Route as CriteriaEvaluationCriterionIdManageRouteImport } from './routes/criteria/$evaluationCriterionId/manage'
+import { Route as PackagePointPackageIdIndexRouteImport } from './routes/package/$pointPackageId/index'
+import { Route as PackagePointPackageIdManageRouteImport } from './routes/package/$pointPackageId/manage'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -108,9 +117,20 @@ const SettingsIndexRoute = SettingsIndexRouteImport.update({
   path: '/settings/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsAutoDistributionRoute =
+  SettingsAutoDistributionRouteImport.update({
+    id: '/settings/auto-distribution',
+    path: '/settings/auto-distribution',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const SettingsConnectionsRoute = SettingsConnectionsRouteImport.update({
   id: '/settings/connections',
   path: '/settings/connections',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsExchangeRoute = SettingsExchangeRouteImport.update({
+  id: '/settings/exchange',
+  path: '/settings/exchange',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsManagedRoute = SettingsManagedRouteImport.update({
@@ -118,6 +138,46 @@ const SettingsManagedRoute = SettingsManagedRouteImport.update({
   path: '/settings/managed',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsTransferRoute = SettingsTransferRouteImport.update({
+  id: '/settings/transfer',
+  path: '/settings/transfer',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UserProfileUserIdRoute = UserProfileUserIdRouteImport.update({
+  id: '/user-profile/$userId',
+  path: '/user-profile/$userId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CriteriaEvaluationCriterionIdIndexRoute =
+  CriteriaEvaluationCriterionIdIndexRouteImport.update({
+    id: '/criteria/$evaluationCriterionId/',
+    path: '/criteria/$evaluationCriterionId/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const CriteriaEvaluationCriterionIdExchangeRatesRoute =
+  CriteriaEvaluationCriterionIdExchangeRatesRouteImport.update({
+    id: '/criteria/$evaluationCriterionId/exchange-rates',
+    path: '/criteria/$evaluationCriterionId/exchange-rates',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const CriteriaEvaluationCriterionIdManageRoute =
+  CriteriaEvaluationCriterionIdManageRouteImport.update({
+    id: '/criteria/$evaluationCriterionId/manage',
+    path: '/criteria/$evaluationCriterionId/manage',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const PackagePointPackageIdIndexRoute =
+  PackagePointPackageIdIndexRouteImport.update({
+    id: '/package/$pointPackageId/',
+    path: '/package/$pointPackageId/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const PackagePointPackageIdManageRoute =
+  PackagePointPackageIdManageRouteImport.update({
+    id: '/package/$pointPackageId/manage',
+    path: '/package/$pointPackageId/manage',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -133,11 +193,20 @@ export interface FileRoutesByFullPath {
   '/docs/concept': typeof DocsConceptRoute
   '/docs/usage': typeof DocsUsageRoute
   '/oauth/consent': typeof OauthConsentRoute
+  '/settings/auto-distribution': typeof SettingsAutoDistributionRoute
   '/settings/connections': typeof SettingsConnectionsRoute
+  '/settings/exchange': typeof SettingsExchangeRoute
   '/settings/managed': typeof SettingsManagedRoute
+  '/settings/transfer': typeof SettingsTransferRoute
+  '/user-profile/$userId': typeof UserProfileUserIdRoute
   '/docs/': typeof DocsIndexRoute
   '/notifications/': typeof NotificationsIndexRoute
   '/settings/': typeof SettingsIndexRoute
+  '/criteria/$evaluationCriterionId/exchange-rates': typeof CriteriaEvaluationCriterionIdExchangeRatesRoute
+  '/criteria/$evaluationCriterionId/manage': typeof CriteriaEvaluationCriterionIdManageRoute
+  '/package/$pointPackageId/manage': typeof PackagePointPackageIdManageRoute
+  '/criteria/$evaluationCriterionId/': typeof CriteriaEvaluationCriterionIdIndexRoute
+  '/package/$pointPackageId/': typeof PackagePointPackageIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -153,11 +222,20 @@ export interface FileRoutesByTo {
   '/docs/concept': typeof DocsConceptRoute
   '/docs/usage': typeof DocsUsageRoute
   '/oauth/consent': typeof OauthConsentRoute
+  '/settings/auto-distribution': typeof SettingsAutoDistributionRoute
   '/settings/connections': typeof SettingsConnectionsRoute
+  '/settings/exchange': typeof SettingsExchangeRoute
   '/settings/managed': typeof SettingsManagedRoute
+  '/settings/transfer': typeof SettingsTransferRoute
+  '/user-profile/$userId': typeof UserProfileUserIdRoute
   '/docs': typeof DocsIndexRoute
   '/notifications': typeof NotificationsIndexRoute
   '/settings': typeof SettingsIndexRoute
+  '/criteria/$evaluationCriterionId/exchange-rates': typeof CriteriaEvaluationCriterionIdExchangeRatesRoute
+  '/criteria/$evaluationCriterionId/manage': typeof CriteriaEvaluationCriterionIdManageRoute
+  '/package/$pointPackageId/manage': typeof PackagePointPackageIdManageRoute
+  '/criteria/$evaluationCriterionId': typeof CriteriaEvaluationCriterionIdIndexRoute
+  '/package/$pointPackageId': typeof PackagePointPackageIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -174,11 +252,20 @@ export interface FileRoutesById {
   '/docs/concept': typeof DocsConceptRoute
   '/docs/usage': typeof DocsUsageRoute
   '/oauth/consent': typeof OauthConsentRoute
+  '/settings/auto-distribution': typeof SettingsAutoDistributionRoute
   '/settings/connections': typeof SettingsConnectionsRoute
+  '/settings/exchange': typeof SettingsExchangeRoute
   '/settings/managed': typeof SettingsManagedRoute
+  '/settings/transfer': typeof SettingsTransferRoute
+  '/user-profile/$userId': typeof UserProfileUserIdRoute
   '/docs/': typeof DocsIndexRoute
   '/notifications/': typeof NotificationsIndexRoute
   '/settings/': typeof SettingsIndexRoute
+  '/criteria/$evaluationCriterionId/exchange-rates': typeof CriteriaEvaluationCriterionIdExchangeRatesRoute
+  '/criteria/$evaluationCriterionId/manage': typeof CriteriaEvaluationCriterionIdManageRoute
+  '/package/$pointPackageId/manage': typeof PackagePointPackageIdManageRoute
+  '/criteria/$evaluationCriterionId/': typeof CriteriaEvaluationCriterionIdIndexRoute
+  '/package/$pointPackageId/': typeof PackagePointPackageIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -196,11 +283,20 @@ export interface FileRouteTypes {
     | '/docs/concept'
     | '/docs/usage'
     | '/oauth/consent'
+    | '/settings/auto-distribution'
     | '/settings/connections'
+    | '/settings/exchange'
     | '/settings/managed'
+    | '/settings/transfer'
+    | '/user-profile/$userId'
     | '/docs/'
     | '/notifications/'
     | '/settings/'
+    | '/criteria/$evaluationCriterionId/exchange-rates'
+    | '/criteria/$evaluationCriterionId/manage'
+    | '/package/$pointPackageId/manage'
+    | '/criteria/$evaluationCriterionId/'
+    | '/package/$pointPackageId/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -216,11 +312,20 @@ export interface FileRouteTypes {
     | '/docs/concept'
     | '/docs/usage'
     | '/oauth/consent'
+    | '/settings/auto-distribution'
     | '/settings/connections'
+    | '/settings/exchange'
     | '/settings/managed'
+    | '/settings/transfer'
+    | '/user-profile/$userId'
     | '/docs'
     | '/notifications'
     | '/settings'
+    | '/criteria/$evaluationCriterionId/exchange-rates'
+    | '/criteria/$evaluationCriterionId/manage'
+    | '/package/$pointPackageId/manage'
+    | '/criteria/$evaluationCriterionId'
+    | '/package/$pointPackageId'
   id:
     | '__root__'
     | '/'
@@ -236,11 +341,20 @@ export interface FileRouteTypes {
     | '/docs/concept'
     | '/docs/usage'
     | '/oauth/consent'
+    | '/settings/auto-distribution'
     | '/settings/connections'
+    | '/settings/exchange'
     | '/settings/managed'
+    | '/settings/transfer'
+    | '/user-profile/$userId'
     | '/docs/'
     | '/notifications/'
     | '/settings/'
+    | '/criteria/$evaluationCriterionId/exchange-rates'
+    | '/criteria/$evaluationCriterionId/manage'
+    | '/package/$pointPackageId/manage'
+    | '/criteria/$evaluationCriterionId/'
+    | '/package/$pointPackageId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -257,11 +371,20 @@ export interface RootRouteChildren {
   DocsConceptRoute: typeof DocsConceptRoute
   DocsUsageRoute: typeof DocsUsageRoute
   OauthConsentRoute: typeof OauthConsentRoute
+  SettingsAutoDistributionRoute: typeof SettingsAutoDistributionRoute
   SettingsConnectionsRoute: typeof SettingsConnectionsRoute
+  SettingsExchangeRoute: typeof SettingsExchangeRoute
   SettingsManagedRoute: typeof SettingsManagedRoute
+  SettingsTransferRoute: typeof SettingsTransferRoute
+  UserProfileUserIdRoute: typeof UserProfileUserIdRoute
   DocsIndexRoute: typeof DocsIndexRoute
   NotificationsIndexRoute: typeof NotificationsIndexRoute
   SettingsIndexRoute: typeof SettingsIndexRoute
+  CriteriaEvaluationCriterionIdExchangeRatesRoute: typeof CriteriaEvaluationCriterionIdExchangeRatesRoute
+  CriteriaEvaluationCriterionIdManageRoute: typeof CriteriaEvaluationCriterionIdManageRoute
+  PackagePointPackageIdManageRoute: typeof PackagePointPackageIdManageRoute
+  CriteriaEvaluationCriterionIdIndexRoute: typeof CriteriaEvaluationCriterionIdIndexRoute
+  PackagePointPackageIdIndexRoute: typeof PackagePointPackageIdIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -378,6 +501,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings/auto-distribution': {
+      id: '/settings/auto-distribution'
+      path: '/settings/auto-distribution'
+      fullPath: '/settings/auto-distribution'
+      preLoaderRoute: typeof SettingsAutoDistributionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings/connections': {
       id: '/settings/connections'
       path: '/settings/connections'
@@ -385,11 +515,67 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsConnectionsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings/exchange': {
+      id: '/settings/exchange'
+      path: '/settings/exchange'
+      fullPath: '/settings/exchange'
+      preLoaderRoute: typeof SettingsExchangeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings/managed': {
       id: '/settings/managed'
       path: '/settings/managed'
       fullPath: '/settings/managed'
       preLoaderRoute: typeof SettingsManagedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings/transfer': {
+      id: '/settings/transfer'
+      path: '/settings/transfer'
+      fullPath: '/settings/transfer'
+      preLoaderRoute: typeof SettingsTransferRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/user-profile/$userId': {
+      id: '/user-profile/$userId'
+      path: '/user-profile/$userId'
+      fullPath: '/user-profile/$userId'
+      preLoaderRoute: typeof UserProfileUserIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/criteria/$evaluationCriterionId/': {
+      id: '/criteria/$evaluationCriterionId/'
+      path: '/criteria/$evaluationCriterionId'
+      fullPath: '/criteria/$evaluationCriterionId/'
+      preLoaderRoute: typeof CriteriaEvaluationCriterionIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/criteria/$evaluationCriterionId/exchange-rates': {
+      id: '/criteria/$evaluationCriterionId/exchange-rates'
+      path: '/criteria/$evaluationCriterionId/exchange-rates'
+      fullPath: '/criteria/$evaluationCriterionId/exchange-rates'
+      preLoaderRoute: typeof CriteriaEvaluationCriterionIdExchangeRatesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/criteria/$evaluationCriterionId/manage': {
+      id: '/criteria/$evaluationCriterionId/manage'
+      path: '/criteria/$evaluationCriterionId/manage'
+      fullPath: '/criteria/$evaluationCriterionId/manage'
+      preLoaderRoute: typeof CriteriaEvaluationCriterionIdManageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/package/$pointPackageId/': {
+      id: '/package/$pointPackageId/'
+      path: '/package/$pointPackageId'
+      fullPath: '/package/$pointPackageId/'
+      preLoaderRoute: typeof PackagePointPackageIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/package/$pointPackageId/manage': {
+      id: '/package/$pointPackageId/manage'
+      path: '/package/$pointPackageId/manage'
+      fullPath: '/package/$pointPackageId/manage'
+      preLoaderRoute: typeof PackagePointPackageIdManageRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -409,11 +595,23 @@ const rootRouteChildren: RootRouteChildren = {
   DocsConceptRoute: DocsConceptRoute,
   DocsUsageRoute: DocsUsageRoute,
   OauthConsentRoute: OauthConsentRoute,
+  SettingsAutoDistributionRoute: SettingsAutoDistributionRoute,
   SettingsConnectionsRoute: SettingsConnectionsRoute,
+  SettingsExchangeRoute: SettingsExchangeRoute,
   SettingsManagedRoute: SettingsManagedRoute,
+  SettingsTransferRoute: SettingsTransferRoute,
+  UserProfileUserIdRoute: UserProfileUserIdRoute,
   DocsIndexRoute: DocsIndexRoute,
   NotificationsIndexRoute: NotificationsIndexRoute,
   SettingsIndexRoute: SettingsIndexRoute,
+  CriteriaEvaluationCriterionIdExchangeRatesRoute:
+    CriteriaEvaluationCriterionIdExchangeRatesRoute,
+  CriteriaEvaluationCriterionIdManageRoute:
+    CriteriaEvaluationCriterionIdManageRoute,
+  PackagePointPackageIdManageRoute: PackagePointPackageIdManageRoute,
+  CriteriaEvaluationCriterionIdIndexRoute:
+    CriteriaEvaluationCriterionIdIndexRoute,
+  PackagePointPackageIdIndexRoute: PackagePointPackageIdIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

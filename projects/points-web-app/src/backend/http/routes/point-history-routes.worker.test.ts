@@ -1,6 +1,8 @@
 import { env } from "cloudflare:workers";
+import * as v from "valibot";
 import { describe, expect, it } from "vite-plus/test";
 
+import { pointHistoryBodySchema } from "../../../shared/contracts/point-history";
 import { insertEvaluationCriterion } from "../../test/support/evaluation-criteria";
 import { signInAsNewUser } from "../../test/support/oauth-login";
 import {
@@ -16,13 +18,16 @@ const BASE_TIME = Date.UTC(2026, 10, 1);
 
 /**
  * 利用者の履歴を、指定した本文のQUERYで取得する。
+ * 成功の応答の本文は、`shared/contracts`の履歴の本文の定義で検査する。
  */
-function queryHistory(browser: TestBrowser, userId: string, body: object = {}) {
-  return browser.fetch(`/api/v1/users/${userId}/history`, {
+async function queryHistory(browser: TestBrowser, userId: string, body: object = {}) {
+  const response = await browser.fetch(`/api/v1/users/${userId}/history`, {
     method: "QUERY",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
   });
+  if (response.ok) v.parse(pointHistoryBodySchema, await response.clone().json());
+  return response;
 }
 
 /**
@@ -480,6 +485,89 @@ describe("履歴の取得", () => {
     expect(page.meta.hasNext).toBe(false);
   });
 
+  it("増減対象の初回履歴IDで絞り込むと、その増減対象の初回と訂正の履歴だけを新しい順に返す", async () => {
+    const { browser, userId } = await signInAsHistoryOwner();
+    const axis = await insertAxis(userId, `criterion_${crypto.randomUUID()}`, {
+      isBalancePublic: true,
+    });
+    const first = await insertReceivedEntry(userId, BASE_TIME, {
+      evaluationCriterionId: axis,
+      deltaAmount: "10",
+    });
+    await insertReceivedEntry(userId, BASE_TIME, {
+      entryType: "DISTRIBUTION_DEBIT",
+      evaluationCriterionId: axis,
+      deltaAmount: "-2",
+      affectsEvaluationTotal: false,
+      originLedgerEntryId: first,
+      parentLedgerEntryId: first,
+    });
+    await insertReceivedEntry(userId, BASE_TIME + 1, {
+      evaluationCriterionId: axis,
+      deltaAmount: "20",
+    });
+    await insertCorrectionEntry(userId, BASE_TIME + 2, {
+      evaluationCriterionId: axis,
+      deltaAmount: "-4",
+      target: first,
+      previous: first,
+    });
+    const summaryOf = (page: HistoryPage) =>
+      page.data.map((item) => [
+        item.isCorrection,
+        item.changes.map((change) => change.deltaAmount),
+      ]);
+
+    const ownerPage = await historyOf(browser, userId, { firstLedgerEntryId: first });
+    const publicPage = await historyOf(createTestBrowser(), userId, { firstLedgerEntryId: first });
+    const corrections = await historyOf(browser, userId, {
+      firstLedgerEntryId: first,
+      kind: "DISTRIBUTION",
+    });
+
+    expect(summaryOf(ownerPage)).toEqual([
+      [true, ["-4"]],
+      [false, ["10"]],
+    ]);
+    expect(ownerPage.data[0]!.changes[0]).toMatchObject({
+      firstLedgerEntryId: first,
+      previousAmount: "10",
+      currentAmount: "6",
+    });
+    expect(summaryOf(publicPage)).toEqual(summaryOf(ownerPage));
+    expect(corrections.data).toEqual([]);
+  });
+
+  it("公開の取得で、公開条件を満たさない軸の増減対象を指定すると、200で空の一覧を返す", async () => {
+    const { browser, userId } = await signInAsHistoryOwner();
+    const prefix = `criterion_${crypto.randomUUID()}`;
+    const privateAxis = await insertAxis(userId, `${prefix}-1`, {
+      isPublic: false,
+      isBalancePublic: true,
+    });
+    const hiddenAmountAxis = await insertAxis(userId, `${prefix}-2`);
+    const privateEntry = await insertReceivedEntry(userId, BASE_TIME, {
+      evaluationCriterionId: privateAxis,
+      deltaAmount: "1",
+    });
+    const hiddenAmountEntry = await insertReceivedEntry(userId, BASE_TIME + 1, {
+      evaluationCriterionId: hiddenAmountAxis,
+      deltaAmount: "1",
+    });
+
+    const privatePage = await historyOf(createTestBrowser(), userId, {
+      firstLedgerEntryId: privateEntry,
+    });
+    const hiddenAmountPage = await historyOf(createTestBrowser(), userId, {
+      firstLedgerEntryId: hiddenAmountEntry,
+    });
+    const ownerPage = await historyOf(browser, userId, { firstLedgerEntryId: privateEntry });
+
+    expect(privatePage.data).toEqual([]);
+    expect(hiddenAmountPage.data).toEqual([]);
+    expect(ownerPage.data).toHaveLength(1);
+  });
+
   it("未受領の対象の行は含めず、受領後は受領前に記録した訂正も含めて受領日時とともに返す", async () => {
     const { browser, userId } = await signInAsNewUser();
     const axis = await insertAxis(userId, `criterion_${crypto.randomUUID()}`);
@@ -545,6 +633,8 @@ describe("履歴の取得", () => {
     ["不正な操作の種類", { kind: "CORRECTION" }],
     ["0のページ番号", { page: 0 }],
     ["空の評価軸のID", { evaluationCriterionId: "" }],
+    ["空の初回履歴ID", { firstLedgerEntryId: "" }],
+    ["65文字の初回履歴ID", { firstLedgerEntryId: "x".repeat(65) }],
   ])("%sは、422 VALIDATION_FAILED で拒否する", async (_, body) => {
     const { browser, userId } = await signInAsNewUser();
 

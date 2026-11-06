@@ -68,6 +68,14 @@ export class ApiError extends Error {
 }
 
 /**
+ * 指定した対象が見つからない失敗（`404 RESOURCE_NOT_FOUND`）か。
+ * 公開画面では、存在しない対象と見られない非公開の対象を、同じ見つからない表示にする。
+ */
+export function isResourceNotFound(error: unknown): boolean {
+  return error instanceof ApiError && error.code === "RESOURCE_NOT_FOUND";
+}
+
+/**
  * `Retry-After`の値を、待つ秒数にする。
  * HTTP標準の秒数とHTTP日時を受け付け、過ぎた日時は0秒とする。
  * @see https://www.rfc-editor.org/rfc/rfc9110.html#name-retry-after

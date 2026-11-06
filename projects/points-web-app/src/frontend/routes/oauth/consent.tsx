@@ -9,6 +9,7 @@ import type { SessionUser } from "../../auth/session-user";
 import { LoadState } from "../../components/load-state";
 import { PageLayout } from "../../components/page-layout";
 import { SignInGate } from "../../components/sign-in-gate";
+import { displayUserName } from "../../i18n/display-names";
 import { formatMessage, useMessages } from "../../i18n/messages";
 import { apiQueryOptions } from "../../query/api-query";
 
@@ -63,7 +64,7 @@ function ConsentRequest({ user }: Readonly<{ user: SessionUser }>) {
   return (
     <PageLayout title={messages.oauthConsent.title}>
       <div className="mt-4">
-        <LoadState query={preview} isEmpty={() => false} empty={null}>
+        <LoadState query={preview}>
           {({ data }) => (
             <>
               <h2 className="text-xl font-bold">
@@ -98,7 +99,7 @@ function ConsentRequest({ user }: Readonly<{ user: SessionUser }>) {
               </ul>
               <p className="mt-4 text-sm">
                 {formatMessage(messages.oauthConsent.signedInAs, {
-                  name: user.name,
+                  name: displayUserName(user.name, messages),
                   userId: user.id,
                 })}
               </p>

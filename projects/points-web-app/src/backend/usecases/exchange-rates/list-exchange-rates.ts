@@ -1,4 +1,5 @@
 import {
+  type ExchangeRateDirection,
   type ExchangeRateStatus,
   type ExchangeUnavailableReason,
   findExchangeUnavailableReasons,
@@ -41,6 +42,7 @@ export function canView(criterion: ExchangeRateCriterion): boolean {
 
 /**
  * 指定した軸を交換元または交換先とする交換倍率のうち、両方の軸を閲覧できるものを1ページ分返す。
+ * `direction`を指定すると、指定した軸が交換元（`SOURCE`）または交換先（`TARGET`）の設定に絞り込んでからページに分ける。
  * 指定した軸が存在しない、または閲覧できない場合は`RESOURCE_NOT_FOUND`とする。
  * 編集できるかは、交換先の軸を管理できるかで判定する。
  * 未ログインの閲覧者は`viewerId`を`null`とする。
@@ -49,13 +51,19 @@ export function canView(criterion: ExchangeRateCriterion): boolean {
  */
 export async function listExchangeRates(
   { exchangeRates }: { exchangeRates: ExchangeRateRepository },
-  { id, viewerId, page }: { id: string; viewerId: string | null; page: number },
+  {
+    id,
+    viewerId,
+    page,
+    direction,
+  }: { id: string; viewerId: string | null; page: number; direction?: ExchangeRateDirection },
 ) {
   const criterion = (await exchangeRates.findCriteria([id], viewerId)).get(id);
   if (criterion === undefined || !canView(criterion)) {
     throw new UsecaseError("RESOURCE_NOT_FOUND");
   }
   const listings = await exchangeRates.listByCriterion(id, viewerId, {
+    direction,
     offset: (page - 1) * EXCHANGE_RATE_PAGE_SIZE,
     limit: EXCHANGE_RATE_PAGE_SIZE + 1,
   });

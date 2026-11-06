@@ -2,6 +2,7 @@ import { Chip } from "@heroui/react";
 import { type ReactNode, useId } from "react";
 
 import type { DeviceAccount } from "../auth/accounts";
+import { displayUserName } from "../i18n/display-names";
 import { formatMessage, useMessages } from "../i18n/messages";
 
 /**
@@ -30,7 +31,7 @@ export function DeviceAccountList({
         return (
           <li key={account.sessionToken} className="flex flex-wrap items-center gap-2 py-3">
             <div id={labelId} className="mr-auto flex flex-col">
-              <span className="font-bold">{account.name}</span>
+              <span className="font-bold">{displayUserName(account.name, messages)}</span>
               <span className="text-sm">
                 {formatMessage(messages.accounts.userId, { userId: account.userId })}
               </span>

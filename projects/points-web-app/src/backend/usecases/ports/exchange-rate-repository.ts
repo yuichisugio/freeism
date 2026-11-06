@@ -1,6 +1,7 @@
 import type {
   ExchangeRate,
   ExchangeRateChange,
+  ExchangeRateDirection,
   ExchangeRatePair,
 } from "../../domain/exchange-rates/exchange-rate";
 import type { IdempotencyResult } from "../../domain/idempotency/idempotency-result";
@@ -48,12 +49,13 @@ export interface ExchangeRateRepository {
   /**
    * 指定した軸を交換元または交換先とし、両方の軸を閲覧者が閲覧できる交換倍率を返す。
    * 閲覧できる軸は、公開の軸と、閲覧者が管理できる軸とする。
+   * `direction`を指定すると、指定した軸が交換元（`SOURCE`）または交換先（`TARGET`）の設定だけを返す。
    * 相手の軸の名前・IDの順に並べ、同じ相手では指定した軸が交換元の方向を先にする。
    */
   listByCriterion(
     evaluationCriterionId: string,
     viewerId: string | null,
-    range: { offset: number; limit: number },
+    query: { direction?: ExchangeRateDirection; offset: number; limit: number },
   ): Promise<ExchangeRateListing[]>;
 
   /**

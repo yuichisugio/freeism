@@ -1,13 +1,14 @@
-import { buttonVariants, Button } from "@heroui/react";
+import { buttonVariants, Button, Kbd } from "@heroui/react";
 import { Link } from "@tanstack/react-router";
 import { Bell, BookOpen, Languages, LogIn, Search } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 
 import { useReloadOnUserChange } from "../auth/accounts";
 import { useSessionUser } from "../auth/session-user";
 import { changeLanguage, useLanguage } from "../i18n/language";
 import { useMessages } from "../i18n/messages";
 import { AccountMenu } from "./account-menu";
+import { CommandDialog, useCommandShortcut, useOpenOnCommandShortcut } from "./command-dialog";
 import { LoginDialogProvider, useOpenLogin } from "./login-dialog";
 import { MAIN_CONTENT_ID } from "./page-layout";
 import { UnsavedChangesProvider } from "./unsaved-changes";
@@ -42,6 +43,7 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
 /**
  * 共通のヘッダー。
  * ホーム・検索・ドキュメント・言語の切替と、ログインまたは通知とアカウントのメニューを置く。
+ * 検索は、ボタンかCommand+K（Mac）・Ctrl+Kで、検索と移動のダイアログを開く。
  * スマートフォンの幅では折り返して表示する。
  * 本文へ移るリンクは、URLのハッシュを変えずに本文へフォーカスを移し、画面の移動として未保存の入力の確認を出さない。
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#多言語に対応
@@ -52,6 +54,9 @@ function AppHeader() {
   const openLogin = useOpenLogin();
   const user = useSessionUser();
   const otherLanguage = language === "ja" ? "en" : "ja";
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  useOpenOnCommandShortcut(setIsSearchOpen);
+  const shortcut = useCommandShortcut();
 
   return (
     <header className="border-b border-separator">
@@ -71,10 +76,19 @@ function AppHeader() {
           Freeism Points
         </Link>
         <nav aria-label={messages.header.navigation} className="flex flex-wrap items-center gap-1">
-          <Link to="/search" className={HEADER_LINK_CLASS}>
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-keyshortcuts={shortcut.ariaKeyShortcuts}
+            onPress={() => setIsSearchOpen(true)}
+          >
             <Search aria-hidden="true" size={16} />
             {messages.header.search}
-          </Link>
+            {/* 読み上げには`aria-keyshortcuts`で伝えるため、表示だけにする。 */}
+            <Kbd aria-hidden="true" className="hidden sm:inline-flex">
+              {shortcut.label}
+            </Kbd>
+          </Button>
           <Link to="/docs" className={HEADER_LINK_CLASS}>
             <BookOpen aria-hidden="true" size={16} />
             {messages.staticPages.docs}
@@ -104,6 +118,7 @@ function AppHeader() {
           )}
         </nav>
       </div>
+      <CommandDialog isOpen={isSearchOpen} onOpenChange={setIsSearchOpen} />
     </header>
   );
 }

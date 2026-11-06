@@ -50,6 +50,13 @@ export type ExchangeRateChange = ExchangeRatePair &
   );
 
 /**
+ * 交換倍率の一覧で絞り込む、指定した軸の側。
+ * `SOURCE`は指定した軸を交換元とする設定、`TARGET`は交換先とする設定とする。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#query-apiv1evaluation-criteriaevaluationcriterionidexchange-rates
+ */
+export type ExchangeRateDirection = "SOURCE" | "TARGET";
+
+/**
  * 交換できない理由。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#query-apiv1evaluation-criteriaevaluationcriterionidexchange-rates
  */

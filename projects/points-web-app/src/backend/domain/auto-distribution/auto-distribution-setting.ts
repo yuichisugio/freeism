@@ -14,12 +14,6 @@ export const DISTRIBUTION_BASES = ["PERCENT", "FIXED_AMOUNT"] as const;
 export type DistributionBasis = (typeof DISTRIBUTION_BASES)[number];
 
 /**
- * 1つの設定に登録できる公式パッケージの最大件数。
- * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#公式パッケージの設定自動分配
- */
-export const AUTO_DISTRIBUTION_TARGET_LIMIT = 100;
-
-/**
  * 登録した公式パッケージと配分割合。
  * `weight`は正の安全整数とする。
  */

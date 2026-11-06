@@ -46,6 +46,18 @@ describe("アカウントのメニュー", () => {
     ]);
   });
 
+  it("英語では、初回登録の表示名をボタンとアカウントの一覧で英語で示す", async () => {
+    const user = userEvent.setup();
+    const current = { id: "user_1", name: "仮ユーザー" };
+    mockSignedIn(current);
+    renderRoute("/terms", { language: "en" });
+
+    await user.click(await screen.findByRole("button", { name: "Account menu: Provisional user" }));
+    const menu = await screen.findByRole("menu");
+
+    expect(within(menu).getByRole("menuitemradio", { name: /Provisional user/ })).toBeTruthy();
+  });
+
   it("10件ログイン中なら、追加を止めてログアウトを案内する", async () => {
     const user = userEvent.setup();
     const accounts = Array.from({ length: 10 }, (_, index) => ({

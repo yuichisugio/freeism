@@ -1,7 +1,8 @@
 import BigNumber from "bignumber.js";
 
+import { formatAmountForDisplay } from "../../shared/utils/amount-display";
 import type { Language } from "./language";
-import { MESSAGES } from "./messages";
+import { formatMessage, MESSAGES } from "./messages";
 
 /**
  * 日時の表示形式。
@@ -49,4 +50,35 @@ export function formatPercent(numerator: string, denominator: string, language: 
   const percentText = PERCENT_FORMAT.format(ratio.toFixed() as Intl.StringNumericLiteral);
   const isRounded = !ratio.shiftedBy(2 + PERCENT_FRACTION_DIGITS).isInteger();
   return isRounded ? `${MESSAGES[language].format.approximately}${percentText}` : percentText;
+}
+
+/**
+ * 増減額を、増加には`+`を付けて表示する形にする。
+ * 減少は負の符号、0は符号なしで表示する。
+ * @see ./format.test.ts
+ */
+export function formatDeltaAmount(amount: string): string {
+  const text = formatAmountForDisplay(amount);
+  return text.startsWith("-") || text === "0" ? text : `+${text}`;
+}
+
+/**
+ * 2つの非負の整数の最大公約数を求める。
+ */
+function greatestCommonDivisor(a: number, b: number): number {
+  return b === 0 ? a : greatestCommonDivisor(b, a % b);
+}
+
+/**
+ * 全体に対する割合を、約分した分数と百分率で表示する形にする。
+ * 例えば、全体3のうち1は「1/3・約33.3333%」とする。
+ * @see ../../../docs/specification/v0.2.1/details/all.ja.md#パッケージのプロフィール画面
+ * @see ./format.test.ts
+ */
+export function formatShare(weight: number, totalWeight: number, language: Language): string {
+  const divisor = greatestCommonDivisor(weight, totalWeight) || 1;
+  return formatMessage(MESSAGES[language].format.share, {
+    fraction: `${weight / divisor}/${totalWeight / divisor}`,
+    percent: formatPercent(String(weight), String(totalWeight), language),
+  });
 }

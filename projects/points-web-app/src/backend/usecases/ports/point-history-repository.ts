@@ -26,6 +26,7 @@ export interface PointHistoryQuery {
   isOwner: boolean;
   kind?: PointHistoryKind;
   evaluationCriterionId?: string;
+  firstLedgerEntryId?: string;
   after?: PointHistoryCursor;
   offset: number;
   limit: number;
@@ -40,6 +41,7 @@ export interface PointHistoryRepository {
    * 本人に反映済みの行を実行単位にまとめ、新しい順に`offset`から`limit`件の実行単位の行を返す。
    * 行は実行単位の順に並べ、同じ実行単位の中は評価軸ID・行IDの順とする。
    * 評価軸の絞り込みは、その評価軸の行を含む実行単位を選び、実行単位のほかの評価軸の行も返す。
+   * 増減対象の初回履歴IDの絞り込みは、その増減対象の行を含む実行単位を選ぶ。
    */
   listRows(query: PointHistoryQuery): Promise<PointHistoryRow[]>;
 

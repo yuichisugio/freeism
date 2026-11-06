@@ -1,6 +1,8 @@
 import { env } from "cloudflare:workers";
+import * as v from "valibot";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { pointPackageBodySchema } from "../../../shared/contracts/point-package";
 import { putAutoDistributionSetting } from "../../test/support/auto-distribution";
 import { createEvaluationCriterion, sendJson } from "../../test/support/evaluation-criteria";
 import { signInAsAppAdmin, signInAsNewUser } from "../../test/support/oauth-login";
@@ -73,9 +75,12 @@ function captureAuditLogs(): () => Record<string, unknown>[] {
 
 /**
  * パッケージの詳細を取得する。
+ * 成功の応答の本文は、`shared/contracts`のパッケージの詳細の本文の定義で検査する。
  */
-function queryPackage(browser: TestBrowser, id: string, body: unknown = {}): Promise<Response> {
-  return sendJson(browser, "QUERY", `/api/v1/point-packages/${id}`, body);
+async function queryPackage(browser: TestBrowser, id: string, body: unknown = {}) {
+  const response = await sendJson(browser, "QUERY", `/api/v1/point-packages/${id}`, body);
+  if (response.ok) v.parse(pointPackageBodySchema, await response.clone().json());
+  return response;
 }
 
 /**

@@ -94,4 +94,11 @@ describe("アカウントの選択画面", () => {
     await expect.poll(() => within(screen.getByRole("main")).queryByText("佐藤")).toBeNull();
     expect(reload).not.toHaveBeenCalled();
   });
+
+  it("英語では、初回登録の表示名を英語で示す", async () => {
+    mockSignedIn({ id: "user_1", name: "仮ユーザー" });
+    renderRoute("/account/select", { language: "en" });
+
+    expect((await findAccountRow("Provisional user")).textContent).toContain("user_1");
+  });
 });

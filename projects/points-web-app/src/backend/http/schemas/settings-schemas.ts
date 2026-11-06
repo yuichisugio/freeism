@@ -1,10 +1,8 @@
 import * as v from "valibot";
 
+import { AUTO_DISTRIBUTION_TARGET_LIMIT } from "../../../shared/schemas/auto-distribution";
 import { boundedArray, idSchema } from "../../../shared/schemas/common";
-import {
-  AUTO_DISTRIBUTION_TARGET_LIMIT,
-  DISTRIBUTION_BASES,
-} from "../../domain/auto-distribution/auto-distribution-setting";
+import { DISTRIBUTION_BASES } from "../../domain/auto-distribution/auto-distribution-setting";
 import {
   AUTO_DISTRIBUTION_MODES,
   EVALUATION_CRITERION_STATUSES,

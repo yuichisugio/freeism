@@ -1,6 +1,8 @@
 import { env } from "cloudflare:workers";
+import * as v from "valibot";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { exchangeRatesBodySchema } from "../../../shared/contracts/exchange-rates";
 import { createEvaluationCriterion, sendJson } from "../../test/support/evaluation-criteria";
 import { insertExchangeRate } from "../../test/support/exchange-rates";
 import { signInAsAppAdmin, signInAsNewUser } from "../../test/support/oauth-login";
@@ -32,9 +34,17 @@ async function findRateRows() {
 
 /**
  * 交換倍率の一覧を取得する。
+ * 成功の応答の本文は、`shared/contracts`の交換倍率の一覧の本文の定義で検査する。
  */
-function queryRates(browser: TestBrowser, id: string, body: unknown = {}): Promise<Response> {
-  return sendJson(browser, "QUERY", `/api/v1/evaluation-criteria/${id}/exchange-rates`, body);
+async function queryRates(browser: TestBrowser, id: string, body: unknown = {}) {
+  const response = await sendJson(
+    browser,
+    "QUERY",
+    `/api/v1/evaluation-criteria/${id}/exchange-rates`,
+    body,
+  );
+  if (response.ok) v.parse(exchangeRatesBodySchema, await response.clone().json());
+  return response;
 }
 
 /**
@@ -215,6 +225,46 @@ describe("交換倍率の一覧の取得", () => {
     expect(second.meta).toMatchObject({ hasPrevious: true, hasNext: false });
   });
 
+  it("方向を指定すると、指定した軸が交換元または交換先の設定だけを返し、省略すると両方を返す", async () => {
+    const { browser } = await signInAsNewUser();
+    const anchor = await createEvaluationCriterion(browser, { name: "基準", isPublic: true });
+    const first = await createEvaluationCriterion(browser, { name: "あ", isPublic: true });
+    const second = await createEvaluationCriterion(browser, { name: "い", isPublic: true });
+    const third = await createEvaluationCriterion(browser, { name: "う", isPublic: true });
+    await insertExchangeRate(anchor, first);
+    await insertExchangeRate(first, anchor);
+    await insertExchangeRate(anchor, second);
+    await insertExchangeRate(third, anchor);
+    const pairsOf = async (response: Response) =>
+      (
+        await response.json<{
+          data: {
+            source: { evaluationCriterionId: string };
+            target: { evaluationCriterionId: string };
+          }[];
+        }>()
+      ).data.map((rate) => [rate.source.evaluationCriterionId, rate.target.evaluationCriterionId]);
+
+    const outgoing = await queryRates(browser, anchor, { direction: "SOURCE" });
+    const incoming = await queryRates(browser, anchor, { direction: "TARGET" });
+    const both = await queryRates(browser, anchor);
+
+    expect(await pairsOf(outgoing)).toEqual([
+      [anchor, first],
+      [anchor, second],
+    ]);
+    expect(await pairsOf(incoming)).toEqual([
+      [first, anchor],
+      [third, anchor],
+    ]);
+    expect(await pairsOf(both)).toEqual([
+      [anchor, first],
+      [first, anchor],
+      [anchor, second],
+      [third, anchor],
+    ]);
+  });
+
   it("閲覧できない非公開の軸と、存在しない軸は404を返す", async () => {
     const { browser } = await signInAsNewUser();
     const privateAxis = await createEvaluationCriterion(browser);
@@ -234,6 +284,19 @@ describe("交換倍率の一覧の取得", () => {
 
     expect(response.status).toBe(422);
     expect(await response.json()).toMatchObject({ errors: [{ field: "page" }] });
+  });
+
+  it("不正な方向の要求は、422 VALIDATION_FAILED で拒否する", async () => {
+    const { browser } = await signInAsNewUser();
+    const anchor = await createEvaluationCriterion(browser, { isPublic: true });
+
+    const response = await queryRates(browser, anchor, { direction: "BOTH" });
+
+    expect(response.status).toBe(422);
+    expect(await response.json()).toMatchObject({
+      code: "VALIDATION_FAILED",
+      errors: [{ field: "direction" }],
+    });
   });
 });
 

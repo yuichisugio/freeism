@@ -1,7 +1,11 @@
 import { Hono } from "hono";
-import { describeRoute } from "hono-openapi";
+import { describeRoute, resolver } from "hono-openapi";
 import * as v from "valibot";
 
+import {
+  pointPackageBodySchema,
+  type PointPackageDetail,
+} from "../../../shared/contracts/point-package";
 import { hashCanonicalJson } from "../../../shared/utils/canonical-json-hash";
 import { POINT_PACKAGE_COMPONENT_LIMIT } from "../../domain/point-packages/point-package";
 import type { IdempotencyDependencies } from "../../usecases/idempotency/execute-idempotently";
@@ -19,7 +23,7 @@ import { auditContextOf } from "../audit-context";
 import { optionalReadScope, requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { requireIdempotencyKey } from "../middleware/idempotency-key-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
-import { requestValidator } from "../openapi";
+import { problemResponses, requestValidator } from "../openapi";
 import { deleteQuerySchema, pointPackageNameSchema } from "../request-schemas";
 import {
   pointPackageComponentsSchema,
@@ -120,7 +124,26 @@ export function createPointPackageRoutes(dependencies: PointPackageRouteDependen
     )
     .query(
       "/point-packages/:pointPackageId",
-      describeRoute({ operationId: "getPointPackage", summary: "Get a point package" }),
+      describeRoute({
+        operationId: "getPointPackage",
+        summary: "Get a point package",
+        responses: {
+          200: {
+            description: "The point package and a page of its direct components",
+            content: { "application/json": { schema: resolver(pointPackageBodySchema) } },
+          },
+          ...problemResponses({
+            400: "Malformed request",
+            401: "Invalid access token",
+            404: "The point package does not exist, or is private and the viewer cannot manage it",
+            409: "The package expansion exceeds the count or safe integer limit",
+            413: "Request body too large",
+            415: "Content type unsupported",
+            422: "Validation failed",
+            429: "Rate limited",
+          }),
+        },
+      }),
       optionalReadScope,
       jsonBody(),
       requestValidator("json", querySchema, validationHook),
@@ -138,7 +161,7 @@ export function createPointPackageRoutes(dependencies: PointPackageRouteDependen
             pageSize,
           },
         );
-        return pageResponse(c, view, pageInfo);
+        return pageResponse<PointPackageDetail>(c, view, pageInfo);
       },
     )
     .patch(

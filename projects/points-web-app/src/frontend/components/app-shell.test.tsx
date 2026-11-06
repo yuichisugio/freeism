@@ -33,7 +33,7 @@ describe("共通のヘッダーとフッター", () => {
     const header = await screen.findByRole("banner");
     expect(await within(header).findByRole("button", { name: "ログイン" })).toBeTruthy();
     expect(within(header).getByRole("navigation", { name: "サイト内の移動" })).toBeTruthy();
-    expect(within(header).getByRole("link", { name: "検索" }).getAttribute("href")).toBe("/search");
+    expect(within(header).getByRole("button", { name: "検索" })).toBeTruthy();
     expect(within(header).getByRole("link", { name: "ドキュメント" })).toBeTruthy();
     expect(within(header).getByRole("button", { name: "English" })).toBeTruthy();
     const footer = screen.getByRole("contentinfo");

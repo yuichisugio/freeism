@@ -9,16 +9,13 @@ import type { LedgerEntryType } from "./point-ledger-entry";
  * 自動計算による訂正は、元の操作の種類とする。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#query-apiv1usersuseridhistory
  */
-export const POINT_HISTORY_KINDS = [
-  "DIRECT_EVALUATION",
-  "SUBSTITUTION_EVALUATION",
-  "DISTRIBUTION",
-  "TRANSFER",
-  "EXCHANGE",
-  "SETTLEMENT",
-] as const;
-
-export type PointHistoryKind = (typeof POINT_HISTORY_KINDS)[number];
+export type PointHistoryKind =
+  | "DIRECT_EVALUATION"
+  | "SUBSTITUTION_EVALUATION"
+  | "DISTRIBUTION"
+  | "TRANSFER"
+  | "EXCHANGE"
+  | "SETTLEMENT";
 
 /**
  * ポイント増減履歴の種別ごとの、履歴の操作の種類。

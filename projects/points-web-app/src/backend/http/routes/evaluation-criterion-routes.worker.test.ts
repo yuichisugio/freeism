@@ -1,6 +1,8 @@
 import { env } from "cloudflare:workers";
+import * as v from "valibot";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { evaluationCriterionBodySchema } from "../../../shared/contracts/evaluation-criterion";
 import {
   createEvaluationCriterion,
   insertAdminMember,
@@ -91,9 +93,12 @@ function deleteCriterion(browser: TestBrowser, id: string, expectedVersion: unkn
 
 /**
  * 評価軸の詳細を取得する。
+ * 成功の応答の本文は、`shared/contracts`の評価軸の詳細の本文の定義で検査する。
  */
-function queryCriterion(browser: TestBrowser, id: string, body: unknown = {}): Promise<Response> {
-  return sendJson(browser, "QUERY", `/api/v1/evaluation-criteria/${id}`, body);
+async function queryCriterion(browser: TestBrowser, id: string, body: unknown = {}) {
+  const response = await sendJson(browser, "QUERY", `/api/v1/evaluation-criteria/${id}`, body);
+  if (response.ok) v.parse(evaluationCriterionBodySchema, await response.clone().json());
+  return response;
 }
 
 /**

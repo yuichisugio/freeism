@@ -31,12 +31,14 @@ export async function listPointHistory(
     page,
     kind,
     evaluationCriterionId,
+    firstLedgerEntryId,
   }: {
     userId: string;
     viewerId: string | null;
     page: number;
     kind?: PointHistoryKind;
     evaluationCriterionId?: string;
+    firstLedgerEntryId?: string;
   },
 ): Promise<{
   items: PointHistoryItem[];
@@ -52,6 +54,7 @@ export async function listPointHistory(
     isOwner,
     kind,
     evaluationCriterionId,
+    firstLedgerEntryId,
     offset: (page - 1) * POINT_HISTORY_PAGE_SIZE,
     limit: POINT_HISTORY_PAGE_SIZE + 1,
   });

@@ -34,6 +34,15 @@ export function pageBodySchema<TItem extends v.GenericSchema>(item: TItem) {
 }
 
 /**
+ * 一覧を含む単一の対象の成功の本文。
+ * `data`は単一の対象とし、`meta`には対象の中の一覧のページ情報を入れる。
+ * @see ../../../docs/specification/v0.2.1/details/all.ja.md#成功時の応答
+ */
+export function detailPageBodySchema<TData extends v.GenericSchema>(data: TData) {
+  return v.object({ data, meta: pageMetaSchema });
+}
+
+/**
  * 成功の本文の型。
  * 画面は応答を実行時に検証せず、この型として受け取る。
  */

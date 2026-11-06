@@ -1,7 +1,11 @@
 import { Hono } from "hono";
-import { describeRoute } from "hono-openapi";
+import { describeRoute, resolver } from "hono-openapi";
 import * as v from "valibot";
 
+import {
+  type EvaluationCriterionDetail,
+  evaluationCriterionBodySchema,
+} from "../../../shared/contracts/evaluation-criterion";
 import { hashCanonicalJson } from "../../../shared/utils/canonical-json-hash";
 import { createEvaluationCriterion } from "../../usecases/evaluation-criteria/create-evaluation-criterion";
 import { deleteEvaluationCriterion } from "../../usecases/evaluation-criteria/delete-evaluation-criterion";
@@ -19,7 +23,7 @@ import { auditContextOf } from "../audit-context";
 import { optionalReadScope, requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { requireIdempotencyKey } from "../middleware/idempotency-key-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
-import { requestValidator } from "../openapi";
+import { problemResponses, requestValidator } from "../openapi";
 import {
   deleteQuerySchema,
   evaluationCriterionDescriptionSchema,
@@ -129,6 +133,21 @@ export function createEvaluationCriterionRoutes(
       describeRoute({
         operationId: "getEvaluationCriterion",
         summary: "Get an evaluation criterion",
+        responses: {
+          200: {
+            description: "The evaluation criterion and a page of its monthly evaluation settings",
+            content: { "application/json": { schema: resolver(evaluationCriterionBodySchema) } },
+          },
+          ...problemResponses({
+            400: "Malformed request",
+            401: "Invalid access token",
+            404: "The evaluation criterion does not exist, or is private and the viewer cannot manage it",
+            413: "Request body too large",
+            415: "Content type unsupported",
+            422: "Validation failed",
+            429: "Rate limited",
+          }),
+        },
       }),
       optionalReadScope,
       jsonBody(),
@@ -146,7 +165,7 @@ export function createEvaluationCriterionRoutes(
             ...c.req.valid("json"),
           },
         );
-        return pageResponse(c, view, pageInfo);
+        return pageResponse<EvaluationCriterionDetail>(c, view, pageInfo);
       },
     )
     .patch(

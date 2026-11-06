@@ -190,6 +190,44 @@ describe("OpenAPIの文書", () => {
     });
   });
 
+  it("評価軸・パッケージの詳細、交換倍率の一覧、利用者の履歴は、共通の応答の定義を成功の本文として出す", () => {
+    const expectedRefs = [
+      ["QUERY /api/v1/evaluation-criteria/{evaluationCriterionId}", "EvaluationCriterionBody"],
+      ["QUERY /api/v1/point-packages/{pointPackageId}", "PointPackageBody"],
+      [
+        "QUERY /api/v1/evaluation-criteria/{evaluationCriterionId}/exchange-rates",
+        "ExchangeRatesBody",
+      ],
+      ["QUERY /api/v1/users/{userId}/history", "PointHistoryBody"],
+    ];
+
+    expect(
+      expectedRefs.map(([key]) => [
+        key,
+        schemaRefOf(operations.get(key!)!, "200", "application/json"),
+      ]),
+    ).toEqual(expectedRefs);
+    expect(
+      schemaRefOf(
+        operations.get("QUERY /api/v1/point-packages/{pointPackageId}")!,
+        "409",
+        "application/problem+json",
+      ),
+    ).toBe("ProblemDetails");
+    expect(document.components?.schemas?.PointHistoryBody).toMatchObject({
+      properties: {
+        data: { type: "array", items: { required: expect.arrayContaining(["kind", "changes"]) } },
+        meta: { required: ["requestId", "page", "pageSize", "hasPrevious", "hasNext"] },
+      },
+    });
+    expect(document.components?.schemas?.EvaluationCriterionBody).toMatchObject({
+      properties: {
+        data: { required: expect.arrayContaining(["monthlyEvaluationSettings", "calculation"]) },
+        meta: { required: ["requestId", "page", "pageSize", "hasPrevious", "hasNext"] },
+      },
+    });
+  });
+
   it("本文を検証する操作は、requestBodyを必須として出し、本文のない操作には出さない", () => {
     const operationsWithBody = [...operations.values()].filter(
       (operation) => operation.requestBody !== undefined,

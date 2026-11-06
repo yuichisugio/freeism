@@ -6,6 +6,7 @@ import { CircleUserRound } from "lucide-react";
 import { MAXIMUM_ACCOUNTS } from "../../shared/contracts/auth";
 import { deviceAccountsQueryOptions, useAccountActions } from "../auth/accounts";
 import type { SessionUser } from "../auth/session-user";
+import { displayUserName } from "../i18n/display-names";
 import { formatMessage, useMessages } from "../i18n/messages";
 import { useOpenLogin } from "./login-dialog";
 
@@ -37,6 +38,7 @@ export function AccountMenu({ user }: Readonly<{ user: SessionUser }>) {
   const { switchAccount, signOutAccount, signOutAll, notice, dismissNotice } = useAccountActions();
   const isLimitReached = accounts.length >= MAXIMUM_ACCOUNTS;
   const currentAccount = accounts.find(({ userId }) => userId === user.id);
+  const userName = displayUserName(user.name, messages);
 
   /**
    * 選んだ項目の操作を行う。
@@ -56,9 +58,9 @@ export function AccountMenu({ user }: Readonly<{ user: SessionUser }>) {
   return (
     <>
       <Dropdown>
-        <Button variant="ghost" aria-label={`${messages.header.accountMenu}: ${user.name}`}>
+        <Button variant="ghost" aria-label={`${messages.header.accountMenu}: ${userName}`}>
           <CircleUserRound aria-hidden="true" size={18} />
-          <span className="max-w-40 truncate">{user.name}</span>
+          <span className="max-w-40 truncate">{userName}</span>
         </Button>
         <Dropdown.Popover placement="bottom end">
           <Dropdown.Menu
@@ -77,11 +79,11 @@ export function AccountMenu({ user }: Readonly<{ user: SessionUser }>) {
                 <Dropdown.Item
                   key={account.sessionToken}
                   id={`${SWITCH_PREFIX}${account.sessionToken}`}
-                  textValue={account.name}
+                  textValue={displayUserName(account.name, messages)}
                 >
                   <Dropdown.ItemIndicator />
                   <div className="flex flex-col">
-                    <Label>{account.name}</Label>
+                    <Label>{displayUserName(account.name, messages)}</Label>
                     <Description>
                       {formatMessage(messages.accounts.userId, { userId: account.userId })}
                     </Description>

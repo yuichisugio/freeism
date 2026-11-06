@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { getRouter } from "./router";
+import { searchChoiceOf, searchChoicesOf, searchPageOf, searchTextOf } from "./search-params";
 
 /**
  * Routerのクエリを読んで書き戻した文字列を返す。
@@ -63,5 +64,42 @@ describe("経路のクエリ", () => {
 
   it("値のない項目は書かず、空のクエリは空文字列にする", () => {
     expect(getRouter().options.stringifySearch({ error: undefined })).toBe("");
+  });
+});
+
+/**
+ * 画面の`validateSearch`で使う、クエリの値の読み方を確かめる。
+ */
+describe("クエリの値の読み方", () => {
+  const parse = (searchStr: string) => getRouter().options.parseSearch(searchStr);
+
+  it("検索語は、数値・真偽値として読んだ値も文字列に戻し、複数あれば最初の値とする", () => {
+    expect(searchTextOf(parse("?q=123").q)).toBe("123");
+    expect(searchTextOf(parse("?q=true").q)).toBe("true");
+    expect(searchTextOf(parse("?q=a&q=b").q)).toBe("a");
+    expect(searchTextOf(parse("?q=%E5%B1%B1%E7%94%B0").q)).toBe("山田");
+    expect(searchTextOf(parse("").q)).toBeUndefined();
+  });
+
+  it("ページは2以上の整数だけを読み、1ページ目と正しくない値は書かない", () => {
+    expect(searchPageOf(parse("?page=3").page)).toBe(3);
+    expect(searchPageOf(parse("?page=1").page)).toBeUndefined();
+    expect(searchPageOf(parse("?page=0").page)).toBeUndefined();
+    expect(searchPageOf(parse("?page=1.5").page)).toBeUndefined();
+    expect(searchPageOf(parse("?page=x").page)).toBeUndefined();
+  });
+
+  it("選択肢は、1件でも複数でも、選択肢にある値だけを選択肢の順に読む", () => {
+    const choices = ["USER", "EVALUATION_CRITERION", "POINT_PACKAGE"] as const;
+
+    expect(searchChoicesOf(parse("?types=POINT_PACKAGE").types, choices)).toEqual([
+      "POINT_PACKAGE",
+    ]);
+    expect(
+      searchChoicesOf(parse("?types=POINT_PACKAGE&types=USER&types=USER&types=x").types, choices),
+    ).toEqual(["USER", "POINT_PACKAGE"]);
+    expect(searchChoicesOf(parse("?types=x").types, choices)).toBeUndefined();
+    expect(searchChoiceOf(parse("?sort=NAME").sort, ["NAME", "CREATED_AT_ASC"])).toBe("NAME");
+    expect(searchChoiceOf(parse("?sort=name").sort, ["NAME"])).toBeUndefined();
   });
 });
