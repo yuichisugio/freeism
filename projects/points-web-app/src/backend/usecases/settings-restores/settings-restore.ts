@@ -70,7 +70,7 @@ export async function previewSettingsRestore(
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#post-apiv1mesettings-restores
  * @see ../../http/routes/settings-restore-routes.worker.test.ts
  */
-export async function commitSettingsRestore(
+export async function restoreSettings(
   {
     idempotency,
     logWriter,
@@ -101,7 +101,7 @@ export async function commitSettingsRestore(
     execute: () =>
       runAudited(
         logWriter,
-        { ...audit, operation: "commitSettingsRestore", resourceType: "SETTINGS_RESTORE" },
+        { ...audit, operation: "restoreSettings", resourceType: "SETTINGS_RESTORE" },
         async () => {
           const plan = await planSettingsRestore(dependencies, {
             actorId,

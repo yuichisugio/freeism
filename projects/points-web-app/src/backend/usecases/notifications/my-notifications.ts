@@ -38,7 +38,7 @@ export type NotificationDetail = NotificationListItem & { content: AnnouncementC
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#query-apiv1menotifications
  * @see ../../http/routes/notification-routes.worker.test.ts
  */
-export async function listMyNotifications(
+export async function listNotifications(
   notifications: NotificationRepository,
   search: NotificationSearch,
 ): Promise<{ items: NotificationListItem[]; hasNext: boolean; unreadCount: number }> {
@@ -56,7 +56,7 @@ export async function listMyNotifications(
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#query-apiv1menotificationsnotificationid
  * @see ../../http/routes/notification-routes.worker.test.ts
  */
-export async function getMyNotification(
+export async function getNotification(
   notifications: NotificationRepository,
   { userId, notificationId }: { userId: string; notificationId: string },
 ): Promise<NotificationDetail> {
@@ -79,7 +79,7 @@ export function describeNotificationDetail(found: ReceivedNotification): Notific
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#patch-apiv1menotificationsnotificationid
  * @see ../../http/routes/notification-routes.worker.test.ts
  */
-export async function updateMyNotification(
+export async function updateNotification(
   notifications: NotificationRepository,
   {
     userId,
@@ -102,7 +102,7 @@ export async function updateMyNotification(
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#post-apiv1menotificationsread-all
  * @see ../../http/routes/notification-routes.worker.test.ts
  */
-export async function markAllMyNotificationsRead(
+export async function markAllNotificationsRead(
   notifications: NotificationRepository,
   { userId, now }: { userId: string; now: number },
 ): Promise<{ unreadCount: number }> {
@@ -115,7 +115,7 @@ export async function markAllMyNotificationsRead(
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#delete-apiv1menotificationsnotificationid
  * @see ../../http/routes/notification-routes.worker.test.ts
  */
-export async function deleteMyNotification(
+export async function deleteNotification(
   notifications: NotificationRepository,
   { userId, notificationId }: { userId: string; notificationId: string },
 ): Promise<void> {

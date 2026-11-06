@@ -384,7 +384,7 @@ describe("パッケージのCSVの確定", () => {
     expect(await packageExists(deleted)).toBe(false);
     expect(auditLogs()).toEqual([
       expect.objectContaining({
-        operation: "commitPointPackagesCsv",
+        operation: "importPointPackagesCsv",
         resourceType: "POINT_PACKAGE",
         outcome: "SUCCESS",
         affectedCount: 3,

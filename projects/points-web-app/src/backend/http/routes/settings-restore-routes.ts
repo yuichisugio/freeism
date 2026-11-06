@@ -23,7 +23,7 @@ import type { AuditContext, LogWriter } from "../../usecases/ports/log-writer";
 import type { SettingsRestoreRepository } from "../../usecases/ports/settings-restore-repository";
 import type { RestoreSettings } from "../../usecases/settings-restores/plan-settings-restore";
 import {
-  commitSettingsRestore,
+  restoreSettings,
   previewSettingsRestore,
 } from "../../usecases/settings-restores/settings-restore";
 import type { V1Env } from "../api-env";
@@ -235,8 +235,8 @@ export function createSettingsRestoreRoutes(dependencies: SettingsRestoreRouteDe
     .post(
       "/me/settings-restores",
       describeRoute({
-        operationId: "commitSettingsRestore",
-        summary: "Commit a settings restore",
+        operationId: "restoreSettings",
+        summary: "Restore settings",
         responses: {
           200: jsonResponse("The restored targets", settingsRestoreResultBodySchema),
           ...problemResponses({
@@ -255,7 +255,7 @@ export function createSettingsRestoreRoutes(dependencies: SettingsRestoreRouteDe
         const { settings, validationHash } = c.req.valid("json");
         const actorId = sessionUserOf(c).id;
         const settingsHash = await hashCanonicalJson(settings);
-        const result = await commitSettingsRestore(
+        const result = await restoreSettings(
           {
             ...planningOf(c.env),
             idempotency: dependencies.createIdempotencyDependencies(c.env, auditContextOf(c)),

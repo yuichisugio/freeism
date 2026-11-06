@@ -461,7 +461,7 @@ describe("別の本人への設定復元", () => {
     expect(await exportedSettingsOf(owner.browser)).toEqual(settings);
     expect(auditLogs()).toContainEqual(
       expect.objectContaining({
-        operation: "commitSettingsRestore",
+        operation: "restoreSettings",
         outcome: "SUCCESS",
         affectedCount: 6,
       }),

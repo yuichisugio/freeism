@@ -89,7 +89,7 @@ export function createPointAccountRoutes({
       .get(
         "/users/:userId/points/:evaluationCriterionId/badge",
         describeRoute({
-          operationId: "getPublicPointBadge",
+          operationId: "getPointBadge",
           summary: "Get a public point badge",
           description:
             "Returns the badge in the endpoint format of Shields.io, not wrapped in data and meta.",

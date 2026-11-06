@@ -157,7 +157,7 @@ function RestoreSection({ userId }: Readonly<{ userId: string }>) {
   const operation = usePreviewCommit<RestoreRequest, SettingsRestorePreview, SettingsRestoreResult>(
     {
       userId,
-      operationId: "commitSettingsRestore",
+      operationId: "restoreSettings",
       previewPath: "/me/settings-restores/preview",
       commitPath: "/me/settings-restores",
       onCompleted: setRestored,

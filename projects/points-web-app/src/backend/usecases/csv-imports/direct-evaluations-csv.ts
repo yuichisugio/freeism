@@ -120,7 +120,7 @@ export async function previewDirectEvaluationsCsv(
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#post-apiv1csv-importsoperation
  * @see ../../http/routes/csv-import-direct-evaluations.worker.test.ts
  */
-export function commitDirectEvaluationsCsv(
+export function importDirectEvaluationsCsv(
   deps: DirectEvaluationCommitDependencies,
   {
     actorId,
@@ -145,7 +145,7 @@ export function commitDirectEvaluationsCsv(
       request,
       audit: {
         ...audit,
-        operation: "commitDirectEvaluationsCsv",
+        operation: "importDirectEvaluationsCsv",
         resourceType: "DIRECT_EVALUATION",
       },
     },

@@ -531,7 +531,7 @@ describe("ポイントの交換のCSV", () => {
       JSON.stringify([
         {
           userId: "user_1",
-          operationId: "commitExchangesCsv",
+          operationId: "importExchangesCsv",
           path: "/csv-imports/exchanges",
           idempotencyKey: "key-saved",
           createdAt: "2026-11-01T00:00:00.000Z",
@@ -570,7 +570,7 @@ describe("ポイントの交換のCSV", () => {
       JSON.stringify([
         {
           userId: "user_1",
-          operationId: "commitExchangesCsv",
+          operationId: "importExchangesCsv",
           path: "/csv-imports/exchanges",
           idempotencyKey: "key-saved",
           createdAt: "2026-11-01T00:00:00.000Z",

@@ -30,25 +30,25 @@ import {
   requestHashOf,
 } from "../../usecases/csv-imports/csv-import";
 import {
-  commitEvaluationCriteriaCsv,
+  importEvaluationCriteriaCsv,
   previewEvaluationCriteriaCsv,
 } from "../../usecases/csv-imports/evaluation-criteria-csv";
 import {
-  commitExchangeRatesCsv,
+  importExchangeRatesCsv,
   previewExchangeRatesCsv,
 } from "../../usecases/csv-imports/exchange-rates-csv";
 import {
-  commitDirectEvaluationsCsv,
+  importDirectEvaluationsCsv,
   previewDirectEvaluationsCsv,
 } from "../../usecases/csv-imports/direct-evaluations-csv";
-import { commitExchangesCsv, previewExchangesCsv } from "../../usecases/csv-imports/exchanges-csv";
+import { importExchangesCsv, previewExchangesCsv } from "../../usecases/csv-imports/exchanges-csv";
 import {
-  commitMonthlyEvaluationSettingsCsv,
+  importMonthlyEvaluationSettingsCsv,
   previewMonthlyEvaluationSettingsCsv,
 } from "../../usecases/csv-imports/monthly-evaluation-settings-csv";
-import { commitTransfersCsv, previewTransfersCsv } from "../../usecases/csv-imports/transfers-csv";
+import { importTransfersCsv, previewTransfersCsv } from "../../usecases/csv-imports/transfers-csv";
 import {
-  commitPointPackagesCsv,
+  importPointPackagesCsv,
   previewPointPackagesCsv,
 } from "../../usecases/csv-imports/point-packages-csv";
 import type {
@@ -199,8 +199,8 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
     .post(
       "/csv-imports/exchange-rates",
       describeRoute({
-        operationId: "commitExchangeRatesCsv",
-        summary: "Commit an exchange rates CSV import",
+        operationId: "importExchangeRatesCsv",
+        summary: "Import an exchange rates CSV",
         responses: {
           200: jsonResponse("The committed rows", csvChangeCommitBodySchema),
           ...csvCommitProblems,
@@ -214,7 +214,7 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
         const { file, validationHash } = c.req.valid("form");
         const bytes = await bytesOf(file);
         const rows = readCsvRows(bytes, exchangeRateCsv);
-        const result = await commitExchangeRatesCsv(
+        const result = await importExchangeRatesCsv(
           {
             ...commitDependenciesOf(c.env, auditContextOf(c)),
             exchangeRates: dependencies.createExchangeRateRepository(c.env),
@@ -264,8 +264,8 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
     .post(
       "/csv-imports/evaluation-criteria",
       describeRoute({
-        operationId: "commitEvaluationCriteriaCsv",
-        summary: "Commit an evaluation criteria CSV import",
+        operationId: "importEvaluationCriteriaCsv",
+        summary: "Import an evaluation criteria CSV",
         responses: {
           200: jsonResponse("The committed rows", csvChangeCommitBodySchema),
           ...csvCommitProblems,
@@ -280,7 +280,7 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
         const bytes = await bytesOf(file);
         const rows = readCsvRows(bytes, evaluationCriterionCsv);
         assertAdminScopeForChanges(c, rows);
-        const result = await commitEvaluationCriteriaCsv(
+        const result = await importEvaluationCriteriaCsv(
           {
             ...commitDependenciesOf(c.env, auditContextOf(c)),
             criteria: dependencies.createEvaluationCriterionRepository(c.env),
@@ -327,8 +327,8 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
     .post(
       "/csv-imports/point-packages",
       describeRoute({
-        operationId: "commitPointPackagesCsv",
-        summary: "Commit a point packages CSV import",
+        operationId: "importPointPackagesCsv",
+        summary: "Import a point packages CSV",
         responses: {
           200: jsonResponse("The committed rows", csvChangeCommitBodySchema),
           ...csvCommitProblems,
@@ -343,7 +343,7 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
         const bytes = await bytesOf(file);
         const rows = readCsvRows(bytes, pointPackageCsv);
         assertAdminScopeForChanges(c, rows);
-        const result = await commitPointPackagesCsv(
+        const result = await importPointPackagesCsv(
           {
             ...commitDependenciesOf(c.env, auditContextOf(c)),
             pointPackages: dependencies.createPointPackageRepository(c.env),
@@ -389,8 +389,8 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
     .post(
       "/csv-imports/exchanges",
       describeRoute({
-        operationId: "commitExchangesCsv",
-        summary: "Commit an exchanges CSV import",
+        operationId: "importExchangesCsv",
+        summary: "Import an exchanges CSV",
         responses: {
           200: jsonResponse("The progress and committed rows", ledgerCsvCommitBodySchema),
           ...csvCommitProblems,
@@ -404,7 +404,7 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
         const { file, validationHash } = c.req.valid("form");
         const bytes = await bytesOf(file);
         const rows = readCsvRows(bytes, exchangeCsv);
-        const result = await commitExchangesCsv(
+        const result = await importExchangesCsv(
           {
             ...commitDependenciesOf(c.env, auditContextOf(c)),
             exchanges: dependencies.createExchangeRepository(c.env),
@@ -448,8 +448,8 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
     .post(
       "/csv-imports/transfers",
       describeRoute({
-        operationId: "commitTransfersCsv",
-        summary: "Commit a transfers CSV import",
+        operationId: "importTransfersCsv",
+        summary: "Import a transfers CSV",
         responses: {
           200: jsonResponse("The progress and committed rows", ledgerCsvCommitBodySchema),
           ...csvCommitProblems,
@@ -463,7 +463,7 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
         const { file, validationHash } = c.req.valid("form");
         const bytes = await bytesOf(file);
         const rows = readCsvRows(bytes, transferCsv);
-        const result = await commitTransfersCsv(
+        const result = await importTransfersCsv(
           {
             ...commitDependenciesOf(c.env, auditContextOf(c)),
             transfers: dependencies.createTransferRepository(c.env),
@@ -506,8 +506,8 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
     .post(
       "/csv-imports/direct-evaluations",
       describeRoute({
-        operationId: "commitDirectEvaluationsCsv",
-        summary: "Commit a direct evaluations CSV import",
+        operationId: "importDirectEvaluationsCsv",
+        summary: "Import a direct evaluations CSV",
         responses: {
           200: jsonResponse("The progress and committed rows", ledgerCsvCommitBodySchema),
           ...csvCommitProblems,
@@ -522,7 +522,7 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
         const { file, validationHash } = c.req.valid("form");
         const bytes = await bytesOf(file);
         const rows = readCsvRows(bytes, directEvaluationCsv);
-        const result = await commitDirectEvaluationsCsv(
+        const result = await importDirectEvaluationsCsv(
           {
             ...directEvaluationPlanningOf(c),
             ...commitDependenciesOf(c.env, auditContextOf(c)),
@@ -574,8 +574,8 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
     .post(
       "/csv-imports/monthly-evaluation-settings",
       describeRoute({
-        operationId: "commitMonthlyEvaluationSettingsCsv",
-        summary: "Commit a monthly evaluation settings CSV import",
+        operationId: "importMonthlyEvaluationSettingsCsv",
+        summary: "Import a monthly evaluation settings CSV",
         responses: {
           200: jsonResponse("The progress and committed rows", ledgerCsvCommitBodySchema),
           ...csvCommitProblems,
@@ -589,7 +589,7 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
         const { file, validationHash } = c.req.valid("form");
         const bytes = await bytesOf(file);
         const rows = readCsvRows(bytes, monthlyEvaluationSettingCsv);
-        const result = await commitMonthlyEvaluationSettingsCsv(
+        const result = await importMonthlyEvaluationSettingsCsv(
           {
             ...commitDependenciesOf(c.env, auditContextOf(c)),
             ...monthlyPlanningOf(c.env),

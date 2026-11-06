@@ -17,11 +17,11 @@ import {
   unreadCountBodySchema,
 } from "../../../shared/contracts/notifications";
 import {
-  deleteMyNotification,
-  getMyNotification,
-  listMyNotifications,
-  markAllMyNotificationsRead,
-  updateMyNotification,
+  deleteNotification,
+  getNotification,
+  listNotifications,
+  markAllNotificationsRead,
+  updateNotification,
 } from "../../usecases/notifications/my-notifications";
 import type { NotificationRepository } from "../../usecases/ports/notification-repository";
 import type { V1Env } from "../api-env";
@@ -107,7 +107,7 @@ export function createNotificationRoutes({
     .query(
       "/me/notifications",
       describeRoute({
-        operationId: "listMyNotifications",
+        operationId: "listNotifications",
         summary: "List my notifications",
         responses: {
           200: jsonResponse(
@@ -122,7 +122,7 @@ export function createNotificationRoutes({
       requestValidator("json", listSchema, validationHook),
       async (c) => {
         const { page, readFilter, notificationTypes, q } = c.req.valid("json");
-        const { items, hasNext, unreadCount } = await listMyNotifications(
+        const { items, hasNext, unreadCount } = await listNotifications(
           createNotificationRepository(c.env),
           {
             userId: sessionUserOf(c).id,
@@ -144,7 +144,7 @@ export function createNotificationRoutes({
     .post(
       "/me/notifications/read-all",
       describeRoute({
-        operationId: "markAllMyNotificationsRead",
+        operationId: "markAllNotificationsRead",
         summary: "Mark all my notifications as read",
         responses: {
           200: jsonResponse("The number of unread notifications", unreadCountBodySchema),
@@ -154,7 +154,7 @@ export function createNotificationRoutes({
       requireScope("points:edit"),
       ...emptyBody,
       async (c) => {
-        const result = await markAllMyNotificationsRead(createNotificationRepository(c.env), {
+        const result = await markAllNotificationsRead(createNotificationRepository(c.env), {
           userId: sessionUserOf(c).id,
           now: Date.now(),
         });
@@ -164,7 +164,7 @@ export function createNotificationRoutes({
     .query(
       "/me/notifications/:notificationId",
       describeRoute({
-        operationId: "getMyNotification",
+        operationId: "getNotification",
         summary: "Get my notification",
         responses: {
           200: jsonResponse("My notification", myNotificationDetailBodySchema),
@@ -174,7 +174,7 @@ export function createNotificationRoutes({
       requireScope("points:read"),
       ...emptyBody,
       async (c) => {
-        const notification = await getMyNotification(createNotificationRepository(c.env), {
+        const notification = await getNotification(createNotificationRepository(c.env), {
           userId: sessionUserOf(c).id,
           notificationId: c.req.param("notificationId"),
         });
@@ -184,7 +184,7 @@ export function createNotificationRoutes({
     .patch(
       "/me/notifications/:notificationId",
       describeRoute({
-        operationId: "updateMyNotification",
+        operationId: "updateNotification",
         summary: "Mark my notification as read or unread",
         responses: {
           200: jsonResponse(
@@ -198,7 +198,7 @@ export function createNotificationRoutes({
       jsonBody(),
       requestValidator("json", updateSchema, validationHook),
       async (c) => {
-        const result = await updateMyNotification(createNotificationRepository(c.env), {
+        const result = await updateNotification(createNotificationRepository(c.env), {
           userId: sessionUserOf(c).id,
           notificationId: c.req.param("notificationId"),
           read: c.req.valid("json").read,
@@ -210,7 +210,7 @@ export function createNotificationRoutes({
     .delete(
       "/me/notifications/:notificationId",
       describeRoute({
-        operationId: "deleteMyNotification",
+        operationId: "deleteNotification",
         summary: "Delete my notification",
         responses: {
           204: { description: "Deleted the notification" },
@@ -222,7 +222,7 @@ export function createNotificationRoutes({
       }),
       requireScope("points:edit"),
       async (c) => {
-        await deleteMyNotification(createNotificationRepository(c.env), {
+        await deleteNotification(createNotificationRepository(c.env), {
           userId: sessionUserOf(c).id,
           notificationId: c.req.param("notificationId"),
         });

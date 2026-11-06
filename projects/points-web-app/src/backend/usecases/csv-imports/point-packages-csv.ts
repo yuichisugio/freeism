@@ -78,7 +78,7 @@ export async function previewPointPackagesCsv(
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#post-apiv1csv-importsoperation
  * @see ../../http/routes/csv-import-point-packages.worker.test.ts
  */
-export function commitPointPackagesCsv(
+export function importPointPackagesCsv(
   {
     pointPackages,
     ...dependencies
@@ -102,7 +102,7 @@ export function commitPointPackagesCsv(
       planPointPackageRows(pointPackages, { actorId, rows, phase: "COMMIT", now: request.now }),
     validationHash,
     request,
-    audit: { ...audit, operation: "commitPointPackagesCsv", resourceType: "POINT_PACKAGE" },
+    audit: { ...audit, operation: "importPointPackagesCsv", resourceType: "POINT_PACKAGE" },
   });
 }
 

@@ -68,7 +68,7 @@ export async function previewExchangeRatesCsv(
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#post-apiv1csv-importsoperation
  * @see ../../http/routes/csv-import-exchange-rates.worker.test.ts
  */
-export function commitExchangeRatesCsv(
+export function importExchangeRatesCsv(
   {
     exchangeRates,
     ...dependencies
@@ -92,7 +92,7 @@ export function commitExchangeRatesCsv(
       planExchangeRateRows(exchangeRates, { actorId, rows, phase: "COMMIT", now: request.now }),
     validationHash,
     request,
-    audit: { ...audit, operation: "commitExchangeRatesCsv", resourceType: "EXCHANGE_RATE" },
+    audit: { ...audit, operation: "importExchangeRatesCsv", resourceType: "EXCHANGE_RATE" },
   });
 }
 

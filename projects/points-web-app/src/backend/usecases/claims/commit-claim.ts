@@ -106,7 +106,7 @@ export async function commitClaim(
     audit: AuditContext & { requestId: string };
   },
 ): Promise<{ status: number; data: ClaimCommitResponse }> {
-  const target: AuditTarget = { ...audit, operation: "confirmMyClaim", resourceType: "CLAIM" };
+  const target: AuditTarget = { ...audit, operation: "createClaim", resourceType: "CLAIM" };
   const { followUps } = deps.idempotency;
   // 続きの後に本人への増減を読む分を、続きの予算から除く。
   const idempotency: IdempotencyDependencies = {

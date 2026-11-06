@@ -122,7 +122,7 @@ function renderCommit({
     () =>
       useConfirmedCommit<Progress>({
         userId,
-        operationId: path === CSV_PATH ? "commitTransfersCsv" : "createTransfer",
+        operationId: path === CSV_PATH ? "importTransfersCsv" : "createTransfer",
         path,
         onConfirmationChanged,
         onFailed,
@@ -467,7 +467,7 @@ describe("未完了の確定要求の再開", () => {
    */
   const csvTransfer = (ageMs: number): IncompleteOperation => ({
     userId: "u1",
-    operationId: "commitTransfersCsv",
+    operationId: "importTransfersCsv",
     path: CSV_PATH,
     idempotencyKey: "csv-key",
     csv: { validationHash: "c".repeat(64), rowCount: 2 },

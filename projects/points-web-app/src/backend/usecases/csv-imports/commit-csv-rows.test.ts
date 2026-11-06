@@ -55,7 +55,7 @@ const SCOPE: IdempotencyScope = {
 const AUDIT = {
   environment: "test",
   requestId: "req_1",
-  operation: "commitTransfersCsv",
+  operation: "importTransfersCsv",
   resourceType: "TRANSFER",
 };
 

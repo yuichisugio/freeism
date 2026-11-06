@@ -384,7 +384,7 @@ function ConnectionEntry({
   const operation = usePreviewCommit<ClaimRequest, ClaimPreview, ClaimResult>({
     userId,
     // 連携ごとに未完了の確定を分けて保存し、開き直したときに同じ連携の確定を再開する。
-    operationId: `confirmMyClaim:${item.id}`,
+    operationId: `createClaim:${item.id}`,
     previewPath: "/me/claims/preview",
     commitPath: "/me/claims",
     onCompleted: (data, { confirmed }) => {

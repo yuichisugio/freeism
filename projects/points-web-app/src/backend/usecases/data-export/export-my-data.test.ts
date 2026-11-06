@@ -8,7 +8,7 @@ import type { D1CallBudget } from "../ports/d1-call-budget";
 import type { DataExportRepository } from "../ports/data-export-repository";
 import type { PointHistoryQuery, PointHistoryRepository } from "../ports/point-history-repository";
 import { UsecaseError } from "../usecase-error";
-import { exportMyData } from "./export-my-data";
+import { getDataExport } from "./export-my-data";
 
 /**
  * 設定と参照データが空の本人を返す読み出し。
@@ -104,11 +104,11 @@ function budgetOf(limit: number, calls: { count: number }): D1CallBudget {
  * 履歴を読み切る前にD1の呼び出しの予算が尽きる場合を確かめる。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#query-apiv1medata-export
  */
-describe("exportMyData の履歴の読み出し", () => {
+describe("getDataExport の履歴の読み出し", () => {
   it("予算の中で読み切れる履歴は、1,000実行単位ずつ続きを読んで全件を出力する", async () => {
     const calls = { count: 0 };
 
-    const bytes = await exportMyData(
+    const bytes = await getDataExport(
       {
         dataExports: emptyDataExports(calls),
         pointHistory: historyOf(2_500, calls),
@@ -126,7 +126,7 @@ describe("exportMyData の履歴の読み出し", () => {
   it("続きと訂正の行を読む予算が残らなければ、DATA_EXPORT_TOO_LARGE とする", async () => {
     const calls = { count: 0 };
 
-    const result = exportMyData(
+    const result = getDataExport(
       {
         dataExports: emptyDataExports(calls),
         pointHistory: historyOf(2_500, calls),
@@ -142,7 +142,7 @@ describe("exportMyData の履歴の読み出し", () => {
   it("出力が上限を超える見込みになれば、予算が残っていても続きを読まずに DATA_EXPORT_TOO_LARGE とする", async () => {
     const calls = { count: 0 };
 
-    const result = exportMyData(
+    const result = getDataExport(
       {
         dataExports: emptyDataExports(calls),
         pointHistory: historyOf(100_000, calls),
@@ -159,7 +159,7 @@ describe("exportMyData の履歴の読み出し", () => {
   it("整形後の出力が上限に近くても、見積もりでは拒否せずに全件を出力する", async () => {
     const calls = { count: 0 };
 
-    const bytes = await exportMyData(
+    const bytes = await getDataExport(
       {
         dataExports: emptyDataExports(calls),
         pointHistory: historyOf(11_000, calls),

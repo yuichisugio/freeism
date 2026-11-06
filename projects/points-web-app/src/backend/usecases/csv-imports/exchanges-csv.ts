@@ -116,7 +116,7 @@ export async function previewExchangesCsv(
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#post-apiv1csv-importsoperation
  * @see ../../http/routes/csv-import-exchanges.worker.test.ts
  */
-export function commitExchangesCsv(
+export function importExchangesCsv(
   deps: ExchangeCsvCommitDependencies,
   {
     userId,
@@ -139,7 +139,7 @@ export function commitExchangesCsv(
       rows,
       validationHash,
       request,
-      audit: { ...audit, operation: "commitExchangesCsv", resourceType: "EXCHANGE" },
+      audit: { ...audit, operation: "importExchangesCsv", resourceType: "EXCHANGE" },
     },
   );
 }

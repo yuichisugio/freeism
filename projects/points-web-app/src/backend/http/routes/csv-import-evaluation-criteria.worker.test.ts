@@ -333,7 +333,7 @@ describe("評価軸のCSVの確定", () => {
     expect(await criterionExists(deleted)).toBe(false);
     expect(auditLogs()).toEqual([
       expect.objectContaining({
-        operation: "commitEvaluationCriteriaCsv",
+        operation: "importEvaluationCriteriaCsv",
         resourceType: "EVALUATION_CRITERION",
         outcome: "SUCCESS",
         affectedCount: 5,

@@ -229,7 +229,7 @@ describe("交換倍率のCSVの確定", () => {
     );
     expect(auditLogs()).toEqual([
       expect.objectContaining({
-        operation: "commitExchangeRatesCsv",
+        operation: "importExchangeRatesCsv",
         resourceType: "EXCHANGE_RATE",
         outcome: "SUCCESS",
         affectedCount: 3,

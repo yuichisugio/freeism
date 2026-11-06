@@ -55,16 +55,16 @@ type CsvOperation =
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#分割確定と再開
  */
 const CSV_OPERATIONS: Record<CsvOperation, { commitOperationId: string; bulk: boolean }> = {
-  "evaluation-criteria": { commitOperationId: "commitEvaluationCriteriaCsv", bulk: true },
-  "point-packages": { commitOperationId: "commitPointPackagesCsv", bulk: true },
-  "direct-evaluations": { commitOperationId: "commitDirectEvaluationsCsv", bulk: false },
+  "evaluation-criteria": { commitOperationId: "importEvaluationCriteriaCsv", bulk: true },
+  "point-packages": { commitOperationId: "importPointPackagesCsv", bulk: true },
+  "direct-evaluations": { commitOperationId: "importDirectEvaluationsCsv", bulk: false },
   "monthly-evaluation-settings": {
-    commitOperationId: "commitMonthlyEvaluationSettingsCsv",
+    commitOperationId: "importMonthlyEvaluationSettingsCsv",
     bulk: false,
   },
-  "exchange-rates": { commitOperationId: "commitExchangeRatesCsv", bulk: true },
-  transfers: { commitOperationId: "commitTransfersCsv", bulk: false },
-  exchanges: { commitOperationId: "commitExchangesCsv", bulk: false },
+  "exchange-rates": { commitOperationId: "importExchangeRatesCsv", bulk: true },
+  transfers: { commitOperationId: "importTransfersCsv", bulk: false },
+  exchanges: { commitOperationId: "importExchangesCsv", bulk: false },
 };
 
 /**

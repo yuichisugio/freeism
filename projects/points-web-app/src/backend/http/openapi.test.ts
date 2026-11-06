@@ -45,21 +45,21 @@ const EXPECTED_SECURITY: Record<RouteAuthorization, unknown> = {
  * @see ./middleware/idempotency-key-middleware.ts
  */
 const IDEMPOTENT_OPERATION_IDS = [
-  "commitEvaluationCriteriaCsv",
-  "commitExchangeRatesCsv",
-  "commitExchangesCsv",
-  "commitDirectEvaluationsCsv",
-  "commitMonthlyEvaluationSettingsCsv",
-  "commitPointPackagesCsv",
-  "commitSettingsRestore",
-  "commitTransfersCsv",
-  "confirmMyClaim",
+  "createClaim",
   "createDirectEvaluation",
   "createEvaluationCriterion",
   "createExchange",
   "createPointPackage",
   "createTransfer",
   "debitPointSettlement",
+  "importDirectEvaluationsCsv",
+  "importEvaluationCriteriaCsv",
+  "importExchangeRatesCsv",
+  "importExchangesCsv",
+  "importMonthlyEvaluationSettingsCsv",
+  "importPointPackagesCsv",
+  "importTransfersCsv",
+  "restoreSettings",
   "sendAnnouncement",
   "updateMonthlyEvaluationSettings",
 ];
@@ -70,13 +70,13 @@ const IDEMPOTENT_OPERATION_IDS = [
  * @see ../usecases/accounts-connections/accounts-dependency-failure.ts
  */
 const ACCOUNTS_DEPENDENT_OPERATION_IDS = [
-  "commitDirectEvaluationsCsv",
-  "confirmMyClaim",
   "createAccountsConnection",
+  "createClaim",
   "createDirectEvaluation",
+  "importDirectEvaluationsCsv",
+  "previewClaim",
   "previewDirectEvaluation",
   "previewDirectEvaluationsCsv",
-  "previewMyClaim",
   "updateAccountsConnection",
 ];
 
@@ -104,8 +104,8 @@ const SUCCESS_STATUSES: Record<string, string[]> = {
   createTransfer: ["201"],
   createAccountsConnection: ["201"],
   createDirectEvaluation: ["201"],
-  confirmMyClaim: ["201"],
-  deleteMyNotification: ["204"],
+  createClaim: ["201"],
+  deleteNotification: ["204"],
   createOAuthClient: ["201"],
   deleteOAuthClient: ["204"],
   addOAuthClientAdmin: ["200", "201"],

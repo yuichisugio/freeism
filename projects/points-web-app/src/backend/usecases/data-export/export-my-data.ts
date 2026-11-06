@@ -104,7 +104,7 @@ export interface ExportMyDataDependencies {
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#query-apiv1medata-export
  * @see ../../http/routes/data-export-routes.worker.test.ts
  */
-export async function exportMyData(
+export async function getDataExport(
   { dataExports, pointHistory, budget }: ExportMyDataDependencies,
   { userId, now }: { userId: string; now: number },
 ): Promise<Uint8Array<ArrayBuffer>> {

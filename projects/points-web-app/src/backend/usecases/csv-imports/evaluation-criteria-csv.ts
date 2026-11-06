@@ -90,7 +90,7 @@ export async function previewEvaluationCriteriaCsv(
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#post-apiv1csv-importsoperation
  * @see ../../http/routes/csv-import-evaluation-criteria.worker.test.ts
  */
-export function commitEvaluationCriteriaCsv(
+export function importEvaluationCriteriaCsv(
   {
     criteria,
     ...dependencies
@@ -116,7 +116,7 @@ export function commitEvaluationCriteriaCsv(
     request,
     audit: {
       ...audit,
-      operation: "commitEvaluationCriteriaCsv",
+      operation: "importEvaluationCriteriaCsv",
       resourceType: "EVALUATION_CRITERION",
     },
   });

@@ -112,7 +112,7 @@ export async function previewTransfersCsv(
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#post-apiv1csv-importsoperation
  * @see ../../http/routes/csv-import-transfers.worker.test.ts
  */
-export function commitTransfersCsv(
+export function importTransfersCsv(
   deps: TransferCsvCommitDependencies,
   {
     senderId,
@@ -135,7 +135,7 @@ export function commitTransfersCsv(
       rows,
       validationHash,
       request,
-      audit: { ...audit, operation: "commitTransfersCsv", resourceType: "TRANSFER" },
+      audit: { ...audit, operation: "importTransfersCsv", resourceType: "TRANSFER" },
     },
   );
 }

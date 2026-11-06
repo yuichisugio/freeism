@@ -81,7 +81,7 @@ export function createClaimRoutes(dependencies: ClaimRouteDependencies) {
     .query(
       "/me/claims/preview",
       describeRoute({
-        operationId: "previewMyClaim",
+        operationId: "previewClaim",
         summary: "Preview my claim",
         responses: {
           200: jsonResponse(
@@ -113,8 +113,8 @@ export function createClaimRoutes(dependencies: ClaimRouteDependencies) {
     .post(
       "/me/claims",
       describeRoute({
-        operationId: "confirmMyClaim",
-        summary: "Confirm my claim",
+        operationId: "createClaim",
+        summary: "Create a claim",
         responses: {
           201: jsonResponse("The claimed points and the progress", claimResultBodySchema),
           ...problemResponses({

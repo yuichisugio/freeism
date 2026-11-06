@@ -430,7 +430,7 @@ describe("直接評価のCSVの確定", () => {
     ]);
     expect(audits()).toEqual([
       expect.objectContaining({
-        operation: "commitDirectEvaluationsCsv",
+        operation: "importDirectEvaluationsCsv",
         outcome: "SUCCESS",
         affectedCount: 2,
       }),

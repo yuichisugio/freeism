@@ -56,7 +56,7 @@ export function createUserProfileRoutes({
     .query(
       "/users/:userId",
       describeRoute({
-        operationId: "getPointsUser",
+        operationId: "getUser",
         summary: "Get a user profile",
         responses: {
           200: userProfileResponse,
@@ -82,7 +82,7 @@ export function createUserProfileRoutes({
     .patch(
       "/users/:userId",
       describeRoute({
-        operationId: "updatePointsUser",
+        operationId: "updateUser",
         summary: "Update my user profile",
         responses: {
           200: userProfileResponse,

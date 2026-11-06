@@ -318,7 +318,7 @@ describe("交換のCSVの確定", () => {
     expect(await balancesOf(scenario)).toEqual({ a: "7", b: "0", c: "1.5" });
     expect(audits()).toEqual([
       expect.objectContaining({
-        operation: "commitExchangesCsv",
+        operation: "importExchangesCsv",
         outcome: "SUCCESS",
         affectedCount: 2,
       }),

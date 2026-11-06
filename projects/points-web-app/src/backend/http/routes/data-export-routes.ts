@@ -3,7 +3,7 @@ import { describeRoute } from "hono-openapi";
 import * as v from "valibot";
 
 import { dataExportDocumentSchema } from "../../../shared/contracts/data-export";
-import { exportMyData } from "../../usecases/data-export/export-my-data";
+import { getDataExport } from "../../usecases/data-export/export-my-data";
 import type { D1CallBudget } from "../../usecases/ports/d1-call-budget";
 import type { DataExportRepository } from "../../usecases/ports/data-export-repository";
 import type { PointHistoryRepository } from "../../usecases/ports/point-history-repository";
@@ -48,7 +48,7 @@ export function createDataExportRoutes({
   return new Hono<V1Env>().query(
     "/me/data-export",
     describeRoute({
-      operationId: "exportMyData",
+      operationId: "getDataExport",
       summary: "Export my data",
       responses: {
         200: jsonResponse(
@@ -66,7 +66,7 @@ export function createDataExportRoutes({
     jsonBody(),
     requestValidator("json", emptyBodySchema, validationHook),
     async (c) => {
-      const bytes = await exportMyData(
+      const bytes = await getDataExport(
         {
           dataExports: createDataExportRepository(c.env),
           pointHistory: createPointHistoryRepository(c.env),

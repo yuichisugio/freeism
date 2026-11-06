@@ -134,7 +134,7 @@ export async function previewMonthlyEvaluationSettingsCsv(
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#post-apiv1csv-importsoperation
  * @see ../../http/routes/csv-import-monthly-evaluation-settings.worker.test.ts
  */
-export function commitMonthlyEvaluationSettingsCsv(
+export function importMonthlyEvaluationSettingsCsv(
   deps: MonthlyEvaluationSettingCsvCommitDependencies,
   {
     actorId,
@@ -163,7 +163,7 @@ export function commitMonthlyEvaluationSettingsCsv(
       request,
       audit: {
         ...audit,
-        operation: "commitMonthlyEvaluationSettingsCsv",
+        operation: "importMonthlyEvaluationSettingsCsv",
         resourceType: "MONTHLY_EVALUATION_SETTING",
       },
     },
