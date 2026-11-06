@@ -1,13 +1,25 @@
 import { useState } from "react";
 
+import { APP_ADMIN_ROLE } from "../../shared/contracts/auth";
 import { authClient } from "./auth-client";
 
 /**
  * ログイン中の本人。
+ * `role`は、Better AuthのAdminプラグインがセッションの本人へ加えるロールとする。
  */
 export interface SessionUser {
   id: string;
   name: string;
+  role?: string | null;
+}
+
+/**
+ * 本人がアプリ全体管理者（`appAdmin`）か。
+ * 全体管理者向けの画面と導線を出し分けるだけに使い、権限はサーバーが要求ごとに確かめる。
+ * @see ../../../docs/specification/v0.2.1/details/all.ja.md#権限
+ */
+export function isAppAdmin(user: SessionUser): boolean {
+  return user.role === APP_ADMIN_ROLE;
 }
 
 /**

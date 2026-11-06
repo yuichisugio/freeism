@@ -19,3 +19,11 @@ export const AUTH_ERROR_PATH = "/auth/error";
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#accounts認証apiの処理
  */
 export const ACCOUNTS_PROVIDER_ID_PREFIX = "accounts-";
+
+/**
+ * アプリ全体管理者のロール名。
+ * Adminプラグインの`user.role`へ保存し、セッションの本人の`role`にも入る。
+ * サーバーの権限の判定と、画面の全体管理者向けの導線に使う。
+ * @see ../../../docs/specification/v0.2.1/details/all.ja.md#権限
+ */
+export const APP_ADMIN_ROLE = "appAdmin";

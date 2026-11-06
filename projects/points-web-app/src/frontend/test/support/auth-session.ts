@@ -8,6 +8,7 @@ import { authClient } from "../../auth/auth-client";
 export interface TestUser {
   id: string;
   name: string;
+  role?: "user" | "appAdmin";
 }
 
 /**
@@ -29,6 +30,7 @@ function sessionBody(user: TestUser, token = `token-${user.id}`) {
       email: `${user.id}@users.points.invalid`,
       emailVerified: false,
       image: null,
+      role: user.role ?? "user",
       createdAt: "2026-01-01T00:00:00.000Z",
       updatedAt: "2026-01-01T00:00:00.000Z",
     },

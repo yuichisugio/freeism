@@ -1,12 +1,17 @@
-import { buttonVariants, Button, Kbd } from "@heroui/react";
-import { Link } from "@tanstack/react-router";
+import { Badge, buttonVariants, Button, Kbd } from "@heroui/react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Link, useLocation } from "@tanstack/react-router";
 import { Bell, BookOpen, Languages, LogIn, Search } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 
 import { useReloadOnUserChange } from "../auth/accounts";
 import { useSessionUser } from "../auth/session-user";
 import { changeLanguage, useLanguage } from "../i18n/language";
-import { useMessages } from "../i18n/messages";
+import { formatMessage, useMessages } from "../i18n/messages";
+import {
+  notificationsQueryOptions,
+  useUnreadNotificationCount,
+} from "../query/notification-queries";
 import { AccountMenu } from "./account-menu";
 import { CommandDialog, useCommandShortcut, useOpenOnCommandShortcut } from "./command-dialog";
 import { LoginDialogProvider, useOpenLogin } from "./login-dialog";
@@ -42,7 +47,7 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
 
 /**
  * 共通のヘッダー。
- * ホーム・検索・ドキュメント・言語の切替と、ログインまたは通知とアカウントのメニューを置く。
+ * ホーム・検索・ドキュメント・言語の切替と、ログインまたは通知（未読の総数）とアカウントのメニューを置く。
  * 検索は、ボタンかCommand+K（Mac）・Ctrl+Kで、検索と移動のダイアログを開く。
  * スマートフォンの幅では折り返して表示する。
  * 本文へ移るリンクは、URLのハッシュを変えずに本文へフォーカスを移し、画面の移動として未保存の入力の確認を出さない。
@@ -99,13 +104,7 @@ function AppHeader() {
           </Button>
           {user ? (
             <>
-              <Link
-                to="/notifications"
-                aria-label={messages.header.notifications}
-                className={buttonVariants({ variant: "ghost", size: "sm", isIconOnly: true })}
-              >
-                <Bell aria-hidden="true" size={16} />
-              </Link>
+              <NotificationBell />
               <AccountMenu user={user} />
             </>
           ) : (
@@ -120,6 +119,50 @@ function AppHeader() {
       </div>
       <CommandDialog isOpen={isSearchOpen} onOpenChange={setIsSearchOpen} />
     </header>
+  );
+}
+
+/**
+ * 未読の総数の表示の上限。
+ * 上限を超える数は、上限に`+`を付けて示す。
+ */
+const UNREAD_DISPLAY_LIMIT = 99;
+
+/**
+ * ヘッダーの通知の入口（ベル）。
+ * ログイン中の本人の未読の総数を、ベルに重ねて表示し、入口の名前にも含めて読み上げさせる。
+ * 未読の総数は、画面を移るたびに、30秒の`staleTime`を過ぎていれば取得し直す。
+ * タブへ戻ったときと確定の後は、TanStack Queryの標準の再取得に任せる。
+ * @see ../../../docs/specification/v0.2.1/details/all.ja.md#通知の閲覧と保存
+ * @see ./app-shell.test.tsx
+ */
+function NotificationBell() {
+  const messages = useMessages();
+  const queryClient = useQueryClient();
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const unreadCount = useUnreadNotificationCount() ?? 0;
+  useEffect(() => {
+    void queryClient.prefetchQuery(notificationsQueryOptions({}));
+  }, [pathname, queryClient]);
+  return (
+    <Link
+      to="/notifications"
+      aria-label={
+        unreadCount === 0
+          ? messages.header.notifications
+          : formatMessage(messages.header.notificationsWithUnread, { count: unreadCount })
+      }
+      className={buttonVariants({ variant: "ghost", size: "sm", isIconOnly: true })}
+    >
+      <Badge.Anchor>
+        <Bell aria-hidden="true" size={16} />
+        {unreadCount > 0 && (
+          <Badge aria-hidden="true" color="danger" size="sm">
+            {unreadCount > UNREAD_DISPLAY_LIMIT ? `${UNREAD_DISPLAY_LIMIT}+` : unreadCount}
+          </Badge>
+        )}
+      </Badge.Anchor>
+    </Link>
   );
 }
 

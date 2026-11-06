@@ -2,7 +2,16 @@ import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import * as v from "valibot";
 
-import { NOTIFICATION_TYPES } from "../../domain/notifications/notification";
+import {
+  NOTIFICATION_READ_FILTERS,
+  NOTIFICATION_TYPES,
+} from "../../../shared/schemas/notifications";
+import type {
+  MyNotification,
+  MyNotificationDetail,
+  NotificationReadChange,
+  UnreadCount,
+} from "../../../shared/contracts/notifications";
 import {
   deleteMyNotification,
   getMyNotification,
@@ -38,7 +47,7 @@ const PAGE_SIZE = 20;
  */
 const listSchema = v.object({
   page: v.optional(v.pipe(v.number(), v.safeInteger(), v.minValue(1)), 1),
-  readFilter: v.optional(v.picklist(["ALL", "UNREAD", "READ"]), "ALL"),
+  readFilter: v.optional(v.picklist(NOTIFICATION_READ_FILTERS), "ALL"),
   notificationTypes: v.optional(
     v.pipe(
       v.array(v.picklist(NOTIFICATION_TYPES)),
@@ -95,7 +104,12 @@ export function createNotificationRoutes({
             pageSize: PAGE_SIZE,
           },
         );
-        return pageResponse(c, items, { page, pageSize: PAGE_SIZE, hasNext }, { unreadCount });
+        return pageResponse<MyNotification[], UnreadCount>(
+          c,
+          items,
+          { page, pageSize: PAGE_SIZE, hasNext },
+          { unreadCount },
+        );
       },
     )
     .post(
@@ -111,7 +125,7 @@ export function createNotificationRoutes({
           userId: sessionUserOf(c).id,
           now: Date.now(),
         });
-        return successResponse(c, result);
+        return successResponse<UnreadCount>(c, result);
       },
     )
     .query(
@@ -124,7 +138,7 @@ export function createNotificationRoutes({
           userId: sessionUserOf(c).id,
           notificationId: c.req.param("notificationId"),
         });
-        return successResponse(c, notification);
+        return successResponse<MyNotificationDetail>(c, notification);
       },
     )
     .patch(
@@ -143,7 +157,7 @@ export function createNotificationRoutes({
           read: c.req.valid("json").read,
           now: Date.now(),
         });
-        return successResponse(c, result);
+        return successResponse<NotificationReadChange>(c, result);
       },
     )
     .delete(

@@ -2,12 +2,15 @@ import { type Context, Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import * as v from "valibot";
 
-import type { AccountsConnection } from "../../../shared/contracts/accounts-connections";
+import type {
+  AccountsConnection,
+  AdminAccountsConnection,
+} from "../../../shared/contracts/accounts-connections";
 import {
-  ACCOUNTS_CLIENT_ID_MAX_LENGTH,
-  ACCOUNTS_CONNECTION_DISPLAY_NAME_MAX_LENGTH,
-  ACCOUNTS_CONNECTION_STATUSES,
-} from "../../domain/accounts-connections/accounts-connection";
+  accountsClientIdSchema,
+  accountsConnectionDisplayNameSchema,
+} from "../../../shared/schemas/accounts-connection";
+import { ACCOUNTS_CONNECTION_STATUSES } from "../../domain/accounts-connections/accounts-connection";
 import { createAccountsConnection } from "../../usecases/accounts-connections/create-accounts-connection";
 import { listAccountsConnections } from "../../usecases/accounts-connections/list-accounts-connections";
 import { updateAccountsConnection } from "../../usecases/accounts-connections/update-accounts-connection";
@@ -41,31 +44,6 @@ export interface AccountsConnectionRouteDependencies {
 const originSchema = v.string("ACCOUNTS_CONNECTION_ORIGIN_INVALID");
 
 /**
- * 接続先の表示名。
- * 前後の空白を除き、Unicodeのコードポイント数で1〜100文字を検査する。
- */
-const displayNameSchema = v.pipe(
-  v.string("ACCOUNTS_CONNECTION_DISPLAY_NAME_INVALID"),
-  v.trim(),
-  v.nonEmpty("ACCOUNTS_CONNECTION_DISPLAY_NAME_INVALID"),
-  v.maxCodePoints(
-    ACCOUNTS_CONNECTION_DISPLAY_NAME_MAX_LENGTH,
-    "ACCOUNTS_CONNECTION_DISPLAY_NAME_INVALID",
-  ),
-);
-
-/**
- * 接続先のClient ID。
- * 前後の空白を除き、Unicodeのコードポイント数で1〜255文字を検査する。
- */
-const clientIdSchema = v.pipe(
-  v.string("ACCOUNTS_CLIENT_ID_INVALID"),
-  v.trim(),
-  v.nonEmpty("ACCOUNTS_CLIENT_ID_INVALID"),
-  v.maxCodePoints(ACCOUNTS_CLIENT_ID_MAX_LENGTH, "ACCOUNTS_CLIENT_ID_INVALID"),
-);
-
-/**
  * 競合の検査に使う、現在の`version`。
  */
 const versionSchema = v.pipe(v.number(), v.safeInteger(), v.minValue(1));
@@ -84,7 +62,10 @@ const listSchema = v.object({
  * 接続先の作成が受け付ける本文。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#post-apiv1adminaccounts-connections
  */
-const createSchema = v.object({ origin: originSchema, displayName: displayNameSchema });
+const createSchema = v.object({
+  origin: originSchema,
+  displayName: accountsConnectionDisplayNameSchema,
+});
 
 /**
  * 接続先の有効化・取り下げが受け付ける本文。
@@ -95,7 +76,7 @@ const patchSchema = v.variant("status", [
   v.object({
     status: v.literal("ACTIVE"),
     expectedVersion: versionSchema,
-    clientId: clientIdSchema,
+    clientId: accountsClientIdSchema,
   }),
   v.object({
     status: v.literal("WITHDRAWN"),
@@ -142,7 +123,7 @@ export function createAccountsConnectionRoutes(dependencies: AccountsConnectionR
             appOrigin: c.env.APP_ORIGIN,
           },
         );
-        return pageResponse<AccountsConnection[]>(c, views, pageInfo);
+        return pageResponse<(AccountsConnection | AdminAccountsConnection)[]>(c, views, pageInfo);
       },
     )
     .post(
@@ -164,7 +145,7 @@ export function createAccountsConnectionRoutes(dependencies: AccountsConnectionR
           appOrigin: c.env.APP_ORIGIN,
           audit: auditContextOf(c),
         });
-        return successResponse(c, view, 201);
+        return successResponse<AdminAccountsConnection>(c, view, 201);
       },
     )
     .patch(
@@ -188,7 +169,7 @@ export function createAccountsConnectionRoutes(dependencies: AccountsConnectionR
           appOrigin: c.env.APP_ORIGIN,
           audit: auditContextOf(c),
         });
-        return successResponse(c, view);
+        return successResponse<AdminAccountsConnection>(c, view);
       },
     );
 }

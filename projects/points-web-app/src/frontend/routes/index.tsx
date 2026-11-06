@@ -10,8 +10,9 @@ import { useSessionUser } from "../auth/session-user";
 import { LoadState } from "../components/load-state";
 import { useOpenLogin } from "../components/login-dialog";
 import { PageLayout } from "../components/page-layout";
-import { useMessages } from "../i18n/messages";
+import { formatMessage, useMessages } from "../i18n/messages";
 import { apiQueryOptions } from "../query/api-query";
+import { useUnreadNotificationCount } from "../query/notification-queries";
 
 export const Route = createFileRoute("/")({
   component: HomePage,
@@ -66,9 +67,11 @@ function IntroHome() {
 
 /**
  * ログイン中のホーム。
+ * 残高一覧と、通知（未読があれば未読の総数）・受領・管理対象への導線を表示する。
  */
 function SignedInHome() {
   const messages = useMessages();
+  const unreadCount = useUnreadNotificationCount();
   const balances = useQuery(pointBalancesQueryOptions);
   return (
     <PageLayout title={messages.home.title}>
@@ -96,6 +99,11 @@ function SignedInHome() {
       </HomeSection>
       <HomeSection title={messages.home.notifications}>
         <p>{messages.home.notificationsDescription}</p>
+        {unreadCount !== undefined && unreadCount > 0 && (
+          <p className="font-bold">
+            {formatMessage(messages.home.unreadNotifications, { count: unreadCount })}
+          </p>
+        )}
         <Link to="/notifications" className="underline">
           {messages.home.notificationsLink}
         </Link>

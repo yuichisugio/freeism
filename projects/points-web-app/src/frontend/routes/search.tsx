@@ -1,7 +1,6 @@
-import { Button, Checkbox, CheckboxGroup, Label, SearchField } from "@heroui/react";
+import { Checkbox, CheckboxGroup, Label } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
 
 import { SEARCH_ITEM_TYPES, type SearchBody } from "../../shared/contracts/search";
 import {
@@ -14,6 +13,7 @@ import { FilterSelect } from "../components/filter-select";
 import { LoadState } from "../components/load-state";
 import { PageLayout } from "../components/page-layout";
 import { PageNavigation } from "../components/page-navigation";
+import { SearchInput } from "../components/search-input";
 import {
   SearchResultActions,
   SearchResultDetails,
@@ -122,7 +122,13 @@ function SearchPage() {
   return (
     <PageLayout title={messages.pageTitles.search}>
       <div className="mt-4 flex flex-col gap-4">
-        <SearchInput q={search.q} onSubmit={(q) => changeConditions({ q })} />
+        <SearchInput
+          q={search.q}
+          label={messages.search.query}
+          placeholder={messages.search.placeholder}
+          submitLabel={messages.search.submit}
+          onSubmit={(q) => changeConditions({ q })}
+        />
         <CheckboxGroup
           value={search.types ?? []}
           onChange={(values) =>
@@ -204,40 +210,6 @@ function SearchPage() {
         </LoadState>
       </div>
     </PageLayout>
-  );
-}
-
-/**
- * 検索語の入力欄。
- * 入力中は画面のURLを変えず、Enterか検索のボタンで検索語を確定する。
- * URLの検索語が変わったら、入力欄の内容を合わせる。
- */
-function SearchInput({
-  q,
-  onSubmit,
-}: Readonly<{ q: string | undefined; onSubmit: (q: string | undefined) => void }>) {
-  const messages = useMessages();
-  const [input, setInput] = useState(q ?? "");
-  // 検索語が外から変わったら（ヘッダーの検索から移った場合や「戻る」など）、入力欄を合わせる。
-  // 作り直さずに描画中に状態を合わせ、入力欄のフォーカスを保つ。
-  const [syncedQ, setSyncedQ] = useState(q);
-  if (q !== syncedQ) {
-    setSyncedQ(q);
-    setInput(q ?? "");
-  }
-  const submit = () => onSubmit(input.trim() === "" ? undefined : input.trim());
-  return (
-    <div className="flex items-end gap-2">
-      <SearchField value={input} onChange={setInput} onSubmit={submit} className="flex-1">
-        <Label>{messages.search.query}</Label>
-        <SearchField.Group>
-          <SearchField.SearchIcon />
-          <SearchField.Input placeholder={messages.search.placeholder} />
-          <SearchField.ClearButton />
-        </SearchField.Group>
-      </SearchField>
-      <Button onPress={submit}>{messages.search.submit}</Button>
-    </div>
   );
 }
 

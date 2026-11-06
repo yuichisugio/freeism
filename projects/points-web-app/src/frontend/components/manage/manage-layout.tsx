@@ -1,4 +1,3 @@
-import { Alert } from "@heroui/react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
@@ -8,6 +7,7 @@ import { type LinkTab, LinkTabs } from "../link-tabs";
 import { LoadState } from "../load-state";
 import { NotFoundPage } from "../not-found-page";
 import { PageLayout } from "../page-layout";
+import { PermissionDenied } from "../permission-denied";
 
 /**
  * 管理画面の取得の`meta`のうち、対象の中の一覧のページ情報。
@@ -53,12 +53,7 @@ export function ManageLayout<
                 <div className="mt-2 flex flex-col gap-2">{children(data, meta)}</div>
               </LinkTabs>
             ) : (
-              <Alert status="danger">
-                <Alert.Indicator />
-                <Alert.Content>
-                  <Alert.Title>{messages.errorCodes.PERMISSION_DENIED}</Alert.Title>
-                </Alert.Content>
-              </Alert>
+              <PermissionDenied />
             )
           }
         </LoadState>

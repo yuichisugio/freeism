@@ -101,7 +101,7 @@ export async function notificationsOf(userId: string): Promise<NotificationView[
  * 本人のポイントの結果の通知の`detail`を、作成日時の古い順に返す。
  */
 export async function pointResultsOf(userId: string) {
-  return (await notificationsOf(userId))
-    .filter(({ notificationType }) => notificationType === "POINT_RESULT")
-    .map(({ detail }) => detail);
+  return (await notificationsOf(userId)).flatMap((notification) =>
+    notification.notificationType === "POINT_RESULT" ? [notification.detail] : [],
+  );
 }

@@ -61,6 +61,32 @@ describe("ホーム", () => {
     ).toEqual(["/notifications", "/settings/connections", "/settings/managed"]);
   });
 
+  it("ログイン中は、通知の導線に未読の総数を示す", async () => {
+    mockSignedIn({ id: "user_1", name: "山田" });
+    server.use(
+      http.all("/api/v1/me/point-balances", () =>
+        HttpResponse.json({ data: [], meta: { requestId: "req_1" } }),
+      ),
+      http.all("/api/v1/me/notifications", () =>
+        HttpResponse.json({
+          data: [],
+          meta: {
+            requestId: "req_1",
+            page: 1,
+            pageSize: 20,
+            hasPrevious: false,
+            hasNext: false,
+            unreadCount: 2,
+          },
+        }),
+      ),
+    );
+    renderRoute("/");
+
+    const main = await screen.findByRole("main");
+    expect(await within(main).findByText("未読の通知が2件あります。")).toBeTruthy();
+  });
+
   it("ポイントがなければ、0件であることを表示する", async () => {
     mockSignedIn({ id: "user_1", name: "山田" });
     server.use(

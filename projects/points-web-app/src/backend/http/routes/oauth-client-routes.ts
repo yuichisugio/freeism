@@ -2,12 +2,15 @@ import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import * as v from "valibot";
 
-import { boundedArray } from "../../../shared/schemas/common";
+import type { OAuthClient } from "../../../shared/contracts/oauth-clients";
 import {
-  isAllowedRedirectUri,
   jwksSchema,
   OAUTH_CLIENT_STATUSES,
-} from "../../domain/oauth-clients/oauth-client";
+  oauthClientDescriptionSchema,
+  oauthClientNameSchema,
+  oauthClientUriSchema,
+  redirectUrisSchema,
+} from "../../../shared/schemas/oauth-client";
 import { createOAuthClient } from "../../usecases/oauth-clients/create-oauth-client";
 import { deleteOAuthClient } from "../../usecases/oauth-clients/delete-oauth-client";
 import { listOAuthClients } from "../../usecases/oauth-clients/list-oauth-clients";
@@ -24,7 +27,6 @@ import { auditContextOf } from "../audit-context";
 import { requireCookieSession, sessionUserOf } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
 import { requestValidator } from "../openapi";
-import { isHttpsUrl } from "../../../shared/schemas/managed-target";
 import { pageResponse, successResponse } from "../success-response";
 
 /**
@@ -43,49 +45,12 @@ export interface OAuthClientRouteDependencies {
 // --------------------------------------------------
 
 /**
- * 紹介URL・リダイレクトURLのバイト数の上限。
- */
-const URL_MAX_BYTES = 2_048;
-
-/**
- * アプリ名。
- * NFCへ正規化してから、Unicodeのコードポイント数で1〜100文字を検査する。
- */
-const nameSchema = v.pipe(v.string(), v.normalize("NFC"), v.nonEmpty(), v.maxCodePoints(100));
-
-/**
- * 紹介URL。
- * 2,048バイト以下のHTTPSのURLとする。
- */
-const uriSchema = v.pipe(v.string(), v.maxBytes(URL_MAX_BYTES), v.url(), v.check(isHttpsUrl));
-
-/**
- * 説明文。
- * NFCへ正規化してから、0〜500文字を検査し、空文字は未入力の`null`とする。
- */
-const descriptionSchema = v.pipe(
-  v.string(),
-  v.normalize("NFC"),
-  v.maxCodePoints(500),
-  v.transform((text) => (text === "" ? null : text)),
-);
-
-/**
- * リダイレクトURL。
- * 1〜10件の、2,048バイト以下で登録できるURLとする。
- */
-const redirectUrisSchema = v.pipe(
-  boundedArray(v.pipe(v.string(), v.maxBytes(URL_MAX_BYTES), v.check(isAllowedRedirectUri)), 10),
-  v.minLength(1),
-);
-
-/**
  * 登録が受け付ける本文。
  */
 const createSchema = v.object({
-  name: nameSchema,
-  uri: v.optional(uriSchema),
-  description: v.optional(descriptionSchema),
+  name: oauthClientNameSchema,
+  uri: v.optional(oauthClientUriSchema),
+  description: v.optional(oauthClientDescriptionSchema),
   redirectUris: redirectUrisSchema,
   jwks: jwksSchema,
 });
@@ -97,9 +62,9 @@ const createSchema = v.object({
  */
 const patchSchema = v.pipe(
   v.strictObject({
-    name: v.optional(nameSchema),
-    uri: v.optional(uriSchema),
-    description: v.optional(descriptionSchema),
+    name: v.optional(oauthClientNameSchema),
+    uri: v.optional(oauthClientUriSchema),
+    description: v.optional(oauthClientDescriptionSchema),
     redirectUris: v.optional(redirectUrisSchema),
     status: v.optional(v.picklist(OAUTH_CLIENT_STATUSES)),
   }),
@@ -140,7 +105,7 @@ export function createOAuthClientRoutes(dependencies: OAuthClientRouteDependenci
           actorId: sessionUserOf(c).id,
           page: c.req.valid("json").page,
         });
-        return pageResponse(c, items, pageInfo);
+        return pageResponse<OAuthClient[]>(c, items, pageInfo);
       },
     )
     .post(
@@ -162,7 +127,7 @@ export function createOAuthClientRoutes(dependencies: OAuthClientRouteDependenci
             audit: auditContextOf(c),
           },
         );
-        return successResponse(c, view, 201);
+        return successResponse<OAuthClient>(c, view, 201);
       },
     )
     .patch(
@@ -184,7 +149,7 @@ export function createOAuthClientRoutes(dependencies: OAuthClientRouteDependenci
             audit: auditContextOf(c),
           },
         );
-        return successResponse(c, view);
+        return successResponse<OAuthClient>(c, view);
       },
     )
     .delete(

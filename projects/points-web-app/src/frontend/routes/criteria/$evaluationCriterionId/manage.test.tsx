@@ -67,7 +67,15 @@ describe("評価軸の管理画面", () => {
       within(tabs)
         .getAllByRole("tab")
         .map((tab) => tab.textContent),
-    ).toEqual(["設定", "直接評価の登録", "評価結果", "月別の評価方式", "交換倍率", "管理者"]);
+    ).toEqual([
+      "設定",
+      "直接評価の登録",
+      "評価結果",
+      "月別の評価方式",
+      "交換倍率",
+      "管理者",
+      "お知らせ",
+    ]);
     expect(within(tabs).getByRole("tab", { selected: true }).textContent).toBe("管理者");
     expect(credentials("/evaluation-criteria/criterion_1")).toEqual(["same-origin"]);
   });
@@ -163,7 +171,9 @@ describe("評価軸の管理画面の設定", () => {
         return new HttpResponse(null, { status: 204 });
       }),
     );
+    // 移った先の管理対象の一覧は、評価軸・パッケージとOAuthクライアントを取得する。
     mockApi("/search", () => HttpResponse.json(bodyOf([])));
+    mockApi("/oauth-clients", () => HttpResponse.json(bodyOf([])));
     const { router } = renderRoute("/criteria/criterion_1/manage");
 
     await user.click(await screen.findByRole("button", { name: "完全に削除" }));
@@ -270,7 +280,9 @@ describe("評価軸の管理者", () => {
         () => new HttpResponse(null, { status: 204 }),
       ),
     );
+    // 移った先の管理対象の一覧は、評価軸・パッケージとOAuthクライアントを取得する。
     mockApi("/search", () => HttpResponse.json(bodyOf([])));
+    mockApi("/oauth-clients", () => HttpResponse.json(bodyOf([])));
     const { router } = renderRoute("/criteria/criterion_1/manage?tab=admins");
 
     await user.click(await screen.findByRole("button", { name: "管理者から抜ける" }));

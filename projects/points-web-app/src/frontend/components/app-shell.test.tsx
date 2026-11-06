@@ -56,6 +56,31 @@ describe("共通のヘッダーとフッター", () => {
     expect(within(header).queryByRole("button", { name: "ログイン" })).toBeNull();
   });
 
+  it("未読の通知があれば、通知の入口に未読の総数を示す", async () => {
+    mockSignedIn({ id: "user_1", name: "山田" });
+    server.use(
+      http.all("/api/v1/me/notifications", () =>
+        HttpResponse.json({
+          data: [],
+          meta: {
+            requestId: "req_1",
+            page: 1,
+            pageSize: 20,
+            hasPrevious: false,
+            hasNext: false,
+            unreadCount: 3,
+          },
+        }),
+      ),
+    );
+    renderRoute("/terms");
+
+    const header = await screen.findByRole("banner");
+    const bell = await within(header).findByRole("link", { name: "通知（未読3件）" });
+    expect(bell.getAttribute("href")).toBe("/notifications");
+    expect(bell.textContent).toBe("3");
+  });
+
   it("言語を切り替えると、ヘッダーと本文を切り替えた言語で表示する", async () => {
     const user = userEvent.setup();
     renderRoute("/terms");

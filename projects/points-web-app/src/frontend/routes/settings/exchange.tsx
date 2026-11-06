@@ -24,7 +24,7 @@ import { SettingsLayout } from "../../components/settings-layout";
 import { FieldList, ProfileSection, withUnlistedIdOptions } from "../../components/target-display";
 import { useUnsavedChanges } from "../../components/unsaved-changes";
 import { formatMessage, useMessages } from "../../i18n/messages";
-import { usePreviewCommit } from "../../query/use-preview-commit";
+import { type PreviewCommit, usePreviewCommit } from "../../query/use-preview-commit";
 import { type OwnPointItem, ownProfileQueryOptions } from "../../query/viewer-queries";
 import { searchTextOf } from "../../search-params";
 
@@ -307,7 +307,7 @@ function ExchangeFormView({
 function ExchangeConfirmation({
   operation,
 }: Readonly<{
-  operation: ReturnType<typeof usePreviewCommit<ExchangeRequest, ExchangePreview, ExchangeResult>>;
+  operation: PreviewCommit<ExchangeRequest, ExchangePreview, ExchangeResult>;
 }>) {
   const messages = useMessages();
   const { preview, commit } = operation;

@@ -81,8 +81,10 @@ function LoginMethodsPage() {
                         <li key={account.id} className="flex flex-wrap gap-x-4 text-sm">
                           <span className="font-bold">{provider.label}</span>
                           <span>
-                            {messages.loginMethods.addedAt}：
-                            {formatDateTime(account.createdAt.toISOString())}
+                            {formatMessage(messages.common.labeledValue, {
+                              label: messages.loginMethods.addedAt,
+                              value: formatDateTime(account.createdAt.toISOString()),
+                            })}
                           </span>
                         </li>
                       )),

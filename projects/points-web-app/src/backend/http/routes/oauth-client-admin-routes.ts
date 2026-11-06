@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import * as v from "valibot";
 
+import type { OAuthClientAdmin } from "../../../shared/contracts/oauth-clients";
 import { addOAuthClientAdmin } from "../../usecases/oauth-clients/add-oauth-client-admin";
 import { removeOAuthClientAdmin } from "../../usecases/oauth-clients/remove-oauth-client-admin";
 import type { V1Env } from "../api-env";
@@ -50,7 +51,7 @@ export function createOAuthClientAdminRoutes({
           userId: c.req.valid("json").userId,
           audit: auditContextOf(c),
         });
-        return successResponse(c, admin, created ? 201 : 200);
+        return successResponse<OAuthClientAdmin>(c, admin, created ? 201 : 200);
       },
     )
     .delete(

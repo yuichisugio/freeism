@@ -50,3 +50,12 @@ export interface SuccessBody<TData> {
   data: TData;
   meta: v.InferOutput<typeof requestMetaSchema>;
 }
+
+/**
+ * 一覧の1ページの成功の本文の型。
+ * 通知の未読の総数のような一覧ごとの補足は、`TExtraMeta`で`meta`へ加える。
+ */
+export interface PageBody<TItem, TExtraMeta extends object = object> {
+  data: TItem[];
+  meta: v.InferOutput<typeof pageMetaSchema> & TExtraMeta;
+}

@@ -12,6 +12,7 @@ export const en = {
   common: {
     close: "Close",
     nameWithId: "{name} ({id})",
+    withNote: "{text} ({note})",
     labeledValue: "{label}: {value}",
     listSeparator: ", ",
   },
@@ -161,6 +162,16 @@ export const en = {
     SUBSTITUTION_SOURCE_NOT_ALLOWED:
       "This criterion cannot be a source. Specify a public criterion or one you manage.",
     SUBSTITUTION_CYCLE: "The substitution relationship forms a cycle. Choose another source.",
+    ANNOUNCEMENT_LANGUAGE_REQUIRED:
+      "Enter both a title and a body in at least one of Japanese and English.",
+    OAUTH_REDIRECT_URIS_INVALID:
+      "Enter 1 to 10 redirect URLs, one per line. Use HTTPS URLs or local development URLs on http://localhost, 127.0.0.1, or [::1], without a fragment or credentials.",
+    OAUTH_JWKS_INVALID:
+      'Enter JSON in the form {"keys":[...]} with 1 to 10 Ed25519 public keys (kty, crv, x, kid). Do not include private key fields.',
+    ACCOUNTS_CONNECTION_ORIGIN_INVALID:
+      "Enter an HTTPS URL without a path, query, or fragment (for example, https://accounts.example.com).",
+    ACCOUNTS_CONNECTION_DISPLAY_NAME_INVALID: "Enter a display name of 1 to 100 characters.",
+    ACCOUNTS_CLIENT_ID_INVALID: "Enter a Client ID of 1 to 255 characters.",
   },
   problem: {
     unknown: "An error occurred (status {status}). Wait a moment and try again.",
@@ -185,6 +196,7 @@ export const en = {
     home: "Freeism Points home",
     search: "Search",
     notifications: "Notifications",
+    notificationsWithUnread: "Notifications ({count} unread)",
     otherLanguage: "日本語",
     login: "Sign in",
     accountMenu: "Account menu",
@@ -227,6 +239,7 @@ export const en = {
     cancel: "Go back",
   },
   home: {
+    unreadNotifications: "You have {count} unread notifications.",
     introTitle: "Freeism Points",
     intro:
       "Points records evaluations of contributions as points that you can distribute, exchange, and transfer. Search for evaluation criteria and packages, or sign in to manage your points.",
@@ -315,9 +328,6 @@ export const en = {
     decisionFailed:
       "Could not complete the connection. If some time has passed, start again from the app you are connecting.",
   },
-  pendingPage: {
-    description: "This page is under construction.",
-  },
   pageTitles: {
     search: "Search",
     notifications: "Notifications",
@@ -335,6 +345,10 @@ export const en = {
     closure: "Close account",
     criterionCreate: "Create an evaluation criterion",
     packageCreate: "Create a package",
+    notification: "Notification",
+    developer: "Developers",
+    adminAnnouncements: "App-wide announcements",
+    adminAccountsConnections: "Manage Accounts connections",
   },
   displayNames: {
     provisionalUser: "Provisional user",
@@ -842,8 +856,6 @@ export const en = {
       POINT_ACCOUNT_NOT_FOUND:
         "Visibility settings for criteria where you have no points are not applied.",
     },
-    oauthClients:
-      "This restore does not save the {count} OAuth clients in the file. Register them from the developer settings.",
     restored: "Restored your settings.",
     newId: "New ID",
   },
@@ -902,6 +914,16 @@ export const en = {
     deleted: {
       EVALUATION_CRITERION: "The evaluation criterion was deleted.",
       POINT_PACKAGE: "The package was deleted.",
+    },
+    oauthClients: {
+      title: "OAuth clients you manage",
+      empty: "You do not manage any OAuth clients.",
+      manage: "Manage on the developers page",
+    },
+    appAdmin: {
+      title: "App administration",
+      announcements: "Send an app-wide announcement",
+      accountsConnections: "Manage Accounts connections",
     },
   },
   criterionForm: {
@@ -991,6 +1013,7 @@ export const en = {
       monthly: "Monthly evaluation modes",
       "exchange-rates": "Exchange rates",
       admins: "Administrators",
+      announcements: "Announcements",
     },
   },
   criterionSettings: {
@@ -1221,11 +1244,190 @@ export const en = {
     },
   },
   packageManage: {
-    tabs: { settings: "Settings", admins: "Administrators" },
+    tabs: { settings: "Settings", admins: "Administrators", announcements: "Announcements" },
   },
   packageSettings: {
     inactiveNotice:
       "Deactivating removes the components through this package from new automatic distributions. Official package registrations and weights remain, and the component criteria keep their status.",
+  },
+  notifications: {
+    list: "Notifications",
+    readFilter: "Read status",
+    readFilters: { ALL: "All", UNREAD: "Unread", READ: "Read" },
+    types: "Types",
+    typeLabels: {
+      ANNOUNCEMENT: "Announcements",
+      POINT_RESULT: "Point results",
+      ADMIN_ROLE_CHANGE: "Administrator changes",
+      TARGET_STATUS_CHANGE: "Status changes",
+    },
+    query: "Search terms",
+    placeholder: "Announcement titles and bodies, target names, criterion names",
+    submit: "Search",
+    empty: "No notifications match.",
+    unreadCount: "{count} unread",
+    markAllRead: "Mark all as read",
+    allRead: "All notifications were marked as read.",
+    unread: "Unread",
+    read: "Read",
+    markUnread: "Mark as unread",
+    markUnreadOf: 'Mark "{title}" as unread',
+    markedUnread: "The notification was marked as unread.",
+    delete: "Delete",
+    deleteTitle: "Delete this notification?",
+    deleteDescription:
+      "This deletes the notification you received. Other recipients' notifications and the announcement record remain.",
+    deleted: "The notification was deleted.",
+    type: "Type",
+    source: "From",
+    receivedAt: "Received at",
+    related: "Related pages",
+    amounts: "Changes by evaluation criterion",
+    managedTargets: "Managed items",
+    backToList: "Back to notifications",
+    pointResultTitle: "Point changes from {operation}",
+    operations: {
+      DIRECT_EVALUATION: "direct evaluation",
+      SUBSTITUTION: "substitute evaluation",
+      CORRECTION: "correction",
+      CLAIM: "receiving",
+      TRANSFER: "transfer",
+      EXCHANGE: "exchange",
+      SETTLEMENT: "settlement",
+    },
+    adminRoleTitles: {
+      ADDED: "You were added as an administrator of {target}",
+      REMOVED: "You are no longer an administrator of {target}",
+    },
+    targetStatusTitles: {
+      ACTIVE: "{target} was resumed",
+      INACTIVE: "{target} was suspended",
+      DELETED: "{target} was deleted",
+    },
+    app: "the whole app",
+    targetTypes: {
+      EVALUATION_CRITERION: "Evaluation criterion",
+      POINT_PACKAGE: "Package",
+      OAUTH_CLIENT: "OAuth client",
+    },
+    hiddenTargets: {
+      EVALUATION_CRITERION: "A private evaluation criterion",
+      POINT_PACKAGE: "A private package",
+      OAUTH_CLIENT: "An OAuth client",
+    },
+  },
+  announcements: {
+    formTitle: "Send an announcement",
+    description:
+      "Choose the audience and enter a title and body in at least one of Japanese and English. You confirm the number of recipients before sending.",
+    audience: "Audience",
+    audiences: {
+      CO_ADMINS: "Co-administrators",
+      RELATED_USERS: "Related users",
+      BOTH: "Co-administrators and related users",
+    },
+    appAudiences: {
+      CO_ADMINS: "App administrators",
+      RELATED_USERS: "All active users",
+      BOTH: "App administrators and all active users",
+    },
+    languages: { ja: "Japanese", en: "English" },
+    title: "Title ({language})",
+    body: "Body ({language})",
+    bodyDescription: "Line breaks are kept, and HTTPS URLs become links.",
+    target: "Target",
+    recipientCount: "Recipients",
+    people: "{count} people",
+    shareNotice:
+      "The body is shared as the same text with everyone in the audience. The list of recipients is not shown. You cannot undo sending.",
+    send: "Send",
+    sent: "The announcement was sent to {count} people.",
+    sentTitle: "Sent announcements",
+    sentEmpty: "No announcements have been sent.",
+    sentAt: "Sent at",
+    sender: "Sender user ID",
+  },
+  developer: {
+    description:
+      "Register an app that works with Points as an OAuth client. The app authenticates with private_key_jwt and DPoP, and only the app's backend keeps the matching private key.",
+    registerTitle: "Register an OAuth client",
+    limitNotice: "Each person can be an administrator of up to {limit} OAuth clients.",
+    name: "App name",
+    uri: "Website URL",
+    uriDescription: "An HTTPS URL (optional)",
+    appDescription: "Description",
+    descriptionDescription: "Up to 500 characters (optional)",
+    redirectUris: "Redirect URLs",
+    redirectUrisDescription:
+      "One per line, up to 10. HTTPS URLs or local development URLs on http://localhost, 127.0.0.1, or [::1]",
+    jwks: "Public keys (JWKS)",
+    jwksDescription:
+      'Enter the Ed25519 public keys for private_key_jwt as JSON in the form {"keys":[...]}. Do not include private keys.',
+    register: "Register",
+    registered: "The OAuth client was registered.",
+    clientIdNotice: "Set the issued Client ID in your app's connection settings.",
+    listTitle: "OAuth clients you manage",
+    empty: "You do not manage any OAuth clients.",
+    clientId: "Client ID",
+    copyClientId: "Copy the Client ID",
+    statuses: { ACTIVE: "Active", INACTIVE: "Suspended" },
+    keyIds: "Public key kids",
+    manage: "Manage {name}",
+    settingsOf: "Settings for {name}",
+    tabs: { settings: "Settings", admins: "Administrators", announcements: "Announcements" },
+    jwksNotice: "The app updates its public keys with the standard rotate-keys endpoint.",
+    pause: "Suspend",
+    pauseTitle: "Suspend this OAuth client?",
+    pauseDescription:
+      "This stops new authorizations and token issuance and refresh. Issued access tokens stay valid until they expire (up to 15 minutes). The registration and users' consents remain, and you can resume the client.",
+    resume: "Resume",
+    paused: "The OAuth client was suspended.",
+    resumed: "The OAuth client was resumed.",
+    delete: "Delete",
+    deleteTitle: "Delete this OAuth client?",
+    deleteDescription:
+      "This deletes the Client ID, the registration, and users' consents and tokens. You cannot undo this. Co-administrators and users are notified of the deletion.",
+    deleted: "The OAuth client was deleted.",
+    left: "You left the administrators of the OAuth client.",
+  },
+  accountsConnectionsAdmin: {
+    description:
+      "Register the Accounts services that users can connect to. After adding one, register the shown information in Accounts, then enter the issued Client ID to activate it.",
+    createTitle: "Add a connection",
+    origin: "Origin",
+    originDescription:
+      "For example, https://accounts.example.com (without a path, query, or fragment)",
+    displayName: "Display name",
+    displayNameDescription: "The name users see when choosing a connection. 1 to 100 characters",
+    create: "Add",
+    created: "The connection was added. Register the shown information in Accounts.",
+    listTitle: "Connections",
+    empty: "There are no connections.",
+    statuses: {
+      PENDING_CLIENT_REGISTRATION: "Awaiting registration",
+      ACTIVE: "Available",
+      WITHDRAWN: "Withdrawn",
+    },
+    clientId: "Client ID",
+    clientIdDescription: "The Client ID issued by Accounts. 1 to 255 characters",
+    registration: "Information to register in Accounts",
+    registrationDescription:
+      "When registering the app in Accounts, enter the following app name, website URL, callback URL, and signing public key.",
+    applicationName: "App name",
+    applicationUrl: "Website URL",
+    redirectUri: "Callback URL",
+    jwks: "Signing public key (JWKS)",
+    copyJwks: "Copy the public key",
+    activate: "Activate",
+    activated: "The connection was activated.",
+    withdraw: "Withdraw",
+    withdrawTitle: "Withdraw this connection?",
+    withdrawDescription:
+      "This withdraws the connection and deletes users' links and the stored private keys. Confirmed points and history remain. A withdrawn connection cannot be activated again.",
+    withdrawn: "The connection was withdrawn.",
+  },
+  adminAnnouncements: {
+    description: "Send an announcement to app administrators and all active users.",
   },
   confirmDialog: {
     cancel: "Cancel",

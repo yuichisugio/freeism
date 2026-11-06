@@ -75,7 +75,7 @@ describe("パッケージの管理画面", () => {
       within(screen.getByRole("tablist"))
         .getAllByRole("tab")
         .map((tab) => tab.textContent),
-    ).toEqual(["Settings", "Administrators"]);
+    ).toEqual(["Settings", "Administrators", "Announcements"]);
     expect(requests[0]).toEqual({ pageSize: 1000 });
   });
 

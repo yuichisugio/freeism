@@ -12,6 +12,7 @@ export const ja = {
   common: {
     close: "閉じる",
     nameWithId: "{name}（{id}）",
+    withNote: "{text}（{note}）",
     labeledValue: "{label}：{value}",
     listSeparator: "・",
   },
@@ -149,6 +150,16 @@ export const ja = {
     SUBSTITUTION_SOURCE_NOT_ALLOWED:
       "この評価軸は代用元に選べません。公開の評価軸か、あなたが管理する評価軸を指定してください。",
     SUBSTITUTION_CYCLE: "代用の関係が循環します。ほかの評価軸を代用元にしてください。",
+    ANNOUNCEMENT_LANGUAGE_REQUIRED:
+      "日本語・英語の少なくとも一方で、タイトルと本文の両方を入力してください。",
+    OAUTH_REDIRECT_URIS_INVALID:
+      "リダイレクトURLは1行に1件、1〜10件にしてください。HTTPSのURLか、ローカル開発用のhttp://localhost・127.0.0.1・[::1]のURLとし、fragmentと認証情報は含めないでください。",
+    OAUTH_JWKS_INVALID:
+      '公開鍵は{"keys":[...]}の形のJSONで、Ed25519の公開鍵（kty・crv・x・kid）を1〜10件入れてください。秘密鍵の項目は入れないでください。',
+    ACCOUNTS_CONNECTION_ORIGIN_INVALID:
+      "originは、path・query・fragmentを含まないHTTPSのURLにしてください（例：https://accounts.example.com）。",
+    ACCOUNTS_CONNECTION_DISPLAY_NAME_INVALID: "表示名は1〜100文字にしてください。",
+    ACCOUNTS_CLIENT_ID_INVALID: "Client IDは1〜255文字にしてください。",
   },
   problem: {
     unknown: "エラーが起きました（状態コード{status}）。しばらく待ってからやり直してください。",
@@ -172,6 +183,7 @@ export const ja = {
     home: "Freeism Points ホーム",
     search: "検索",
     notifications: "通知",
+    notificationsWithUnread: "通知（未読{count}件）",
     otherLanguage: "English",
     login: "ログイン",
     accountMenu: "アカウントのメニュー",
@@ -215,6 +227,7 @@ export const ja = {
     cancel: "戻る",
   },
   home: {
+    unreadNotifications: "未読の通知が{count}件あります。",
     introTitle: "Freeism Points",
     intro:
       "Pointsは、貢献への評価をポイントとして記録し、分配・交換・譲渡できるサービスです。評価軸やパッケージを検索したり、ログインして自分のポイントを管理したりできます。",
@@ -305,9 +318,6 @@ export const ja = {
     decisionFailed:
       "連携を確定できませんでした。時間が経った場合は、連携先のアプリから最初からやり直してください。",
   },
-  pendingPage: {
-    description: "この画面は準備中です。",
-  },
   pageTitles: {
     search: "検索",
     notifications: "通知",
@@ -325,6 +335,10 @@ export const ja = {
     closure: "アプリ退会",
     criterionCreate: "評価軸の作成",
     packageCreate: "パッケージの作成",
+    notification: "通知の詳細",
+    developer: "開発者向け",
+    adminAnnouncements: "全体のお知らせ",
+    adminAccountsConnections: "接続先Accountsの管理",
   },
   displayNames: {
     provisionalUser: "仮ユーザー",
@@ -828,8 +842,6 @@ export const ja = {
     skipCodes: {
       POINT_ACCOUNT_NOT_FOUND: "ポイントを持たない評価軸の金額の公開設定は反映しません。",
     },
-    oauthClients:
-      "ファイルのOAuthクライアント{count}件は、この復元では保存しません。開発者の設定から登録してください。",
     restored: "設定を復元しました。",
     newId: "新しいID",
   },
@@ -888,6 +900,16 @@ export const ja = {
     deleted: {
       EVALUATION_CRITERION: "評価軸を削除しました。",
       POINT_PACKAGE: "パッケージを削除しました。",
+    },
+    oauthClients: {
+      title: "管理しているOAuthクライアント",
+      empty: "管理しているOAuthクライアントはありません。",
+      manage: "開発者向けの画面で管理",
+    },
+    appAdmin: {
+      title: "アプリ全体の管理",
+      announcements: "全体のお知らせを送る",
+      accountsConnections: "接続先Accountsを管理",
     },
   },
   criterionForm: {
@@ -976,6 +998,7 @@ export const ja = {
       monthly: "月別の評価方式",
       "exchange-rates": "交換倍率",
       admins: "管理者",
+      announcements: "お知らせ",
     },
   },
   criterionSettings: {
@@ -1197,11 +1220,189 @@ export const ja = {
     },
   },
   packageManage: {
-    tabs: { settings: "設定", admins: "管理者" },
+    tabs: { settings: "設定", admins: "管理者", announcements: "お知らせ" },
   },
   packageSettings: {
     inactiveNotice:
       "停止すると、このパッケージを通る構成を新しい自動分配から外します。公式パッケージの登録と割合は残り、構成する評価軸の利用状態は変わりません。",
+  },
+  notifications: {
+    list: "通知の一覧",
+    readFilter: "既読状態",
+    readFilters: { ALL: "すべて", UNREAD: "未読", READ: "既読" },
+    types: "種類",
+    typeLabels: {
+      ANNOUNCEMENT: "お知らせ",
+      POINT_RESULT: "ポイントの結果",
+      ADMIN_ROLE_CHANGE: "管理者の変更",
+      TARGET_STATUS_CHANGE: "状態の変更",
+    },
+    query: "検索語",
+    placeholder: "お知らせのタイトル・本文、対象名、評価軸名",
+    submit: "検索",
+    empty: "該当する通知はありません。",
+    unreadCount: "未読{count}件",
+    markAllRead: "すべて既読にする",
+    allRead: "すべての通知を既読にしました。",
+    unread: "未読",
+    read: "既読",
+    markUnread: "未読に戻す",
+    markUnreadOf: "「{title}」を未読に戻す",
+    markedUnread: "未読に戻しました。",
+    delete: "削除",
+    deleteTitle: "通知を削除しますか？",
+    deleteDescription:
+      "あなたが受け取ったこの通知を削除します。ほかの受信者の通知とお知らせの送信記録は残ります。",
+    deleted: "通知を削除しました。",
+    type: "種類",
+    source: "送信元",
+    receivedAt: "受信日時",
+    related: "関連する画面",
+    amounts: "評価軸ごとの増減",
+    managedTargets: "管理対象",
+    backToList: "通知の一覧へ戻る",
+    pointResultTitle: "{operation}によるポイントの増減",
+    operations: {
+      DIRECT_EVALUATION: "直接評価",
+      SUBSTITUTION: "代用評価",
+      CORRECTION: "訂正",
+      CLAIM: "受領",
+      TRANSFER: "譲渡",
+      EXCHANGE: "交換",
+      SETTLEMENT: "精算",
+    },
+    adminRoleTitles: {
+      ADDED: "{target}の管理者に追加されました",
+      REMOVED: "{target}の管理者から外れました",
+    },
+    targetStatusTitles: {
+      ACTIVE: "{target}の利用が再開されました",
+      INACTIVE: "{target}の利用が停止されました",
+      DELETED: "{target}が削除されました",
+    },
+    app: "アプリ全体",
+    targetTypes: {
+      EVALUATION_CRITERION: "評価軸",
+      POINT_PACKAGE: "パッケージ",
+      OAUTH_CLIENT: "OAuthクライアント",
+    },
+    hiddenTargets: {
+      EVALUATION_CRITERION: "非公開の評価軸",
+      POINT_PACKAGE: "非公開のパッケージ",
+      OAUTH_CLIENT: "OAuthクライアント",
+    },
+  },
+  announcements: {
+    formTitle: "お知らせを送る",
+    description:
+      "送信範囲を選び、日本語・英語の少なくとも一方でタイトルと本文を入力します。送信前に送信先の人数を確認します。",
+    audience: "送信範囲",
+    audiences: {
+      CO_ADMINS: "共同管理者",
+      RELATED_USERS: "関係ユーザー",
+      BOTH: "共同管理者と関係ユーザー",
+    },
+    appAudiences: {
+      CO_ADMINS: "全体管理者",
+      RELATED_USERS: "利用中の全ユーザー",
+      BOTH: "全体管理者と利用中の全ユーザー",
+    },
+    languages: { ja: "日本語", en: "英語" },
+    title: "タイトル（{language}）",
+    body: "本文（{language}）",
+    bodyDescription: "改行はそのまま表示し、HTTPSのURLはリンクにします。",
+    target: "対象",
+    recipientCount: "送信先の人数",
+    people: "{count}人",
+    shareNotice:
+      "本文は、送信範囲の全員へ同じ文章として共有されます。受信者の一覧は表示しません。送信した後は取り消せません。",
+    send: "送信する",
+    sent: "お知らせを{count}人へ送信しました。",
+    sentTitle: "送信済みのお知らせ",
+    sentEmpty: "送信済みのお知らせはありません。",
+    sentAt: "送信日時",
+    sender: "送信者のユーザーID",
+  },
+  developer: {
+    description:
+      "Pointsと連携するアプリを、OAuthクライアントとして登録します。アプリは private_key_jwt とDPoPで認証し、対応する秘密鍵はアプリのバックエンドだけが保管します。",
+    registerTitle: "OAuthクライアントの登録",
+    limitNotice: "1人が管理者として登録できるOAuthクライアントは{limit}件までです。",
+    name: "アプリ名",
+    uri: "紹介URL",
+    uriDescription: "HTTPSのURL（任意）",
+    appDescription: "説明文",
+    descriptionDescription: "500文字まで（任意）",
+    redirectUris: "リダイレクトURL",
+    redirectUrisDescription:
+      "1行に1件、10件まで。HTTPSのURLか、ローカル開発用のhttp://localhost・127.0.0.1・[::1]のURL",
+    jwks: "公開鍵（JWKS）",
+    jwksDescription:
+      'private_key_jwt に使うEd25519の公開鍵を、{"keys":[...]}の形のJSONで入力します。秘密鍵は入れないでください。',
+    register: "登録する",
+    registered: "OAuthクライアントを登録しました。",
+    clientIdNotice: "発行したClient IDを、アプリの接続設定に入れてください。",
+    listTitle: "管理しているOAuthクライアント",
+    empty: "管理しているOAuthクライアントはありません。",
+    clientId: "Client ID",
+    copyClientId: "Client IDをコピー",
+    statuses: { ACTIVE: "利用中", INACTIVE: "一時停止中" },
+    keyIds: "公開鍵のkid",
+    manage: "{name}を管理する",
+    settingsOf: "{name}の設定",
+    tabs: { settings: "設定", admins: "管理者", announcements: "お知らせ" },
+    jwksNotice: "公開鍵は、アプリが標準のrotate-keysで更新します。",
+    pause: "一時停止する",
+    pauseTitle: "OAuthクライアントを一時停止しますか？",
+    pauseDescription:
+      "新しい認可とTokenの発行・更新を止めます。発行済みのAccess Tokenは期限（最長15分）まで使えます。登録内容と利用者の同意は残り、再開できます。",
+    resume: "再開する",
+    paused: "OAuthクライアントを一時停止しました。",
+    resumed: "OAuthクライアントを再開しました。",
+    delete: "削除する",
+    deleteTitle: "OAuthクライアントを削除しますか？",
+    deleteDescription:
+      "Client ID・登録内容・利用者の同意とTokenを削除します。元に戻せません。共同管理者と利用者へ削除を通知します。",
+    deleted: "OAuthクライアントを削除しました。",
+    left: "OAuthクライアントの管理者から抜けました。",
+  },
+  accountsConnectionsAdmin: {
+    description:
+      "利用者が連携先として選べるAccountsを登録します。追加した後に表示する情報をAccountsへ登録し、発行されたClient IDを入力して有効にします。",
+    createTitle: "接続先の追加",
+    origin: "origin",
+    originDescription: "例：https://accounts.example.com（path・query・fragmentを含めない）",
+    displayName: "表示名",
+    displayNameDescription: "利用者が連携先を選ぶときの名前。1〜100文字",
+    create: "追加する",
+    created: "接続先を追加しました。表示した情報をAccountsへ登録してください。",
+    listTitle: "接続先",
+    empty: "接続先はありません。",
+    statuses: {
+      PENDING_CLIENT_REGISTRATION: "登録待ち",
+      ACTIVE: "利用可能",
+      WITHDRAWN: "取り下げ済み",
+    },
+    clientId: "Client ID",
+    clientIdDescription: "Accountsが発行したClient ID。1〜255文字",
+    registration: "Accountsへ登録する情報",
+    registrationDescription:
+      "Accountsのアプリの登録に、次のアプリ名・紹介URL・連携完了URL・署名用の公開鍵を入れてください。",
+    applicationName: "アプリ名",
+    applicationUrl: "紹介URL",
+    redirectUri: "連携完了URL",
+    jwks: "署名用の公開鍵（JWKS）",
+    copyJwks: "公開鍵をコピー",
+    activate: "有効にする",
+    activated: "接続先を有効にしました。",
+    withdraw: "取り下げる",
+    withdrawTitle: "接続先を取り下げますか？",
+    withdrawDescription:
+      "この接続先を取り下げ、利用者の連携と保存した秘密鍵を削除します。確定済みのポイントと履歴は残ります。取り下げた接続先は再び有効にできません。",
+    withdrawn: "接続先を取り下げました。",
+  },
+  adminAnnouncements: {
+    description: "全体管理者と、利用中の全ユーザーへお知らせを送ります。",
   },
   confirmDialog: {
     cancel: "やめる",

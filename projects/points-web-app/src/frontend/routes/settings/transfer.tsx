@@ -26,7 +26,7 @@ import { useUnsavedChanges } from "../../components/unsaved-changes";
 import { displayUserName } from "../../i18n/display-names";
 import { formatMessage, useMessages } from "../../i18n/messages";
 import { apiQueryOptions } from "../../query/api-query";
-import { usePreviewCommit } from "../../query/use-preview-commit";
+import { type PreviewCommit, usePreviewCommit } from "../../query/use-preview-commit";
 import { type OwnPointItem, ownProfileQueryOptions } from "../../query/viewer-queries";
 import { searchTextOf } from "../../search-params";
 
@@ -314,7 +314,7 @@ function RecipientSearch({ onChoose }: Readonly<{ onChoose: (userId: string) => 
 function TransferConfirmation({
   operation,
 }: Readonly<{
-  operation: ReturnType<typeof usePreviewCommit<TransferForm, TransferPreview, TransferResult>>;
+  operation: PreviewCommit<TransferForm, TransferPreview, TransferResult>;
 }>) {
   const messages = useMessages();
   const { preview, commit } = operation;

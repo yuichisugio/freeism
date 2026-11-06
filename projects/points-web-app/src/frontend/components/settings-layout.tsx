@@ -50,6 +50,10 @@ const SETTINGS_PAGES = [
     label: (messages: Messages) => messages.pageTitles.managed,
   },
   {
+    link: linkOptions({ to: "/settings/developer" }),
+    label: (messages: Messages) => messages.pageTitles.developer,
+  },
+  {
     link: linkOptions({ to: "/settings/data" }),
     label: (messages: Messages) => messages.pageTitles.data,
   },

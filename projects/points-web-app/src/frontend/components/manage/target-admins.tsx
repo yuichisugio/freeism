@@ -1,11 +1,11 @@
 import { valibotResolver } from "@hookform/resolvers/valibot";
 import { Button } from "@heroui/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import * as v from "valibot";
 
+import type { OAuthClientAdmin } from "../../../shared/contracts/oauth-clients";
 import type { Admin } from "../../../shared/contracts/person";
 import type { SuccessBody } from "../../../shared/contracts/success-body";
 import { idSchema } from "../../../shared/schemas/common";
@@ -38,10 +38,12 @@ const adminFormSchema = v.object({ userId: idSchema });
 type AdminNotice = { kind: "added" | "alreadyAdmin" | "removed"; name: string };
 
 /**
- * 評価軸・パッケージの管理者の一覧・追加・解除。
+ * 評価軸・パッケージ・OAuthクライアントの管理者の一覧・追加・解除。
  * 追加はユーザーIDを指定し、相手の受諾なしに管理者にする。
- * 解除は取り消せないため確認してから送り、自分を解除すると管理者から抜けて管理対象の一覧へ移る。
+ * 解除は取り消せないため確認してから送り、自分を解除すると管理者から抜けて`onLeft`を呼ぶ。
+ * 呼び出し側は、管理できなくなった画面から移るか、留まる画面で完了を案内する。
  * 最後の管理者も抜けられ、その後は全体管理者だけが管理できることを確認の中で示す。
+ * OAuthクライアントの管理者は名前とIDを隠さないため、追加の応答は`hidden`を持たない。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#post-apiv1evaluation-criteriaevaluationcriterionidadmins
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#post-apiv1point-packagespointpackageidadmins
  * @see ../../routes/criteria/$evaluationCriterionId/manage.test.tsx
@@ -50,10 +52,15 @@ export function TargetAdmins({
   path,
   admins,
   userId,
-}: Readonly<{ path: string; admins: readonly Admin[]; userId: string }>) {
+  onLeft,
+}: Readonly<{
+  path: string;
+  admins: readonly Admin[];
+  userId: string;
+  onLeft: () => void | Promise<void>;
+}>) {
   const messages = useMessages();
   const queryClient = useQueryClient();
-  const navigate = useNavigate();
   const [notice, setNotice] = useState<AdminNotice | null>(null);
   const form = useForm({
     resolver: valibotResolver(adminFormSchema),
@@ -61,11 +68,18 @@ export function TargetAdmins({
   });
   const add = useMutation({
     mutationFn: async (body: v.InferOutput<typeof adminFormSchema>) =>
-      (await requestApi<SuccessBody<Admin>>(`${path}/admins`, { method: "POST", body })).data,
+      (
+        await requestApi<SuccessBody<Admin | OAuthClientAdmin>>(`${path}/admins`, {
+          method: "POST",
+          body,
+        })
+      ).data,
     onSuccess: (admin) => {
-      const name = admin.hidden ? form.getValues("userId") : displayUserName(admin.name, messages);
+      const shown = "hidden" in admin && admin.hidden ? null : admin;
+      const name =
+        shown === null ? form.getValues("userId") : displayUserName(shown.name, messages);
       const alreadyAdmin = admins.some(
-        (current) => !current.hidden && !admin.hidden && current.userId === admin.userId,
+        (current) => !current.hidden && shown !== null && current.userId === shown.userId,
       );
       setNotice({ kind: alreadyAdmin ? "alreadyAdmin" : "added", name });
       form.reset();
@@ -80,8 +94,8 @@ export function TargetAdmins({
       return admin;
     },
     onSuccess: async (admin) => {
-      // 自分が抜けると管理できなくなるため、取得し直す前に管理対象の一覧へ移る。
-      if (admin.userId === userId) await navigate({ to: "/settings/managed" });
+      // 自分が抜けると管理できなくなるため、取得し直す前に呼び出し側へ伝える。
+      if (admin.userId === userId) await onLeft();
       else setNotice({ kind: "removed", name: displayUserName(admin.name, messages) });
       void queryClient.invalidateQueries({ queryKey: API_QUERY_KEY_ROOT });
     },

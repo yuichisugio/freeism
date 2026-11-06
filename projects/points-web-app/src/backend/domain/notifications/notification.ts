@@ -1,40 +1,20 @@
 import BigNumber from "bignumber.js";
 import * as v from "valibot";
 
+import {
+  ANNOUNCEMENT_AUDIENCES,
+  NOTIFICATION_TARGET_TYPES,
+  NOTIFICATION_TYPES,
+} from "../../../shared/schemas/notifications";
 import type { IdempotencyOperation } from "../idempotency/idempotency-result";
 import { formatAmount, parseAmount } from "../money/amount";
 import type { NewLedgerEntry } from "../points/point-ledger-entry";
 
-/**
- * 通知の種類。
- * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#テーブルデータ構造
- */
-export const NOTIFICATION_TYPES = [
-  "ANNOUNCEMENT",
-  "POINT_RESULT",
-  "ADMIN_ROLE_CHANGE",
-  "TARGET_STATUS_CHANGE",
-] as const;
+export { ANNOUNCEMENT_AUDIENCES, NOTIFICATION_TARGET_TYPES, NOTIFICATION_TYPES };
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
-/**
- * 通知とお知らせの対象の種類。
- */
-export const NOTIFICATION_TARGET_TYPES = [
-  "APP",
-  "EVALUATION_CRITERION",
-  "POINT_PACKAGE",
-  "OAUTH_CLIENT",
-] as const;
-
 export type NotificationTargetType = (typeof NOTIFICATION_TARGET_TYPES)[number];
-
-/**
- * お知らせの送信範囲。
- * `CO_ADMINS`は共同管理者、`RELATED_USERS`は関係ユーザー、`BOTH`は両方とする。
- */
-export const ANNOUNCEMENT_AUDIENCES = ["CO_ADMINS", "RELATED_USERS", "BOTH"] as const;
 
 export type AnnouncementAudience = (typeof ANNOUNCEMENT_AUDIENCES)[number];
 
@@ -224,17 +204,28 @@ export interface StoredNotification {
 }
 
 /**
- * 応答に使う通知の形。
- * ポイントの結果の`detail`は、回ごとの額を評価軸ごとに合算した`amounts`を持つ。
+ * 通知の種類ごとの`detail`。
+ * ポイントの結果は、回ごとの額を評価軸ごとに合算した`amounts`を持つ。
  */
-export interface NotificationView {
+type NotificationDetailOfType =
+  | { notificationType: "ANNOUNCEMENT"; detail: null }
+  | {
+      notificationType: "POINT_RESULT";
+      detail: { operation: PointResultOperation; amounts: Record<string, string> };
+    }
+  | { notificationType: "ADMIN_ROLE_CHANGE"; detail: { change: AdminRoleChange } }
+  | { notificationType: "TARGET_STATUS_CHANGE"; detail: { status: TargetStatus } };
+
+/**
+ * 応答に使う通知の形。
+ * 種類と`detail`の形を組で持つ。
+ */
+export type NotificationView = NotificationDetailOfType & {
   notificationId: string;
-  notificationType: NotificationType;
   targets: NotificationTarget[];
-  detail: Record<string, unknown> | null;
   readAt: number | null;
   createdAt: number;
-}
+};
 
 /**
  * 保存した通知の行を検証し、応答に使う形にする。
@@ -249,19 +240,36 @@ export function toNotificationView({
   ...row
 }: StoredNotification): NotificationView {
   const stored = v.parse(storedNotificationSchema, row);
-  const { targets, detail } = stored.payload;
   return {
     notificationId: id,
-    notificationType: stored.notificationType,
-    targets,
-    detail:
-      stored.notificationType === "POINT_RESULT"
-        ? {
-            operation: stored.payload.detail.operation,
-            amounts: sumAmountParts(stored.payload.detail.amountParts),
-          }
-        : detail,
+    targets: stored.payload.targets,
     readAt,
     createdAt,
+    ...detailOf(stored),
   };
+}
+
+/**
+ * 検証した通知の行から、種類と`detail`の組を返す。
+ * ポイントの結果は、回ごとの額を評価軸ごとに合算する。
+ */
+function detailOf(
+  stored: v.InferOutput<typeof storedNotificationSchema>,
+): NotificationDetailOfType {
+  switch (stored.notificationType) {
+    case "POINT_RESULT":
+      return {
+        notificationType: stored.notificationType,
+        detail: {
+          operation: stored.payload.detail.operation,
+          amounts: sumAmountParts(stored.payload.detail.amountParts),
+        },
+      };
+    case "ANNOUNCEMENT":
+      return { notificationType: stored.notificationType, detail: stored.payload.detail };
+    case "ADMIN_ROLE_CHANGE":
+      return { notificationType: stored.notificationType, detail: stored.payload.detail };
+    case "TARGET_STATUS_CHANGE":
+      return { notificationType: stored.notificationType, detail: stored.payload.detail };
+  }
 }

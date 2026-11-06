@@ -10,7 +10,7 @@ import { renderRoute } from "../../test/support/render-route";
 
 /**
  * エクスポートしたファイルの設定。
- * 評価軸1件・パッケージ1件と、復元しないOAuthクライアント1件を持つ。
+ * 評価軸1件・パッケージ1件と、設定の復元では扱わないOAuthクライアント1件を持つ。
  */
 const exportedSettings = {
   profile: {
@@ -185,9 +185,7 @@ describe("データの出力と復元", () => {
     expect(confirmation.textContent).toContain(
       "ポイントを持たない評価軸の金額の公開設定は反映しません。",
     );
-    expect(confirmation.textContent).toContain(
-      "ファイルのOAuthクライアント1件は、この復元では保存しません。",
-    );
+    expect(confirmation.textContent).not.toContain("OAuthクライアント");
     expect(previews).toEqual([{ formatVersion: 1, settings: exportedSettings }]);
     await user.click(within(confirmation).getByRole("button", { name: "確定する" }));
 

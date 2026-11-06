@@ -25,7 +25,7 @@ import { SettingsLayout } from "../../components/settings-layout";
 import { FieldList, ProfileSection } from "../../components/target-display";
 import { useUnsavedChanges } from "../../components/unsaved-changes";
 import { formatMessage, useMessages } from "../../i18n/messages";
-import { usePreviewCommit } from "../../query/use-preview-commit";
+import { type PreviewCommit, usePreviewCommit } from "../../query/use-preview-commit";
 
 export const Route = createFileRoute("/settings/data")({
   component: DataPage,
@@ -146,7 +146,7 @@ function ExportSection({ userId }: Readonly<{ userId: string }>) {
 /**
  * 設定の復元。
  * ファイルを選ぶとサーバーが確認し、反映する計画・復元後の公式パッケージ・反映しない項目を示してから、本人の確定で保存する。
- * OAuthクライアントは復元せず、ファイルに含まれる件数と、開発者の設定から登録する案内を示す。
+ * 設定の区画のうちOAuthクライアントは、サーバーが読まずに復元の対象から外す。
  * 確定は`Idempotency-Key`を付けて送り、確認した後に内容が変わっていたら確認し直す。
  */
 function RestoreSection({ userId }: Readonly<{ userId: string }>) {
@@ -222,15 +222,11 @@ function RestoreConfirmation({
   operation,
   request,
 }: Readonly<{
-  operation: ReturnType<
-    typeof usePreviewCommit<RestoreRequest, SettingsRestorePreview, SettingsRestoreResult>
-  >;
+  operation: PreviewCommit<RestoreRequest, SettingsRestorePreview, SettingsRestoreResult>;
   request: RestoreRequest;
 }>) {
   const messages = useMessages();
   const { preview, commit } = operation;
-  const oauthClients = request.settings.oauthClients;
-  const oauthClientCount = Array.isArray(oauthClients) ? oauthClients.length : 0;
   return (
     <ConfirmationPanel
       actions={
@@ -253,11 +249,6 @@ function RestoreConfirmation({
       {preview.isError && <ProblemMessage error={preview.error} />}
       {preview.data !== undefined && (
         <RestorePreviewView preview={preview.data} request={request} />
-      )}
-      {oauthClientCount > 0 && (
-        <p className="text-sm">
-          {formatMessage(messages.dataSettings.oauthClients, { count: oauthClientCount })}
-        </p>
       )}
       {operation.commitError !== null && <ProblemMessage error={operation.commitError} />}
     </ConfirmationPanel>
@@ -321,16 +312,32 @@ function RestorePreviewView({
                 messages.autoDistributionSettings.basis,
                 registration.distributionBasis === null
                   ? null
-                  : `${messages.autoDistributionSettings.bases[registration.distributionBasis]}：${registration.distributionValue ?? ""}`,
+                  : formatMessage(messages.common.labeledValue, {
+                      label:
+                        messages.autoDistributionSettings.bases[registration.distributionBasis],
+                      value: registration.distributionValue ?? "",
+                    }),
               ],
             ]}
           />
           <ul aria-label={messages.dataSettings.registrationTargets} className="text-sm">
             {registration.targets.map((target) => (
               <li key={target.pointPackageId ?? target.sourcePath}>
-                {target.pointPackageId ??
-                  `${messages.dataSettings.newPackage}：${target.sourcePath === null ? "" : (nameAtPath(request, target.sourcePath) ?? target.sourcePath)}`}
-                （{messages.dataSettings.weight}：{target.weight}）
+                {formatMessage(messages.common.withNote, {
+                  text:
+                    target.pointPackageId ??
+                    formatMessage(messages.common.labeledValue, {
+                      label: messages.dataSettings.newPackage,
+                      value:
+                        target.sourcePath === null
+                          ? ""
+                          : (nameAtPath(request, target.sourcePath) ?? target.sourcePath),
+                    }),
+                  note: formatMessage(messages.common.labeledValue, {
+                    label: messages.dataSettings.weight,
+                    value: target.weight,
+                  }),
+                })}
               </li>
             ))}
           </ul>
@@ -342,8 +349,10 @@ function RestorePreviewView({
           <ul className="text-sm">
             {preview.skipped.map((item) => (
               <li key={item.sourcePath}>
-                <span className="font-mono text-xs">{item.sourcePath}</span>：
-                {messages.dataSettings.skipCodes[item.code]}
+                {formatMessage(messages.common.labeledValue, {
+                  label: item.sourcePath,
+                  value: messages.dataSettings.skipCodes[item.code],
+                })}
               </li>
             ))}
           </ul>
@@ -363,13 +372,19 @@ function RestoreResults({ result }: Readonly<{ result: SettingsRestoreResult }>)
     <ul className="text-sm">
       {result.results.map((item) => (
         <li key={item.sourcePath}>
-          {messages.dataSettings.targetTypes[item.targetType]}：
-          {messages.dataSettings.actions[item.action]}
-          {item.action === "CREATE" && item.id !== null && (
-            <>
-              （{messages.dataSettings.newId}：<span className="font-mono">{item.id}</span>）
-            </>
-          )}
+          {formatMessage(messages.common.labeledValue, {
+            label: messages.dataSettings.targetTypes[item.targetType],
+            value:
+              item.action === "CREATE" && item.id !== null
+                ? formatMessage(messages.common.nameWithId, {
+                    name: messages.dataSettings.actions[item.action],
+                    id: formatMessage(messages.common.labeledValue, {
+                      label: messages.dataSettings.newId,
+                      value: item.id,
+                    }),
+                  })
+                : messages.dataSettings.actions[item.action],
+          })}
         </li>
       ))}
     </ul>

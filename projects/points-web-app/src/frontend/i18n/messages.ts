@@ -2,9 +2,18 @@ import type {
   ExchangeRateDirection,
   ExchangeUnavailableReason,
 } from "../../shared/contracts/exchange-rates";
+import type {
+  AnnouncementAudience,
+  PointResultOperation,
+} from "../../shared/contracts/notifications";
 import type { PointHistoryKind } from "../../shared/contracts/point-history";
 import type { PointsErrorCode } from "../../shared/contracts/problem-details";
 import type { SearchResultItem } from "../../shared/contracts/search";
+import type {
+  NOTIFICATION_READ_FILTERS,
+  NOTIFICATION_TARGET_TYPES,
+  NOTIFICATION_TYPES,
+} from "../../shared/schemas/notifications";
 import type { OAuthScope } from "../../shared/utils/oauth-scopes";
 import { en } from "./en";
 import { ja } from "./ja";
@@ -31,6 +40,8 @@ export interface Messages {
     close: string;
     /** 名前とIDの表示。`{name}`は名前、`{id}`はIDか、IDの表示。 */
     nameWithId: string;
+    /** 値と括弧の補足の表示。`{text}`は値、`{note}`は補足。 */
+    withNote: string;
     /** 見出しと値の表示。`{label}`は見出し、`{value}`は値。 */
     labeledValue: string;
     /** 1行に並べる項目の区切り。 */
@@ -87,6 +98,8 @@ export interface Messages {
     home: string;
     search: string;
     notifications: string;
+    /** 未読がある通知の入口の名前。`{count}`は未読の総数。 */
+    notificationsWithUnread: string;
     /** 切替先の言語の名前。切替先の言語で書く。 */
     otherLanguage: string;
     login: string;
@@ -133,6 +146,8 @@ export interface Messages {
     cancel: string;
   };
   home: {
+    /** `{count}`は未読の通知の総数。 */
+    unreadNotifications: string;
     introTitle: string;
     intro: string;
     search: string;
@@ -212,9 +227,6 @@ export interface Messages {
     deny: string;
     decisionFailed: string;
   };
-  pendingPage: {
-    description: string;
-  };
   pageTitles: {
     search: string;
     notifications: string;
@@ -232,6 +244,10 @@ export interface Messages {
     closure: string;
     criterionCreate: string;
     packageCreate: string;
+    notification: string;
+    developer: string;
+    adminAnnouncements: string;
+    adminAccountsConnections: string;
   };
   /** APIが日本語で返す名前の、表示言語での名前。`{label}`は匿名名の英字。 */
   displayNames: {
@@ -668,8 +684,6 @@ export interface Messages {
     weight: string;
     skipped: string;
     skipCodes: Record<"POINT_ACCOUNT_NOT_FOUND", string>;
-    /** `{count}`はファイルのOAuthクライアントの件数。 */
-    oauthClients: string;
     restored: string;
     newId: string;
   };
@@ -698,6 +712,8 @@ export interface Messages {
     >;
     profile: string;
     deleted: Record<"EVALUATION_CRITERION" | "POINT_PACKAGE", string>;
+    oauthClients: { title: string; empty: string; manage: string };
+    appAdmin: { title: string; announcements: string; accountsConnections: string };
   };
   /** 評価軸の作成と管理画面の設定のフォーム。 */
   criterionForm: {
@@ -786,7 +802,13 @@ export interface Messages {
   /** 評価軸の管理画面。 */
   criterionManage: {
     tabs: Record<
-      "settings" | "direct-evaluations" | "evaluations" | "monthly" | "exchange-rates" | "admins",
+      | "settings"
+      | "direct-evaluations"
+      | "evaluations"
+      | "monthly"
+      | "exchange-rates"
+      | "admins"
+      | "announcements",
       string
     >;
   };
@@ -987,11 +1009,156 @@ export interface Messages {
   };
   /** パッケージの管理画面。 */
   packageManage: {
-    tabs: Record<"settings" | "admins", string>;
+    tabs: Record<"settings" | "admins" | "announcements", string>;
   };
   /** パッケージの管理画面の設定の確認の案内。 */
   packageSettings: {
     inactiveNotice: string;
+  };
+  /** 本人の通知の一覧と詳細。 */
+  notifications: {
+    list: string;
+    readFilter: string;
+    readFilters: Record<(typeof NOTIFICATION_READ_FILTERS)[number], string>;
+    types: string;
+    typeLabels: Record<(typeof NOTIFICATION_TYPES)[number], string>;
+    query: string;
+    placeholder: string;
+    submit: string;
+    empty: string;
+    /** `{count}`は未読の総数。 */
+    unreadCount: string;
+    markAllRead: string;
+    allRead: string;
+    unread: string;
+    read: string;
+    markUnread: string;
+    /** `{title}`は通知のタイトル。 */
+    markUnreadOf: string;
+    markedUnread: string;
+    delete: string;
+    deleteTitle: string;
+    deleteDescription: string;
+    deleted: string;
+    type: string;
+    source: string;
+    receivedAt: string;
+    related: string;
+    amounts: string;
+    managedTargets: string;
+    backToList: string;
+    /** `{operation}`は元の操作の名前。 */
+    pointResultTitle: string;
+    operations: Record<PointResultOperation, string>;
+    /** `{target}`は対象の名前。 */
+    adminRoleTitles: Record<"ADDED" | "REMOVED", string>;
+    /** `{target}`は対象の名前。 */
+    targetStatusTitles: Record<"ACTIVE" | "INACTIVE" | "DELETED", string>;
+    app: string;
+    targetTypes: Record<Exclude<(typeof NOTIFICATION_TARGET_TYPES)[number], "APP">, string>;
+    hiddenTargets: Record<Exclude<(typeof NOTIFICATION_TARGET_TYPES)[number], "APP">, string>;
+  };
+  /** 管理者のお知らせの送信と送信済みの一覧。 */
+  announcements: {
+    formTitle: string;
+    description: string;
+    audience: string;
+    audiences: Record<AnnouncementAudience, string>;
+    appAudiences: Record<AnnouncementAudience, string>;
+    languages: Record<"ja" | "en", string>;
+    /** `{language}`は言語の名前。 */
+    title: string;
+    /** `{language}`は言語の名前。 */
+    body: string;
+    bodyDescription: string;
+    target: string;
+    recipientCount: string;
+    /** `{count}`は人数。 */
+    people: string;
+    shareNotice: string;
+    send: string;
+    /** `{count}`は送信先の人数。 */
+    sent: string;
+    sentTitle: string;
+    sentEmpty: string;
+    sentAt: string;
+    sender: string;
+  };
+  /** 開発者向けのOAuthクライアントの管理。 */
+  developer: {
+    description: string;
+    registerTitle: string;
+    /** `{limit}`は1人が管理できる件数。 */
+    limitNotice: string;
+    name: string;
+    uri: string;
+    uriDescription: string;
+    appDescription: string;
+    descriptionDescription: string;
+    redirectUris: string;
+    redirectUrisDescription: string;
+    jwks: string;
+    jwksDescription: string;
+    register: string;
+    registered: string;
+    clientIdNotice: string;
+    listTitle: string;
+    empty: string;
+    clientId: string;
+    copyClientId: string;
+    statuses: Record<"ACTIVE" | "INACTIVE", string>;
+    keyIds: string;
+    /** `{name}`はアプリ名。 */
+    manage: string;
+    /** `{name}`はアプリ名。 */
+    settingsOf: string;
+    tabs: Record<"settings" | "admins" | "announcements", string>;
+    jwksNotice: string;
+    pause: string;
+    pauseTitle: string;
+    pauseDescription: string;
+    resume: string;
+    paused: string;
+    resumed: string;
+    delete: string;
+    deleteTitle: string;
+    deleteDescription: string;
+    deleted: string;
+    /** 自分がOAuthクライアントの管理者から抜けた完了。 */
+    left: string;
+  };
+  /** 全体管理者の接続先Accountsの管理。 */
+  accountsConnectionsAdmin: {
+    description: string;
+    createTitle: string;
+    origin: string;
+    originDescription: string;
+    displayName: string;
+    displayNameDescription: string;
+    create: string;
+    created: string;
+    listTitle: string;
+    empty: string;
+    statuses: Record<"PENDING_CLIENT_REGISTRATION" | "ACTIVE" | "WITHDRAWN", string>;
+    clientId: string;
+    clientIdDescription: string;
+    registration: string;
+    registrationDescription: string;
+    applicationName: string;
+    applicationUrl: string;
+    redirectUri: string;
+    jwks: string;
+    copyJwks: string;
+    activate: string;
+    activated: string;
+    withdraw: string;
+    withdrawTitle: string;
+    withdrawDescription: string;
+    withdrawn: string;
+  };
+  /** 全体管理者のお知らせの画面。 */
+  adminAnnouncements: {
+    description: string;
   };
   /** 取り消し・解除・退会のように、取り消せない操作の前の確認。 */
   confirmDialog: {
@@ -1114,7 +1281,13 @@ export type FieldErrorCode =
   | "EVALUATION_MONTH_DUPLICATED"
   | "SUBSTITUTION_SOURCE_REQUIRED"
   | "SUBSTITUTION_SOURCE_NOT_ALLOWED"
-  | "SUBSTITUTION_CYCLE";
+  | "SUBSTITUTION_CYCLE"
+  | "ANNOUNCEMENT_LANGUAGE_REQUIRED"
+  | "OAUTH_REDIRECT_URIS_INVALID"
+  | "OAUTH_JWKS_INVALID"
+  | "ACCOUNTS_CONNECTION_ORIGIN_INVALID"
+  | "ACCOUNTS_CONNECTION_DISPLAY_NAME_INVALID"
+  | "ACCOUNTS_CLIENT_ID_INVALID";
 
 /**
  * Accounts連携のcallbackの`error`から決める、連携の失敗の種類。

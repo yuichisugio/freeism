@@ -1,10 +1,6 @@
 import type { PointsStatus } from "./points-user";
 
-/**
- * アプリ全体管理者のロール名。
- * Adminプラグインの`user.role`へ保存する。
- */
-export const APP_ADMIN_ROLE = "appAdmin";
+export { APP_ADMIN_ROLE } from "../../../shared/contracts/auth";
 
 /**
  * 通常の利用者のロール名。

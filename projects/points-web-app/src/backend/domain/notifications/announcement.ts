@@ -1,7 +1,7 @@
-import * as v from "valibot";
-
 import { hashCanonicalJson } from "../../../shared/utils/canonical-json-hash";
 import type { AnnouncementAudience, AnnouncementContent } from "./notification";
+
+export { announcementContentSchema } from "../../../shared/schemas/notifications";
 
 /**
  * お知らせと通知の対象。
@@ -27,33 +27,6 @@ export interface AnnouncementConfirmation {
 }
 
 // --------------------------------------------------
-
-/**
- * 入力した文章を、NFCへ正規化し、改行のCRLFをLFにそろえる。
- */
-function normalizeText(text: string): string {
-  return text.normalize("NFC").replaceAll("\r\n", "\n");
-}
-
-/**
- * 1言語のタイトルと本文。
- * 正規化してから、Unicodeのコードポイント数でタイトル1〜100文字、本文1〜5,000文字を検査する。
- */
-const languageContentSchema = v.object({
-  title: v.pipe(v.string(), v.transform(normalizeText), v.nonEmpty(), v.maxCodePoints(100)),
-  body: v.pipe(v.string(), v.transform(normalizeText), v.nonEmpty(), v.maxCodePoints(5_000)),
-});
-
-/**
- * お知らせの言語ごとのタイトルと本文。
- * 言語は`ja`・`en`とし、1言語以上で、各言語のタイトルと本文の両方を求める。
- * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#管理者のお知らせの送信
- * @see ./announcement.test.ts
- */
-export const announcementContentSchema = v.pipe(
-  v.object({ ja: v.optional(languageContentSchema), en: v.optional(languageContentSchema) }),
-  v.check((content) => content.ja !== undefined || content.en !== undefined),
-);
 
 /**
  * 確認内容の検証値を求める。

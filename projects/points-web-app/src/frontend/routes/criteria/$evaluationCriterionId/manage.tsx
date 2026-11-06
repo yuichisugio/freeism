@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, linkOptions } from "@tanstack/react-router";
 
+import { AnnouncementsPanel } from "../../../components/announcements";
 import { CriterionSettingsPanel } from "../../../components/manage/criterion-settings";
 import { DirectEvaluationsPanel } from "../../../components/manage/direct-evaluations";
 import { EvaluationResultsPanel } from "../../../components/manage/evaluation-results";
@@ -25,6 +26,7 @@ const CRITERION_MANAGE_TABS = [
   "monthly",
   "exchange-rates",
   "admins",
+  "announcements",
 ] as const;
 
 /**
@@ -71,7 +73,7 @@ function tabLabelOf(tab: CriterionManageTab, messages: Messages): string {
 
 /**
  * 評価軸の管理画面。
- * 設定・直接評価の登録・評価結果・月別評価方式・交換倍率・管理者を、`tab`のクエリで選ぶタブに分ける。
+ * 設定・直接評価の登録・評価結果・月別評価方式・交換倍率・管理者・お知らせを、`tab`のクエリで選ぶタブに分ける。
  * 評価軸の詳細は本人のセッションで取得し、管理者には非公開の評価軸と人物も表示する。
  * 月別評価方式のタブでは、詳細の取得で月別設定のページも求める。
  * @see ../../../../../docs/specification/v0.2.1/details/all.ja.md#評価軸の作成更新削除
@@ -93,6 +95,7 @@ function CriterionManage({ userId }: Readonly<{ userId: string }>) {
   const messages = useMessages();
   const { evaluationCriterionId } = Route.useParams();
   const search = Route.useSearch();
+  const navigate = Route.useNavigate();
   const selectedTab: CriterionManageTab = search.tab ?? "settings";
   const isMonthly = selectedTab === "monthly";
   const criterion = useQuery(
@@ -132,6 +135,21 @@ function CriterionManage({ userId }: Readonly<{ userId: string }>) {
                 path={`/evaluation-criteria/${encodeURIComponent(data.id)}`}
                 admins={data.admins}
                 userId={userId}
+                onLeft={() => navigate({ to: "/settings/managed" })}
+              />
+            );
+          case "announcements":
+            return (
+              <AnnouncementsPanel
+                userId={userId}
+                target={{ targetType: "EVALUATION_CRITERION", targetId: data.id }}
+                page={search.page ?? 1}
+                onPageChange={(page) =>
+                  void navigate({
+                    search: (previous) => ({ ...previous, page: page === 1 ? undefined : page }),
+                    resetScroll: false,
+                  })
+                }
               />
             );
         }

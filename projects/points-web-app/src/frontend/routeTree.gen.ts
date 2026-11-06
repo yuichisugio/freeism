@@ -17,6 +17,8 @@ import { Route as SearchRouteImport } from './routes/search'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AccountReopenRouteImport } from './routes/account/reopen'
 import { Route as AccountSelectRouteImport } from './routes/account/select'
+import { Route as AdminAccountsConnectionsRouteImport } from './routes/admin/accounts-connections'
+import { Route as AdminAnnouncementsRouteImport } from './routes/admin/announcements'
 import { Route as AuthErrorRouteImport } from './routes/auth/error'
 import { Route as CriteriaNewRouteImport } from './routes/criteria/new'
 import { Route as DocsIndexRouteImport } from './routes/docs/index'
@@ -24,6 +26,7 @@ import { Route as DocsApiRouteImport } from './routes/docs/api'
 import { Route as DocsConceptRouteImport } from './routes/docs/concept'
 import { Route as DocsUsageRouteImport } from './routes/docs/usage'
 import { Route as NotificationsIndexRouteImport } from './routes/notifications/index'
+import { Route as NotificationsNotificationIdRouteImport } from './routes/notifications/$notificationId'
 import { Route as OauthConsentRouteImport } from './routes/oauth/consent'
 import { Route as PackageNewRouteImport } from './routes/package/new'
 import { Route as SettingsIndexRouteImport } from './routes/settings/index'
@@ -31,6 +34,7 @@ import { Route as SettingsAutoDistributionRouteImport } from './routes/settings/
 import { Route as SettingsClosureRouteImport } from './routes/settings/closure'
 import { Route as SettingsConnectionsRouteImport } from './routes/settings/connections'
 import { Route as SettingsDataRouteImport } from './routes/settings/data'
+import { Route as SettingsDeveloperRouteImport } from './routes/settings/developer'
 import { Route as SettingsExchangeRouteImport } from './routes/settings/exchange'
 import { Route as SettingsLoginMethodsRouteImport } from './routes/settings/login-methods'
 import { Route as SettingsManagedRouteImport } from './routes/settings/managed'
@@ -84,6 +88,17 @@ const AccountSelectRoute = AccountSelectRouteImport.update({
   path: '/account/select',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminAccountsConnectionsRoute =
+  AdminAccountsConnectionsRouteImport.update({
+    id: '/admin/accounts-connections',
+    path: '/admin/accounts-connections',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const AdminAnnouncementsRoute = AdminAnnouncementsRouteImport.update({
+  id: '/admin/announcements',
+  path: '/admin/announcements',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthErrorRoute = AuthErrorRouteImport.update({
   id: '/auth/error',
   path: '/auth/error',
@@ -119,6 +134,12 @@ const NotificationsIndexRoute = NotificationsIndexRouteImport.update({
   path: '/notifications/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const NotificationsNotificationIdRoute =
+  NotificationsNotificationIdRouteImport.update({
+    id: '/notifications/$notificationId',
+    path: '/notifications/$notificationId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const OauthConsentRoute = OauthConsentRouteImport.update({
   id: '/oauth/consent',
   path: '/oauth/consent',
@@ -153,6 +174,11 @@ const SettingsConnectionsRoute = SettingsConnectionsRouteImport.update({
 const SettingsDataRoute = SettingsDataRouteImport.update({
   id: '/settings/data',
   path: '/settings/data',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsDeveloperRoute = SettingsDeveloperRouteImport.update({
+  id: '/settings/developer',
+  path: '/settings/developer',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsExchangeRoute = SettingsExchangeRouteImport.update({
@@ -230,17 +256,21 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/account/reopen': typeof AccountReopenRoute
   '/account/select': typeof AccountSelectRoute
+  '/admin/accounts-connections': typeof AdminAccountsConnectionsRoute
+  '/admin/announcements': typeof AdminAnnouncementsRoute
   '/auth/error': typeof AuthErrorRoute
   '/criteria/new': typeof CriteriaNewRoute
   '/docs/api': typeof DocsApiRoute
   '/docs/concept': typeof DocsConceptRoute
   '/docs/usage': typeof DocsUsageRoute
+  '/notifications/$notificationId': typeof NotificationsNotificationIdRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/package/new': typeof PackageNewRoute
   '/settings/auto-distribution': typeof SettingsAutoDistributionRoute
   '/settings/closure': typeof SettingsClosureRoute
   '/settings/connections': typeof SettingsConnectionsRoute
   '/settings/data': typeof SettingsDataRoute
+  '/settings/developer': typeof SettingsDeveloperRoute
   '/settings/exchange': typeof SettingsExchangeRoute
   '/settings/login-methods': typeof SettingsLoginMethodsRoute
   '/settings/managed': typeof SettingsManagedRoute
@@ -266,17 +296,21 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/account/reopen': typeof AccountReopenRoute
   '/account/select': typeof AccountSelectRoute
+  '/admin/accounts-connections': typeof AdminAccountsConnectionsRoute
+  '/admin/announcements': typeof AdminAnnouncementsRoute
   '/auth/error': typeof AuthErrorRoute
   '/criteria/new': typeof CriteriaNewRoute
   '/docs/api': typeof DocsApiRoute
   '/docs/concept': typeof DocsConceptRoute
   '/docs/usage': typeof DocsUsageRoute
+  '/notifications/$notificationId': typeof NotificationsNotificationIdRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/package/new': typeof PackageNewRoute
   '/settings/auto-distribution': typeof SettingsAutoDistributionRoute
   '/settings/closure': typeof SettingsClosureRoute
   '/settings/connections': typeof SettingsConnectionsRoute
   '/settings/data': typeof SettingsDataRoute
+  '/settings/developer': typeof SettingsDeveloperRoute
   '/settings/exchange': typeof SettingsExchangeRoute
   '/settings/login-methods': typeof SettingsLoginMethodsRoute
   '/settings/managed': typeof SettingsManagedRoute
@@ -303,17 +337,21 @@ export interface FileRoutesById {
   '/terms': typeof TermsRoute
   '/account/reopen': typeof AccountReopenRoute
   '/account/select': typeof AccountSelectRoute
+  '/admin/accounts-connections': typeof AdminAccountsConnectionsRoute
+  '/admin/announcements': typeof AdminAnnouncementsRoute
   '/auth/error': typeof AuthErrorRoute
   '/criteria/new': typeof CriteriaNewRoute
   '/docs/api': typeof DocsApiRoute
   '/docs/concept': typeof DocsConceptRoute
   '/docs/usage': typeof DocsUsageRoute
+  '/notifications/$notificationId': typeof NotificationsNotificationIdRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/package/new': typeof PackageNewRoute
   '/settings/auto-distribution': typeof SettingsAutoDistributionRoute
   '/settings/closure': typeof SettingsClosureRoute
   '/settings/connections': typeof SettingsConnectionsRoute
   '/settings/data': typeof SettingsDataRoute
+  '/settings/developer': typeof SettingsDeveloperRoute
   '/settings/exchange': typeof SettingsExchangeRoute
   '/settings/login-methods': typeof SettingsLoginMethodsRoute
   '/settings/managed': typeof SettingsManagedRoute
@@ -341,17 +379,21 @@ export interface FileRouteTypes {
     | '/terms'
     | '/account/reopen'
     | '/account/select'
+    | '/admin/accounts-connections'
+    | '/admin/announcements'
     | '/auth/error'
     | '/criteria/new'
     | '/docs/api'
     | '/docs/concept'
     | '/docs/usage'
+    | '/notifications/$notificationId'
     | '/oauth/consent'
     | '/package/new'
     | '/settings/auto-distribution'
     | '/settings/closure'
     | '/settings/connections'
     | '/settings/data'
+    | '/settings/developer'
     | '/settings/exchange'
     | '/settings/login-methods'
     | '/settings/managed'
@@ -377,17 +419,21 @@ export interface FileRouteTypes {
     | '/terms'
     | '/account/reopen'
     | '/account/select'
+    | '/admin/accounts-connections'
+    | '/admin/announcements'
     | '/auth/error'
     | '/criteria/new'
     | '/docs/api'
     | '/docs/concept'
     | '/docs/usage'
+    | '/notifications/$notificationId'
     | '/oauth/consent'
     | '/package/new'
     | '/settings/auto-distribution'
     | '/settings/closure'
     | '/settings/connections'
     | '/settings/data'
+    | '/settings/developer'
     | '/settings/exchange'
     | '/settings/login-methods'
     | '/settings/managed'
@@ -413,17 +459,21 @@ export interface FileRouteTypes {
     | '/terms'
     | '/account/reopen'
     | '/account/select'
+    | '/admin/accounts-connections'
+    | '/admin/announcements'
     | '/auth/error'
     | '/criteria/new'
     | '/docs/api'
     | '/docs/concept'
     | '/docs/usage'
+    | '/notifications/$notificationId'
     | '/oauth/consent'
     | '/package/new'
     | '/settings/auto-distribution'
     | '/settings/closure'
     | '/settings/connections'
     | '/settings/data'
+    | '/settings/developer'
     | '/settings/exchange'
     | '/settings/login-methods'
     | '/settings/managed'
@@ -450,17 +500,21 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   AccountReopenRoute: typeof AccountReopenRoute
   AccountSelectRoute: typeof AccountSelectRoute
+  AdminAccountsConnectionsRoute: typeof AdminAccountsConnectionsRoute
+  AdminAnnouncementsRoute: typeof AdminAnnouncementsRoute
   AuthErrorRoute: typeof AuthErrorRoute
   CriteriaNewRoute: typeof CriteriaNewRoute
   DocsApiRoute: typeof DocsApiRoute
   DocsConceptRoute: typeof DocsConceptRoute
   DocsUsageRoute: typeof DocsUsageRoute
+  NotificationsNotificationIdRoute: typeof NotificationsNotificationIdRoute
   OauthConsentRoute: typeof OauthConsentRoute
   PackageNewRoute: typeof PackageNewRoute
   SettingsAutoDistributionRoute: typeof SettingsAutoDistributionRoute
   SettingsClosureRoute: typeof SettingsClosureRoute
   SettingsConnectionsRoute: typeof SettingsConnectionsRoute
   SettingsDataRoute: typeof SettingsDataRoute
+  SettingsDeveloperRoute: typeof SettingsDeveloperRoute
   SettingsExchangeRoute: typeof SettingsExchangeRoute
   SettingsLoginMethodsRoute: typeof SettingsLoginMethodsRoute
   SettingsManagedRoute: typeof SettingsManagedRoute
@@ -536,6 +590,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountSelectRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/accounts-connections': {
+      id: '/admin/accounts-connections'
+      path: '/admin/accounts-connections'
+      fullPath: '/admin/accounts-connections'
+      preLoaderRoute: typeof AdminAccountsConnectionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/announcements': {
+      id: '/admin/announcements'
+      path: '/admin/announcements'
+      fullPath: '/admin/announcements'
+      preLoaderRoute: typeof AdminAnnouncementsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/auth/error': {
       id: '/auth/error'
       path: '/auth/error'
@@ -585,6 +653,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NotificationsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/notifications/$notificationId': {
+      id: '/notifications/$notificationId'
+      path: '/notifications/$notificationId'
+      fullPath: '/notifications/$notificationId'
+      preLoaderRoute: typeof NotificationsNotificationIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/oauth/consent': {
       id: '/oauth/consent'
       path: '/oauth/consent'
@@ -632,6 +707,13 @@ declare module '@tanstack/react-router' {
       path: '/settings/data'
       fullPath: '/settings/data'
       preLoaderRoute: typeof SettingsDataRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings/developer': {
+      id: '/settings/developer'
+      path: '/settings/developer'
+      fullPath: '/settings/developer'
+      preLoaderRoute: typeof SettingsDeveloperRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings/exchange': {
@@ -730,17 +812,21 @@ const rootRouteChildren: RootRouteChildren = {
   TermsRoute: TermsRoute,
   AccountReopenRoute: AccountReopenRoute,
   AccountSelectRoute: AccountSelectRoute,
+  AdminAccountsConnectionsRoute: AdminAccountsConnectionsRoute,
+  AdminAnnouncementsRoute: AdminAnnouncementsRoute,
   AuthErrorRoute: AuthErrorRoute,
   CriteriaNewRoute: CriteriaNewRoute,
   DocsApiRoute: DocsApiRoute,
   DocsConceptRoute: DocsConceptRoute,
   DocsUsageRoute: DocsUsageRoute,
+  NotificationsNotificationIdRoute: NotificationsNotificationIdRoute,
   OauthConsentRoute: OauthConsentRoute,
   PackageNewRoute: PackageNewRoute,
   SettingsAutoDistributionRoute: SettingsAutoDistributionRoute,
   SettingsClosureRoute: SettingsClosureRoute,
   SettingsConnectionsRoute: SettingsConnectionsRoute,
   SettingsDataRoute: SettingsDataRoute,
+  SettingsDeveloperRoute: SettingsDeveloperRoute,
   SettingsExchangeRoute: SettingsExchangeRoute,
   SettingsLoginMethodsRoute: SettingsLoginMethodsRoute,
   SettingsManagedRoute: SettingsManagedRoute,

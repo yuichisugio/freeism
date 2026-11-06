@@ -2,6 +2,11 @@ import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import * as v from "valibot";
 
+import type {
+  AnnouncementPreview,
+  AnnouncementSendResult,
+  SentAnnouncement,
+} from "../../../shared/contracts/notifications";
 import { hashCanonicalJson } from "../../../shared/utils/canonical-json-hash";
 import { announcementContentSchema } from "../../domain/notifications/announcement";
 import {
@@ -142,7 +147,7 @@ export function createAnnouncementRoutes(dependencies: AnnouncementRouteDependen
           ...c.req.valid("json"),
           actorId: sessionUserOf(c).id,
         });
-        return pageResponse(c, items, pageInfo);
+        return pageResponse<SentAnnouncement[]>(c, items, pageInfo);
       },
     )
     .query(
@@ -157,7 +162,7 @@ export function createAnnouncementRoutes(dependencies: AnnouncementRouteDependen
           actorId: sessionUserOf(c).id,
           now: Date.now(),
         });
-        return successResponse(c, preview);
+        return successResponse<AnnouncementPreview>(c, preview);
       },
     )
     .post(
@@ -193,7 +198,7 @@ export function createAnnouncementRoutes(dependencies: AnnouncementRouteDependen
             audit: auditContextOf(c),
           },
         );
-        return successResponse(c, result.data, result.status);
+        return successResponse<AnnouncementSendResult>(c, result.data, result.status);
       },
     );
 }

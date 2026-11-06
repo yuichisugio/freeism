@@ -1,6 +1,8 @@
 import type { EvaluationCriterionBody } from "../../shared/contracts/evaluation-criterion";
+import type { OAuthClient } from "../../shared/contracts/oauth-clients";
 import type { PointPackageBody } from "../../shared/contracts/point-package";
 import type { SearchBody, SearchResultItem } from "../../shared/contracts/search";
+import type { PageBody } from "../../shared/contracts/success-body";
 import { POINT_PACKAGE_COMPONENT_LIMIT } from "../../shared/schemas/managed-target";
 import { apiQueryOptions } from "./api-query";
 
@@ -68,5 +70,20 @@ export function managedPackageQueryOptions(pointPackageId: string) {
     path: `/point-packages/${encodeURIComponent(pointPackageId)}`,
     body: { pageSize: POINT_PACKAGE_COMPONENT_LIMIT },
     access: "session",
+  });
+}
+
+/**
+ * 本人が管理するOAuthクライアントの1ページの取得。
+ * 登録の新しい順に20件ずつ求め、全体管理者には全てのクライアントを返す。
+ * ページを移る間は、前のページを表示し続ける。
+ * @see ../../../docs/specification/v0.2.1/details/all.ja.md#query-apiv1oauth-clients
+ */
+export function oauthClientsQueryOptions(page: number) {
+  return apiQueryOptions<PageBody<OAuthClient>>({
+    path: "/oauth-clients",
+    body: { page: page === 1 ? undefined : page },
+    access: "session",
+    keepPreviousPage: true,
   });
 }

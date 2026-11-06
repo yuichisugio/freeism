@@ -8,10 +8,16 @@ import type {
 import { UsecaseError } from "../usecase-error";
 
 /**
+ * 型の組のそれぞれから、指定した項目を除く。
+ * 通知の種類と`detail`の組を保つため、標準の`Omit`を組ごとに使う。
+ */
+type DistributiveOmit<T, TKey extends PropertyKey> = T extends unknown ? Omit<T, TKey> : never;
+
+/**
  * 本人の通知の一覧の1件の表示。
  * `title`はお知らせの言語ごとのタイトルとし、自動通知では`null`とする。
  */
-export type NotificationListItem = Omit<
+export type NotificationListItem = DistributiveOmit<
   ReceivedNotification,
   "content" | "readAt" | "createdAt"
 > & {

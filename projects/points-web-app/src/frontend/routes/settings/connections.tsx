@@ -34,7 +34,7 @@ import {
   useMessages,
 } from "../../i18n/messages";
 import { API_QUERY_KEY_ROOT, apiQueryOptions } from "../../query/api-query";
-import { usePreviewCommit } from "../../query/use-preview-commit";
+import { type PreviewCommit, usePreviewCommit } from "../../query/use-preview-commit";
 import { ownProfileQueryOptions } from "../../query/viewer-queries";
 import { searchChoiceOf, searchTextOf } from "../../search-params";
 
@@ -637,7 +637,7 @@ function ClaimResultTable({
 function ClaimConfirmation({
   operation,
 }: Readonly<{
-  operation: ReturnType<typeof usePreviewCommit<ClaimRequest, ClaimPreview, ClaimResult>>;
+  operation: PreviewCommit<ClaimRequest, ClaimPreview, ClaimResult>;
 }>) {
   const messages = useMessages();
   const { preview, commit } = operation;
