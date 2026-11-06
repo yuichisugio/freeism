@@ -303,32 +303,30 @@
 
 ## 出品とオークション作成
 
-### 作成方式
+### 設定項目
 
 - オークションは出品フォームとCSVで作成する。
-  - 出品フォームはモーダルから1件ずつ、CSVは1行で1件のオークションを一括で作成する。
-  - CSVは登録の労力を減らすために用意する。
-  - どちらも同じ作成処理とsharedの検証処理を使い、出品フォームもCSVの1行と同じ検証・作成処理を呼ぶ。
+  - フォームは、＋ボタンから出品内容を設定でき、一括で複数の出品を作成する。
+  - CSVは1行で1件のオークションを一括で作成する。
+    - CSVは登録の労力を減らすために用意する。
 
 - 出品者は作成時に、Pointsの提供先と、パッケージまたは評価軸単体のどちらか一方を選ぶ。
   - 全落札者と全評価軸を、同じPointsのデータベースで精算する。
   - 複数のPoints提供先を1つのオークションで選択・混在させない。
 
-### 入力項目
-
 - 文字数はUTF-16のコードユニットではなく、NFC正規化後のUnicodeコードポイントで数える。
   - バイト数は保存する正規化済みUTF-8で別に検査する。
   - CSV、出品フォーム、PATCH API、クライアントのプレビューは同じsharedの検証処理を使い、絵文字・結合文字・4バイト文字でも境界を変えない。
 
-| 項目             | 条件                                                                                                                          |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| タイトル         | NFC正規化・前後空白除去後に1〜120コードポイント、UTF-8で最大480バイト。改行と制御文字を許可しない                             |
-| 説明             | NFC正規化・CRLFをLFへ統一した後に1〜4,000コードポイント、UTF-8で最大16,000バイト。LFとタブ以外の制御文字を許可しない          |
-| 外部参照URL      | オークションごとにちょうど1件。UTF-8で最大2,048バイト。`https`だけを許可し、userinfo・フラグメント・制御文字を拒否する        |
-| 販売数量         | 1〜1,000の安全整数                                                                                                            |
-| 開始・終了時刻   | `startsAt`、`endAt`                                                                                                           |
-| 即決価格         | 任意。作成時に取得した全構成軸が即決を許可する場合だけ設定できる                                                              |
-| 終了延長ルール   | 任意。`extensionThresholdSeconds`・`extensionDurationSeconds`・`maxExtensions`を開始前に固定する。延長する場合は3つすべて必須 |
+| 項目           | 条件                                                                                                                          |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| タイトル       | 必須。NFC正規化・前後空白除去後に1〜120コードポイント、UTF-8で最大480バイト。改行と制御文字を許可しない                       |
+| 説明           | 任意。NFC正規化・CRLFをLFへ統一した後に1〜4,000コードポイント、UTF-8で最大16,000バイト。LFとタブ以外の制御文字を許可しない    |
+| 外部参照URL    | 任意。オークションごとに最大5件。UTF-8で最大2,048バイト。`https`だけを許可し、userinfo・フラグメント・制御文字を拒否する      |
+| 販売数量       | 必須。1〜1,000の安全整数                                                                                                      |
+| 開始・終了時刻 | 必須。`startsAt`、`endAt`                                                                                                     |
+| 即決価格       | 任意。作成時に取得した全構成軸が即決を許可する場合だけ設定できる                                                              |
+| 終了延長ルール | 任意。`extensionThresholdSeconds`・`extensionDurationSeconds`・`maxExtensions`を開始前に固定する。延長する場合は3つすべて必須 |
 
 - 外部参照URLは標準のURLパーサーで正規化して保存する。
   - スキームとIDNA変換後のホストは小文字にし、既定のポートを除く。
@@ -557,7 +555,7 @@
 - 入札・即時購入・自動入札設定の操作をする詳細画面では、Pointsの残高を参考表示する。
   - 落札価格の説明と自分の参考値の近くに置く。
   - そのオークションの評価軸別の必要額と、本人が選んだPoints名義の評価軸別の残高を並べ、軸ごとの不足額を表示する。
-  - 残高はPointsの残高一覧API`GET /api/v1/me/point-balances`から取得する。
+  - 残高はPointsの残高一覧API`QUERY /api/v1/me/point-balances`から取得する。
   - 必要額との比較と不足額の計算はMarketsで行う。
   - この表示はポイントを確保するものではなく、落札時の精算で改めて判定されることを添える。
   - 参考表示は入札を止めず、不足していても入札できる。
@@ -1472,8 +1470,9 @@ betterAuth({
 ### 連携の開始
 
 - 連携は、利用者がMarketsへログインした後に本人の操作で始める。
-  - Marketsは連携開始前に`points` scopeの利用目的（出品用情報の取得、残高の参照、落札精算）を説明する。
-  - 認可要求では`authorization_code`と`refresh_token`、scope `openid profile offline_access points`、Points APIのリソースを指定する。
+  - Marketsは連携開始前に、`points:read` scope（出品用情報の取得、残高の参照）と`points:edit` scope（落札精算）の利用目的を説明する。
+  - 認可要求では`authorization_code`と`refresh_token`、scope `openid profile offline_access points:read points:edit`、Points APIのリソースを指定する。
+  - 連携（`LINK`）と再認可（`REAUTHORIZE`）の認可要求には、OIDC標準の`prompt=select_account`を付ける。Pointsは、Pointsにログイン済みならログイン中のPoints名義の一覧と別の名義でのログインを、未ログインならログインを表示し、本人が連携・再認可するPoints名義を選ぶ。
 
 - 連携開始時は、Markets Workerがstate・nonce・PKCE verifier／challengeを生成する。
   - 任意の`marketsUserId`を本人判定に使わない。
@@ -1748,7 +1747,7 @@ flowchart TD
 
 - 一括精算の本文は`application/json`とし、上限は1,048,576バイトとする。
   - 上限を超えると`413`となる。
-  - 最大1,000人の落札者を含む本文でも、この上限を検証する。
+  - Pointsは落札者の人数に上限を置かず、本文全体のこの上限だけで抑える。
 
 - 成功は`data`と`meta.requestId`、失敗はRFC 9457 Problem Detailsと機械判定用の`code`で受け取る。
   - 認証済みの応答は`Cache-Control: private, no-store`である。
@@ -1768,15 +1767,15 @@ flowchart TD
 
 ### エンドポイント
 
-| メソッド／パス                   | operationId            | 成功 | 本文                | 冪等キー |
-| -------------------------------- | ---------------------- | ---- | ------------------- | -------- |
-| `GET /api/v1/me/point-balances`  | `listPointBalances`    | 200  | なし                | 不要     |
-| `POST /api/v1/settlement-debits` | `debitPointSettlement` | 200  | 上限1,048,576バイト | 必須     |
+| メソッド／パス                    | operationId            | 成功 | 本文                | 冪等キー |
+| --------------------------------- | ---------------------- | ---- | ------------------- | -------- |
+| `QUERY /api/v1/me/point-balances` | `listPointBalances`    | 200  | `{}`                | 不要     |
+| `POST /api/v1/settlement-debits`  | `debitPointSettlement` | 200  | 上限1,048,576バイト | 必須     |
 
 ### 残高の取得
 
-- `GET /api/v1/me/point-balances`で、本人が残高を持つ全評価軸の残高と評価軸の情報を取得する。
-  - 利用者の`points` scopeのアクセストークン、Points API audience、DPoP（`Authorization: DPoP`と`DPoP`ヘッダー）で認証する。
+- `QUERY /api/v1/me/point-balances`へ本文`{}`を送り、本人が残高を持つ全評価軸の残高と評価軸の情報を取得する。
+  - 利用者の`points:read` scopeのアクセストークン、Points API audience、DPoP（`Authorization: DPoP`と`DPoP`ヘッダー）で認証する。
   - 本人が退会・ログイン停止中なら拒否される。
   - 公開設定にかかわらず、本人の残高が返る。
   - 認証不成立は401、scope不足は403となる。
@@ -1784,7 +1783,7 @@ flowchart TD
 - 対象は、本人に残高の行がある全評価軸である。
   - 残高が0や負の評価軸、非公開・停止中の評価軸も含まれる。
 
-- `data.balances`の各要素は`evaluationCriterionId`・`name`・`status`・`minimumUnit`・`balance`であり、評価軸ID昇順で返る。
+- `data`は評価軸ごとの残高の配列であり、各要素は`evaluationCriterionId`・`name`・`status`・`minimumUnit`・`balance`であり、評価軸ID昇順で返る。
   - `status`は`ACTIVE`または`INACTIVE`である。
   - `balance`は全桁を保持した符号付きの実残高の十進数文字列である。
 
@@ -1807,7 +1806,7 @@ flowchart TD
 
 - 結果不明の再送は同じ`Idempotency-Key`・同じ`winners`の並び順・同じ`components`で送る。
   - 再送でも全要素にトークンとDPoP proofを付ける。期限切れのトークンは更新して送る。
-  - Pointsは呼出元クライアントID・`Idempotency-Key`と、各落札者の`components`を`winners`の配列順で照合する。
+  - Pointsは呼出元クライアントID・`Idempotency-Key`と、各落札者の支払名義（トークンの`sub`）と`components`を`winners`の配列順で照合する。
   - トークン更新や新proofだけの違いは要求内容の変更に含めない。
   - PointsはトークンとDPoP proofを冪等性の照合より前に検証する。
   - そのため、再送で受けた`409 AUTHORIZATION_UNAVAILABLE`は、精算が確定済みかどうかを示さない。
@@ -1821,6 +1820,7 @@ flowchart TD
 
 - 本人の認可無効は`409 AUTHORIZATION_UNAVAILABLE`、残高不足は`409 INSUFFICIENT_BALANCE`とする。
   - `rejectedWinners`は拒否された落札者ごとの`index`と`reason`だけを`index`昇順で返す。
+  - 認可無効と残高不足の落札者が両方いる場合、全体の`code`は`AUTHORIZATION_UNAVAILABLE`となる。
   - `index`は拒否された落札者の`winners`での0始まりの配列位置である。
   - 空配列・残高・軸・必要額・Points本人IDは返さない。
 
@@ -1842,7 +1842,7 @@ flowchart TD
 
 ### 確認すること
 
-- Pointsの現行OpenAPIから生成した型と契約テストで、`GET /api/v1/me/point-balances`と`POST /api/v1/settlement-debits`のスキーマ・ステータス・本文上限・冪等性を照合する。
+- Pointsの現行OpenAPIから生成した型と契約テストで、`QUERY /api/v1/me/point-balances`と`POST /api/v1/settlement-debits`のスキーマ・ステータス・本文上限・冪等性を照合する。
 
 - 一括精算で一人が失敗すると全件未反映になることを検証する。
 
@@ -3957,7 +3957,7 @@ PRとmerge queueでは次を実行する。
 - 引き落としの受領証は、Pointsの成功応答を受けたMarketsが発行する。
 - Workers は Free を前提にする。
 - 即時購入の結果が不明な間はオークション全体を待機し、元の終了時点と判明した残数量から再開する。
-- 画面の残高の参考表示にはPointsの残高一覧API`GET /api/v1/me/point-balances`を使い、評価軸別の不足額はMarkets側で計算する。
+- 画面の残高の参考表示にはPointsの残高一覧API`QUERY /api/v1/me/point-balances`を使い、評価軸別の不足額はMarkets側で計算する。
 - リビジョン管理を廃止し、オークション（`auctionRevision`なし）と評価は現在のレコードを更新する。実行済みの取引・証明・監査記録は保持する。
 - 落札価格は、ギリギリ落選者より先にその額へ到達した落札者は同じ額、後に到達した落札者は＋1単位とする。
 - オークションは出品フォームとCSVで作成する。対面決済、QR決済、店舗履歴をMarketsに導入する。外部ECのclaim tokenを実装し、検証は画面からのPOSTで行う。MarketsのIDは標準Nano IDとする。
