@@ -1,5 +1,5 @@
-import { sValidator } from "@hono/standard-validator";
 import { type Context, Hono } from "hono";
+import { describeRoute } from "hono-openapi";
 import * as v from "valibot";
 
 import { hashCanonicalJson } from "../../../shared/utils/canonical-json-hash";
@@ -17,6 +17,7 @@ import { auditContextOf } from "../audit-context";
 import { requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { requireIdempotencyKey } from "../middleware/idempotency-key-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
+import { requestValidator } from "../openapi";
 import { successResponse } from "../success-response";
 
 /**
@@ -64,57 +65,55 @@ export function createClaimRoutes(dependencies: ClaimRouteDependencies) {
     claims: dependencies.createClaimRepository(c.env),
     clock: Date.now,
   });
-  return (
-    new Hono<V1Env>()
-      // operationId: previewMyClaim
-      .query(
-        "/me/claims/preview",
-        requireScope("points:edit"),
-        jsonBody(),
-        sValidator("json", previewSchema, validationHook),
-        async (c) => {
-          const { accountsLinkId } = c.req.valid("json");
-          const preview = await previewClaim(planningOf(c), {
-            userId: sessionUserOf(c).id,
-            accountsLinkId,
-          });
-          return successResponse(c, preview);
-        },
-      )
-      // operationId: confirmMyClaim
-      .post(
-        "/me/claims",
-        requireScope("points:edit"),
-        jsonBody(),
-        sValidator("json", commitSchema, validationHook),
-        requireIdempotencyKey,
-        async (c) => {
-          const body = c.req.valid("json");
-          const userId = sessionUserOf(c).id;
-          const { status, data } = await commitClaim(
-            {
-              ...planningOf(c),
-              idempotency: dependencies.createIdempotencyDependencies(c.env, auditContextOf(c)),
-              logWriter: dependencies.logWriter,
-            },
-            {
-              userId,
-              accountsLinkId: body.accountsLinkId,
-              validationHash: body.validationHash ?? null,
-              request: {
-                scope: {
-                  owner: { userId },
-                  operation: "CLAIM_COMMIT",
-                  idempotencyKey: c.var.idempotencyKey,
-                },
-                requestHash: await hashCanonicalJson(body),
-                now: Date.now(),
+  return new Hono<V1Env>()
+    .query(
+      "/me/claims/preview",
+      describeRoute({ operationId: "previewMyClaim", summary: "Preview my claim" }),
+      requireScope("points:edit"),
+      jsonBody(),
+      requestValidator("json", previewSchema, validationHook),
+      async (c) => {
+        const { accountsLinkId } = c.req.valid("json");
+        const preview = await previewClaim(planningOf(c), {
+          userId: sessionUserOf(c).id,
+          accountsLinkId,
+        });
+        return successResponse(c, preview);
+      },
+    )
+    .post(
+      "/me/claims",
+      describeRoute({ operationId: "confirmMyClaim", summary: "Confirm my claim" }),
+      requireScope("points:edit"),
+      jsonBody(),
+      requestValidator("json", commitSchema, validationHook),
+      requireIdempotencyKey,
+      async (c) => {
+        const body = c.req.valid("json");
+        const userId = sessionUserOf(c).id;
+        const { status, data } = await commitClaim(
+          {
+            ...planningOf(c),
+            idempotency: dependencies.createIdempotencyDependencies(c.env, auditContextOf(c)),
+            logWriter: dependencies.logWriter,
+          },
+          {
+            userId,
+            accountsLinkId: body.accountsLinkId,
+            validationHash: body.validationHash ?? null,
+            request: {
+              scope: {
+                owner: { userId },
+                operation: "CLAIM_COMMIT",
+                idempotencyKey: c.var.idempotencyKey,
               },
-              audit: { environment: c.env.APP_ENV, requestId: c.var.requestId },
+              requestHash: await hashCanonicalJson(body),
+              now: Date.now(),
             },
-          );
-          return successResponse(c, data, status);
-        },
-      )
-  );
+            audit: { environment: c.env.APP_ENV, requestId: c.var.requestId },
+          },
+        );
+        return successResponse(c, data, status);
+      },
+    );
 }

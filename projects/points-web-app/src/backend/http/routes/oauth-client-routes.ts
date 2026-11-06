@@ -1,5 +1,5 @@
-import { sValidator } from "@hono/standard-validator";
 import { Hono } from "hono";
+import { describeRoute } from "hono-openapi";
 import * as v from "valibot";
 
 import {
@@ -22,6 +22,7 @@ import type { V1Env } from "../api-env";
 import { auditContextOf } from "../audit-context";
 import { requireCookieSession, sessionUserOf } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
+import { requestValidator } from "../openapi";
 import { boundedArray, isHttpsUrl } from "../request-schemas";
 import { pageResponse, successResponse } from "../success-response";
 
@@ -126,74 +127,76 @@ export function createOAuthClientRoutes(dependencies: OAuthClientRouteDependenci
     admins: dependencies.createTargetAdminRepository(env),
     logWriter: dependencies.logWriter,
   });
-  return (
-    new Hono<V1Env>()
-      // operationId: listOAuthClients
-      .query(
-        "/oauth-clients",
-        requireCookieSession,
-        jsonBody(),
-        sValidator("json", listSchema, validationHook),
-        async (c) => {
-          const { items, ...pageInfo } = await listOAuthClients(managementOf(c.env), {
+  return new Hono<V1Env>()
+    .query(
+      "/oauth-clients",
+      describeRoute({ operationId: "listOAuthClients", summary: "List my OAuth clients" }),
+      requireCookieSession,
+      jsonBody(),
+      requestValidator("json", listSchema, validationHook),
+      async (c) => {
+        const { items, ...pageInfo } = await listOAuthClients(managementOf(c.env), {
+          actorId: sessionUserOf(c).id,
+          page: c.req.valid("json").page,
+        });
+        return pageResponse(c, items, pageInfo);
+      },
+    )
+    .post(
+      "/oauth-clients",
+      describeRoute({ operationId: "createOAuthClient", summary: "Register an OAuth client" }),
+      requireCookieSession,
+      jsonBody(),
+      requestValidator("json", createSchema, validationHook),
+      async (c) => {
+        const { uri, description, ...settings } = c.req.valid("json");
+        const view = await createOAuthClient(
+          {
+            ...managementOf(c.env),
+            registry: dependencies.createOAuthClientRegistry(c.env, c.req.raw.headers),
+          },
+          {
             actorId: sessionUserOf(c).id,
-            page: c.req.valid("json").page,
-          });
-          return pageResponse(c, items, pageInfo);
-        },
-      )
-      // operationId: createOAuthClient
-      .post(
-        "/oauth-clients",
-        requireCookieSession,
-        jsonBody(),
-        sValidator("json", createSchema, validationHook),
-        async (c) => {
-          const { uri, description, ...settings } = c.req.valid("json");
-          const view = await createOAuthClient(
-            {
-              ...managementOf(c.env),
-              registry: dependencies.createOAuthClientRegistry(c.env, c.req.raw.headers),
-            },
-            {
-              actorId: sessionUserOf(c).id,
-              settings: { ...settings, uri: uri ?? null, description: description ?? null },
-              audit: auditContextOf(c),
-            },
-          );
-          return successResponse(c, view, 201);
-        },
-      )
-      // operationId: updateOAuthClient
-      .patch(
-        "/oauth-clients/:clientId",
-        requireCookieSession,
-        jsonBody(),
-        sValidator("json", patchSchema, validationHook),
-        async (c) => {
-          const view = await updateOAuthClient(
-            {
-              ...managementOf(c.env),
-              registry: dependencies.createOAuthClientRegistry(c.env, c.req.raw.headers),
-            },
-            {
-              clientId: c.req.param("clientId"),
-              actorId: sessionUserOf(c).id,
-              patch: c.req.valid("json"),
-              audit: auditContextOf(c),
-            },
-          );
-          return successResponse(c, view);
-        },
-      )
-      // operationId: deleteOAuthClient
-      .delete("/oauth-clients/:clientId", requireCookieSession, async (c) => {
+            settings: { ...settings, uri: uri ?? null, description: description ?? null },
+            audit: auditContextOf(c),
+          },
+        );
+        return successResponse(c, view, 201);
+      },
+    )
+    .patch(
+      "/oauth-clients/:clientId",
+      describeRoute({ operationId: "updateOAuthClient", summary: "Update an OAuth client" }),
+      requireCookieSession,
+      jsonBody(),
+      requestValidator("json", patchSchema, validationHook),
+      async (c) => {
+        const view = await updateOAuthClient(
+          {
+            ...managementOf(c.env),
+            registry: dependencies.createOAuthClientRegistry(c.env, c.req.raw.headers),
+          },
+          {
+            clientId: c.req.param("clientId"),
+            actorId: sessionUserOf(c).id,
+            patch: c.req.valid("json"),
+            audit: auditContextOf(c),
+          },
+        );
+        return successResponse(c, view);
+      },
+    )
+    .delete(
+      "/oauth-clients/:clientId",
+      describeRoute({ operationId: "deleteOAuthClient", summary: "Delete an OAuth client" }),
+      requireCookieSession,
+      async (c) => {
         await deleteOAuthClient(managementOf(c.env), {
           clientId: c.req.param("clientId"),
           actorId: sessionUserOf(c).id,
           audit: auditContextOf(c),
         });
         return c.body(null, 204);
-      })
-  );
+      },
+    );
 }

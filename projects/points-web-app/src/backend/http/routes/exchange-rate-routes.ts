@@ -1,5 +1,5 @@
-import { sValidator } from "@hono/standard-validator";
 import { Hono } from "hono";
+import { describeRoute } from "hono-openapi";
 import * as v from "valibot";
 
 import {
@@ -14,6 +14,7 @@ import type { V1Env } from "../api-env";
 import { auditContextOf } from "../audit-context";
 import { optionalReadScope, requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
+import { requestValidator } from "../openapi";
 import { positiveAmountSchema } from "../request-schemas";
 import { pageResponse, successResponse } from "../success-response";
 
@@ -112,43 +113,44 @@ export function createExchangeRateRoutes({
   createExchangeRateRepository,
   logWriter,
 }: ExchangeRateRouteDependencies) {
-  return (
-    new Hono<V1Env>()
-      // operationId: listExchangeRates
-      .query(
-        "/evaluation-criteria/:evaluationCriterionId/exchange-rates",
-        optionalReadScope,
-        jsonBody(),
-        sValidator("json", listSchema, validationHook),
-        async (c) => {
-          const { views, pageInfo } = await listExchangeRates(
-            { exchangeRates: createExchangeRateRepository(c.env) },
-            {
-              id: c.req.param("evaluationCriterionId"),
-              viewerId: c.var.sessionUser?.id ?? null,
-              page: c.req.valid("json").page,
-            },
-          );
-          return pageResponse(c, views, pageInfo);
-        },
-      )
-      // operationId: updateExchangeRates
-      .patch(
-        "/exchange-rates",
-        requireScope("points:admin"),
-        jsonBody(),
-        sValidator("json", patchSchema, validationHook),
-        async (c) => {
-          const results = await updateExchangeRates(
-            { exchangeRates: createExchangeRateRepository(c.env), logWriter },
-            {
-              actorId: sessionUserOf(c).id,
-              items: c.req.valid("json").items,
-              audit: auditContextOf(c),
-            },
-          );
-          return successResponse(c, { results });
-        },
-      )
-  );
+  return new Hono<V1Env>()
+    .query(
+      "/evaluation-criteria/:evaluationCriterionId/exchange-rates",
+      describeRoute({
+        operationId: "listExchangeRates",
+        summary: "List exchange rates of an evaluation criterion",
+      }),
+      optionalReadScope,
+      jsonBody(),
+      requestValidator("json", listSchema, validationHook),
+      async (c) => {
+        const { views, pageInfo } = await listExchangeRates(
+          { exchangeRates: createExchangeRateRepository(c.env) },
+          {
+            id: c.req.param("evaluationCriterionId"),
+            viewerId: c.var.sessionUser?.id ?? null,
+            page: c.req.valid("json").page,
+          },
+        );
+        return pageResponse(c, views, pageInfo);
+      },
+    )
+    .patch(
+      "/exchange-rates",
+      describeRoute({ operationId: "updateExchangeRates", summary: "Update exchange rates" }),
+      requireScope("points:admin"),
+      jsonBody(),
+      requestValidator("json", patchSchema, validationHook),
+      async (c) => {
+        const results = await updateExchangeRates(
+          { exchangeRates: createExchangeRateRepository(c.env), logWriter },
+          {
+            actorId: sessionUserOf(c).id,
+            items: c.req.valid("json").items,
+            audit: auditContextOf(c),
+          },
+        );
+        return successResponse(c, { results });
+      },
+    );
 }

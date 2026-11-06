@@ -1,5 +1,5 @@
-import { sValidator } from "@hono/standard-validator";
 import { Hono } from "hono";
+import { describeRoute } from "hono-openapi";
 import * as v from "valibot";
 
 import { hashCanonicalJson } from "../../../shared/utils/canonical-json-hash";
@@ -13,6 +13,7 @@ import { auditContextOf } from "../audit-context";
 import { requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { requireIdempotencyKey } from "../middleware/idempotency-key-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
+import { requestValidator } from "../openapi";
 import { positiveAmountSchema } from "../request-schemas";
 import { successResponse } from "../success-response";
 
@@ -60,57 +61,55 @@ const commitSchema = v.object({
  * @see ./transfer-routes.worker.test.ts
  */
 export function createTransferRoutes(dependencies: TransferRouteDependencies) {
-  return (
-    new Hono<V1Env>()
-      // operationId: previewTransfer
-      .query(
-        "/me/transfers/preview",
-        requireScope("points:edit"),
-        jsonBody(),
-        sValidator("json", previewSchema, validationHook),
-        async (c) => {
-          const preview = await previewTransfer(dependencies.createTransferRepository(c.env), {
-            senderId: sessionUserOf(c).id,
-            request: c.req.valid("json"),
-          });
-          return successResponse(c, preview);
-        },
-      )
-      // operationId: createTransfer
-      .post(
-        "/me/transfers",
-        requireScope("points:edit"),
-        jsonBody(),
-        sValidator("json", commitSchema, validationHook),
-        requireIdempotencyKey,
-        async (c) => {
-          const { validationHash, ...request } = c.req.valid("json");
-          const senderId = sessionUserOf(c).id;
-          const result = await createTransfer(
-            {
-              transfers: dependencies.createTransferRepository(c.env),
-              idempotency: dependencies.createIdempotencyDependencies(c.env, auditContextOf(c)),
-              logWriter: dependencies.logWriter,
-              clock: Date.now,
-            },
-            {
-              senderId,
-              request,
-              validationHash,
-              idempotentRequest: {
-                scope: {
-                  owner: { userId: senderId },
-                  operation: "TRANSFER_COMMIT",
-                  idempotencyKey: c.var.idempotencyKey,
-                },
-                requestHash: await hashCanonicalJson(c.req.valid("json")),
-                now: Date.now(),
+  return new Hono<V1Env>()
+    .query(
+      "/me/transfers/preview",
+      describeRoute({ operationId: "previewTransfer", summary: "Preview a transfer" }),
+      requireScope("points:edit"),
+      jsonBody(),
+      requestValidator("json", previewSchema, validationHook),
+      async (c) => {
+        const preview = await previewTransfer(dependencies.createTransferRepository(c.env), {
+          senderId: sessionUserOf(c).id,
+          request: c.req.valid("json"),
+        });
+        return successResponse(c, preview);
+      },
+    )
+    .post(
+      "/me/transfers",
+      describeRoute({ operationId: "createTransfer", summary: "Create a transfer" }),
+      requireScope("points:edit"),
+      jsonBody(),
+      requestValidator("json", commitSchema, validationHook),
+      requireIdempotencyKey,
+      async (c) => {
+        const { validationHash, ...request } = c.req.valid("json");
+        const senderId = sessionUserOf(c).id;
+        const result = await createTransfer(
+          {
+            transfers: dependencies.createTransferRepository(c.env),
+            idempotency: dependencies.createIdempotencyDependencies(c.env, auditContextOf(c)),
+            logWriter: dependencies.logWriter,
+            clock: Date.now,
+          },
+          {
+            senderId,
+            request,
+            validationHash,
+            idempotentRequest: {
+              scope: {
+                owner: { userId: senderId },
+                operation: "TRANSFER_COMMIT",
+                idempotencyKey: c.var.idempotencyKey,
               },
-              audit: { environment: c.env.APP_ENV, requestId: c.var.requestId },
+              requestHash: await hashCanonicalJson(c.req.valid("json")),
+              now: Date.now(),
             },
-          );
-          return successResponse(c, result.data, result.status);
-        },
-      )
-  );
+            audit: { environment: c.env.APP_ENV, requestId: c.var.requestId },
+          },
+        );
+        return successResponse(c, result.data, result.status);
+      },
+    );
 }

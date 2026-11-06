@@ -16,6 +16,11 @@ import type { PointsStatus } from "../../domain/users/points-user";
 export const POINTS_SCOPES = ["points:read", "points:edit", "points:admin"] as const;
 
 /**
+ * Points独自の業務scopeの1つ。
+ */
+export type PointsScope = (typeof POINTS_SCOPES)[number];
+
+/**
  * OAuth Providerが受け付けるscope。
  * 標準の`email`は、本人識別に使わない代用メールを外部アプリへ渡さないよう含めない。
  */

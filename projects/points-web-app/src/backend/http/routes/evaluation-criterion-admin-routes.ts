@@ -1,5 +1,5 @@
-import { sValidator } from "@hono/standard-validator";
 import { Hono } from "hono";
+import { describeRoute } from "hono-openapi";
 import * as v from "valibot";
 
 import { addEvaluationCriterionAdmin } from "../../usecases/evaluation-criteria/add-evaluation-criterion-admin";
@@ -8,6 +8,7 @@ import type { V1Env } from "../api-env";
 import { auditContextOf } from "../audit-context";
 import { requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
+import { requestValidator } from "../openapi";
 import { successResponse } from "../success-response";
 import type { EvaluationCriterionRouteDependencies } from "./evaluation-criterion-routes";
 
@@ -41,37 +42,41 @@ export function createEvaluationCriterionAdminRoutes({
     notifications: createNotificationRepository(env),
     logWriter,
   });
-  return (
-    new Hono<V1Env>()
-      // operationId: addEvaluationCriterionAdmin
-      .post(
-        "/evaluation-criteria/:evaluationCriterionId/admins",
-        requireScope("points:admin"),
-        jsonBody(),
-        sValidator("json", addAdminSchema, validationHook),
-        async (c) => {
-          const { admin, created } = await addEvaluationCriterionAdmin(dependenciesOf(c.env), {
-            id: c.req.param("evaluationCriterionId"),
-            actorId: sessionUserOf(c).id,
-            userId: c.req.valid("json").userId,
-            audit: auditContextOf(c),
-          });
-          return successResponse(c, admin, created ? 201 : 200);
-        },
-      )
-      // operationId: removeEvaluationCriterionAdmin
-      .delete(
-        "/evaluation-criteria/:evaluationCriterionId/admins/:userId",
-        requireScope("points:admin"),
-        async (c) => {
-          await removeEvaluationCriterionAdmin(dependenciesOf(c.env), {
-            id: c.req.param("evaluationCriterionId"),
-            actorId: sessionUserOf(c).id,
-            userId: c.req.param("userId"),
-            audit: auditContextOf(c),
-          });
-          return c.body(null, 204);
-        },
-      )
-  );
+  return new Hono<V1Env>()
+    .post(
+      "/evaluation-criteria/:evaluationCriterionId/admins",
+      describeRoute({
+        operationId: "addEvaluationCriterionAdmin",
+        summary: "Add an evaluation criterion admin",
+      }),
+      requireScope("points:admin"),
+      jsonBody(),
+      requestValidator("json", addAdminSchema, validationHook),
+      async (c) => {
+        const { admin, created } = await addEvaluationCriterionAdmin(dependenciesOf(c.env), {
+          id: c.req.param("evaluationCriterionId"),
+          actorId: sessionUserOf(c).id,
+          userId: c.req.valid("json").userId,
+          audit: auditContextOf(c),
+        });
+        return successResponse(c, admin, created ? 201 : 200);
+      },
+    )
+    .delete(
+      "/evaluation-criteria/:evaluationCriterionId/admins/:userId",
+      describeRoute({
+        operationId: "removeEvaluationCriterionAdmin",
+        summary: "Remove an evaluation criterion admin",
+      }),
+      requireScope("points:admin"),
+      async (c) => {
+        await removeEvaluationCriterionAdmin(dependenciesOf(c.env), {
+          id: c.req.param("evaluationCriterionId"),
+          actorId: sessionUserOf(c).id,
+          userId: c.req.param("userId"),
+          audit: auditContextOf(c),
+        });
+        return c.body(null, 204);
+      },
+    );
 }

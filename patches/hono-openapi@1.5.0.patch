@@ -1,0 +1,54 @@
+diff --git a/dist/index.cjs b/dist/index.cjs
+index 7e967f587b5a07943722d5441c82e35f9170a3a3..7439d5995b6d941af96e71dabaae0998083844ee 100644
+--- a/dist/index.cjs
++++ b/dist/index.cjs
+@@ -119,7 +119,8 @@ const ALLOWED_METHODS = [
+   "OPTIONS",
+   "HEAD",
+   "PATCH",
+-  "TRACE"
++  "TRACE",
++  "QUERY"
+ ];
+ const toOpenAPIPathSegment = (segment) => {
+   let tmp = segment;
+diff --git a/dist/index.d.cts b/dist/index.d.cts
+index b39fa66b6480f3bebdcef10f21a0acbcd2e2e6c2..556232576f91d15277391c2b22f3deb5339f4fdf 100644
+--- a/dist/index.d.cts
++++ b/dist/index.d.cts
+@@ -82,7 +82,7 @@ declare const uniqueSymbol: unique symbol;
+  * the `Object.entries`-based merge in `mergeSpecs`.
+  */
+ declare const VALIDATION_MARKER = "__HonoOpenAPIValidator__";
+-declare const ALLOWED_METHODS: readonly ["GET", "PUT", "POST", "DELETE", "OPTIONS", "HEAD", "PATCH", "TRACE"];
++declare const ALLOWED_METHODS: readonly ["GET", "PUT", "POST", "DELETE", "OPTIONS", "HEAD", "PATCH", "TRACE", "QUERY"];
+ type AllowedMethods = (typeof ALLOWED_METHODS)[number];
+ declare const setSpecComponents: (spec: object, components: OpenAPIV3_1.ComponentsObject[]) => WeakMap<object, OpenAPIV3_1.ComponentsObject[]>;
+ declare const getSpecComponents: (spec: unknown) => OpenAPIV3_1.ComponentsObject[];
+diff --git a/dist/index.d.ts b/dist/index.d.ts
+index b39fa66b6480f3bebdcef10f21a0acbcd2e2e6c2..556232576f91d15277391c2b22f3deb5339f4fdf 100644
+--- a/dist/index.d.ts
++++ b/dist/index.d.ts
+@@ -82,7 +82,7 @@ declare const uniqueSymbol: unique symbol;
+  * the `Object.entries`-based merge in `mergeSpecs`.
+  */
+ declare const VALIDATION_MARKER = "__HonoOpenAPIValidator__";
+-declare const ALLOWED_METHODS: readonly ["GET", "PUT", "POST", "DELETE", "OPTIONS", "HEAD", "PATCH", "TRACE"];
++declare const ALLOWED_METHODS: readonly ["GET", "PUT", "POST", "DELETE", "OPTIONS", "HEAD", "PATCH", "TRACE", "QUERY"];
+ type AllowedMethods = (typeof ALLOWED_METHODS)[number];
+ declare const setSpecComponents: (spec: object, components: OpenAPIV3_1.ComponentsObject[]) => WeakMap<object, OpenAPIV3_1.ComponentsObject[]>;
+ declare const getSpecComponents: (spec: unknown) => OpenAPIV3_1.ComponentsObject[];
+diff --git a/dist/index.js b/dist/index.js
+index e6f56388da3184e05b660bd5dd0de981bad22c15..5661a4983aa1b0c40ff233edb8c7c0396c1e69ef 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -117,7 +117,8 @@ const ALLOWED_METHODS = [
+   "OPTIONS",
+   "HEAD",
+   "PATCH",
+-  "TRACE"
++  "TRACE",
++  "QUERY"
+ ];
+ const toOpenAPIPathSegment = (segment) => {
+   let tmp = segment;

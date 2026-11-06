@@ -10,6 +10,11 @@ overrides:
   '@better-auth/i18n@1.7.6>@better-auth/core': 1.7.6
   '@better-auth/oauth-provider@1.7.6>@better-auth/core': 1.7.6
 
+patchedDependencies:
+  hono-openapi@1.5.0:
+    hash: 1e97721346d4a81ec4c3a0e102b1d3b8615adff55654a76d7973407d3e3d6de4
+    path: patches/hono-openapi@1.5.0.patch
+
 importers:
 
   .:
@@ -352,9 +357,6 @@ importers:
       '@better-auth/oauth-provider':
         specifier: 1.7.14
         version: 1.7.14(e4756009aa66b303244270b0c31fd008)
-      '@hono/standard-validator':
-        specifier: 0.4.1
-        version: 0.4.1(@standard-schema/spec@1.1.0)(hono@4.13.16)
       '@tanstack/react-query':
         specifier: 5.105.0
         version: 5.105.0(@types/react@19.3.0)(react@19.3.1)
@@ -364,6 +366,9 @@ importers:
       '@tanstack/react-start':
         specifier: 1.169.4
         version: 1.169.4(@voidzero-dev/vite-plus-core@1.4.0(@types/node@26.6.6)(@volar/typescript@2.4.28)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.46.2)(tsx@4.23.0)(typescript@7.0.2)(yaml@2.8.3))(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.1.5)(rollup@4.60.2)(webpack@5.106.2(esbuild@0.28.2))
+      '@valibot/to-json-schema':
+        specifier: 1.8.0
+        version: 1.8.0(valibot@1.5.0(typescript@7.0.2))
       better-auth:
         specifier: 1.7.14
         version: 1.7.14(@opentelemetry/api@1.9.0)(@prisma/client@6.19.3(prisma@6.19.3(magicast@0.5.5)(typescript@7.0.2))(typescript@7.0.2))(@tanstack/react-start@1.169.4(@voidzero-dev/vite-plus-core@1.4.0(@types/node@26.6.6)(@volar/typescript@2.4.28)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.46.2)(tsx@4.23.0)(typescript@7.0.2)(yaml@2.8.3))(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.1.5)(rollup@4.60.2)(webpack@5.106.2(esbuild@0.28.2)))(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@opentelemetry/api@1.9.0)(@prisma/client@6.19.3(prisma@6.19.3(magicast@0.5.5)(typescript@7.0.2))(typescript@7.0.2))(@upstash/redis@1.37.0)(kysely@0.29.3)(prisma@6.19.3(magicast@0.5.5)(typescript@7.0.2)))(next@15.3.0(@babel/core@7.29.7)(@opentelemetry/api@1.9.0)(@playwright/test@1.64.1)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(prisma@6.19.3(magicast@0.5.5)(typescript@7.0.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.0.5)
@@ -378,7 +383,7 @@ importers:
         version: 4.13.16
       hono-openapi:
         specifier: 1.5.0
-        version: 1.5.0(@valibot/to-json-schema@1.8.0(valibot@1.5.0(typescript@7.0.2)))(effect@3.21.0)(hono@4.13.16)(valibot@1.5.0(typescript@7.0.2))(zod-to-json-schema@3.25.2(zod@4.6.5))(zod@4.6.5)
+        version: 1.5.0(patch_hash=1e97721346d4a81ec4c3a0e102b1d3b8615adff55654a76d7973407d3e3d6de4)(@valibot/to-json-schema@1.8.0(valibot@1.5.0(typescript@7.0.2)))(effect@3.21.0)(hono@4.13.16)(valibot@1.5.0(typescript@7.0.2))(zod-to-json-schema@3.25.2(zod@4.6.5))(zod@4.6.5)
       nanoid:
         specifier: 6.0.2
         version: 6.0.2
@@ -446,6 +451,9 @@ importers:
       msw:
         specifier: 3.0.3
         version: 3.0.3(@types/node@26.6.6)(@voidzero-dev/vite-plus-core@1.4.0(@types/node@26.6.6)(@volar/typescript@2.4.28)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.46.2)(tsx@4.23.0)(typescript@7.0.2)(yaml@2.8.3))(graphql@16.13.2)(typescript@7.0.2)
+      tsx:
+        specifier: 4.23.0
+        version: 4.23.0
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -29697,7 +29705,7 @@ snapshots:
       '@types/set-cookie-parser': 2.4.10
       set-cookie-parser: 3.1.0
 
-  hono-openapi@1.5.0(@valibot/to-json-schema@1.8.0(valibot@1.5.0(typescript@7.0.2)))(effect@3.21.0)(hono@4.13.16)(valibot@1.5.0(typescript@7.0.2))(zod-to-json-schema@3.25.2(zod@4.6.5))(zod@4.6.5):
+  hono-openapi@1.5.0(patch_hash=1e97721346d4a81ec4c3a0e102b1d3b8615adff55654a76d7973407d3e3d6de4)(@valibot/to-json-schema@1.8.0(valibot@1.5.0(typescript@7.0.2)))(effect@3.21.0)(hono@4.13.16)(valibot@1.5.0(typescript@7.0.2))(zod-to-json-schema@3.25.2(zod@4.6.5))(zod@4.6.5):
     dependencies:
       '@hono/standard-validator': 0.4.1(@standard-schema/spec@1.1.0)(hono@4.13.16)
       '@standard-community/standard-json': 0.3.7(@standard-schema/spec@1.1.0)(@types/json-schema@7.0.15)(@valibot/to-json-schema@1.8.0(valibot@1.5.0(typescript@7.0.2)))(effect@3.21.0)(valibot@1.5.0(typescript@7.0.2))(zod-to-json-schema@3.25.2(zod@4.6.5))(zod@4.6.5)

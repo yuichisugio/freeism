@@ -1,5 +1,5 @@
-import { sValidator } from "@hono/standard-validator";
 import { Hono } from "hono";
+import { describeRoute } from "hono-openapi";
 import * as v from "valibot";
 
 import type { SearchRepository } from "../../usecases/ports/search-repository";
@@ -7,6 +7,7 @@ import { searchItems } from "../../usecases/search/search-items";
 import type { V1Env } from "../api-env";
 import { optionalReadScope } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
+import { requestValidator } from "../openapi";
 import { pageResponse } from "../success-response";
 
 /**
@@ -65,12 +66,15 @@ const searchRequestSchema = v.object({
  * @see ./search-routes.worker.test.ts
  */
 export function createSearchRoutes({ createSearchRepository }: SearchRouteDependencies) {
-  // operationId: search
   return new Hono<V1Env>().query(
     "/search",
+    describeRoute({
+      operationId: "search",
+      summary: "Search evaluation criteria, point packages, and users",
+    }),
     optionalReadScope,
     jsonBody(),
-    sValidator("json", searchRequestSchema, validationHook),
+    requestValidator("json", searchRequestSchema, validationHook),
     async (c) => {
       const request = c.req.valid("json");
       const { items, hasNext } = await searchItems(createSearchRepository(c.env), {

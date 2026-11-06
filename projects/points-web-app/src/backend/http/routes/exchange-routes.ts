@@ -1,5 +1,5 @@
-import { sValidator } from "@hono/standard-validator";
 import { Hono } from "hono";
+import { describeRoute } from "hono-openapi";
 import * as v from "valibot";
 
 import { hashCanonicalJson } from "../../../shared/utils/canonical-json-hash";
@@ -14,6 +14,7 @@ import { auditContextOf } from "../audit-context";
 import { requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { requireIdempotencyKey } from "../middleware/idempotency-key-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
+import { requestValidator } from "../openapi";
 import { positiveAmountSchema } from "../request-schemas";
 import { successResponse } from "../success-response";
 
@@ -106,59 +107,57 @@ const commitSchema = v.pipe(
  * @see ./exchange-routes.worker.test.ts
  */
 export function createExchangeRoutes(dependencies: ExchangeRouteDependencies) {
-  return (
-    new Hono<V1Env>()
-      // operationId: previewExchange
-      .query(
-        "/me/exchanges/preview",
-        requireScope("points:edit"),
-        jsonBody(),
-        sValidator("json", previewSchema, validationHook),
-        async (c) => {
-          const preview = await previewExchange(dependencies.createExchangeRepository(c.env), {
-            userId: sessionUserOf(c).id,
-            request: exchangeRequestOf(c.req.valid("json")),
-          });
-          return successResponse(c, preview);
-        },
-      )
-      // operationId: createExchange
-      .post(
-        "/me/exchanges",
-        requireScope("points:edit"),
-        jsonBody(),
-        sValidator("json", commitSchema, validationHook),
-        requireIdempotencyKey,
-        async (c) => {
-          const body = c.req.valid("json");
-          const userId = sessionUserOf(c).id;
-          const result = await createExchange(
-            {
-              exchanges: dependencies.createExchangeRepository(c.env),
-              idempotency: dependencies.createIdempotencyDependencies(c.env, auditContextOf(c)),
-              logWriter: dependencies.logWriter,
-              clock: Date.now,
-            },
-            {
-              userId,
-              request: exchangeRequestOf(body),
-              validationHash: body.validationHash,
-              idempotentRequest: {
-                scope: {
-                  owner: { userId },
-                  operation: "EXCHANGE_COMMIT",
-                  idempotencyKey: c.var.idempotencyKey,
-                },
-                requestHash: await hashCanonicalJson(body),
-                now: Date.now(),
+  return new Hono<V1Env>()
+    .query(
+      "/me/exchanges/preview",
+      describeRoute({ operationId: "previewExchange", summary: "Preview an exchange" }),
+      requireScope("points:edit"),
+      jsonBody(),
+      requestValidator("json", previewSchema, validationHook),
+      async (c) => {
+        const preview = await previewExchange(dependencies.createExchangeRepository(c.env), {
+          userId: sessionUserOf(c).id,
+          request: exchangeRequestOf(c.req.valid("json")),
+        });
+        return successResponse(c, preview);
+      },
+    )
+    .post(
+      "/me/exchanges",
+      describeRoute({ operationId: "createExchange", summary: "Create an exchange" }),
+      requireScope("points:edit"),
+      jsonBody(),
+      requestValidator("json", commitSchema, validationHook),
+      requireIdempotencyKey,
+      async (c) => {
+        const body = c.req.valid("json");
+        const userId = sessionUserOf(c).id;
+        const result = await createExchange(
+          {
+            exchanges: dependencies.createExchangeRepository(c.env),
+            idempotency: dependencies.createIdempotencyDependencies(c.env, auditContextOf(c)),
+            logWriter: dependencies.logWriter,
+            clock: Date.now,
+          },
+          {
+            userId,
+            request: exchangeRequestOf(body),
+            validationHash: body.validationHash,
+            idempotentRequest: {
+              scope: {
+                owner: { userId },
+                operation: "EXCHANGE_COMMIT",
+                idempotencyKey: c.var.idempotencyKey,
               },
-              audit: { environment: c.env.APP_ENV, requestId: c.var.requestId },
+              requestHash: await hashCanonicalJson(body),
+              now: Date.now(),
             },
-          );
-          return successResponse(c, result.data, result.status);
-        },
-      )
-  );
+            audit: { environment: c.env.APP_ENV, requestId: c.var.requestId },
+          },
+        );
+        return successResponse(c, result.data, result.status);
+      },
+    );
 }
 
 // --------------------------------------------------

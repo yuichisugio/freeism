@@ -23,3 +23,5 @@ resolvePeersFromWorkspaceRoot: false
 onlyBuiltDependencies:
   - esbuild
   - workerd
+patchedDependencies:
+  hono-openapi@1.5.0: patches/hono-openapi@1.5.0.patch

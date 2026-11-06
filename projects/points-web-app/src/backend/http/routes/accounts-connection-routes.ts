@@ -1,5 +1,5 @@
-import { sValidator } from "@hono/standard-validator";
 import { type Context, Hono } from "hono";
+import { describeRoute } from "hono-openapi";
 import * as v from "valibot";
 
 import {
@@ -18,6 +18,7 @@ import type { V1Env } from "../api-env";
 import { auditContextOf } from "../audit-context";
 import { requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
+import { requestValidator } from "../openapi";
 import { pageResponse, successResponse } from "../success-response";
 
 /**
@@ -115,71 +116,78 @@ export function createAccountsConnectionRoutes(dependencies: AccountsConnectionR
     gateway: dependencies.createAccountsGateway(c.env, auditContextOf(c)),
     logWriter: dependencies.logWriter,
   });
-  return (
-    new Hono<V1Env>()
-      // operationId: listAccountsConnections
-      .query(
-        "/accounts-connections",
-        requireScope("points:read"),
-        jsonBody(),
-        sValidator("json", listSchema, validationHook),
-        async (c) => {
-          const { status, page, pageSize } = c.req.valid("json");
-          const { views, pageInfo } = await listAccountsConnections(
-            {
-              connections: dependencies.createAccountsConnectionRepository(c.env),
-              users: dependencies.createUserRepository(c.env),
-            },
-            {
-              viewerId: sessionUserOf(c).id,
-              statuses: status,
-              page,
-              pageSize,
-              appOrigin: c.env.APP_ORIGIN,
-            },
-          );
-          return pageResponse(c, views, pageInfo);
-        },
-      )
-      // operationId: createAccountsConnection
-      .post(
-        "/admin/accounts-connections",
-        requireScope("points:admin"),
-        jsonBody(),
-        sValidator("json", createSchema, validationHook),
-        async (c) => {
-          const { origin, displayName } = c.req.valid("json");
-          const view = await createAccountsConnection(managementOf(c), {
-            actorId: sessionUserOf(c).id,
-            origin,
-            displayName,
-            allowLoopbackHttp: c.env.APP_ENV === "local",
+  return new Hono<V1Env>()
+    .query(
+      "/accounts-connections",
+      describeRoute({
+        operationId: "listAccountsConnections",
+        summary: "List Accounts connections",
+      }),
+      requireScope("points:read"),
+      jsonBody(),
+      requestValidator("json", listSchema, validationHook),
+      async (c) => {
+        const { status, page, pageSize } = c.req.valid("json");
+        const { views, pageInfo } = await listAccountsConnections(
+          {
+            connections: dependencies.createAccountsConnectionRepository(c.env),
+            users: dependencies.createUserRepository(c.env),
+          },
+          {
+            viewerId: sessionUserOf(c).id,
+            statuses: status,
+            page,
+            pageSize,
             appOrigin: c.env.APP_ORIGIN,
-            audit: auditContextOf(c),
-          });
-          return successResponse(c, view, 201);
-        },
-      )
-      // operationId: updateAccountsConnection
-      .patch(
-        "/admin/accounts-connections/:accountsConnectionId",
-        requireScope("points:admin"),
-        jsonBody(),
-        sValidator("json", patchSchema, validationHook),
-        async (c) => {
-          const body = c.req.valid("json");
-          const view = await updateAccountsConnection(managementOf(c), {
-            id: c.req.param("accountsConnectionId"),
-            actorId: sessionUserOf(c).id,
-            change:
-              body.status === "ACTIVE"
-                ? body
-                : { status: body.status, expectedVersion: body.expectedVersion },
-            appOrigin: c.env.APP_ORIGIN,
-            audit: auditContextOf(c),
-          });
-          return successResponse(c, view);
-        },
-      )
-  );
+          },
+        );
+        return pageResponse(c, views, pageInfo);
+      },
+    )
+    .post(
+      "/admin/accounts-connections",
+      describeRoute({
+        operationId: "createAccountsConnection",
+        summary: "Create an Accounts connection",
+      }),
+      requireScope("points:admin"),
+      jsonBody(),
+      requestValidator("json", createSchema, validationHook),
+      async (c) => {
+        const { origin, displayName } = c.req.valid("json");
+        const view = await createAccountsConnection(managementOf(c), {
+          actorId: sessionUserOf(c).id,
+          origin,
+          displayName,
+          allowLoopbackHttp: c.env.APP_ENV === "local",
+          appOrigin: c.env.APP_ORIGIN,
+          audit: auditContextOf(c),
+        });
+        return successResponse(c, view, 201);
+      },
+    )
+    .patch(
+      "/admin/accounts-connections/:accountsConnectionId",
+      describeRoute({
+        operationId: "updateAccountsConnection",
+        summary: "Activate or withdraw an Accounts connection",
+      }),
+      requireScope("points:admin"),
+      jsonBody(),
+      requestValidator("json", patchSchema, validationHook),
+      async (c) => {
+        const body = c.req.valid("json");
+        const view = await updateAccountsConnection(managementOf(c), {
+          id: c.req.param("accountsConnectionId"),
+          actorId: sessionUserOf(c).id,
+          change:
+            body.status === "ACTIVE"
+              ? body
+              : { status: body.status, expectedVersion: body.expectedVersion },
+          appOrigin: c.env.APP_ORIGIN,
+          audit: auditContextOf(c),
+        });
+        return successResponse(c, view);
+      },
+    );
 }

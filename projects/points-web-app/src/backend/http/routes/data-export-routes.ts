@@ -1,5 +1,5 @@
-import { sValidator } from "@hono/standard-validator";
 import { Hono } from "hono";
+import { describeRoute } from "hono-openapi";
 import * as v from "valibot";
 
 import { exportMyData } from "../../usecases/data-export/export-my-data";
@@ -9,6 +9,7 @@ import type { PointHistoryRepository } from "../../usecases/ports/point-history-
 import type { V1Env } from "../api-env";
 import { requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
+import { requestValidator } from "../openapi";
 
 /**
  * JSONエクスポートの経路が使う実装。
@@ -43,12 +44,12 @@ export function createDataExportRoutes({
   createPointHistoryRepository,
   createD1CallBudget,
 }: DataExportRouteDependencies) {
-  // operationId: exportMyData
   return new Hono<V1Env>().query(
     "/me/data-export",
+    describeRoute({ operationId: "exportMyData", summary: "Export my data" }),
     requireScope("points:read"),
     jsonBody(),
-    sValidator("json", emptyBodySchema, validationHook),
+    requestValidator("json", emptyBodySchema, validationHook),
     async (c) => {
       const bytes = await exportMyData(
         {

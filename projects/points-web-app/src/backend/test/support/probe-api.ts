@@ -1,4 +1,3 @@
-import { sValidator } from "@hono/standard-validator";
 import { createExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { eq, sql } from "drizzle-orm";
@@ -19,6 +18,7 @@ import {
   csvValidationHook,
   multipartBody,
 } from "../../http/middleware/multipart-body-middleware";
+import { requestValidator } from "../../http/openapi";
 import { successResponse } from "../../http/success-response";
 import { withCountedD1 } from "../../infrastructure/db/counting-d1-database";
 import { saveIdempotencyResultQueries } from "../../infrastructure/db/repositories/d1-idempotency-result-repository";
@@ -53,7 +53,7 @@ const probeRoutes = new Hono<V1Env>()
   .post(
     "/probe/notes",
     jsonBody(),
-    sValidator("json", probeNoteSchema, validationHook),
+    requestValidator("json", probeNoteSchema, validationHook),
     requireIdempotencyKey,
     async (c) => {
       const input = c.req.valid("json");
@@ -98,19 +98,19 @@ const probeRoutes = new Hono<V1Env>()
   .query(
     "/probe/notes/search",
     jsonBody(),
-    sValidator("json", probeSearchSchema, validationHook),
+    requestValidator("json", probeSearchSchema, validationHook),
     (c) => successResponse(c, { keyword: c.req.valid("json").keyword ?? null }),
   )
   .query(
     "/probe/csv/preview",
     multipartBody(),
-    sValidator("form", csvPreviewFormSchema, csvValidationHook),
+    requestValidator("form", csvPreviewFormSchema, csvValidationHook),
     (c) => successResponse(c, { size: c.req.valid("form").file.size }),
   )
   .post(
     "/probe/csv",
     multipartBody(),
-    sValidator("form", csvCommitFormSchema, csvValidationHook),
+    requestValidator("form", csvCommitFormSchema, csvValidationHook),
     (c) => {
       const { file, validationHash } = c.req.valid("form");
       return successResponse(c, { size: file.size, validationHash });

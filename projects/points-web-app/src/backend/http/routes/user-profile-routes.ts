@@ -1,5 +1,5 @@
-import { sValidator } from "@hono/standard-validator";
 import { Hono } from "hono";
+import { describeRoute } from "hono-openapi";
 import * as v from "valibot";
 
 import type { ProfileSectionRepository } from "../../usecases/ports/profile-section-repository";
@@ -9,6 +9,7 @@ import { updateUserProfile } from "../../usecases/user-profile/update-user-profi
 import type { V1Env } from "../api-env";
 import { optionalReadScope, requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
+import { requestValidator } from "../openapi";
 import { profileSettingsSchema } from "../schemas/settings-schemas";
 import { successResponse } from "../success-response";
 
@@ -53,38 +54,36 @@ export function createUserProfileRoutes({
     users: createUserRepository(env),
     profileSections: createProfileSectionRepository(env),
   });
-  return (
-    new Hono<V1Env>()
-      // operationId: getPointsUser
-      .query(
-        "/users/:userId",
-        optionalReadScope,
-        jsonBody(),
-        sValidator("json", emptyBodySchema, validationHook),
-        async (c) =>
-          successResponse(
-            c,
-            await getUserProfile(dependenciesOf(c.env), {
-              userId: c.req.param("userId"),
-              viewerId: c.var.sessionUser?.id ?? null,
-            }),
-          ),
-      )
-      // operationId: updatePointsUser
-      .patch(
-        "/users/:userId",
-        requireScope("points:edit"),
-        jsonBody(),
-        sValidator("json", userProfilePatchSchema, validationHook),
-        async (c) =>
-          successResponse(
-            c,
-            await updateUserProfile(dependenciesOf(c.env), {
-              userId: c.req.param("userId"),
-              actorId: sessionUserOf(c).id,
-              patch: c.req.valid("json"),
-            }),
-          ),
-      )
-  );
+  return new Hono<V1Env>()
+    .query(
+      "/users/:userId",
+      describeRoute({ operationId: "getPointsUser", summary: "Get a user profile" }),
+      optionalReadScope,
+      jsonBody(),
+      requestValidator("json", emptyBodySchema, validationHook),
+      async (c) =>
+        successResponse(
+          c,
+          await getUserProfile(dependenciesOf(c.env), {
+            userId: c.req.param("userId"),
+            viewerId: c.var.sessionUser?.id ?? null,
+          }),
+        ),
+    )
+    .patch(
+      "/users/:userId",
+      describeRoute({ operationId: "updatePointsUser", summary: "Update my user profile" }),
+      requireScope("points:edit"),
+      jsonBody(),
+      requestValidator("json", userProfilePatchSchema, validationHook),
+      async (c) =>
+        successResponse(
+          c,
+          await updateUserProfile(dependenciesOf(c.env), {
+            userId: c.req.param("userId"),
+            actorId: sessionUserOf(c).id,
+            patch: c.req.valid("json"),
+          }),
+        ),
+    );
 }

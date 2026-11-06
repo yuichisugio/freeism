@@ -1,5 +1,5 @@
-import { sValidator } from "@hono/standard-validator";
 import { Hono } from "hono";
+import { describeRoute } from "hono-openapi";
 import * as v from "valibot";
 
 import { hashCanonicalJson } from "../../../shared/utils/canonical-json-hash";
@@ -23,6 +23,7 @@ import { auditContextOf } from "../audit-context";
 import { hasScopes, requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { requireIdempotencyKey } from "../middleware/idempotency-key-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
+import { requestValidator } from "../openapi";
 import { boundedArray, idSchema, positiveAmountSchema } from "../request-schemas";
 import {
   autoDistributionSettingSchema,
@@ -192,67 +193,68 @@ export function createSettingsRestoreRoutes(dependencies: SettingsRestoreRouteDe
     settingsRestores: dependencies.createSettingsRestoreRepository(env),
     pointPackageVersions: dependencies.createPointPackageVersionSource(env),
   });
-  return (
-    new Hono<V1Env>()
-      // operationId: previewSettingsRestore
-      .query(
-        "/me/settings-restores/preview",
-        requireScope("points:edit"),
-        jsonBody(DATA_EXPORT_BYTE_LIMIT),
-        sValidator("json", previewSchema, validationHook),
-        async (c) => {
-          const { settings } = c.req.valid("json");
-          return successResponse(
-            c,
-            await previewSettingsRestore(planningOf(c.env), {
-              actorId: sessionUserOf(c).id,
-              settings: restoreSettingsOf(settings),
-              settingsHash: await hashCanonicalJson(settings),
-              administrationAllowed: hasScopes(c, "points:admin"),
-            }),
-          );
-        },
-      )
-      // operationId: commitSettingsRestore
-      .post(
-        "/me/settings-restores",
-        requireScope("points:edit"),
-        jsonBody(DATA_EXPORT_BYTE_LIMIT),
-        sValidator("json", commitSchema, validationHook),
-        requireIdempotencyKey,
-        async (c) => {
-          const { settings, validationHash } = c.req.valid("json");
-          const actorId = sessionUserOf(c).id;
-          const settingsHash = await hashCanonicalJson(settings);
-          const result = await commitSettingsRestore(
-            {
-              ...planningOf(c.env),
-              idempotency: dependencies.createIdempotencyDependencies(c.env, auditContextOf(c)),
-              logWriter: dependencies.logWriter,
-            },
-            {
-              actorId,
-              settings: restoreSettingsOf(settings),
-              settingsHash,
-              validationHash,
-              administrationAllowed: hasScopes(c, "points:admin"),
-              request: {
-                scope: {
-                  owner: { userId: actorId },
-                  operation: "SETTINGS_RESTORE_COMMIT",
-                  idempotencyKey: c.var.idempotencyKey,
-                },
-                // 同じキーで違う設定か違う確認内容を送った再送を見分ける。
-                requestHash: await hashCanonicalJson({ settingsHash, validationHash }),
-                now: Date.now(),
+  return new Hono<V1Env>()
+    .query(
+      "/me/settings-restores/preview",
+      describeRoute({
+        operationId: "previewSettingsRestore",
+        summary: "Preview a settings restore",
+      }),
+      requireScope("points:edit"),
+      jsonBody(DATA_EXPORT_BYTE_LIMIT),
+      requestValidator("json", previewSchema, validationHook),
+      async (c) => {
+        const { settings } = c.req.valid("json");
+        return successResponse(
+          c,
+          await previewSettingsRestore(planningOf(c.env), {
+            actorId: sessionUserOf(c).id,
+            settings: restoreSettingsOf(settings),
+            settingsHash: await hashCanonicalJson(settings),
+            administrationAllowed: hasScopes(c, "points:admin"),
+          }),
+        );
+      },
+    )
+    .post(
+      "/me/settings-restores",
+      describeRoute({ operationId: "commitSettingsRestore", summary: "Commit a settings restore" }),
+      requireScope("points:edit"),
+      jsonBody(DATA_EXPORT_BYTE_LIMIT),
+      requestValidator("json", commitSchema, validationHook),
+      requireIdempotencyKey,
+      async (c) => {
+        const { settings, validationHash } = c.req.valid("json");
+        const actorId = sessionUserOf(c).id;
+        const settingsHash = await hashCanonicalJson(settings);
+        const result = await commitSettingsRestore(
+          {
+            ...planningOf(c.env),
+            idempotency: dependencies.createIdempotencyDependencies(c.env, auditContextOf(c)),
+            logWriter: dependencies.logWriter,
+          },
+          {
+            actorId,
+            settings: restoreSettingsOf(settings),
+            settingsHash,
+            validationHash,
+            administrationAllowed: hasScopes(c, "points:admin"),
+            request: {
+              scope: {
+                owner: { userId: actorId },
+                operation: "SETTINGS_RESTORE_COMMIT",
+                idempotencyKey: c.var.idempotencyKey,
               },
-              audit: auditContextOf(c),
+              // 同じキーで違う設定か違う確認内容を送った再送を見分ける。
+              requestHash: await hashCanonicalJson({ settingsHash, validationHash }),
+              now: Date.now(),
             },
-          );
-          return successResponse(c, result.data, result.status);
-        },
-      )
-  );
+            audit: auditContextOf(c),
+          },
+        );
+        return successResponse(c, result.data, result.status);
+      },
+    );
 }
 
 // --------------------------------------------------

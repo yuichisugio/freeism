@@ -1,5 +1,5 @@
-import { sValidator } from "@hono/standard-validator";
 import { Hono } from "hono";
+import { describeRoute } from "hono-openapi";
 import * as v from "valibot";
 
 import { listEvaluationResults } from "../../usecases/evaluation-results/list-evaluation-results";
@@ -7,6 +7,7 @@ import type { EvaluationResultRepository } from "../../usecases/ports/evaluation
 import type { V1Env } from "../api-env";
 import { requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
+import { requestValidator } from "../openapi";
 import { evaluationMonthSchema } from "../request-schemas";
 import { pageResponse } from "../success-response";
 import type { EvaluationCriterionRouteDependencies } from "./evaluation-criterion-routes";
@@ -45,12 +46,15 @@ export function createEvaluationResultRoutes({
   createTargetAdminRepository,
   createEvaluationResultRepository,
 }: EvaluationResultRouteDependencies) {
-  // operationId: listEvaluations
   return new Hono<V1Env>().query(
     "/evaluation-criteria/:evaluationCriterionId/evaluations",
+    describeRoute({
+      operationId: "listEvaluations",
+      summary: "List evaluations of an evaluation criterion",
+    }),
     requireScope("points:read"),
     jsonBody(),
-    sValidator("json", listSchema, validationHook),
+    requestValidator("json", listSchema, validationHook),
     async (c) => {
       const { page, ...filters } = c.req.valid("json");
       const { items, pageInfo } = await listEvaluationResults(

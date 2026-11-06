@@ -1,5 +1,5 @@
-import { sValidator } from "@hono/standard-validator";
 import { Hono } from "hono";
+import { describeRoute } from "hono-openapi";
 import * as v from "valibot";
 
 import { POINT_HISTORY_KINDS } from "../../domain/points/point-history";
@@ -9,6 +9,7 @@ import type { UserRepository } from "../../usecases/ports/user-repository";
 import type { V1Env } from "../api-env";
 import { optionalReadScope } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
+import { requestValidator } from "../openapi";
 import { pageResponse } from "../success-response";
 
 /**
@@ -40,12 +41,12 @@ export function createPointHistoryRoutes({
   createUserRepository,
   createPointHistoryRepository,
 }: PointHistoryRouteDependencies) {
-  // operationId: listPointHistory
   return new Hono<V1Env>().query(
     "/users/:userId/history",
+    describeRoute({ operationId: "listPointHistory", summary: "List the point history of a user" }),
     optionalReadScope,
     jsonBody(),
-    sValidator("json", historySchema, validationHook),
+    requestValidator("json", historySchema, validationHook),
     async (c) => {
       const { items, pageInfo } = await listPointHistory(
         { users: createUserRepository(c.env), pointHistory: createPointHistoryRepository(c.env) },

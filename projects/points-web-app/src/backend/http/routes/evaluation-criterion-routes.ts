@@ -1,5 +1,5 @@
-import { sValidator } from "@hono/standard-validator";
 import { Hono } from "hono";
+import { describeRoute } from "hono-openapi";
 import * as v from "valibot";
 
 import { hashCanonicalJson } from "../../../shared/utils/canonical-json-hash";
@@ -19,6 +19,7 @@ import { auditContextOf } from "../audit-context";
 import { optionalReadScope, requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { requireIdempotencyKey } from "../middleware/idempotency-key-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
+import { requestValidator } from "../openapi";
 import {
   deleteQuerySchema,
   evaluationCriterionDescriptionSchema,
@@ -85,98 +86,108 @@ export function createEvaluationCriterionRoutes(
     admins: dependencies.createTargetAdminRepository(env),
     logWriter: dependencies.logWriter,
   });
-  return (
-    new Hono<V1Env>()
-      // operationId: createEvaluationCriterion
-      .post(
-        "/evaluation-criteria",
-        requireScope("points:edit"),
-        jsonBody(),
-        sValidator("json", evaluationCriterionCreateSchema, validationHook),
-        requireIdempotencyKey,
-        async (c) => {
-          const draft = c.req.valid("json");
-          const actorId = sessionUserOf(c).id;
-          const result = await createEvaluationCriterion(
-            {
-              criteria: dependencies.createEvaluationCriterionRepository(c.env),
-              idempotency: dependencies.createIdempotencyDependencies(c.env, auditContextOf(c)),
-              logWriter: dependencies.logWriter,
-            },
-            {
-              actorId,
-              draft,
-              request: {
-                scope: {
-                  owner: { userId: actorId },
-                  operation: "EVALUATION_CRITERION_CREATE",
-                  idempotencyKey: c.var.idempotencyKey,
-                },
-                requestHash: await hashCanonicalJson(draft),
-                now: Date.now(),
+  return new Hono<V1Env>()
+    .post(
+      "/evaluation-criteria",
+      describeRoute({
+        operationId: "createEvaluationCriterion",
+        summary: "Create an evaluation criterion",
+      }),
+      requireScope("points:edit"),
+      jsonBody(),
+      requestValidator("json", evaluationCriterionCreateSchema, validationHook),
+      requireIdempotencyKey,
+      async (c) => {
+        const draft = c.req.valid("json");
+        const actorId = sessionUserOf(c).id;
+        const result = await createEvaluationCriterion(
+          {
+            criteria: dependencies.createEvaluationCriterionRepository(c.env),
+            idempotency: dependencies.createIdempotencyDependencies(c.env, auditContextOf(c)),
+            logWriter: dependencies.logWriter,
+          },
+          {
+            actorId,
+            draft,
+            request: {
+              scope: {
+                owner: { userId: actorId },
+                operation: "EVALUATION_CRITERION_CREATE",
+                idempotencyKey: c.var.idempotencyKey,
               },
-              audit: auditContextOf(c),
+              requestHash: await hashCanonicalJson(draft),
+              now: Date.now(),
             },
-          );
-          return successResponse(c, result.data, result.status);
-        },
-      )
-      // operationId: getEvaluationCriterion
-      .query(
-        "/evaluation-criteria/:evaluationCriterionId",
-        optionalReadScope,
-        jsonBody(),
-        sValidator("json", querySchema, validationHook),
-        async (c) => {
-          const { view, pageInfo } = await getEvaluationCriterion(
-            {
-              ...managementOf(c.env),
-              users: dependencies.createUserRepository(c.env),
-              monthlySettings: dependencies.createMonthlyEvaluationSettingRepository(c.env),
-            },
-            {
-              id: c.req.param("evaluationCriterionId"),
-              viewerId: c.var.sessionUser?.id ?? null,
-              ...c.req.valid("json"),
-            },
-          );
-          return pageResponse(c, view, pageInfo);
-        },
-      )
-      // operationId: updateEvaluationCriterion
-      .patch(
-        "/evaluation-criteria/:evaluationCriterionId",
-        requireScope("points:admin"),
-        jsonBody(),
-        sValidator("json", patchSchema, validationHook),
-        async (c) => {
-          const { expectedVersion, ...patch } = c.req.valid("json");
-          return successResponse(
-            c,
-            await updateEvaluationCriterion(managementOf(c.env), {
-              id: c.req.param("evaluationCriterionId"),
-              actorId: sessionUserOf(c).id,
-              expectedVersion,
-              patch,
-              audit: auditContextOf(c),
-            }),
-          );
-        },
-      )
-      // operationId: deleteEvaluationCriterion
-      .delete(
-        "/evaluation-criteria/:evaluationCriterionId",
-        requireScope("points:admin"),
-        sValidator("query", deleteQuerySchema, validationHook),
-        async (c) => {
-          await deleteEvaluationCriterion(managementOf(c.env), {
+            audit: auditContextOf(c),
+          },
+        );
+        return successResponse(c, result.data, result.status);
+      },
+    )
+    .query(
+      "/evaluation-criteria/:evaluationCriterionId",
+      describeRoute({
+        operationId: "getEvaluationCriterion",
+        summary: "Get an evaluation criterion",
+      }),
+      optionalReadScope,
+      jsonBody(),
+      requestValidator("json", querySchema, validationHook),
+      async (c) => {
+        const { view, pageInfo } = await getEvaluationCriterion(
+          {
+            ...managementOf(c.env),
+            users: dependencies.createUserRepository(c.env),
+            monthlySettings: dependencies.createMonthlyEvaluationSettingRepository(c.env),
+          },
+          {
+            id: c.req.param("evaluationCriterionId"),
+            viewerId: c.var.sessionUser?.id ?? null,
+            ...c.req.valid("json"),
+          },
+        );
+        return pageResponse(c, view, pageInfo);
+      },
+    )
+    .patch(
+      "/evaluation-criteria/:evaluationCriterionId",
+      describeRoute({
+        operationId: "updateEvaluationCriterion",
+        summary: "Update an evaluation criterion",
+      }),
+      requireScope("points:admin"),
+      jsonBody(),
+      requestValidator("json", patchSchema, validationHook),
+      async (c) => {
+        const { expectedVersion, ...patch } = c.req.valid("json");
+        return successResponse(
+          c,
+          await updateEvaluationCriterion(managementOf(c.env), {
             id: c.req.param("evaluationCriterionId"),
             actorId: sessionUserOf(c).id,
-            expectedVersion: c.req.valid("query").expectedVersion,
+            expectedVersion,
+            patch,
             audit: auditContextOf(c),
-          });
-          return c.body(null, 204);
-        },
-      )
-  );
+          }),
+        );
+      },
+    )
+    .delete(
+      "/evaluation-criteria/:evaluationCriterionId",
+      describeRoute({
+        operationId: "deleteEvaluationCriterion",
+        summary: "Delete an evaluation criterion",
+      }),
+      requireScope("points:admin"),
+      requestValidator("query", deleteQuerySchema, validationHook),
+      async (c) => {
+        await deleteEvaluationCriterion(managementOf(c.env), {
+          id: c.req.param("evaluationCriterionId"),
+          actorId: sessionUserOf(c).id,
+          expectedVersion: c.req.valid("query").expectedVersion,
+          audit: auditContextOf(c),
+        });
+        return c.body(null, 204);
+      },
+    );
 }

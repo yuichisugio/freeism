@@ -1,5 +1,5 @@
-import { sValidator } from "@hono/standard-validator";
 import { Hono } from "hono";
+import { describeRoute } from "hono-openapi";
 
 import { replaceAutoDistributionSetting } from "../../usecases/auto-distribution/replace-auto-distribution-setting";
 import type { AutoDistributionSettingRepository } from "../../usecases/ports/auto-distribution-setting-repository";
@@ -9,6 +9,7 @@ import type { V1Env } from "../api-env";
 import { auditContextOf } from "../audit-context";
 import { requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
+import { requestValidator } from "../openapi";
 import { autoDistributionSettingSchema } from "../schemas/settings-schemas";
 import { successResponse } from "../success-response";
 
@@ -32,12 +33,15 @@ export interface AutoDistributionSettingRouteDependencies {
 export function createAutoDistributionSettingRoutes(
   dependencies: AutoDistributionSettingRouteDependencies,
 ) {
-  // operationId: replaceAutoDistributionSetting
   return new Hono<V1Env>().put(
     "/me/auto-distribution-setting",
+    describeRoute({
+      operationId: "replaceAutoDistributionSetting",
+      summary: "Replace my auto-distribution setting",
+    }),
     requireScope("points:edit"),
     jsonBody(),
-    sValidator("json", autoDistributionSettingSchema, validationHook),
+    requestValidator("json", autoDistributionSettingSchema, validationHook),
     async (c) => {
       const { enabled, distributionBasis, distributionValue, targets } = c.req.valid("json");
       const data = await replaceAutoDistributionSetting(

@@ -1,5 +1,5 @@
-import { sValidator } from "@hono/standard-validator";
 import { Hono } from "hono";
+import { describeRoute } from "hono-openapi";
 import * as v from "valibot";
 
 import { hashCanonicalJson } from "../../../shared/utils/canonical-json-hash";
@@ -17,6 +17,7 @@ import { auditContextOf } from "../audit-context";
 import { requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { requireIdempotencyKey } from "../middleware/idempotency-key-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
+import { requestValidator } from "../openapi";
 import { pageResponse, successResponse } from "../success-response";
 import type { EvaluationCriterionRouteDependencies } from "./evaluation-criterion-routes";
 import type { OAuthClientRouteDependencies } from "./oauth-client-routes";
@@ -129,72 +130,70 @@ export function createAnnouncementRoutes(dependencies: AnnouncementRouteDependen
     users: dependencies.createUserRepository(env),
     announcements: dependencies.createAnnouncementRepository(env),
   });
-  return (
-    new Hono<V1Env>()
-      // operationId: listAnnouncements
-      .query(
-        "/announcements",
-        requireScope("points:read"),
-        jsonBody(),
-        sValidator("json", listSchema, validationHook),
-        async (c) => {
-          const { items, ...pageInfo } = await listAnnouncements(
-            announcementDependenciesOf(c.env),
-            { ...c.req.valid("json"), actorId: sessionUserOf(c).id },
-          );
-          return pageResponse(c, items, pageInfo);
-        },
-      )
-      // operationId: previewAnnouncement
-      .query(
-        "/announcements/preview",
-        requireScope("points:admin"),
-        jsonBody(),
-        sValidator("json", previewSchema, validationHook),
-        async (c) => {
-          const preview = await previewAnnouncement(announcementDependenciesOf(c.env), {
-            request: c.req.valid("json"),
-            actorId: sessionUserOf(c).id,
-            now: Date.now(),
-          });
-          return successResponse(c, preview);
-        },
-      )
-      // operationId: sendAnnouncement
-      .post(
-        "/announcements",
-        requireScope("points:admin"),
-        jsonBody(),
-        sValidator("json", sendSchema, validationHook),
-        requireIdempotencyKey,
-        async (c) => {
-          const { validationHash, ...request } = c.req.valid("json");
-          const actorId = sessionUserOf(c).id;
-          const result = await sendAnnouncement(
-            {
-              ...announcementDependenciesOf(c.env),
-              idempotency: dependencies.createIdempotencyDependencies(c.env, auditContextOf(c)),
-              logWriter: dependencies.logWriter,
-              clock: Date.now,
-            },
-            {
-              request,
-              actorId,
-              validationHash,
-              idempotentRequest: {
-                scope: {
-                  owner: { userId: actorId },
-                  operation: "ANNOUNCEMENT_SEND",
-                  idempotencyKey: c.var.idempotencyKey,
-                },
-                requestHash: await hashCanonicalJson(c.req.valid("json")),
-                now: Date.now(),
+  return new Hono<V1Env>()
+    .query(
+      "/announcements",
+      describeRoute({ operationId: "listAnnouncements", summary: "List sent announcements" }),
+      requireScope("points:read"),
+      jsonBody(),
+      requestValidator("json", listSchema, validationHook),
+      async (c) => {
+        const { items, ...pageInfo } = await listAnnouncements(announcementDependenciesOf(c.env), {
+          ...c.req.valid("json"),
+          actorId: sessionUserOf(c).id,
+        });
+        return pageResponse(c, items, pageInfo);
+      },
+    )
+    .query(
+      "/announcements/preview",
+      describeRoute({ operationId: "previewAnnouncement", summary: "Preview an announcement" }),
+      requireScope("points:admin"),
+      jsonBody(),
+      requestValidator("json", previewSchema, validationHook),
+      async (c) => {
+        const preview = await previewAnnouncement(announcementDependenciesOf(c.env), {
+          request: c.req.valid("json"),
+          actorId: sessionUserOf(c).id,
+          now: Date.now(),
+        });
+        return successResponse(c, preview);
+      },
+    )
+    .post(
+      "/announcements",
+      describeRoute({ operationId: "sendAnnouncement", summary: "Send an announcement" }),
+      requireScope("points:admin"),
+      jsonBody(),
+      requestValidator("json", sendSchema, validationHook),
+      requireIdempotencyKey,
+      async (c) => {
+        const { validationHash, ...request } = c.req.valid("json");
+        const actorId = sessionUserOf(c).id;
+        const result = await sendAnnouncement(
+          {
+            ...announcementDependenciesOf(c.env),
+            idempotency: dependencies.createIdempotencyDependencies(c.env, auditContextOf(c)),
+            logWriter: dependencies.logWriter,
+            clock: Date.now,
+          },
+          {
+            request,
+            actorId,
+            validationHash,
+            idempotentRequest: {
+              scope: {
+                owner: { userId: actorId },
+                operation: "ANNOUNCEMENT_SEND",
+                idempotencyKey: c.var.idempotencyKey,
               },
-              audit: auditContextOf(c),
+              requestHash: await hashCanonicalJson(c.req.valid("json")),
+              now: Date.now(),
             },
-          );
-          return successResponse(c, result.data, result.status);
-        },
-      )
-  );
+            audit: auditContextOf(c),
+          },
+        );
+        return successResponse(c, result.data, result.status);
+      },
+    );
 }

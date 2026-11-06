@@ -11,110 +11,11 @@ import {
 } from "../../test/support/oauth-clients";
 import { signInAsNewUser } from "../../test/support/oauth-login";
 import { createTestBrowser, type TestBrowser } from "../../test/support/test-browser";
+import {
+  ROUTE_AUTHORIZATIONS,
+  type RouteAuthorization,
+} from "../../test/support/route-authorizations";
 import { updateUserRow } from "../../test/support/user-rows";
-
-/**
- * 経路の認証の種類。
- * `points:*`は、そのscopeのOAuth認証かCookieセッションを求める。
- * `OPTIONAL_READ`は任意の本人認証で、OAuthでは`points:read`があれば本人として扱う。
- * `COOKIE_SESSION`はCookieセッションだけを受け付け、`PUBLIC`は本人認証を使わない。
- * `BODY_TOKENS`は共通の本人認証を使わず、本文の各落札者のAccess Tokenで`points:edit`を確かめる。
- */
-type RouteAuthorization =
-  | "points:read"
-  | "points:edit"
-  | "points:admin"
-  | "OPTIONAL_READ"
-  | "COOKIE_SESSION"
-  | "PUBLIC"
-  | "BODY_TOKENS";
-
-/**
- * Points独自APIの全経路の認証の分類表。
- * 経路を足したら、ここにも足す。
- * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#開発者向けoauthクライアント管理
- */
-const ROUTE_AUTHORIZATIONS: readonly (readonly [string, string, RouteAuthorization])[] = [
-  ["QUERY", "/api/v1/me/closure/preview", "COOKIE_SESSION"],
-  ["POST", "/api/v1/me/closure", "COOKIE_SESSION"],
-  ["QUERY", "/api/v1/me/reopening/preview", "COOKIE_SESSION"],
-  ["POST", "/api/v1/me/reopening", "COOKIE_SESSION"],
-  ["QUERY", "/api/v1/oauth-clients", "COOKIE_SESSION"],
-  ["POST", "/api/v1/oauth-clients", "COOKIE_SESSION"],
-  ["PATCH", "/api/v1/oauth-clients/:clientId", "COOKIE_SESSION"],
-  ["DELETE", "/api/v1/oauth-clients/:clientId", "COOKIE_SESSION"],
-  ["POST", "/api/v1/oauth-clients/:clientId/admins", "COOKIE_SESSION"],
-  ["DELETE", "/api/v1/oauth-clients/:clientId/admins/:userId", "COOKIE_SESSION"],
-  ["QUERY", "/api/v1/search", "OPTIONAL_READ"],
-  ["QUERY", "/api/v1/users/:userId", "OPTIONAL_READ"],
-  ["QUERY", "/api/v1/users/:userId/history", "OPTIONAL_READ"],
-  ["QUERY", "/api/v1/evaluation-criteria/:evaluationCriterionId", "OPTIONAL_READ"],
-  ["QUERY", "/api/v1/evaluation-criteria/:evaluationCriterionId/exchange-rates", "OPTIONAL_READ"],
-  ["QUERY", "/api/v1/point-packages/:pointPackageId", "OPTIONAL_READ"],
-  ["GET", "/api/v1/users/:userId/points/:evaluationCriterionId/badge", "PUBLIC"],
-  ["POST", "/api/v1/settlement-debits", "BODY_TOKENS"],
-  ["QUERY", "/api/v1/me/point-balances", "points:read"],
-  ["QUERY", "/api/v1/accounts-connections", "points:read"],
-  ["QUERY", "/api/v1/evaluation-criteria/:evaluationCriterionId/evaluations", "points:read"],
-  ["QUERY", "/api/v1/me/notifications", "points:read"],
-  ["QUERY", "/api/v1/me/notifications/:notificationId", "points:read"],
-  ["QUERY", "/api/v1/announcements", "points:read"],
-  ["QUERY", "/api/v1/me/data-export", "points:read"],
-  ["PATCH", "/api/v1/users/:userId", "points:edit"],
-  ["POST", "/api/v1/evaluation-criteria", "points:edit"],
-  ["POST", "/api/v1/point-packages", "points:edit"],
-  ["QUERY", "/api/v1/me/exchanges/preview", "points:edit"],
-  ["POST", "/api/v1/me/exchanges", "points:edit"],
-  ["QUERY", "/api/v1/me/transfers/preview", "points:edit"],
-  ["POST", "/api/v1/me/transfers", "points:edit"],
-  ["PUT", "/api/v1/me/auto-distribution-setting", "points:edit"],
-  ["POST", "/api/v1/me/notifications/read-all", "points:edit"],
-  ["PATCH", "/api/v1/me/notifications/:notificationId", "points:edit"],
-  ["DELETE", "/api/v1/me/notifications/:notificationId", "points:edit"],
-  ["QUERY", "/api/v1/me/settings-restores/preview", "points:edit"],
-  ["POST", "/api/v1/me/settings-restores", "points:edit"],
-  ["QUERY", "/api/v1/me/claims/preview", "points:edit"],
-  ["POST", "/api/v1/me/claims", "points:edit"],
-  ["QUERY", "/api/v1/csv-imports/evaluation-criteria/preview", "points:edit"],
-  ["POST", "/api/v1/csv-imports/evaluation-criteria", "points:edit"],
-  ["QUERY", "/api/v1/csv-imports/point-packages/preview", "points:edit"],
-  ["POST", "/api/v1/csv-imports/point-packages", "points:edit"],
-  ["QUERY", "/api/v1/csv-imports/transfers/preview", "points:edit"],
-  ["POST", "/api/v1/csv-imports/transfers", "points:edit"],
-  ["QUERY", "/api/v1/csv-imports/exchanges/preview", "points:edit"],
-  ["POST", "/api/v1/csv-imports/exchanges", "points:edit"],
-  ["PATCH", "/api/v1/evaluation-criteria/:evaluationCriterionId", "points:admin"],
-  ["DELETE", "/api/v1/evaluation-criteria/:evaluationCriterionId", "points:admin"],
-  ["POST", "/api/v1/evaluation-criteria/:evaluationCriterionId/admins", "points:admin"],
-  ["DELETE", "/api/v1/evaluation-criteria/:evaluationCriterionId/admins/:userId", "points:admin"],
-  [
-    "QUERY",
-    "/api/v1/evaluation-criteria/:evaluationCriterionId/monthly-evaluation-settings/preview",
-    "points:admin",
-  ],
-  [
-    "PATCH",
-    "/api/v1/evaluation-criteria/:evaluationCriterionId/monthly-evaluation-settings",
-    "points:admin",
-  ],
-  ["PATCH", "/api/v1/exchange-rates", "points:admin"],
-  ["QUERY", "/api/v1/direct-evaluations/preview", "points:admin"],
-  ["POST", "/api/v1/direct-evaluations", "points:admin"],
-  ["POST", "/api/v1/admin/accounts-connections", "points:admin"],
-  ["PATCH", "/api/v1/admin/accounts-connections/:accountsConnectionId", "points:admin"],
-  ["PATCH", "/api/v1/point-packages/:pointPackageId", "points:admin"],
-  ["DELETE", "/api/v1/point-packages/:pointPackageId", "points:admin"],
-  ["POST", "/api/v1/point-packages/:pointPackageId/admins", "points:admin"],
-  ["DELETE", "/api/v1/point-packages/:pointPackageId/admins/:userId", "points:admin"],
-  ["QUERY", "/api/v1/announcements/preview", "points:admin"],
-  ["POST", "/api/v1/announcements", "points:admin"],
-  ["QUERY", "/api/v1/csv-imports/direct-evaluations/preview", "points:admin"],
-  ["POST", "/api/v1/csv-imports/direct-evaluations", "points:admin"],
-  ["QUERY", "/api/v1/csv-imports/monthly-evaluation-settings/preview", "points:admin"],
-  ["POST", "/api/v1/csv-imports/monthly-evaluation-settings", "points:admin"],
-  ["QUERY", "/api/v1/csv-imports/exchange-rates/preview", "points:admin"],
-  ["POST", "/api/v1/csv-imports/exchange-rates", "points:admin"],
-];
 
 /**
  * 分類ごとに経路へ付ける、名前付きのミドルウェア。

@@ -2,6 +2,7 @@ import { bodyLimit } from "hono/body-limit";
 import { createMiddleware } from "hono/factory";
 import * as v from "valibot";
 
+import { documentMiddleware, REQUIRED_REQUEST_BODY } from "../openapi";
 import { ProblemError, type ProblemFieldError } from "../problem-details";
 
 /**
@@ -23,8 +24,10 @@ const JSON_CONTENT_TYPE = /^application\/json(?:;\s*[a-zA-Z0-9-]+=[^;]+)*$/i;
  * JSON本文の形式と容量を、`sValidator('json', ...)`で解析する前に検査するミドルウェアを作る。
  * `Content-Type`の欠落は400、JSON以外は415、上限を超える本文は解析する前に413で拒否する。
  * QUERYでは、対応する問い合わせ形式を`Accept-Query`で示す。
+ * 本文を必ず求めるため、OpenAPIの`requestBody`を必須として出す。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#httpメソッドと入力
  * @see ./json-request.worker.test.ts
+ * @see ../openapi.test.ts
  */
 export function jsonBody(maxSize = JSON_BODY_MAX_BYTES) {
   const limitBody = bodyLimit({
@@ -33,13 +36,16 @@ export function jsonBody(maxSize = JSON_BODY_MAX_BYTES) {
       throw new ProblemError("REQUEST_BODY_TOO_LARGE");
     },
   });
-  return createMiddleware(async function jsonBody(c, next) {
-    if (c.req.method === "QUERY") c.header("Accept-Query", "application/json");
-    const contentType = c.req.header("content-type");
-    if (contentType === undefined) throw new ProblemError("MALFORMED_REQUEST");
-    if (!JSON_CONTENT_TYPE.test(contentType)) throw new ProblemError("CONTENT_TYPE_UNSUPPORTED");
-    return limitBody(c, next);
-  });
+  return documentMiddleware(
+    createMiddleware(async function jsonBody(c, next) {
+      if (c.req.method === "QUERY") c.header("Accept-Query", "application/json");
+      const contentType = c.req.header("content-type");
+      if (contentType === undefined) throw new ProblemError("MALFORMED_REQUEST");
+      if (!JSON_CONTENT_TYPE.test(contentType)) throw new ProblemError("CONTENT_TYPE_UNSUPPORTED");
+      return limitBody(c, next);
+    }),
+    REQUIRED_REQUEST_BODY,
+  );
 }
 
 /**

@@ -10,7 +10,7 @@ import {
   rejectedAccessTokenError,
   verifyPointsAccessToken,
 } from "../../infrastructure/auth/oauth-access-token";
-import type { POINTS_SCOPES } from "../../infrastructure/auth/oauth-provider-options";
+import type { PointsScope } from "../../infrastructure/auth/oauth-provider-options";
 import {
   type CookieSessionUser,
   findAccessTokenOwner,
@@ -19,12 +19,13 @@ import {
   type SessionUser,
 } from "../../infrastructure/auth/session-user";
 import type { V1Env } from "../api-env";
+import {
+  COOKIE_SESSION_SECURITY,
+  documentMiddleware,
+  OPTIONAL_READ_SECURITY,
+  scopeSecurity,
+} from "../openapi";
 import { ProblemError } from "../problem-details";
-
-/**
- * Points独自の業務scope。
- */
-type PointsScope = (typeof POINTS_SCOPES)[number];
 
 /**
  * 本人認証を省略できる公開の取得。
@@ -171,6 +172,7 @@ export function cookieSessionUserOf<E extends V1Env>(c: Context<E>): CookieSessi
  * Cookieセッションは通し、OAuth認証は、Tokenと同意の両方にscopeがなければ`403 INSUFFICIENT_SCOPE`で拒否する。
  * 本文の検証より前に掛ける。
  * `inspectRoutes()`で付け忘れを確かめられるよう、ミドルウェアの名前を`requireScope(scope)`にする。
+ * OpenAPIには、そのscopeのOAuth認証かCookieセッションをsecurity要件として出す。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#開発者向けoauthクライアント管理
  * @see ./route-scopes.worker.test.ts
  */
@@ -179,32 +181,39 @@ export function requireScope(scope: PointsScope): MiddlewareHandler<V1Env> {
     assertScopes(c, scope);
     await next();
   });
-  return Object.defineProperty(middleware, "name", { value: `requireScope(${scope})` });
+  Object.defineProperty(middleware, "name", { value: `requireScope(${scope})` });
+  return documentMiddleware(middleware, { security: scopeSecurity(scope) });
 }
 
 /**
  * 公開の取得の任意の本人認証で、OAuth認証に`points:read`がなければ、本人なしとして公開情報だけを返させる。
+ * OpenAPIには、認証なし・`points:read`のOAuth認証・Cookieセッションのどれでもよいsecurity要件を出す。
  * @see ./route-scopes.worker.test.ts
  */
-export const optionalReadScope = createMiddleware<V1Env>(async function optionalReadScope(c, next) {
-  const user = c.var.sessionUser;
-  if (user !== null && !grantsScopes(user, ["points:read"])) c.set("sessionUser", null);
-  await next();
-});
+export const optionalReadScope = documentMiddleware(
+  createMiddleware<V1Env>(async function optionalReadScope(c, next) {
+    const user = c.var.sessionUser;
+    if (user !== null && !grantsScopes(user, ["points:read"])) c.set("sessionUser", null);
+    await next();
+  }),
+  { security: OPTIONAL_READ_SECURITY },
+);
 
 /**
  * Cookieセッションだけで受け付ける経路で、OAuth認証の要求を`401 AUTHENTICATION_REQUIRED`とCookieのチャレンジで拒否する。
+ * OpenAPIには、Cookieセッションだけのsecurity要件を出す。
  * @see ./route-scopes.worker.test.ts
  */
-export const requireCookieSession = createMiddleware<V1Env>(
-  async function requireCookieSession(c, next) {
+export const requireCookieSession = documentMiddleware(
+  createMiddleware<V1Env>(async function requireCookieSession(c, next) {
     if (c.var.sessionUser?.authMethod !== "COOKIE") {
       throw new ProblemError("AUTHENTICATION_REQUIRED", {
         headers: { "WWW-Authenticate": COOKIE_CHALLENGE },
       });
     }
     await next();
-  },
+  }),
+  { security: COOKIE_SESSION_SECURITY },
 );
 
 /**

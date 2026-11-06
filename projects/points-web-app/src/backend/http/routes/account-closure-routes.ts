@@ -1,5 +1,5 @@
-import { sValidator } from "@hono/standard-validator";
 import { Hono } from "hono";
+import { describeRoute } from "hono-openapi";
 import { deleteCookie } from "hono/cookie";
 import * as v from "valibot";
 
@@ -19,6 +19,7 @@ import {
   sessionUserOf,
 } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
+import { requestValidator } from "../openapi";
 import { successResponse } from "../success-response";
 
 /**
@@ -47,18 +48,31 @@ export function createAccountClosureRoutes({
   createPointAccountRepository,
   logWriter,
 }: AccountClosureRouteDependencies) {
-  const emptyBody = [jsonBody(), sValidator("json", emptyBodySchema, validationHook)] as const;
-  return (
-    new Hono<V1Env>()
-      // operationId: previewAccountClosure
-      .query("/me/closure/preview", requireCookieSession, ...emptyBody, async (c) =>
+  const emptyBody = [
+    jsonBody(),
+    requestValidator("json", emptyBodySchema, validationHook),
+  ] as const;
+  return new Hono<V1Env>()
+    .query(
+      "/me/closure/preview",
+      describeRoute({
+        operationId: "previewAccountClosure",
+        summary: "Preview closing my account",
+      }),
+      requireCookieSession,
+      ...emptyBody,
+      async (c) =>
         successResponse(
           c,
           await previewAccountClosure(createUserRepository(c.env), sessionUserOf(c).id),
         ),
-      )
-      // operationId: closeAccount
-      .post("/me/closure", requireCookieSession, ...emptyBody, async (c) => {
+    )
+    .post(
+      "/me/closure",
+      describeRoute({ operationId: "closeAccount", summary: "Close my account" }),
+      requireCookieSession,
+      ...emptyBody,
+      async (c) => {
         const { id, sessionToken } = cookieSessionUserOf(c);
         const data = await closeAccount(
           { users: createUserRepository(c.env), logWriter },
@@ -68,16 +82,28 @@ export function createAccountClosureRoutes({
           deleteCookie(c, name, attributes);
         }
         return successResponse(c, data);
-      })
-      // operationId: previewAccountReopening
-      .query("/me/reopening/preview", requireCookieSession, ...emptyBody, async (c) =>
+      },
+    )
+    .query(
+      "/me/reopening/preview",
+      describeRoute({
+        operationId: "previewAccountReopening",
+        summary: "Preview reopening my account",
+      }),
+      requireCookieSession,
+      ...emptyBody,
+      async (c) =>
         successResponse(
           c,
           await previewAccountReopening(createPointAccountRepository(c.env), sessionUserOf(c).id),
         ),
-      )
-      // operationId: reopenAccount
-      .post("/me/reopening", requireCookieSession, ...emptyBody, async (c) =>
+    )
+    .post(
+      "/me/reopening",
+      describeRoute({ operationId: "reopenAccount", summary: "Reopen my account" }),
+      requireCookieSession,
+      ...emptyBody,
+      async (c) =>
         successResponse(
           c,
           await reopenAccount(
@@ -85,6 +111,5 @@ export function createAccountClosureRoutes({
             { userId: sessionUserOf(c).id, audit: auditContextOf(c) },
           ),
         ),
-      )
-  );
+    );
 }

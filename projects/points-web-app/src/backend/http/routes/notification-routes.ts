@@ -1,5 +1,5 @@
-import { sValidator } from "@hono/standard-validator";
 import { Hono } from "hono";
+import { describeRoute } from "hono-openapi";
 import * as v from "valibot";
 
 import { NOTIFICATION_TYPES } from "../../domain/notifications/notification";
@@ -14,6 +14,7 @@ import type { NotificationRepository } from "../../usecases/ports/notification-r
 import type { V1Env } from "../api-env";
 import { requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
+import { requestValidator } from "../openapi";
 import { pageResponse, successResponse } from "../success-response";
 
 /**
@@ -70,75 +71,91 @@ const emptyBodySchema = v.object({});
 export function createNotificationRoutes({
   createNotificationRepository,
 }: NotificationRouteDependencies) {
-  const emptyBody = [jsonBody(), sValidator("json", emptyBodySchema, validationHook)] as const;
-  return (
-    new Hono<V1Env>()
-      // operationId: listMyNotifications
-      .query(
-        "/me/notifications",
-        requireScope("points:read"),
-        jsonBody(),
-        sValidator("json", listSchema, validationHook),
-        async (c) => {
-          const { page, readFilter, notificationTypes, q } = c.req.valid("json");
-          const { items, hasNext, unreadCount } = await listMyNotifications(
-            createNotificationRepository(c.env),
-            {
-              userId: sessionUserOf(c).id,
-              readFilter,
-              notificationTypes: notificationTypes ?? null,
-              query: q ?? null,
-              page,
-              pageSize: PAGE_SIZE,
-            },
-          );
-          return pageResponse(c, items, { page, pageSize: PAGE_SIZE, hasNext }, { unreadCount });
-        },
-      )
-      // operationId: markAllMyNotificationsRead
-      .post("/me/notifications/read-all", requireScope("points:edit"), ...emptyBody, async (c) => {
+  const emptyBody = [
+    jsonBody(),
+    requestValidator("json", emptyBodySchema, validationHook),
+  ] as const;
+  return new Hono<V1Env>()
+    .query(
+      "/me/notifications",
+      describeRoute({ operationId: "listMyNotifications", summary: "List my notifications" }),
+      requireScope("points:read"),
+      jsonBody(),
+      requestValidator("json", listSchema, validationHook),
+      async (c) => {
+        const { page, readFilter, notificationTypes, q } = c.req.valid("json");
+        const { items, hasNext, unreadCount } = await listMyNotifications(
+          createNotificationRepository(c.env),
+          {
+            userId: sessionUserOf(c).id,
+            readFilter,
+            notificationTypes: notificationTypes ?? null,
+            query: q ?? null,
+            page,
+            pageSize: PAGE_SIZE,
+          },
+        );
+        return pageResponse(c, items, { page, pageSize: PAGE_SIZE, hasNext }, { unreadCount });
+      },
+    )
+    .post(
+      "/me/notifications/read-all",
+      describeRoute({
+        operationId: "markAllMyNotificationsRead",
+        summary: "Mark all my notifications as read",
+      }),
+      requireScope("points:edit"),
+      ...emptyBody,
+      async (c) => {
         const result = await markAllMyNotificationsRead(createNotificationRepository(c.env), {
           userId: sessionUserOf(c).id,
           now: Date.now(),
         });
         return successResponse(c, result);
-      })
-      // operationId: getMyNotification
-      .query(
-        "/me/notifications/:notificationId",
-        requireScope("points:read"),
-        ...emptyBody,
-        async (c) => {
-          const notification = await getMyNotification(createNotificationRepository(c.env), {
-            userId: sessionUserOf(c).id,
-            notificationId: c.req.param("notificationId"),
-          });
-          return successResponse(c, notification);
-        },
-      )
-      // operationId: updateMyNotification
-      .patch(
-        "/me/notifications/:notificationId",
-        requireScope("points:edit"),
-        jsonBody(),
-        sValidator("json", updateSchema, validationHook),
-        async (c) => {
-          const result = await updateMyNotification(createNotificationRepository(c.env), {
-            userId: sessionUserOf(c).id,
-            notificationId: c.req.param("notificationId"),
-            read: c.req.valid("json").read,
-            now: Date.now(),
-          });
-          return successResponse(c, result);
-        },
-      )
-      // operationId: deleteMyNotification
-      .delete("/me/notifications/:notificationId", requireScope("points:edit"), async (c) => {
+      },
+    )
+    .query(
+      "/me/notifications/:notificationId",
+      describeRoute({ operationId: "getMyNotification", summary: "Get my notification" }),
+      requireScope("points:read"),
+      ...emptyBody,
+      async (c) => {
+        const notification = await getMyNotification(createNotificationRepository(c.env), {
+          userId: sessionUserOf(c).id,
+          notificationId: c.req.param("notificationId"),
+        });
+        return successResponse(c, notification);
+      },
+    )
+    .patch(
+      "/me/notifications/:notificationId",
+      describeRoute({
+        operationId: "updateMyNotification",
+        summary: "Mark my notification as read or unread",
+      }),
+      requireScope("points:edit"),
+      jsonBody(),
+      requestValidator("json", updateSchema, validationHook),
+      async (c) => {
+        const result = await updateMyNotification(createNotificationRepository(c.env), {
+          userId: sessionUserOf(c).id,
+          notificationId: c.req.param("notificationId"),
+          read: c.req.valid("json").read,
+          now: Date.now(),
+        });
+        return successResponse(c, result);
+      },
+    )
+    .delete(
+      "/me/notifications/:notificationId",
+      describeRoute({ operationId: "deleteMyNotification", summary: "Delete my notification" }),
+      requireScope("points:edit"),
+      async (c) => {
         await deleteMyNotification(createNotificationRepository(c.env), {
           userId: sessionUserOf(c).id,
           notificationId: c.req.param("notificationId"),
         });
         return c.body(null, 204);
-      })
-  );
+      },
+    );
 }

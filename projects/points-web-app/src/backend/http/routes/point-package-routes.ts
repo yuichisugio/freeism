@@ -1,5 +1,5 @@
-import { sValidator } from "@hono/standard-validator";
 import { Hono } from "hono";
+import { describeRoute } from "hono-openapi";
 import * as v from "valibot";
 
 import { hashCanonicalJson } from "../../../shared/utils/canonical-json-hash";
@@ -19,6 +19,7 @@ import { auditContextOf } from "../audit-context";
 import { optionalReadScope, requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { requireIdempotencyKey } from "../middleware/idempotency-key-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
+import { requestValidator } from "../openapi";
 import { deleteQuerySchema, pointPackageNameSchema } from "../request-schemas";
 import {
   pointPackageComponentsSchema,
@@ -82,99 +83,97 @@ export function createPointPackageRoutes(dependencies: PointPackageRouteDependen
     admins: dependencies.createTargetAdminRepository(env),
     logWriter: dependencies.logWriter,
   });
-  return (
-    new Hono<V1Env>()
-      // operationId: createPointPackage
-      .post(
-        "/point-packages",
-        requireScope("points:edit"),
-        jsonBody(),
-        sValidator("json", pointPackageCreateSchema, validationHook),
-        requireIdempotencyKey,
-        async (c) => {
-          const draft = c.req.valid("json");
-          const actorId = sessionUserOf(c).id;
-          const result = await createPointPackage(
-            {
-              pointPackages: dependencies.createPointPackageRepository(c.env),
-              idempotency: dependencies.createIdempotencyDependencies(c.env, auditContextOf(c)),
-              logWriter: dependencies.logWriter,
-            },
-            {
-              actorId,
-              draft,
-              request: {
-                scope: {
-                  owner: { userId: actorId },
-                  operation: "POINT_PACKAGE_CREATE",
-                  idempotencyKey: c.var.idempotencyKey,
-                },
-                requestHash: await hashCanonicalJson(draft),
-                now: Date.now(),
+  return new Hono<V1Env>()
+    .post(
+      "/point-packages",
+      describeRoute({ operationId: "createPointPackage", summary: "Create a point package" }),
+      requireScope("points:edit"),
+      jsonBody(),
+      requestValidator("json", pointPackageCreateSchema, validationHook),
+      requireIdempotencyKey,
+      async (c) => {
+        const draft = c.req.valid("json");
+        const actorId = sessionUserOf(c).id;
+        const result = await createPointPackage(
+          {
+            pointPackages: dependencies.createPointPackageRepository(c.env),
+            idempotency: dependencies.createIdempotencyDependencies(c.env, auditContextOf(c)),
+            logWriter: dependencies.logWriter,
+          },
+          {
+            actorId,
+            draft,
+            request: {
+              scope: {
+                owner: { userId: actorId },
+                operation: "POINT_PACKAGE_CREATE",
+                idempotencyKey: c.var.idempotencyKey,
               },
-              audit: auditContextOf(c),
+              requestHash: await hashCanonicalJson(draft),
+              now: Date.now(),
             },
-          );
-          return successResponse(c, result.data, result.status);
-        },
-      )
-      // operationId: getPointPackage
-      .query(
-        "/point-packages/:pointPackageId",
-        optionalReadScope,
-        jsonBody(),
-        sValidator("json", querySchema, validationHook),
-        async (c) => {
-          const { page, pageSize } = c.req.valid("json");
-          const { view, pageInfo } = await getPointPackage(
-            {
-              ...managementOf(c.env),
-              users: dependencies.createUserRepository(c.env),
-            },
-            {
-              id: c.req.param("pointPackageId"),
-              viewerId: c.var.sessionUser?.id ?? null,
-              page,
-              pageSize,
-            },
-          );
-          return pageResponse(c, view, pageInfo);
-        },
-      )
-      // operationId: updatePointPackage
-      .patch(
-        "/point-packages/:pointPackageId",
-        requireScope("points:admin"),
-        jsonBody(),
-        sValidator("json", patchSchema, validationHook),
-        async (c) => {
-          const { expectedVersion, ...patch } = c.req.valid("json");
-          return successResponse(
-            c,
-            await updatePointPackage(managementOf(c.env), {
-              id: c.req.param("pointPackageId"),
-              actorId: sessionUserOf(c).id,
-              expectedVersion,
-              patch,
-              audit: auditContextOf(c),
-            }),
-          );
-        },
-      )
-      // operationId: deletePointPackage
-      .delete(
-        "/point-packages/:pointPackageId",
-        requireScope("points:admin"),
-        sValidator("query", deleteQuerySchema, validationHook),
-        async (c) => {
-          await deletePointPackage(managementOf(c.env), {
+            audit: auditContextOf(c),
+          },
+        );
+        return successResponse(c, result.data, result.status);
+      },
+    )
+    .query(
+      "/point-packages/:pointPackageId",
+      describeRoute({ operationId: "getPointPackage", summary: "Get a point package" }),
+      optionalReadScope,
+      jsonBody(),
+      requestValidator("json", querySchema, validationHook),
+      async (c) => {
+        const { page, pageSize } = c.req.valid("json");
+        const { view, pageInfo } = await getPointPackage(
+          {
+            ...managementOf(c.env),
+            users: dependencies.createUserRepository(c.env),
+          },
+          {
+            id: c.req.param("pointPackageId"),
+            viewerId: c.var.sessionUser?.id ?? null,
+            page,
+            pageSize,
+          },
+        );
+        return pageResponse(c, view, pageInfo);
+      },
+    )
+    .patch(
+      "/point-packages/:pointPackageId",
+      describeRoute({ operationId: "updatePointPackage", summary: "Update a point package" }),
+      requireScope("points:admin"),
+      jsonBody(),
+      requestValidator("json", patchSchema, validationHook),
+      async (c) => {
+        const { expectedVersion, ...patch } = c.req.valid("json");
+        return successResponse(
+          c,
+          await updatePointPackage(managementOf(c.env), {
             id: c.req.param("pointPackageId"),
             actorId: sessionUserOf(c).id,
-            expectedVersion: c.req.valid("query").expectedVersion,
+            expectedVersion,
+            patch,
             audit: auditContextOf(c),
-          });
-          return c.body(null, 204);
-        },
-      )
-  );
+          }),
+        );
+      },
+    )
+    .delete(
+      "/point-packages/:pointPackageId",
+      describeRoute({ operationId: "deletePointPackage", summary: "Delete a point package" }),
+      requireScope("points:admin"),
+      requestValidator("query", deleteQuerySchema, validationHook),
+      async (c) => {
+        await deletePointPackage(managementOf(c.env), {
+          id: c.req.param("pointPackageId"),
+          actorId: sessionUserOf(c).id,
+          expectedVersion: c.req.valid("query").expectedVersion,
+          audit: auditContextOf(c),
+        });
+        return c.body(null, 204);
+      },
+    );
 }

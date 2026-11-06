@@ -1,5 +1,5 @@
-import { sValidator } from "@hono/standard-validator";
 import { Hono } from "hono";
+import { describeRoute } from "hono-openapi";
 import * as v from "valibot";
 
 import { addPointPackageAdmin } from "../../usecases/point-packages/add-point-package-admin";
@@ -8,6 +8,7 @@ import type { V1Env } from "../api-env";
 import { auditContextOf } from "../audit-context";
 import { requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
+import { requestValidator } from "../openapi";
 import { successResponse } from "../success-response";
 import type { PointPackageRouteDependencies } from "./point-package-routes";
 
@@ -41,37 +42,38 @@ export function createPointPackageAdminRoutes({
     notifications: createNotificationRepository(env),
     logWriter,
   });
-  return (
-    new Hono<V1Env>()
-      // operationId: addPointPackageAdmin
-      .post(
-        "/point-packages/:pointPackageId/admins",
-        requireScope("points:admin"),
-        jsonBody(),
-        sValidator("json", addAdminSchema, validationHook),
-        async (c) => {
-          const { admin, created } = await addPointPackageAdmin(dependenciesOf(c.env), {
-            id: c.req.param("pointPackageId"),
-            actorId: sessionUserOf(c).id,
-            userId: c.req.valid("json").userId,
-            audit: auditContextOf(c),
-          });
-          return successResponse(c, admin, created ? 201 : 200);
-        },
-      )
-      // operationId: removePointPackageAdmin
-      .delete(
-        "/point-packages/:pointPackageId/admins/:userId",
-        requireScope("points:admin"),
-        async (c) => {
-          await removePointPackageAdmin(dependenciesOf(c.env), {
-            id: c.req.param("pointPackageId"),
-            actorId: sessionUserOf(c).id,
-            userId: c.req.param("userId"),
-            audit: auditContextOf(c),
-          });
-          return c.body(null, 204);
-        },
-      )
-  );
+  return new Hono<V1Env>()
+    .post(
+      "/point-packages/:pointPackageId/admins",
+      describeRoute({ operationId: "addPointPackageAdmin", summary: "Add a point package admin" }),
+      requireScope("points:admin"),
+      jsonBody(),
+      requestValidator("json", addAdminSchema, validationHook),
+      async (c) => {
+        const { admin, created } = await addPointPackageAdmin(dependenciesOf(c.env), {
+          id: c.req.param("pointPackageId"),
+          actorId: sessionUserOf(c).id,
+          userId: c.req.valid("json").userId,
+          audit: auditContextOf(c),
+        });
+        return successResponse(c, admin, created ? 201 : 200);
+      },
+    )
+    .delete(
+      "/point-packages/:pointPackageId/admins/:userId",
+      describeRoute({
+        operationId: "removePointPackageAdmin",
+        summary: "Remove a point package admin",
+      }),
+      requireScope("points:admin"),
+      async (c) => {
+        await removePointPackageAdmin(dependenciesOf(c.env), {
+          id: c.req.param("pointPackageId"),
+          actorId: sessionUserOf(c).id,
+          userId: c.req.param("userId"),
+          audit: auditContextOf(c),
+        });
+        return c.body(null, 204);
+      },
+    );
 }

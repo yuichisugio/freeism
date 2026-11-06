@@ -1,7 +1,8 @@
-import { sValidator } from "@hono/standard-validator";
 import { Hono } from "hono";
+import { describeRoute, resolver } from "hono-openapi";
 import * as v from "valibot";
 
+import { EVALUATION_CRITERION_STATUSES } from "../../domain/evaluation-criteria/evaluation-criterion";
 import { POINT_AMOUNT_METRICS } from "../../domain/points/point-account";
 import { getPointBadge } from "../../usecases/point-accounts/get-point-badge";
 import { listPointBalances } from "../../usecases/point-accounts/list-point-balances";
@@ -10,6 +11,7 @@ import type { UserRepository } from "../../usecases/ports/user-repository";
 import type { V1Env } from "../api-env";
 import { requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
+import { NO_SECURITY, problemResponses, requestValidator, successSchema } from "../openapi";
 import { successResponse } from "../success-response";
 
 /**
@@ -25,6 +27,23 @@ export interface PointAccountRouteDependencies {
  * 本人の残高一覧が受け付ける本文`{}`。
  */
 const emptyBodySchema = v.object({});
+
+/**
+ * 本人の残高一覧の成功の本文。
+ * 金額は、共通の書式の十進数の文字列とする。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#本人の残高一覧api
+ */
+const pointBalancesResponseSchema = successSchema(
+  v.array(
+    v.object({
+      evaluationCriterionId: v.string(),
+      name: v.string(),
+      status: v.picklist(EVALUATION_CRITERION_STATUSES),
+      minimumUnit: v.string(),
+      balance: v.string(),
+    }),
+  ),
+);
 
 /**
  * バッジが受け付けるクエリ。
@@ -47,23 +66,45 @@ export function createPointAccountRoutes({
 }: PointAccountRouteDependencies) {
   return (
     new Hono<V1Env>()
-      // operationId: listPointBalances
       .query(
         "/me/point-balances",
+        describeRoute({
+          operationId: "listPointBalances",
+          summary: "List my point balances",
+          responses: {
+            200: {
+              description: "Balances of all evaluation criteria in ascending order of the ID",
+              content: { "application/json": { schema: resolver(pointBalancesResponseSchema) } },
+            },
+            ...problemResponses({
+              400: "Malformed request",
+              401: "Authentication required or invalid access token",
+              403: "Insufficient scope or account closed",
+              413: "Request body too large",
+              415: "Content type unsupported",
+              422: "Validation failed",
+              429: "Rate limited",
+            }),
+          },
+        }),
         requireScope("points:read"),
         jsonBody(),
-        sValidator("json", emptyBodySchema, validationHook),
+        requestValidator("json", emptyBodySchema, validationHook),
         async (c) =>
           successResponse(
             c,
             await listPointBalances(createPointAccountRepository(c.env), sessionUserOf(c).id),
           ),
       )
-      // operationId: getPublicPointBadge
       // Shields.io専用の本文とし、成功の本文を`data`・`meta`で囲まない。
       .get(
         "/users/:userId/points/:evaluationCriterionId/badge",
-        sValidator("query", badgeQuerySchema, validationHook),
+        describeRoute({
+          operationId: "getPublicPointBadge",
+          summary: "Get a public point badge",
+          security: NO_SECURITY,
+        }),
+        requestValidator("query", badgeQuerySchema, validationHook),
         async (c) =>
           c.json(
             await getPointBadge(

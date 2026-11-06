@@ -1,5 +1,5 @@
-import { sValidator } from "@hono/standard-validator";
 import { type Context, Hono } from "hono";
+import { describeRoute } from "hono-openapi";
 import * as v from "valibot";
 
 import { hashCanonicalJson } from "../../../shared/utils/canonical-json-hash";
@@ -20,6 +20,7 @@ import { auditContextOf } from "../audit-context";
 import { requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { requireIdempotencyKey } from "../middleware/idempotency-key-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
+import { requestValidator } from "../openapi";
 import { amountSchema, evaluationMonthSchema } from "../request-schemas";
 import { pageResponse, successResponse } from "../success-response";
 
@@ -117,61 +118,65 @@ export function createMonthlyEvaluationSettingRoutes(
     monthlySettings: dependencies.createMonthlyEvaluationSettingRepository(c.env),
     clock: Date.now,
   });
-  return (
-    new Hono<V1Env>()
-      // operationId: previewMonthlyEvaluationSettings
-      .query(
-        "/evaluation-criteria/:evaluationCriterionId/monthly-evaluation-settings/preview",
-        requireScope("points:admin"),
-        jsonBody(),
-        sValidator("json", previewSchema, validationHook),
-        async (c) => {
-          const { items, page } = c.req.valid("json");
-          const { preview, pageInfo } = await previewMonthlyEvaluationSettings(planningOf(c), {
-            actorId: sessionUserOf(c).id,
-            evaluationCriterionId: c.req.param("evaluationCriterionId"),
-            items,
-            page,
-          });
-          return pageResponse(c, preview, pageInfo);
-        },
-      )
-      // operationId: updateMonthlyEvaluationSettings
-      .patch(
-        "/evaluation-criteria/:evaluationCriterionId/monthly-evaluation-settings",
-        requireScope("points:admin"),
-        jsonBody(),
-        sValidator("json", commitSchema, validationHook),
-        requireIdempotencyKey,
-        async (c) => {
-          const body = c.req.valid("json");
-          const actorId = sessionUserOf(c).id;
-          const evaluationCriterionId = c.req.param("evaluationCriterionId");
-          const result = await updateMonthlyEvaluationSettings(
-            {
-              ...planningOf(c),
-              idempotency: dependencies.createIdempotencyDependencies(c.env, auditContextOf(c)),
-              logWriter: dependencies.logWriter,
-            },
-            {
-              actorId,
-              evaluationCriterionId,
-              items: body.items,
-              validationHash: body.validationHash,
-              request: {
-                scope: {
-                  owner: { userId: actorId },
-                  operation: "MONTHLY_EVALUATION_SETTING_COMMIT",
-                  idempotencyKey: c.var.idempotencyKey,
-                },
-                requestHash: await hashCanonicalJson({ evaluationCriterionId, ...body }),
-                now: Date.now(),
+  return new Hono<V1Env>()
+    .query(
+      "/evaluation-criteria/:evaluationCriterionId/monthly-evaluation-settings/preview",
+      describeRoute({
+        operationId: "previewMonthlyEvaluationSettings",
+        summary: "Preview monthly evaluation settings",
+      }),
+      requireScope("points:admin"),
+      jsonBody(),
+      requestValidator("json", previewSchema, validationHook),
+      async (c) => {
+        const { items, page } = c.req.valid("json");
+        const { preview, pageInfo } = await previewMonthlyEvaluationSettings(planningOf(c), {
+          actorId: sessionUserOf(c).id,
+          evaluationCriterionId: c.req.param("evaluationCriterionId"),
+          items,
+          page,
+        });
+        return pageResponse(c, preview, pageInfo);
+      },
+    )
+    .patch(
+      "/evaluation-criteria/:evaluationCriterionId/monthly-evaluation-settings",
+      describeRoute({
+        operationId: "updateMonthlyEvaluationSettings",
+        summary: "Update monthly evaluation settings",
+      }),
+      requireScope("points:admin"),
+      jsonBody(),
+      requestValidator("json", commitSchema, validationHook),
+      requireIdempotencyKey,
+      async (c) => {
+        const body = c.req.valid("json");
+        const actorId = sessionUserOf(c).id;
+        const evaluationCriterionId = c.req.param("evaluationCriterionId");
+        const result = await updateMonthlyEvaluationSettings(
+          {
+            ...planningOf(c),
+            idempotency: dependencies.createIdempotencyDependencies(c.env, auditContextOf(c)),
+            logWriter: dependencies.logWriter,
+          },
+          {
+            actorId,
+            evaluationCriterionId,
+            items: body.items,
+            validationHash: body.validationHash,
+            request: {
+              scope: {
+                owner: { userId: actorId },
+                operation: "MONTHLY_EVALUATION_SETTING_COMMIT",
+                idempotencyKey: c.var.idempotencyKey,
               },
-              audit: { environment: c.env.APP_ENV, requestId: c.var.requestId },
+              requestHash: await hashCanonicalJson({ evaluationCriterionId, ...body }),
+              now: Date.now(),
             },
-          );
-          return successResponse(c, monthlyEvaluationSettingResponseOf(result), result.status);
-        },
-      )
-  );
+            audit: { environment: c.env.APP_ENV, requestId: c.var.requestId },
+          },
+        );
+        return successResponse(c, monthlyEvaluationSettingResponseOf(result), result.status);
+      },
+    );
 }
