@@ -2,14 +2,18 @@ import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import * as v from "valibot";
 
-import { boundedArray, idSchema } from "../../../shared/schemas/common";
-import { profileSettingsSchema } from "../../../shared/schemas/user-profile";
-import { hashCanonicalJson } from "../../../shared/utils/canonical-json-hash";
 import {
   DATA_EXPORT_BYTE_LIMIT,
   DATA_EXPORT_FORMAT_VERSION,
-  SETTINGS_RESTORE_LIMITS,
-} from "../../domain/data-export/data-export-document";
+} from "../../../shared/contracts/data-export";
+import type {
+  SettingsRestorePreview,
+  SettingsRestoreResult,
+} from "../../../shared/contracts/settings-restore";
+import { boundedArray, idSchema } from "../../../shared/schemas/common";
+import { profileSettingsSchema } from "../../../shared/schemas/user-profile";
+import { hashCanonicalJson } from "../../../shared/utils/canonical-json-hash";
+import { SETTINGS_RESTORE_LIMITS } from "../../domain/data-export/data-export-document";
 import { EXCHANGE_RATE_STATUSES } from "../../domain/exchange-rates/exchange-rate";
 import type { PointPackageVersionSource } from "../../domain/point-packages/point-package-expansion";
 import type { IdempotencyDependencies } from "../../usecases/idempotency/execute-idempotently";
@@ -206,7 +210,7 @@ export function createSettingsRestoreRoutes(dependencies: SettingsRestoreRouteDe
       requestValidator("json", previewSchema, validationHook),
       async (c) => {
         const { settings } = c.req.valid("json");
-        return successResponse(
+        return successResponse<SettingsRestorePreview>(
           c,
           await previewSettingsRestore(planningOf(c.env), {
             actorId: sessionUserOf(c).id,
@@ -253,7 +257,7 @@ export function createSettingsRestoreRoutes(dependencies: SettingsRestoreRouteDe
             audit: auditContextOf(c),
           },
         );
-        return successResponse(c, result.data, result.status);
+        return successResponse<SettingsRestoreResult>(c, result.data, result.status);
       },
     );
 }

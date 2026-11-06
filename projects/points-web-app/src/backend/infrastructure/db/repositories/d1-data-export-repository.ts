@@ -2,7 +2,7 @@ import { and, asc, desc, eq, inArray, notLike, or, type SQLWrapper } from "drizz
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 import { alias } from "drizzle-orm/sqlite-core";
 
-import { ACCOUNTS_PROVIDER_ID_PREFIX } from "../../../domain/accounts-connections/accounts-connection";
+import { ACCOUNTS_PROVIDER_ID_PREFIX } from "../../../../shared/contracts/auth";
 import { APP_ADMIN_ROLE } from "../../../domain/users/app-admin";
 import type {
   DataExportRepository,

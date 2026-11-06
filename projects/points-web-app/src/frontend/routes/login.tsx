@@ -11,11 +11,12 @@ import {
 import { authClient, notifySessionChange, oauthAuthClient } from "../auth/auth-client";
 import { authErrorKindOf } from "../auth/auth-error";
 import { useSessionUser } from "../auth/session-user";
+import { AuthCallbackErrorAlert } from "../components/auth-callback-error-alert";
 import { DeviceAccountList } from "../components/device-account-list";
 import { LoadState } from "../components/load-state";
 import { LoginOptions } from "../components/login-dialog";
 import { PageLayout } from "../components/page-layout";
-import { formatMessage, useMessages } from "../i18n/messages";
+import { useMessages } from "../i18n/messages";
 
 export const Route = createFileRoute("/login")({
   component: OAuthLoginPage,
@@ -117,15 +118,11 @@ function SignInErrorAlert({ error }: Readonly<{ error: string | null }>) {
   const messages = useMessages();
   if (error === null) return null;
   return (
-    <Alert status="danger" role="alert" className="mt-4">
-      <Alert.Indicator />
-      <Alert.Content>
-        <Alert.Title>{messages.authError[authErrorKindOf(error)]}</Alert.Title>
-        <Alert.Description>
-          {formatMessage(messages.authError.code, { code: error })}
-        </Alert.Description>
-      </Alert.Content>
-    </Alert>
+    <AuthCallbackErrorAlert
+      className="mt-4"
+      title={messages.authError[authErrorKindOf(error)]}
+      code={error}
+    />
   );
 }
 

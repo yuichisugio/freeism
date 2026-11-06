@@ -1,6 +1,6 @@
 import BigNumber from "bignumber.js";
 
-import { type ClaimRecipients, type ClaimSummary, claimSeedsOf } from "../../domain/claims/claim";
+import { type ClaimRecipients, claimSeedsOf } from "../../domain/claims/claim";
 import { compareTexts } from "../../domain/distribution/recipient-key";
 import {
   createIdempotencyResult,
@@ -35,15 +35,21 @@ export interface ClaimCommitDependencies extends ClaimPlanningDependencies {
 
 /**
  * 再送に返す確定の結果の本文。
- * 受領した対象と額は確定した記録から求めるため、続きの進み具合だけを持つ。
+ * 受領本体で受領した件数と評価軸ごとの集計を持ち、本人の増減は応答のたびに確定した記録から求める。
+ * 続きの完了では`completion`だけを書き換える。
  */
-export interface ClaimResultData {
+interface ClaimResultData {
   completion: IdempotencyCompletion;
+  claimedCount: number;
+  byEvaluationCriterion: Omit<
+    ClaimCommitResponse["byEvaluationCriterion"][number],
+    "distributionDeltaAmount"
+  >[];
 }
 
 /**
  * 確定の応答。
- * `claimedCount`と`byEvaluationCriterion`は、この要求で確定した分だけとする。
+ * 同じキーの再送にも、そのキーで受領した件数・評価軸別の受領と、受領の契機がこれまでに本人へ書いた増減の合計を返す。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#post-apiv1meclaims
  */
 export interface ClaimCommitResponse {
@@ -78,6 +84,7 @@ const DELTA_READ_D1_CALLS = 1;
  * 受領できる対象がなければ、確認した対象が受領済みになった再送も含めて、0件の正常完了とする。
  * 受領本体は、件数によらず1回のbatchと1件の受領の契機で確定し、位置・対象・口座の競合が続けば`CONFIRMATION_CHANGED`とする。
  * 同じキーの再送では、一覧を取得し直さず、連携も確かめ直さずに、保存した結果の続きだけを進める。
+ * 応答と再送の応答には、そのキーで受領した件数・評価軸別の受領と、受領の契機がこれまでに本人へ書いた増減の合計を返す。
  * 監査には、この要求で受領した件数を記録する。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#post-apiv1meclaims
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#受領の処理順と確定
@@ -109,9 +116,6 @@ export async function commitClaim(
       budget: { remainingCalls: () => followUps.budget.remainingCalls() - DELTA_READ_D1_CALLS },
     },
   };
-  // この要求で受領した対象の、評価軸ごとの集計。
-  let claimed: { count: number; summaries: ClaimSummary[] } = { count: 0, summaries: [] };
-
   const result = await executeIdempotently<ClaimResultData>(idempotency, request, {
     execute: async () => {
       try {
@@ -134,14 +138,13 @@ export async function commitClaim(
           validationHash,
           request,
         });
-        claimed = committed;
         deps.logWriter.audit({
           ...target,
           outcome: "SUCCESS",
           code: "OK",
-          claimedCount: committed.count,
+          claimedCount: committed.data.claimedCount,
         });
-        return committed.result;
+        return committed;
       } catch (error) {
         if (error instanceof UsecaseError) {
           deps.logWriter.audit({ ...target, outcome: "REJECTED", code: error.code });
@@ -154,16 +157,12 @@ export async function commitClaim(
   const deltas =
     result.resultId === null
       ? new Map<string, BigNumber>()
-      : await deps.claims.sumTriggerDeltas({
-          idempotencyResultId: result.id,
-          userId,
-          since: request.now,
-        });
+      : await deps.claims.sumTriggerDeltas({ idempotencyResultId: result.id, userId });
   return {
     status: result.status,
     data: {
-      claimedCount: claimed.count,
-      byEvaluationCriterion: responseSummariesOf(claimed.summaries, deltas),
+      claimedCount: result.data.claimedCount,
+      byEvaluationCriterion: responseSummariesOf(result.data.byEvaluationCriterion, deltas),
       completion: result.data.completion,
     },
   };
@@ -172,7 +171,7 @@ export async function commitClaim(
 // --------------------------------------------------
 
 /**
- * 計画した対象を受領本体として確定し、冪等性の結果と受領した件数・集計を返す。
+ * 計画した対象を受領本体として確定し、受領した件数と評価軸ごとの集計を持つ冪等性の結果を返す。
  * 確定の時刻は、読んだ最も後の位置より後で、batchを作る直前に取る。
  * 競合したら読み直し、手動受領では読み直した内容でも確認内容を照らす。
  */
@@ -191,11 +190,7 @@ async function claimTargets(
     validationHash: string | null;
     request: IdempotentRequest;
   },
-): Promise<{
-  result: IdempotencyResult<ClaimResultData>;
-  count: number;
-  summaries: ClaimSummary[];
-}> {
+): Promise<IdempotencyResult<ClaimResultData>> {
   for (let attempt = 0; attempt < CLAIM_COMMIT_ATTEMPTS; attempt += 1) {
     const planned = await planClaim(deps, { userId, recipients });
     if (planned.targets.length === 0) {
@@ -204,13 +199,13 @@ async function claimTargets(
         requestHash: request.requestHash,
         status: 201,
         resultId: null,
-        data: { completion: "COMPLETED" },
+        data: { completion: "COMPLETED", claimedCount: 0, byEvaluationCriterion: [] },
         committedAt: deps.clock(),
         followUpPending: false,
         inputPending: false,
       });
       await deps.claims.saveResult(result);
-      return { result, count: 0, summaries: [] };
+      return result;
     }
     if (validationHash !== null && planned.validationHash !== validationHash) {
       throw new UsecaseError("CONFIRMATION_CHANGED");
@@ -232,7 +227,14 @@ async function claimTargets(
       requestHash: request.requestHash,
       status: 201,
       resultId: planned.targets[0]!.id,
-      data: { completion: "INCOMPLETE" },
+      data: {
+        completion: "INCOMPLETE",
+        claimedCount: planned.targets.length,
+        byEvaluationCriterion: planned.summaries.map(({ claimAmount, ...summary }) => ({
+          ...summary,
+          claimAmount: formatAmount(claimAmount),
+        })),
+      },
       committedAt: receivedAt,
       followUpPending: true,
       inputPending: false,
@@ -247,35 +249,32 @@ async function claimTargets(
       seeds: claimSeedsOf(planned.targets),
       result,
     });
-    if (outcome === "COMMITTED") {
-      return { result, count: planned.targets.length, summaries: planned.summaries };
-    }
+    if (outcome === "COMMITTED") return result;
   }
   throw new UsecaseError("CONFIRMATION_CHANGED");
 }
 
 /**
- * この要求で受領した評価軸の集計と、この要求で受領の契機が本人へ書いた増減を、応答の評価軸別の結果にする。
- * 受領した評価軸を集計の順に並べ、増減だけがある評価軸（続きの再送）は評価軸IDの順に後ろへ加える。
+ * 受領した評価軸の集計と、受領の契機が本人へ書いた増減を、応答の評価軸別の結果にする。
+ * 受領した評価軸を集計の順に並べ、増減だけがある評価軸は評価軸IDの順に後ろへ加える。
  */
 function responseSummariesOf(
-  summaries: readonly ClaimSummary[],
+  summaries: ClaimResultData["byEvaluationCriterion"],
   deltas: ReadonlyMap<string, BigNumber>,
 ): ClaimCommitResponse["byEvaluationCriterion"] {
   const claimedIds = new Set(summaries.map(({ evaluationCriterionId }) => evaluationCriterionId));
   const deltaOnly = [...deltas.keys()]
     .filter((id) => !claimedIds.has(id))
     .toSorted(compareTexts)
-    .map((evaluationCriterionId): ClaimSummary => ({
+    .map((evaluationCriterionId) => ({
       evaluationCriterionId,
-      claimAmount: new BigNumber(0),
+      claimAmount: "0",
       positiveCount: 0,
       negativeCount: 0,
       totalCount: 0,
     }));
-  return [...summaries, ...deltaOnly].map(({ claimAmount, ...summary }) => ({
+  return [...summaries, ...deltaOnly].map((summary) => ({
     ...summary,
-    claimAmount: formatAmount(claimAmount),
     distributionDeltaAmount: formatAmount(
       deltas.get(summary.evaluationCriterionId) ?? new BigNumber(0),
     ),

@@ -1,6 +1,8 @@
 import {
   DATA_EXPORT_BYTE_LIMIT,
   DATA_EXPORT_FORMAT_VERSION,
+} from "../../../shared/contracts/data-export";
+import {
   describeEvaluationCriterionSettings,
   describeExchangeRateSettings,
   describeOAuthClientSettings,

@@ -1,10 +1,10 @@
 import BigNumber from "bignumber.js";
 import { describe, expect, it } from "vite-plus/test";
 
+import { DATA_EXPORT_BYTE_LIMIT } from "../../../shared/contracts/data-export";
 import type { PointAccountSummary } from "../points/point-account";
 import { INITIAL_PROFILE } from "../users/points-user";
 import {
-  DATA_EXPORT_BYTE_LIMIT,
   describePointPackageRegistration,
   describePointPackageSettings,
   describeProfileSettings,

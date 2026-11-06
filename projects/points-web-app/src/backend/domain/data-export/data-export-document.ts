@@ -1,3 +1,4 @@
+import { DATA_EXPORT_BYTE_LIMIT } from "../../../shared/contracts/data-export";
 import type {
   AutoDistributionSettings,
   DistributionBasis,
@@ -13,19 +14,6 @@ import { type OAuthClient, toStandardClientFields } from "../oauth-clients/oauth
 import type { PointPackage, PointPackageStatus } from "../point-packages/point-package";
 import type { PointAccountSummary } from "../points/point-account";
 import type { ProfileSettings } from "../users/points-user";
-
-/**
- * エクスポート形式のバージョン。
- * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#query-apiv1medata-export
- */
-export const DATA_EXPORT_FORMAT_VERSION = 1;
-
-/**
- * 整形後のJSONのUTF-8の最大バイト数（5MiB）。
- * 設定復元の受付上限と同じにする。
- * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#jsonエクスポート設定復元仕様
- */
-export const DATA_EXPORT_BYTE_LIMIT = 5_242_880;
 
 /**
  * 設定復元の1回の確定で扱う件数の上限。

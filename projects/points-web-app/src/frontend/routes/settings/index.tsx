@@ -99,7 +99,7 @@ function ProfileSettings({ userId }: Readonly<{ userId: string }>) {
             <p className="break-all font-mono text-sm">{profileUrl}</p>
             <div className="flex flex-wrap items-center gap-2">
               <CopyButton value={profileUrl} label={messages.copy.url} />
-              <Link href={`/user-profile/${encodeURIComponent(userId)}`} className="text-sm">
+              <Link href={{ to: "/user-profile/$userId", params: { userId } }} className="text-sm">
                 {messages.settings.viewPublicProfile}
               </Link>
             </div>

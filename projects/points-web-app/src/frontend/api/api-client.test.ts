@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 import { problemResponse } from "../test/support/api-responses";
 import { server } from "../test/support/msw-server";
-import { ApiError, requestApi } from "./api-client";
+import { ApiError, authApiErrorOf, requestApi } from "./api-client";
 
 /**
  * 経路へ届いた要求を記録して、成功の本文を返す応答を足す。
@@ -205,5 +205,19 @@ describe("Problem Detailsの読み取り", () => {
 
     expect(error).toMatchObject({ code: null, problem: null, errors: [] });
     expect(error.status).toBe(response.status);
+  });
+});
+
+describe("Better Authの失敗の読み取り", () => {
+  it("Points独自APIのエラーコードは、そのコードのApiErrorにする", () => {
+    const error = authApiErrorOf({ status: 403, code: "ACCOUNT_CLOSED" });
+
+    expect(error).toMatchObject({ status: 403, code: "ACCOUNT_CLOSED" });
+  });
+
+  it("Better Auth独自のコードは、状態コードだけのApiErrorにする", () => {
+    const error = authApiErrorOf({ status: 404, code: "PROVIDER_NOT_FOUND" });
+
+    expect(error).toMatchObject({ status: 404, code: null, problem: null });
   });
 });

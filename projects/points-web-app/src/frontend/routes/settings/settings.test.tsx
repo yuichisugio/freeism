@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, HttpResponse } from "msw";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { UserProfile } from "../../../shared/contracts/user-profile";
 import {
@@ -163,6 +163,18 @@ describe("本人のプロフィールの設定", () => {
     await user.keyboard("{Enter}");
 
     await waitFor(() => expect(router.state.location.pathname).toBe("/settings/points"));
+  });
+
+  it("設定のタブは、表示したときに選んでいるタブを帯の見える位置までスクロールする", async () => {
+    const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView");
+    mockSignedIn({ id: "user_1", name: "山田" });
+    mockOwnProfile();
+    renderRoute("/settings");
+
+    const selected = await screen.findByRole("tab", { name: "プロフィール", selected: true });
+
+    expect(scrollIntoView.mock.contexts).toContain(selected);
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest", inline: "center" });
   });
 
   it("保存していない入力があれば、移る前に破棄を確認し、破棄すると移る", async () => {

@@ -403,8 +403,8 @@ describe("受領の確定", () => {
 
     const results = await commitUntilCompleted(claimer);
 
-    expect(results[0]!.claimedCount).toBe(2);
-    expect(sumByCriterion(results)).toEqual({
+    expect(results.at(-1)!.claimedCount).toBe(2);
+    expect(amountsByCriterion(results.at(-1)!)).toEqual({
       [X]: { claimAmount: "100", distributionDeltaAmount: "0" },
       [Y]: { claimAmount: "10", distributionDeltaAmount: "-5" },
     });
@@ -430,8 +430,8 @@ describe("受領の確定", () => {
 
     const results = await commitUntilCompleted(claimer);
 
-    expect(results[0]!.claimedCount).toBe(3);
-    expect(results[0]!.byEvaluationCriterion).toMatchObject([
+    expect(results.at(-1)!.claimedCount).toBe(3);
+    expect(results.at(-1)!.byEvaluationCriterion).toMatchObject([
       {
         evaluationCriterionId: X,
         claimAmount: "0",
@@ -447,7 +447,7 @@ describe("受領の確定", () => {
         totalCount: 1,
       },
     ]);
-    expect(sumByCriterion(results)[Y]).toEqual({
+    expect(amountsByCriterion(results.at(-1)!)[Y]).toEqual({
       claimAmount: "15",
       distributionDeltaAmount: "-15",
     });
@@ -553,12 +553,45 @@ describe("受領の同時実行と続き", () => {
     }
 
     expect(resends.at(-1)!.completion).toBe("COMPLETED");
-    expect(resends.every(({ claimedCount }) => claimedCount === 0)).toBe(true);
+    expect(resends.every(({ claimedCount }) => claimedCount === 21)).toBe(true);
     expect(fakeA.externalAccountsRequests).toHaveLength(1);
   });
 
+  it("未完了を経て完了した再送は、そのキーで受領した件数・額と、続きで本人へ書いた増減の合計を返す", async () => {
+    const { claimer, X, Y } = await setUpLongClaim();
+
+    const results = await commitUntilCompleted(claimer);
+
+    expect(results[0]!.completion).toBe("INCOMPLETE");
+    // 受領の後の再分配・訂正は複数の応答にまたがり、本人の残高は受領額と増減の和になる。
+    expect(results.at(-1)).toEqual({
+      claimedCount: 21,
+      byEvaluationCriterion: [
+        {
+          evaluationCriterionId: X,
+          claimAmount: "100",
+          positiveCount: 1,
+          negativeCount: 0,
+          totalCount: 1,
+          distributionDeltaAmount: "-50",
+        },
+        {
+          evaluationCriterionId: Y,
+          claimAmount: "20",
+          positiveCount: 20,
+          negativeCount: 0,
+          totalCount: 20,
+          distributionDeltaAmount: "-20",
+        },
+      ],
+      completion: "COMPLETED",
+    });
+    expect(await accountOf(claimer.userId, X)).toMatchObject({ balance: "50" });
+    expect(await accountOf(claimer.userId, Y)).toMatchObject({ balance: "0" });
+  });
+
   it("未完了の続きは、日次Cronでも完了まで進める", async () => {
-    const { claimer } = await setUpLongClaim();
+    const { claimer, X, Y } = await setUpLongClaim();
     const idempotencyKey = crypto.randomUUID();
     const first = await sendCommit(claimer, {}, idempotencyKey);
     expect((await first.json<{ data: CommitData }>()).data.completion).toBe("INCOMPLETE");
@@ -569,10 +602,12 @@ describe("受領の同時実行と続き", () => {
 
     expect(await openReceiptTriggers()).toBe(0);
     const resend = await sendCommit(claimer, {}, idempotencyKey);
-    expect((await resend.json<{ data: CommitData }>()).data).toEqual({
-      claimedCount: 0,
-      byEvaluationCriterion: [],
-      completion: "COMPLETED",
+    const resendData = (await resend.json<{ data: CommitData }>()).data;
+    expect(resendData).toMatchObject({ claimedCount: 21, completion: "COMPLETED" });
+    // 日次Cronが本人へ書いた増減も、再送の応答に含める。
+    expect(amountsByCriterion(resendData)).toEqual({
+      [X]: { claimAmount: "100", distributionDeltaAmount: "-50" },
+      [Y]: { claimAmount: "20", distributionDeltaAmount: "-20" },
     });
   });
 
@@ -661,20 +696,23 @@ async function setUpClaim() {
 /**
  * 続きが1回の要求の予算で終わらない受領を用意する。
  * Aさんは受け取ったYの20％をXの重みで配り、本人の宛先とCさんは同じXの評価を持つため、Yの20件の元取引が宛先へ1ずつ配る。
+ * 本人は受け取った額の50％を、PDの評価を持つEさんへ配る。
  * 受領すると、Xの評価1件と分配待ち額20件を受け取り、契機は21の元取引を訂正する。
  */
 async function setUpLongClaim() {
   const claimer = await signInWithLink();
   const actor = await insertUser();
-  const [X, Y] = await criteria(actor);
-  const [A, C] = [await insertUser(), await insertUser()];
+  const [X, Y, PD] = await criteria(actor);
+  const [A, C, E] = [await insertUser(), await insertUser(), await insertUser()];
   const { key, identifier } = destination();
   await registerSetting(actor, A, [X], { percent: "20" });
+  await registerSetting(actor, claimer.userId, [PD], { percent: "50" });
+  await evaluate(PD, M2, "1", `USER:${E}`);
   await evaluate(X, M2, "100", key);
   await evaluate(X, M2, "100", `USER:${C}`);
   for (let index = 0; index < 20; index += 1) await evaluate(Y, M2, "10", `USER:${A}`);
   fakeA.setExternalAccounts(claimer.accountsUserId, [externalAccount([identifier])]);
-  return { claimer };
+  return { claimer, X, Y };
 }
 
 /**
@@ -781,26 +819,15 @@ async function commitUntilCompleted(claimer: Claimer): Promise<CommitData[]> {
 }
 
 /**
- * 各応答の評価軸別の受領額と本人の増減を、評価軸ごとに合計する。
+ * 応答の評価軸別の受領額と本人の増減を、評価軸IDごとにまとめる。
  */
-function sumByCriterion(results: readonly CommitData[]) {
-  const sums: Record<string, { claimAmount: string; distributionDeltaAmount: string }> = {};
-  for (const { byEvaluationCriterion } of results) {
-    for (const {
+function amountsByCriterion({ byEvaluationCriterion }: CommitData) {
+  return Object.fromEntries(
+    byEvaluationCriterion.map(({ evaluationCriterionId, claimAmount, distributionDeltaAmount }) => [
       evaluationCriterionId,
-      claimAmount,
-      distributionDeltaAmount,
-    } of byEvaluationCriterion) {
-      const sum = sums[evaluationCriterionId] ?? { claimAmount: "0", distributionDeltaAmount: "0" };
-      sums[evaluationCriterionId] = {
-        claimAmount: String(Number(sum.claimAmount) + Number(claimAmount)),
-        distributionDeltaAmount: String(
-          Number(sum.distributionDeltaAmount) + Number(distributionDeltaAmount),
-        ),
-      };
-    }
-  }
-  return sums;
+      { claimAmount, distributionDeltaAmount },
+    ]),
+  );
 }
 
 /**

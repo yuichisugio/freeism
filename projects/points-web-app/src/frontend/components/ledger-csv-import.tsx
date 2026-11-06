@@ -12,6 +12,7 @@ import { formatMessage, useMessages } from "../i18n/messages";
 import type { CsvConfirmation } from "../query/incomplete-operations";
 import { useConfirmedCommit } from "../query/use-confirmed-commit";
 import { CompletionNotice, ConfirmationPanel, WarningNotice } from "./confirmation-panel";
+import { downloadFile } from "./download-file";
 import { ProblemMessage } from "./problem-message";
 import { useUnsavedChanges } from "./unsaved-changes";
 
@@ -48,20 +49,6 @@ function lastCompletedRowOf(error: unknown): number | null {
   if (!(error instanceof ApiError) || error.problem === null) return null;
   const lastCompletedRow: unknown = Reflect.get(error.problem, "lastCompletedRow");
   return typeof lastCompletedRow === "number" ? lastCompletedRow : null;
-}
-
-/**
- * CSVの見出しの1行を、テンプレートのファイルとしてダウンロードさせる。
- * ブラウザ内の`Blob`とオブジェクトURLのダウンロードリンクを使う。
- * @see ../../../docs/specification/v0.2.1/details/all.ja.md#csvファイル日時
- */
-function downloadTemplate(fileName: string, header: string): void {
-  const url = URL.createObjectURL(new Blob([`${header}\n`], { type: "text/csv;charset=utf-8" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = fileName;
-  link.click();
-  URL.revokeObjectURL(url);
 }
 
 // --------------------------------------------------
@@ -199,7 +186,11 @@ export function LedgerCsvImport<TPreview extends LedgerCsvPreview>({
         <Button
           variant="tertiary"
           onPress={() =>
-            downloadTemplate(`${operation}.csv`, columns.map((column) => column.name).join(","))
+            downloadFile(
+              `${operation}.csv`,
+              `${columns.map((column) => column.name).join(",")}\n`,
+              "text/csv;charset=utf-8",
+            )
           }
         >
           <Download aria-hidden="true" size={16} />

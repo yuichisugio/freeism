@@ -1,9 +1,11 @@
 import { I18nProvider, RouterProvider } from "@heroui/react";
 import {
   HeadContent,
+  type NavigateOptions,
   Outlet,
   ScriptOnce,
   Scripts,
+  type ToOptions,
   createRootRouteWithContext,
   useRouter,
 } from "@tanstack/react-router";
@@ -31,6 +33,18 @@ const DOCUMENT_INIT_SCRIPT = [
   colorSchemeInitScript,
   RELOAD_ON_PRELOAD_ERROR_SCRIPT,
 ].join(";\n");
+
+/**
+ * HeroUI（React Aria）の部品の`href`と`routerOptions`の型。
+ * `href`はTanStack Routerの移動先の指定（`to`・`params`・`search`）とし、存在しない経路や足りない値を型検査で見つける。
+ * @see https://react-aria.adobe.com/routing
+ */
+declare module "react-aria-components" {
+  interface RouterConfig {
+    href: ToOptions;
+    routerOptions: Omit<NavigateOptions, keyof ToOptions>;
+  }
+}
 
 export const Route = createRootRouteWithContext<RouterContext>()({
   // 既定はサーバーで描画しない（`start.ts`）。静的生成するページの経路だけ、全体の枠と合わせてサーバーで描画する。
@@ -85,13 +99,18 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
  * 全画面に共通する枠。
  * 選んだ言語を、HeroUIの部品の書式と読み上げの言語にも使う。
  * HeroUI（React Aria）のリンクの部品は、TanStack Routerで画面の中を移動させ、未保存の入力の確認も通す。
+ * リンクの`<a>`の`href`は、移動先の指定からTanStack Routerで作る。
+ * React Ariaは`href`のない部品にも空の文字列で`useHref`を呼ぶため、文字列はそのまま返す。
  * @see https://react-aria.adobe.com/routing
  */
 function RootLayout() {
   const router = useRouter();
   return (
     <I18nProvider locale={useLanguage()}>
-      <RouterProvider navigate={(href) => void router.navigate({ href })}>
+      <RouterProvider
+        navigate={(to, options) => void router.navigate({ ...to, ...options })}
+        useHref={(to) => (typeof to === "string" ? to : router.buildLocation(to).href)}
+      >
         <AppShell>
           <Outlet />
         </AppShell>

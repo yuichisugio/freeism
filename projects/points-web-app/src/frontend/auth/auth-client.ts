@@ -28,8 +28,12 @@ export const authClient = createAuthClient({ plugins: [multiSessionClient()], fe
  * 標準の`oauthProviderClient`が、画面のURLの署名付きのクエリをGET以外の要求へ付ける。
  * サーバーは、そのクエリを付けたログインの後・再開・同意の確定で標準の認可の処理を続け、標準のクライアントが返った移動先へ画面を移す。
  * ヘッダーの切替・ログアウト・アカウントの追加は`authClient`で送り、認可を進めない。
+ * 本人の設定の同意の一覧と取り消しも、標準の型の付いた呼び出しのためこのクライアントで送る。
+ * 署名付きのクエリのない設定の画面では、要求へクエリを付けない。
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#同意と連携の開始
+ * @see ../../../docs/specification/v0.2.1/details/all.ja.md#連携解除と外部失効
  * @see ../routes/login.test.tsx
+ * @see ../routes/settings/oauth-consents.test.tsx
  */
 export const oauthAuthClient = createAuthClient({
   plugins: [oauthProviderClient()],

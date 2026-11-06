@@ -112,6 +112,16 @@ const userProfileSchema = v.object({
 export type UserProfile = v.InferOutput<typeof userProfileSchema>;
 
 /**
+ * 連携情報の1件の型。
+ */
+export type ProfileConnectionItem = v.InferOutput<typeof profileConnectionItemSchema>;
+
+/**
+ * 連携情報の外部アカウントの1件の型。
+ */
+export type ProfileExternalAccount = v.InferOutput<typeof externalAccountSchema>;
+
+/**
  * 利用者の詳細の取得と、本人のプロフィールの設定の成功の本文。
  */
 export const userProfileBodySchema = v.pipe(

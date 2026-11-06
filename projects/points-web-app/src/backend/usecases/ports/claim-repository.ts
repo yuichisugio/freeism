@@ -70,11 +70,10 @@ export interface ClaimRepository {
   saveResult(result: IdempotencyResult): Promise<void>;
 
   /**
-   * 冪等性の結果が作った受領の契機が、時刻`since`以後に本人へ書いた行の増減額を、評価軸ごとに合計して返す。
+   * 冪等性の結果が作った受領の契機が本人へ書いた行の増減額を、評価軸ごとに合計して返す。
    */
   sumTriggerDeltas(query: {
     idempotencyResultId: string;
     userId: string;
-    since: number;
   }): Promise<Map<string, BigNumber>>;
 }

@@ -95,16 +95,33 @@ function isPointsErrorCode(code: unknown): code is PointsErrorCode {
 }
 
 /**
+ * 失敗の本文を、Points独自APIのエラーコードを持つ場合だけProblem Detailsとして受け取る。
+ */
+function problemOf(body: unknown): ProblemDetails | null {
+  return typeof body === "object" && body !== null && isPointsErrorCode(Reflect.get(body, "code"))
+    ? (body as ProblemDetails)
+    : null;
+}
+
+/**
  * 失敗の応答の本文を、Points独自APIのProblem Detailsとして読む。
  * `application/problem+json`で、Points独自APIのエラーコードを持つ本文だけを受け取る。
  */
 async function readProblem(response: Response): Promise<ProblemDetails | null> {
   const mediaType = response.headers.get("Content-Type")?.split(";")[0]?.trim().toLowerCase();
   if (mediaType !== "application/problem+json") return null;
-  const body: unknown = await response.json().catch(() => null);
-  return typeof body === "object" && body !== null && isPointsErrorCode(Reflect.get(body, "code"))
-    ? (body as ProblemDetails)
-    : null;
+  return problemOf(await response.json().catch(() => null));
+}
+
+/**
+ * Better Authの標準の経路の失敗を、Points独自APIの失敗と同じ`ApiError`にする。
+ * Better Authのクライアントは失敗の本文を`error`へ展開するため、その`status`と本文の項目を受け取る。
+ * 回数の制限（`RATE_LIMITED`）や退会済み（`ACCOUNT_CLOSED`）のように、Points独自APIのエラーコードを返した失敗は、そのコードで示す。
+ * Better Auth独自のコードの失敗は、状態コードだけの失敗とする。
+ * @see ./api-client.test.ts
+ */
+export function authApiErrorOf(error: { status: number; code?: string }): ApiError {
+  return new ApiError(error.status, problemOf(error), new Headers());
 }
 
 // --------------------------------------------------

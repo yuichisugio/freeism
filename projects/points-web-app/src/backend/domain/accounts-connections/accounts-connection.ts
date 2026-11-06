@@ -1,3 +1,5 @@
+import { ACCOUNTS_PROVIDER_ID_PREFIX } from "../../../shared/contracts/auth";
+
 /**
  * 接続先Accountsの状態。
  * 登録待ちから、Client Credentialsの取得に成功したときだけ`ACTIVE`にし、取り下げた`WITHDRAWN`は終端とする。
@@ -29,12 +31,6 @@ export const ACCOUNTS_CLIENT_ID_MAX_LENGTH = 255;
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#接続先accountsの管理
  */
 export const ACCOUNTS_APPLICATION_NAME = "Freeism Points";
-
-/**
- * Accounts連携の、Better Authの認証元のID（`account.provider_id`）の接頭辞。
- * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#accounts認証apiの処理
- */
-export const ACCOUNTS_PROVIDER_ID_PREFIX = "accounts-";
 
 /**
  * 接続先の、Better Authの認証元のID（`account.provider_id`）を返す。

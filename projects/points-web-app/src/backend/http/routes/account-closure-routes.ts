@@ -4,6 +4,10 @@ import { deleteCookie } from "hono/cookie";
 import * as v from "valibot";
 
 import type {
+  AccountClosurePreview,
+  ClosedAccount,
+} from "../../../shared/contracts/account-closure";
+import type {
   AccountReopeningPreview,
   ReopenedAccount,
 } from "../../../shared/contracts/account-reopening";
@@ -66,7 +70,7 @@ export function createAccountClosureRoutes({
       requireCookieSession,
       ...emptyBody,
       async (c) =>
-        successResponse(
+        successResponse<AccountClosurePreview>(
           c,
           await previewAccountClosure(createUserRepository(c.env), sessionUserOf(c).id),
         ),
@@ -85,7 +89,7 @@ export function createAccountClosureRoutes({
         for (const { name, attributes } of await findAccountSessionCookies(c.env, sessionToken)) {
           deleteCookie(c, name, attributes);
         }
-        return successResponse(c, data);
+        return successResponse<ClosedAccount>(c, data);
       },
     )
     .query(

@@ -2,6 +2,7 @@ import { type Context, Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import * as v from "valibot";
 
+import type { ClaimPreview, ClaimResult } from "../../../shared/contracts/claims";
 import { hashCanonicalJson } from "../../../shared/utils/canonical-json-hash";
 import { commitClaim } from "../../usecases/claims/commit-claim";
 import type { ClaimPlanningDependencies } from "../../usecases/claims/plan-claim";
@@ -78,7 +79,7 @@ export function createClaimRoutes(dependencies: ClaimRouteDependencies) {
           userId: sessionUserOf(c).id,
           accountsLinkId,
         });
-        return successResponse(c, preview);
+        return successResponse<ClaimPreview>(c, preview);
       },
     )
     .post(
@@ -113,7 +114,7 @@ export function createClaimRoutes(dependencies: ClaimRouteDependencies) {
             audit: { environment: c.env.APP_ENV, requestId: c.var.requestId },
           },
         );
-        return successResponse(c, data, status);
+        return successResponse<ClaimResult>(c, data, status);
       },
     );
 }

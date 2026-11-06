@@ -216,11 +216,9 @@ export class D1ClaimRepository implements ClaimRepository {
   async sumTriggerDeltas({
     idempotencyResultId,
     userId,
-    since,
   }: {
     idempotencyResultId: string;
     userId: string;
-    since: number;
   }): Promise<Map<string, BigNumber>> {
     const rows = await this.db
       .select({
@@ -230,7 +228,7 @@ export class D1ClaimRepository implements ClaimRepository {
       .from(pointLedgerEntry)
       .where(
         sql`${pointLedgerEntry.correctionTriggerId} IN (SELECT ${correctionTrigger.id} FROM ${correctionTrigger} WHERE ${correctionTrigger.idempotencyResultId} = ${idempotencyResultId})
-          AND ${pointLedgerEntry.userId} = ${userId} AND ${pointLedgerEntry.createdAt} >= ${since}`,
+          AND ${pointLedgerEntry.userId} = ${userId}`,
       )
       .groupBy(pointLedgerEntry.evaluationCriterionId);
     return new Map(

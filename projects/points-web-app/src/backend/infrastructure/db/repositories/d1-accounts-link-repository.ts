@@ -1,10 +1,8 @@
 import { and, eq, like } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 
-import {
-  ACCOUNTS_PROVIDER_ID_PREFIX,
-  connectionIdOf,
-} from "../../../domain/accounts-connections/accounts-connection";
+import { ACCOUNTS_PROVIDER_ID_PREFIX } from "../../../../shared/contracts/auth";
+import { connectionIdOf } from "../../../domain/accounts-connections/accounts-connection";
 import type {
   AccountsLink,
   AccountsLinkRepository,

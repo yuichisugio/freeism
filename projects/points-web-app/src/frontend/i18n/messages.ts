@@ -212,6 +212,10 @@ export interface Messages {
     transfer: string;
     criterionManage: string;
     packageManage: string;
+    loginMethods: string;
+    oauthConsents: string;
+    data: string;
+    closure: string;
   };
   /** APIが日本語で返す名前の、表示言語での名前。`{label}`は匿名名の英字。 */
   displayNames: {
@@ -531,6 +535,149 @@ export interface Messages {
     csvTitle: string;
     csvColumns: Record<"evaluationCriterionId" | "amount" | "recipientUserId", string>;
   };
+  connections: {
+    linkTitle: string;
+    linkDescription: string;
+    service: string;
+    noServices: string;
+    link: string;
+    linked: string;
+    /** callbackの`error`から決めた、連携の失敗の種類ごとの説明。 */
+    linkErrors: Record<AccountsLinkErrorKind, string>;
+    linkFailedTitle: string;
+    listTitle: string;
+    empty: string;
+    origin: string;
+    accountsUserId: string;
+    status: string;
+    statuses: Record<"PROVIDED" | "NOT_PROVIDED" | "NOT_FETCHED", string>;
+    fetchedAt: string;
+    externalAccounts: string;
+    externalAccountsEmpty: string;
+    accountLinks: string;
+    profile: string;
+    inactive: string;
+    relink: string;
+    unlink: string;
+    unlinkTitle: string;
+    unlinkDescription: string;
+    unlinked: string;
+    refreshDescription: string;
+    refresh: string;
+    claim: string;
+    claimDescription: string;
+    claimEmpty: string;
+    kinds: Record<"EVALUATION" | "DISTRIBUTION", string>;
+    criterion: string;
+    evaluationMonth: string;
+    amount: string;
+    claimItemsTitle: string;
+    claimSummaryTitle: string;
+    claimAmount: string;
+    countsTitle: string;
+    /** `{positive}`・`{negative}`・`{total}`は正・負・合計の件数。 */
+    counts: string;
+    balanceBefore: string;
+    balanceAfter: string;
+    distributionNote: string;
+    /** `{count}`は受け取った件数。 */
+    claimed: string;
+    claimedNone: string;
+    claimResultTitle: string;
+    claimedAmount: string;
+    distributionDelta: string;
+    completed: string;
+    incomplete: string;
+    fetchFailed: string;
+    claimFailed: string;
+    skipped: string;
+  };
+  loginMethods: {
+    listTitle: string;
+    provider: string;
+    addedAt: string;
+    noRemoval: string;
+    addTitle: string;
+    addDescription: string;
+    /** `{provider}`は認証元の名前。 */
+    add: string;
+    added: string;
+    addFailedTitle: string;
+  };
+  oauthConsents: {
+    description: string;
+    empty: string;
+    clientId: string;
+    scopes: string;
+    grantedAt: string;
+    updatedAt: string;
+    revoke: string;
+    revokeTitle: string;
+    /** `{clientId}`はClient ID。 */
+    revokeDescription: string;
+    revoked: string;
+  };
+  dataSettings: {
+    exportTitle: string;
+    exportDescription: string;
+    export: string;
+    exported: string;
+    restoreTitle: string;
+    restoreDescription: string;
+    chooseFile: string;
+    /** `{name}`はファイル名。 */
+    selectedFile: string;
+    fileTooLarge: string;
+    fileInvalid: string;
+    formatUnsupported: string;
+    plan: string;
+    planEmpty: string;
+    order: string;
+    target: string;
+    targetTypes: Record<
+      | "PROFILE"
+      | "POINT_PACKAGE_REGISTRATION"
+      | "EVALUATION_CRITERION"
+      | "POINT_PACKAGE"
+      | "EXCHANGE_RATE",
+      string
+    >;
+    action: string;
+    actions: Record<"CREATE" | "UPDATE", string>;
+    sourcePath: string;
+    currentVersion: string;
+    registration: string;
+    registrationTargets: string;
+    newPackage: string;
+    weight: string;
+    skipped: string;
+    skipCodes: Record<"POINT_ACCOUNT_NOT_FOUND", string>;
+    /** `{count}`はファイルのOAuthクライアントの件数。 */
+    oauthClients: string;
+    restored: string;
+    newId: string;
+  };
+  closure: {
+    description: string;
+    deletedTitle: string;
+    deletedItems: string[];
+    keptTitle: string;
+    keptItems: string[];
+    effectsTitle: string;
+    effectItems: string[];
+    adminTitle: string;
+    adminEmpty: string;
+    adminTypes: Record<"APP" | "EVALUATION_CRITERION" | "POINT_PACKAGE" | "OAUTH_CLIENT", string>;
+    lastAdmin: string;
+    lastAdminDescription: string;
+    close: string;
+    confirmTitle: string;
+    confirmDescription: string;
+  };
+  /** 取り消し・解除・退会のように、取り消せない操作の前の確認。 */
+  confirmDialog: {
+    cancel: string;
+  };
   csv: {
     template: string;
     example: string;
@@ -615,6 +762,16 @@ export type FieldErrorCode =
   | "CSV_HEADER_UNKNOWN"
   | "CSV_COLUMN_COUNT_MISMATCH"
   | "CSV_DUPLICATE_TARGET";
+
+/**
+ * Accounts連携のcallbackの`error`から決める、連携の失敗の種類。
+ * @see ../../../docs/specification/v0.2.1/details/all.ja.md#accounts認証apiの処理
+ */
+export type AccountsLinkErrorKind =
+  | "ACCOUNTS_LINK_ATTEMPT_INVALID"
+  | "ACCOUNTS_USER_LINKED_TO_OTHER_POINTS_USER"
+  | "ACCESS_DENIED"
+  | "ACCOUNTS_UNAVAILABLE";
 
 /**
  * 表示言語ごとの辞書。

@@ -2,7 +2,7 @@ import { and, asc, eq, inArray, like, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 
-import { ACCOUNTS_PROVIDER_ID_PREFIX } from "../../../domain/accounts-connections/accounts-connection";
+import { ACCOUNTS_PROVIDER_ID_PREFIX } from "../../../../shared/contracts/auth";
 import { type AppAdmin, APP_ADMIN_ROLE, USER_ROLE } from "../../../domain/users/app-admin";
 import {
   INITIAL_PROFILE,

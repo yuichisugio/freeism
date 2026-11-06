@@ -151,11 +151,15 @@ export function HiddenNotice() {
 /**
  * 外部のURLへのリンク。
  * 新しいタブで開き、開いた先へ参照元を渡さない。
+ * 文言を渡さなければ、URLを示す。
  */
-export function ExternalLink({ href }: Readonly<{ href: string }>) {
+export function ExternalLink({
+  href,
+  children = href,
+}: Readonly<{ href: string; children?: ReactNode }>) {
   return (
     <a href={href} target="_blank" rel="noopener noreferrer" className="break-all underline">
-      {href}
+      {children}
     </a>
   );
 }

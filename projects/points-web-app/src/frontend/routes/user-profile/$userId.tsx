@@ -1,4 +1,4 @@
-import { Chip, Tabs } from "@heroui/react";
+import { Tabs } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 
@@ -7,6 +7,7 @@ import type { UserProfile } from "../../../shared/contracts/user-profile";
 import { formatAmountForDisplay } from "../../../shared/utils/amount-display";
 import { isResourceNotFound } from "../../api/api-client";
 import { CopyButton } from "../../components/copy-button";
+import { ExternalAccountList } from "../../components/external-accounts";
 import { LoadState } from "../../components/load-state";
 import {
   PointHistoryPanel,
@@ -322,58 +323,8 @@ function ConnectionItems({
               ],
             ]}
           />
-          {item.externalAccounts !== null && item.externalAccounts.length > 0 && (
-            <ul className="flex flex-col gap-2 pl-4">
-              {item.externalAccounts.map((account, index) => (
-                // 外部アカウントは一覧の中のIDを持たないため、提供された順で区別する。
-                // oxlint-disable-next-line react/no-array-index-key
-                <li key={index} className="flex flex-col gap-1 border-l border-separator pl-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-bold">
-                      {account.service ?? messages.userProfile.unknownService}
-                    </span>
-                    {account.displayName !== null && <span>{account.displayName}</span>}
-                    <Chip
-                      size="sm"
-                      color={account.verificationStatus === "verified" ? "success" : "default"}
-                    >
-                      {messages.userProfile.verificationStatus[account.verificationStatus]}
-                    </Chip>
-                  </div>
-                  <ul className="text-sm">
-                    {account.identifiers.map((identifier) => (
-                      <li key={JSON.stringify(identifier)}>
-                        {identifier.type === "url" ? (
-                          <ExternalLink href={identifier.url} />
-                        ) : identifier.type === "provider_account" ? (
-                          `${identifier.provider}: ${identifier.accountId}`
-                        ) : (
-                          `${identifier.provider}: @${identifier.username}`
-                        )}
-                      </li>
-                    ))}
-                    {account.verifications.map((verification) => (
-                      <li key={verification.method}>
-                        {formatMessage(messages.userProfile.verification, {
-                          method: messages.userProfile.verificationMethods[verification.method],
-                          verifiedAt:
-                            verification.verifiedAt === null
-                              ? "-"
-                              : formatDateTime(verification.verifiedAt),
-                        })}
-                      </li>
-                    ))}
-                    {account.linkedAt !== null && (
-                      <li>
-                        {formatMessage(messages.userProfile.linkedAt, {
-                          linkedAt: formatDateTime(account.linkedAt),
-                        })}
-                      </li>
-                    )}
-                  </ul>
-                </li>
-              ))}
-            </ul>
+          {item.externalAccounts !== null && (
+            <ExternalAccountList accounts={item.externalAccounts} />
           )}
         </li>
       ))}

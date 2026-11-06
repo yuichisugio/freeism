@@ -1,7 +1,7 @@
 import { and, asc, count, eq, sql } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 
-import { ACCOUNTS_PROVIDER_ID_PREFIX } from "../../../domain/accounts-connections/accounts-connection";
+import { ACCOUNTS_PROVIDER_ID_PREFIX } from "../../../../shared/contracts/auth";
 import {
   accountsProfileUrlOf,
   type ExternalAccount,

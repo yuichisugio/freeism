@@ -12,3 +12,10 @@ export const MAXIMUM_ACCOUNTS = 10;
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#多言語に対応
  */
 export const AUTH_ERROR_PATH = "/auth/error";
+
+/**
+ * Accounts連携の、Better Authの認証元のID（`account.provider_id`）の接頭辞。
+ * 接続先IDを続けた`accounts-{connectionId}`を、サーバーの認証元の登録と画面の連携の開始に使う。
+ * @see ../../../docs/specification/v0.2.1/details/all.ja.md#accounts認証apiの処理
+ */
+export const ACCOUNTS_PROVIDER_ID_PREFIX = "accounts-";

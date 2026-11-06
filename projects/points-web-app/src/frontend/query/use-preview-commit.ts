@@ -10,7 +10,8 @@ import { useConfirmedCommit } from "./use-confirmed-commit";
  * 確認の応答の`validationHash`を確定の本文に加えて送り、確定は`useConfirmedCommit`で冪等に送る。
  * 確定が`409 CONFIRMATION_CHANGED`になったら、同じ内容で確認し直し、最新の内容を示して確定し直させる。
  * 開き直して再開した確定が`409 CONFIRMATION_CHANGED`になったら、確定しなかったことを示し、入力からやり直させる。
- * 確定が完了したら、確認を閉じて`onCompleted`を呼ぶ。
+ * 確定が完了したら、確認を閉じて`onCompleted`に結果と確認を開いていたか（`confirmed`）を渡し、確定が失敗したら`onCommitFailed`を呼ぶ。
+ * 確認を経ずに、`commit`で`validationHash`のない確定を直接送ることもできる（Accounts連携の自動受領）。
  * 新しい内容の確認を始めるときと入力に戻るときは、前の確定の失敗の表示を消す。
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#条件変更と再送
  * @see ./use-confirmed-commit.ts
@@ -21,12 +22,14 @@ export function usePreviewCommit<TRequest, TPreview extends { validationHash: st
   previewPath,
   commitPath,
   onCompleted,
+  onCommitFailed,
 }: {
   userId: string;
   operationId: string;
   previewPath: string;
   commitPath: string;
-  onCompleted: (result: TResult) => void;
+  onCompleted: (result: TResult, completion: { confirmed: boolean }) => void;
+  onCommitFailed?: (error: Error) => void;
 }) {
   // 確認している要求。確認を閉じている間は`null`とする。
   const [request, setRequest] = useState<TRequest | null>(null);
@@ -49,8 +52,9 @@ export function usePreviewCommit<TRequest, TPreview extends { validationHash: st
       setRequest(null);
       setConfirmationChanged(false);
       preview.reset();
-      onCompleted(result);
+      onCompleted(result, { confirmed: request !== null });
     },
+    onFailed: onCommitFailed,
   });
 
   return {

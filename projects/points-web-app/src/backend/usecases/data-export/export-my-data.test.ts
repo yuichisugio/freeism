@@ -1,7 +1,7 @@
 import BigNumber from "bignumber.js";
 import { describe, expect, it } from "vite-plus/test";
 
-import { DATA_EXPORT_BYTE_LIMIT } from "../../domain/data-export/data-export-document";
+import { DATA_EXPORT_BYTE_LIMIT } from "../../../shared/contracts/data-export";
 import type { PointHistoryRow } from "../../domain/points/point-history";
 import { INITIAL_PROFILE } from "../../domain/users/points-user";
 import type { D1CallBudget } from "../ports/d1-call-budget";

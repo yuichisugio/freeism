@@ -133,7 +133,8 @@ function isKeyReused(error: ApiError): boolean {
  * 同じ確定の再試行は同じキーで送り、確定が完了するか内容が変わったら次の`commit()`で新しいキーを作る。
  * 失敗した確定は、自動では再試行しない。
  * `409 CONFIRMATION_CHANGED`では`onConfirmationChanged`に失敗を渡し、確認をやり直させる。
- * 確定が完了したら、`onCompleted`に完了の応答の`data`を渡す。
+ * 確定が完了したら、`onCompleted`に完了の応答の`data`を渡し、失敗したら`onFailed`に失敗を渡す。
+ * 画面を離れたことによる中止は、確定の失敗として扱わない。
  * `completion: INCOMPLETE`では同じキーで3秒ごとに自動で再送し、同じ進み具合が20回続いたら間隔を倍にしていく（上限60秒）。
  * 自動の再送が回数の制限（429）になったら、`Retry-After`だけ待つ。
  * 送る前に確定要求を`localStorage`へ保存し、完了・再送できない失敗・内容を変えた確定・取りやめ（`discardPending()`）で消す。
@@ -149,6 +150,7 @@ export function useConfirmedCommit<TData extends CommitData>({
   method = "POST",
   onConfirmationChanged,
   onCompleted,
+  onFailed,
 }: {
   userId: string;
   operationId: string;
@@ -156,6 +158,7 @@ export function useConfirmedCommit<TData extends CommitData>({
   method?: "POST" | "PATCH";
   onConfirmationChanged: (error: ApiError) => void;
   onCompleted?: (data: TData) => void;
+  onFailed?: (error: Error) => void;
 }) {
   const queryClient = useQueryClient();
   // 画面を開いたときに、同じユーザーIDの保存した確定要求を読む。
@@ -216,10 +219,12 @@ export function useConfirmedCommit<TData extends CommitData>({
     // 途中まで確定した後の失敗や中止でも、残高などが変わり得るため、成否によらず取得結果を古いものにする。
     onSettled: () => queryClient.invalidateQueries({ queryKey: API_QUERY_KEY_ROOT }),
     onSuccess: (data) => onCompleted?.(data),
-    onError: (error) => {
+    onError: (error, { signal }) => {
+      if (signal.aborted) return;
       if (error instanceof ApiError && error.code === "CONFIRMATION_CHANGED") {
         onConfirmationChanged(error);
       }
+      onFailed?.(error);
     },
   });
   const { mutate } = mutation;

@@ -107,7 +107,13 @@ function renderCommit({
   userId = "u1",
   path = TRANSFER_PATH,
   onConfirmationChanged = () => {},
-}: { userId?: string; path?: string; onConfirmationChanged?: () => void } = {}) {
+  onFailed,
+}: {
+  userId?: string;
+  path?: string;
+  onConfirmationChanged?: () => void;
+  onFailed?: (error: Error) => void;
+} = {}) {
   const queryClient = createQueryClient();
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
@@ -119,6 +125,7 @@ function renderCommit({
         operationId: path === CSV_PATH ? "commitTransfersCsv" : "createTransfer",
         path,
         onConfirmationChanged,
+        onFailed,
       }),
     { wrapper, reactStrictMode: true },
   );
@@ -414,6 +421,19 @@ describe("確認の後の確定", () => {
 
     expect(received).toHaveLength(1);
     expect(storedOperations()).toHaveLength(1);
+  });
+
+  it("画面を離れて止めた確定は、失敗として知らせない", async () => {
+    commitRoute(TRANSFER_PATH, [committed("INCOMPLETE")]);
+    const onFailed = vi.fn();
+    const { result, unmount } = renderCommit({ onFailed });
+
+    act(() => result.current.commit({ body: { amount: "10" } }));
+    await advance();
+    unmount();
+    await advance(60_000);
+
+    expect(onFailed).not.toHaveBeenCalled();
   });
 });
 

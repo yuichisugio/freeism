@@ -8,8 +8,8 @@ import {
 import { tryGetContext } from "hono/context-storage";
 import type { RequestIdVariables } from "hono/request-id";
 
+import { ACCOUNTS_PROVIDER_ID_PREFIX } from "../../../shared/contracts/auth";
 import {
-  ACCOUNTS_PROVIDER_ID_PREFIX,
   connectionIdOf,
   providerIdOf,
 } from "../../domain/accounts-connections/accounts-connection";

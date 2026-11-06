@@ -2,6 +2,7 @@ import { type Context, Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import * as v from "valibot";
 
+import type { AccountsConnection } from "../../../shared/contracts/accounts-connections";
 import {
   ACCOUNTS_CLIENT_ID_MAX_LENGTH,
   ACCOUNTS_CONNECTION_DISPLAY_NAME_MAX_LENGTH,
@@ -141,7 +142,7 @@ export function createAccountsConnectionRoutes(dependencies: AccountsConnectionR
             appOrigin: c.env.APP_ORIGIN,
           },
         );
-        return pageResponse(c, views, pageInfo);
+        return pageResponse<AccountsConnection[]>(c, views, pageInfo);
       },
     )
     .post(

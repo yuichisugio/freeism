@@ -26,9 +26,13 @@ import { Route as NotificationsIndexRouteImport } from './routes/notifications/i
 import { Route as OauthConsentRouteImport } from './routes/oauth/consent'
 import { Route as SettingsIndexRouteImport } from './routes/settings/index'
 import { Route as SettingsAutoDistributionRouteImport } from './routes/settings/auto-distribution'
+import { Route as SettingsClosureRouteImport } from './routes/settings/closure'
 import { Route as SettingsConnectionsRouteImport } from './routes/settings/connections'
+import { Route as SettingsDataRouteImport } from './routes/settings/data'
 import { Route as SettingsExchangeRouteImport } from './routes/settings/exchange'
+import { Route as SettingsLoginMethodsRouteImport } from './routes/settings/login-methods'
 import { Route as SettingsManagedRouteImport } from './routes/settings/managed'
+import { Route as SettingsOauthConsentsRouteImport } from './routes/settings/oauth-consents'
 import { Route as SettingsPointsRouteImport } from './routes/settings/points'
 import { Route as SettingsTransferRouteImport } from './routes/settings/transfer'
 import { Route as UserProfileUserIdRouteImport } from './routes/user-profile/$userId'
@@ -124,9 +128,19 @@ const SettingsAutoDistributionRoute =
     path: '/settings/auto-distribution',
     getParentRoute: () => rootRouteImport,
   } as any)
+const SettingsClosureRoute = SettingsClosureRouteImport.update({
+  id: '/settings/closure',
+  path: '/settings/closure',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SettingsConnectionsRoute = SettingsConnectionsRouteImport.update({
   id: '/settings/connections',
   path: '/settings/connections',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsDataRoute = SettingsDataRouteImport.update({
+  id: '/settings/data',
+  path: '/settings/data',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsExchangeRoute = SettingsExchangeRouteImport.update({
@@ -134,9 +148,19 @@ const SettingsExchangeRoute = SettingsExchangeRouteImport.update({
   path: '/settings/exchange',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsLoginMethodsRoute = SettingsLoginMethodsRouteImport.update({
+  id: '/settings/login-methods',
+  path: '/settings/login-methods',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SettingsManagedRoute = SettingsManagedRouteImport.update({
   id: '/settings/managed',
   path: '/settings/managed',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsOauthConsentsRoute = SettingsOauthConsentsRouteImport.update({
+  id: '/settings/oauth-consents',
+  path: '/settings/oauth-consents',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsPointsRoute = SettingsPointsRouteImport.update({
@@ -200,9 +224,13 @@ export interface FileRoutesByFullPath {
   '/docs/usage': typeof DocsUsageRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/settings/auto-distribution': typeof SettingsAutoDistributionRoute
+  '/settings/closure': typeof SettingsClosureRoute
   '/settings/connections': typeof SettingsConnectionsRoute
+  '/settings/data': typeof SettingsDataRoute
   '/settings/exchange': typeof SettingsExchangeRoute
+  '/settings/login-methods': typeof SettingsLoginMethodsRoute
   '/settings/managed': typeof SettingsManagedRoute
+  '/settings/oauth-consents': typeof SettingsOauthConsentsRoute
   '/settings/points': typeof SettingsPointsRoute
   '/settings/transfer': typeof SettingsTransferRoute
   '/user-profile/$userId': typeof UserProfileUserIdRoute
@@ -230,9 +258,13 @@ export interface FileRoutesByTo {
   '/docs/usage': typeof DocsUsageRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/settings/auto-distribution': typeof SettingsAutoDistributionRoute
+  '/settings/closure': typeof SettingsClosureRoute
   '/settings/connections': typeof SettingsConnectionsRoute
+  '/settings/data': typeof SettingsDataRoute
   '/settings/exchange': typeof SettingsExchangeRoute
+  '/settings/login-methods': typeof SettingsLoginMethodsRoute
   '/settings/managed': typeof SettingsManagedRoute
+  '/settings/oauth-consents': typeof SettingsOauthConsentsRoute
   '/settings/points': typeof SettingsPointsRoute
   '/settings/transfer': typeof SettingsTransferRoute
   '/user-profile/$userId': typeof UserProfileUserIdRoute
@@ -261,9 +293,13 @@ export interface FileRoutesById {
   '/docs/usage': typeof DocsUsageRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/settings/auto-distribution': typeof SettingsAutoDistributionRoute
+  '/settings/closure': typeof SettingsClosureRoute
   '/settings/connections': typeof SettingsConnectionsRoute
+  '/settings/data': typeof SettingsDataRoute
   '/settings/exchange': typeof SettingsExchangeRoute
+  '/settings/login-methods': typeof SettingsLoginMethodsRoute
   '/settings/managed': typeof SettingsManagedRoute
+  '/settings/oauth-consents': typeof SettingsOauthConsentsRoute
   '/settings/points': typeof SettingsPointsRoute
   '/settings/transfer': typeof SettingsTransferRoute
   '/user-profile/$userId': typeof UserProfileUserIdRoute
@@ -293,9 +329,13 @@ export interface FileRouteTypes {
     | '/docs/usage'
     | '/oauth/consent'
     | '/settings/auto-distribution'
+    | '/settings/closure'
     | '/settings/connections'
+    | '/settings/data'
     | '/settings/exchange'
+    | '/settings/login-methods'
     | '/settings/managed'
+    | '/settings/oauth-consents'
     | '/settings/points'
     | '/settings/transfer'
     | '/user-profile/$userId'
@@ -323,9 +363,13 @@ export interface FileRouteTypes {
     | '/docs/usage'
     | '/oauth/consent'
     | '/settings/auto-distribution'
+    | '/settings/closure'
     | '/settings/connections'
+    | '/settings/data'
     | '/settings/exchange'
+    | '/settings/login-methods'
     | '/settings/managed'
+    | '/settings/oauth-consents'
     | '/settings/points'
     | '/settings/transfer'
     | '/user-profile/$userId'
@@ -353,9 +397,13 @@ export interface FileRouteTypes {
     | '/docs/usage'
     | '/oauth/consent'
     | '/settings/auto-distribution'
+    | '/settings/closure'
     | '/settings/connections'
+    | '/settings/data'
     | '/settings/exchange'
+    | '/settings/login-methods'
     | '/settings/managed'
+    | '/settings/oauth-consents'
     | '/settings/points'
     | '/settings/transfer'
     | '/user-profile/$userId'
@@ -384,9 +432,13 @@ export interface RootRouteChildren {
   DocsUsageRoute: typeof DocsUsageRoute
   OauthConsentRoute: typeof OauthConsentRoute
   SettingsAutoDistributionRoute: typeof SettingsAutoDistributionRoute
+  SettingsClosureRoute: typeof SettingsClosureRoute
   SettingsConnectionsRoute: typeof SettingsConnectionsRoute
+  SettingsDataRoute: typeof SettingsDataRoute
   SettingsExchangeRoute: typeof SettingsExchangeRoute
+  SettingsLoginMethodsRoute: typeof SettingsLoginMethodsRoute
   SettingsManagedRoute: typeof SettingsManagedRoute
+  SettingsOauthConsentsRoute: typeof SettingsOauthConsentsRoute
   SettingsPointsRoute: typeof SettingsPointsRoute
   SettingsTransferRoute: typeof SettingsTransferRoute
   UserProfileUserIdRoute: typeof UserProfileUserIdRoute
@@ -521,11 +573,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsAutoDistributionRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings/closure': {
+      id: '/settings/closure'
+      path: '/settings/closure'
+      fullPath: '/settings/closure'
+      preLoaderRoute: typeof SettingsClosureRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings/connections': {
       id: '/settings/connections'
       path: '/settings/connections'
       fullPath: '/settings/connections'
       preLoaderRoute: typeof SettingsConnectionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings/data': {
+      id: '/settings/data'
+      path: '/settings/data'
+      fullPath: '/settings/data'
+      preLoaderRoute: typeof SettingsDataRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings/exchange': {
@@ -535,11 +601,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsExchangeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings/login-methods': {
+      id: '/settings/login-methods'
+      path: '/settings/login-methods'
+      fullPath: '/settings/login-methods'
+      preLoaderRoute: typeof SettingsLoginMethodsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings/managed': {
       id: '/settings/managed'
       path: '/settings/managed'
       fullPath: '/settings/managed'
       preLoaderRoute: typeof SettingsManagedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings/oauth-consents': {
+      id: '/settings/oauth-consents'
+      path: '/settings/oauth-consents'
+      fullPath: '/settings/oauth-consents'
+      preLoaderRoute: typeof SettingsOauthConsentsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings/points': {
@@ -616,9 +696,13 @@ const rootRouteChildren: RootRouteChildren = {
   DocsUsageRoute: DocsUsageRoute,
   OauthConsentRoute: OauthConsentRoute,
   SettingsAutoDistributionRoute: SettingsAutoDistributionRoute,
+  SettingsClosureRoute: SettingsClosureRoute,
   SettingsConnectionsRoute: SettingsConnectionsRoute,
+  SettingsDataRoute: SettingsDataRoute,
   SettingsExchangeRoute: SettingsExchangeRoute,
+  SettingsLoginMethodsRoute: SettingsLoginMethodsRoute,
   SettingsManagedRoute: SettingsManagedRoute,
+  SettingsOauthConsentsRoute: SettingsOauthConsentsRoute,
   SettingsPointsRoute: SettingsPointsRoute,
   SettingsTransferRoute: SettingsTransferRoute,
   UserProfileUserIdRoute: UserProfileUserIdRoute,
