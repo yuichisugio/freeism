@@ -69,6 +69,40 @@ describe("静的配信のHTMLとセキュリティヘッダー", () => {
     },
   );
 
+  it("文書の本文を、言語に共通の見出しのidを付けて静的生成する", async () => {
+    const document = parseHtml(await (await server.fetch("/terms")).text());
+
+    expect(document.querySelector("main h2")?.id).toBe("section-1");
+  });
+
+  it("OSSライセンスの画面に、CSSだけで取り込む依存を含む一覧と原文を静的生成する", async () => {
+    const document = parseHtml(await (await server.fetch("/licenses")).text());
+
+    const headings = [...document.querySelectorAll("main li h3")].map(
+      (heading) => heading.textContent ?? "",
+    );
+    for (const name of ["@heroui/styles", "tailwindcss", "tw-animate-css", "react"]) {
+      expect(
+        headings.some((heading) => heading.startsWith(`${name} `)),
+        name,
+      ).toBe(true);
+    }
+    expect(document.querySelector("main li details pre")?.textContent).toBeTruthy();
+  });
+
+  it("OpenAPIの文書を/openapi.jsonで配信し、/docs/apiにその全操作の一覧を静的生成する", async () => {
+    const response = await server.fetch("/openapi.json");
+
+    expect(response.status).toBe(200);
+    const openApi = (await response.json()) as { openapi: string; paths: Record<string, object> };
+    expect(openApi.openapi).toBe("3.2.0");
+    const operationCount = Object.values(openApi.paths).flatMap(Object.keys).length;
+    const document = parseHtml(await (await server.fetch("/docs/api")).text());
+    expect(document.querySelectorAll("main ul[aria-label='操作の一覧'] > li")).toHaveLength(
+      operationCount,
+    );
+  });
+
   it.each(["/no-such-page", "/assets/no-such-chunk.js"])(
     "存在しない%sには、SPAの初期HTMLを200で返す",
     async (path) => {

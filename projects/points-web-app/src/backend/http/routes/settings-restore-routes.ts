@@ -6,9 +6,11 @@ import {
   DATA_EXPORT_BYTE_LIMIT,
   DATA_EXPORT_FORMAT_VERSION,
 } from "../../../shared/contracts/data-export";
-import type {
-  SettingsRestorePreview,
-  SettingsRestoreResult,
+import {
+  type SettingsRestorePreview,
+  settingsRestorePreviewBodySchema,
+  type SettingsRestoreResult,
+  settingsRestoreResultBodySchema,
 } from "../../../shared/contracts/settings-restore";
 import { boundedArray, idSchema } from "../../../shared/schemas/common";
 import { profileSettingsSchema } from "../../../shared/schemas/user-profile";
@@ -29,7 +31,7 @@ import { auditContextOf } from "../audit-context";
 import { hasScopes, requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { requireIdempotencyKey } from "../middleware/idempotency-key-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
-import { requestValidator } from "../openapi";
+import { jsonResponse, problemResponses, requestValidator, VALIDATION_PROBLEMS } from "../openapi";
 import { positiveAmountSchema } from "../request-schemas";
 import {
   autoDistributionSettingSchema,
@@ -204,6 +206,15 @@ export function createSettingsRestoreRoutes(dependencies: SettingsRestoreRouteDe
       describeRoute({
         operationId: "previewSettingsRestore",
         summary: "Preview a settings restore",
+        responses: {
+          200: jsonResponse("The plan of the restore to confirm", settingsRestorePreviewBodySchema),
+          ...problemResponses({
+            400: "Malformed request",
+            403: "Insufficient scope, permission denied, account closed, or request origin rejected",
+            409: "A target to update has been changed or cannot be used",
+            ...VALIDATION_PROBLEMS,
+          }),
+        },
       }),
       requireScope("points:edit"),
       jsonBody(DATA_EXPORT_BYTE_LIMIT),
@@ -223,7 +234,19 @@ export function createSettingsRestoreRoutes(dependencies: SettingsRestoreRouteDe
     )
     .post(
       "/me/settings-restores",
-      describeRoute({ operationId: "commitSettingsRestore", summary: "Commit a settings restore" }),
+      describeRoute({
+        operationId: "commitSettingsRestore",
+        summary: "Commit a settings restore",
+        responses: {
+          200: jsonResponse("The restored targets", settingsRestoreResultBodySchema),
+          ...problemResponses({
+            400: "Malformed request or Idempotency-Key required",
+            403: "Insufficient scope, permission denied, account closed, or request origin rejected",
+            409: "Confirmation changed, a target cannot be used, or Idempotency-Key reused",
+            ...VALIDATION_PROBLEMS,
+          }),
+        },
+      }),
       requireScope("points:edit"),
       jsonBody(DATA_EXPORT_BYTE_LIMIT),
       requestValidator("json", commitSchema, validationHook),

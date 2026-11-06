@@ -1,5 +1,6 @@
 import * as v from "valibot";
 
+import { decimalSchema } from "./decimal";
 import { adminSchema, personSchema } from "./person";
 import { calculationItemSchema, TARGET_STATUSES } from "./point-package";
 import { detailPageBodySchema } from "./success-body";
@@ -17,11 +18,11 @@ const substitutionSourceSchema = v.variant("hidden", [
  * 月別評価方式の1件。
  * 代用評価の月だけが、係数と代用元を持つ。
  */
-const monthlyEvaluationSettingSchema = v.object({
+export const monthlyEvaluationSettingSchema = v.object({
   evaluationMonth: v.string(),
   evaluationMode: v.picklist(["DIRECT", "SUBSTITUTION"]),
   version: v.pipe(v.number(), v.integer()),
-  coefficient: v.optional(v.string()),
+  coefficient: v.optional(decimalSchema),
   source: v.optional(substitutionSourceSchema),
 });
 
@@ -48,7 +49,7 @@ const evaluationCriterionSchema = v.object({
   exchangeEnabled: v.boolean(),
   buyNowEnabled: v.boolean(),
   autoDistributionMode: v.picklist(["OWN_SHARE", "ADDITIONAL_ISSUANCE"]),
-  minimumUnit: v.string(),
+  minimumUnit: decimalSchema,
   createdAt: v.string(),
   updatedAt: v.string(),
   version: v.pipe(v.number(), v.integer()),

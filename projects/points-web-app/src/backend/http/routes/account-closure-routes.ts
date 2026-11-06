@@ -3,13 +3,17 @@ import { describeRoute } from "hono-openapi";
 import { deleteCookie } from "hono/cookie";
 import * as v from "valibot";
 
-import type {
-  AccountClosurePreview,
-  ClosedAccount,
+import {
+  type AccountClosurePreview,
+  accountClosurePreviewBodySchema,
+  type ClosedAccount,
+  closedAccountBodySchema,
 } from "../../../shared/contracts/account-closure";
-import type {
-  AccountReopeningPreview,
-  ReopenedAccount,
+import {
+  type AccountReopeningPreview,
+  accountReopeningPreviewBodySchema,
+  type ReopenedAccount,
+  reopenedAccountBodySchema,
 } from "../../../shared/contracts/account-reopening";
 import { findAccountSessionCookies } from "../../infrastructure/auth/session-cookies";
 import { closeAccount } from "../../usecases/account-closure/close-account";
@@ -27,7 +31,7 @@ import {
   sessionUserOf,
 } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
-import { requestValidator } from "../openapi";
+import { jsonResponse, problemResponses, requestValidator, VALIDATION_PROBLEMS } from "../openapi";
 import { successResponse } from "../success-response";
 
 /**
@@ -44,6 +48,16 @@ export interface AccountClosureRouteDependencies {
  * 退会と再開のAPIが受け付ける本文`{}`。
  */
 const emptyBodySchema = v.object({});
+
+/**
+ * 退会と再開のAPIの失敗の応答。
+ * 確定の操作固有の失敗は、経路ごとに加える。
+ */
+const accountProblems = problemResponses({
+  400: "Malformed request",
+  403: "Account closed or request origin rejected",
+  ...VALIDATION_PROBLEMS,
+});
 
 /**
  * 退会と再開のAPIの経路を作る。
@@ -66,6 +80,13 @@ export function createAccountClosureRoutes({
       describeRoute({
         operationId: "previewAccountClosure",
         summary: "Preview closing my account",
+        responses: {
+          200: jsonResponse(
+            "Whether I can close my account and the admin memberships to remove",
+            accountClosurePreviewBodySchema,
+          ),
+          ...accountProblems,
+        },
       }),
       requireCookieSession,
       ...emptyBody,
@@ -77,7 +98,15 @@ export function createAccountClosureRoutes({
     )
     .post(
       "/me/closure",
-      describeRoute({ operationId: "closeAccount", summary: "Close my account" }),
+      describeRoute({
+        operationId: "closeAccount",
+        summary: "Close my account",
+        responses: {
+          200: jsonResponse("The closed account", closedAccountBodySchema),
+          ...accountProblems,
+          ...problemResponses({ 409: "The last app admin cannot close the account" }),
+        },
+      }),
       requireCookieSession,
       ...emptyBody,
       async (c) => {
@@ -97,6 +126,13 @@ export function createAccountClosureRoutes({
       describeRoute({
         operationId: "previewAccountReopening",
         summary: "Preview reopening my account",
+        responses: {
+          200: jsonResponse(
+            "The balances and evaluation totals carried over by reopening",
+            accountReopeningPreviewBodySchema,
+          ),
+          ...accountProblems,
+        },
       }),
       requireCookieSession,
       ...emptyBody,
@@ -108,7 +144,14 @@ export function createAccountClosureRoutes({
     )
     .post(
       "/me/reopening",
-      describeRoute({ operationId: "reopenAccount", summary: "Reopen my account" }),
+      describeRoute({
+        operationId: "reopenAccount",
+        summary: "Reopen my account",
+        responses: {
+          200: jsonResponse("The reopened account", reopenedAccountBodySchema),
+          ...accountProblems,
+        },
+      }),
       requireCookieSession,
       ...emptyBody,
       async (c) =>

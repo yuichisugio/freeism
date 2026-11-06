@@ -1,5 +1,6 @@
 import * as v from "valibot";
 
+import { decimalSchema } from "./decimal";
 import { successBodySchema } from "./success-body";
 
 /**
@@ -18,16 +19,16 @@ function profileSectionSchema<TEntries extends v.ObjectEntries>(entries: TEntrie
  * ポイント一覧の評価軸の1件。
  * 金額は、公開した金額と本人の取得でだけ返す。
  */
-const profilePointItemSchema = v.object({
+export const profilePointItemSchema = v.object({
   evaluationCriterionId: v.string(),
   name: v.string(),
   status: v.picklist(["ACTIVE", "INACTIVE"]),
   isBalancePublic: v.boolean(),
   isEvaluationTotalPublic: v.boolean(),
-  balance: v.optional(v.string()),
-  evaluationTotal: v.optional(v.string()),
-  minimumUnit: v.string(),
-  spendableBalance: v.optional(v.string()),
+  balance: v.optional(decimalSchema),
+  evaluationTotal: v.optional(decimalSchema),
+  minimumUnit: decimalSchema,
+  spendableBalance: v.optional(decimalSchema),
 });
 
 /**
@@ -73,7 +74,7 @@ const externalAccountSchema = v.object({
  * 連携情報の1件。
  * 連携行のID・情報提供状態・取得日時は、本人にだけ返す。
  */
-const profileConnectionItemSchema = v.object({
+export const profileConnectionItemSchema = v.object({
   id: v.optional(v.string()),
   accountsOrigin: v.string(),
   accountsServiceName: v.string(),
@@ -97,7 +98,7 @@ const userProfileSchema = v.object({
   pointPackages: profileSectionSchema({
     autoDistributionEnabled: v.nullable(v.boolean()),
     distributionBasis: v.nullable(v.picklist(["PERCENT", "FIXED_AMOUNT"])),
-    distributionValue: v.nullable(v.string()),
+    distributionValue: v.nullable(decimalSchema),
     effectiveAt: v.nullable(v.string()),
     items: v.array(profilePointPackageItemSchema),
   }),

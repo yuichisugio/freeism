@@ -1,5 +1,6 @@
 import * as v from "valibot";
 
+import { decimalSchema } from "./decimal";
 import { successBodySchema } from "./success-body";
 
 /**
@@ -10,7 +11,7 @@ import { successBodySchema } from "./success-body";
 const autoDistributionSettingSchema = v.object({
   enabled: v.nullable(v.boolean()),
   distributionBasis: v.nullable(v.picklist(["PERCENT", "FIXED_AMOUNT"])),
-  distributionValue: v.nullable(v.string()),
+  distributionValue: v.nullable(decimalSchema),
   targets: v.array(
     v.object({ pointPackageId: v.string(), weight: v.pipe(v.number(), v.integer()) }),
   ),

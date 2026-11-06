@@ -2,11 +2,12 @@ import { Hono } from "hono";
 import { describeRoute, resolver } from "hono-openapi";
 import * as v from "valibot";
 
-import type { ExchangeRatesUpdate } from "../../../shared/contracts/exchange-rates";
 import {
   EXCHANGE_RATE_DIRECTIONS,
   type ExchangeRate,
   exchangeRatesBodySchema,
+  type ExchangeRatesUpdate,
+  exchangeRatesUpdateBodySchema,
 } from "../../../shared/contracts/exchange-rates";
 import {
   EXCHANGE_RATE_STATUSES,
@@ -20,7 +21,7 @@ import type { V1Env } from "../api-env";
 import { auditContextOf } from "../audit-context";
 import { optionalReadScope, requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
-import { problemResponses, requestValidator } from "../openapi";
+import { jsonResponse, problemResponses, requestValidator, VALIDATION_PROBLEMS } from "../openapi";
 import { positiveAmountSchema } from "../request-schemas";
 import { pageResponse, successResponse } from "../success-response";
 
@@ -134,12 +135,8 @@ export function createExchangeRateRoutes({
           },
           ...problemResponses({
             400: "Malformed request",
-            401: "Invalid access token",
             404: "The evaluation criterion does not exist, or is private and the viewer cannot manage it",
-            413: "Request body too large",
-            415: "Content type unsupported",
-            422: "Validation failed",
-            429: "Rate limited",
+            ...VALIDATION_PROBLEMS,
           }),
         },
       }),
@@ -160,7 +157,20 @@ export function createExchangeRateRoutes({
     )
     .patch(
       "/exchange-rates",
-      describeRoute({ operationId: "updateExchangeRates", summary: "Update exchange rates" }),
+      describeRoute({
+        operationId: "updateExchangeRates",
+        summary: "Update exchange rates",
+        responses: {
+          200: jsonResponse("The result of each exchange rate", exchangeRatesUpdateBodySchema),
+          ...problemResponses({
+            400: "Malformed request",
+            403: "Insufficient scope, permission denied, account closed, or request origin rejected",
+            404: "An evaluation criterion does not exist",
+            409: "Version conflict",
+            ...VALIDATION_PROBLEMS,
+          }),
+        },
+      }),
       requireScope("points:admin"),
       jsonBody(),
       requestValidator("json", patchSchema, validationHook),

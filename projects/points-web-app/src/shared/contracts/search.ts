@@ -1,5 +1,6 @@
 import * as v from "valibot";
 
+import { decimalSchema } from "./decimal";
 import { pageBodySchema } from "./success-body";
 
 /**
@@ -21,7 +22,7 @@ const searchResultItemSchema = v.object({
   editable: v.boolean(),
   description: v.nullable(v.string()),
   createdAt: v.string(),
-  minimumUnit: v.nullable(v.string()),
+  minimumUnit: v.nullable(decimalSchema),
   transferEnabled: v.nullable(v.boolean()),
   exchangeEnabled: v.nullable(v.boolean()),
   buyNowEnabled: v.nullable(v.boolean()),

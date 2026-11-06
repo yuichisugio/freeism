@@ -1,6 +1,7 @@
 import * as v from "valibot";
 
-import { pageBodySchema } from "./success-body";
+import { decimalSchema } from "./decimal";
+import { pageBodySchema, successBodySchema } from "./success-body";
 
 /**
  * 交換倍率の一覧で絞り込む、指定した軸の側。
@@ -37,7 +38,7 @@ export type ExchangeUnavailableReason = (typeof EXCHANGE_UNAVAILABLE_REASONS)[nu
 const exchangeRateSchema = v.object({
   source: v.object({ evaluationCriterionId: v.string(), name: v.string() }),
   target: v.object({ evaluationCriterionId: v.string(), name: v.string() }),
-  multiplier: v.string(),
+  multiplier: decimalSchema,
   status: v.picklist(["ACTIVE", "DISABLED"]),
   version: v.pipe(v.number(), v.integer()),
   exchangeAvailable: v.boolean(),
@@ -72,7 +73,7 @@ export const exchangeRateChangeSchema = v.object({
   action: v.picklist(["CREATE", "UPDATE", "DELETE"]),
   sourceEvaluationCriterionId: v.string(),
   targetEvaluationCriterionId: v.string(),
-  multiplier: v.nullable(v.string()),
+  multiplier: v.nullable(decimalSchema),
   status: v.nullable(v.picklist(["ACTIVE", "DISABLED"])),
   version: v.nullable(v.pipe(v.number(), v.integer())),
 });
@@ -86,3 +87,11 @@ const exchangeRatesUpdateSchema = v.object({ results: v.array(exchangeRateChange
  * 交換倍率のまとめての設定の結果の型。
  */
 export type ExchangeRatesUpdate = v.InferOutput<typeof exchangeRatesUpdateSchema>;
+
+/**
+ * 交換倍率のまとめての設定の成功の本文。
+ */
+export const exchangeRatesUpdateBodySchema = v.pipe(
+  successBodySchema(exchangeRatesUpdateSchema),
+  v.metadata({ ref: "ExchangeRatesUpdateBody" }),
+);

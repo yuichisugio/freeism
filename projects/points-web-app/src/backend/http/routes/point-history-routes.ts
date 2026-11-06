@@ -14,7 +14,7 @@ import type { UserRepository } from "../../usecases/ports/user-repository";
 import type { V1Env } from "../api-env";
 import { optionalReadScope } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
-import { problemResponses, requestValidator } from "../openapi";
+import { problemResponses, requestValidator, VALIDATION_PROBLEMS } from "../openapi";
 import { pageResponse } from "../success-response";
 
 /**
@@ -59,12 +59,8 @@ export function createPointHistoryRoutes({
         },
         ...problemResponses({
           400: "Malformed request",
-          401: "Invalid access token",
           404: "The user does not exist, has closed the account, or has a private profile or history",
-          413: "Request body too large",
-          415: "Content type unsupported",
-          422: "Validation failed",
-          429: "Rate limited",
+          ...VALIDATION_PROBLEMS,
         }),
       },
     }),

@@ -1,5 +1,6 @@
 import * as v from "valibot";
 
+import { decimalSchema } from "./decimal";
 import { exchangeViewEntries } from "./exchange";
 import { exchangeRateChangeSchema } from "./exchange-rates";
 import { monthlyEvaluationPreviewMonthSchema } from "./monthly-evaluation-setting";
@@ -20,14 +21,14 @@ function csvPreviewSchema<TRow extends v.ObjectEntries>(rowEntries: TRow) {
     amountTotals: v.array(
       v.object({
         evaluationCriterionId: v.string(),
-        positiveTotal: v.string(),
-        negativeTotal: v.string(),
+        positiveTotal: decimalSchema,
+        negativeTotal: decimalSchema,
       }),
     ),
     duplicateGroups: v.array(
       v.object({
         rows: v.array(v.pipe(v.number(), v.integer())),
-        totalAmount: v.nullable(v.string()),
+        totalAmount: v.nullable(decimalSchema),
       }),
     ),
     validationHash: v.string(),
@@ -78,7 +79,7 @@ export const transferCsvPreviewBodySchema = v.pipe(
  */
 const directEvaluationCsvPreviewSchema = csvPreviewSchema({
   evaluationCriterionId: v.string(),
-  amount: v.string(),
+  amount: decimalSchema,
   evaluationMonth: v.string(),
   evaluationAt: v.nullable(v.string()),
   recipientResolution: recipientResolutionSchema,
@@ -89,6 +90,14 @@ const directEvaluationCsvPreviewSchema = csvPreviewSchema({
  * 直接評価のCSVの検証の内容の型。
  */
 export type DirectEvaluationCsvPreview = v.InferOutput<typeof directEvaluationCsvPreviewSchema>;
+
+/**
+ * 直接評価のCSVの検証の成功の本文。
+ */
+export const directEvaluationCsvPreviewBodySchema = v.pipe(
+  successBodySchema(directEvaluationCsvPreviewSchema),
+  v.metadata({ ref: "DirectEvaluationCsvPreviewBody" }),
+);
 
 /**
  * 月別評価方式のCSVの検証の内容。
@@ -105,6 +114,14 @@ const monthlyEvaluationSettingCsvPreviewSchema = csvPreviewSchema({
 export type MonthlyEvaluationSettingCsvPreview = v.InferOutput<
   typeof monthlyEvaluationSettingCsvPreviewSchema
 >;
+
+/**
+ * 月別評価方式のCSVの検証の成功の本文。
+ */
+export const monthlyEvaluationSettingCsvPreviewBodySchema = v.pipe(
+  successBodySchema(monthlyEvaluationSettingCsvPreviewSchema),
+  v.metadata({ ref: "MonthlyEvaluationSettingCsvPreviewBody" }),
+);
 
 /**
  * ポイントの増減を伴うCSVの確定の進み具合と、これまでに確定した行。
@@ -126,7 +143,7 @@ const ledgerCsvCommitSchema = v.object({
 export type LedgerCsvCommit = v.InferOutput<typeof ledgerCsvCommitSchema>;
 
 /**
- * 譲渡・交換のCSVの確定の成功の本文。
+ * ポイントの増減を伴うCSVの確定の成功の本文。
  */
 export const ledgerCsvCommitBodySchema = v.pipe(
   successBodySchema(ledgerCsvCommitSchema),
@@ -154,7 +171,7 @@ function csvChangePreviewSchema<TRow extends v.GenericSchema>(row: TRow) {
     duplicateGroups: v.array(
       v.object({
         rows: v.array(v.pipe(v.number(), v.integer())),
-        totalAmount: v.nullable(v.string()),
+        totalAmount: v.nullable(decimalSchema),
       }),
     ),
     validationHash: v.string(),
@@ -193,7 +210,7 @@ const evaluationCriterionCsvRowSchema = v.variant("action", [
     exchangeEnabled: v.boolean(),
     buyNowEnabled: v.boolean(),
     autoDistributionMode: v.picklist(["OWN_SHARE", "ADDITIONAL_ISSUANCE"]),
-    minimumUnit: v.string(),
+    minimumUnit: decimalSchema,
   }),
   v.object({
     ...targetRowEntries,
@@ -214,6 +231,14 @@ const evaluationCriterionCsvPreviewSchema = csvChangePreviewSchema(evaluationCri
 export type EvaluationCriterionCsvPreview = v.InferOutput<
   typeof evaluationCriterionCsvPreviewSchema
 >;
+
+/**
+ * 評価軸のCSVの検証の成功の本文。
+ */
+export const evaluationCriterionCsvPreviewBodySchema = v.pipe(
+  successBodySchema(evaluationCriterionCsvPreviewSchema),
+  v.metadata({ ref: "EvaluationCriterionCsvPreviewBody" }),
+);
 
 /**
  * パッケージのCSVの行。
@@ -256,6 +281,14 @@ const pointPackageCsvPreviewSchema = csvChangePreviewSchema(pointPackageCsvRowSc
 export type PointPackageCsvPreview = v.InferOutput<typeof pointPackageCsvPreviewSchema>;
 
 /**
+ * パッケージのCSVの検証の成功の本文。
+ */
+export const pointPackageCsvPreviewBodySchema = v.pipe(
+  successBodySchema(pointPackageCsvPreviewSchema),
+  v.metadata({ ref: "PointPackageCsvPreviewBody" }),
+);
+
+/**
  * 交換倍率のCSVの検証の内容。
  * 行は、交換倍率のまとめての設定の1件の結果と同じ項目を持つ。
  */
@@ -267,6 +300,14 @@ const exchangeRateCsvPreviewSchema = csvChangePreviewSchema(
  * 交換倍率のCSVの検証の内容の型。
  */
 export type ExchangeRateCsvPreview = v.InferOutput<typeof exchangeRateCsvPreviewSchema>;
+
+/**
+ * 交換倍率のCSVの検証の成功の本文。
+ */
+export const exchangeRateCsvPreviewBodySchema = v.pipe(
+  successBodySchema(exchangeRateCsvPreviewSchema),
+  v.metadata({ ref: "ExchangeRateCsvPreviewBody" }),
+);
 
 /**
  * 評価軸・パッケージ・交換倍率のCSVの確定の結果。
@@ -292,3 +333,11 @@ const csvChangeCommitSchema = v.object({
  * 評価軸・パッケージ・交換倍率のCSVの確定の結果の型。
  */
 export type CsvChangeCommit = v.InferOutput<typeof csvChangeCommitSchema>;
+
+/**
+ * 評価軸・パッケージ・交換倍率のCSVの確定の成功の本文。
+ */
+export const csvChangeCommitBodySchema = v.pipe(
+  successBodySchema(csvChangeCommitSchema),
+  v.metadata({ ref: "CsvChangeCommitBody" }),
+);

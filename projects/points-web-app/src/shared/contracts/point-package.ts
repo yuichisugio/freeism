@@ -1,5 +1,6 @@
 import * as v from "valibot";
 
+import { decimalSchema } from "./decimal";
 import { adminSchema, personSchema } from "./person";
 import { detailPageBodySchema } from "./success-body";
 
@@ -17,7 +18,7 @@ export const TARGET_STATUSES = ["ACTIVE", "INACTIVE"] as const;
 export const calculationItemSchema = v.object({
   evaluationCriterionId: v.string(),
   weight: v.pipe(v.number(), v.integer()),
-  minimumUnit: v.string(),
+  minimumUnit: decimalSchema,
   status: v.picklist(TARGET_STATUSES),
   buyNowEnabled: v.boolean(),
   isPublic: v.boolean(),

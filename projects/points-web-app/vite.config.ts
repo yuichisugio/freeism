@@ -6,6 +6,8 @@ import react from "@vitejs/plugin-react";
 import { configDefaults, defineConfig } from "vite-plus";
 
 import { TEST_SECRETS } from "./src/backend/test/support/test-secrets";
+import { documentAssets } from "./src/frontend/scripts/document-assets";
+import { placeholderCheck } from "./src/shared/scripts/placeholder-check";
 import { staticSecurityHeaders } from "./src/shared/scripts/static-security-headers";
 
 /**
@@ -64,7 +66,9 @@ export default defineConfig(({ mode }) => ({
           }),
           react(),
           tailwindcss(),
+          documentAssets(),
           staticSecurityHeaders(),
+          placeholderCheck(),
         ],
   environments: {
     // 画面に含む依存パッケージのライセンスをJSONで出力し、OSSライセンス画面で使う。

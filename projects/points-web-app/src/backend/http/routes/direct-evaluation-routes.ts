@@ -2,10 +2,14 @@ import { type Context, Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import * as v from "valibot";
 
-import type {
-  DirectEvaluationPreview,
-  DirectEvaluationResult,
+import {
+  type DirectEvaluationPreview,
+  directEvaluationPreviewBodySchema,
+  type DirectEvaluationResult,
+  directEvaluationResultBodySchema,
 } from "../../../shared/contracts/direct-evaluation";
+import { recipientInputSchema } from "../../../shared/contracts/recipient";
+import { DOCUMENTED_INPUT } from "../../../shared/schemas/common";
 import { hashCanonicalJson } from "../../../shared/utils/canonical-json-hash";
 import {
   DIRECT_EVALUATION_ENTRY_LIMIT,
@@ -28,7 +32,13 @@ import { auditContextOf } from "../audit-context";
 import { requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { requireIdempotencyKey } from "../middleware/idempotency-key-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
-import { requestValidator } from "../openapi";
+import {
+  ACCOUNTS_DEPENDENCY_PROBLEMS,
+  jsonResponse,
+  problemResponses,
+  requestValidator,
+  VALIDATION_PROBLEMS,
+} from "../openapi";
 import { amountSchema } from "../request-schemas";
 import { successResponse } from "../success-response";
 
@@ -56,10 +66,12 @@ const DIRECT_EVALUATION_BODY_MAX_BYTES = 1_048_576;
 /**
  * 宛先。
  * 4種類のどれか1つを選び、誤りは宛先の中の項目のパスと業務のコードで返す。
+ * OpenAPIの文書には、4種類の宛先の入力の定義を出す。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#宛先の指定
  */
 const recipientSchema = v.pipe(
   v.unknown(),
+  v.metadata({ [DOCUMENTED_INPUT]: recipientInputSchema }),
   v.rawTransform(({ dataset, addIssue, NEVER }) => {
     const parsed = parseRecipientInput(dataset.value);
     if (parsed.ok) return parsed.recipient;
@@ -124,6 +136,20 @@ export function createDirectEvaluationRoutes(dependencies: DirectEvaluationRoute
       describeRoute({
         operationId: "previewDirectEvaluation",
         summary: "Preview a direct evaluation",
+        responses: {
+          200: jsonResponse(
+            "The matched recipients and evaluations to confirm",
+            directEvaluationPreviewBodySchema,
+          ),
+          ...problemResponses({
+            400: "Malformed request",
+            403: "Insufficient scope, permission denied, account closed, or request origin rejected",
+            404: "The evaluation criterion does not exist",
+            409: "The evaluation criterion is inactive, or the month uses substitution evaluation",
+            ...VALIDATION_PROBLEMS,
+            ...ACCOUNTS_DEPENDENCY_PROBLEMS,
+          }),
+        },
       }),
       requireScope("points:admin"),
       jsonBody(DIRECT_EVALUATION_BODY_MAX_BYTES),
@@ -143,6 +169,20 @@ export function createDirectEvaluationRoutes(dependencies: DirectEvaluationRoute
       describeRoute({
         operationId: "createDirectEvaluation",
         summary: "Create a direct evaluation",
+        responses: {
+          201: jsonResponse(
+            "The created evaluations and the progress",
+            directEvaluationResultBodySchema,
+          ),
+          ...problemResponses({
+            400: "Malformed request or Idempotency-Key required",
+            403: "Insufficient scope, permission denied, account closed, or request origin rejected",
+            404: "The evaluation criterion does not exist",
+            409: "Confirmation changed, the evaluation criterion is inactive, the month uses substitution evaluation, or Idempotency-Key reused",
+            ...VALIDATION_PROBLEMS,
+            ...ACCOUNTS_DEPENDENCY_PROBLEMS,
+          }),
+        },
       }),
       requireScope("points:admin"),
       jsonBody(DIRECT_EVALUATION_BODY_MAX_BYTES),

@@ -3,7 +3,7 @@ import { createMiddleware } from "hono/factory";
 import * as v from "valibot";
 
 import type { ProblemFieldError } from "../../../shared/contracts/problem-details";
-import { documentMiddleware, REQUIRED_REQUEST_BODY } from "../openapi";
+import { documentMiddleware, requiredRequestBody } from "../openapi";
 import { ProblemError } from "../problem-details";
 
 /**
@@ -25,7 +25,7 @@ const JSON_CONTENT_TYPE = /^application\/json(?:;\s*[a-zA-Z0-9-]+=[^;]+)*$/i;
  * JSON本文の形式と容量を、`sValidator('json', ...)`で解析する前に検査するミドルウェアを作る。
  * `Content-Type`の欠落は400、JSON以外は415、上限を超える本文は解析する前に413で拒否する。
  * QUERYでは、対応する問い合わせ形式を`Accept-Query`で示す。
- * 本文を必ず求めるため、OpenAPIの`requestBody`を必須として出す。
+ * 本文を必ず求めるため、OpenAPIの`requestBody`を必須として出し、413・415の失敗を出す。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#httpメソッドと入力
  * @see ./json-request.worker.test.ts
  * @see ../openapi.test.ts
@@ -45,7 +45,7 @@ export function jsonBody(maxSize = JSON_BODY_MAX_BYTES) {
       if (!JSON_CONTENT_TYPE.test(contentType)) throw new ProblemError("CONTENT_TYPE_UNSUPPORTED");
       return limitBody(c, next);
     }),
-    REQUIRED_REQUEST_BODY,
+    requiredRequestBody("Request body too large"),
   );
 }
 
@@ -78,6 +78,7 @@ export function validationHook(
  * Valibotの問題を、入力エラーの1件へ変換する。
  * CSVのセルの検証も、同じコードと説明文を使う。
  * @see ../csv/csv-errors.ts
+ * @see ./json-body-middleware.test.ts
  */
 export function toFieldError(issue: v.BaseIssue<unknown>): ProblemFieldError {
   const field = v.getDotPath(issue);
@@ -89,6 +90,15 @@ export function toFieldError(issue: v.BaseIssue<unknown>): ProblemFieldError {
   return {
     ...fieldPart,
     code: FIELD_ERROR_CODE.test(issue.message) ? issue.message : defaultCode,
-    message: issue.expected === null ? "Enter a valid value." : `Expected ${issue.expected}.`,
+    message: fieldErrorMessageOf(issue),
   };
+}
+
+/**
+ * 入力エラーの説明文を返す。
+ * 正規表現は利用者に読めないため、書式の誤りは文書の書式を案内する決まった文にする。
+ */
+function fieldErrorMessageOf(issue: v.BaseIssue<unknown>): string {
+  if (issue.type === "regex") return "Enter a value in the documented format.";
+  return issue.expected === null ? "Enter a valid value." : `Expected ${issue.expected}.`;
 }

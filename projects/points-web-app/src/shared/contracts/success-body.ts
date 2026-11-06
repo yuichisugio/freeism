@@ -27,10 +27,17 @@ export function successBodySchema<TData extends v.GenericSchema>(data: TData) {
 
 /**
  * 一覧の1ページの成功の本文。
+ * 通知の未読の総数のような一覧ごとの補足は、`extraMeta`で`meta`へ加える。
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#成功時の応答
  */
-export function pageBodySchema<TItem extends v.GenericSchema>(item: TItem) {
-  return v.object({ data: v.array(item), meta: pageMetaSchema });
+export function pageBodySchema<
+  TItem extends v.GenericSchema,
+  TExtraMeta extends v.ObjectEntries = Record<never, never>,
+>(item: TItem, extraMeta?: TExtraMeta) {
+  return v.object({
+    data: v.array(item),
+    meta: v.object({ ...pageMetaSchema.entries, ...(extraMeta as TExtraMeta) }),
+  });
 }
 
 /**

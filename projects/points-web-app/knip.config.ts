@@ -14,8 +14,6 @@ const config: KnipConfig = {
   ignoreDependencies: [
     // 仕様書に記載したコマンドから`pnpm exec`で実行するCLI。
     "auth",
-    // 画面の実装で使う予定の依存。使い始めたら、この一覧から外す。
-    "react-markdown",
   ],
 };
 

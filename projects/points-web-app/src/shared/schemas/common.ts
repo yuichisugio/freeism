@@ -1,6 +1,14 @@
 import * as v from "valibot";
 
-import { findAmountTextIssue } from "../utils/amount-text";
+import { AMOUNT_TEXT_REGEX, findAmountTextIssue } from "../utils/amount-text";
+
+/**
+ * OpenAPIの文書へ出す入力の定義を、文書の変換へ渡すメタデータのキー。
+ * 入力の形の変換は、件数を先に検査する段や`v.rawTransform()`で止まり、後の定義まで進まない。
+ * そのため文書の変換は、このキーを持つ段で、それまでの定義をこのキーの定義に置き換える。
+ * @see ../../backend/http/openapi.ts
+ */
+export const DOCUMENTED_INPUT = Symbol("documentedInput");
 
 /**
  * 件数の上限を、要素を検証する前に検査する配列。
@@ -14,7 +22,12 @@ export function boundedArray<TItem extends v.GenericSchema>(
 ) {
   // 件数だけを見る先の段も、`v.pipe()`で前の段の出力と繋げられるよう、入力の型は要素の配列とする。
   const lengthStage = v.array(v.unknown()) as v.GenericSchema<v.InferInput<TItem>[], unknown[]>;
-  return v.pipe(lengthStage, v.maxLength(maxLength, message), v.array(item));
+  return v.pipe(
+    lengthStage,
+    v.maxLength(maxLength, message),
+    v.metadata({ [DOCUMENTED_INPUT]: v.pipe(v.array(item), v.maxLength(maxLength)) }),
+    v.array(item),
+  );
 }
 
 /**
@@ -47,11 +60,13 @@ const AMOUNT_NOT_POSITIVE_CODE = "AMOUNT_NOT_POSITIVE";
  * 半角の十進数の書式と桁数（整数部30桁・小数部4桁まで）を検査し、文字列のまま返す。
  * 符号の条件は、使う側で足す。
  * 十進数への変換は、サーバーの`http`の層で足す。
+ * OpenAPIの文書には、書式を`pattern`、仕様の入力例を`examples`として出す。
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#金額表現
  */
 export const amountTextSchema = v.pipe(
   v.string(),
-  v.check((text) => findAmountTextIssue(text) === null, INVALID_AMOUNT_CODE),
+  v.regex(AMOUNT_TEXT_REGEX, INVALID_AMOUNT_CODE),
+  v.examples(["1", "0.5", "1234.5000", "-1.25"]),
 );
 
 /**

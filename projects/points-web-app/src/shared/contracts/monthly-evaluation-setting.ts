@@ -1,6 +1,8 @@
 import * as v from "valibot";
 
+import { decimalSchema } from "./decimal";
 import { RECEIPT_STATUSES, recipientInputSchema } from "./recipient";
+import { detailPageBodySchema, successBodySchema } from "./success-body";
 
 /**
  * 月別評価方式の試算・確定の応答。
@@ -25,7 +27,7 @@ const sourceCriterionSchema = v.variant("hidden", [
 const settingValueEntries = {
   evaluationMode: v.picklist(["DIRECT", "SUBSTITUTION"]),
   sourceEvaluationCriterion: v.nullable(sourceCriterionSchema),
-  coefficient: v.nullable(v.string()),
+  coefficient: v.nullable(decimalSchema),
 };
 
 /**
@@ -41,8 +43,8 @@ export const monthlyEvaluationPreviewMonthSchema = v.object({
   summary: v.object({
     recipientCount: v.pipe(v.number(), v.integer()),
     unclaimedCount: v.pipe(v.number(), v.integer()),
-    positiveTotal: v.string(),
-    negativeTotal: v.string(),
+    positiveTotal: decimalSchema,
+    negativeTotal: decimalSchema,
   }),
 });
 
@@ -65,9 +67,9 @@ const monthlyEvaluationPreviewSchema = v.object({
       evaluationMonth: v.string(),
       recipientUserId: v.nullable(v.string()),
       recipient: v.nullable(recipientInputSchema),
-      currentAmount: v.string(),
-      newAmount: v.string(),
-      deltaAmount: v.string(),
+      currentAmount: decimalSchema,
+      newAmount: decimalSchema,
+      deltaAmount: decimalSchema,
       receiptStatus: v.picklist(RECEIPT_STATUSES),
     }),
   ),
@@ -78,6 +80,15 @@ const monthlyEvaluationPreviewSchema = v.object({
  * 月別評価方式の試算の内容の型。
  */
 export type MonthlyEvaluationPreview = v.InferOutput<typeof monthlyEvaluationPreviewSchema>;
+
+/**
+ * 月別評価方式の試算の成功の本文。
+ * `meta`には、受取先ごとの増減のページ情報を入れる。
+ */
+export const monthlyEvaluationPreviewBodySchema = v.pipe(
+  detailPageBodySchema(monthlyEvaluationPreviewSchema),
+  v.metadata({ ref: "MonthlyEvaluationPreviewBody" }),
+);
 
 /**
  * 月別評価方式の確定の結果。
@@ -91,7 +102,7 @@ const monthlyEvaluationSettingResultSchema = v.object({
       evaluationMonth: v.string(),
       evaluationMode: v.picklist(["DIRECT", "SUBSTITUTION"]),
       sourceEvaluationCriterionId: v.nullable(v.string()),
-      coefficient: v.nullable(v.string()),
+      coefficient: v.nullable(decimalSchema),
       version: v.pipe(v.number(), v.integer()),
     }),
   ),
@@ -105,3 +116,11 @@ const monthlyEvaluationSettingResultSchema = v.object({
 export type MonthlyEvaluationSettingResult = v.InferOutput<
   typeof monthlyEvaluationSettingResultSchema
 >;
+
+/**
+ * 月別評価方式の確定の成功の本文。
+ */
+export const monthlyEvaluationSettingResultBodySchema = v.pipe(
+  successBodySchema(monthlyEvaluationSettingResultSchema),
+  v.metadata({ ref: "MonthlyEvaluationSettingResultBody" }),
+);

@@ -8,7 +8,7 @@ import { searchItems } from "../../usecases/search/search-items";
 import type { V1Env } from "../api-env";
 import { optionalReadScope } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
-import { problemResponses, requestValidator } from "../openapi";
+import { problemResponses, requestValidator, VALIDATION_PROBLEMS } from "../openapi";
 import { pageResponse } from "../success-response";
 
 /**
@@ -38,11 +38,7 @@ export function createSearchRoutes({ createSearchRepository }: SearchRouteDepend
         },
         ...problemResponses({
           400: "Malformed request",
-          401: "Invalid access token",
-          413: "Request body too large",
-          415: "Content type unsupported",
-          422: "Validation failed",
-          429: "Rate limited",
+          ...VALIDATION_PROBLEMS,
         }),
       },
     }),

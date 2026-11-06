@@ -13,7 +13,7 @@ import type { V1Env } from "../api-env";
 import { auditContextOf } from "../audit-context";
 import { requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
-import { problemResponses, requestValidator } from "../openapi";
+import { problemResponses, requestValidator, VALIDATION_PROBLEMS } from "../openapi";
 import { autoDistributionSettingSchema } from "../schemas/settings-schemas";
 import { successResponse } from "../success-response";
 
@@ -49,12 +49,8 @@ export function createAutoDistributionSettingRoutes(
         },
         ...problemResponses({
           400: "Malformed request",
-          401: "Authentication required or invalid access token",
           403: "Insufficient scope, account closed, or request origin rejected",
-          413: "Request body too large",
-          415: "Content type unsupported",
-          422: "Validation failed",
-          429: "Rate limited",
+          ...VALIDATION_PROBLEMS,
         }),
       },
     }),

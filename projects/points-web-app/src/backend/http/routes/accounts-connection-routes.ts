@@ -2,9 +2,11 @@ import { type Context, Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import * as v from "valibot";
 
-import type {
-  AccountsConnection,
-  AdminAccountsConnection,
+import {
+  type AccountsConnection,
+  accountsConnectionsBodySchema,
+  type AdminAccountsConnection,
+  adminAccountsConnectionBodySchema,
 } from "../../../shared/contracts/accounts-connections";
 import {
   accountsClientIdSchema,
@@ -22,7 +24,13 @@ import type { V1Env } from "../api-env";
 import { auditContextOf } from "../audit-context";
 import { requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
-import { requestValidator } from "../openapi";
+import {
+  ACCOUNTS_DEPENDENCY_PROBLEMS,
+  jsonResponse,
+  problemResponses,
+  requestValidator,
+  VALIDATION_PROBLEMS,
+} from "../openapi";
 import { pageResponse, successResponse } from "../success-response";
 
 /**
@@ -104,6 +112,14 @@ export function createAccountsConnectionRoutes(dependencies: AccountsConnectionR
       describeRoute({
         operationId: "listAccountsConnections",
         summary: "List Accounts connections",
+        responses: {
+          200: jsonResponse("A page of Accounts connections", accountsConnectionsBodySchema),
+          ...problemResponses({
+            400: "Malformed request",
+            403: "Insufficient scope, account closed, or request origin rejected",
+            ...VALIDATION_PROBLEMS,
+          }),
+        },
       }),
       requireScope("points:read"),
       jsonBody(),
@@ -131,6 +147,16 @@ export function createAccountsConnectionRoutes(dependencies: AccountsConnectionR
       describeRoute({
         operationId: "createAccountsConnection",
         summary: "Create an Accounts connection",
+        responses: {
+          201: jsonResponse("The created Accounts connection", adminAccountsConnectionBodySchema),
+          ...problemResponses({
+            400: "Malformed request",
+            403: "Insufficient scope, permission denied, account closed, or request origin rejected",
+            409: "The origin is already registered",
+            422: "Validation failed or the Accounts discovery is invalid",
+            ...ACCOUNTS_DEPENDENCY_PROBLEMS,
+          }),
+        },
       }),
       requireScope("points:admin"),
       jsonBody(),
@@ -153,6 +179,17 @@ export function createAccountsConnectionRoutes(dependencies: AccountsConnectionR
       describeRoute({
         operationId: "updateAccountsConnection",
         summary: "Activate or withdraw an Accounts connection",
+        responses: {
+          200: jsonResponse("The updated Accounts connection", adminAccountsConnectionBodySchema),
+          ...problemResponses({
+            400: "Malformed request",
+            403: "Insufficient scope, permission denied, account closed, or request origin rejected",
+            404: "The Accounts connection is not found",
+            409: "Version conflict, or the Accounts connection is not pending or already withdrawn",
+            422: "Validation failed or the client verification failed",
+            ...ACCOUNTS_DEPENDENCY_PROBLEMS,
+          }),
+        },
       }),
       requireScope("points:admin"),
       jsonBody(),

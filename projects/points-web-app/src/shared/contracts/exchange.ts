@@ -1,5 +1,6 @@
 import * as v from "valibot";
 
+import { decimalSchema } from "./decimal";
 import { successBodySchema } from "./success-body";
 
 /**
@@ -8,8 +9,8 @@ import { successBodySchema } from "./success-body";
 const exchangeCriterionSchema = v.object({
   evaluationCriterionId: v.string(),
   name: v.string(),
-  minimumUnit: v.string(),
-  balanceAfter: v.string(),
+  minimumUnit: decimalSchema,
+  balanceAfter: decimalSchema,
 });
 
 /**
@@ -20,12 +21,12 @@ const exchangeCriterionSchema = v.object({
 export const exchangeViewEntries = {
   source: exchangeCriterionSchema,
   target: exchangeCriterionSchema,
-  sourceAmount: v.optional(v.string()),
-  targetAmount: v.optional(v.string()),
-  consumedAmount: v.string(),
-  receivedAmount: v.string(),
-  multiplier: v.string(),
-  unusedSourceAmount: v.optional(v.string()),
+  sourceAmount: v.optional(decimalSchema),
+  targetAmount: v.optional(decimalSchema),
+  consumedAmount: decimalSchema,
+  receivedAmount: decimalSchema,
+  multiplier: decimalSchema,
+  unusedSourceAmount: v.optional(decimalSchema),
 };
 
 /**

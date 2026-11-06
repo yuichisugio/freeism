@@ -1,3 +1,4 @@
+import type { PointBadge } from "../../../shared/contracts/point-balances";
 import { formatAmountForDisplay } from "../../../shared/utils/amount-display";
 import { formatAmount } from "../../domain/money/amount";
 import { isAmountPublic, type PointAmountMetric } from "../../domain/points/point-account";
@@ -5,16 +6,6 @@ import { canViewProfile } from "../../domain/users/points-user";
 import type { PointAccountRepository } from "../ports/point-account-repository";
 import type { UserRepository } from "../ports/user-repository";
 import { UsecaseError } from "../usecase-error";
-
-/**
- * Shields.ioのエンドポイント形式のバッジ。
- * @see https://shields.io/badges/endpoint-badge
- */
-export interface PointBadge {
-  schemaVersion: 1;
-  label: string;
-  message: string;
-}
 
 /**
  * バッジの`label`で評価軸名に続ける、英語の指標名。

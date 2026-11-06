@@ -2,7 +2,10 @@ import { Hono } from "hono";
 import { describeRoute, resolver } from "hono-openapi";
 import * as v from "valibot";
 
-import type { TargetRevision } from "../../../shared/contracts/managed-target";
+import {
+  type TargetRevision,
+  targetRevisionBodySchema,
+} from "../../../shared/contracts/managed-target";
 import {
   type EvaluationCriterionDetail,
   evaluationCriterionBodySchema,
@@ -24,7 +27,7 @@ import { auditContextOf } from "../audit-context";
 import { optionalReadScope, requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { requireIdempotencyKey } from "../middleware/idempotency-key-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
-import { problemResponses, requestValidator } from "../openapi";
+import { jsonResponse, problemResponses, requestValidator, VALIDATION_PROBLEMS } from "../openapi";
 import {
   evaluationCriterionDescriptionSchema,
   evaluationCriterionNameSchema,
@@ -96,6 +99,15 @@ export function createEvaluationCriterionRoutes(
       describeRoute({
         operationId: "createEvaluationCriterion",
         summary: "Create an evaluation criterion",
+        responses: {
+          201: jsonResponse("The created evaluation criterion", targetRevisionBodySchema),
+          ...problemResponses({
+            400: "Malformed request or Idempotency-Key required",
+            403: "Insufficient scope, account closed, or request origin rejected",
+            409: "Idempotency-Key reused",
+            ...VALIDATION_PROBLEMS,
+          }),
+        },
       }),
       requireScope("points:edit"),
       jsonBody(),
@@ -140,12 +152,8 @@ export function createEvaluationCriterionRoutes(
           },
           ...problemResponses({
             400: "Malformed request",
-            401: "Invalid access token",
             404: "The evaluation criterion does not exist, or is private and the viewer cannot manage it",
-            413: "Request body too large",
-            415: "Content type unsupported",
-            422: "Validation failed",
-            429: "Rate limited",
+            ...VALIDATION_PROBLEMS,
           }),
         },
       }),
@@ -173,6 +181,16 @@ export function createEvaluationCriterionRoutes(
       describeRoute({
         operationId: "updateEvaluationCriterion",
         summary: "Update an evaluation criterion",
+        responses: {
+          200: jsonResponse("The updated evaluation criterion", targetRevisionBodySchema),
+          ...problemResponses({
+            400: "Malformed request",
+            403: "Insufficient scope, permission denied, account closed, or request origin rejected",
+            404: "The evaluation criterion does not exist",
+            409: "Version conflict",
+            ...VALIDATION_PROBLEMS,
+          }),
+        },
       }),
       requireScope("points:admin"),
       jsonBody(),
@@ -196,6 +214,16 @@ export function createEvaluationCriterionRoutes(
       describeRoute({
         operationId: "deleteEvaluationCriterion",
         summary: "Delete an evaluation criterion",
+        responses: {
+          204: { description: "Deleted the evaluation criterion" },
+          ...problemResponses({
+            400: "Malformed request",
+            403: "Insufficient scope, permission denied, account closed, or request origin rejected",
+            404: "The evaluation criterion does not exist",
+            409: "Version conflict or the evaluation criterion is in use",
+            ...VALIDATION_PROBLEMS,
+          }),
+        },
       }),
       requireScope("points:admin"),
       requestValidator("query", deleteQuerySchema, validationHook),

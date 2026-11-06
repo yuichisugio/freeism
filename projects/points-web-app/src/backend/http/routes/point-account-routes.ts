@@ -4,6 +4,7 @@ import * as v from "valibot";
 
 import {
   type PointBalance,
+  pointBadgeSchema,
   pointBalancesBodySchema,
 } from "../../../shared/contracts/point-balances";
 import { POINT_AMOUNT_METRICS } from "../../domain/points/point-account";
@@ -14,7 +15,13 @@ import type { UserRepository } from "../../usecases/ports/user-repository";
 import type { V1Env } from "../api-env";
 import { requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
-import { NO_SECURITY, problemResponses, requestValidator } from "../openapi";
+import {
+  jsonResponse,
+  NO_SECURITY,
+  problemResponses,
+  requestValidator,
+  VALIDATION_PROBLEMS,
+} from "../openapi";
 import { successResponse } from "../success-response";
 
 /**
@@ -64,12 +71,8 @@ export function createPointAccountRoutes({
             },
             ...problemResponses({
               400: "Malformed request",
-              401: "Authentication required or invalid access token",
               403: "Insufficient scope or account closed",
-              413: "Request body too large",
-              415: "Content type unsupported",
-              422: "Validation failed",
-              429: "Rate limited",
+              ...VALIDATION_PROBLEMS,
             }),
           },
         }),
@@ -88,7 +91,16 @@ export function createPointAccountRoutes({
         describeRoute({
           operationId: "getPublicPointBadge",
           summary: "Get a public point badge",
+          description:
+            "Returns the badge in the endpoint format of Shields.io, not wrapped in data and meta.",
           security: NO_SECURITY,
+          responses: {
+            200: jsonResponse("The badge of the public amount", pointBadgeSchema),
+            ...problemResponses({
+              404: "The user, the account, or the amount is not public",
+              ...VALIDATION_PROBLEMS,
+            }),
+          },
         }),
         requestValidator("query", badgeQuerySchema, validationHook),
         async (c) =>

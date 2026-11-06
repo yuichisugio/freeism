@@ -1,5 +1,6 @@
 import * as v from "valibot";
 
+import { decimalSchema } from "./decimal";
 import { pageBodySchema } from "./success-body";
 
 /**
@@ -28,10 +29,10 @@ export type PointHistoryKind = (typeof POINT_HISTORY_KINDS)[number];
 const pointHistoryChangeSchema = v.object({
   evaluationCriterionId: v.string(),
   name: v.string(),
-  deltaAmount: v.string(),
+  deltaAmount: decimalSchema,
   firstLedgerEntryId: v.string(),
-  previousAmount: v.optional(v.string()),
-  currentAmount: v.optional(v.string()),
+  previousAmount: v.optional(decimalSchema),
+  currentAmount: v.optional(decimalSchema),
   receivedAt: v.optional(v.string()),
 });
 
@@ -40,14 +41,14 @@ const pointHistoryChangeSchema = v.object({
  * 交換の適用倍率と譲渡の相手は本人にだけ返し、精算したサービスは公開の取得でも返す。
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#query-apiv1usersuseridhistory
  */
-const pointHistoryItemSchema = v.object({
+export const pointHistoryItemSchema = v.object({
   kind: v.picklist(POINT_HISTORY_KINDS),
   isCorrection: v.boolean(),
   occurredAt: v.string(),
   evaluationMonth: v.nullable(v.string()),
   evaluationAt: v.nullable(v.string()),
   changes: v.array(pointHistoryChangeSchema),
-  exchangeMultiplier: v.optional(v.string()),
+  exchangeMultiplier: v.optional(decimalSchema),
   counterpartyUserId: v.optional(v.string()),
   settlementClient: v.optional(v.object({ clientId: v.string(), name: v.nullable(v.string()) })),
 });

@@ -2,14 +2,17 @@ import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import * as v from "valibot";
 
-import type { OAuthClientAdmin } from "../../../shared/contracts/oauth-clients";
+import {
+  type OAuthClientAdmin,
+  oauthClientAdminBodySchema,
+} from "../../../shared/contracts/oauth-clients";
 import { addOAuthClientAdmin } from "../../usecases/oauth-clients/add-oauth-client-admin";
 import { removeOAuthClientAdmin } from "../../usecases/oauth-clients/remove-oauth-client-admin";
 import type { V1Env } from "../api-env";
 import { auditContextOf } from "../audit-context";
 import { requireCookieSession, sessionUserOf } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
-import { requestValidator } from "../openapi";
+import { jsonResponse, problemResponses, requestValidator, VALIDATION_PROBLEMS } from "../openapi";
 import { successResponse } from "../success-response";
 import type { OAuthClientRouteDependencies } from "./oauth-client-routes";
 
@@ -40,7 +43,21 @@ export function createOAuthClientAdminRoutes({
   return new Hono<V1Env>()
     .post(
       "/oauth-clients/:clientId/admins",
-      describeRoute({ operationId: "addOAuthClientAdmin", summary: "Add an OAuth client admin" }),
+      describeRoute({
+        operationId: "addOAuthClientAdmin",
+        summary: "Add an OAuth client admin",
+        responses: {
+          200: jsonResponse("The user is already an admin", oauthClientAdminBodySchema),
+          201: jsonResponse("The added admin", oauthClientAdminBodySchema),
+          ...problemResponses({
+            400: "Malformed request",
+            403: "Permission denied, account closed, or request origin rejected",
+            404: "The OAuth client or the user does not exist",
+            409: "The OAuth client cannot have more admins, or the user cannot be an admin",
+            ...VALIDATION_PROBLEMS,
+          }),
+        },
+      }),
       requireCookieSession,
       jsonBody(),
       requestValidator("json", addAdminSchema, validationHook),
@@ -59,6 +76,13 @@ export function createOAuthClientAdminRoutes({
       describeRoute({
         operationId: "removeOAuthClientAdmin",
         summary: "Remove an OAuth client admin",
+        responses: {
+          204: { description: "Removed the admin" },
+          ...problemResponses({
+            403: "Permission denied, account closed, or request origin rejected",
+            404: "The OAuth client or the admin does not exist",
+          }),
+        },
       }),
       requireCookieSession,
       async (c) => {

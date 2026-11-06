@@ -195,7 +195,9 @@ describe("JWT署名鍵", () => {
     for (const row of stored.results) {
       expect(row.crv).toBe("Ed25519");
       expect(row.private_key).not.toContain('"d"');
-      expect(row.expires_at - row.created_at).toBe(2_592_000_000);
+      // Better Authは`expires_at`と`created_at`を別々に時刻を読んで作るため、間の処理の分だけ短くなりうる。
+      expect(row.expires_at - row.created_at).toBeGreaterThan(2_592_000_000 - 60_000);
+      expect(row.expires_at - row.created_at).toBeLessThanOrEqual(2_592_000_000);
     }
   });
 

@@ -1,5 +1,7 @@
 import * as v from "valibot";
 
+import { successBodySchema } from "./success-body";
+
 /**
  * 評価軸・パッケージの管理の操作の応答。
  * 管理画面の作成・更新の結果とする。
@@ -21,3 +23,11 @@ const targetRevisionSchema = v.object({
  * 作成・更新した評価軸・パッケージのIDと`version`の型。
  */
 export type TargetRevision = v.InferOutput<typeof targetRevisionSchema>;
+
+/**
+ * 評価軸・パッケージの作成・更新の成功の本文。
+ */
+export const targetRevisionBodySchema = v.pipe(
+  successBodySchema(targetRevisionSchema),
+  v.metadata({ ref: "TargetRevisionBody" }),
+);

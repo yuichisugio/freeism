@@ -1,5 +1,7 @@
 import * as v from "valibot";
 
+import { successBodySchema } from "./success-body";
+
 /**
  * 表示できる人物の項目。
  */
@@ -38,3 +40,11 @@ export const adminSchema = v.variant("hidden", [
  * 管理者の1人の型。
  */
 export type Admin = v.InferOutput<typeof adminSchema>;
+
+/**
+ * 評価軸・パッケージの管理者の追加の成功の本文。
+ */
+export const adminBodySchema = v.pipe(
+  successBodySchema(adminSchema),
+  v.metadata({ ref: "AdminBody" }),
+);

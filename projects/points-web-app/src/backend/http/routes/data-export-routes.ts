@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import * as v from "valibot";
 
+import { dataExportDocumentSchema } from "../../../shared/contracts/data-export";
 import { exportMyData } from "../../usecases/data-export/export-my-data";
 import type { D1CallBudget } from "../../usecases/ports/d1-call-budget";
 import type { DataExportRepository } from "../../usecases/ports/data-export-repository";
@@ -9,7 +10,7 @@ import type { PointHistoryRepository } from "../../usecases/ports/point-history-
 import type { V1Env } from "../api-env";
 import { requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
-import { requestValidator } from "../openapi";
+import { jsonResponse, problemResponses, requestValidator } from "../openapi";
 
 /**
  * JSONエクスポートの経路が使う実装。
@@ -46,7 +47,21 @@ export function createDataExportRoutes({
 }: DataExportRouteDependencies) {
   return new Hono<V1Env>().query(
     "/me/data-export",
-    describeRoute({ operationId: "exportMyData", summary: "Export my data" }),
+    describeRoute({
+      operationId: "exportMyData",
+      summary: "Export my data",
+      responses: {
+        200: jsonResponse(
+          "The export document as pretty-printed JSON, not wrapped in data and meta",
+          dataExportDocumentSchema,
+        ),
+        ...problemResponses({
+          400: "Malformed request",
+          403: "Insufficient scope, account closed, or request origin rejected",
+          422: "Validation failed, or the export exceeds the size limit",
+        }),
+      },
+    }),
     requireScope("points:read"),
     jsonBody(),
     requestValidator("json", emptyBodySchema, validationHook),

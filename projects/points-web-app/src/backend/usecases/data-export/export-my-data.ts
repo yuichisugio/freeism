@@ -1,6 +1,7 @@
 import {
   DATA_EXPORT_BYTE_LIMIT,
   DATA_EXPORT_FORMAT_VERSION,
+  type DataExportDocument,
 } from "../../../shared/contracts/data-export";
 import {
   describeEvaluationCriterionSettings,
@@ -114,7 +115,7 @@ export async function exportMyData(
     exportedAt: toRfc3339(now),
     settings: describeSettings(snapshot),
     reference: describeReference(snapshot, ledgerEntries),
-  });
+  } satisfies DataExportDocument);
   if (bytes === null) throw new UsecaseError("DATA_EXPORT_TOO_LARGE");
   return bytes;
 }

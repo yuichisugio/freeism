@@ -1,19 +1,24 @@
 import type { Context } from "hono";
 import { Hono } from "hono";
-import { describeRoute, resolver } from "hono-openapi";
-import type * as v from "valibot";
+import { describeRoute } from "hono-openapi";
 
 import {
   type CsvChangeCommit,
+  csvChangeCommitBodySchema,
   type DirectEvaluationCsvPreview,
+  directEvaluationCsvPreviewBodySchema,
   type EvaluationCriterionCsvPreview,
+  evaluationCriterionCsvPreviewBodySchema,
   type ExchangeCsvPreview,
   exchangeCsvPreviewBodySchema,
   type ExchangeRateCsvPreview,
+  exchangeRateCsvPreviewBodySchema,
   type LedgerCsvCommit,
   ledgerCsvCommitBodySchema,
   type MonthlyEvaluationSettingCsvPreview,
+  monthlyEvaluationSettingCsvPreviewBodySchema,
   type PointPackageCsvPreview,
+  pointPackageCsvPreviewBodySchema,
   type TransferCsvPreview,
   transferCsvPreviewBodySchema,
 } from "../../../shared/contracts/csv-import";
@@ -84,7 +89,12 @@ import {
   csvValidationHook,
   multipartBody,
 } from "../middleware/multipart-body-middleware";
-import { problemResponses, requestValidator } from "../openapi";
+import {
+  ACCOUNTS_DEPENDENCY_PROBLEMS,
+  jsonResponse,
+  problemResponses,
+  requestValidator,
+} from "../openapi";
 import { successResponse } from "../success-response";
 
 /**
@@ -106,39 +116,24 @@ export interface CsvImportRouteDependencies {
 }
 
 /**
- * CSVの検証・確定の成功の応答を作る。
- */
-function csvResponse(description: string, schema: v.GenericSchema) {
-  return { description, content: { "application/json": { schema: resolver(schema) } } };
-}
-
-/**
- * 交換・譲渡のCSVの検証の失敗の応答。
+ * CSVの検証の失敗の応答。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#query-apiv1csv-importsoperationpreview
  */
-const ledgerCsvPreviewProblems = problemResponses({
+const csvPreviewProblems = problemResponses({
   400: "Malformed request",
-  401: "Authentication required or invalid access token",
-  403: "Insufficient scope, account closed, or request origin rejected",
-  413: "Request body or file too large",
-  415: "Content type unsupported",
+  403: "Insufficient scope, permission denied, account closed, or request origin rejected",
   422: "Validation failed for the form, the file, or rows",
-  429: "Rate limited",
 });
 
 /**
- * 交換・譲渡のCSVの確定の失敗の応答。
+ * CSVの確定の失敗の応答。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#post-apiv1csv-importsoperation
  */
-const ledgerCsvCommitProblems = problemResponses({
+const csvCommitProblems = problemResponses({
   400: "Malformed request or Idempotency-Key required",
-  401: "Authentication required or invalid access token",
   403: "Insufficient scope, permission denied, account closed, or request origin rejected",
   409: "Confirmation changed, an operation-specific failure of a row, or Idempotency-Key reused",
-  413: "Request body or file too large",
-  415: "Content type unsupported",
   422: "Validation failed for the form, the file, or rows",
-  429: "Rate limited",
 });
 
 /**
@@ -182,6 +177,10 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
       describeRoute({
         operationId: "previewExchangeRatesCsv",
         summary: "Preview an exchange rates CSV import",
+        responses: {
+          200: jsonResponse("The validated rows to confirm", exchangeRateCsvPreviewBodySchema),
+          ...csvPreviewProblems,
+        },
       }),
       requireScope("points:admin"),
       multipartBody(),
@@ -202,6 +201,10 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
       describeRoute({
         operationId: "commitExchangeRatesCsv",
         summary: "Commit an exchange rates CSV import",
+        responses: {
+          200: jsonResponse("The committed rows", csvChangeCommitBodySchema),
+          ...csvCommitProblems,
+        },
       }),
       requireScope("points:admin"),
       multipartBody(),
@@ -235,6 +238,13 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
       describeRoute({
         operationId: "previewEvaluationCriteriaCsv",
         summary: "Preview an evaluation criteria CSV import",
+        responses: {
+          200: jsonResponse(
+            "The validated rows to confirm",
+            evaluationCriterionCsvPreviewBodySchema,
+          ),
+          ...csvPreviewProblems,
+        },
       }),
       requireScope("points:edit"),
       multipartBody(),
@@ -256,6 +266,10 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
       describeRoute({
         operationId: "commitEvaluationCriteriaCsv",
         summary: "Commit an evaluation criteria CSV import",
+        responses: {
+          200: jsonResponse("The committed rows", csvChangeCommitBodySchema),
+          ...csvCommitProblems,
+        },
       }),
       requireScope("points:edit"),
       multipartBody(),
@@ -290,6 +304,10 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
       describeRoute({
         operationId: "previewPointPackagesCsv",
         summary: "Preview a point packages CSV import",
+        responses: {
+          200: jsonResponse("The validated rows to confirm", pointPackageCsvPreviewBodySchema),
+          ...csvPreviewProblems,
+        },
       }),
       requireScope("points:edit"),
       multipartBody(),
@@ -311,6 +329,10 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
       describeRoute({
         operationId: "commitPointPackagesCsv",
         summary: "Commit a point packages CSV import",
+        responses: {
+          200: jsonResponse("The committed rows", csvChangeCommitBodySchema),
+          ...csvCommitProblems,
+        },
       }),
       requireScope("points:edit"),
       multipartBody(),
@@ -346,8 +368,8 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
         operationId: "previewExchangesCsv",
         summary: "Preview an exchanges CSV import",
         responses: {
-          200: csvResponse("The validated rows to confirm", exchangeCsvPreviewBodySchema),
-          ...ledgerCsvPreviewProblems,
+          200: jsonResponse("The validated rows to confirm", exchangeCsvPreviewBodySchema),
+          ...csvPreviewProblems,
         },
       }),
       requireScope("points:edit"),
@@ -370,8 +392,8 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
         operationId: "commitExchangesCsv",
         summary: "Commit an exchanges CSV import",
         responses: {
-          200: csvResponse("The progress and committed rows", ledgerCsvCommitBodySchema),
-          ...ledgerCsvCommitProblems,
+          200: jsonResponse("The progress and committed rows", ledgerCsvCommitBodySchema),
+          ...csvCommitProblems,
         },
       }),
       requireScope("points:edit"),
@@ -405,8 +427,8 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
         operationId: "previewTransfersCsv",
         summary: "Preview a transfers CSV import",
         responses: {
-          200: csvResponse("The validated rows to confirm", transferCsvPreviewBodySchema),
-          ...ledgerCsvPreviewProblems,
+          200: jsonResponse("The validated rows to confirm", transferCsvPreviewBodySchema),
+          ...csvPreviewProblems,
         },
       }),
       requireScope("points:edit"),
@@ -429,8 +451,8 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
         operationId: "commitTransfersCsv",
         summary: "Commit a transfers CSV import",
         responses: {
-          200: csvResponse("The progress and committed rows", ledgerCsvCommitBodySchema),
-          ...ledgerCsvCommitProblems,
+          200: jsonResponse("The progress and committed rows", ledgerCsvCommitBodySchema),
+          ...csvCommitProblems,
         },
       }),
       requireScope("points:edit"),
@@ -463,6 +485,11 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
       describeRoute({
         operationId: "previewDirectEvaluationsCsv",
         summary: "Preview a direct evaluations CSV import",
+        responses: {
+          200: jsonResponse("The validated rows to confirm", directEvaluationCsvPreviewBodySchema),
+          ...csvPreviewProblems,
+          ...problemResponses(ACCOUNTS_DEPENDENCY_PROBLEMS),
+        },
       }),
       requireScope("points:admin"),
       multipartBody(),
@@ -481,6 +508,11 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
       describeRoute({
         operationId: "commitDirectEvaluationsCsv",
         summary: "Commit a direct evaluations CSV import",
+        responses: {
+          200: jsonResponse("The progress and committed rows", ledgerCsvCommitBodySchema),
+          ...csvCommitProblems,
+          ...problemResponses(ACCOUNTS_DEPENDENCY_PROBLEMS),
+        },
       }),
       requireScope("points:admin"),
       multipartBody(),
@@ -514,6 +546,13 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
       describeRoute({
         operationId: "previewMonthlyEvaluationSettingsCsv",
         summary: "Preview a monthly evaluation settings CSV import",
+        responses: {
+          200: jsonResponse(
+            "The validated rows to confirm",
+            monthlyEvaluationSettingCsvPreviewBodySchema,
+          ),
+          ...csvPreviewProblems,
+        },
       }),
       requireScope("points:admin"),
       multipartBody(),
@@ -537,6 +576,10 @@ export function createCsvImportRoutes(dependencies: CsvImportRouteDependencies) 
       describeRoute({
         operationId: "commitMonthlyEvaluationSettingsCsv",
         summary: "Commit a monthly evaluation settings CSV import",
+        responses: {
+          200: jsonResponse("The progress and committed rows", ledgerCsvCommitBodySchema),
+          ...csvCommitProblems,
+        },
       }),
       requireScope("points:admin"),
       multipartBody(),

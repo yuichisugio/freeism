@@ -2,13 +2,16 @@ import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import * as v from "valibot";
 
-import type { EvaluationResult } from "../../../shared/contracts/direct-evaluation";
+import {
+  type EvaluationResult,
+  evaluationResultsBodySchema,
+} from "../../../shared/contracts/direct-evaluation";
 import { listEvaluationResults } from "../../usecases/evaluation-results/list-evaluation-results";
 import type { EvaluationResultRepository } from "../../usecases/ports/evaluation-result-repository";
 import type { V1Env } from "../api-env";
 import { requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
-import { requestValidator } from "../openapi";
+import { jsonResponse, problemResponses, requestValidator, VALIDATION_PROBLEMS } from "../openapi";
 import { evaluationMonthSchema } from "../request-schemas";
 import { pageResponse } from "../success-response";
 import type { EvaluationCriterionRouteDependencies } from "./evaluation-criterion-routes";
@@ -52,6 +55,15 @@ export function createEvaluationResultRoutes({
     describeRoute({
       operationId: "listEvaluations",
       summary: "List evaluations of an evaluation criterion",
+      responses: {
+        200: jsonResponse("A page of evaluations", evaluationResultsBodySchema),
+        ...problemResponses({
+          400: "Malformed request",
+          403: "Insufficient scope, permission denied, account closed, or request origin rejected",
+          404: "The evaluation criterion does not exist",
+          ...VALIDATION_PROBLEMS,
+        }),
+      },
     }),
     requireScope("points:read"),
     jsonBody(),

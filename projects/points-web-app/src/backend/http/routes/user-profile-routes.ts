@@ -11,7 +11,7 @@ import { updateUserProfile } from "../../usecases/user-profile/update-user-profi
 import type { V1Env } from "../api-env";
 import { optionalReadScope, requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
-import { problemResponses, requestValidator } from "../openapi";
+import { problemResponses, requestValidator, VALIDATION_PROBLEMS } from "../openapi";
 import { successResponse } from "../success-response";
 
 /**
@@ -62,12 +62,8 @@ export function createUserProfileRoutes({
           200: userProfileResponse,
           ...problemResponses({
             400: "Malformed request",
-            401: "Invalid access token",
             404: "The user does not exist, has closed the account, or has a private profile",
-            413: "Request body too large",
-            415: "Content type unsupported",
-            422: "Validation failed",
-            429: "Rate limited",
+            ...VALIDATION_PROBLEMS,
           }),
         },
       }),
@@ -92,13 +88,9 @@ export function createUserProfileRoutes({
           200: userProfileResponse,
           ...problemResponses({
             400: "Malformed request",
-            401: "Authentication required or invalid access token",
             403: "Insufficient scope, permission denied, account closed, or request origin rejected",
             404: "The user or an evaluation criterion in the points settings is not found",
-            413: "Request body too large",
-            415: "Content type unsupported",
-            422: "Validation failed",
-            429: "Rate limited",
+            ...VALIDATION_PROBLEMS,
           }),
         },
       }),

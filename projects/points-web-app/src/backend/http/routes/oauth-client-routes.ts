@@ -2,7 +2,11 @@ import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import * as v from "valibot";
 
-import type { OAuthClient } from "../../../shared/contracts/oauth-clients";
+import {
+  type OAuthClient,
+  oauthClientBodySchema,
+  oauthClientsBodySchema,
+} from "../../../shared/contracts/oauth-clients";
 import {
   jwksSchema,
   OAUTH_CLIENT_STATUSES,
@@ -26,7 +30,7 @@ import type { V1Env } from "../api-env";
 import { auditContextOf } from "../audit-context";
 import { requireCookieSession, sessionUserOf } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
-import { requestValidator } from "../openapi";
+import { jsonResponse, problemResponses, requestValidator, VALIDATION_PROBLEMS } from "../openapi";
 import { pageResponse, successResponse } from "../success-response";
 
 /**
@@ -96,7 +100,18 @@ export function createOAuthClientRoutes(dependencies: OAuthClientRouteDependenci
   return new Hono<V1Env>()
     .query(
       "/oauth-clients",
-      describeRoute({ operationId: "listOAuthClients", summary: "List my OAuth clients" }),
+      describeRoute({
+        operationId: "listOAuthClients",
+        summary: "List my OAuth clients",
+        responses: {
+          200: jsonResponse("A page of the OAuth clients I manage", oauthClientsBodySchema),
+          ...problemResponses({
+            400: "Malformed request",
+            403: "Account closed or request origin rejected",
+            ...VALIDATION_PROBLEMS,
+          }),
+        },
+      }),
       requireCookieSession,
       jsonBody(),
       requestValidator("json", listSchema, validationHook),
@@ -110,7 +125,19 @@ export function createOAuthClientRoutes(dependencies: OAuthClientRouteDependenci
     )
     .post(
       "/oauth-clients",
-      describeRoute({ operationId: "createOAuthClient", summary: "Register an OAuth client" }),
+      describeRoute({
+        operationId: "createOAuthClient",
+        summary: "Register an OAuth client",
+        responses: {
+          201: jsonResponse("The registered OAuth client", oauthClientBodySchema),
+          ...problemResponses({
+            400: "Malformed request",
+            403: "Account closed or request origin rejected",
+            409: "I manage the maximum number of OAuth clients",
+            ...VALIDATION_PROBLEMS,
+          }),
+        },
+      }),
       requireCookieSession,
       jsonBody(),
       requestValidator("json", createSchema, validationHook),
@@ -132,7 +159,19 @@ export function createOAuthClientRoutes(dependencies: OAuthClientRouteDependenci
     )
     .patch(
       "/oauth-clients/:clientId",
-      describeRoute({ operationId: "updateOAuthClient", summary: "Update an OAuth client" }),
+      describeRoute({
+        operationId: "updateOAuthClient",
+        summary: "Update an OAuth client",
+        responses: {
+          200: jsonResponse("The updated OAuth client", oauthClientBodySchema),
+          ...problemResponses({
+            400: "Malformed request",
+            403: "Permission denied, account closed, or request origin rejected",
+            404: "The OAuth client does not exist",
+            ...VALIDATION_PROBLEMS,
+          }),
+        },
+      }),
       requireCookieSession,
       jsonBody(),
       requestValidator("json", patchSchema, validationHook),
@@ -154,7 +193,17 @@ export function createOAuthClientRoutes(dependencies: OAuthClientRouteDependenci
     )
     .delete(
       "/oauth-clients/:clientId",
-      describeRoute({ operationId: "deleteOAuthClient", summary: "Delete an OAuth client" }),
+      describeRoute({
+        operationId: "deleteOAuthClient",
+        summary: "Delete an OAuth client",
+        responses: {
+          204: { description: "Deleted the OAuth client" },
+          ...problemResponses({
+            403: "Permission denied, account closed, or request origin rejected",
+            404: "The OAuth client does not exist",
+          }),
+        },
+      }),
       requireCookieSession,
       async (c) => {
         await deleteOAuthClient(managementOf(c.env), {

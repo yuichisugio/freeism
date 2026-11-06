@@ -17,7 +17,7 @@ import { reserveWinnerProofs, verifyWinnerTokens } from "../auth/settlement-winn
 import { requireIdempotencyKey } from "../middleware/idempotency-key-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
 import { rateLimitClient } from "../middleware/rate-limit-middleware";
-import { NO_SECURITY, problemResponses, requestValidator } from "../openapi";
+import { NO_SECURITY, problemResponses, requestValidator, VALIDATION_PROBLEMS } from "../openapi";
 import { ProblemError } from "../problem-details";
 import { amountSchema } from "../request-schemas";
 import { successResponse } from "../success-response";
@@ -86,12 +86,18 @@ const winnerSchema = v.object({
 const settlementSchema = v.object({ winners: v.pipe(v.array(winnerSchema), v.minLength(1)) });
 
 /**
- * 一括精算の成功の本文。
+ * 一括精算の結果。
  * `status`は、引き落としを確定したことを表す`DEBITED`だけとする。
  */
-const settlementResponseSchema = successBodySchema(
-  v.object({ status: v.literal("DEBITED"), debitedAt: v.pipe(v.string(), v.isoTimestamp()) }),
-);
+const settlementDebitSchema = v.object({
+  status: v.literal("DEBITED"),
+  debitedAt: v.pipe(v.string(), v.isoTimestamp()),
+});
+
+/**
+ * 一括精算の成功の本文。
+ */
+const settlementResponseSchema = successBodySchema(settlementDebitSchema);
 
 /**
  * 一括精算の失敗の本文。
@@ -133,9 +139,7 @@ export function createSettlementRoutes(dependencies: SettlementRouteDependencies
           400: "Malformed request or missing Idempotency-Key",
           403: "Access tokens of different clients",
           404: "Evaluation criterion not found",
-          413: "Request body too large",
-          415: "Content type unsupported",
-          422: "Validation failed",
+          ...VALIDATION_PROBLEMS,
           429: "Rate limited for the client",
         }),
         ...problemResponses(
@@ -174,7 +178,11 @@ export function createSettlementRoutes(dependencies: SettlementRouteDependencies
           audit: auditContextOf(c),
         },
       );
-      return successResponse(c, result.data, result.status);
+      return successResponse<v.InferOutput<typeof settlementDebitSchema>>(
+        c,
+        result.data,
+        result.status,
+      );
     },
   );
 }

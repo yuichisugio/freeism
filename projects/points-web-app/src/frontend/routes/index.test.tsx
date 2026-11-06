@@ -17,11 +17,22 @@ describe("ホーム", () => {
 
     const main = await screen.findByRole("main");
     expect(within(main).getByRole("heading", { level: 1, name: "Freeism Points" })).toBeTruthy();
+    expect(within(main).getByText(/貢献への評価をポイントとして記録する/)).toBeTruthy();
     expect(within(main).getByRole("link", { name: "検索する" }).getAttribute("href")).toBe(
       "/search",
     );
     expect(within(main).getByRole("button", { name: "ログイン" })).toBeTruthy();
-    expect(within(main).getByRole("link", { name: "ドキュメントを読む" })).toBeTruthy();
+    expect(
+      within(main).getByRole("link", { name: "ドキュメントを読む" }).getAttribute("href"),
+    ).toBe("/docs");
+  });
+
+  it("未ログインの英語では、英語の紹介を表示する", async () => {
+    renderRoute("/", { language: "en" });
+
+    const main = await screen.findByRole("main");
+    expect(within(main).getByText(/records evaluations of contributions as points/)).toBeTruthy();
+    expect(main.textContent).not.toMatch(/[ぁ-んァ-ン]/);
   });
 
   it("ログイン中は、残高一覧と、通知・受領・管理対象への導線を表示する", async () => {

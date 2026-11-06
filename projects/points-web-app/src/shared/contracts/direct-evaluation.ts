@@ -1,6 +1,8 @@
 import * as v from "valibot";
 
+import { decimalSchema } from "./decimal";
 import { RECEIPT_STATUSES, recipientInputSchema, recipientResolutionSchema } from "./recipient";
+import { pageBodySchema, successBodySchema } from "./success-body";
 
 /**
  * 直接評価の確認・登録と、評価結果の一覧の応答。
@@ -14,7 +16,7 @@ import { RECEIPT_STATUSES, recipientInputSchema, recipientResolutionSchema } fro
  * 年月だけで入力した評価日時は`null`とする。
  */
 const directEvaluationEntryEntries = {
-  amount: v.string(),
+  amount: decimalSchema,
   evaluationMonth: v.string(),
   evaluationAt: v.nullable(v.string()),
   recipientResolution: recipientResolutionSchema,
@@ -35,6 +37,14 @@ const directEvaluationPreviewSchema = v.object({
  * 直接評価の確認の内容の型。
  */
 export type DirectEvaluationPreview = v.InferOutput<typeof directEvaluationPreviewSchema>;
+
+/**
+ * 直接評価の確認の成功の本文。
+ */
+export const directEvaluationPreviewBodySchema = v.pipe(
+  successBodySchema(directEvaluationPreviewSchema),
+  v.metadata({ ref: "DirectEvaluationPreviewBody" }),
+);
 
 /**
  * 直接評価の登録の結果。
@@ -60,6 +70,14 @@ const directEvaluationResultSchema = v.object({
 export type DirectEvaluationResult = v.InferOutput<typeof directEvaluationResultSchema>;
 
 /**
+ * 直接評価の登録の成功の本文。
+ */
+export const directEvaluationResultBodySchema = v.pipe(
+  successBodySchema(directEvaluationResultSchema),
+  v.metadata({ ref: "DirectEvaluationResultBody" }),
+);
+
+/**
  * 評価結果の一覧の1件。
  * 代用評価と、本人が決まってから作った評価は、入力した宛先と照合の結果を`null`とする。
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#query-apiv1evaluation-criteriaevaluationcriterionidevaluations
@@ -69,8 +87,8 @@ const evaluationResultSchema = v.object({
   kind: v.picklist(["DIRECT_EVALUATION", "SUBSTITUTION_EVALUATION"]),
   evaluationMonth: v.string(),
   evaluationAt: v.nullable(v.string()),
-  initialAmount: v.string(),
-  currentAmount: v.string(),
+  initialAmount: decimalSchema,
+  currentAmount: decimalSchema,
   recipient: v.nullable(recipientInputSchema),
   recipientResolution: v.nullable(recipientResolutionSchema),
   recipientUserId: v.nullable(v.string()),
@@ -86,3 +104,11 @@ const evaluationResultSchema = v.object({
  * 評価結果の一覧の1件の型。
  */
 export type EvaluationResult = v.InferOutput<typeof evaluationResultSchema>;
+
+/**
+ * 評価結果の一覧の成功の本文。
+ */
+export const evaluationResultsBodySchema = v.pipe(
+  pageBodySchema(evaluationResultSchema),
+  v.metadata({ ref: "EvaluationResultsBody" }),
+);

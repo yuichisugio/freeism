@@ -16,6 +16,17 @@ export const AMOUNT_FRACTION_DIGITS = 4;
 const AMOUNT_TEXT_PATTERN = /^-?(0|[1-9][0-9]*)(?:\.([0-9]+))?$/;
 
 /**
+ * 共通の書式と桁数（整数部30桁・小数部4桁まで）を満たす金額の文字列。
+ * `findAmountTextIssue()`が`null`を返す文字列と一致する。
+ * 入力の検査と、OpenAPIの文書の`pattern`に使う。
+ * @see ../../../docs/specification/v0.2.1/details/all.ja.md#金額表現
+ * @see ./amount-text.test.ts
+ */
+export const AMOUNT_TEXT_REGEX = new RegExp(
+  `^-?(?:0|[1-9][0-9]{0,${AMOUNT_MAX_INTEGER_DIGITS - 1}})(?:\\.[0-9]{1,${AMOUNT_FRACTION_DIGITS}})?$`,
+);
+
+/**
  * 金額の文字列が満たさない条件。
  */
 export type AmountTextIssue =

@@ -16,3 +16,51 @@
     color: var(--foreground);
   }
 }
+
+/*
+ * 文書（規約・ポリシー・ドキュメント・ホームの紹介）のMarkdownの本文。
+ * react-markdownが出力する標準の要素に、余白と一覧・コードの見た目を付ける。
+ * @see ../components/markdown-document.tsx
+ */
+@layer components {
+  .document-body {
+    & h2 {
+      @apply mt-8 scroll-mt-4 text-xl font-bold;
+    }
+    & h3 {
+      @apply mt-6 scroll-mt-4 text-lg font-bold;
+    }
+    & p,
+    & ul,
+    & ol,
+    & pre,
+    & blockquote {
+      @apply mt-3;
+    }
+    & ul {
+      @apply list-disc pl-6;
+    }
+    & ol {
+      @apply list-decimal pl-6;
+    }
+    & li > ul,
+    & li > ol {
+      @apply mt-1;
+    }
+    & a {
+      @apply underline;
+    }
+    & code {
+      @apply rounded bg-default px-1 font-mono text-sm break-all;
+    }
+    & pre {
+      @apply overflow-x-auto rounded bg-default p-3;
+    }
+    & pre code {
+      @apply bg-transparent p-0 break-normal;
+    }
+    & blockquote {
+      @apply border-l-4 border-separator pl-4;
+    }
+  }
+}

@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { PageLayout } from "../../components/page-layout";
-import { useMessages } from "../../i18n/messages";
+import conceptEn from "../../content/docs/concept.en.md?raw";
+import conceptJa from "../../content/docs/concept.ja.md?raw";
+import { DocsPage } from "../../components/document-page";
 
 // ビルド時に静的生成するため、サーバーで描画する。
 export const Route = createFileRoute("/docs/concept")({
@@ -11,9 +12,9 @@ export const Route = createFileRoute("/docs/concept")({
 
 /**
  * 無料主義の考え方とPointsの役割を説明する画面。
- * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#画面静的ファイルビルド
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#ページと掲載内容
+ * @see ./docs.test.tsx
  */
 function DocsConceptPage() {
-  const messages = useMessages();
-  return <PageLayout title={messages.staticPages.docsConcept} />;
+  return <DocsPage page="concept" markdown={{ ja: conceptJa, en: conceptEn }} />;
 }

@@ -23,9 +23,18 @@ import {
   COOKIE_SESSION_SECURITY,
   documentMiddleware,
   OPTIONAL_READ_SECURITY,
+  problemResponses,
   scopeSecurity,
 } from "../openapi";
 import { ProblemError } from "../problem-details";
+
+/**
+ * 本人認証を求める経路の、認証の失敗の応答。
+ * 本人認証がない要求と、無効なAccess Tokenを付けた要求を401で拒否する。
+ */
+const AUTHENTICATION_PROBLEMS = problemResponses({
+  401: "Authentication required or invalid access token",
+});
 
 /**
  * 本人認証を省略できる公開の取得。
@@ -173,7 +182,7 @@ export function cookieSessionUserOf<E extends V1Env>(c: Context<E>): CookieSessi
  * Cookieセッションは通し、OAuth認証は、Tokenと同意の両方にscopeがなければ`403 INSUFFICIENT_SCOPE`で拒否する。
  * 本文の検証より前に掛ける。
  * `inspectRoutes()`で付け忘れを確かめられるよう、ミドルウェアの名前を`requireScope(scope)`にする。
- * OpenAPIには、そのscopeのOAuth認証かCookieセッションをsecurity要件として出す。
+ * OpenAPIには、そのscopeのOAuth認証かCookieセッションをsecurity要件として出し、認証の失敗の401を出す。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#開発者向けoauthクライアント管理
  * @see ./route-scopes.worker.test.ts
  */
@@ -183,12 +192,16 @@ export function requireScope(scope: PointsScope): MiddlewareHandler<V1Env> {
     await next();
   });
   Object.defineProperty(middleware, "name", { value: `requireScope(${scope})` });
-  return documentMiddleware(middleware, { security: scopeSecurity(scope) });
+  return documentMiddleware(middleware, {
+    security: scopeSecurity(scope),
+    responses: AUTHENTICATION_PROBLEMS,
+  });
 }
 
 /**
  * 公開の取得の任意の本人認証で、OAuth認証に`points:read`がなければ、本人なしとして公開情報だけを返させる。
  * OpenAPIには、認証なし・`points:read`のOAuth認証・Cookieセッションのどれでもよいsecurity要件を出す。
+ * 無効なAccess Tokenの401と、退会済みの本人の要求を拒否する`403 ACCOUNT_CLOSED`も出す。
  * @see ./route-scopes.worker.test.ts
  */
 export const optionalReadScope = documentMiddleware(
@@ -197,12 +210,15 @@ export const optionalReadScope = documentMiddleware(
     if (user !== null && !grantsScopes(user, ["points:read"])) c.set("sessionUser", null);
     await next();
   }),
-  { security: OPTIONAL_READ_SECURITY },
+  {
+    security: OPTIONAL_READ_SECURITY,
+    responses: problemResponses({ 401: "Invalid access token", 403: "Account closed" }),
+  },
 );
 
 /**
  * Cookieセッションだけで受け付ける経路で、OAuth認証の要求を`401 AUTHENTICATION_REQUIRED`とCookieのチャレンジで拒否する。
- * OpenAPIには、Cookieセッションだけのsecurity要件を出す。
+ * OpenAPIには、Cookieセッションだけのsecurity要件と、認証の失敗の401を出す。
  * @see ./route-scopes.worker.test.ts
  */
 export const requireCookieSession = documentMiddleware(
@@ -214,7 +230,7 @@ export const requireCookieSession = documentMiddleware(
     }
     await next();
   }),
-  { security: COOKIE_SESSION_SECURITY },
+  { security: COOKIE_SESSION_SECURITY, responses: AUTHENTICATION_PROBLEMS },
 );
 
 /**

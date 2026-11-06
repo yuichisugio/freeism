@@ -2,9 +2,11 @@ import { type Context, Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import * as v from "valibot";
 
-import type {
-  MonthlyEvaluationPreview,
-  MonthlyEvaluationSettingResult,
+import {
+  type MonthlyEvaluationPreview,
+  monthlyEvaluationPreviewBodySchema,
+  type MonthlyEvaluationSettingResult,
+  monthlyEvaluationSettingResultBodySchema,
 } from "../../../shared/contracts/monthly-evaluation-setting";
 import { hashCanonicalJson } from "../../../shared/utils/canonical-json-hash";
 import { MONTHLY_EVALUATION_SETTING_ITEM_LIMIT } from "../../domain/monthly-evaluation-settings/monthly-evaluation-setting";
@@ -24,7 +26,7 @@ import { auditContextOf } from "../audit-context";
 import { requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { requireIdempotencyKey } from "../middleware/idempotency-key-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
-import { requestValidator } from "../openapi";
+import { jsonResponse, problemResponses, requestValidator, VALIDATION_PROBLEMS } from "../openapi";
 import { amountSchema, evaluationMonthSchema } from "../request-schemas";
 import { pageResponse, successResponse } from "../success-response";
 
@@ -128,6 +130,19 @@ export function createMonthlyEvaluationSettingRoutes(
       describeRoute({
         operationId: "previewMonthlyEvaluationSettings",
         summary: "Preview monthly evaluation settings",
+        responses: {
+          200: jsonResponse(
+            "The calculated changes to confirm",
+            monthlyEvaluationPreviewBodySchema,
+          ),
+          ...problemResponses({
+            400: "Malformed request",
+            403: "Insufficient scope, permission denied, account closed, or request origin rejected",
+            404: "The evaluation criterion or a source evaluation criterion does not exist",
+            409: "Version conflict, the source is not confirmed, or a monthly evaluation is in progress",
+            ...VALIDATION_PROBLEMS,
+          }),
+        },
       }),
       requireScope("points:admin"),
       jsonBody(),
@@ -148,6 +163,23 @@ export function createMonthlyEvaluationSettingRoutes(
       describeRoute({
         operationId: "updateMonthlyEvaluationSettings",
         summary: "Update monthly evaluation settings",
+        responses: {
+          200: jsonResponse(
+            "The updated settings and the progress",
+            monthlyEvaluationSettingResultBodySchema,
+          ),
+          201: jsonResponse(
+            "The settings including a new month and the progress",
+            monthlyEvaluationSettingResultBodySchema,
+          ),
+          ...problemResponses({
+            400: "Malformed request or Idempotency-Key required",
+            403: "Insufficient scope, permission denied, account closed, or request origin rejected",
+            404: "The evaluation criterion or a source evaluation criterion does not exist",
+            409: "Confirmation changed, version conflict, the source is not confirmed, a monthly evaluation is in progress, or Idempotency-Key reused",
+            ...VALIDATION_PROBLEMS,
+          }),
+        },
       }),
       requireScope("points:admin"),
       jsonBody(),

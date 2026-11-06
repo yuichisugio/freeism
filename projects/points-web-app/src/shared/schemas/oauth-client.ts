@@ -118,12 +118,7 @@ const publicJwkSchema = v.strictObject({
  * @see ../../backend/http/routes/oauth-client-routes.worker.test.ts
  */
 export const jwksSchema = v.strictObject({
-  keys: v.pipe(
-    v.array(v.unknown()),
-    v.maxLength(JWKS_KEY_LIMIT),
-    v.array(publicJwkSchema),
-    v.minLength(1),
-  ),
+  keys: v.pipe(boundedArray(publicJwkSchema, JWKS_KEY_LIMIT), v.minLength(1)),
 });
 
 // --------------------------------------------------

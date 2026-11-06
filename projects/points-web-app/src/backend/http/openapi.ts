@@ -1,6 +1,7 @@
 import type { Env, Hono, MiddlewareHandler, Schema } from "hono";
-import type { ConversionConfig } from "@valibot/to-json-schema";
+import { type ConversionConfig, toJsonSchema } from "@valibot/to-json-schema";
 import {
+  ALLOWED_METHODS,
   type DescribeRouteOptions,
   generateSpecs,
   type HandlerUniqueProperty,
@@ -11,20 +12,31 @@ import {
 import type * as v from "valibot";
 
 import { problemDetailsSchema } from "../../shared/contracts/problem-details";
-import type { PointsScope } from "../../shared/utils/oauth-scopes";
+import { DOCUMENTED_INPUT } from "../../shared/schemas/common";
+import type { OAuthScope, PointsScope } from "../../shared/utils/oauth-scopes";
 
 /**
  * 要求のValibotの定義をJSON Schemaへ変える`@valibot/to-json-schema`の設定。
  * 変換後の値でなく受け付ける入力を出すため、最初の型の変換の前までを変換する。
  * `v.trim()`・`v.check()`などJSON Schemaで表せない処理は、例外にせず出力から外す。
  * ファイルの項目は、CSVのファイルとして出す。
+ * 件数を先に検査する配列（`boundedArray()`）や独自に検証する項目は、変換が途中で止まるため、メタデータに渡した入力の定義を出す。
+ * @see ../../shared/schemas/common.ts
  */
 const REQUEST_SCHEMA_CONVERSION = {
   typeMode: "input",
   errorMode: "ignore",
   overrideSchema: ({ valibotSchema }) =>
     valibotSchema.type === "file" ? { type: "string", contentMediaType: "text/csv" } : undefined,
-} as const satisfies ConversionConfig;
+  overrideAction: ({ valibotAction }) => {
+    if (!("metadata" in valibotAction)) return undefined;
+    const metadata = valibotAction.metadata as { [DOCUMENTED_INPUT]?: v.GenericSchema };
+    const documented = metadata[DOCUMENTED_INPUT];
+    if (documented === undefined) return undefined;
+    const { $schema: _, ...schema } = toJsonSchema(documented, REQUEST_SCHEMA_CONVERSION);
+    return schema;
+  },
+} satisfies ConversionConfig;
 
 /**
  * hono-openapiの`validator()`に、Pointsの要求の文書の設定を渡して検証のミドルウェアを作る。
@@ -71,10 +83,13 @@ const SECURITY_SCHEMES = {
         tokenUrl: "/api/auth/oauth2/token",
         refreshUrl: "/api/auth/oauth2/token",
         scopes: {
+          openid: "Identify the Points user by the sub of the access token.",
+          profile: "Get the display name of the user.",
+          offline_access: "Get a refresh token to continue while the user is away.",
           "points:read": "Read points, notifications, and settings.",
           "points:edit": "Change data without admin permissions.",
           "points:admin": "Change data with admin permissions.",
-        } satisfies Record<PointsScope, string>,
+        } satisfies Record<OAuthScope, string>,
       },
     },
   },
@@ -130,14 +145,43 @@ export function documentMiddleware<M extends MiddlewareHandler>(
 }
 
 /**
- * 本文を必ず求める検査のミドルウェアが持つ、OpenAPIの操作の記述。
- * 本文の形式は空にし、同じ経路の`requestValidator()`が出す形式とまとめる。
+ * 本文の形式と容量を検査するミドルウェアが持つ、OpenAPIの操作の記述を作る。
+ * 本文を必ず求め、本文の形式は空にして、同じ経路の`requestValidator()`が出す形式とまとめる。
+ * `tooLarge`は、容量の上限を超えたときの413の説明とする。
  */
-export const REQUIRED_REQUEST_BODY: DescribeRouteOptions = {
-  requestBody: { required: true, content: {} },
-};
+export function requiredRequestBody(tooLarge: string): DescribeRouteOptions {
+  return {
+    requestBody: { required: true, content: {} },
+    responses: problemResponses({ 413: tooLarge, 415: "Content type unsupported" }),
+  };
+}
 
 // --------------------------------------------------
+
+/**
+ * 要求を検証する操作の、検証の失敗の説明。
+ * hono-openapiは`validator()`の記述に応答を持たせられないため、`requestValidator()`を使う経路の`problemResponses()`へ広げる。
+ */
+export const VALIDATION_PROBLEMS = { 422: "Validation failed" };
+
+/**
+ * Accountsとのやり取りに依存する操作の、Accountsの失敗の説明。
+ * 通信の失敗・時間切れ・不正な応答を、503・504・502で返す。
+ * @see ../usecases/accounts-connections/accounts-dependency-failure.ts
+ */
+export const ACCOUNTS_DEPENDENCY_PROBLEMS = {
+  502: "Accounts returned an invalid response",
+  503: "Accounts is unavailable",
+  504: "Accounts timed out",
+};
+
+/**
+ * JSONの本文を返す成功の応答を作る。
+ * `schema`は、`shared/contracts/`の成功の本文の定義とする。
+ */
+export function jsonResponse(description: string, schema: v.GenericSchema) {
+  return { description, content: { "application/json": { schema: resolver(schema) } } };
+}
 
 /**
  * 状態コードごとの説明から、Problem Detailsの失敗の応答を作る。
@@ -158,9 +202,20 @@ export function problemResponses(
 // --------------------------------------------------
 
 /**
+ * 全操作に出す、操作の記述の既定。
+ * レート制限はアプリ全体のミドルウェアが掛けるため、429を全操作へ出す。
+ * 経路の`describeRoute()`に同じ状態コードがあれば、経路の説明を使う。
+ * @see ./middleware/rate-limit-middleware.ts
+ */
+const DEFAULT_OPERATION: DescribeRouteOptions = {
+  responses: problemResponses({ 429: "Rate limited" }),
+};
+
+/**
  * Points APIのOpenAPI 3.2の文書を、Honoの経路とValibotの定義から作る。
  * `describeRoute()`を付けた経路だけを出力し、Better Authの経路と`/.well-known`は含めない。
  * 入力の誤りの応答は経路ごとに書くため、hono-openapiの既定の400の応答は出力しない。
+ * 検査のミドルウェアが共通に返す失敗は、`documentMiddleware()`でそのミドルウェアが持つ。
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#httpリクエストhttpレスポンス
  * @see ./openapi.test.ts
  */
@@ -179,5 +234,8 @@ export function generateOpenApiDocument<E extends Env, S extends Schema, P exten
       components: { securitySchemes: SECURITY_SCHEMES },
     },
     defaultValidationErrorResponse: false,
+    defaultOptions: Object.fromEntries(
+      ALLOWED_METHODS.map((method) => [method, DEFAULT_OPERATION]),
+    ),
   });
 }

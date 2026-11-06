@@ -1,5 +1,6 @@
 import * as v from "valibot";
 
+import { decimalSchema } from "./decimal";
 import { successBodySchema } from "./success-body";
 
 /**
@@ -11,8 +12,8 @@ const pointBalanceSchema = v.object({
   evaluationCriterionId: v.string(),
   name: v.string(),
   status: v.picklist(["ACTIVE", "INACTIVE"]),
-  minimumUnit: v.string(),
-  balance: v.string(),
+  minimumUnit: decimalSchema,
+  balance: decimalSchema,
 });
 
 /**
@@ -24,3 +25,20 @@ export type PointBalance = v.InferOutput<typeof pointBalanceSchema>;
  * 本人の残高一覧の成功の本文。
  */
 export const pointBalancesBodySchema = successBodySchema(v.array(pointBalanceSchema));
+
+/**
+ * 公開された金額のバッジ。
+ * Shields.ioのエンドポイント形式とし、成功の本文`{ data, meta }`で包まない。
+ * `message`は、表示用に3桁ごとの区切りを付けた金額とする。
+ * @see https://shields.io/badges/endpoint-badge
+ * @see ../../../docs/specification/v0.2.1/details/all.ja.md#get-apiv1usersuseridpointsevaluationcriterionidbadge
+ */
+export const pointBadgeSchema = v.pipe(
+  v.object({ schemaVersion: v.literal(1), label: v.string(), message: v.string() }),
+  v.metadata({ ref: "PointBadge" }),
+);
+
+/**
+ * 公開された金額のバッジの型。
+ */
+export type PointBadge = v.InferOutput<typeof pointBadgeSchema>;

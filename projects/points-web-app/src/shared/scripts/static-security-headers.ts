@@ -7,6 +7,7 @@ import { secureHeaders } from "hono/secure-headers";
 import type { Plugin } from "vite";
 
 import { createSecureHeadersOptions } from "../utils/security-headers";
+import { readBuiltWorkerVars } from "./built-worker-vars";
 
 /**
  * 最終HTMLのうち、`src`を持たないインラインスクリプトの本文。
@@ -29,19 +30,7 @@ export function staticSecurityHeaders(): Plugin {
       // TanStack StartがSPAの初期HTMLを生成する、同じ順序のbuildAppの後に動かす。
       order: "post",
       async handler(builder) {
-        const { client, ssr } = builder.environments;
-        if (client === undefined || ssr === undefined) {
-          throw new Error("The client and ssr environments are required to write _headers");
-        }
-        const clientDirectory = path.resolve(builder.config.root, client.config.build.outDir);
-        const workerConfigPath = path.resolve(
-          builder.config.root,
-          ssr.config.build.outDir,
-          "wrangler.json",
-        );
-        const { vars } = JSON.parse(await readFile(workerConfigPath, "utf8")) as {
-          vars: { APP_HOST: string };
-        };
+        const { clientDirectory, vars } = await readBuiltWorkerVars(builder);
         const headers = await renderSecureHeaders(
           createSecureHeadersOptions({
             appHost: vars.APP_HOST,

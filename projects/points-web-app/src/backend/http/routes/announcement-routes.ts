@@ -2,10 +2,13 @@ import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import * as v from "valibot";
 
-import type {
-  AnnouncementPreview,
-  AnnouncementSendResult,
-  SentAnnouncement,
+import {
+  type AnnouncementPreview,
+  announcementPreviewBodySchema,
+  type AnnouncementSendResult,
+  announcementSendResultBodySchema,
+  type SentAnnouncement,
+  sentAnnouncementsBodySchema,
 } from "../../../shared/contracts/notifications";
 import { hashCanonicalJson } from "../../../shared/utils/canonical-json-hash";
 import { announcementContentSchema } from "../../domain/notifications/announcement";
@@ -22,7 +25,7 @@ import { auditContextOf } from "../audit-context";
 import { requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { requireIdempotencyKey } from "../middleware/idempotency-key-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
-import { requestValidator } from "../openapi";
+import { jsonResponse, problemResponses, requestValidator, VALIDATION_PROBLEMS } from "../openapi";
 import { pageResponse, successResponse } from "../success-response";
 import type { EvaluationCriterionRouteDependencies } from "./evaluation-criterion-routes";
 import type { OAuthClientRouteDependencies } from "./oauth-client-routes";
@@ -138,7 +141,19 @@ export function createAnnouncementRoutes(dependencies: AnnouncementRouteDependen
   return new Hono<V1Env>()
     .query(
       "/announcements",
-      describeRoute({ operationId: "listAnnouncements", summary: "List sent announcements" }),
+      describeRoute({
+        operationId: "listAnnouncements",
+        summary: "List sent announcements",
+        responses: {
+          200: jsonResponse("A page of sent announcements", sentAnnouncementsBodySchema),
+          ...problemResponses({
+            400: "Malformed request",
+            403: "Insufficient scope, permission denied, account closed, or request origin rejected",
+            404: "The target does not exist",
+            ...VALIDATION_PROBLEMS,
+          }),
+        },
+      }),
       requireScope("points:read"),
       jsonBody(),
       requestValidator("json", listSchema, validationHook),
@@ -152,7 +167,22 @@ export function createAnnouncementRoutes(dependencies: AnnouncementRouteDependen
     )
     .query(
       "/announcements/preview",
-      describeRoute({ operationId: "previewAnnouncement", summary: "Preview an announcement" }),
+      describeRoute({
+        operationId: "previewAnnouncement",
+        summary: "Preview an announcement",
+        responses: {
+          200: jsonResponse(
+            "The target name and the number of recipients to confirm",
+            announcementPreviewBodySchema,
+          ),
+          ...problemResponses({
+            400: "Malformed request",
+            403: "Insufficient scope, permission denied, account closed, or request origin rejected",
+            404: "The target does not exist",
+            ...VALIDATION_PROBLEMS,
+          }),
+        },
+      }),
       requireScope("points:admin"),
       jsonBody(),
       requestValidator("json", previewSchema, validationHook),
@@ -167,7 +197,20 @@ export function createAnnouncementRoutes(dependencies: AnnouncementRouteDependen
     )
     .post(
       "/announcements",
-      describeRoute({ operationId: "sendAnnouncement", summary: "Send an announcement" }),
+      describeRoute({
+        operationId: "sendAnnouncement",
+        summary: "Send an announcement",
+        responses: {
+          201: jsonResponse("The sent announcement", announcementSendResultBodySchema),
+          ...problemResponses({
+            400: "Malformed request or Idempotency-Key required",
+            403: "Insufficient scope, permission denied, account closed, or request origin rejected",
+            404: "The target does not exist",
+            409: "Confirmation changed or Idempotency-Key reused",
+            ...VALIDATION_PROBLEMS,
+          }),
+        },
+      }),
       requireScope("points:admin"),
       jsonBody(),
       requestValidator("json", sendSchema, validationHook),

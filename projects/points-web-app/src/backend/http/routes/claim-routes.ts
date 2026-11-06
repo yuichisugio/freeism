@@ -2,7 +2,12 @@ import { type Context, Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import * as v from "valibot";
 
-import type { ClaimPreview, ClaimResult } from "../../../shared/contracts/claims";
+import {
+  type ClaimPreview,
+  claimPreviewBodySchema,
+  type ClaimResult,
+  claimResultBodySchema,
+} from "../../../shared/contracts/claims";
 import { hashCanonicalJson } from "../../../shared/utils/canonical-json-hash";
 import { commitClaim } from "../../usecases/claims/commit-claim";
 import type { ClaimPlanningDependencies } from "../../usecases/claims/plan-claim";
@@ -18,7 +23,13 @@ import { auditContextOf } from "../audit-context";
 import { requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { requireIdempotencyKey } from "../middleware/idempotency-key-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
-import { requestValidator } from "../openapi";
+import {
+  ACCOUNTS_DEPENDENCY_PROBLEMS,
+  jsonResponse,
+  problemResponses,
+  requestValidator,
+  VALIDATION_PROBLEMS,
+} from "../openapi";
 import { successResponse } from "../success-response";
 
 /**
@@ -69,7 +80,24 @@ export function createClaimRoutes(dependencies: ClaimRouteDependencies) {
   return new Hono<V1Env>()
     .query(
       "/me/claims/preview",
-      describeRoute({ operationId: "previewMyClaim", summary: "Preview my claim" }),
+      describeRoute({
+        operationId: "previewMyClaim",
+        summary: "Preview my claim",
+        responses: {
+          200: jsonResponse(
+            "The points to claim and the balances after claiming",
+            claimPreviewBodySchema,
+          ),
+          ...problemResponses({
+            400: "Malformed request",
+            403: "Insufficient scope, account closed, or request origin rejected",
+            404: "The Accounts link is not found",
+            409: "The Accounts connection is not active",
+            ...VALIDATION_PROBLEMS,
+            ...ACCOUNTS_DEPENDENCY_PROBLEMS,
+          }),
+        },
+      }),
       requireScope("points:edit"),
       jsonBody(),
       requestValidator("json", previewSchema, validationHook),
@@ -84,7 +112,21 @@ export function createClaimRoutes(dependencies: ClaimRouteDependencies) {
     )
     .post(
       "/me/claims",
-      describeRoute({ operationId: "confirmMyClaim", summary: "Confirm my claim" }),
+      describeRoute({
+        operationId: "confirmMyClaim",
+        summary: "Confirm my claim",
+        responses: {
+          201: jsonResponse("The claimed points and the progress", claimResultBodySchema),
+          ...problemResponses({
+            400: "Malformed request or Idempotency-Key required",
+            403: "Insufficient scope, account closed, or request origin rejected",
+            404: "The Accounts link is not found",
+            409: "Confirmation changed, the Accounts connection is not active, or Idempotency-Key reused",
+            ...VALIDATION_PROBLEMS,
+            ...ACCOUNTS_DEPENDENCY_PROBLEMS,
+          }),
+        },
+      }),
       requireScope("points:edit"),
       jsonBody(),
       requestValidator("json", commitSchema, validationHook),

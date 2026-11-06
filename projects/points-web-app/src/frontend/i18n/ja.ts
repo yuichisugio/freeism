@@ -30,6 +30,44 @@ export const ja = {
     docsApi: "API",
     licenses: "OSSライセンス",
   },
+  licenses: {
+    pointsTitle: "Freeism Pointsのライセンス",
+    pointsDescription: "Freeism Pointsのソースコードは、Apache License 2.0で公開しています。",
+    sourceCode: "ソースコード",
+    dependenciesTitle: "利用しているライブラリ",
+    dependenciesDescription:
+      "画面に含まれるライブラリと、そのライセンスです。各項目を開くと、ライセンスの原文を表示します。",
+    unknownLicense: "記載なし",
+    npmPage: "{package}のnpmのページ",
+    licenseText: "ライセンスの原文",
+    empty: "掲載できるライブラリはありません。",
+    loadFailed: "ライセンスの一覧を読み込めませんでした。",
+  },
+  documents: {
+    lastUpdated: "最終更新日：{date}（UTC）",
+    contents: "ドキュメントの目次",
+    sections: "このページの章",
+    backToHome: "ホームへ戻る",
+    searchLabel: "ドキュメントを検索",
+    searchPlaceholder: "見出し・本文の語",
+    searchSubmit: "検索",
+    searchResults: "検索結果",
+    searchResultTitle: "{page}：{section}",
+    searchFound: "{count}件の章が見つかりました。",
+    searchEmpty: "該当する章はありません。",
+    searchFailed: "検索データを読み込めませんでした。",
+    apiOperationsTitle: "操作の一覧",
+    apiOperationsDescription:
+      "Pointsが生成するOpenAPI 3.2の文書から作った、APIの操作の一覧です。要求・応答の形は、次の文書で確かめられます。",
+    apiOperationsFailed: "操作の一覧を読み込めませんでした。",
+    apiAccess: {
+      none: "AuthorizationヘッダーとCookieを使わない",
+      optional:
+        "認証なしで取得できます。points:read の認可かPoints画面のログインがあれば本人として扱います。",
+      cookieSession: "Points画面のログインだけ",
+      scope: "{scope} の認可、またはPoints画面のログイン",
+    },
+  },
   errorCodes: {
     MALFORMED_REQUEST: "要求の形式が正しくありません。画面を再読み込みしてやり直してください。",
     IDEMPOTENCY_KEY_REQUIRED:
@@ -229,8 +267,11 @@ export const ja = {
   home: {
     unreadNotifications: "未読の通知が{count}件あります。",
     introTitle: "Freeism Points",
-    intro:
-      "Pointsは、貢献への評価をポイントとして記録し、分配・交換・譲渡できるサービスです。評価軸やパッケージを検索したり、ログインして自分のポイントを管理したりできます。",
+    intro: [
+      "Freeism Pointsは、貢献への評価をポイントとして記録するサービスです。評価軸ごとに管理者が評価を登録し、受け取ったポイントは、登録したパッケージに沿って自動で分配したり、ほかの人へ譲渡したり、別の評価軸のポイントへ交換したりできます。",
+      "まだ登録していない人への評価も、宛先ごとに保存されます。あとからFreeism Accountsと連携すると、自分宛ての評価をまとめて受け取れます。",
+      "評価軸・パッケージ・利用者は、ログインしなくても検索できます。",
+    ],
     search: "検索する",
     docs: "ドキュメントを読む",
     title: "ホーム",

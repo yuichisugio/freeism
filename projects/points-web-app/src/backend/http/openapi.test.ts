@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { POINTS_ERROR_CODES } from "../../shared/contracts/problem-details";
+import { OAUTH_SCOPES } from "../../shared/utils/oauth-scopes";
 import { createApp } from "../app";
 import {
   ROUTE_AUTHORIZATIONS,
@@ -62,6 +63,72 @@ const IDEMPOTENT_OPERATION_IDS = [
   "sendAnnouncement",
   "updateMonthlyEvaluationSettings",
 ];
+
+/**
+ * Accountsとのやり取りに依存する操作のoperationId。
+ * Accountsの通信の失敗・時間切れ・不正な応答を、503・504・502で返す。
+ * @see ../usecases/accounts-connections/accounts-dependency-failure.ts
+ */
+const ACCOUNTS_DEPENDENT_OPERATION_IDS = [
+  "commitDirectEvaluationsCsv",
+  "confirmMyClaim",
+  "createAccountsConnection",
+  "createDirectEvaluation",
+  "previewDirectEvaluation",
+  "previewDirectEvaluationsCsv",
+  "previewMyClaim",
+  "updateAccountsConnection",
+];
+
+/**
+ * 本人認証を使わず、認証の失敗の401を返さない分類。
+ */
+const UNAUTHENTICATED_AUTHORIZATIONS: RouteAuthorization[] = ["PUBLIC", "BODY_TOKENS"];
+
+/**
+ * 成功の状態コードが200だけでない操作の、成功の状態コード。
+ * ハンドラが返す状態コードと合わせる。
+ * @see ../../../docs/specification/v0.2.1/details/all.ja.md#http状態コード
+ */
+const SUCCESS_STATUSES: Record<string, string[]> = {
+  createEvaluationCriterion: ["201"],
+  deleteEvaluationCriterion: ["204"],
+  addEvaluationCriterionAdmin: ["200", "201"],
+  removeEvaluationCriterionAdmin: ["204"],
+  updateMonthlyEvaluationSettings: ["200", "201"],
+  createPointPackage: ["201"],
+  deletePointPackage: ["204"],
+  addPointPackageAdmin: ["200", "201"],
+  removePointPackageAdmin: ["204"],
+  createExchange: ["201"],
+  createTransfer: ["201"],
+  createAccountsConnection: ["201"],
+  createDirectEvaluation: ["201"],
+  confirmMyClaim: ["201"],
+  deleteMyNotification: ["204"],
+  createOAuthClient: ["201"],
+  deleteOAuthClient: ["204"],
+  addOAuthClientAdmin: ["200", "201"],
+  removeOAuthClientAdmin: ["204"],
+  sendAnnouncement: ["201"],
+};
+
+/**
+ * 文書の中で、要素の定義のない配列（`items: {}`）の位置を返す。
+ */
+function untypedArrayPathsOf(value: unknown, path = ""): string[] {
+  if (typeof value !== "object" || value === null) return [];
+  return Object.entries(value).flatMap(([key, child]) => {
+    const childPath = `${path}/${key}`;
+    const isEmptyItems =
+      key === "items" &&
+      typeof child === "object" &&
+      child !== null &&
+      !Array.isArray(child) &&
+      Object.keys(child).length === 0;
+    return isEmptyItems ? [childPath] : untypedArrayPathsOf(child, childPath);
+  });
+}
 
 /**
  * Honoの経路のパスを、OpenAPIのパスにする。
@@ -248,6 +315,206 @@ describe("OpenAPIの文書", () => {
         schemaRefOf(operations.get(key!)!, status!, "application/json"),
       ]),
     ).toEqual(expectedRefs);
+  });
+
+  it("全操作の成功の状態コードは、仕様の状態コードの表と一致する", () => {
+    const successStatusesOf = (operation: Operation) =>
+      Object.keys(operation.responses).filter((status) => status.startsWith("2"));
+
+    expect(
+      [...operations.values()].map((operation) => [
+        operation.operationId,
+        successStatusesOf(operation),
+      ]),
+    ).toEqual(
+      [...operations.values()].map((operation) => [
+        operation.operationId,
+        SUCCESS_STATUSES[operation.operationId!] ?? ["200"],
+      ]),
+    );
+  });
+
+  it("全操作の成功の応答は、本文のない204を除いて本文の定義を持つ", () => {
+    const successResponses = [...operations.values()].flatMap((operation) =>
+      Object.entries(operation.responses)
+        .filter(([status]) => status.startsWith("2"))
+        .map(([status, response]) => [operation.operationId, status, response] as const),
+    );
+
+    expect(
+      successResponses.map(([operationId, status, { content }]) => [
+        operationId,
+        status,
+        Object.values(content ?? {}).map(({ schema }) => schema !== undefined),
+      ]),
+    ).toEqual(
+      successResponses.map(([operationId, status]) => [
+        operationId,
+        status,
+        status === "204" ? [] : [true],
+      ]),
+    );
+  });
+
+  it("全操作は、失敗の応答をProblem Detailsの本文で出す", () => {
+    const failureMediaTypesOf = (operation: Operation) =>
+      Object.entries(operation.responses)
+        .filter(([status]) => /^[45]/.test(status))
+        .map(([, response]) => Object.keys(response.content ?? {}));
+
+    expect(
+      [...operations.values()].map((operation) => [
+        operation.operationId,
+        failureMediaTypesOf(operation).length > 0 &&
+          failureMediaTypesOf(operation).every(
+            (mediaTypes) => mediaTypes.join() === "application/problem+json",
+          ),
+      ]),
+    ).toEqual([...operations.values()].map((operation) => [operation.operationId, true]));
+  });
+
+  it("Accountsに依存する操作だけが、Accountsの失敗の502・503・504を出す", () => {
+    const dependencyStatusesOf = (operation: Operation) =>
+      Object.keys(operation.responses).filter((status) => ["502", "503", "504"].includes(status));
+    const dependentOperations = [...operations.values()]
+      .filter((operation) => dependencyStatusesOf(operation).length > 0)
+      .toSorted((left, right) => left.operationId!.localeCompare(right.operationId!));
+
+    expect(
+      dependentOperations.map((operation) => [
+        operation.operationId,
+        dependencyStatusesOf(operation),
+      ]),
+    ).toEqual(
+      ACCOUNTS_DEPENDENT_OPERATION_IDS.map((operationId) => [operationId, ["502", "503", "504"]]),
+    );
+  });
+
+  it.each(ROUTE_AUTHORIZATIONS)(
+    "%s %s は、%s の分類の認証の失敗と、レート制限の失敗を出す",
+    (method, path, authorization) => {
+      const statuses = Object.keys(operations.get(`${method} ${openApiPathOf(path)}`)!.responses);
+
+      expect({
+        401: statuses.includes("401"),
+        429: statuses.includes("429"),
+      }).toEqual({ 401: !UNAUTHENTICATED_AUTHORIZATIONS.includes(authorization), 429: true });
+    },
+  );
+
+  it("公開の取得は、退会済みの本人の要求を拒否する403を出す", () => {
+    const optionalReadOperations = ROUTE_AUTHORIZATIONS.filter(
+      ([, , authorization]) => authorization === "OPTIONAL_READ",
+    ).map(([method, path]) => operations.get(`${method} ${openApiPathOf(path)}`)!);
+
+    expect(optionalReadOperations).toHaveLength(6);
+    expect(
+      optionalReadOperations.map((operation) => [
+        operation.operationId,
+        Object.keys(operation.responses).includes("403"),
+      ]),
+    ).toEqual(optionalReadOperations.map((operation) => [operation.operationId, true]));
+  });
+
+  it("本文を受ける操作は、本文の容量・形式・検証の失敗の413・415・422を出す", () => {
+    const operationsWithBody = [...operations.values()].filter(
+      (operation) => operation.requestBody !== undefined,
+    );
+
+    expect(
+      operationsWithBody.map((operation) => [
+        operation.operationId,
+        ["413", "415", "422"].filter((status) => status in operation.responses),
+      ]),
+    ).toEqual(
+      operationsWithBody.map((operation) => [operation.operationId, ["413", "415", "422"]]),
+    );
+  });
+
+  it("Problem Detailsは、途中まで確定した位置や失敗した要素を示す拡張項目を任意の項目として出す", () => {
+    const problemDetails = document.components?.schemas?.ProblemDetails as {
+      properties: Record<string, unknown>;
+      required: string[];
+    };
+    const extensionNames = [
+      "itemIndexes",
+      "evaluationMonths",
+      "lastCompletedMonth",
+      "lastCompletedRow",
+      "lastCompletedEntry",
+    ];
+
+    expect(Object.keys(problemDetails.properties)).toEqual(expect.arrayContaining(extensionNames));
+    expect(problemDetails.required).not.toEqual(expect.arrayContaining(extensionNames));
+  });
+
+  it("直接評価の宛先は、4種類の宛先の入力の定義を出す", () => {
+    const preview = operations.get("QUERY /api/v1/direct-evaluations/preview")!;
+    const body = preview.requestBody?.content["application/json"]?.schema as {
+      properties: { entries: { items: { properties: { recipient: { oneOf?: unknown[] } } } } };
+    };
+
+    expect(body.properties.entries.items.properties.recipient.oneOf).toHaveLength(4);
+  });
+
+  it("OAuthのscopeは、外部アプリが求められるscopeを全て説明する", () => {
+    const oauth = document.components?.securitySchemes?.oauth as {
+      flows: { authorizationCode: { scopes: Record<string, string> } };
+    };
+
+    expect(Object.keys(oauth.flows.authorizationCode.scopes).toSorted()).toEqual(
+      [...OAUTH_SCOPES].toSorted(),
+    );
+  });
+
+  it("配列は、要求・応答とも要素の定義を出す", () => {
+    expect(untypedArrayPathsOf(document)).toEqual([]);
+  });
+
+  it("金額・最小単位・倍率・係数は、共通の十進数の定義で、仕様の書式と例を出す", () => {
+    const decimal = document.components?.schemas?.Decimal as {
+      type: string;
+      pattern: string;
+      examples: string[];
+    };
+    const pattern = new RegExp(decimal.pattern);
+    const pointHistory = document.components?.schemas?.PointHistoryBody as {
+      properties: { data: { items: { properties: { changes: { items: unknown } } } } };
+    };
+    const transfer = operations.get("POST /api/v1/me/transfers")!;
+
+    expect(decimal).toMatchObject({ type: "string", examples: expect.any(Array) });
+    expect(decimal.examples.every((example) => pattern.test(example))).toBe(true);
+    expect(
+      ["0", "1", "0.5", "1234.5", "-1.25", "123456789012345678901234567890.1234"].map((text) =>
+        pattern.test(text),
+      ),
+    ).toEqual([true, true, true, true, true, true]);
+    expect(
+      ["01", ".5", "1.", "+1", "1,000", "1e3", "1.00000", "1000000000000000000000000000000"].map(
+        (text) => pattern.test(text),
+      ),
+    ).toEqual([false, false, false, false, false, false, false, false]);
+    expect(pointHistory.properties.data.items.properties.changes.items).toMatchObject({
+      properties: { deltaAmount: { $ref: "#/components/schemas/Decimal" } },
+    });
+    expect(transfer.requestBody?.content["application/json"]?.schema).toMatchObject({
+      properties: {
+        amount: { type: "string", pattern: decimal.pattern, examples: expect.any(Array) },
+      },
+    });
+  });
+
+  it("バッジは、Shields.ioのエンドポイントの形の本文を出す", () => {
+    const badge = operations.get(
+      "GET /api/v1/users/{userId}/points/{evaluationCriterionId}/badge",
+    )!;
+
+    expect(schemaRefOf(badge, "200", "application/json")).toBe("PointBadge");
+    expect(document.components?.schemas?.PointBadge).toMatchObject({
+      properties: { schemaVersion: { const: 1 } },
+      required: expect.arrayContaining(["schemaVersion", "label", "message"]),
+    });
   });
 
   it("本文を検証する操作は、requestBodyを必須として出し、本文のない操作には出さない", () => {

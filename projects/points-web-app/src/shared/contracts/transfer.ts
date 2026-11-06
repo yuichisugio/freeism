@@ -1,5 +1,6 @@
 import * as v from "valibot";
 
+import { decimalSchema } from "./decimal";
 import { successBodySchema } from "./success-body";
 
 /**
@@ -13,10 +14,10 @@ export const transferViewEntries = {
   evaluationCriterion: v.object({
     evaluationCriterionId: v.string(),
     name: v.string(),
-    minimumUnit: v.string(),
+    minimumUnit: decimalSchema,
   }),
-  amount: v.string(),
-  balanceAfter: v.string(),
+  amount: decimalSchema,
+  balanceAfter: decimalSchema,
 };
 
 /**
@@ -45,8 +46,8 @@ export const transferPreviewBodySchema = v.pipe(
 const transferResultSchema = v.object({
   firstLedgerEntryId: v.string(),
   evaluationCriterionId: v.string(),
-  amount: v.string(),
-  balanceAfter: v.string(),
+  amount: decimalSchema,
+  balanceAfter: decimalSchema,
   recipientUserId: v.string(),
   createdAt: v.string(),
 });

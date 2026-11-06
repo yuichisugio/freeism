@@ -2,7 +2,7 @@ import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 
-import type { PointsErrorCode, ProblemFieldError } from "../../shared/contracts/problem-details";
+import type { PointsErrorCode, ProblemDetails } from "../../shared/contracts/problem-details";
 import type { RejectedWinner } from "../domain/settlements/settlement";
 import type { RequestIdEnv } from "./api-env";
 
@@ -69,25 +69,27 @@ const PROBLEM_TYPES = {
 } as const satisfies Record<PointsErrorCode, { status: ContentfulStatusCode; title: string }>;
 
 /**
- * Problem Detailsに加える入力エラー・各操作で定めた補足情報と、応答ヘッダー。
- * `itemIndexes`は、まとめての操作で失敗した要素の0から始まる位置とする。
- * `status`は、同じコードで原因ごとに分ける状態コードとし、省略時はコードの既定の状態コードとする。
- * `evaluationMonths`・`lastCompletedMonth`は、月別設定の失敗した月と、途中の月で失敗したときに確定済みの最後の月とする。
- * `lastCompletedRow`は、CSVの途中の行で確定に失敗したときに確定済みの最後の行番号とする。
- * `lastCompletedEntry`は、直接評価の途中の件で確定に失敗したときに確定済みの最後の件の1から始まる番号とする。
+ * Problem Detailsに加える拡張項目と、応答の状態コード・ヘッダー。
+ * 拡張項目の意味は、`shared/contracts`のProblem Detailsの本文の定義に書く。
  * `rejectedWinners`は、精算で拒否した落札者の位置と理由とする。
+ * `status`は、同じコードで原因ごとに分ける状態コードとし、省略時はコードの既定の状態コードとする。
+ * @see ../../shared/contracts/problem-details.ts
  */
-interface ProblemExtension {
-  errors?: ProblemFieldError[];
-  itemIndexes?: number[];
+type ProblemExtension = Partial<
+  Pick<
+    ProblemDetails,
+    | "errors"
+    | "itemIndexes"
+    | "evaluationMonths"
+    | "lastCompletedMonth"
+    | "lastCompletedRow"
+    | "lastCompletedEntry"
+  >
+> & {
   rejectedWinners?: RejectedWinner[];
-  evaluationMonths?: string[];
-  lastCompletedMonth?: string;
-  lastCompletedRow?: number;
-  lastCompletedEntry?: number;
   status?: ContentfulStatusCode;
   headers?: Record<string, string>;
-}
+};
 
 /**
  * Points独自APIの失敗を、応答のコードを持たせて投げる例外。

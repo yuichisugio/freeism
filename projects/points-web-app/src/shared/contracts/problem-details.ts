@@ -64,9 +64,13 @@ export type PointsErrorCode = (typeof POINTS_ERROR_CODES)[number];
 // --------------------------------------------------
 
 /**
- * Problem Detailsの共通の項目。
- * 各操作の拡張項目は、この項目に加えて返す。
+ * Problem Detailsの共通の項目と、複数の操作が返す任意の拡張項目。
+ * 操作に固有の拡張項目は、`extendedProblemDetailsSchema()`でこの項目に加える。
  * `errors`の`row`はCSVの見出しを1行目とする行番号、`field`は項目名とする。
+ * `itemIndexes`は、まとめての操作で失敗した要素の0から始まる位置とする。
+ * `evaluationMonths`・`lastCompletedMonth`は、月別設定の失敗した月と、途中の月で失敗したときに確定済みの最後の月とする。
+ * `lastCompletedRow`は、CSVの途中の行で確定に失敗したときに確定済みの最後の行番号とする。
+ * `lastCompletedEntry`は、直接評価の途中の件で確定に失敗したときに確定済みの最後の件の1から始まる番号とする。
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#失敗時の応答
  */
 const problemDetailsEntries = {
@@ -87,6 +91,11 @@ const problemDetailsEntries = {
       }),
     ),
   ),
+  itemIndexes: v.optional(v.array(v.pipe(v.number(), v.integer()))),
+  evaluationMonths: v.optional(v.array(v.string())),
+  lastCompletedMonth: v.optional(v.string()),
+  lastCompletedRow: v.optional(v.pipe(v.number(), v.integer())),
+  lastCompletedEntry: v.optional(v.pipe(v.number(), v.integer())),
 };
 
 /**

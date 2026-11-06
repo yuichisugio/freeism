@@ -2,7 +2,10 @@ import { Hono } from "hono";
 import { describeRoute, resolver } from "hono-openapi";
 import * as v from "valibot";
 
-import type { TargetRevision } from "../../../shared/contracts/managed-target";
+import {
+  type TargetRevision,
+  targetRevisionBodySchema,
+} from "../../../shared/contracts/managed-target";
 import {
   pointPackageBodySchema,
   type PointPackageDetail,
@@ -24,7 +27,7 @@ import { auditContextOf } from "../audit-context";
 import { optionalReadScope, requireScope, sessionUserOf } from "../auth/authentication-middleware";
 import { requireIdempotencyKey } from "../middleware/idempotency-key-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
-import { problemResponses, requestValidator } from "../openapi";
+import { jsonResponse, problemResponses, requestValidator, VALIDATION_PROBLEMS } from "../openapi";
 import { pointPackageNameSchema } from "../../../shared/schemas/managed-target";
 import { deleteQuerySchema } from "../request-schemas";
 import {
@@ -92,7 +95,20 @@ export function createPointPackageRoutes(dependencies: PointPackageRouteDependen
   return new Hono<V1Env>()
     .post(
       "/point-packages",
-      describeRoute({ operationId: "createPointPackage", summary: "Create a point package" }),
+      describeRoute({
+        operationId: "createPointPackage",
+        summary: "Create a point package",
+        responses: {
+          201: jsonResponse("The created point package", targetRevisionBodySchema),
+          ...problemResponses({
+            400: "Malformed request or Idempotency-Key required",
+            403: "Insufficient scope, account closed, or request origin rejected",
+            404: "A component does not exist or cannot be viewed",
+            409: "The package expansion exceeds the limit, or Idempotency-Key reused",
+            ...VALIDATION_PROBLEMS,
+          }),
+        },
+      }),
       requireScope("points:edit"),
       jsonBody(),
       requestValidator("json", pointPackageCreateSchema, validationHook),
@@ -136,13 +152,9 @@ export function createPointPackageRoutes(dependencies: PointPackageRouteDependen
           },
           ...problemResponses({
             400: "Malformed request",
-            401: "Invalid access token",
             404: "The point package does not exist, or is private and the viewer cannot manage it",
             409: "The package expansion exceeds the count or safe integer limit",
-            413: "Request body too large",
-            415: "Content type unsupported",
-            422: "Validation failed",
-            429: "Rate limited",
+            ...VALIDATION_PROBLEMS,
           }),
         },
       }),
@@ -168,7 +180,20 @@ export function createPointPackageRoutes(dependencies: PointPackageRouteDependen
     )
     .patch(
       "/point-packages/:pointPackageId",
-      describeRoute({ operationId: "updatePointPackage", summary: "Update a point package" }),
+      describeRoute({
+        operationId: "updatePointPackage",
+        summary: "Update a point package",
+        responses: {
+          200: jsonResponse("The updated point package", targetRevisionBodySchema),
+          ...problemResponses({
+            400: "Malformed request",
+            403: "Insufficient scope, permission denied, account closed, or request origin rejected",
+            404: "The point package or a component does not exist",
+            409: "Version conflict or the package expansion exceeds the limit",
+            ...VALIDATION_PROBLEMS,
+          }),
+        },
+      }),
       requireScope("points:admin"),
       jsonBody(),
       requestValidator("json", patchSchema, validationHook),
@@ -188,7 +213,20 @@ export function createPointPackageRoutes(dependencies: PointPackageRouteDependen
     )
     .delete(
       "/point-packages/:pointPackageId",
-      describeRoute({ operationId: "deletePointPackage", summary: "Delete a point package" }),
+      describeRoute({
+        operationId: "deletePointPackage",
+        summary: "Delete a point package",
+        responses: {
+          204: { description: "Deleted the point package" },
+          ...problemResponses({
+            400: "Malformed request",
+            403: "Insufficient scope, permission denied, account closed, or request origin rejected",
+            404: "The point package does not exist",
+            409: "Version conflict or the point package is in use",
+            ...VALIDATION_PROBLEMS,
+          }),
+        },
+      }),
       requireScope("points:admin"),
       requestValidator("query", deleteQuerySchema, validationHook),
       async (c) => {

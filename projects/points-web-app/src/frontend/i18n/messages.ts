@@ -61,6 +61,55 @@ export interface Messages {
     docsApi: string;
     licenses: string;
   };
+  /** OSSライセンスの画面。 */
+  licenses: {
+    pointsTitle: string;
+    pointsDescription: string;
+    sourceCode: string;
+    dependenciesTitle: string;
+    dependenciesDescription: string;
+    /** ライセンス名が不明な依存の表示。 */
+    unknownLicense: string;
+    /** `{package}`はパッケージ名とバージョン。 */
+    npmPage: string;
+    licenseText: string;
+    empty: string;
+    loadFailed: string;
+  };
+  /** 規約・ポリシー・ドキュメントの画面。 */
+  documents: {
+    /** `{date}`はUTCの`YYYY-MM-DD`。 */
+    lastUpdated: string;
+    contents: string;
+    sections: string;
+    backToHome: string;
+    searchLabel: string;
+    searchPlaceholder: string;
+    searchSubmit: string;
+    searchResults: string;
+    /** 検索結果の見出し。`{page}`はページ名、`{section}`は章名。 */
+    searchResultTitle: string;
+    /** `{count}`は見つかった章の数。 */
+    searchFound: string;
+    searchEmpty: string;
+    /** 本文の遅延読み込みの失敗。 */
+    searchFailed: string;
+    apiOperationsTitle: string;
+    /** `/openapi.json`へのリンクの前に置く説明。 */
+    apiOperationsDescription: string;
+    apiOperationsFailed: string;
+    /** 操作の認証の区別。 */
+    apiAccess: {
+      /** AuthorizationヘッダーとCookieを使わない操作。 */
+      none: string;
+      /** 認証を任意とする公開の取得。 */
+      optional: string;
+      /** Points画面のCookieセッションだけを受け付ける操作。 */
+      cookieSession: string;
+      /** `{scope}`はOAuthのscope。 */
+      scope: string;
+    };
+  };
   /** Points独自APIのエラーコードごとの説明。 */
   errorCodes: Record<PointsErrorCode, string>;
   /** 入力エラー（`errors[].code`）のコードごとの説明。辞書にないコードは、APIの英語の説明を表示する。 */
@@ -149,7 +198,8 @@ export interface Messages {
     /** `{count}`は未読の通知の総数。 */
     unreadNotifications: string;
     introTitle: string;
-    intro: string;
+    /** 未ログインのホームの紹介の段落。 */
+    intro: string[];
     search: string;
     docs: string;
     title: string;

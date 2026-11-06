@@ -11,7 +11,7 @@ import type { OAuthClientRepository } from "../../usecases/ports/oauth-client-re
 import type { V1Env } from "../api-env";
 import { requireCookieSession } from "../auth/authentication-middleware";
 import { jsonBody, validationHook } from "../middleware/json-body-middleware";
-import { problemResponses, requestValidator } from "../openapi";
+import { problemResponses, requestValidator, VALIDATION_PROBLEMS } from "../openapi";
 import { successResponse } from "../success-response";
 
 /**
@@ -53,13 +53,9 @@ export function createOAuthConsentRoutes({
         },
         ...problemResponses({
           400: "Malformed request, or the signed query is tampered or expired",
-          401: "Authentication required",
           403: "Account closed or request origin rejected",
           404: "Client not found or disabled",
-          413: "Request body too large",
-          415: "Content type unsupported",
-          422: "Validation failed",
-          429: "Rate limited",
+          ...VALIDATION_PROBLEMS,
         }),
       },
     }),

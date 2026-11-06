@@ -2,7 +2,7 @@ import { bodyLimit } from "hono/body-limit";
 import { createMiddleware } from "hono/factory";
 import * as v from "valibot";
 
-import { documentMiddleware, REQUIRED_REQUEST_BODY } from "../openapi";
+import { documentMiddleware, requiredRequestBody } from "../openapi";
 import { ProblemError } from "../problem-details";
 import { validationHook } from "./json-body-middleware";
 
@@ -33,7 +33,7 @@ const BOUNDARY_PARAMETER = /;\s*boundary=/i;
  * multipart本文の形式と容量を、`sValidator('form', ...)`で解析する前に検査するミドルウェアを作る。
  * `Content-Type`の欠落は400、multipartでない・`boundary`がない本文は415、上限を超える本文は解析する前に413で拒否する。
  * QUERYでは、対応する問い合わせ形式を`Accept-Query`で示す。
- * 本文を必ず求めるため、OpenAPIの`requestBody`を必須として出す。
+ * 本文を必ず求めるため、OpenAPIの`requestBody`を必須として出し、413・415の失敗を出す。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#csvの要求形式と容量上限
  * @see ./multipart-request.worker.test.ts
  * @see ../openapi.test.ts
@@ -55,7 +55,7 @@ export function multipartBody() {
       }
       return limitBody(c, next);
     }),
-    REQUIRED_REQUEST_BODY,
+    requiredRequestBody("Request body or file too large"),
   );
 }
 

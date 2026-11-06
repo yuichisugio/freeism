@@ -49,7 +49,11 @@ function IntroHome() {
   const openLogin = useOpenLogin();
   return (
     <PageLayout title={messages.home.introTitle}>
-      <p className="mt-2">{messages.home.intro}</p>
+      {messages.home.intro.map((paragraph) => (
+        <p key={paragraph} className="mt-2">
+          {paragraph}
+        </p>
+      ))}
       <div className="mt-4 flex flex-wrap gap-2">
         <Link to="/search" className={buttonVariants({ variant: "primary" })}>
           {messages.home.search}

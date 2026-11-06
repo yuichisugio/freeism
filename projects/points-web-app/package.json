@@ -5,11 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vp dev",
-    "build": "vp build",
+    "build": "pnpm run openapi:generate && vp build",
     "check": "vp check --deny-warnings",
     "knip": "knip",
     "test": "vp test --project unit --project frontend --project worker",
-    "test:integration": "vp build && vp test --project integration --no-file-parallelism",
+    "test:integration": "pnpm run build && vp test --project integration --no-file-parallelism",
     "test:coverage": "vp test run --project unit --project frontend --project worker --coverage",
     "test:e2e": "playwright test",
     "db:generate": "drizzle-kit generate",
