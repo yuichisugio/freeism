@@ -1,4 +1,13 @@
-# Freeism Markets Web App v0.3 仕様
+# Freeism Markets v0.3 仕様
+
+- [Freeism Markets v0.3 仕様](#freeism-markets-v03-仕様)
+  - [新しい機能](#新しい機能)
+    - [入札・価格方式](#入札価格方式)
+    - [pointの扱い](#pointの扱い)
+    - [画像添付](#画像添付)
+    - [ポイント方式](#ポイント方式)
+    - [入札方式](#入札方式)
+    - [その他](#その他)
 
 ## 新しい機能
 
@@ -8,8 +17,7 @@
 - VCG系
 - reverse Auction
 - 需要側の報酬が時間で増える市場方式
-
-v0.2はmulti-unit uniform-priceだけを実装する。
+- v0.2はmulti-unit uniform-priceだけを実装する。
 
 ### pointの扱い
 

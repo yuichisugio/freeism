@@ -5,7 +5,11 @@
   - [実装する理由](#実装する理由)
   - [方針](#方針)
   - [新しい仕様](#新しい仕様)
+    - [Cloudflare Workflows or Cloudflare Queueを使った再計算の非同期化](#cloudflare-workflows-or-cloudflare-queueを使った再計算の非同期化)
+    - [データ取得APIの統合](#データ取得apiの統合)
+    - [Marketsに非公開情報を返さない](#marketsに非公開情報を返さない)
     - [非公開の評価軸・パッケージ・OAuthクライアントへの招待機能](#非公開の評価軸パッケージoauthクライアントへの招待機能)
+    - [Accounts連携の回数制限](#accounts連携の回数制限)
     - [公開API](#公開api)
     - [Fediverse化する](#fediverse化する)
     - [他の無料主義アプリと評価軸ポイントの互換性を持たせる方法](#他の無料主義アプリと評価軸ポイントの互換性を持たせる方法)
@@ -39,6 +43,17 @@
 - その設計にする理由
   - 再計算が何度も起こってしまうUXが悪い。
   - サーバーの負荷がかかるし、他ユーザーの残高も上下が多くなるため
+
+### データ取得APIの統合
+
+- 説明
+  - 現在はパッケージと評価軸で分かれている
+    - パッケージ：`QUERY /api/v1/point-packages/{pointPackageId}`
+    - 評価軸：`QUERY /api/v1/evaluation-criteria/{evaluationCriterionId}`
+  - それを、`QUERY /api/v1/details/`みたいな名前でボディで取得したい評価軸やパッケージのIDを複数指定して一括で取得できるようにしたい
+
+- その設計にする理由
+  - Marketsからデータを取得する際に複数回のHTTPリクエストが必要になるため。
 
 ### Marketsに非公開情報を返さない
 
