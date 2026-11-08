@@ -427,7 +427,6 @@
 	"data": {
 		"commandId": "Uakgb_J5m9g-0JDMbcJqL",
 		"version": 43,
-		"bidSeq": 108,
 		"acceptedPriceTickCount": "16",
 		"quantity": 2
 	},
@@ -588,14 +587,6 @@ flowchart TD
 - 精算の状態は`PLANNED -> DEBITING -> DEBITED -> FINALIZING -> SETTLED`と進む。
   - 失敗は`SETTLEMENT_RETRYABLE`、`SETTLEMENT_MANUAL_ACTION_REQUIRED`、即時購入専用の`FAILED_RESTORED`として保持する。
 
-- 精算は次の段で進む。
-  1. `END_OF_AUCTION | BUY_NOW`、オークションのバージョン、締切時点、保存した計算条件、精算計画のハッシュを検証する。`BUY_NOW`は要求全数量と固定した即決価格・確保IDも照合する。
-  2. 元の締切時点の集合から落札者・数量・落札価格を決め、Markets Workerが軸別の必要額を計算する。
-  3. 各人の固定した支払名義と有効な利用者トークンを確認し、全落札者の一括引き落としを一つの要求でPointsへ送る。
-  4. `END_OF_AUCTION`で認可無効・残高不足の確定的拒否を受けたら、要求内の拒否された人だけを除外し、同じ締切時点から数量・価格を再計算する。変更後の内容には新しい要求・キーを使う。`BUY_NOW`は別の購入者へ振り替えず、全数量を失敗とする。
-  5. 一括引き落としの成功を受けたら`settlement`の`debitStatus`を`DEBITED`にして`debitedAt`を保存し、配分・商材スナップショット・落札証明・精算結果を確定する。`BUY_NOW`では落札証明の確定後に内部CASで確保を`SETTLED`へ進める。
-  6. outboxを完了にする。Points成功後のMarkets障害は、同じ`settlement`から確定を再開する。
-
 ```mermaid
 flowchart TD
   A["元の締切時点と保存条件で全落札者・必要額を計算"] --> B["全員分を一括で引き落とす<br/>固定名義・利用者トークン・DPoP・同じキーを送る"]
@@ -641,8 +632,6 @@ flowchart TD
 
 ### リアルタイム配信
 
-- DOのメモリとWebSocketのattachmentはキャッシュと接続状態であり、eviction後にD1から再構築できなければならない。
-
 - 1つのオークションにつき1つの`AuctionRoom` Durable Objectを割り当てる。
   - DO IDは`auctionId`から決定論的に導き、任意の利用者の入力をそのまま名前にしない。
   - AuctionRoomは初回の閲覧・接続・入札時に遅延初期化し、使われないオークションのDOを大量に作らない。
@@ -657,8 +646,7 @@ flowchart TD
   4. commit result
   5. WebSocket broadcast
 
-- オークションの開始前の編集・取消、入札、自動入札、即決、ウォッチリスト、評価は、認証済みのHTTPで行う。
-  - 入札は認証済みのHTTPからHono経由でAuctionRoomのコマンドとして送る。
+- 入札は認証済みのHTTPからHono経由でAuctionRoomのコマンドとして送る。
 
 - WebSocketは購読専用とし、クライアントからドメインコマンドを受け付けない。
   - 更新操作のエラーはWebSocket内の独自の応答で返さず、HTTPのProblem Detailsで返す。
@@ -667,11 +655,6 @@ flowchart TD
   - Durable ObjectのHibernation WebSocket APIを使い、`acceptWebSocket`で受け付ける。
 
 - アップグレード時に、ホスト限定のMarketsセッション、Origin、Fetch Metadata、オークションの公開可否、利用者IDを検査する。
-  - URLのクエリへアクセストークン、セッショントークン、クライアントシークレットを入れない。
-  - クエリのトークンによる認証は受け付けない。
-
-- attachmentは`connectionId`、`auctionId`、`marketsUserId`、最後に送信したバージョン／seqだけを持つ。
-  - シークレット、自動入札の上限、セッション、巨大なスナップショットを入れない。
 
 - `setTimeout`、`setInterval`、独自のハートビートでDOを起こし続けない。
   - その理由
@@ -686,15 +669,29 @@ flowchart TD
 	"type": "auction.updated",
 	"auctionId": "V1StGXR8_Z5jdHi6B-myT",
 	"version": 43,
-	"bidSeq": 108,
 	"occurredAt": "2026-07-11T12:00:00.000Z",
-	"data": {}
+	"data": {
+		"eventType": "BID",
+		"marketsUserId": "Uakgb_J5m9g-0JDMbcJqL",
+		"priceTickCount": "16",
+		"quantity": 2,
+		"bidType": "MANUAL"
+	}
 }
 ```
 
+- `data`は`auction_event.payload`と同じ、公開できる差分とする。
+  - `eventType`を必ず入れる。
+  - `BID`は、入札者の`marketsUserId`、到達した`priceTickCount`、`quantity`、`bidType`を入れる。
+  - 自動入札の上限、支払名義、残高は入れない。
+  - 購読者は、この入札を入札履歴へ足し、その入札者の公開中の入札額と数量をこの値へ置き換える。
+  - 暫定の順位は、読み込み済みの入札状態にこの差分を反映して求める。
+  - `STATUS_CHANGED`は`status`を入れる。
+  - `EXTENDED`は`endAt`と`extensionCount`を入れる。
+
 - クライアントのフレーム（イベント）は4KiB以下とし、公開できる差分だけを持つ。
 
-- イベントは`version`と`bidSeq`を持ち、どちらも単調に増やす。
+- イベントは、その出来事の時点の`version`を持つ。
 
 ## 落札証明
 
@@ -1830,7 +1827,7 @@ upgrade-insecure-requests
 
 - 並行更新の検査には`expectedVersion`を使う。
 
-- オークションのイベントの連番は`bidSeq`、同額での到達順は`reachedSequence`とする。
+- 同額での到達順は`reachedSequence`とする。
 
 - stateやstatusのenumはドメインごとに1語へそろえ、真偽値の組み合わせで状態機械を表さない。
 
@@ -1936,7 +1933,7 @@ upgrade-insecure-requests
 
 - 不変または追記専用とするテーブルは、D1でUPDATEとDELETEを拒否する。
 
-- コマンド、seq、精算計画のハッシュ、冪等キーはD1で一意にする。
+- コマンド、精算計画のハッシュ、冪等キーはD1で一意にする。
   - 条件付きUPDATEが0行の場合を成功として扱わない。
 
 - 監査イベントと経済履歴を消さない。
@@ -2312,7 +2309,6 @@ AuctionRoomが受理したオークションのコマンドを保存する。
 | ----------------- | ----------------------------------- | ----------------------------------------- |
 | `id`              | 標準Nano ID                         | PK                                        |
 | `auctionId`       | 標準Nano ID                         | `auction.id`へのFK                        |
-| `bidSeq`          | Integer                             | 対応する`auction_event`の`bidSeq`         |
 | `commandId`       | String                              | このイベントを生んだコマンドの`commandId` |
 | `marketsUserId`   | 標準Nano ID                         | 入札者。`markets_user.id`へのFK           |
 | `bidType`         | Enum（`MANUAL`、`AUTO`）            | 入札の種類                                |
@@ -2323,8 +2319,7 @@ AuctionRoomが受理したオークションのコマンドを保存する。
 
 - 不変とし、落札後も更新しない。
 
-- `(auctionId, bidSeq)`をD1で一意にする。
-  - サーバーがオークション内で`bidSeq`と`reachedSequence`を単調に増やす。
+- サーバーがオークション内で`reachedSequence`を単調に増やす。
 
 - `bidType`はイベントの価格へ到達した方法を表す。
   - `MANUAL`は、コマンドの手動価格へ到達したイベントとする。
@@ -2337,23 +2332,20 @@ AuctionRoomが受理したオークションのコマンドを保存する。
 
 ### `auction_event`
 
-オークションの公開イベントを、オークション内の連番で保存する。
+オークションの公開イベントを保存する。
 
 | 列           | 型                                          | 説明                            |
 | ------------ | ------------------------------------------- | ------------------------------- |
 | `id`         | 標準Nano ID                                 | PK                              |
 | `auctionId`  | 標準Nano ID                                 | `auction.id`へのFK              |
-| `bidSeq`     | Integer                                     | オークション内のイベントの連番  |
 | `version`    | Integer                                     | イベントの時点の`version`       |
 | `eventType`  | Enum（`BID`、`STATUS_CHANGED`、`EXTENDED`） | イベントの種類                  |
 | `bidId`      | 標準Nano ID（NULL可）                       | `BID`のとき`bid.id`へのFK。一意 |
-| `payload`    | JSON                                        | 公開できる差分                  |
+| `payload`    | JSON                                        | 公開できる差分。WebSocketの`data`と同じ |
 | `occurredAt` | DateTime                                    | 発生日時                        |
 
-- `(auctionId, bidSeq)`をD1で一意にする。
-  - 入札、状態の遷移（開始・終了・取消）、終了間際の延長を、同じ連番で記録する。
-
-- `BID`の行の`bidSeq`は、`bidId`の`bid`と同じ値とする。
+- 入札、状態の遷移（開始・終了・取消）、終了間際の延長を記録する。
+  - `BID`の行は`bidId`で`bid`を参照する。
 
 - 追記専用とする。
 
@@ -3078,4 +3070,4 @@ PRとmerge queueでは次を実行する。
 - 精算はCloudflare Workflowを使わず、AuctionRoomのアラームとMarkets D1の精算の状態で進める。
 - D1のテーブル名はsnake_caseの単数形とし、全テーブルの列と制約を「テーブル・データ構造」にまとめる。
 - 評価は落札証明ごとに付け、`trade_review`は`(auctionProofId, reviewerMarketsUserId)`で一意にする。
-- 計算条件は`auction`の列に保存し、構成する評価軸はJSONの`pointPackageComponents`にまとめる。精算計画は`settlement`の列に保存する。終了時点の入札の集合は`bid`と`auction.endAt`から求める。CSVエクスポートは提供しない。障害、5xx率、使用量の通知はCloudflareのNotificationを使う。WebSocketの接続数のスロットは保存しない。精算の補助的な外向き接続に同時6件の上限は設けない。
+- 計算条件は`auction`の列に保存し、構成する評価軸はJSONの`pointPackageComponents`にまとめる。精算計画は`settlement`の列に保存する。終了時点の入札の集合は`bid`と`auction.endAt`から求める。CSVエクスポートは提供しない。障害、5xx率、使用量の通知はCloudflareのNotificationを使う。WebSocketの接続数のスロットは保存しない。精算の補助的な外向き接続に同時6件の上限は設けない。WebSocketのattachmentは使わない。公開イベントに`bidSeq`は持たない。WebSocketの`data`には、入札なら入札者と到達価格・数量・`bidType`、状態変化なら`status`、延長なら`endAt`と`extensionCount`を入れる。
