@@ -30,15 +30,24 @@
     - [通知の閲覧と保存](#通知の閲覧と保存)
     - [通知の公開範囲](#通知の公開範囲)
     - [通知APIと確定処理](#通知apiと確定処理)
+      - [`QUERY /api/v1/me/notifications`](#query-apiv1menotifications)
+      - [`QUERY /api/v1/me/notifications/{notificationId}`](#query-apiv1menotificationsnotificationid)
+      - [`PATCH /api/v1/me/notifications/{notificationId}`](#patch-apiv1menotificationsnotificationid)
+      - [`POST /api/v1/me/notifications/read-all`](#post-apiv1menotificationsread-all)
+      - [`DELETE /api/v1/me/notifications/{notificationId}`](#delete-apiv1menotificationsnotificationid)
+      - [`QUERY /api/v1/announcements`](#query-apiv1announcements)
+      - [`QUERY /api/v1/announcements/preview`](#query-apiv1announcementspreview)
+      - [`POST /api/v1/announcements`](#post-apiv1announcements)
     - [通知の具体例と確認事項](#通知の具体例と確認事項)
   - [履歴](#履歴)
     - [概要](#概要)
     - [相互評価](#相互評価)
     - [匿名発送](#匿名発送)
     - [落札証明](#落札証明)
-      - [対面での受け渡し](#対面での受け渡し)
+      - [アカウントで確認する方法](#アカウントで確認する方法)
+      - [トークンによる検証](#トークンによる検証)
+    - [対面での受け渡し](#対面での受け渡し)
   - [対面決済・QR決済](#対面決済qr決済)
-  - [GitHub連携の決済](#github連携の決済)
   - [多言語に対応](#多言語に対応)
   - [アクセシビリティ](#アクセシビリティ)
   - [利用規約](#利用規約)
@@ -1185,13 +1194,16 @@ flowchart TD
 - 配分ごとに落札証明を作る。
 
 - 落札の証明方法
-  1. MarketsがAccountsから直接取得した連携アカウントを取得できる
-     - Points経由で取得しない
-     - MarketsがAccountsのOAuthクライアントになる
-     - また、Marketsのユーザーごとの個人プロフィールも用意して、そこにメルカリなどのユーザー名・ユーザーIDを記載して確認する
+  1. アカウントで確認する方法
   2. トークンによる検証
-     - 検証できるトークン付きURLを貼り付けられるのは落札者だけである、という考え方に基づく。
-     - 落札者が外部ECの注文メモに検証用URLを貼り、出品者がMarketsの管理画面でそのURLを開くと、クエリの`token`で落札証明を確認できる。
+
+#### アカウントで確認する方法
+
+- 概要
+  - MarketsがAccountsから直接取得した連携アカウントを取得できる
+  - Points経由で取得しない
+  - MarketsがAccountsのOAuthクライアントになる
+  - また、Marketsのユーザーごとの個人プロフィールも用意して、そこにメルカリなどのユーザー名・ユーザーIDを記載して確認する
 
 - 落札証明は未ログインの人を含め、全員が閲覧できる。
   - 当事者だけが見られる落札証明や、落札証明の非公開設定は持たない。
@@ -1199,11 +1211,17 @@ flowchart TD
   - 落札証明のURLに秘密のトークンを含めない。
   - 内容のハッシュ、ETag、`Cache-Control: public, max-age=31536000, immutable`を返す。
 
-- `/proofs/{proofId}`に次を表示する。
+- 以下の項目を表示する。
   - 落札証明ID、オークションID、保存した計算条件
   - 出品者/落札者
   - 数量、1個当たりの落札価格
   - 精算日時、状態
+
+#### トークンによる検証
+
+- 概要
+  - 検証できるトークン付きURLを貼り付けられるのは落札者だけである、という考え方に基づく。
+  - 落札者が外部ECの注文メモに検証用URLを貼り、出品者がMarketsの管理画面でそのURLを開くと、クエリの`token`で落札証明を確認できる。
 
 - 流れは次のとおりである。
   1. Marketsで落札が完了する。
@@ -1309,7 +1327,7 @@ flowchart TD
   - URLの所持者が落札者本人であることまでは証明しない。
   - 運用では、外部ECの注文、販売者の確認、受け渡し完了、検証ログを組み合わせる。
 
-#### 対面での受け渡し
+### 対面での受け渡し
 
 - オンラインで落札し、対面で受け渡すときに、落札者であることを証明できるようにする。
   - 落札者が公開の落札証明を提示する。
@@ -1322,26 +1340,6 @@ flowchart TD
   - 対面決済の候補には、ただの消費とQRコード決済がある。
 
 - 出品時に選択して、QRコードを作成して、それを読み取ってもらったら評価軸ポイントを即時決済として消費する
-
-## GitHub連携の決済
-
-GitHub連携の決済は検討中のアイデアであり、仕様は確定していない。
-
-- 検討中の内容
-  - Issueを消化するごとにポイントを使う。
-  - オークションをせず、優先的に対応することでポイントを消費する。
-  - ポイントを持っていることを提示する。
-
-- 想定する使用場面
-  - 評価軸に貢献する人の要望から優先して対応する。
-  - AIによるPR・Issueを避けるため、ポイントを持っていることを判断基準にする。
-
-- 要件の案
-  - PRをマージするときに、CI/CDからポイントを減らすAPIを呼ぶ。
-
-- 疑問
-  - GitHubにポイント消費の処理を入れなくても、GitHubの処理の流れをすべてGitHub APIで取得し、評価軸の側でポイント管理サービスの加算・減算APIを呼べばよいのではないか。
-  - 無理にGitHub連携を入れなくてもよい。
 
 ## 多言語に対応
 
@@ -1676,45 +1674,45 @@ flowchart TD
 ```ts
 const organizationPlugin = organization(organizationOptions);
 const organizationPaths = Object.values(organizationPlugin.endpoints).flatMap((endpoint) =>
-  endpoint.path ? [endpoint.path] : [],
+	endpoint.path ? [endpoint.path] : []
 );
 
 betterAuth({
-  secrets: versionedBetterAuthSecrets,
-  disabledPaths: [
-    "/update-user",
-    ...organizationPaths,
-    "/token",
-    "/oauth2/create-client",
-    "/oauth2/get-client",
-    "/oauth2/get-clients",
-    "/oauth2/update-client",
-    "/oauth2/client/rotate-secret",
-    "/oauth2/delete-client",
-    "/oauth2/public-client",
-  ],
-  session: {
-    freshAge: 0,
-  },
-  user: {
-    validateUserInfo: rejectAccountsSignIn,
-  },
-  account: {
-    storeStateStrategy: "database",
-    storeAccountCookie: false,
-    accountLinking: {
-      enabled: true,
-      disableImplicitLinking: true,
-      trustedProviders: ["google", "github"],
-      allowDifferentEmails: true,
-      updateUserInfoOnLink: false,
-    },
-  },
-  plugins: [
-    // ほかのプラグインは省略する。
-    accountsLinking(accountsLinkingOptions),
-    oAuthProxy({ productionURL }),
-  ],
+	secrets: versionedBetterAuthSecrets,
+	disabledPaths: [
+		'/update-user',
+		...organizationPaths,
+		'/token',
+		'/oauth2/create-client',
+		'/oauth2/get-client',
+		'/oauth2/get-clients',
+		'/oauth2/update-client',
+		'/oauth2/client/rotate-secret',
+		'/oauth2/delete-client',
+		'/oauth2/public-client'
+	],
+	session: {
+		freshAge: 0
+	},
+	user: {
+		validateUserInfo: rejectAccountsSignIn
+	},
+	account: {
+		storeStateStrategy: 'database',
+		storeAccountCookie: false,
+		accountLinking: {
+			enabled: true,
+			disableImplicitLinking: true,
+			trustedProviders: ['google', 'github'],
+			allowDifferentEmails: true,
+			updateUserInfoOnLink: false
+		}
+	},
+	plugins: [
+		// ほかのプラグインは省略する。
+		accountsLinking(accountsLinkingOptions),
+		oAuthProxy({ productionURL })
+	]
 });
 ```
 
@@ -2421,10 +2419,10 @@ flowchart TD
 
 ```json
 {
-  "data": {},
-  "meta": {
-    "requestId": "req_550e8400-e29b-41d4-a716-446655440000"
-  }
+	"data": {},
+	"meta": {
+		"requestId": "req_550e8400-e29b-41d4-a716-446655440000"
+	}
 }
 ```
 
@@ -2475,19 +2473,19 @@ flowchart TD
 
 ```json
 {
-  "type": "https://points.freeism.app/problems/validation-failed",
-  "title": "Validation failed",
-  "status": 422,
-  "code": "VALIDATION_FAILED",
-  "requestId": "req_550e8400-e29b-41d4-a716-446655440000",
-  "errors": [
-    {
-      "row": 2,
-      "field": "amount",
-      "code": "INVALID_AMOUNT",
-      "message": "Enter a value in the documented format."
-    }
-  ]
+	"type": "https://points.freeism.app/problems/validation-failed",
+	"title": "Validation failed",
+	"status": 422,
+	"code": "VALIDATION_FAILED",
+	"requestId": "req_550e8400-e29b-41d4-a716-446655440000",
+	"errors": [
+		{
+			"row": 2,
+			"field": "amount",
+			"code": "INVALID_AMOUNT",
+			"message": "Enter a value in the documented format."
+		}
+	]
 }
 ```
 
