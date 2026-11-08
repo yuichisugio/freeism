@@ -19,8 +19,7 @@
     - [状態](#状態)
     - [落札](#落札)
     - [即時購入](#即時購入)
-  - [残高不足者の除外とブラックリスト](#残高不足者の除外とブラックリスト)
-    - [除外と再計算](#除外と再計算)
+    - [残高不足者の除外とブラックリスト](#残高不足者の除外とブラックリスト)
   - [落札証明と相互評価](#落札証明と相互評価)
     - [目的](#目的)
     - [落札証明の作成](#落札証明の作成)
@@ -144,7 +143,6 @@
     - [`auction_blacklist`](#auction_blacklist)
     - [`settlement`](#settlement)
     - [`settlement_outbox`](#settlement_outbox)
-    - [`settlement_round`](#settlement_round)
     - [`settlement_round_winner`](#settlement_round_winner)
     - [`settlement_retry_event`](#settlement_retry_event)
     - [`allocation`](#allocation)
@@ -545,7 +543,7 @@
 
 - 全落札者の一括精算と同じAPIで、購入者一人の全数量分を要求する。
 
-- `settlement_round`が`DEBITED`になり`debitedAt`を保存した後に、販売数量と落札証明を確定する。
+- `settlement`の`debitStatus`が`DEBITED`になり`debitedAt`を保存した後に、販売数量と落札証明を確定する。
   - 落札証明の確定後に、内部の`settleBuyNowHold`で確保を`SETTLED`へ進める。
   - 引き落とし成功後は復元しない。
 
@@ -579,11 +577,9 @@ flowchart TD
   E --> F["残数量と元の終了時点から再開"]
 ```
 
-## 残高不足者の除外とブラックリスト
+### 残高不足者の除外とブラックリスト
 
 - 入札したのに、落札して消費するときに保有ポイントが足りない場合のペナルティーとして、ブラックリストを用意する。
-
-### 除外と再計算
 
 - 終了時点の入札の集合は、そのオークションの`bid`とする。
   - 締切時刻は`auction.endAt`とする。
@@ -599,7 +595,7 @@ flowchart TD
 - 拒否された人を除いた同じ締切時点の集合から、計算し直す。
   - 次点の繰上げ、落札者、割当数量、落札価格を再計算する。
   - 順位が次の入札者が繰り上がる。
-  - 内容が変わった新しいラウンドには、新しい要求・キーを使う。
+  - 内容が変わった新しい要求には、新しい要求・キーを使う。
 
 - 即時購入の確定的拒否では、除外と繰上げを行わず、ブラックリストも記録しない。
 
@@ -1399,8 +1395,8 @@ flowchart TD
 - 成功時の`data`は`status: DEBITED`・`debitedAt`だけである。
   - 同じキー・同じ内容の再送には初回と同じ`data`が返り、`meta.requestId`だけが新しくなる。
   - 成功は要求の全落札者・全軸が`components`のとおりに引き落とされたことを示す。
-  - Pointsの200応答を受けた時点で、その`settlement_round`を`DEBITED`にし、`debitedAt`を保存する。
-  - 列と制約は[`settlement_round`](#settlement_round)で定める。
+  - Pointsの200応答を受けた時点で、その`settlement`の`debitStatus`を`DEBITED`にし、`debitedAt`を保存する。
+  - 列と制約は[`settlement`](#settlement)で定める。
 
 - Pointsは一括精算を、呼出元クライアントIDの枠へ1要求につき1回数える。
   - 上限は60秒間に60回で、その提供先への全オークションの一括精算が同じ枠を使う。
@@ -1420,7 +1416,7 @@ flowchart TD
 
 - 引き落としはその時点の落札者全員を利用者認可で1回の要求とする。
   - 各落札者の全評価軸を`components`へまとめ、全落札者分を一つのPoints要求で送る。
-  - 一人でも拒否されれば全員分が反映されず、Marketsはそのラウンドを`DEBITED`にしない。
+  - 一人でも拒否されれば全員分が反映されず、Marketsはその精算の`debitStatus`を`DEBITED`にしない。
   - 認可が無効なら、必要額0でも拒否される。
   - 同じ計画の再送には、Pointsが初回と同じ成功の`data`を返す。
 
@@ -1429,7 +1425,7 @@ flowchart TD
   - 二つのD1をまたぐ分散トランザクションは作らない。
   - 成功した引き落としは戻さず、自動返金もしない。
   - 成功後に計画の変更や別の落札者での再計算はしない。
-  - 引き落とし成功後にMarkets側の確定が失敗しても、保存した`settlement_round`の`DEBITED`と`debitedAt`からMarkets側の確定をやり直す。
+  - 引き落とし成功後にMarkets側の確定が失敗しても、保存した`settlement`の`DEBITED`と`debitedAt`からMarkets側の確定をやり直す。
 
 ### 精算の進め方
 
@@ -1452,21 +1448,21 @@ flowchart TD
   2. 元の締切時点の集合から落札者・数量・落札価格を決め、Markets Workerが軸別の必要額を計算する。
   3. 各人の固定した支払名義と有効な利用者トークンを確認し、全落札者の一括引き落としを一つの要求でPointsへ送る。
   4. `END_OF_AUCTION`で認可無効・残高不足の確定的拒否を受けたら、要求内の拒否された人だけを除外し、同じ締切時点から数量・価格を再計算する。変更後の内容には新しい要求・キーを使う。`BUY_NOW`は別の購入者へ振り替えず、全数量を失敗とする。
-  5. 一括引き落としの成功を受けたら`settlement_round`を`DEBITED`にして`debitedAt`を保存し、配分・商材スナップショット・落札証明・精算結果を確定する。`BUY_NOW`では落札証明の確定後に内部CASで確保を`SETTLED`へ進める。
-  6. outboxを完了にする。Points成功後のMarkets障害は、同じ`settlement_round`から確定を再開する。
+  5. 一括引き落としの成功を受けたら`settlement`の`debitStatus`を`DEBITED`にして`debitedAt`を保存し、配分・商材スナップショット・落札証明・精算結果を確定する。`BUY_NOW`では落札証明の確定後に内部CASで確保を`SETTLED`へ進める。
+  6. outboxを完了にする。Points成功後のMarkets障害は、同じ`settlement`から確定を再開する。
 
 ```mermaid
 flowchart TD
   A["元の締切時点と保存条件で全落札者・必要額を計算"] --> B["全員分を一括で引き落とす<br/>固定名義・利用者トークン・DPoP・同じキーを送る"]
   B --> C{"Pointsの結果"}
-  C -->|成功| D["ラウンドをDEBITEDにし<br/>Marketsの配分・落札証明を確定"]
+  C -->|成功| D["debitStatusをDEBITEDにし<br/>Marketsの配分・落札証明を確定"]
   C -->|認可無効・残高不足| E{"終了時の精算か"}
   E -->|はい| F["拒否された人だけを除外<br/>同じ締切時点で再計算し新しい要求・キーを作る"]
   F --> B
   E -->|即時購入| G["全数量を不成立として確保を戻す"]
   C -->|通信失敗・結果不明| H["候補を変えず保証期間内に<br/>同じ要求・キーで確認"]
   H --> B
-  D --> I["Markets確定失敗時も同じラウンドで再開"]
+  D --> I["Markets確定失敗時も同じ精算で再開"]
 ```
 
 ### 精算の上限と1,000人の落札者
@@ -1486,10 +1482,10 @@ flowchart TD
 
 - 手動再試行はMarkets D1で`settlementAttempt`を増やし、一意な再試行のoutboxを同じトランザクションで作る。
   - 手動再試行では、同じ精算計画のまま試行だけを増やす。
-  - 同じ操作・キーの再送は同じ試行と`settlement_round`を返す。
+  - 同じ操作・キーの再送は同じ試行と`settlement`を返す。
 
 - 同じ計画の通信の再試行では、計画とPointsへの冪等キーを変えない。
-  - 拒否された人の除外で内容が変わる場合だけ、新しいラウンドと新しい要求・キーを作る。
+  - 拒否された人の除外で内容が変わる場合だけ、新しい要求・キーを作る。
 
 - 手動再試行はMarketsの管理者だけが`/settlements/{settlementId}`から行う。
   - MarketsのBetter Authのセッションの`user.role`に`admin`を含むことを確認する。
@@ -1554,10 +1550,10 @@ flowchart TD
 
 - オークションの終了とoutboxへの追加は、同じMarkets D1のトランザクションで確定する。
 
-- Markets Workerの5分のCronで動く突合処理は、未開始のoutbox・停滞したsaga・`DEBITED`の`settlement_round`とMarketsの確定状態の不一致を走査する。
+- Markets Workerの5分のCronで動く突合処理は、未開始のoutbox・停滞したsaga・`debitStatus`が`DEBITED`の`settlement`とMarketsの確定状態の不一致を走査する。
   - Markets D1の精算の状態とアラームの再設定で、重複起動や中断から回復する。
 
-- 突合はMarketsの精算計画のハッシュ・精算の状態・`DEBITED`の`settlement_round`・落札証明を比較する。
+- 突合はMarketsの精算計画のハッシュ・精算の状態・`debitStatus`が`DEBITED`の`settlement`・落札証明を比較する。
   - 修復は前進方向の操作だけで行う。
 
 ## リアルタイム配信
@@ -2100,39 +2096,38 @@ upgrade-insecure-requests
 
 ### テーブルの一覧
 
-| テーブル                         | 保存する内容                                                    |
-| -------------------------------- | --------------------------------------------------------------- |
-| `user`                           | Better Authのユーザー                                           |
-| `session`                        | Better Authのログインセッション                                 |
+| テーブル                             | 保存する内容                                         |
+| -------------------------------- | ---------------------------------------------- |
+| `user`                           | Better Authのユーザー                               |
+| `session`                        | Better Authのログインセッション                          |
 | `account`                        | Better Authのアカウント（Google・GitHub・Points連携のトークン） |
-| `verification`                   | Better AuthのOAuth stateなどの検証値                            |
-| `rate_limit`                     | Better Authの回数制限                                           |
-| `markets_user`                   | Marketsの利用者                                                 |
-| `points_provider`                | Points提供先と、そのOAuthクライアント・鍵                       |
-| `points_connection`              | Markets利用者とPoints名義の連携                                 |
-| `points_oauth_state`             | Points連携・再認可・精算の手動再試行のOAuth state               |
-| `auction`                        | 商材情報と計算条件を含むオークション                            |
-| `auction_command`                | 受理したオークションのコマンド                                  |
-| `bid_position`                   | 利用者ごとの現在の入札状態と、固定した支払名義                  |
-| `bid`                            | 不変の入札イベント                                              |
-| `auction_event`                  | オークションの公開イベント                                      |
-| `auto_bid`                       | 自動入札の上限                                                  |
-| `buy_now_hold`                   | 即時購入の確保                                                  |
-| `auction_blacklist`              | 残高不足で除外した利用者のブラックリスト                        |
-| `settlement`                     | 精算の状態、不変の精算計画、再試行の時刻・回数                  |
-| `settlement_outbox`              | AuctionRoomへのアラーム配送のoutbox                             |
-| `settlement_round`               | Pointsへの一括引き落とし要求の記録                              |
-| `settlement_round_winner`        | 要求に含めた落札者ごとの記録                                    |
-| `settlement_retry_event`         | 精算の手動再試行の記録                                          |
-| `allocation`                     | 確定した落札者ごとの配分                                        |
-| `auction_proof`                  | 公開・永続の落札証明                                            |
-| `trade_review`                   | 落札証明ごとの相互評価                                          |
-| `watchlist`                      | ウォッチリスト                                                  |
-| `auction_claim_token`            | 外部EC向けのclaim token                                         |
-| `auction_claim_token_access_log` | claim tokenの検証のアクセスログ                                 |
-| `idempotency_result`             | HTTPの更新操作の冪等性の結果                                    |
-| `audit_event`                    | 追記専用の監査イベント                                          |
-| `websocket_connection_lease`     | WebSocketの接続スロットのリース                                 |
+| `verification`                   | Better AuthのOAuth stateなどの検証値                  |
+| `rate_limit`                     | Better Authの回数制限                               |
+| `markets_user`                   | Marketsの利用者                                    |
+| `points_provider`                | Points提供先と、そのOAuthクライアント・鍵                     |
+| `points_connection`              | Markets利用者とPoints名義の連携                         |
+| `points_oauth_state`             | Points連携・再認可・精算の手動再試行のOAuth state              |
+| `auction`                        | 商材情報と計算条件を含むオークション                             |
+| `auction_command`                | 受理したオークションのコマンド                                |
+| `bid_position`                   | 利用者ごとの現在の入札状態と、固定した支払名義                        |
+| `bid`                            | 不変の入札イベント                                      |
+| `auction_event`                  | オークションの公開イベント                                  |
+| `auto_bid`                       | 自動入札の上限                                        |
+| `buy_now_hold`                   | 即時購入の確保                                        |
+| `auction_blacklist`              | 残高不足で除外した利用者のブラックリスト                           |
+| `settlement`                     | 精算の状態、不変の精算計画、現在のPoints要求、再試行の時刻・回数            |
+| `settlement_outbox`              | AuctionRoomへのアラーム配送のoutbox                     |
+| `settlement_round_winner`        | 要求に含めた落札者ごとの記録                                 |
+| `settlement_retry_event`         | 精算の手動再試行の記録                                    |
+| `allocation`                     | 確定した落札者ごとの配分                                   |
+| `auction_proof`                  | 公開・永続の落札証明                                     |
+| `trade_review`                   | 落札証明ごとの相互評価                                    |
+| `watchlist`                      | ウォッチリスト                                        |
+| `auction_claim_token`            | 外部EC向けのclaim token                             |
+| `auction_claim_token_access_log` | claim tokenの検証のアクセスログ                          |
+| `idempotency_result`             | HTTPの更新操作の冪等性の結果                               |
+| `audit_event`                    | 追記専用の監査イベント                                    |
+| `websocket_connection_lease`     | WebSocketの接続スロットのリース                           |
 
 ### `user`
 
@@ -2557,13 +2552,13 @@ AuctionRoomが受理したオークションのコマンドを保存する。
 
 精算で残高不足・負残高のため落札者にしなかった利用者を、オークションごとに保存する。
 
-| 列                  | 型          | 説明                                    |
-| ------------------- | ----------- | --------------------------------------- |
-| `id`                | 標準Nano ID | PK                                      |
-| `auctionId`         | 標準Nano ID | `auction.id`へのFK                      |
-| `marketsUserId`     | 標準Nano ID | `markets_user.id`へのFK                 |
-| `settlementRoundId` | 標準Nano ID | 拒否を受けた`settlement_round.id`へのFK |
-| `createdAt`         | DateTime    | 記録した日時                            |
+| 列               | 型         | 説明                        |
+| --------------- | --------- | ------------------------- |
+| `id`            | 標準Nano ID | PK                        |
+| `auctionId`     | 標準Nano ID | `auction.id`へのFK          |
+| `marketsUserId` | 標準Nano ID | `markets_user.id`へのFK     |
+| `settlementId`  | 標準Nano ID | 拒否を受けた`settlement.id`へのFK |
+| `createdAt`     | DateTime  | 記録した日時                    |
 
 - オークションと利用者の組（`auctionId + marketsUserId`）で記録する。
   - 同じオークションと利用者の組のブラックリストは1件だけとする。
@@ -2572,27 +2567,32 @@ AuctionRoomが受理したオークションのコマンドを保存する。
 
 ### `settlement`
 
-精算の状態、不変の精算計画、再試行の時刻・回数を保存する。
+精算の状態、不変の精算計画、現在のPoints要求、再試行の時刻・回数を保存する。
 
-| 列                  | 型                                                                                                                                                | 説明                                                   |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| `id`                | 標準Nano ID                                                                                                                                       | PK。精算ID                                             |
-| `auctionId`         | 標準Nano ID                                                                                                                                       | `auction.id`へのFK                                     |
-| `kind`              | Enum（`END_OF_AUCTION`、`BUY_NOW`）                                                                                                               | 精算の種類                                             |
-| `buyNowHoldId`      | 標準Nano ID（NULL可）                                                                                                                             | `BUY_NOW`の確保。`buy_now_hold.id`へのFK。一意         |
-| `auctionVersion`    | Integer                                                                                                                                           | 精算計画を決めた時点のオークションのバージョン         |
-| `quantity`          | Integer                                                                                                                                           | 精算計画で割り当てる数量                               |
-| `algorithmVersion`  | String                                                                                                                                            | 落札者・落札価格を決めるアルゴリズムのバージョン       |
-| `planHash`          | String                                                                                                                                            | 精算計画のハッシュ。一意                               |
+| 列                   | 型                                                                                                                                        | 説明                                         |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| `id`                | 標準Nano ID                                                                                                                                | PK。精算ID                                    |
+| `auctionId`         | 標準Nano ID                                                                                                                                | `auction.id`へのFK                           |
+| `kind`              | Enum（`END_OF_AUCTION`、`BUY_NOW`）                                                                                                         | 精算の種類                                      |
+| `buyNowHoldId`      | 標準Nano ID（NULL可）                                                                                                                         | `BUY_NOW`の確保。`buy_now_hold.id`へのFK。一意      |
+| `auctionVersion`    | Integer                                                                                                                                  | 精算計画を決めた時点のオークションのバージョン                    |
+| `quantity`          | Integer                                                                                                                                  | 精算計画で割り当てる数量                               |
+| `algorithmVersion`  | String                                                                                                                                   | 落札者・落札価格を決めるアルゴリズムのバージョン                   |
+| `planHash`          | String                                                                                                                                   | 精算計画のハッシュ。一意                               |
+| `idempotencyKey`    | String（NULL可）                                                                                                                            | 現在のPoints要求の`Idempotency-Key`。値があるとき一意     |
+| `requestHash`       | String（NULL可）                                                                                                                            | 現在の要求内容（`winners`の並び順と`components`）のハッシュ   |
+| `debitStatus`       | Enum（`PENDING`、`DEBITED`、`REJECTED`、`FAILED`）（NULL可）                                                                                     | 現在のPoints要求の結果。要求を作るまで`NULL`               |
+| `sentAt`            | DateTime（NULL可）                                                                                                                          | 現在の要求の送信開始時刻                               |
+| `debitedAt`         | DateTime（NULL可）                                                                                                                          | Pointsの成功応答の`debitedAt`。成功まで`NULL`         |
 | `status`            | Enum（`PLANNED`、`DEBITING`、`DEBITED`、`FINALIZING`、`SETTLED`、`SETTLEMENT_RETRYABLE`、`SETTLEMENT_MANUAL_ACTION_REQUIRED`、`FAILED_RESTORED`） | 精算の状態。`FAILED_RESTORED`は`BUY_NOW`だけで使う     |
-| `settlementAttempt` | Integer                                                                                                                                           | 手動再試行で増やす試行の番号。初回は1                  |
-| `attemptCount`      | Integer                                                                                                                                           | 試行回数                                               |
-| `nextAttemptAt`     | DateTime（NULL可）                                                                                                                                | 次の試行時刻                                           |
-| `startedAt`         | DateTime                                                                                                                                          | 開始時刻                                               |
-| `deadlineAt`        | DateTime                                                                                                                                          | 期限                                                   |
-| `failureReasonCode` | String（NULL可）                                                                                                                                  | 失敗の理由コード（`POINTS_DEBIT_RETRY_EXHAUSTED`など） |
-| `createdAt`         | DateTime                                                                                                                                          | 作成日時                                               |
-| `updatedAt`         | DateTime                                                                                                                                          | 更新日時                                               |
+| `settlementAttempt` | Integer                                                                                                                                  | 手動再試行で増やす試行の番号。初回は1                        |
+| `attemptCount`      | Integer                                                                                                                                  | 試行回数                                       |
+| `nextAttemptAt`     | DateTime（NULL可）                                                                                                                          | 次の試行時刻                                     |
+| `startedAt`         | DateTime                                                                                                                                 | 開始時刻                                       |
+| `deadlineAt`        | DateTime                                                                                                                                 | 期限                                         |
+| `failureReasonCode` | String（NULL可）                                                                                                                            | 失敗の理由コード（`POINTS_DEBIT_RETRY_EXHAUSTED`など） |
+| `createdAt`         | DateTime                                                                                                                                 | 作成日時                                       |
+| `updatedAt`         | DateTime                                                                                                                                 | 更新日時                                       |
 
 - 終了時の精算は1オークションにつき1件、即時購入の精算は確保ごとに1件とする。
   - `kind`が`END_OF_AUCTION`の行は`auctionId`で一意にする。
@@ -2603,7 +2603,7 @@ AuctionRoomが受理したオークションのコマンドを保存する。
   - `startedAt`と`deadlineAt`は自動の再試行でリセットしない。
   - 手動再試行で`settlementAttempt`を増やすときは、`attemptCount`・`nextAttemptAt`・`startedAt`・`deadlineAt`を設定し直す。
 
-- 精算ID・オークション・要求内容・成功の`debitedAt`・送信開始時刻を、`settlement`・`settlement_round`・`settlement_round_winner`に保持する。
+- 精算ID・オークション・要求内容・成功の`debitedAt`・送信開始時刻を、`settlement`と`settlement_round_winner`に保持する。
 
 - 精算計画の列（`auctionVersion`・`quantity`・`algorithmVersion`・`planHash`）は精算の作成時に決め、その後は書き換えない。
   - D1でこれらの列の更新を拒否する。
@@ -2613,7 +2613,19 @@ AuctionRoomが受理したオークションのコマンドを保存する。
   - 計算条件は`auction`に保存した値を使う。
   - `planHash`はこれらの入力から求める。
 
-- 拒否された人の除外で内容が変わる場合も、計画は変えず、`settlement_round`に新しいラウンドを追加する。
+- 現在のPoints要求は`idempotencyKey`・`requestHash`・`debitStatus`・`sentAt`・`debitedAt`に保存する。
+  - `PENDING`は送信前と結果不明を含み、結果が判明していない。
+  - `DEBITED`は成功の引き落としを受けた。
+  - `REJECTED`は認可無効・残高不足の確定的拒否を受けた。
+  - `FAILED`はオークション全体の失敗または手順の失敗とした。
+  - `debitedAt`は`DEBITED`のときだけ持ち、記録した後は更新しない。
+  - 結果不明の後の再送で成功を受けた場合も、同じ要求へ1回だけ記録する。
+  - 同じ要求の再送と手動再試行では、同じ`idempotencyKey`を使う。
+  - `idempotencyKey`は値があるとき一意にする。
+
+- 拒否された人の除外で内容が変わる場合も、計画は変えず、現在の要求と落札者の記録を置き換える。
+  - `debitStatus`が`PENDING`または`DEBITED`のあいだは置き換えない。
+  - 置き換えるときは、確定的な拒否のあとで、新しい`idempotencyKey`と要求内容を保存し、落札者の記録を削除して追加する。
 
 ### `settlement_outbox`
 
@@ -2645,37 +2657,6 @@ AuctionRoomへのアラーム配送のoutboxを保存する。
 - 精算の種類の行は、精算が終わった時点で`COMPLETED`にする。
   - ほかの種類の行は、AuctionRoomへの配送が成功した時点で`COMPLETED`にする。
 
-### `settlement_round`
-
-Pointsへの一括引き落とし要求を1件ずつ保存する。
-
-| 列               | 型                                                 | 説明                                                  |
-| ---------------- | -------------------------------------------------- | ----------------------------------------------------- |
-| `id`             | 標準Nano ID                                        | PK                                                    |
-| `settlementId`   | 標準Nano ID                                        | `settlement.id`へのFK                                 |
-| `roundNumber`    | Integer                                            | 精算の中のラウンドの番号。1から増やす                 |
-| `idempotencyKey` | String                                             | Pointsへ送る`Idempotency-Key`。一意                   |
-| `requestHash`    | String                                             | 要求内容（`winners`の並び順と`components`）のハッシュ |
-| `status`         | Enum（`PENDING`、`DEBITED`、`REJECTED`、`FAILED`） | 要求の結果                                            |
-| `sentAt`         | DateTime（NULL可）                                 | 送信開始時刻                                          |
-| `debitedAt`      | DateTime（NULL可）                                 | Pointsの成功応答の`debitedAt`。成功まで`NULL`         |
-| `createdAt`      | DateTime                                           | 作成日時                                              |
-| `updatedAt`      | DateTime                                           | 更新日時                                              |
-
-- `(settlementId, roundNumber)`を一意にする。
-
-- `status`は要求の結果を表す。
-  - `PENDING`は送信前と結果不明を含み、結果が判明していない。
-  - `DEBITED`は成功の引き落としを受けた。
-  - `REJECTED`は認可無効・残高不足の確定的拒否を受けた。
-  - `FAILED`はオークション全体の失敗または手順の失敗とした。
-
-- `debitedAt`は`DEBITED`のときだけ持ち、記録した後は更新しない。
-  - 結果不明の後の再送で成功を受けた場合も、同じラウンドへ1回だけ記録する。
-
-- 同じ要求の再送と手動再試行では、同じラウンドと`idempotencyKey`を使う。
-  - 拒否された人の除外で内容が変わる場合だけ、同じ精算計画の下に新しいラウンドを追加する。
-
 ### `settlement_round_winner`
 
 Pointsへの要求に含めた落札者ごとの記録を保存する。
@@ -2683,7 +2664,7 @@ Pointsへの要求に含めた落札者ごとの記録を保存する。
 | 列                   | 型                                                                    | 説明                                            |
 | -------------------- | --------------------------------------------------------------------- | ----------------------------------------------- |
 | `id`                 | 標準Nano ID                                                           | PK                                              |
-| `settlementRoundId`  | 標準Nano ID                                                           | `settlement_round.id`へのFK                     |
+| `settlementId`       | 標準Nano ID                                                           | `settlement.id`へのFK                           |
 | `winnerIndex`        | Integer                                                               | `winners`での0始まりの配列位置                  |
 | `marketsUserId`      | 標準Nano ID                                                           | 落札者。`markets_user.id`へのFK                 |
 | `pointsConnectionId` | 標準Nano ID                                                           | 固定した支払名義。`points_connection.id`へのFK  |
@@ -2694,7 +2675,7 @@ Pointsへの要求に含めた落札者ごとの記録を保存する。
 | `createdAt`          | DateTime                                                              | 作成日時                                        |
 
 - `winners`の並び順で、各落札者と`components`を要求の記録として保存する。
-  - `(settlementRoundId, winnerIndex)`と`(settlementRoundId, marketsUserId)`を一意にする。
+  - `(settlementId, winnerIndex)`と`(settlementId, marketsUserId)`を一意にする。
   - 要求の記録にはトークンとproofを含めない。
 
 - `rejectionReason`は、`rejectedWinners`の`index`と同じ`winnerIndex`の行に設定する。
@@ -3245,7 +3226,7 @@ PRとmerge queueでは次を実行する。
 - 一括精算は`POST /api/v1/settlement-debits`へ送り、本文は落札者ごとの利用者トークン・DPoP・`components`だけとし、再送でもトークンとDPoPを送る。呼出元はトークンの`client_id`、支払名義はトークンの`sub`で決まる。成功応答は`status`・`debitedAt`だけであり、拒否された落札者は`rejectedWinners`の`index`から送信した落札者へ対応付ける。
 - Pointsの二重処理防止は`Idempotency-Key`だけで行い、別のキーで同じオークションを二重精算しない管理はMarketsが行う。冪等キーの欠落は`400 IDEMPOTENCY_KEY_REQUIRED`、一括精算の要求回数は呼出元クライアントIDの枠で1回とする。
 - 仕様書はMarketsの責務だけを記載し、Pointsの内部仕様と、それだけを決めた設計決定を除く。Freeism Pointsの金額の小数部は4桁とする。
-- 引き落としの成功は、Pointsの成功応答を受けた`settlement_round`の`status`と`debitedAt`に保存する。
+- 引き落としの成功は、Pointsの成功応答を受けた`settlement`の`debitStatus`と`debitedAt`に保存する。
 - Workers は Free を前提にする。
 - 即時購入の結果が不明な間はオークション全体を待機し、元の終了時点と判明した残数量から再開する。
 - 画面の残高の参考表示にはPointsの残高一覧API`QUERY /api/v1/me/point-balances`を使い、評価軸別の不足額はMarkets側で計算する。
