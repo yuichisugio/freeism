@@ -580,16 +580,8 @@ flowchart TD
   - Pointsの一括引き落とし成功後にMarketsを確定する単調なsagaとする。
   - 二つのD1をまたぐ分散トランザクションは作らない。
   - 成功した引き落としは戻さず、自動返金もしない。
-  - 成功後に計画の変更や別の落札者での再計算はしない。
-  - 引き落とし成功後にMarkets側の確定が失敗しても、保存した`settlement`の`DEBITED`と`debitedAt`からMarkets側の確定をやり直す。
 
-- オークションの終了後の精算は、AuctionRoomとMarkets D1のoutbox・精算の状態で行う。
-  - オークションの終了時に、終了時の精算を作る。
-  - Markets D1のoutboxとsagaの状態を基準とし、次の段を1つずつ進める。
-  - 各段を冪等で単調な状態遷移にする。
-  - 中断した精算は、同じ冪等キーと状態から再開する。
-
-- 精算を進めるのは、AuctionRoomのアラームである。
+- 精算を進めるのは、AuctionRoomのアラーム
   - アラームの処理では、期限の来た状態遷移と精算の段をまとめて進める。
   - 同じオークションの精算はAuctionRoomで直列化し、同時に1つだけ進める。
 
@@ -618,20 +610,7 @@ flowchart TD
   D --> I["Markets確定失敗時も同じ精算で再開"]
 ```
 
-- 精算のstaging・本番運用はWorkers Freeを前提とする。
-  - Workers Freeの上限は、1呼び出しあたりCPU 10ms、外部サブリクエスト50件・Cloudflareサービスへのサブリクエスト1,000件である。
-  - これらの上限はWorkers Freeでは変更できないため、Wranglerで`limits`を設定しない。
-
 - 一つの計算ラウンドは最大1,000人の落札者とし、全員分を一つのPoints要求にまとめる。
-  - 補助的な外向き接続は最大6件のプールとし、応答の本文を読み取るかキャンセルする。
-
-- 開始前に、候補数・ラウンド数・再試行の総試行から、サブリクエストの上限と期限を検証する。
-  - 上限内で完了できない入力は、副作用を始めない。
-  - 終了時の精算は手動対応とし、即時購入は外部作用が0であることを確認して全数量を復元する。
-
-- 手動再試行はMarkets D1で`settlementAttempt`を増やし、一意な再試行のoutboxを同じトランザクションで作る。
-  - 手動再試行では、同じ精算計画のまま試行だけを増やす。
-  - 同じ操作・キーの再送は同じ試行と`settlement`を返す。
 
 - 同じ計画の通信の再試行では、計画とPointsへの冪等キーを変えない。
   - 拒否された人の除外で内容が変わる場合だけ、新しい要求・キーを作る。
@@ -2894,6 +2873,9 @@ claim tokenの検証のアクセスログを保存する。
 
 ### 環境とドメイン
 
+- staging・本番運用はWorkers Freeを前提とする。
+  - Workers Freeの上限は、1呼び出しあたりCPU 10ms、外部サブリクエスト50件・Cloudflareサービスへのサブリクエスト1,000件である。
+
 - 環境は各アプリの`wrangler.jsonc`のnamed environmentで`local`、`staging`、`production`に分ける。
   - 環境は同じCloudflareアカウントの1つの設定ファイル内のnamed environmentで分ける。
   - Worker、D1、DOの名前空間、OAuthのアプリ・クライアント、シークレット、Cookieを環境間で共有しない。
@@ -3126,4 +3108,4 @@ PRとmerge queueでは次を実行する。
 - 精算はCloudflare Workflowを使わず、AuctionRoomのアラームとMarkets D1の精算の状態で進める。
 - D1のテーブル名はsnake_caseの単数形とし、全テーブルの列と制約を「テーブル・データ構造」にまとめる。
 - 評価は落札証明ごとに付け、`trade_review`は`(auctionProofId, reviewerMarketsUserId)`で一意にする。
-- 計算条件は`auction`の列に保存し、構成する評価軸はJSONの`pointPackageComponents`にまとめる。精算計画は`settlement`の列に保存する。終了時点の入札の集合は`bid`と`auction.endAt`から求める。CSVエクスポートは提供しない。障害、5xx率、使用量の通知はCloudflareのNotificationを使う。WebSocketの接続数のスロットは保存しない。
+- 計算条件は`auction`の列に保存し、構成する評価軸はJSONの`pointPackageComponents`にまとめる。精算計画は`settlement`の列に保存する。終了時点の入札の集合は`bid`と`auction.endAt`から求める。CSVエクスポートは提供しない。障害、5xx率、使用量の通知はCloudflareのNotificationを使う。WebSocketの接続数のスロットは保存しない。精算の補助的な外向き接続に同時6件の上限は設けない。
