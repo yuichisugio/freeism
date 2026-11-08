@@ -22,8 +22,6 @@
     - [残高不足者の除外とブラックカウント](#残高不足者の除外とブラックカウント)
     - [精算](#精算)
     - [リアルタイム配信](#リアルタイム配信)
-    - [ハートビートを使わない](#ハートビートを使わない)
-    - [イベント](#イベント)
   - [落札証明](#落札証明)
     - [目的](#目的)
     - [落札証明の作成](#落札証明の作成)
@@ -142,7 +140,6 @@
     - [`auction_claim_token_access_log`](#auction_claim_token_access_log)
     - [`idempotency_result`](#idempotency_result)
     - [`audit_event`](#audit_event)
-    - [`websocket_connection_lease`](#websocket_connection_lease)
   - [フロントエンドの構成と配信](#フロントエンドの構成と配信)
     - [構成](#構成)
     - [Static Assets](#static-assets)
@@ -429,7 +426,7 @@
 {
 	"data": {
 		"commandId": "Uakgb_J5m9g-0JDMbcJqL",
-		"auctionVersion": 43,
+		"version": 43,
 		"bidSeq": 108,
 		"acceptedPriceTickCount": "16",
 		"quantity": 2
@@ -569,13 +566,9 @@ flowchart TD
 
 ### 精算
 
-- Marketsは、終了時点の入札、または即時購入の要求から、精算計画を決める。
-  - 計算条件・落札者・価格・数量は、同じ締切時点から確定する。
-
 - 落札者は、終了時点でPointsへの利用者認可が有効な入札者だけとする。
   - 利用者認可が有効とは、連携が有効で、Marketsが保持する利用者トークンにより、Pointsがその人のポイントを引き落とせる状態である。
-  - 落札精算は利用者認可だけで行い、利用者のいないサービス権限では精算しない。
-  - ポイントの仮押さえはしない。
+  - 入札時のポイントの仮押さえはしない。
 
 - 引き落としはその時点の落札者全員を利用者認可で1回の要求とする。
   - 各落札者の全評価軸を`components`へまとめ、全落札者分を一つのPoints要求で送る。
@@ -596,9 +589,8 @@ flowchart TD
   - 各段を冪等で単調な状態遷移にする。
   - 中断した精算は、同じ冪等キーと状態から再開する。
 
-- 精算を進めるのは、AuctionRoomのアラームとCronの突合処理である。
+- 精算を進めるのは、AuctionRoomのアラームである。
   - アラームの処理では、期限の来た状態遷移と精算の段をまとめて進める。
-  - 突合処理は、停滞したoutboxと精算を見つけたら、そのオークションのAuctionRoomのアラームを設定し直す。
   - 同じオークションの精算はAuctionRoomで直列化し、同時に1つだけ進める。
 
 - 精算の状態は`PLANNED -> DEBITING -> DEBITED -> FINALIZING -> SETTLED`と進む。
@@ -686,9 +678,6 @@ flowchart TD
   - 候補や確保を変更しない。
 
 - 生の失敗応答、残高、必要額、トークンを、公開API・HTML・WebSocket・ログへ出さない。
-
-- Pointsの成功後にMarketsの確定が失敗したら、引き落としを戻さず、突合処理が確定を再開する。
-
 - 精算の状態は`/settlements/{settlementId}`に表示する。
   - ブラウザは`GET /api/settlements/{settlementId}`で進行状態をポーリングする。
   - Marketsセッションと対象への閲覧権限を再確認し、任意の利用者IDを信用しない。
@@ -698,12 +687,6 @@ flowchart TD
   - トークン・残高・軸別の不足額・内部のPoints本人ID・生の失敗内容・除外した候補は返さない。
 
 - オークションの終了とoutboxへの追加は、同じMarkets D1のトランザクションで確定する。
-
-- Markets Workerの5分のCronで動く突合処理は、未開始のoutbox・停滞したsaga・`debitStatus`が`DEBITED`の`settlement`とMarketsの確定状態の不一致を走査する。
-  - Markets D1の精算の状態とアラームの再設定で、重複起動や中断から回復する。
-
-- 突合はMarketsの精算計画のハッシュ・精算の状態・`debitStatus`が`DEBITED`の`settlement`・落札証明を比較する。
-  - 修復は前進方向の操作だけで行う。
 
 ### リアルタイム配信
 
@@ -734,60 +717,35 @@ Browser
 - `GET /api/auctions/{auctionId}/events`を、同一originのセッション付きで呼ぶ。
   - Durable ObjectのHibernation WebSocket APIを使い、`acceptWebSocket`で受け付ける。
 
-- アップグレード時に、ホスト限定のMarketsセッション、Origin、Fetch Metadata、オークションの公開可否、利用者ID、接続上限を検査する。
+- アップグレード時に、ホスト限定のMarketsセッション、Origin、Fetch Metadata、オークションの公開可否、利用者IDを検査する。
   - URLのクエリへアクセストークン、セッショントークン、クライアントシークレットを入れない。
   - クエリのトークンによる認証は受け付けない。
 
 - attachmentは`connectionId`、`auctionId`、`marketsUserId`、最後に送信したバージョン／seqだけを持つ。
   - シークレット、自動入札の上限、セッション、巨大なスナップショットを入れない。
 
-- クライアントのフレームは1件4KiBまでとする。
-
-- 接続は同じMarkets利用者・オークションで最大3、全オークションの合計で最大20とする。
-  - 上限の判定をAuctionRoom内のメモリだけで行わない。
-  - [`websocket_connection_lease`](#websocket_connection_lease)のスロットを同じ原子的なコマンドで確保する。
-  - 異なるAuctionRoomへの同時接続でも上限を超えない。
-
-- リースは確実に解放する。
-  - D1のリース確保後にWebSocketの受け付け・attachment保存が失敗した場合は、そのリースを解放する。
-  - 正常な終了・エラー時も解放する。
-  - 切断通知を受けられなかったリースは、短い期限と、再接続時の所有接続IDの照合で回収する。
-  - ハイバネーション中の有効なソケットを、期限だけで奪わない。
-
-### ハートビートを使わない
-
 - `setTimeout`、`setInterval`、独自のハートビートでDOを起こし続けない。
-  - トランスポートの切断は再接続と欠落の再同期で扱う。
-
-- 理由はDurable Objectの課金の特性による。
-  - Upstash Redis Pub/Subとは違い、DOは接続数ではなく時間で課金されるため、起きている時間を減らす。
-  - Durationは処理中にメモリを使用した時間である。
-  - Workersからアクセスすると、常にRequestsを消費する。
-  - クライアントからサーバーへのWebSocketメッセージは、1件につき20分の1のRequestsを消費する。
-
-### イベント
+  - その理由
+    - Durable Objectの課金の特性のため
+    - Upstash Redis Pub/Subとは違い、DOは接続数ではなく時間で課金されるため、起きている時間を減らす。
+    - Durationは処理中にメモリを使用した時間である。
+    - Workersからアクセスすると、常にRequestsを消費する。
+    - クライアントからサーバーへのWebSocketメッセージは、1件につき20分の1のRequestsを消費する。
 
 ```json
 {
 	"type": "auction.updated",
 	"auctionId": "V1StGXR8_Z5jdHi6B-myT",
-	"auctionVersion": 43,
+	"version": 43,
 	"bidSeq": 108,
 	"occurredAt": "2026-07-11T12:00:00.000Z",
 	"data": {}
 }
 ```
 
-- イベントは4KiB以下とし、公開できる差分だけを持つ。
-  - 自動入札の上限、トークン、非公開の残高を含めない。
+- クライアントのフレーム（イベント）は4KiB以下とし、公開できる差分だけを持つ。
 
-- イベントは`auctionVersion`と`bidSeq`を持ち、どちらも単調に増やす。
-
-- クライアントは欠落を検出したら、HTTPのスナップショットを取り直す。
-  - `auctionVersion`または`bidSeq`の欠落、受信済みを除く逆行、未知のイベントを検出したら、その接続を信用せずスナップショットを再取得する。
-  - 受信済みの`bidSeq`は無視する。
-
-- 再接続時は最後のバージョンを送れるが、DOが完全なリプレイを保証しない場合はスナップショットへ戻る。
+- イベントは`version`と`bidSeq`を持ち、どちらも単調に増やす。
 
 ## 落札証明
 
@@ -1691,7 +1649,7 @@ flowchart TD
 	"instance": "/api/auctions/V1StGXR8_Z5jdHi6B-myT/bids",
 	"code": "AUCTION_VERSION_CONFLICT",
 	"requestId": "req_01...",
-	"currentAuctionVersion": 43
+	"currentversion": 43
 }
 ```
 
@@ -1701,7 +1659,7 @@ flowchart TD
   - `status`はHTTPステータスと一致させる。
   - `code`は安定した`SCREAMING_SNAKE_CASE`にする。
   - 項目の検証エラーは`errors[]`へ行、項目、コードを入れて返す。
-  - 最新のスナップショットの再取得が必要な`409`には`currentAuctionVersion`を付ける。
+  - 最新のスナップショットの再取得が必要な`409`には`currentversion`を付ける。
 
 - 失敗の応答に内部情報を出さない。
   - `detail`やエラーへ、スタック、SQL、トークン、シークレット、個人情報、内部のbinding名を出さない。
@@ -1865,10 +1823,9 @@ upgrade-insecure-requests
 
 - メトリクスの対象は次のとおりとする。
   - オークションの開始・終了の遅延。
-  - 期限切れのWebSocketのリースと欠落の再同期。
+  - WebSocketの欠落の再同期。
   - 精算、outbox、停滞したsaga。
   - 手動の再試行。
-  - 突合の不一致。
   - 再試行の予算の上限には段と理由別のカウンターと、最も古い停滞時間を持たせる。
 
 - CloudflareのNotificationは、公式の型で確認できる障害、5xx率、使用量のしきい値に使う。
@@ -2075,7 +2032,6 @@ upgrade-insecure-requests
 | `auction_claim_token_access_log` | claim tokenの検証のアクセスログ                          |
 | `idempotency_result`             | HTTPの更新操作の冪等性の結果                               |
 | `audit_event`                    | 追記専用の監査イベント                                    |
-| `websocket_connection_lease`     | WebSocketの接続スロットのリース                           |
 
 ### `user`
 
@@ -2307,19 +2263,19 @@ Points提供先へのOAuthの認可要求ごとに、サーバー側のstateを�
 | `maxExtensions`             | Integer（NULL可）                                            | 延長回数の上限                                              |
 | `extensionCount`            | Integer                                                      | 延長した回数。既定は0                                       |
 | `status`                    | Enum（`DRAFT`、`SCHEDULED`、`OPEN`、`CLOSING`、`CANCELLED`） | オークションの状態                                          |
-| `auctionVersion`            | Integer                                                      | 条件付きUPDATEに使うバージョン                              |
+| `version`            | Integer                                                      | 条件付きUPDATEに使うバージョン                              |
 | `createdAt`                 | DateTime                                                     | 作成日時                                                    |
 | `updatedAt`                 | DateTime                                                     | 更新日時                                                    |
 
 - 「出品」は商材情報を含むオークションを作成して公開予定にする利用者操作を指す。
   - 商材とオークション条件は一つの`auction`に置き、独立した商材やリスティングのIDを作らない。
-  - 作成・開始前の編集・取消・検索・履歴・落札証明は、オークションID・`auctionVersion`・オークションのコマンドだけを使う。
+  - 作成・開始前の編集・取消・検索・履歴・落札証明は、オークションID・`version`・オークションのコマンドだけを使う。
   - 再出品は既存オークションを再利用せず、新しいオークションIDで作成する。
   - オークションIDは標準Nano IDとする。
 
 - 1つのオークションは1つのPoints提供先（`providerId`）に固定する。
 
-- オークションは現在のレコードを`auctionVersion`の条件付きUPDATEで更新する。
+- オークションは現在のレコードを`version`の条件付きUPDATEで更新する。
   - 実行済みの取引・証明・監査記録は保持する。
 
 - 物理削除はせず、履歴と監査を保持する。
@@ -2365,7 +2321,7 @@ AuctionRoomが受理したオークションのコマンドを保存する。
 | `actorMarketsUserId`     | 標準Nano ID                                                                                             | コマンドを送った利用者。`markets_user.id`へのFK                |
 | `operation`              | Enum（`CREATE_AUCTION`、`UPDATE_AUCTION`、`CANCEL_AUCTION`、`PLACE_BID`、`CANCEL_AUTO_BID`、`BUY_NOW`） | コマンドの種類                                                 |
 | `payloadHash`            | String                                                                                                  | 要求内容のハッシュ                                             |
-| `expectedAuctionVersion` | Integer（NULL可）                                                                                       | コマンドが期待した`auctionVersion`。`CREATE_AUCTION`では`NULL` |
+| `expectedversion` | Integer（NULL可）                                                                                       | コマンドが期待した`version`。`CREATE_AUCTION`では`NULL` |
 | `createdAt`              | DateTime                                                                                                | 受理した日時                                                   |
 
 - `Idempotency-Key`の値を`commandId`として保存し、`(auctionId, commandId)`をD1で一意にする。
@@ -2439,7 +2395,7 @@ AuctionRoomが受理したオークションのコマンドを保存する。
 | `id`             | 標準Nano ID                                 | PK                               |
 | `auctionId`      | 標準Nano ID                                 | `auction.id`へのFK               |
 | `bidSeq`         | Integer                                     | オークション内のイベントの連番   |
-| `auctionVersion` | Integer                                     | イベントの時点の`auctionVersion` |
+| `version` | Integer                                     | イベントの時点の`version` |
 | `eventType`      | Enum（`BID`、`STATUS_CHANGED`、`EXTENDED`） | イベントの種類                   |
 | `bidId`          | 標準Nano ID（NULL可）                       | `BID`のとき`bid.id`へのFK。一意  |
 | `payload`        | JSON                                        | 公開できる差分                   |
@@ -2523,7 +2479,7 @@ AuctionRoomが受理したオークションのコマンドを保存する。
 | `auctionId`         | 標準Nano ID                                                                                                                                | `auction.id`へのFK                           |
 | `kind`              | Enum（`END_OF_AUCTION`、`BUY_NOW`）                                                                                                         | 精算の種類                                      |
 | `buyNowHoldId`      | 標準Nano ID（NULL可）                                                                                                                         | `BUY_NOW`の確保。`buy_now_hold.id`へのFK。一意      |
-| `auctionVersion`    | Integer                                                                                                                                  | 精算計画を決めた時点のオークションのバージョン                    |
+| `version`    | Integer                                                                                                                                  | 精算計画を決めた時点のオークションのバージョン                    |
 | `quantity`          | Integer                                                                                                                                  | 精算計画で割り当てる数量                               |
 | `algorithmVersion`  | String                                                                                                                                   | 落札者・落札価格を決めるアルゴリズムのバージョン                   |
 | `planHash`          | String                                                                                                                                   | 精算計画のハッシュ。一意                               |
@@ -2553,7 +2509,7 @@ AuctionRoomが受理したオークションのコマンドを保存する。
 
 - 精算ID・オークション・要求内容・成功の`debitedAt`・送信開始時刻を、`settlement`と`settlement_round_winner`に保持する。
 
-- 精算計画の列（`auctionVersion`・`quantity`・`algorithmVersion`・`planHash`）は精算の作成時に決め、その後は書き換えない。
+- 精算計画の列（`version`・`quantity`・`algorithmVersion`・`planHash`）は精算の作成時に決め、その後は書き換えない。
   - D1でこれらの列の更新を拒否する。
   - 精算計画は締切時刻、対象の入札、順位入力のハッシュ、計算条件、数量、アルゴリズムのバージョンから決める。
   - `END_OF_AUCTION`の締切時刻は`auction.endAt`、対象の入札はそのオークションの`bid`とする。順位入力のハッシュは精算の作成時に`bid`から求める。
@@ -2584,7 +2540,7 @@ AuctionRoomへのアラーム配送のoutboxを保存する。
 | `id`                   | 標準Nano ID                                                                          | PK。再送でも同じIDを使う                          |
 | `auctionId`            | 標準Nano ID                                                                          | `auction.id`へのFK                                |
 | `kind`                 | Enum（`AUCTION_SCHEDULE`、`SETTLEMENT_START`、`SETTLEMENT_RETRY`、`BUY_NOW_RESUME`） | outboxの種類                                      |
-| `auctionVersion`       | Integer                                                                              | 配送するオークションのバージョン                  |
+| `version`       | Integer                                                                              | 配送するオークションのバージョン                  |
 | `settlementId`         | 標準Nano ID（NULL可）                                                                | 精算の種類で対象とする`settlement.id`へのFK       |
 | `settlementAttempt`    | Integer（NULL可）                                                                    | 精算の種類で対象とする`settlementAttempt`         |
 | `buyNowHoldId`         | 標準Nano ID（NULL可）                                                                | `BUY_NOW_RESUME`で終端した`buy_now_hold.id`へのFK |
@@ -2834,24 +2790,6 @@ claim tokenの検証のアクセスログを保存する。
   - CSV本文、外部HTML本文、Authorizationヘッダー。
   - 自動入札の上限、非公開のプロフィール本文、不要な個人情報。
 
-### `websocket_connection_lease`
-
-WebSocketの接続スロットのリースを保存する。
-
-| 列               | 型          | 説明                                   |
-| ---------------- | ----------- | -------------------------------------- |
-| `id`             | 標準Nano ID | PK                                     |
-| `marketsUserId`  | 標準Nano ID | `markets_user.id`へのFK                |
-| `auctionId`      | 標準Nano ID | `auction.id`へのFK                     |
-| `userSlot`       | Integer     | 利用者全体のスロット（1〜20）          |
-| `auctionSlot`    | Integer     | 利用者＋オークションのスロット（1〜3） |
-| `connectionId`   | String      | リースを所有する接続のID               |
-| `leaseExpiresAt` | DateTime    | リースの期限                           |
-| `createdAt`      | DateTime    | 作成日時                               |
-
-- 各スロットは一意制約を持つ。
-  - `(marketsUserId, userSlot)`と`(marketsUserId, auctionId, auctionSlot)`を一意にする。
-
 ## フロントエンドの構成と配信
 
 ### 構成
@@ -3096,9 +3034,9 @@ PRとmerge queueでは次を実行する。
 
 - テストはWorkers Vitest integrationとVitest 4.1以上を使い、次の層に分ける。
   - 単体・プロパティ: 金額の計算、オークションの順位と配分と落札価格、状態機械、冪等キー、精算計画のハッシュなどを確かめる。
-  - Workersの統合: 実際のD1のマイグレーション・制約・トランザクション、Better Authのスキーマ・セッション・OAuth、Points連携の`private_key_jwt`・DPoP付きの外部fetch、DOとWebSocket、精算の再試行・outbox・突合処理を確かめる。
+  - Workersの統合: 実際のD1のマイグレーション・制約・トランザクション、Better Authのスキーマ・セッション・OAuth、Points連携の`private_key_jwt`・DPoP付きの外部fetch、DOとWebSocket、精算の再試行・outboxを確かめる。
   - ブラウザ・E2E: ログインとPoints連携、オークション一覧・詳細と入札・自動入札とWebSocketの再同期、精算と落札証明と評価、公開・非公開のプロフィールを確かめる。
-  - staging・スモーク: カスタムドメイン、TLS、Static Assets、APIのルーティング、D1のマイグレーションのバージョン、OAuthのリダイレクト・issuer・audience・環境の分離、突合の一致、Vercel・Supabase・Upstashへのランタイムの呼出しが0件であることを確かめる。
+  - staging・スモーク: カスタムドメイン、TLS、Static Assets、APIのルーティング、D1のマイグレーションのバージョン、OAuthのリダイレクト・issuer・audience・環境の分離、Vercel・Supabase・Upstashへのランタイムの呼出しが0件であることを確かめる。
 
 - リポジトリ全体のカバレッジ率だけでリリース可否を決めない。
   - 金額、OAuth、オークションの順序付け、DOの再同期、精算のsaga、マイグレーションの不変条件のテストを必須にし、その存在と成功を確かめる。
@@ -3127,7 +3065,7 @@ PRとmerge queueでは次を実行する。
 
 - 空のD1へ全マイグレーションが成功する。
 
-- DOのハイバネーション・eviction、精算の再試行と突合が成功している。
+- DOのハイバネーション・eviction、精算の再試行が成功している。
 
 - Time Travelでの復元の手順書を実証している。
 
@@ -3188,4 +3126,4 @@ PRとmerge queueでは次を実行する。
 - 精算はCloudflare Workflowを使わず、AuctionRoomのアラームとMarkets D1の精算の状態で進める。
 - D1のテーブル名はsnake_caseの単数形とし、全テーブルの列と制約を「テーブル・データ構造」にまとめる。
 - 評価は落札証明ごとに付け、`trade_review`は`(auctionProofId, reviewerMarketsUserId)`で一意にする。
-- 計算条件は`auction`の列に保存し、構成する評価軸はJSONの`pointPackageComponents`にまとめる。精算計画は`settlement`の列に保存する。終了時点の入札の集合は`bid`と`auction.endAt`から求める。CSVエクスポートは提供しない。障害、5xx率、使用量の通知はCloudflareのNotificationを使う。
+- 計算条件は`auction`の列に保存し、構成する評価軸はJSONの`pointPackageComponents`にまとめる。精算計画は`settlement`の列に保存する。終了時点の入札の集合は`bid`と`auction.endAt`から求める。CSVエクスポートは提供しない。障害、5xx率、使用量の通知はCloudflareのNotificationを使う。WebSocketの接続数のスロットは保存しない。
