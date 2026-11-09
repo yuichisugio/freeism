@@ -44,4 +44,20 @@ test.describe("未ログインの画面", () => {
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
     expect(pageErrors).toEqual([]);
   });
+
+  test("SPAの画面を直接開くと、ホームのリンクを現在のページとしない", async ({ page }) => {
+    await page.goto("/search");
+
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    // SPAのシェルは`/`の画面として作るため、シェルのままの属性が残ると、ホームが現在のページと読み上げられる。
+    const homeLink = page.getByRole("banner").getByRole("link", { name: "ホーム" });
+    await expect(homeLink).not.toHaveAttribute("aria-current", "page");
+  });
+
+  test("ホームを直接開くと、ホームのリンクを現在のページとする", async ({ page }) => {
+    await page.goto("/");
+
+    const homeLink = page.getByRole("banner").getByRole("link", { name: "ホーム" });
+    await expect(homeLink).toHaveAttribute("aria-current", "page");
+  });
 });

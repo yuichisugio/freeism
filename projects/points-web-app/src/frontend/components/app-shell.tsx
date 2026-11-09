@@ -1,6 +1,6 @@
 import { Badge, buttonVariants, Button, Kbd } from "@heroui/react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, useLocation } from "@tanstack/react-router";
+import { Link, useHydrated, useLocation } from "@tanstack/react-router";
 import { Bell, BookOpen, Languages, LogIn, Search } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 
@@ -51,10 +51,14 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
  * 検索は、ボタンかCommand+K（Mac）・Ctrl+Kで、検索と移動のダイアログを開く。
  * スマートフォンの幅では折り返して表示する。
  * 本文へ移るリンクは、URLのハッシュを変えずに本文へフォーカスを移し、画面の移動として未保存の入力の確認を出さない。
+ * SPAのシェルは`/`の画面として作り、ほかのURLにも同じHTMLを返す。
+ * hydrationは属性の違いを直さないため、ホームのリンクはhydrationの後に作り直し、今のURLで現在のページかを示す。
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#多言語に対応
+ * @see ../../shared/test/e2e/public-pages.test.ts
  */
 function AppHeader() {
   const messages = useMessages();
+  const isHydrated = useHydrated();
   const language = useLanguage();
   const openLogin = useOpenLogin();
   const user = useSessionUser();
@@ -77,7 +81,12 @@ function AppHeader() {
         {messages.header.skipToContent}
       </a>
       <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-2 p-2">
-        <Link to="/" aria-label={messages.header.home} className="mr-auto font-bold">
+        <Link
+          key={isHydrated ? "hydrated" : "shell"}
+          to="/"
+          aria-label={messages.header.home}
+          className="mr-auto font-bold"
+        >
           Freeism Points
         </Link>
         <nav aria-label={messages.header.navigation} className="flex flex-wrap items-center gap-1">
