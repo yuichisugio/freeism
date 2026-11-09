@@ -27,6 +27,7 @@ A points management service related to Freeism.
 ## Documentation
 
 - [Test environment authentication and PR previews (Japanese)](docs/specification/v0.2.1/details/all.ja.md#テスト環境の認証とprプレビュー)
+- [Preparation before the first deployment (Japanese)](docs/specification/v0.2.1/details/all.ja.md#初回配信の準備)
 - [v0.1](docs/specification/v0.1/index.ja.md)
 - [v0.2](docs/specification/v0.2/index.ja.md)
 - [v0.2.1](docs/specification/v0.2.1/index.ja.md)

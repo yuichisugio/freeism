@@ -33,6 +33,8 @@
 
 ## ドキュメント
 
+- [テスト環境の認証とPRプレビュー](../specification/v0.2.1/details/all.ja.md#テスト環境の認証とprプレビュー)
+- [初回配信の準備](../specification/v0.2.1/details/all.ja.md#初回配信の準備)
 - [v0.1](../specification/v0.1/index.ja.md)
 - [v0.2](../specification/v0.2/index.ja.md)
 - [v0.2.1](../specification/v0.2.1/index.ja.md)
