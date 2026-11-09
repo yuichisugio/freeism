@@ -338,6 +338,22 @@ describe("Accounts連携", () => {
       expect(await findAccountsLinks(userId)).toEqual([]);
     });
 
+    it("開始後に退会APIで退会した本人は、セッションの削除によりunable_to_link_accountで連携しない", async () => {
+      const { browser, userId } = await signInAsNewUser();
+      const authorizationUrl = await startAccountsLinkUrl(browser, connectionId);
+      const closure = await browser.fetch("/api/v1/me/closure", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      });
+      expect(closure.status).toBe(200);
+
+      const response = await browser.fetch(fake.authorize(authorizationUrl, { sub: newSub() }));
+
+      expect(errorOf(response)).toBe("unable_to_link_account");
+      expect(await findAccountsLinks(userId)).toEqual([]);
+    });
+
     it.each([
       ["同意を拒否した", { error: "access_denied" }, "access_denied"],
       [

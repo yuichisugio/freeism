@@ -133,8 +133,7 @@ export function createOAuthProviderPlugins(origin: string) {
  * 標準の同意の取消しは同意の行だけを消すため、取り消した後のRefresh Tokenの更新とUserInfoを止める。
  * 同意は本人のものだけを読み、他人の同意・存在しない同意は何もせず、標準の処理の応答に任せる。
  * 発行済みのJWTは期限（最長15分）まで残るが、資源APIは同意の照合で拒否する。
- * この確認ではセッションを延長しない。
- * 前処理で延長すると、本体の応答のヘッダーで`Set-Cookie`が消え、D1の期限だけが延びるため。
+ * この確認ではセッションを延長せず、延長は経路の本体に任せる。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#連携解除と外部失効
  * @see ./oauth-provider.worker.test.ts
  */

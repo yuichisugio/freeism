@@ -328,8 +328,7 @@ const pointsIndexes = {
 /**
  * 退会済みの本人には、再開に必要な認証の経路だけを許し、ほかは`403 ACCOUNT_CLOSED`で拒否する。
  * 利用状態は`returned: false`でセッションに含まれないため、Userから読む。
- * この確認では延長しない。
- * 前処理で延長すると、本体の応答のヘッダーで`Set-Cookie`が消え、D1の期限だけが延びるため、延長は経路の本体に任せる。
+ * この確認では延長せず、延長は経路の本体に任せる。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#退会ボタン
  * @see ./session-refresh.worker.test.ts
  */
