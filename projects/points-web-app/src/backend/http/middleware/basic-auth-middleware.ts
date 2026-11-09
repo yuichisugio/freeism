@@ -8,6 +8,7 @@ import { createMiddleware } from "hono/factory";
  * 配信後の疎通確認で、未認証の画面の要求が401になることを確かめる。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#テスト環境の認証とprプレビュー
  * @see ../../request-routing.worker.test.ts
+ * @see ../../../shared/test/e2e/smoke/deployment.test.ts
  */
 export const basicAuthForStaging = createMiddleware<{ Bindings: Env }>(async (c, next) => {
   const { APP_ENV, BASIC_AUTH_USERNAME: username, BASIC_AUTH_PASSWORD: password } = c.env;

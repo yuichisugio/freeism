@@ -24,6 +24,7 @@
     "drizzle.config.ts",
     "knip.config.ts",
     "playwright.config.ts",
+    "playwright.smoke.config.ts",
     "src/**/*.ts",
     "src/**/*.tsx",
     "vite.config.ts"
