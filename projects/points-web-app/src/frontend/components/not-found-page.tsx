@@ -5,7 +5,7 @@ import { PageLayout } from "./page-layout";
 
 /**
  * 存在しないURLと、見られない対象の画面。
- * 経路の`notFoundComponent`と、取得が`404 RESOURCE_NOT_FOUND`の画面で使う。
+ * 一致しないURLの経路`/$`と、経路の`notFoundComponent`と、取得が`404 RESOURCE_NOT_FOUND`の画面で使う。
  * @see ../routes/__root.test.tsx
  */
 export function NotFoundPage() {

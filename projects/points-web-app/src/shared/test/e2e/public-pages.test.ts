@@ -28,4 +28,20 @@ test.describe("未ログインの画面", () => {
     await expect(page.getByRole("heading", { level: 1, name: "利用規約" })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "第1条（適用）" })).toBeVisible();
   });
+
+  test("存在しないURLでは、SPAのシェルを描き直さずにページが見つからないことを表示する", async ({
+    page,
+  }) => {
+    const pageErrors: Error[] = [];
+    page.on("pageerror", (error) => pageErrors.push(error));
+
+    await page.goto("/no-such-page");
+
+    await expect(
+      page.getByRole("heading", { level: 1, name: "ページが見つかりません" }),
+    ).toBeVisible();
+    // シェルとの不一致で文書全体を描き直すと、描画前のスクリプトが付けた配色の属性が消える。
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    expect(pageErrors).toEqual([]);
+  });
 });
