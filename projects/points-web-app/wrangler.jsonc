@@ -71,12 +71,11 @@
           "BASIC_AUTH_PASSWORD",
         ],
       },
-      // v0.2.1の初回配信の前にD1を作り直し、database_idを新しいIDへ差し替える。
       "d1_databases": [
         {
           "binding": "DB",
-          "database_name": "points-staging",
-          "database_id": "c3859cf6-2786-4191-bffe-cd04331c228e",
+          "database_name": "points-staging-v021",
+          "database_id": "c98e365c-01ee-4b2a-b990-38ce3b53ebbc",
           "migrations_dir": "src/backend/infrastructure/db/drizzle",
         },
       ],
@@ -102,12 +101,11 @@
           "PREVIEW_WORKERS_SUBDOMAIN": "kyogoku",
         },
         // stagingと同じテスト用D1を使い、マイグレーションはstagingの設定で適用する。
-        // stagingのdatabase_idを差し替えたら、ここも同じ値にする。
         "d1_databases": [
           {
             "binding": "DB",
-            "database_name": "points-staging",
-            "database_id": "c3859cf6-2786-4191-bffe-cd04331c228e",
+            "database_name": "points-staging-v021",
+            "database_id": "c98e365c-01ee-4b2a-b990-38ce3b53ebbc",
           },
         ],
         // stagingと同じ共有テスト用の枠を使う。
@@ -139,12 +137,11 @@
           "ACCOUNTS_KEY_ENCRYPTION_KEY",
         ],
       },
-      // v0.2.1の初回配信の前にD1を作り直し、database_idを新しいIDへ差し替える。
       "d1_databases": [
         {
           "binding": "DB",
-          "database_name": "points-production",
-          "database_id": "636cc2cc-0ba3-4b44-88c7-025e83ca4437",
+          "database_name": "points-production-v021",
+          "database_id": "06496615-381b-49a4-9a79-31bfd2d34021",
           "migrations_dir": "src/backend/infrastructure/db/drizzle",
         },
       ],
