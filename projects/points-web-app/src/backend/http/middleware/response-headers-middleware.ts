@@ -36,17 +36,9 @@ export const noStore = createMiddleware(async function noStore(c, next) {
   c.header("Cache-Control", "no-store");
 });
 
-let applySecureHeaders: ReturnType<typeof secureHeaders> | undefined;
-
 /**
  * Workerの応答へ、静的配信と共通のセキュリティヘッダーを付ける。
- * CSPの接続先は環境のホストで決まるため、isolateごとに最初の要求で1回だけ作る。
  * Workerの応答はHTMLのインラインスクリプトを含まないため、ビルド時に集めるハッシュは入れない。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#セキュリティヘッダー
  */
-export const securityHeaders = createMiddleware<ApiEnv>(function securityHeaders(c, next) {
-  applySecureHeaders ??= secureHeaders(
-    createSecureHeadersOptions({ appHost: c.env.APP_HOST, inlineScriptHashes: [] }),
-  );
-  return applySecureHeaders(c, next);
-});
+export const securityHeaders = secureHeaders(createSecureHeadersOptions([]));

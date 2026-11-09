@@ -4,7 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { rejectAccountsSignIn } from "./accounts-linking";
 
 /**
- * ログインと利用者の作成の判定では、D1を読まない。
+ * この判定は文脈を使わない。
  */
 const UNUSED_CONTEXT = {} as GenericEndpointContext;
 

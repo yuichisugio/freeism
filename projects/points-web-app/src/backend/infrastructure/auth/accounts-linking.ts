@@ -140,22 +140,17 @@ export function accountsLinking({
 
 /**
  * Accountsの認証元での、ログインと利用者の作成を`ACCOUNTS_SIGN_IN_NOT_ALLOWED`で拒否する。
- * 連携では、開始した本人が退会済みなら`ACCOUNT_CLOSED`で拒否する。
+ * 連携の開始後に退会した本人は、退会で開始時のセッションが消えるため、この判定より前の標準の確認で`unable_to_link_account`になる。
  * 標準の`user.validateUserInfo`に渡す。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#accounts認証apiの処理
  * @see ./accounts-linking.worker.test.ts
  */
 export const rejectAccountsSignIn: NonNullable<
   NonNullable<BetterAuthOptions["user"]>["validateUserInfo"]
-> = async ({ user, source }, ctx) => {
-  if (!isAccountsProviderId(source.oauth?.providerId)) return;
-  if (source.action !== "link-account") return { error: "ACCOUNTS_SIGN_IN_NOT_ALLOWED" };
-  const owner = await ctx.context.adapter.findOne<{ pointsStatus: string }>({
-    model: "user",
-    where: [{ field: "id", value: String(user.id) }],
-    select: ["pointsStatus"],
-  });
-  if (owner?.pointsStatus === "CLOSED") return { error: "ACCOUNT_CLOSED" };
+> = ({ source }) => {
+  if (isAccountsProviderId(source.oauth?.providerId) && source.action !== "link-account") {
+    return { error: "ACCOUNTS_SIGN_IN_NOT_ALLOWED" };
+  }
 };
 
 // --------------------------------------------------

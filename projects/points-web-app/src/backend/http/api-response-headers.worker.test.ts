@@ -55,7 +55,7 @@ describe("Points APIの共通の応答", () => {
     const contentSecurityPolicy = response.headers.get("content-security-policy") ?? "";
     expect(contentSecurityPolicy).toContain("default-src 'none'");
     expect(contentSecurityPolicy).toContain("frame-ancestors 'none'");
-    expect(contentSecurityPolicy).toContain("connect-src 'self' wss://localhost");
+    expect(contentSecurityPolicy).toContain("connect-src 'self';");
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
     expect(response.headers.get("referrer-policy")).toBe("no-referrer");
   });

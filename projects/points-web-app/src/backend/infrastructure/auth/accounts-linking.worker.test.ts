@@ -327,17 +327,6 @@ describe("Accounts連携", () => {
       expect(await findAccountsLinks(userId)).toEqual([]);
     });
 
-    it("開始後に退会した本人は、ACCOUNT_CLOSEDで連携しない", async () => {
-      const { browser, userId } = await signInAsNewUser();
-      const authorizationUrl = await startAccountsLinkUrl(browser, connectionId);
-      await updateUserRow(userId, { pointsStatus: "CLOSED" });
-
-      const response = await browser.fetch(fake.authorize(authorizationUrl, { sub: newSub() }));
-
-      expect(errorOf(response)).toBe("ACCOUNT_CLOSED");
-      expect(await findAccountsLinks(userId)).toEqual([]);
-    });
-
     it("開始後に退会APIで退会した本人は、セッションの削除によりunable_to_link_accountで連携しない", async () => {
       const { browser, userId } = await signInAsNewUser();
       const authorizationUrl = await startAccountsLinkUrl(browser, connectionId);

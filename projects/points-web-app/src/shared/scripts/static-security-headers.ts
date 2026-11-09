@@ -18,7 +18,6 @@ const INLINE_SCRIPT = /<script\b(?![^>]*\bsrc\s*=)[^>]*>([\s\S]*?)<\/script>/gi;
  * 静的配信の`_headers`を、ビルドの最後に静的ファイルの出力先へ書くViteのプラグイン。
  * SPAの初期HTMLを含む全HTMLの出力が確定してから、インラインスクリプトのSHA-256をCSPの`script-src`へ集める。
  * ヘッダーと値は、WorkerのHono標準の`secureHeaders()`に同じ設定を渡して作り、デフォルトのヘッダーも含める。
- * CSPの接続先のホストは、Cloudflare Vite pluginが出力したWorkerの設定の`APP_HOST`を使う。
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#セキュリティヘッダー
  * @see ../../backend/test/integration/static-assets.test.ts
  */
@@ -30,12 +29,9 @@ export function staticSecurityHeaders(): Plugin {
       // TanStack StartがSPAの初期HTMLを生成する、同じ順序のbuildAppの後に動かす。
       order: "post",
       async handler(builder) {
-        const { clientDirectory, vars } = await readBuiltWorkerVars(builder);
+        const { clientDirectory } = await readBuiltWorkerVars(builder);
         const headers = await renderSecureHeaders(
-          createSecureHeadersOptions({
-            appHost: vars.APP_HOST,
-            inlineScriptHashes: await collectInlineScriptHashes(clientDirectory),
-          }),
+          createSecureHeadersOptions(await collectInlineScriptHashes(clientDirectory)),
         );
         const lines = ["/*", ...headers.map(([name, value]) => `  ${name}: ${value}`), ""];
         await writeFile(path.join(clientDirectory, "_headers"), lines.join("\n"));

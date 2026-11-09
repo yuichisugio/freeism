@@ -11,7 +11,6 @@
   "triggers": { "crons": ["0 0 * * *"] },
   "vars": {
     "APP_ENV": "local",
-    "APP_HOST": "localhost",
     "APP_ORIGIN": "http://localhost:3000",
   },
   "secrets": {
@@ -56,7 +55,6 @@
       "preview_urls": true,
       "vars": {
         "APP_ENV": "staging",
-        "APP_HOST": "staging.points.freeism.app",
         "APP_ORIGIN": "https://staging.points.freeism.app",
         "OAUTH_PROXY_PRODUCTION_URL": "https://staging.points.freeism.app",
         "PREVIEW_WORKERS_SUBDOMAIN": "kyogoku",
@@ -73,6 +71,7 @@
           "BASIC_AUTH_PASSWORD",
         ],
       },
+      // v0.2.1の初回配信の前にD1を作り直し、database_idを新しいIDへ差し替える。
       "d1_databases": [
         {
           "binding": "DB",
@@ -90,6 +89,36 @@
         "logs": { "head_sampling_rate": 1 },
         "traces": { "enabled": true, "head_sampling_rate": 1 },
       },
+      // PRプレビュー（`wrangler preview`）の変数とバインディング。
+      // プレビューはstagingの変数とバインディングを引き継がない。
+      // assets・互換性・observabilityなどの設定は、stagingの設定をそのまま使う。
+      // Cron Triggersと本番のroutesはプレビューに置けないため、日次の処理はstaging本体だけが動かす。
+      // APP_ORIGINはPRごとのURLになるため、配信時に`--var`で渡す。
+      // secretは`wrangler preview base-config secret put`で、プレビュー共通の設定へ登録する。
+      "previews": {
+        "vars": {
+          "APP_ENV": "staging",
+          "OAUTH_PROXY_PRODUCTION_URL": "https://staging.points.freeism.app",
+          "PREVIEW_WORKERS_SUBDOMAIN": "kyogoku",
+        },
+        // stagingと同じテスト用D1を使い、マイグレーションはstagingの設定で適用する。
+        // stagingのdatabase_idを差し替えたら、ここも同じ値にする。
+        "d1_databases": [
+          {
+            "binding": "DB",
+            "database_name": "points-staging",
+            "database_id": "c3859cf6-2786-4191-bffe-cd04331c228e",
+          },
+        ],
+        // stagingと同じ共有テスト用の枠を使う。
+        "ratelimits": [
+          {
+            "name": "RATE_LIMITER",
+            "namespace_id": "2001",
+            "simple": { "limit": 60, "period": 60 },
+          },
+        ],
+      },
     },
     "production": {
       "name": "points-worker-production",
@@ -97,7 +126,6 @@
       "preview_urls": false,
       "vars": {
         "APP_ENV": "production",
-        "APP_HOST": "points.freeism.app",
         "APP_ORIGIN": "https://points.freeism.app",
         "OAUTH_PROXY_PRODUCTION_URL": "https://points.freeism.app",
       },
@@ -111,6 +139,7 @@
           "ACCOUNTS_KEY_ENCRYPTION_KEY",
         ],
       },
+      // v0.2.1の初回配信の前にD1を作り直し、database_idを新しいIDへ差し替える。
       "d1_databases": [
         {
           "binding": "DB",

@@ -8,7 +8,6 @@ import type { ViteBuilder } from "vite";
  */
 interface BuiltWorkerVars {
   APP_ENV: string;
-  APP_HOST: string;
 }
 
 /**
