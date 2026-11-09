@@ -78,3 +78,69 @@ jobs:
 
       - name: Deploy Markets Worker
         run: pnpm --filter @freeism/markets-web-app deploy:staging
+
+  points-validate:
+    name: Validate Points
+    uses: ./.github/workflows/points-validate.yml
+
+  points-deploy:
+    name: Deploy Points staging
+    needs: points-validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment:
+      name: web-app-staging
+      url: https://staging.points.freeism.app
+    env:
+      CI: "true"
+      WRANGLER_SEND_METRICS: "false"
+    defaults:
+      run:
+        working-directory: projects/points-web-app
+
+    steps:
+      - name: Check out the pushed commit
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6.1.1
+        with:
+          version: 10.33.3
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies
+        working-directory: .
+        run: pnpm install --frozen-lockfile
+
+      - name: Build Points for staging
+        env:
+          CLOUDFLARE_ENV: staging
+        run: pnpm run build
+
+      # 共有テストD1（stagingとPRプレビュー）のマイグレーションは、ここで一元的に適用する。
+      - name: Apply Points D1 migrations
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: pnpm run db:migrate:staging
+
+      - name: Deploy Points Worker
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: pnpm exec wrangler deploy
+
+      - name: Smoke test Points staging
+        env:
+          POINTS_SMOKE_BASE_URL: https://staging.points.freeism.app
+          POINTS_SMOKE_ENVIRONMENT: staging
+        run: pnpm run test:smoke --retries=2

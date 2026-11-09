@@ -79,3 +79,108 @@ jobs:
 
       - name: Deploy Markets Worker
         run: pnpm --filter @freeism/markets-web-app deploy:production
+
+  points-validate:
+    name: Validate Points
+    uses: ./.github/workflows/points-validate.yml
+
+  points-deploy:
+    name: Deploy Points production
+    needs: points-validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment:
+      name: web-app-production
+      url: https://points.freeism.app
+    env:
+      CI: "true"
+      WRANGLER_SEND_METRICS: "false"
+    defaults:
+      run:
+        working-directory: projects/points-web-app
+
+    steps:
+      - name: Check out the main commit
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6.1.1
+        with:
+          version: 10.33.3
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies
+        working-directory: .
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Chromium for Playwright
+        run: pnpm exec playwright install --with-deps chromium
+
+      # 規約・プライバシーポリシーに仮の窓口メールと施行日が残っていると、ビルドが失敗して配信を止める。
+      - name: Build Points for production
+        env:
+          CLOUDFLARE_ENV: production
+        run: pnpm run build
+
+      # 疎通確認が失敗したときに戻す版として、配信前に100%で動いている版を記録する。
+      # このコマンドはビルドしたWorker設定を読まないため、`--env production`で本番のWorkerを指定する。
+      # 本番のWorkerが無い（code 10007）か、配信が一度も無い初回だけは、記録せずに進める。
+      # それ以外の理由で記録できなければ、切り戻せない配信をしないよう止める。
+      - name: Record the current Points version
+        id: previous-version
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          status_log="${RUNNER_TEMP}/points-deployments-status.log"
+          if status="$(pnpm exec wrangler deployments status --json --env production 2> "$status_log")"; then
+            version_id="$(jq -er '.versions | max_by(.percentage) | .version_id' <<< "$status")"
+            echo "version-id=${version_id}" >> "$GITHUB_OUTPUT"
+            echo "Points version before this deployment: ${version_id}" >> "$GITHUB_STEP_SUMMARY"
+          else
+            cat "$status_log" >&2
+            if ! grep -qE 'has no deployments|\[code: 10007\]' "$status_log"; then
+              exit 1
+            fi
+            echo "::warning::Points production has no deployment yet, so a failed smoke test cannot roll back."
+          fi
+
+      # D1のマイグレーションは、Workerの切り戻しでは戻らない。
+      # 稼働中の版でも動く後方互換の変更だけを、ここで適用する。
+      - name: Apply Points D1 migrations
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: pnpm run db:migrate:production
+
+      - name: Deploy Points Worker
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: pnpm exec wrangler deploy
+
+      - name: Smoke test Points production
+        id: smoke
+        env:
+          POINTS_SMOKE_BASE_URL: https://points.freeism.app
+          POINTS_SMOKE_ENVIRONMENT: production
+        run: pnpm run test:smoke --retries=2
+
+      - name: Roll back Points to the recorded version
+        if: failure() && steps.smoke.outcome == 'failure' && steps.previous-version.outputs.version-id != ''
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PREVIOUS_VERSION_ID: ${{ steps.previous-version.outputs.version-id }}
+        run: |
+          pnpm exec wrangler rollback "$PREVIOUS_VERSION_ID" --env production --message "Points smoke test failed in run ${GITHUB_RUN_ID}" --yes
+          echo "Rolled back Points to ${PREVIOUS_VERSION_ID}. D1 migrations were not rolled back." >> "$GITHUB_STEP_SUMMARY"

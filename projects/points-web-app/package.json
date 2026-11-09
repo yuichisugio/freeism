@@ -15,6 +15,8 @@
     "test:smoke": "playwright test --config playwright.smoke.config.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "wrangler d1 migrations apply DB --local --config wrangler.jsonc",
+    "db:migrate:staging": "wrangler d1 migrations apply DB --remote --env staging --config wrangler.jsonc",
+    "db:migrate:production": "wrangler d1 migrations apply DB --remote --env production --config wrangler.jsonc",
     "types:worker": "wrangler types --config wrangler.jsonc",
     "openapi:generate": "tsx src/backend/scripts/generate-openapi.ts"
   },
