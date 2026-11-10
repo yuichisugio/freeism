@@ -194,6 +194,7 @@
     - [テスト環境の認証とPRプレビュー](#テスト環境の認証とprプレビュー)
     - [自動配信と設定の管理](#自動配信と設定の管理)
     - [DB更新と失敗時の対応](#db更新と失敗時の対応)
+    - [初回配信の準備](#初回配信の準備)
     - [基盤のセキュリティと運用監視](#基盤のセキュリティと運用監視)
     - [監査ログ](#監査ログ)
     - [実環境での確認](#実環境での確認)
@@ -3760,7 +3761,7 @@ flowchart TD
     - `callbackURL`・`errorCallbackURL`は、開始元のorigin付きの絶対URLで渡す。PRプレビューで、stagingで止まった失敗も開始元へ戻すためである。
   - Accountsの認証元は、ログイン済み本人への明示連携に限って使う。
   - 標準の`user.validateUserInfo`で、Accountsの通常ログインと新規登録を`ACCOUNTS_SIGN_IN_NOT_ALLOWED`で拒否する。[検証フックの公式資料](https://better-auth.com/docs/concepts/users-accounts#callbacks)
-    - 連携の開始後に退会した本人は、同じ検証で`ACCOUNT_CLOSED`で拒否する。
+    - 連携の開始後に退会した本人は、退会で全セッションが消えるため、標準のcallbackの「開始時のセッションが残っているか」の確認で`unable_to_link_account`として拒否する。
   - `disableSignUp: true`、`accountLinking.disableImplicitLinking: true`、`allowDifferentEmails: true`、`updateUserInfoOnLink: false`を使い、対象のAccounts認証元を要求ごとに`trustedProviders`へ含める。
   - stateには、連携を開始した本人（`link.userId`）を標準の`linkSocial`が固定する。
     - コールバックではstateに固定した本人へ連携を保存する。
@@ -5477,10 +5478,9 @@ flowchart TD
   - 細かなバージョンは`package.json`とロックファイルで管理し、ここには互換性に関わる主なバージョンだけを記載する。
 
 - 実行用・開発用のライブラリとツールは、相互に互換性がある最新の安定バージョンを採用する。
-  - `cf`とCloudflare Vite plugin v2は安定バージョンがないため、ベータバージョンを固定して使う。
   - 導入予定のライブラリも同じ方針で選び、更新時に公式の変更履歴・Node.js要件・関連パッケージの依存条件を確認する。
   - 依存パッケージの選定にはpnpmで定める公開後の待機と例外条件も適用する。
-  - Vite+や`cf`、Cloudflare Vite pluginが内部で使うツールは、採用した本体が指定する組合せで使う。
+  - Vite+、Cloudflare Vite plugin、Wranglerが内部で使うツールは、採用した本体が指定する組合せで使う。
   - 更新後は型検査・静的解析・ビルド・単体テスト・結合テスト・E2Eを行い、採用するバージョンとロックファイルを確定する。
   - 共有のpnpm・Vite+設定やロックファイルを更新する場合は、同じ設定を参照する他のワークスペースへの影響も確認する。
 
@@ -5659,26 +5659,21 @@ flowchart TD
     - 複数列の一意索引は`indexes`で宣言する。必須でない列の一意制約は、Better Authが`indexes`で受け付けないため、列の`unique`で宣言する。
     - D1マイグレーションは、出力したスキーマからDrizzle Kitで生成する。
 
-- secretと`Env`の型は`cf`の標準機能で管理する。
-  - secretは`cloudflare.config.ts`で`bindings.secret()`として宣言する。
-  - 値は環境ごとに一度だけ`cf workers secrets bulk`で登録する。
-    - `cf deploy`は登録済みのsecretを保持するため、配信のたびには渡さない。
+- secretと`Env`の型はWranglerの標準機能で管理する。
+  - secretの名前は、`wrangler.jsonc`の`secrets.required`へ環境ごとに宣言する。[公式資料](https://developers.cloudflare.com/workers/configuration/secrets/)
+    - `wrangler deploy`は、宣言したsecretが配信先のWorkerに登録されていなければ配信を止める。
+  - 値は環境ごとに一度だけ`wrangler secret put`または`wrangler secret bulk`で登録する。
+    - `wrangler deploy`は登録済みのsecretを引き継ぐため、配信のたびには渡さない。
   - PRプレビューのsecretは[テスト環境の認証とPRプレビュー](#テスト環境の認証とprプレビュー)に書いたPreviews共通の設定へ登録する。
-  - `Env`の型は、型検査の前に`cf workers types`で生成する。[公式資料](https://developers.cloudflare.com/cf/projects/#generate-types)
-    - このコマンドは`mode`を渡さないため、設定の関数は`mode`が未指定のとき`development`として扱う。
+  - `Env`の型は、型検査の前に`pnpm run types:worker`（`wrangler types`）で`worker-configuration.d.ts`へ生成する。[公式資料](https://developers.cloudflare.com/workers/wrangler/commands/workers/#types)
   - 値の形式は必要な項目だけアプリ側で検証する。
     - `BETTER_AUTH_SECRETS`のバージョン付きの鍵の一覧や、`ACCOUNTS_KEY_ENCRYPTION_KEY`の32バイトの値などを検証する。
 
-- 開発・ビルドとCloudflareの接続には、導入済みのCloudflare Vite pluginと、導入予定の`cf`を使う。
-  - `cf`は`cf@1.0.0-beta.21`をdevDependencyで固定する。
-    - ベータのバージョン同士でも互換性を壊す変更があるため、バージョンを更新するときはstagingで確かめてから行う。
-  - Cloudflare Vite pluginはv2 beta（`@cloudflare/vite-plugin@beta`）を使う。
-    - `cf`はv1を受け付けない。
+- 開発・ビルドとCloudflareの接続には、導入済みのCloudflare Vite plugin v1とWranglerを使う。
   - Cloudflare Vite pluginは、Viteの開発・ビルドとWorker・接続先・Static Assetsを結び付ける。
-  - `cf`は、`cloudflare.config.ts`による環境別の設定、ビルド、D1の更新、配信、PRプレビュー、secretの登録を担当する。
-  - WranglerはPreviews共通のsecretの登録、`wrangler tail`によるログの確認、テスト基盤（`@cloudflare/vitest-plugin`・`createTestHarness()`）に使う。
-    - Wranglerとテスト基盤はWranglerの設定ファイルを読み、`cloudflare.config.ts`を読まない。[公式資料](https://developers.cloudflare.com/cf/wrangler/reference/)
-    - テスト基盤が`cloudflare.config.ts`を読めない間は、テスト用の`wrangler.jsonc`を残し、`cloudflare.config.ts`と同じ値にそろえる。
+    - ビルドでは、`CLOUDFLARE_ENV`で選んだ環境の設定を、ビルドしたWorkerの設定`dist/server/wrangler.json`へ書き出す。[公式資料](https://developers.cloudflare.com/workers/vite-plugin/reference/cloudflare-environments/)
+  - Wranglerは、D1の更新、配信と切り戻し、PRプレビュー、secretの登録、`wrangler tail`によるログの確認と、テスト基盤（`@cloudflare/vitest-plugin`・`createTestHarness()`）に使う。
+  - Cloudflareの構成はPointsの`wrangler.jsonc`だけに書き、開発サーバー・ビルド・配信・テストが同じ設定を読む。
   - Workersの`compatibilityDate`はライブラリやNode.jsの更新とは別に、実行時の変更内容を確認して更新する。
 
 ### 開発・品質検査・テスト
@@ -5737,7 +5732,7 @@ flowchart TD
   - ストレージはテストファイルごとに分離されるため、同じファイル内の各テストに必要な初期状態を用意する。[分離の仕様](https://developers.cloudflare.com/workers/testing/vitest-integration/isolation-and-concurrency/)
 
 - アプリ全体は、Wrangler標準の`createTestHarness()`による結合テストで検証する。
-  - `createTestHarness()`には、`vp build`が出力する`dist/server/wrangler.json`を指定する。`cf build`の成果物を読めるかは、実装時に確認する。
+  - `createTestHarness()`には、`vp build`が出力する`dist/server/wrangler.json`を指定する。
   - テストコードはNode.js上の`vp test`で実行し、Worker本体は`workerd`内で動かす。
   - `server.listen()`で起動し、`server.fetch()`でHTTP要求を送り、終了時に`server.close()`で閉じる。[Cloudflare公式の結合テスト手順](https://developers.cloudflare.com/workers/testing/test-harness/get-started/)
   - APIの応答とD1への保存結果から、認証・権限・原子的な確定・失敗時の全件未反映を確認する。
@@ -5754,6 +5749,16 @@ flowchart TD
   - Playwrightは導入済みとし、E2Eテストは専用コマンドで実行する。
   - E2Eの実行系は、APIの安定性を重視してPlaywrightを採用する。
   - Playwrightの更新時は対応するブラウザもインストールする。
+  - ローカルのE2Eは`pnpm run test:e2e`で、`vp build`の後に`playwright.config.ts`の確認を実行する。
+    - Playwrightの`webServer`が、ビルドしたWorkerの設定`dist/server/wrangler.json`をWranglerの`dev`で起動する。[公式資料](https://developers.cloudflare.com/workers/wrangler/configuration/#generated-wrangler-configuration)
+    - 保存先は開発サーバーと分け、起動のたびに空にして`wrangler d1 migrations apply --local`でマイグレーションを適用する。
+    - `APP_ORIGIN`とsecretは、`--var`でE2Eのoriginとテスト用の値を渡す。
+    - 前提のデータは、Wranglerの`getPlatformProxy()`で同じ保存先のD1へ入れる。[公式資料](https://developers.cloudflare.com/workers/wrangler/api/#getplatformproxy)
+    - テスト側とWorkerが同じローカルのD1へ別のプロセスから書くと競合するため、Playwrightの1つのworkerで順に実行する。
+  - ログインした状態は、Google・GitHubの画面を操作せず、Better AuthのTest Utilsで作ったSessionのCookieを`context.addCookies()`でブラウザへ入れて用意する。[公式資料](https://better-auth.com/docs/plugins/test-utils)
+    - Test Utilsは、Playwrightのプロセスで作るテスト専用の認証インスタンスだけに加え、Workerの認証設定には入れない。
+    - ビルドしたWorkerのコードにTest Utilsが含まれないことを、結合テストで確認する。
+  - ローカルのE2Eでは、未ログインのホーム・文書・規約、ログイン後のホーム・設定のタブ・交換の確認と確定・通知の一覧を確認する。
 
 - テストデータはfisheryと`@faker-js/faker`を組み合わせて作る。両方とも導入済みである。
 
@@ -5789,7 +5794,7 @@ flowchart TD
 - file-saverとreact-dropzoneの役割は、ブラウザ標準のファイル選択・保存へまとめる。
 - ts-pruneの未使用export検査は、ファイル・依存も検出するKnipへまとめる。
 - Day.jsの日付処理は標準`Date`のUTC機能と`Intl.DateTimeFormat`へまとめる。
-- t3-envの役割は`cloudflare.config.ts`の`bindings.secret()`と`cf workers types`へまとめる。
+- t3-envの役割は`wrangler.jsonc`の`secrets.required`と`wrangler types`へまとめる。
 
 ### v0.2.1の対象外・今後の検討
 
@@ -7319,7 +7324,7 @@ flowchart TD
 ```
 
 - 初期管理者
-  - 初期の`appAdmin`は、運営者が`cf`のD1のコマンドで手動で登録する。
+  - 初期の`appAdmin`は、運営者が`wrangler d1 execute`で手動で登録する。手順は[初回配信の準備](#初回配信の準備)に書く。
   - Secretsでの指定は不要とする。
 
 - 実装との差と確認事項
@@ -7681,7 +7686,7 @@ flowchart TD
   - この有効期間は、CSV・通知・設定復元・精算を含む、`Idempotency-Key`を要求する全操作に適用する。
 
 - 期限切れの結果は、[Cron Triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/)で1日1回起動するWorkerの`scheduled()`で一定件数ずつ削除する。
-  - UTC基準の日次スケジュールを`cloudflare.config.ts`の`triggers.scheduled()`で管理する。
+  - UTC基準の日次スケジュールを`wrangler.jsonc`の`triggers.crons`で管理する。
   - `expiresAt`にインデックスを設け、処理時点で期限切れの結果を有効期限の古い順に削除する。
   - 1回のCron実行で削除する件数の上限は、サーバー側の定数で管理する。
   - 上限を超えた残りの期限切れ結果は、次回の日次実行で削除する。
@@ -7796,7 +7801,7 @@ flowchart TD
   - CSPとPermissions Policyだけを下記の値で明示して設定する。
   - HSTS・`X-Frame-Options`・`X-Content-Type-Options`・`Referrer-Policy`は、デフォルト設定を使う。
   - 静的配信ではビルド時に生成する`_headers`の共通ルール`/*`へ、デフォルトを含めて同じ応答ヘッダーと値を記載する。
-    - `_headers`は`vite.config.ts`のプラグインでビルドの最後に出力し、`cf build`だけで成果物に入るようにする。
+    - `_headers`は`vite.config.ts`のプラグインでビルドの最後に出力し、`vp build`だけで成果物に入るようにする。
     - `/openapi.json`は、`pnpm run build`の中で`vp build`の前に`openapi:generate`で作る。
   - 共通ルールは、静的HTML・SPAの初期HTML・JavaScript・CSSなどの全静的ファイルへ適用する。
   - 画面へのフォールバックとして返す`index.html`にも、`/*`の規則が適用される。
@@ -7809,7 +7814,7 @@ flowchart TD
   - WorkerのCSPは集約したハッシュを除いて、静的配信と同じ値にする。
     - ハッシュはビルドのたびに変わり、Workerの応答はインラインスクリプトを含まないため、Workerには入れない。
   - `{artifactInlineScriptHashes}`は、この集約したハッシュを表す。
-  - `{appHost}`は、対象アプリのstagingまたはproductionのホストを表す。
+  - CSPは環境のホストに依存せず、local・staging・PRプレビュー・productionで同じ値にする。
 
 - トークンや認証の証明を含む可能性がある画面にも、共通の`Referrer-Policy: no-referrer`を適用する。
 
@@ -7819,7 +7824,7 @@ script-src 'self' {artifactInlineScriptHashes};
 style-src 'self' 'unsafe-inline';
 img-src 'self' data: blob:;
 font-src 'self';
-connect-src 'self' wss://{appHost};
+connect-src 'self';
 form-action 'self';
 base-uri 'none';
 object-src 'none';
@@ -8398,7 +8403,7 @@ flowchart TD
 - 標準機能への移行時の確認
   - 同意画面では標準の`verifyOAuthQueryParams`・`oauth2.consent`と、ログイン画面では標準の`oauthProviderClient`・`oauth2.continue`を使い、採用するバージョンの公開export・型・動作を確認する。
   - 同意画面の改変・期限切れクエリの拒否、ログイン前の遷移、公開アプリ情報、要求scope・claimsの表示、承認・拒否と再送時の動作を確認する。
-  - クライアントの停止・再開には標準の`adminUpdateOAuthClient`で`disabled`を更新する。対応するBetter Auth `1.7.14`を採用する。[公式資料](https://better-auth.com/docs/plugins/oauth-provider#update-client)
+  - クライアントの停止・再開には標準の`adminUpdateOAuthClient`で`disabled`を更新する。対応するBetter Auth `1.7.18`を採用する。[公式資料](https://better-auth.com/docs/plugins/oauth-provider#update-client)
   - OAuth state・Proxyの暗号化方式が変わるバージョンへの更新では、同じProxyフローに参加する環境をそろえて更新し、更新前に開始したログイン・連携は最初からやり直す。導入済みの`1.7.6`からの更新もこの対象とする。[公式変更履歴](https://github.com/better-auth/better-auth/blob/v1.7.12/packages/better-auth/CHANGELOG.md#177)
   - 更新後は外部Providerへのログイン、OAuth Proxy、Accounts連携、認可コード・PKCE、JWT・DPoP、クライアント管理を確認する。
   - 公開鍵の更新では標準の`rotate-keys`で新旧の鍵を併記した送信、新しい鍵だけへの切替、切替後のクライアント認証を確認する。
@@ -9403,7 +9408,8 @@ points-web-app/
         - `middleware/`
           - 説明
             - 全APIに共通する前後処理を置く。
-            - 通信ID、セキュリティヘッダー、本文の上限、Origin検査、回数制限の適用、BASIC認証、`app.onError()`によるProblem Detailsへのエラー変換。
+            - 通信ID、セキュリティヘッダー、本文の上限、Origin検査、回数制限の適用、`app.onError()`によるProblem Detailsへのエラー変換。
+            - 画面・静的ファイルのBASIC認証（stagingとPRプレビュー）も置く。
         - `auth/`
           - 説明
             - 認証済み本人のID・Client ID・IPなど、操作主体を確認する。
@@ -9519,11 +9525,11 @@ points-web-app/
 
 - 開発ツールの設定ファイルはPointsのプロジェクト直下に置き、各領域内の入口・生成先・テストを指定する。
 - TanStack Startの画面ルート・Router・生成一覧は、`src/frontend/routes/`・`src/frontend/router.tsx`・`src/frontend/routeTree.gen.ts`を指定する。
-  - 配信入口は`src/backend/server.ts`とし、`cloudflare.config.ts`のWorker入口も一致させる。
+  - 配信入口は`src/backend/server.ts`とし、`wrangler.jsonc`の`main`も一致させる。
   - ルート生成では、画面ルートの隣に置いた単体テストを探索対象から除外する。
 
 - Drizzleのマイグレーション生成先は、`src/backend/infrastructure/db/drizzle/`とする。
-  - `cf d1 migrations apply`の`--dir`と、テスト・補助スクリプトの読み込み先も同じ場所にする。
+  - `wrangler.jsonc`の`migrations_dir`と、テスト・補助スクリプトの読み込み先も同じ場所にする。
   - テーブル定義は`src/backend/infrastructure/db/schema/`で管理する。
 
 - 認証スキーマ生成用の入口は`src/backend/infrastructure/auth/auth-cli.ts`とし、ライブラリの節に記載した生成コマンドの参照先と出力先をそろえる。
@@ -9555,24 +9561,30 @@ points-web-app/
 - 本番と共有テスト環境を分ける。
   - 本番は`points.freeism.app`、Workerは`points-worker-production`とする。
   - 共有テスト環境は`staging.points.freeism.app`、Workerは`points-worker-staging`とする。
-  - `staging`と`production`の`mode`ごとに、`domains`へカスタムドメインを定義する。
+  - 各環境の`routes`に`custom_domain: true`でカスタムドメインを定義し、`wrangler deploy`でWorkerへ付ける。
   - ドメインはCloudflare Registrarで取得する。
 
-- Cloudflareの構成は`cf`の設定ファイルであるPointsの`cloudflare.config.ts`で宣言する。
-  - `defineConfig()`に関数を渡し、`mode`（`development`・`staging`・`production`）ごとに、Worker名・カスタムドメイン・D1のID・変数・バインディング・互換性フラグ（`nodejs_compat`・`global_fetch_strictly_public`）と`workersDev: false`を返す。
-  - アカウントIDは`accountId`に書く。
-  - 設定ファイルで書けない一度だけの操作（通知の作成など）は、運用の文書に書いた`cf`のコマンドで行う。
+- Cloudflareの構成は、Pointsの`wrangler.jsonc`で宣言する。
+  - トップレベルは、ローカルの開発とテストの設定とする。
+    - Worker名は`points-worker`、`APP_ENV`は`local`、`APP_ORIGIN`は`http://localhost:3000`とする。
+  - 配信先の設定は、`env.staging`と`env.production`に書く。
+    - Worker名・カスタムドメイン・D1の`database_id`・変数・secretの名前・回数制限の`namespace_id`・Observabilityの取得割合を、環境ごとに書く。
+    - stagingの`previews`には、PRプレビューの変数とバインディングを書く。
+  - 互換性の設定（`nodejs_compat`・`global_fetch_strictly_public`）と日次のCronはトップレベルに書き、各環境が引き継ぐ。
+  - `workers_dev: false`とし、`workers.dev`のURLを使わない。PRプレビューのURLは、stagingの`preview_urls: true`で使う。
+  - アカウントIDは設定ファイルに書かず、CIでは`CLOUDFLARE_ACCOUNT_ID`で渡す。
+  - 設定ファイルで書けない一度だけの操作は、[初回配信の準備](#初回配信の準備)に書いたWranglerのコマンドで行う。
   - 他サービスの配信・基盤設定は、そのサービスで管理する。
-  - [設定ファイルの公式資料](https://developers.cloudflare.com/cf/projects/cloudflare-config/)を参照する。
+  - [設定ファイルの公式資料](https://developers.cloudflare.com/workers/wrangler/configuration/)と[環境の公式資料](https://developers.cloudflare.com/workers/wrangler/environments/)を参照する。
 
 - 共有テスト環境とPRプレビューは、同じテスト用D1を使う。
   - 本番のD1、認証鍵、外部サービスの認証情報はテスト環境と分離する。
 
 - ローカルは、手元のD1を使う。
   - `DB`の接続設定に`remote`を指定せず、ローカルのD1へ接続する。ローカルのデータは開発サーバーの再起動後も残る。[公式資料](https://developers.cloudflare.com/d1/best-practices/local-development/)
-  - 開発サーバーのD1は、Cloudflare Vite pluginがプロジェクトの`.cloudflare/state/`に保存する。
-    - `cf`のコマンドの`--local`は別の保存先を使い、開発サーバーのD1には書き込まない。[公式資料](https://developers.cloudflare.com/cf/projects/#local-resource-data)
-    - 開発サーバーのD1へマイグレーションと初期データを入れる方法は、実装時に確認する。
+  - 開発サーバーのD1は、Cloudflare Vite pluginがプロジェクトの`.wrangler/state/`に保存する。
+    - Wranglerの`--local`も同じ保存先を使う。
+    - `pnpm run db:migrate:local`で、開発サーバーのD1へマイグレーションを適用する。初期データも`wrangler d1 execute DB --local`で同じ保存先へ入れる。
   - ローカルの認証鍵・暗号化鍵・Accounts接続先は、テスト環境と別に用意する。
   - Pointsと他サービスのDBは、サービスごとに管理する。
   - 接続方式は[Cloudflareの対応表](https://developers.cloudflare.com/workers/local-development/bindings-per-env/)を参照する。
@@ -9614,27 +9626,35 @@ flowchart TD
   D -->|いいえ| F["Workerを起動せずindex.htmlを返す<br/>ブラウザがSPAを描画"]
 ```
 
-- Vite+で開発サーバーとテスト用のビルドを実行する。配信用のビルドは、内部でViteを使う`cf build`で行う。
+- Vite+で開発サーバー・テスト用のビルド・配信用のビルドを実行する。
   - タスクの実行・キャッシュ・依存関係は[vite-task](https://viteplus.dev/guide/run)で管理する。
   - 開発時の高速化には、[Vite 8.1の実験的なフルバンドルモード](https://vite.dev/blog/announcing-vite8-1)の`experimental.bundledDev`を検討する。
 
-- `cf build --mode <staging|production>`で、配信先の環境用にビルドする。
-  - その前に`pnpm run openapi:generate`でOpenAPIの文書を生成し、`/openapi.json`と`/docs/api`の操作の一覧に使う。
-  - 成果物は`.cloudflare/output/v0/`へ出力される。
-  - ビルドが成功してから、Pointsのプロジェクトディレクトリで`cf deploy --prebuilt --mode <staging|production> --no-provision`を実行し、その成果物を配信する。
-    - `--no-provision`で、D1を新しく作らせず、`cloudflare.config.ts`に書いた今のD1のIDを使う。このフラグの有無は実装時に`cf deploy --help`で確認する。
-  - 配信前にWorker名、ドメイン、環境変数、D1接続先が対象環境と一致することを確認する。
-  - `mode`の選択とビルド済みの成果物の配信は、[`cf`の公式資料](https://developers.cloudflare.com/cf/projects/)を参照する。
+- `CLOUDFLARE_ENV=<staging|production> pnpm run build`で、配信先の環境用にビルドする。
+  - `pnpm run build`は、`pnpm run openapi:generate`でOpenAPIの文書を生成してから`vp build`を実行する。OpenAPIの文書は、`/openapi.json`と`/docs/api`の操作の一覧に使う。
+  - `CLOUDFLARE_ENV`を渡さないビルドは、ローカルの設定で、テストとE2Eに使う。
+  - 画面は`dist/client/`、Workerは`dist/server/`へ出力される。
+  - Cloudflare Vite pluginは、選んだ環境の設定を`dist/server/wrangler.json`へ書き、`.wrangler/deploy/config.json`からその設定へ転送する。
+  - ビルドが成功してから、Pointsのプロジェクトディレクトリで`wrangler deploy`を実行し、その成果物を配信する。
+    - `wrangler deploy`は転送された設定を読むため、`--env`を渡さない。配信先のWorker名・ドメイン・環境変数・D1接続先は、ビルドで選んだ環境の値になる。
+    - `wrangler.jsonc`の環境の設定を変えたときは、配信の前に`wrangler deploy --dry-run`で、Worker名とバインディングが対象環境の値であることを確かめる。
+  - ビルドと配信は、[Cloudflare Vite pluginの公式資料](https://developers.cloudflare.com/workers/vite-plugin/reference/cloudflare-environments/)を参照する。
 
 ### テスト環境の認証とPRプレビュー
 
 - 共有テスト環境とPRプレビューの画面・静的ファイルを、同じBASIC認証で保護する。
-  - Hono標準の`basicAuth()`を使う。[公式資料](https://hono.dev/docs/middleware/builtin/basic-auth)
-  - ユーザー名とパスワードはWorker Secretで設定する。secretが未設定の環境では、要求を拒否する。
-  - `assets.run_worker_first: true`で静的配信前にWorkerを実行し、BASIC認証を確認する。
-  - 認証を通過した画面・静的ファイルの要求は、`env.ASSETS.fetch(request)`へ渡す。
-    - `env.ASSETS.fetch()`を経由した要求にも`assets.not_found_handling`が適用され、静的ファイルが見つからない要求には本番と同じく`index.html`を返す。
-  - API、OAuth callback、認証メタデータは、それぞれに定めたSession・DPoP認証・公開範囲で扱う。
+  - Hono標準の`basicAuth()`を使い、資格情報の比較もその標準の処理に任せる。[公式資料](https://hono.dev/docs/middleware/builtin/basic-auth)
+  - ユーザー名とパスワードは、Worker Secretの`BASIC_AUTH_USERNAME`・`BASIC_AUTH_PASSWORD`で設定する。
+  - `APP_ENV`が`staging`（stagingとPRプレビュー）で、2つのsecretが設定されている場合にBASIC認証を求める。
+    - secretが未設定なら、認証を求めずに通す。ビルド時の静的生成が、secretを持たずに画面を描画するためである。
+    - stagingは`secrets.required`で、配信時にsecretの登録を確かめる。
+    - 設定漏れは、配信後の疎通確認で、未認証の画面の要求が401を返すことを確かめて見つける。
+  - `assets.run_worker_first: true`で、静的配信の前にWorkerを実行する。
+  - Workerは、`/api/*`と`/.well-known/*`の要求をBASIC認証の対象にせず、Honoアプリへ渡す。
+    - API、OAuth callback（`/api/auth/callback/*`）、Better Authの公開鍵（`/api/auth/jwks`）、認証メタデータ（`/.well-known/*`）は、それぞれに定めたSession・DPoP認証・公開範囲で扱う。
+  - それ以外の画面・静的ファイルの要求は、BASIC認証の後に`env.ASSETS.fetch(request)`へ渡す。
+    - `env.ASSETS.fetch()`を経由した要求にも`assets.not_found_handling`が適用され、静的ファイルが見つからない要求には本番と同じく`index.html`を返す。[公式資料](https://developers.cloudflare.com/workers/static-assets/binding/)
+    - `env.ASSETS`が404を返す要求（開発サーバーと、ビルド時の静的生成）は、TanStack Startで描画する。
   - 本番の画面・静的ファイルは、アプリの公開範囲と通常の認証で扱う。
   - 配信順序は[Static Assetsの公式資料](https://developers.cloudflare.com/workers/static-assets/routing/worker-script/)を参照する。
 
@@ -9646,42 +9666,36 @@ flowchart TD
   - 現在の設定値`kyogoku`なら、URLは`https://points-pr-<PR番号>-points-worker-staging.kyogoku.workers.dev`となる。
 
 - 配信前に、公式のURL形式からアプリのURLと許可先を設定する。
-  - `APP_ORIGIN`・`APP_HOST`とCSPを、同じプレビューURLにそろえる。
-  - `APP_ORIGIN`・`APP_HOST`は、`cloudflare.config.ts`の関数でビルド時の環境変数`PR_NUMBER`から組み立てる。
+  - `APP_ORIGIN`を、プレビューURLにそろえる。
+  - CIがPR番号からプレビューURLを組み立て、`wrangler preview`の`--var`で`APP_ORIGIN`へ渡す。
   - 配信後に、PRコメントとGitHub Actionsの実行結果へURLを表示する。
 
-- Worker Previews用の設定は、`cloudflare.config.ts`の`staging`の`mode`に置く。
-  - プレビューにはテスト用の変数と共有D1の`DB`接続先を指定する。
-    - プレビュー用の値は、設定の関数が受け取る`isPreview`で分けて返す。
-  - 静的ファイルの設定と互換性設定は、staging用のWorker設定と同じにする。
+- Worker Previews用の設定は、`wrangler.jsonc`の`env.staging.previews`に置く。
+  - プレビューはstagingの変数とバインディングを引き継がないため、テスト用の変数、共有D1の`DB`接続先、回数制限の`RATE_LIMITER`を`previews`に指定する。
+    - 変数の`APP_ENV`は`staging`とする。
+    - Cron Triggersと本番のroutesは`previews`に置けないため、日次の処理はstaging本体だけが動かす。
+  - 静的ファイルの設定と互換性設定は、staging用のWorker設定をそのまま使う。
   - プレビューの作成・更新・削除とWorkerのsecretの操作は、同じstagingのWorkerを対象にする。
-  - stagingでは`previewUrls: true`を明示する。
+  - stagingでは`preview_urls: true`を明示する。
 
-- 運営者は、プレビュー配信に必要なstagingを先に用意する。
-  - 必要なDB変更を`test/*`の配信で反映する。
-  - OAuth Proxy、Accounts連携、BASIC認証、プレビュー設定に対応したstagingを配信する。
-  - Google・GitHubとAccounts接続先へ固定callbackを登録し、stagingでログイン・連携の往復を確認する。
-  - プレビュー共通設定へ必要な秘密情報を登録する。
-
-- 運営者が、staging用のプレビュー共通設定へ秘密情報を登録・更新する。
-  - `BETTER_AUTH_SECRETS`、`ACCOUNTS_KEY_ENCRYPTION_KEY`、Google・GitHubの認証情報、BASIC認証のユーザー名とパスワードは、Workerのsecretとして設定する。
-  - プレビューはstagingのWorker本体の設定を引き継がないため、Previews共通のsecretを別に登録する。
-    - 登録は`wrangler preview base-config secret put`かダッシュボードで一度だけ行う。
+- プレビューはstagingのWorker本体のsecretを引き継がないため、stagingと同じ値をPreviews共通の設定（base config）へ登録する。
   - 新しいプレビューは、作成時点の共通の秘密情報を受け取る。
   - 共通の秘密情報を変更した場合は、staging・プレビュー共通設定・作成済みプレビューの共有値をそろえる。
-  - 本番の`ACCOUNTS_KEY_ENCRYPTION_KEY`は本番Workerのsecretへ別の値を登録する。
+  - 運営者は、プレビューの配信の前に、stagingの用意とsecretの登録を[初回配信の準備](#初回配信の準備)に従って済ませる。
 
 - 秘密情報の値は、保存先にかかわらずリポジトリ・仕様書・ログへ書かない。
 
 - GitHub Actionsは、PRの作成・更新・再開時に検査と配信を行う。
   - Pointsに影響する変更を対象とし、`web-app-staging`の配信用資格情報を使う。
   - [配信前の共通検査](#自動配信と設定の管理)を行う。
-  - 環境変数`PR_NUMBER`を渡して`cf previews deploy points-pr-<PR番号> --mode staging`を実行し、同じプレビュー名へ配信する。
+  - `CLOUDFLARE_ENV=staging`でビルドし、`wrangler preview --name points-pr-<PR番号> --var APP_ORIGIN:<プレビューURL>`を実行して、同じプレビュー名へ配信する。
     - staging本体の稼働コードは維持する。
+    - プレビューURLは、ビルドしたWorker設定のWorker名と`PREVIEW_WORKERS_SUBDOMAIN`から組み立てる。
+  - 配信後に、`POINTS_SMOKE_ENVIRONMENT=preview`で[配信後のHTTP疎通](#実環境での確認)を確認してから、URLを表示する。
+  - ワークフローは`.github/workflows/points-pr-preview.yml`とし、同じPRの新しい実行が始まったら、実行中の検査と配信を止める。
 
 - GitHub Actionsは、PR終了時にプレビューを削除する。
-  - マージ済み・未マージの両方で、`cf previews delete points-pr-<PR番号> --worker points-worker-staging`を実行する。
-    - 非対話の実行で確認を求めて中断しないことを、実装時に確かめる。[CIの公式資料](https://developers.cloudflare.com/cf/ci/)
+  - マージ済み・未マージの両方で、`wrangler preview delete --name points-pr-<PR番号> --worker-name points-worker-staging -y`を実行する。
   - 対象プレビューだけを削除し、共有D1のデータとstaging本体を保持する。
   - 再開したPRは、同じ名前で再作成する。
 
@@ -9693,7 +9707,8 @@ flowchart TD
 flowchart TD
   A["同一リポジトリのPRを<br/>作成・更新・再開"] --> B["共通検査"]
   B --> C["PR番号からプレビューURLを設定し<br/>同じプレビュー名へ配信"]
-  C --> E["PRコメントとActionsの結果に<br/>URLを表示"]
+  C --> S["画面・APIの疎通を確認"]
+  S --> E["PRコメントとActionsの結果に<br/>URLを表示"]
   G["PR終了<br/>マージ済み・未マージ共通"] --> H["対象プレビューを削除<br/>共有D1・staging本体を保持"]
 ```
 
@@ -9701,48 +9716,62 @@ flowchart TD
 
 - GitHub Actionsで、Pointsに関係する変更を検査・配信する。
   - Points本体と、Pointsに影響する共通依存・ビルド・配信設定を対象とする。
-  - `pull_request`で必須検査を実行する。
+  - `pull_request`で検査を実行する。
   - 配信前にも、対象コードの検査が成功していることを確認する。
   - `test/*`へのpushは共有テスト環境へ、`main`へのpushは本番へ、検査成功後に自動配信する。
 
-- CIのVite+環境は、公式の`voidzero-dev/setup-vp`で準備する。
-  - Actionは最新の安定バージョンの正確なtagまたはcommit SHAを指定する。[バージョン指定の公式資料](https://viteplus.dev/guide/ci#setup-vp-versioning)
-  - `node-version-file`に`.node-version`を指定し、pnpmは`package.json`の`packageManager`から、開発端末と同じバージョンを使う。
-  - Actionの`working-directory`と後続ステップの作業ディレクトリをPointsへそろえ、環境準備、依存関係のインストール、検査・ビルドを行う。
-  - 依存関係は、`setup-vp`標準の`vp install`でインストールする。
-  - `cache: true`でpnpmの依存データを再利用する。[CIの公式資料](https://viteplus.dev/guide/ci)、[setup-vpの公式資料](https://github.com/voidzero-dev/setup-vp)
-  - `cache-dependency-path`に`../../pnpm-lock.yaml`を指定し、Pointsの作業ディレクトリからリポジトリ直下のロックファイルを参照する。
-  - 依存データのキャッシュと、Vite Taskが管理するタスクの実行結果のキャッシュを区別する。
+- CIの環境は、リポジトリ共通の`actions/checkout`・`pnpm/action-setup`・`actions/setup-node`で準備する。
+  - Actionは正確なtagを指定し、リポジトリの全ワークフローで同じバージョンにそろえる。
+  - `node-version-file`にリポジトリ直下の`.node-version`を指定し、pnpmはリポジトリ直下の`package.json`の`packageManager`と同じバージョンを使う。
+  - 依存関係はリポジトリ直下で`pnpm install --frozen-lockfile`によりインストールし、`actions/setup-node`の`cache: pnpm`で依存データを再利用する。
+  - 後続ステップの作業ディレクトリをPointsへそろえ、検査・ビルド・配信を行う。
 
 - `main`は、現在のリポジトリ構成でPRを使って保護する。
-  - PR、必須検査の成功、最新の`main`との一致を、取り込みの条件とする。
-  - 直接push、強制push、ブランチ削除、管理者による保護の迂回を禁止する。
+  - PRを取り込みの条件とし、直接push、強制push、ブランチ削除、管理者による保護の迂回を禁止する。
   - 一人運用中の必須承認人数は0人とし、二人目の保守担当者を追加したら1人へ変更する。
+  - Pointsの検査（`points-pr-preview.yml`）は`paths`で対象を絞るため、必須の検査にしない。
+    - 対象外のPRでは検査が実行されず、必須にすると取り込めなくなるためである。
+    - 運営者は、Pointsに関係するPRで検査の成功を確かめてから取り込む。
 
 - 配信前の検査を毎回実行する。
-  - `vp check`で書式の検査・静的解析・型検査を実行する。
-  - `mode`ごとの`cloudflare.config.ts`の設定と、計算・画面・Workers内の単体テストを確認する。
-  - ビルド後に、アプリ全体の結合テストを実行する。
-  - ブラウザ操作と認証は、[実環境での確認](#実環境での確認)に従って確認する。
-  - 初回本番配信では、ブランチ保護、Cloudflareの認証・利用プラン、依存関係、必要なDB構造、接続先、復旧手順も確認する。
+  - 検査は`.github/workflows/points-validate.yml`にまとめ、PR・`test/*`・`main`のワークフローから呼び出す。
+  - Cloudflareの資格情報を使わず、forkのPRでも実行する。
+  - `pnpm run check`（`vp check`）で書式の検査・静的解析・型検査を実行する。
+  - `pnpm run test`で、計算・画面・Workers内の単体テストを確認する。
+  - Knipで未使用のファイル・export・依存関係を検出する。
+  - `drizzle-kit generate`を実行し、コミット済みのマイグレーションに差分が出ないことを確認する。
+  - `pnpm run test:integration`で、ビルド後にアプリ全体の結合テストを実行する。
+  - `pnpm run test:e2e`で、ローカルのE2Eを実行する。
+  - 配信後のHTTP疎通と本番の画面は、[実環境での確認](#実環境での確認)に従って確認する。
+  - 初回の配信の前に、[初回配信の準備](#初回配信の準備)を済ませる。
 
-- 共有テスト環境と本番の配信は、「静的検査・単体テスト→ビルド→結合テスト→DB更新→Worker配信→画面・APIの疎通確認」の順に行う。
-  - DB更新は`cf d1 migrations apply <DATABASE_ID> --dir src/backend/infrastructure/db/drizzle`で行う。
-    - 既定でリモートのD1へ適用し、D1はIDで指定する。
+- 共有テスト環境と本番の配信は、「検査→対象環境用のビルド→DB更新→Worker配信→画面・APIの疎通確認」の順に行う。
+  - 共有テスト環境は`.github/workflows/cloudflare-test.yml`、本番は`.github/workflows/cloudflare-production.yml`で、他サービスと別のjobとして配信する。
+  - `CLOUDFLARE_ENV=staging`または`production`で`pnpm run build`を実行する。
+    - 本番のビルドは、仮の窓口メールと施行日が残っていると失敗し、DB更新の前に配信を止める。
+  - DB更新は`pnpm run db:migrate:staging`・`db:migrate:production`（`wrangler d1 migrations apply DB --remote --env <環境> --config wrangler.jsonc`）で行う。
+    - 非対話の実行では確認を省き、適用前にD1がバックアップを取る。
     - DB更新は稼働中のバージョンでも動く後方互換の変更とし、旧構造の削除は後日の配信で行う。
-  - 本番もstagingと同じく、`cf deploy`で一度に配信する。
-  - 本番で配信後の疎通確認に問題があれば、`cf workers deployments create`で前のバージョンを100%に戻す。[バージョンと配信の公式資料](https://developers.cloudflare.com/workers/configuration/versions-and-deployments/)
+  - ビルドしたWorker設定を使い、`wrangler deploy`で一度に配信する。
+  - 疎通確認は`pnpm run test:smoke`で、`POINTS_SMOKE_ENVIRONMENT`を`staging`・`production`にして行う。
+  - 本番では、DB更新の前に`wrangler deployments status --json --env production`で稼働中のバージョンを記録する。
+    - 記録と切り戻しのコマンドはビルドしたWorker設定を読まないため、`--env production`で本番のWorkerを指定する。
+    - 配信後の疎通確認に問題があれば、`wrangler rollback <記録したバージョンID> --env production --yes`で前のバージョンを100%に戻す。[ロールバックの公式資料](https://developers.cloudflare.com/workers/configuration/versions-and-deployments/rollbacks/)
+    - 本番のWorkerが無いか、配信が一度も無い初回だけは、記録せずに配信へ進む。
+      - この配信の疎通確認に問題があれば、切り戻さずに処理を止める。
+    - それ以外の理由で記録できない場合は、DB更新の前に処理を止める。
 
 ```mermaid
 flowchart TD
-  A["test/*またはmainへのpush<br/>対象環境と配信設定を確認"] --> B["静的検査・単体テスト"]
+  A["test/*またはmainへのpush<br/>対象環境と配信設定を確認"] --> B["検査<br/>静的検査・単体テスト・結合テスト・E2E"]
   B -->|成功| C["対象環境用にビルド"]
-  C -->|成功| D["結合テスト"]
-  D -->|成功| E["後方互換のDB更新"]
+  C -->|成功| D["本番は稼働中のバージョンを記録"]
+  D --> E["後方互換のDB更新"]
   E -->|成功| F["Workerを配信"]
   F -->|成功| G["画面・APIの疎通を確認"]
   G -->|成功| H["配信完了"]
   E -->|失敗| I["後続処理を止め<br/>運営者が修正・復旧を判断"]
+  D -->|初回以外で記録できない| I
   F -->|失敗| I
   G -->|test/*で失敗| I
   G -->|mainで失敗| R["前のバージョンを100%に戻す"]
@@ -9751,15 +9780,17 @@ flowchart TD
 
 - GitHub Environmentで配信用の資格情報を管理する。
   - テスト用は`web-app-staging`、本番用は`web-app-production`とする。
-  - 配信に渡す秘密は`CLOUDFLARE_API_TOKEN`だけとし、対象環境ごとに管理する。
-  - API Tokenの権限は、対象Workerと配信・DB更新に必要な資源へ限定する。
+  - 配信に渡す秘密は`CLOUDFLARE_API_TOKEN`と`CLOUDFLARE_ACCOUNT_ID`とし、対象環境ごとに管理する。
+    - 秘密は、Cloudflareを操作するステップだけに渡す。
+  - API Tokenの権限は、配信・DB更新・カスタムドメインに必要な、アカウントのWorkers（Admin）・D1（Write）と、zone `freeism.app`のWorkers Routes（Edit）に限定する。
+    - この権限はアカウントの全Workerと全D1に及ぶため、本番の資格情報を持つ`web-app-production`は、`main`のワークフローだけが使えるようにする。
   - PRの配信資格情報は同一リポジトリのPRにだけ渡す。
-  - 認証方法は[CIで`cf`を使う公式資料](https://developers.cloudflare.com/cf/ci/)を参照する。
+  - ワークフローの`permissions`は`contents: read`とし、PRへURLをコメントするjobだけに`pull-requests: write`を足す。
+  - 認証方法は[外部CIでWranglerを使う公式資料](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/)を参照する。
 
 ### DB更新と失敗時の対応
 
-- v0.2.1の最初の配信では、本番と共有テストのD1を、v0.2.0のデータを引き継がずに作り直す。
-  - 新しいD1を作ってv0.2.1のマイグレーションを最初から適用し、`cloudflare.config.ts`のD1のIDを差し替える。
+- v0.2.1の最初の配信では、本番と共有テストのD1を、v0.2.0のデータを引き継がずに作り直す。手順は[初回配信の準備](#初回配信の準備)に書く。
 
 - 以後の配信では、テスト・本番とも、既存のデータを保持してDBを更新する。
   - 共有テストD1の更新は、`test/*`の配信で一元的に行う。
@@ -9790,6 +9821,70 @@ flowchart TD
   I -->|完了| F
 ```
 
+### 初回配信の準備
+
+- 運営者はv0.2.1の最初の配信の前に、次の準備を上から順に行う。
+  - Wranglerのコマンドは`wrangler login`でCloudflareのアカウントへログインしてから、Pointsのプロジェクトディレクトリで`pnpm exec wrangler`として実行する。
+  - 秘密情報の値は端末の入力で渡し、リポジトリ・仕様書・ログへ書かない。
+
+- 共有テスト用と本番のD1を作り直す。
+  - `wrangler d1 create <名前>`で、共有テスト用と本番のD1を1つずつ作る。[公式資料](https://developers.cloudflare.com/workers/wrangler/commands/d1/)
+  - 表示された`database_id`で、`wrangler.jsonc`の3か所を差し替え、`database_name`も作った名前にそろえる。
+    - `env.staging`と`env.staging.previews`には同じ共有テスト用のD1を書く。
+    - `env.production`には本番のD1を書く。
+    - 差し替えたら、`database_id`の上の作り直しのコメントを消す。
+  - 差し替えをコミットしてから、`test/*`と`main`へpushする。差し替える前にpushすると、v0.2.0のD1へマイグレーションが適用される。
+  - v0.2.1のマイグレーションは`test/*`と`main`の配信のDB更新で最初から適用する。
+  - v0.2.0のD1は、新しいD1での配信と疎通確認が済んでから`wrangler d1 delete`で消す。
+
+- Google・GitHubのOAuthアプリを、staging用と本番用に分けて用意する。
+  - staging用のアプリは、staging・PRプレビュー・ローカルで使い、次のcallbackを登録する。
+    - Googleは`https://staging.points.freeism.app/api/auth/callback/google`と`http://localhost:3000/api/auth/callback/google`とする。
+    - GitHubは`https://staging.points.freeism.app/api/auth/callback/github`と`http://localhost:3000/api/auth/callback/github`とする。
+    - PRプレビューのログインはOAuth Proxyでstagingのcallbackを通るため、プレビューごとのcallbackは登録しない。
+  - 本番用のアプリには`https://points.freeism.app/api/auth/callback/google`と`https://points.freeism.app/api/auth/callback/github`を登録する。
+  - 各アプリのClient IDとClient Secretは、次のsecretの登録で使う。
+
+- Workerのsecretを、最初の配信の前に登録する。
+  - `wrangler deploy`は、`secrets.required`のsecretが登録されていないと配信を止める。
+  - stagingは`env.staging.secrets.required`の8つを`wrangler secret put <名前> --env staging`で登録する。
+    - `BETTER_AUTH_SECRETS`、`GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET`、`GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET`、`ACCOUNTS_KEY_ENCRYPTION_KEY`、`BASIC_AUTH_USERNAME`、`BASIC_AUTH_PASSWORD`とする。
+  - 本番は`env.production.secrets.required`の6つ（BASIC認証の2つを除く）を`wrangler secret put <名前> --env production`で登録する。
+    - 本番の値はstagingと別に作る。
+  - PRプレビューには、stagingと同じ値の8つを`wrangler preview base-config secret put <名前> --worker-name points-worker-staging`でPreviews共通の設定へ登録する。
+    - `BETTER_AUTH_SECRETS`は、OAuth Proxyを使うstagingとPRプレビューでそろえる。
+    - `ACCOUNTS_KEY_ENCRYPTION_KEY`は、共有テスト用のD1に保存した鍵を復号するため、stagingとそろえる。
+  - `BETTER_AUTH_SECRETS`は`printf '1:%s\n' "$(openssl rand -base64 48)"`、`ACCOUNTS_KEY_ENCRYPTION_KEY`は`openssl rand -base64 32`で作る。
+  - 複数の値をJSONのファイルからまとめて登録する場合は、`wrangler secret bulk`と`wrangler preview base-config secret bulk`を使い、登録の後にファイルを消す。[公式資料](https://developers.cloudflare.com/workers/wrangler/commands/workers/#secret-bulk)
+
+- GitHubの設定を確かめる。
+  - Environmentの`web-app-staging`と`web-app-production`に、`CLOUDFLARE_API_TOKEN`と`CLOUDFLARE_ACCOUNT_ID`を登録する。トークンの権限は[自動配信と設定の管理](#自動配信と設定の管理)に従う。
+  - `web-app-production`の配信できるブランチ（deployment branch policy）を`main`だけにする。
+    - `web-app-staging`は、PRと`test/*`のワークフローが使うため、ブランチを絞らない。
+  - `main`の保護を、[自動配信と設定の管理](#自動配信と設定の管理)の条件で設定する。`paths`で対象を絞ったワークフローの検査は、必須の検査にしない。
+
+- カスタムドメインを確かめる。
+  - `staging.points.freeism.app`と`points.freeism.app`は、各環境の最初の`wrangler deploy`が`routes`の`custom_domain`からWorkerへ付ける。[公式資料](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/)
+  - 配信の前に、zone `freeism.app`がCloudflareの同じアカウントにあることと、同じホスト名を別のWorkerが使っていないことを確かめる。
+    - 同じホスト名のCNAMEレコードがあるとカスタムドメインを作れないため、あれば先に消す。
+
+- 仮の窓口メールと施行日を、確定した値へ置き換える。
+  - 窓口のメール`privacy@example.invalid`は`src/frontend/content/privacy.ja.md`と`privacy.en.md`にある。
+  - 附則の施行日`YYYY-MM-DD`は`src/frontend/content/terms.ja.md`・`terms.en.md`・`privacy.ja.md`・`privacy.en.md`にある。
+  - 同じ変更で、`src/frontend/content/documents.ts`の最終更新日も更新する。
+  - 置き換えるまでは、本番のビルドが失敗し、`main`へのpushで本番へ配信されない。stagingとPRプレビューのビルドは、警告を出して続ける。
+
+- 最初の配信の後に、全体管理者を登録する。
+  - 運営者がその環境の画面からログインし、利用者を作る。
+  - `wrangler d1 execute DB --remote --env <staging|production> --command 'SELECT id, name FROM "user"'`で、対象の利用者IDを確かめる。
+  - `wrangler d1 execute DB --remote --env <staging|production> --command "UPDATE \"user\" SET role = 'appAdmin' WHERE id = '<利用者ID>'"`で、`appAdmin`にする。
+
+- 全体管理者の登録の後に、Accounts接続先を作る。
+  - D1を作り直すと接続先も消えるため、stagingと本番で[接続先Accountsの管理](#接続先accountsの管理)に従って作り、Accountsへ登録する。
+  - 連携完了URLは、stagingでは`https://staging.points.freeism.app/api/auth/callback/accounts-{connectionId}`、本番では`https://points.freeism.app/api/auth/callback/accounts-{connectionId}`とする。
+
+- 準備が済んだら、[実環境での確認](#実環境での確認)を行う。
+
 ### 基盤のセキュリティと運用監視
 
 - staging・productionは、Cloudflare Workers FreeとD1の無料枠で運用する。
@@ -9806,7 +9901,8 @@ flowchart TD
 - Workers Observabilityでログとトレースを取得する。
   - stagingの取得割合は、ログ・トレースとも`1`とする。
   - productionの初期値は、ログ`1`、トレース`0.05`とする。
-  - ログとトレースは、Cloudflare Observabilityの無料枠（1日0.5GBの取り込み、7日保持）で運用する。上限に達した日は、その日の残りの取り込みが止まる。[公式資料](https://developers.cloudflare.com/observability/pricing/)
+  - ログとトレースは、2026-12-01から適用されるCloudflare Observabilityの無料枠（1日0.5GBの取り込み、7日保持）で運用する。上限に達した日は、その日の残りの取り込みが止まる。[公式資料](https://developers.cloudflare.com/observability/pricing/)
+  - 本番の取り込み量が無料枠に近づいた場合は、本番のログの`head_sampling_rate`を下げる。
 
 - アプリケーションの構造化ログには、処理の照合と運用に必要な項目を記録する。
   - `level`、`event`、`app`、`environment`、`requestId`、`operation`、`outcome`、安定した`code`、`durationMs`、`attempt`、`resourceType`を使う。
@@ -9868,34 +9964,58 @@ flowchart TD
   - 機密情報がログへ混入しないこと、再送で成功監査が重複しないこと、ログの出力失敗で業務処理を再実行しないことを確認する。
 
 - 配信後のHTTP疎通は、Playwrightの`APIRequestContext`で自動確認する。[公式資料](https://playwright.dev/docs/api/class-apirequestcontext)
+  - `pnpm run test:smoke`（`playwright.smoke.config.ts`）で、`src/shared/test/e2e/smoke/`の確認を実行する。
+  - 確認先のURLを`POINTS_SMOKE_BASE_URL`、環境の種類（`staging`・`preview`・`production`）を`POINTS_SMOKE_ENVIRONMENT`で渡す。
   - ブラウザを起動せず、HTML・JavaScript・CSSとAPIの応答を取得する。
   - `maxRedirects: 0`を設定し、転送先を自動取得せず、最初の応答の状態コード・ヘッダー・本文を確認する。
-  - BASIC認証付きの環境では、未認証のHTML・静的ファイルが401と認証要求ヘッダーを返すことを確認する。認証後に取得できることは、Workerのテストで確認する。
-  - 公開JSON APIの200と、認証必須APIの401・403を確認する。
+  - 全環境で、次の応答を確認する。
+    - `/.well-known/oauth-authorization-server`が200を返し、`issuer`が確認先のoriginと一致する。`APP_ORIGIN`の渡し忘れをここで見つける。
+    - `/api/auth/jwks`が200で公開鍵を返す。
+    - 公開JSON APIの`QUERY /api/v1/search`が、ログインなしで200を返す。
+    - 認証必須APIの`QUERY /api/v1/me/point-balances`が、BASIC認証を求めずに401の`application/problem+json`を返す。
+  - BASIC認証付きの環境（stagingとPRプレビュー）では、資格情報のない`/`・`/terms`・`/openapi.json`が、401と`WWW-Authenticate: Basic`を返すことを確認する。
+    - 運営者が手元で資格情報を`POINTS_SMOKE_BASIC_AUTH_USERNAME`・`POINTS_SMOKE_BASIC_AUTH_PASSWORD`で渡した場合は、Playwrightの`use.httpCredentials`で認証し、`/`・`/terms`のHTMLとそのJavaScript・CSSが200を返し、HTMLにCSPが付くことも確認する。
+    - 失敗時に残すPlaywrightのtraceには`Authorization`ヘッダーが入るため、CIでは資格情報を渡さない。
+    - 資格情報を渡さない場合、認証後に取得できることはWorkerのテストで確認する。
+  - 本番では、`/`・`/terms`のHTMLとそのJavaScript・CSSが200を返し、HTMLにCSPが付くことを確認する。
   - 期待値の検査と結果の報告には、Playwright標準の`expect`とレポーターを使う。
 
-- 本番の配信後の画面は、Playwrightのブラウザ操作で自動確認し、失敗したら前のバージョンへ戻す。BASIC認証付きの環境の画面は、運営者が確認する。
-  - HTML・JavaScript・CSSの読み込みと、画面からのAPI呼び出しを確認する。
-  - SPAの画面と静的生成ページで、JavaScript無効時の案内表示と、有効化・再読み込み後の通常表示を確認する。
+- 本番の配信後の画面は、同じコマンドでPlaywrightのブラウザ操作により自動確認し、失敗したら前のバージョンへ戻す。BASIC認証付きの環境の画面は、運営者が確認する。
+  - HTML・JavaScript・CSSの読み込みと、画面からのAPI呼び出し（`/api/auth/get-session`）を確認する。
+  - SPAの画面（`/`）と静的生成ページ（`/terms`）で、JavaScript無効時の案内表示と、有効化・再読み込み後の通常表示を確認する。
 
 - 初回と認証に関する変更時は、実際のログイン・連携を確認する。
   - Cookie、Google・GitHubのログインと明示連携を確認する。
   - Accountsの明示連携、保存済み情報の一覧、連携・再連携直後と「情報を更新」後の自動受領、失敗時の更新済み情報・他連携の成功分の保持と再実行を確認する。
   - 固定callbackから開始元の画面へ、同じPoints利用者として戻ることを確認する。
+  - PRプレビューで始めたログイン・Accounts連携が、OAuth Proxyでstagingのcallbackを通り、プレビューの画面へ戻ることを確認する。
+    - プレビューへ戻ったときに、ブラウザがBASIC認証を求め直すかも確かめる。
+
+- 最初の配信の後に、運営者が配信先で次の動作を確認する。
+  - 認証後のstagingの画面で、ブラウザの開発者ツールから、HTMLの応答に`_headers`のCSPが付き、CSPの違反が出ないことを確認する。
+  - stagingのMarketsから、Pointsの`QUERY`のAPIをDPoPに結び付けたAccess Tokenで呼べることを確認する。
+    - Cloudflare上で`QUERY`の要求を送受信できることも、ここで確かめる。
+  - OAuthのAccess Tokenを検証するときに、Workerが自分の`/api/auth/jwks`を取得できることを確認する。
+  - `/api/auth/admin/list-users`の`role`が`appAdmin`の絞り込みと、`banned`が`true`の絞り込みが、実際のD1で該当する利用者だけを返すことを確認する。
 
 - PRプレビューの作成・更新・終了を確認する。
-  - プレビューのURLと、`PR_NUMBER`から組み立てた`APP_ORIGIN`・`APP_HOST`が一致することを確認する。
+  - プレビューのURLと、配信時に渡した`APP_ORIGIN`が一致することを確認する。
   - 更新後もURLが同じで、最新コードを確認できることを確認する。
   - PR終了後に対象プレビューが削除されることを確認する。
   - 本番DBの分離、共有DBのデータ保持、秘密情報の更新、DB更新、配信失敗時の手順を確認する。
 
-- 文書の検査と、実機での受入結果を区別する。
-  - 文書では環境・認証・DB・手順の整合性と、参照リンクを確認する。
-  - 実装移行時は、Cloudflareを操作する配信・D1更新・プレビューのスクリプトを`cf`のコマンドへ、HTTP疎通確認スクリプトを上記の標準機能へ移す。
-  - 移行後は、現在のAPI経路・メソッドと配信条件で検証する。
-  - 2026-10-01にsubdomain `kyogoku`を読み取り確認した記録は保持する。
-  - 今回の仕様更新では、Worker Previewsの実配信、DB更新、GitHub Actions実行、外部OAuth、実URLへのアクセスは実施していない。
-  - 実機での受入は、上記の操作を確認してから完了とする。
+- stagingで、重い処理のWorkerのCPU時間を測り、無料枠の1回10msに収まるかを確かめる。
+  - CPU時間は、Workers Logsの呼び出しの記録か、`wrangler tail --env staging --format json`の各要求の`cpuTime`（ミリ秒）で読む。[公式資料](https://developers.cloudflare.com/workers/observability/logs/real-time-logs/)
+  - 測る処理は、精算の引き落とし（`POST /api/v1/settlement-debits`）、分配・訂正の1,000受取段階の確定、CSVとJSON設定復元の最大入力の確定、月別評価方式の試算、日次Cronとする。
+  - 精算は落札者の人数を変えて測り、1回の要求で処理できる人数を確かめる。
+    - 運営者はその人数でMarketsの要求を分けるか、Workers Paidへ移るかを決める。
+  - D1の呼び出し回数と書き込み行数も、同じ処理で確かめる。
+
+- 運用中は利用量を無料枠と比べて確認する。
+  - D1の書き込み行数（1日10万行）は、ダッシュボードのD1のメトリクスで、分配・訂正、日次Cron、CSVの確定の後の増え方を確認する。
+  - Observabilityの1日の取り込み量は、ダッシュボードで確認し、本番の`head_sampling_rate`の見直しに使う。
+
+- 実機での受入は、上記の操作を確認してから完了とする。
 
 ### 配信・取得の効率
 
@@ -9915,7 +10035,7 @@ flowchart TD
 
 - 共通規則
   - 説明
-    - Better Auth 1.7.14のテーブルは標準スキーマをそのまま使う。
+    - Better Auth 1.7.18のテーブルは標準スキーマをそのまま使う。
       - 認証スキーマは`auth-cli.ts`から`src/backend/infrastructure/db/schema/`へ生成する。
       - 列名はBetter Authのフィールド名（`emailVerified`など）を`snake_case`にしたもの（`email_verified`など）とする。
       - 本章では、標準テーブルも全列を書く。
@@ -9964,7 +10084,7 @@ flowchart TD
 - `user`
   - 説明
     - ユーザーごとの情報を保持する
-    - Better Auth 1.7.14の標準スキーマとAdminプラグインの列をそのまま使い、Pointsの追加列を加える。
+    - Better Auth 1.7.18の標準スキーマとAdminプラグインの列をそのまま使い、Pointsの追加列を加える。
     - 行は削除しない。
     - 追加列はすべて`input: false`・`returned: false`とし、Pointsの業務APIだけが更新・返却する。
     - 退会時は`description`と公開範囲の追加列を初期値へ戻す。
@@ -10050,7 +10170,7 @@ flowchart TD
 - `session`
   - 説明
     - ログインのセッションを保持する
-    - Better Auth 1.7.14の標準スキーマをそのまま使う。
+    - Better Auth 1.7.18の標準スキーマをそのまま使う。
     - 同じブラウザで保持するセッションは最大10件とする。
       - 切替の扱いは[複数のPointsアカウントの切り替え](#複数のpointsアカウントの切り替え)で定める。
     - 退会とログイン停止では、本人の全行を削除する。
@@ -10100,7 +10220,7 @@ flowchart TD
 - `account`
   - 説明
     - 連携したSNSアカウントごとの情報を保持する
-    - Better Auth 1.7.14の標準スキーマにPointsの追加列を加える。
+    - Better Auth 1.7.18の標準スキーマにPointsの追加列を加える。
     - Google・GitHubの行は削除しない。
     - 独自の一意索引`account_provider_account_uidx`を`(provider_id, account_id)`に設ける。
   - カラム
@@ -10169,7 +10289,7 @@ flowchart TD
 
 - `verification`
   - 説明
-    - Better Auth 1.7.14の標準スキーマをそのまま使う。
+    - Better Auth 1.7.18の標準スキーマをそのまま使う。
     - OAuth stateとして、`linkSocial`を開始した本人・nonce・code verifierを保存する。
     - DPoPの`replayStore`と、OAuth Proxyの一時情報も保存する。
     - Pointsが外部アプリへ発行する認可コードも保存する。
@@ -10205,7 +10325,7 @@ flowchart TD
 
 - `rate_limit`
   - 説明
-    - Better Auth 1.7.14の標準スキーマをそのまま使う。
+    - Better Auth 1.7.18の標準スキーマをそのまま使う。
     - Better Auth標準の回数制限のカウンターを保存する。
     - API共通の回数制限はRate Limiting bindingで数え、このテーブルには保存しない。
       - 回数制限は[Rate limit](#rate-limit)で定める。
@@ -10229,7 +10349,7 @@ flowchart TD
 
 - `organization`
   - 説明
-    - Better Auth 1.7.14の標準スキーマをそのまま使う。
+    - Better Auth 1.7.18の標準スキーマをそのまま使う。
     - 評価軸・パッケージ・OAuthクライアントごとに1件作る。
       - OAuthクライアントの登録の途中で処理が止まると、クライアントと結び付かない所属だけのOrganizationが残ることがある（[権限](#権限)）。
     - `membershipLimit`は20とし、Teamsは有効にしない。
@@ -10263,7 +10383,7 @@ flowchart TD
 
 - `member`
   - 説明
-    - Better Auth 1.7.14の標準スキーマをそのまま使う。
+    - Better Auth 1.7.18の標準スキーマをそのまま使う。
     - 独自の一意索引`member_organization_user_uidx`を`(organization_id, user_id)`に設ける。
     - 退会では本人の行を削除する。
   - カラム
@@ -10290,7 +10410,7 @@ flowchart TD
 
 - `invitation`
   - 説明
-    - Better Auth 1.7.14の標準スキーマに含まれるが、Pointsは使わない。
+    - Better Auth 1.7.18の標準スキーマに含まれるが、Pointsは使わない。
       - 管理者はユーザーIDで直接追加するため、行を作らない。
   - カラム
     - `id`
@@ -10328,7 +10448,7 @@ flowchart TD
 
 - `jwks`
   - 説明
-    - Better Auth 1.7.14の標準スキーマをそのまま使う。
+    - Better Auth 1.7.18の標準スキーマをそのまま使う。
   - カラム
     - `id`
       - Better AuthのJWTプラグインの標準の列とする。
@@ -10361,7 +10481,7 @@ flowchart TD
 
 - `oauth_client`
   - 説明
-    - Better Auth 1.7.14の標準スキーマをそのまま使う。
+    - Better Auth 1.7.18の標準スキーマをそのまま使う。
     - `reference_id`に独自の一意制約を設け、一意索引`oauth_client_reference_id_unique`を作る。
     - 管理の扱いは[開発者向けOAuthクライアント管理](#開発者向けoauthクライアント管理)で定める。
   - カラム
@@ -10513,7 +10633,7 @@ flowchart TD
 
 - `oauth_resource`
   - 説明
-    - Better Auth 1.7.14の標準スキーマをそのまま使う。
+    - Better Auth 1.7.18の標準スキーマをそのまま使う。
     - `oauthProvider`の`resources`の指定から、起動時に標準の処理で1行作る。
     - `allowedScopes`は指定せず、Providerの`scopes`をすべて許す。指定すると、要求したscopeのうち指定外の`openid`・`offline_access`などが外れる。
   - カラム
@@ -10580,7 +10700,7 @@ flowchart TD
 
 - `oauth_client_resource`
   - 説明
-    - Better Auth 1.7.14の標準スキーマをそのまま使う。
+    - Better Auth 1.7.18の標準スキーマをそのまま使う。
     - `enforcePerClientResources: false`とし、行を作らない。
     - 標準の一意索引を`(client_id, resource_id)`に設ける。
   - カラム
@@ -10607,7 +10727,7 @@ flowchart TD
 
 - `oauth_access_token`
   - 説明
-    - Better Auth 1.7.14の標準スキーマをそのまま使う。
+    - Better Auth 1.7.18の標準スキーマをそのまま使う。
     - JWT Access Tokenは保存せず、不透明なAccess Tokenを使う場合だけ行を作る。
     - 同意の取消しでは、その本人とクライアントの行を削除する。退会では本人の行を削除する。
   - カラム
@@ -10674,7 +10794,7 @@ flowchart TD
 
 - `oauth_refresh_token`
   - 説明
-    - Better Auth 1.7.14の標準スキーマをそのまま使う。
+    - Better Auth 1.7.18の標準スキーマをそのまま使う。
     - 同意の取消しでは、その本人とクライアントの行を削除する。退会では本人の行を削除する。
   - カラム
     - `id`
@@ -10752,7 +10872,7 @@ flowchart TD
 
 - `oauth_consent`
   - 説明
-    - Better Auth 1.7.14の標準スキーマをそのまま使う。
+    - Better Auth 1.7.18の標準スキーマをそのまま使う。
     - OAuthクライアントのお知らせの関係ユーザーは、このテーブルの行から決める。
       - 送信先は[通知する出来事と送信先](#通知する出来事と送信先)で定める。
     - 同意の取消と退会では行を削除する。
@@ -10796,7 +10916,7 @@ flowchart TD
 
 - `oauth_client_assertion`
   - 説明
-    - Better Auth 1.7.14の標準スキーマをそのまま使う。
+    - Better Auth 1.7.18の標準スキーマをそのまま使う。
     - 期限切れの行は既存の日次Cronで上限件数ずつ削除する。
   - カラム
     - `id`
@@ -11640,7 +11760,7 @@ flowchart TD
   - 成功応答は`status`・`debitedAt`だけとし、受領証の番号はMarketsが発行する。拒否は`winners`の配列位置`index`と`reason`で返す。
   - 再送は有効な冪等性結果をClient ID・操作種別・冪等性キー・各落札者の支払名義（`sub`）と`components`で照合し、精算の確定結果は取引記録として保持する。
 
-- セキュリティ・保存・運用の仕様を、HTTP、OAuth、ポイント増減履歴、精算、ライブラリ、デプロイの関連節へ統合する。D1はサービス上限と最大入力での検証結果に基づいて保存方式を選び、標準の一括処理と必要な業務条件で全件確定・取消を行う。mainはPR・必須検査・最新ブランチとの一致で保護する。精算の二重処理防止は`Idempotency-Key`だけで行い、別のキーで同じ精算を二重に送らない管理はMarketsが行う。
+- セキュリティ・保存・運用の仕様を、HTTP、OAuth、ポイント増減履歴、精算、ライブラリ、デプロイの関連節へ統合する。D1はサービス上限と最大入力での検証結果に基づいて保存方式を選び、標準の一括処理と必要な業務条件で全件確定・取消を行う。mainはPRを取り込みの条件として保護する。精算の二重処理防止は`Idempotency-Key`だけで行い、別のキーで同じ精算を二重に送らない管理はMarketsが行う。
 
 - 評価の宛先・評価軸・対象月・評価額・受領状態を持つデータの呼び名を「評価結果」に統一する。登録・受領・自動計算による訂正・分配の説明と見出しをそろえる。
 
@@ -11667,17 +11787,17 @@ flowchart TD
 
 - 評価軸・パッケージ・交換倍率のCSVは全行を一つのD1原子処理で確定し、ポイント増減履歴へ保存しない。ポイントの増減を伴うCSVは、各行の入力をその行の一次増減と同時に保存する。途中の行で失敗したら確定済みの行を保持して`lastCompletedRow`を返し、同じ要求の再送で続きを処理する。月別設定の変更は設定のバージョンへ保存し、代用評価を再計算した履歴からそのバージョンを参照する。
 
-- ライブラリの採用方針を用途別に整理し、導入済みと導入予定を区別する。画面・入力・URL・CSV・日時の役割を標準機能へまとめ、開発と品質検査はVite+、未使用検査はKnipへ集約する。secretは`cloudflare.config.ts`の`bindings.secret()`で宣言し、`Env`の型は`cf workers types`で生成する。OpenAPIはhono-openapiでHonoの経路とValibotの定義から生成する。画面はHeroUI v3・Tailwind CSS v4・lucide-reactで作り、コマンドパレットもHeroUIで作る。サーバーのCSV解析はPapa Parseで行う。
+- ライブラリの採用方針を用途別に整理し、導入済みと導入予定を区別する。画面・入力・URL・CSV・日時の役割を標準機能へまとめ、開発と品質検査はVite+、未使用検査はKnipへ集約する。secretは`wrangler.jsonc`の`secrets.required`で宣言し、`Env`の型は`wrangler types`で生成する。OpenAPIはhono-openapiでHonoの経路とValibotの定義から生成する。画面はHeroUI v3・Tailwind CSS v4・lucide-reactで作り、コマンドパレットもHeroUIで作る。サーバーのCSV解析はPapa Parseで行う。
 
-- 書式の検査・静的解析・型検査を`vp check`で実行する。開発端末の環境管理には`vp env`、CIの環境準備と依存インストールには公式の`setup-vp`を使う。
+- 書式の検査・静的解析・型検査を`vp check`で実行する。開発端末の環境管理には`vp env`、CIの環境準備にはリポジトリ共通の`pnpm/action-setup`・`actions/setup-node`を使う。
 
-- 単体・結合テストはVite+標準の`vp test`で実行する。Workers内の単体テストは`@cloudflare/vitest-plugin`、本番用ビルドの結合テストはWrangler標準の`createTestHarness()`を採用し、D1の準備と状態リセットも標準機能で行う。テスト用の`wrangler.jsonc`は`cloudflare.config.ts`と同じ値にそろえて残し、`createTestHarness()`が`cf build`の成果物を読めるかは実装時に確認する。
+- 単体・結合テストはVite+標準の`vp test`で実行する。Workers内の単体テストは`@cloudflare/vitest-plugin`、本番用ビルドの結合テストはWrangler標準の`createTestHarness()`を採用し、D1の準備と状態リセットも標準機能で行う。`createTestHarness()`は、`vp build`が出力したWorkerの設定を読む。
 
 - フォーム・CSV・JSON復元・APIの同じ入力項目は、Valibotの検証定義を共用する。未保存入力はReact Hook Form、入力の破棄確認はTanStack Routerの`useBlocker`、取得の中止はTanStack Queryの標準機能で扱う。
 
 - 経路ごとの認証・権限・冪等性キーの検査、本文容量の制限、通信ID、例外の捕捉をHono標準機能へまとめる。認証・権限・冪等性キーは`createMiddleware()`のミドルウェアを`hono/combine`で合成して経路ごとに付け、付け忘れを`inspectRoutes()`のテストで確認する。JSONは`@hono/standard-validator`の`sValidator('json', ...)`、multipartは`sValidator('form', ...)`で解析し、解析前に`bodyLimit()`を適用する。検証の失敗は全経路で共有する`hook`で422へ変換する。通常のJSON応答は`prettyJSON({ force: true })`で整形し、JSONエクスポートは整形済みのJSONを返す。金額計算・権限検証などの業務条件と、Pointsのエラー応答形式を保つ。
 
-- Cloudflareの構成はPointsの`cloudflare.config.ts`で`mode`ごとに宣言し、ビルド・配信・D1の更新・PRプレビュー・secretの登録（Previews共通のsecretを除く）は`cf`で行う。CIの配信に渡す秘密は`CLOUDFLARE_API_TOKEN`だけとし、WAFはzoneで既定のFree Managed Rulesetだけを使う。配信後のHTTP疎通はPlaywrightで自動確認し、BASIC認証付きの環境は未認証の要求が401を返すことまでを確かめる。本番の配信後は、画面もPlaywrightのブラウザ操作で自動確認する。ヘルスチェックの`GET /api/health`は廃止する。静的ファイルが見つからない要求には、Static AssetsのSPAモードで`index.html`を返す。配信後に古いチャンクを読み込めない画面は、`vite:preloadError`で読み込み直す。静的ファイルの標準キャッシュ、画面内の取得データ、APIの保存制限を分けて整理する。
+- Cloudflareの構成はPointsの`wrangler.jsonc`の環境（`env.staging`・`env.production`）ごとに宣言し、Cloudflare Vite plugin v1でビルドして、配信・切り戻し・D1の更新・PRプレビュー・secretの登録はWranglerで行う。CIの配信に渡す秘密は`CLOUDFLARE_API_TOKEN`と`CLOUDFLARE_ACCOUNT_ID`とし、WAFはzoneで既定のFree Managed Rulesetだけを使う。配信後のHTTP疎通はPlaywrightで自動確認し、BASIC認証付きの環境は未認証の要求が401を返すことまでを確かめる。本番の配信後は、画面もPlaywrightのブラウザ操作で自動確認する。ヘルスチェックの`GET /api/health`は廃止する。静的ファイルが見つからない要求には、Static AssetsのSPAモードで`index.html`を返す。配信後に古いチャンクを読み込めない画面は、`vite:preloadError`で読み込み直す。静的ファイルの標準キャッシュ、画面内の取得データ、APIの保存制限を分けて整理する。
 
 - 静的配信の共通ヘッダーは、Cloudflare標準の`_headers`の`/*`へ設定する。CSPのハッシュは、TanStack Start標準の生成完了通知とSPAの初期HTMLを含む最終HTMLから生成する。
   - WorkerはHono標準の`secureHeaders()`のデフォルト設定を基本とし、CSPとPermissions Policyだけを明示する。HSTSと`X-Frame-Options`もデフォルト値を使い、HSTSはstaging・productionとも`max-age=15552000; includeSubDomains`とする。静的配信にもデフォルトを含めて同じヘッダーと値を反映する。
@@ -11722,7 +11842,9 @@ flowchart TD
 
 - 同じブラウザで独立したPointsアカウントを最大10件保持し、共通ヘッダーから追加・切替できるようにする。個別・全件ログアウトを用意し、切替・ログアウト後は画面全体を読み込み直す。別タブの未確定操作は切替後に反映しない。Accounts連携の途中で切り替えた場合は、開始した本人へ連携を保存する。
 
-- デプロイを環境別に整理し、PointsとMarketsの配信ワークフローを分けて、それぞれの関連変更の検査成功後に自動配信する。staging・PRはテスト用D1を共有し、ローカルは手元のD1を使い、本番を分離する。ローカルはOAuth Proxyを使わず、Google・GitHub・Accountsへ`http://localhost:3000`のcallbackを登録する。PRはWorker Previewsで作成・更新・終了時削除し、画面と静的ファイルをBASIC認証で保護する。v0.2.1の最初の配信ではv0.2.0のD1を作り直し、以後のDBはデータを保持して更新する。本番は`cf deploy`で一度に配信し、配信後の疎通確認で問題があれば前のバージョンへ戻す。本番・共有テストの互換性を失う構造変更では影響する機能・環境を停止し、更新と疎通確認後に再開する。失敗時の復旧は運営者が判断する。
+- デプロイを環境別に整理し、PointsとMarketsの配信jobを分けて、それぞれの検査成功後に自動配信する。staging・PRはテスト用D1を共有し、ローカルは手元のD1を使い、本番を分離する。ローカルはOAuth Proxyを使わず、Google・GitHub・Accountsへ`http://localhost:3000`のcallbackを登録する。PRはWorker Previewsで作成・更新・終了時削除し、画面と静的ファイルをBASIC認証で保護する。v0.2.1の最初の配信ではv0.2.0のD1を作り直し、以後のDBはデータを保持して更新する。本番は`wrangler deploy`で一度に配信し、配信後の疎通確認で問題があれば`wrangler rollback`で前のバージョンへ戻す。本番・共有テストの互換性を失う構造変更では影響する機能・環境を停止し、更新と疎通確認後に再開する。失敗時の復旧は運営者が判断する。
+
+- 運営者が最初の配信の前に行う準備（D1の作り直し、secretの登録、OAuthアプリとcallback、GitHubのEnvironmentと`main`の保護、カスタムドメイン、仮の窓口メールと施行日の置き換え、全体管理者とAccounts接続先の登録）を一つの節にまとめる。配信後は、配信先でのCSP・OAuth Proxy・Marketsからの呼び出しの確認と、CPU時間・D1の書き込み行数・ログの取り込み量の計測を行う。
 
 - 全画面でJavaScriptを必須とし、無効時は有効化と再読み込みの案内だけを日英併記する。
 
@@ -11868,9 +11990,8 @@ flowchart TD
   - 仕様で定めた初期非公開と、本人が選んだ各区画の公開範囲に合わせる必要がある。評価軸の残高公開初期値（`balanceVisibleByDefault`）は廃止し、評価軸のCSV・API・テーブルから除く。
   - 退会時の本人情報・設定の削除範囲と、認証対応・評価入力・取引記録の保持範囲は、退会処理と認証処理の実装を照合する。
   - ログの実際の保持設定は、提供前に仕様との一致を確認する。
-  - 開発サーバーのD1（`.cloudflare/state/`）へマイグレーションと初期データを入れる方法は、実装時に確認する。
 
-- 実行用・開発用のライブラリとツールは互換性がある最新の安定バージョンへ更新する。安定バージョンのない`cf`とCloudflare Vite plugin v2は、ベータバージョンを固定する。Node.jsは最新LTSを採用し、2026-10-28にActive LTSとなった`26.13.0`とする。関連パッケージの同時更新、pnpmの設定移行、認証フローへの影響確認を行う。
+- 実行用・開発用のライブラリとツールは互換性がある最新の安定バージョンへ更新する。Node.jsは最新LTSを採用し、2026-10-28にActive LTSとなった`26.13.0`とする。関連パッケージの同時更新、pnpmの設定移行、認証フローへの影響確認を行う。
   - Vitest本体はVite+同梱のバージョンを使い、外部プラグインの依存解決とIstanbulのカバレッジ用パッケージも同梱のバージョンへそろえる。
   - Honoは2026-10-23時点の最新の安定バージョン`4.13.13`へ更新する。[配布情報](https://registry.npmjs.org/hono/4.13.13)
     - 更新後の`methodNotAllowed()`で405と`Allow`を扱い、`app.query()`でQUERYの経路を定義する。
@@ -11894,20 +12015,18 @@ flowchart TD
   - JSON本文は`sValidator`の前に`Content-Type`を解析し、欠落・構文誤りは400、非対応は415とする。
   - scopeが足りないOAuthの要求を、`401 INVALID_ACCESS_TOKEN`から`403 INSUFFICIENT_SCOPE`へ変える。
   - Accountsなど外部サービスとの通信の失敗を、一律の503から、不正な応答は502、利用不可は503、時間切れは504に分ける。
-  - Pointsの必須検査を、同一リポジトリ条件の配信jobから分けて`pull_request`で実行し、fork PRでskipを成功として扱わないようにする。
+  - Pointsの検査を、同一リポジトリ条件の配信jobから分けて`pull_request`で実行し、fork PRでskipを成功として扱わないようにする。
   - 自動分配設定と設定復元の確定、落札の引き落としも監査ログに記録する。
   - `oauth_client_resource`に、標準の`(client_id, resource_id)`の一意索引を設ける。
 
 - 今の実装の次の不具合を、v0.2.1で直す。
   - 公式パッケージの登録で存在しないパッケージIDを受けた場合は、外部キー違反の500（`update-profile-point-packages.ts`）にせず、`422 VALIDATION_FAILED`を返す。
-  - BASIC認証のミドルウェア（`basic-auth-middleware.ts`）は、secretが未設定なら認証なしで通さずに要求を拒否し、この動作を固めたテストも直す。
   - 評価軸・パッケージCSVの確定（`evaluation-import-routes.ts`）は、取込と冪等性の結果を別のbatchで保存せず、一つのD1原子処理で確定する。
   - OAuth資源API（`oauth-resource-routes.ts`の`mapError`）は、既知のコード以外の例外を`500 INTERNAL_ERROR`とし、例外の文面を`code`として返さない。
   - CSP（`worker/security-headers.ts`）から、削除済みのTurnstileの許可先`https://challenges.cloudflare.com`を除く。
   - `.env.example`のBASIC認証の変数名を、コードと同じ`BASIC_AUTH_USERNAME`・`BASIC_AUTH_PASSWORD`にそろえる。
   - `README.md`と`basic-auth-middleware.ts`にある、存在しない運用文書`docs/operations/test-environment-basic-auth.ja.md`へのリンクを、この仕様書のテスト環境の認証の節へ置き換える。
   - PRプレビューのビルド（`points-pr-preview.yml`）へBASIC認証の仮の値を渡さず、`.env.example`の説明どおり空にする。
-  - `cf`へ移行しても、配信前の設定確認（Worker名・ドメイン・環境変数・D1接続先）を残す。
 
 - 今の実装の、テストのためのテスト、整合性を持たせすぎたテスト、防御的すぎる実装を廃止し、[開発・品質検査・テスト](#開発品質検査テスト)の方針に合わせる。
   - 本番で使わないコードとそのテストを消す。例えば、どこからも読み込まれない`google-fresh-proof.ts`とそのテスト、テストからだけ呼ばれる`encodeCsv`・`createCsvExportCursor`・`revalidateCsvForCommit`、未使用の`domain/ledger/point-ledger-entry.ts`である。
