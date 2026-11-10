@@ -412,10 +412,10 @@
 
 ```json
 {
-	"expectedVersion": 42,
-	"quantity": 2,
-	"priceTickCount": "15",
-	"autoBidMaxTickCount": "30"
+  "expectedVersion": 42,
+  "quantity": 2,
+  "priceTickCount": "15",
+  "autoBidMaxTickCount": "30"
 }
 ```
 
@@ -426,15 +426,15 @@
 
 ```json
 {
-	"data": {
-		"commandId": "Uakgb_J5m9g-0JDMbcJqL",
-		"version": 43,
-		"acceptedPriceTickCount": "16",
-		"quantity": 2
-	},
-	"meta": {
-		"requestId": "req_V1StGXR8_Z5jdHi6B-myT"
-	}
+  "data": {
+    "commandId": "Uakgb_J5m9g-0JDMbcJqL",
+    "version": 43,
+    "acceptedPriceTickCount": "16",
+    "quantity": 2
+  },
+  "meta": {
+    "requestId": "req_V1StGXR8_Z5jdHi6B-myT"
+  }
 }
 ```
 
@@ -669,17 +669,17 @@ flowchart TD
 
 ```json
 {
-	"type": "auction.updated",
-	"auctionId": "V1StGXR8_Z5jdHi6B-myT",
-	"version": 43,
-	"occurredAt": "2026-07-11T12:00:00.000Z",
-	"data": {
-		"eventType": "BID",
-		"marketsUserId": "Uakgb_J5m9g-0JDMbcJqL",
-		"priceTickCount": "16",
-		"quantity": 2,
-		"bidType": "MANUAL"
-	}
+  "type": "auction.updated",
+  "auctionId": "V1StGXR8_Z5jdHi6B-myT",
+  "version": 43,
+  "occurredAt": "2026-07-11T12:00:00.000Z",
+  "data": {
+    "eventType": "BID",
+    "marketsUserId": "Uakgb_J5m9g-0JDMbcJqL",
+    "priceTickCount": "16",
+    "quantity": 2,
+    "bidType": "MANUAL"
+  }
 }
 ```
 
@@ -731,9 +731,9 @@ flowchart TD
   - 共同管理者向け・関係ユーザー向け・両方から送信範囲を選ぶ。
   - アプリ全体管理者は利用中の全ユーザー向けに送信できる。
 
-| 管理対象          | 共同管理者               | 関係ユーザー                                                                                                               |
-| ----------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| アプリ全体        | アプリ全体管理者         | 利用中の全ユーザー                                                                                                         |
+| 管理対象   | 共同管理者       | 関係ユーザー       |
+| ---------- | ---------------- | ------------------ |
+| アプリ全体 | アプリ全体管理者 | 利用中の全ユーザー |
 
 - 送信先は確定時点の関係で決め、その後は固定する。
   - 同じ人が複数の条件に該当しても、一つのお知らせを一度だけ届ける。
@@ -884,27 +884,27 @@ flowchart TD
   - ヘッダー：なし
   - ボディー
 
-    | 項目                | 型                                                                              | 必須 | 説明                                                              |
-    | ------------------- | ------------------------------------------------------------------------------- | ---- | ----------------------------------------------------------------- |
-    | `page`              | `integer`                                                                       | 任意 | ページ番号。1以上とし、既定は1とする。1ページは20件とする。       |
-    | `readFilter`        | `ALL \| UNREAD \| READ`                                                         | 任意 | 既読状態の絞り込み。既定は`ALL`とする。                           |
+    | 項目                | 型                                                                                                                                                                                                                                               | 必須 | 説明                                                              |
+    | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---- | ----------------------------------------------------------------- |
+    | `page`              | `integer`                                                                                                                                                                                                                                        | 任意 | ページ番号。1以上とし、既定は1とする。1ページは20件とする。       |
+    | `readFilter`        | `ALL \| UNREAD \| READ`                                                                                                                                                                                                                          | 任意 | 既読状態の絞り込み。既定は`ALL`とする。                           |
     | `notificationTypes` | `(ANNOUNCEMENT \| BID_OUTBID \| AUTO_BID_LIMIT_REACHED \| AUCTION_CLOSED \| AUCTION_WON \| AUCTION_LOST \| SETTLEMENT_ACTION_REQUIRED \| BUY_NOW_SETTLED \| BUY_NOW_FAILED \| AUCTION_CANCELLED \| POINTS_REAUTH_REQUIRED \| REVIEW_RECEIVED)[]` | 任意 | 絞り込む通知の種類。1件以上で重複なしとし、省略時は全種類とする。 |
-    | `q`                 | `string`                                                                        | 任意 | 検索語。前後の空白を除いて1〜100文字とし、省略時は検索しない。    |
+    | `q`                 | `string`                                                                                                                                                                                                                                         | 任意 | 検索語。前後の空白を除いて1〜100文字とし、省略時は検索しない。    |
 
 - レスポンス
   - 成功時（200）
 
     `data`は新しい順の通知の配列とし、各要素は次の項目を持つ。
 
-    | 項目               | 型                                                                          | 説明                                                                                                                                                                                                    |
-    | ------------------ | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-    | `notificationId`   | `string`                                                                    | 通知ID                                                                                                                                                                                                  |
-    | `notificationType` | `ANNOUNCEMENT \| BID_OUTBID \| AUTO_BID_LIMIT_REACHED \| AUCTION_CLOSED \| AUCTION_WON \| AUCTION_LOST \| SETTLEMENT_ACTION_REQUIRED \| BUY_NOW_SETTLED \| BUY_NOW_FAILED \| AUCTION_CANCELLED \| POINTS_REAUTH_REQUIRED \| REVIEW_RECEIVED` | 通知の種類                                                                                                                                                                                              |
-    | `title`            | `{ ja?: string, en?: string } \| null`                                      | お知らせの言語ごとのタイトルとし、自動通知では`null`とする。自動通知の文言は画面で組み立てる。                                                                                                          |
-    | `targets`          | `{ type: string, id: string \| null, name: string \| null }[]`              | 通知の対象。`notification.payload`の`targets`を返す。`APP`だけ`id`・`name`を`null`とする。                                                                                                              |
-    | `detail`           | `object \| null`                                                            | 種類ごとの通知の内容。`notification.payload`の`detail`を返す。 |
-    | `readAt`           | `string \| null`（RFC 3339）                                                | 既読日時。未読では`null`                                                                                                                                                                                |
-    | `createdAt`        | `string`（RFC 3339）                                                        | 受信日時。内容を更新した`BID_OUTBID`では、最後に更新した日時とする。                                                                                                                                      |
+    | 項目               | 型                                                                                                                                                                                                                                           | 説明                                                                                           |
+    | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+    | `notificationId`   | `string`                                                                                                                                                                                                                                     | 通知ID                                                                                         |
+    | `notificationType` | `ANNOUNCEMENT \| BID_OUTBID \| AUTO_BID_LIMIT_REACHED \| AUCTION_CLOSED \| AUCTION_WON \| AUCTION_LOST \| SETTLEMENT_ACTION_REQUIRED \| BUY_NOW_SETTLED \| BUY_NOW_FAILED \| AUCTION_CANCELLED \| POINTS_REAUTH_REQUIRED \| REVIEW_RECEIVED` | 通知の種類                                                                                     |
+    | `title`            | `{ ja?: string, en?: string } \| null`                                                                                                                                                                                                       | お知らせの言語ごとのタイトルとし、自動通知では`null`とする。自動通知の文言は画面で組み立てる。 |
+    | `targets`          | `{ type: string, id: string \| null, name: string \| null }[]`                                                                                                                                                                               | 通知の対象。`notification.payload`の`targets`を返す。`APP`だけ`id`・`name`を`null`とする。     |
+    | `detail`           | `object \| null`                                                                                                                                                                                                                             | 種類ごとの通知の内容。`notification.payload`の`detail`を返す。                                 |
+    | `readAt`           | `string \| null`（RFC 3339）                                                                                                                                                                                                                 | 既読日時。未読では`null`                                                                       |
+    | `createdAt`        | `string`（RFC 3339）                                                                                                                                                                                                                         | 受信日時。内容を更新した`BID_OUTBID`では、最後に更新した日時とする。                           |
 
     `meta`にはページ情報と`unreadCount`（`integer`）を入れる。`unreadCount`は、絞り込みによらない本人の未読の総数とする。
 
@@ -1009,11 +1009,11 @@ flowchart TD
   - ヘッダー：なし
   - ボディー
 
-    | 項目         | 型                                                             | 必須     | 説明                                                                                                     |
-    | ------------ | -------------------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------- |
-    | `targetType` | `APP` | 必須     | お知らせの対象の種類                                                                                     |
-    | `targetId`   | `string`                                                       | 条件付き | お知らせの対象のID。`APP`以外では必須とし、`APP`では指定しない。 |
-    | `page`       | `integer`                                                      | 任意     | ページ番号。1以上で既定は1とする。1ページは20件とする。                                                  |
+    | 項目         | 型        | 必須     | 説明                                                             |
+    | ------------ | --------- | -------- | ---------------------------------------------------------------- |
+    | `targetType` | `APP`     | 必須     | お知らせの対象の種類                                             |
+    | `targetId`   | `string`  | 条件付き | お知らせの対象のID。`APP`以外では必須とし、`APP`では指定しない。 |
+    | `page`       | `integer` | 任意     | ページ番号。1以上で既定は1とする。1ページは20件とする。          |
 
 - レスポンス
   - 成功時（200）
@@ -1049,11 +1049,11 @@ flowchart TD
 - レスポンス
   - 成功時（200）
 
-    | 項目             | 型               | 説明                                                                                |
-    | ---------------- | ---------------- | ----------------------------------------------------------------------------------- |
-    | `targetName`     | `string \| null` | 送信者が閲覧できる対象名とする。`APP`では`null`とする。 |
-    | `recipientCount` | `integer`        | 重複・退会済み・本人未確定を除いた人数とする。                                      |
-    | `validationHash` | `string`         | 確認内容の検証値。対象・送信範囲・対象名・人数・正規化した本文から求める。          |
+    | 項目             | 型               | 説明                                                                       |
+    | ---------------- | ---------------- | -------------------------------------------------------------------------- |
+    | `targetName`     | `string \| null` | 送信者が閲覧できる対象名とする。`APP`では`null`とする。                    |
+    | `recipientCount` | `integer`        | 重複・退会済み・本人未確定を除いた人数とする。                             |
+    | `validationHash` | `string`         | 確認内容の検証値。対象・送信範囲・対象名・人数・正規化した本文から求める。 |
 
   - 失敗時
 
@@ -1219,7 +1219,7 @@ flowchart TD
   2. トークンがある。
   3. `tokenHash`が一致する記録がある。
   4. 確認を通ったら、商品とオークションの情報を表示する。
-    - 検証は何度でもできる。
+  - 検証は何度でもできる。
 
 - 検証後は、画面がURLから`token`を消し、トークンのない詳細画面`/admin/claims/{claimId}`へ移る。
   - 詳細の取得`GET /api/claims/{claimId}`でも、ログインを必ず確認する。
@@ -1243,16 +1243,17 @@ flowchart TD
 
 - この方式は署名付きの証明書ではなく、DBに保存した落札証明とトークンを突き合わせる。
   - 安全性はトークンのランダム性、ハッシュ保存、再発行での旧トークンの削除で支える。
-  - 証明できるのは、提示した人がMarketsの発行した有効な落札証明トークンを持っていることである。
-  - URLの所持者が落札者本人であることまでは証明しない。
-  - 運用では、外部ECの注文と出品者の確認を組み合わせる。
+  - 証明できるのは、提示した人がMarketsの発行した有効な落札証明トークン（クラッキングされなければ落札者にのみ発行される）を持っていることである。
 
 ### 対面での受け渡し
 
-- オンラインで落札し、対面で受け渡すときに、落札者であることを証明できるようにする。
-  - 落札者が公開の落札証明を提示する。
-  - 出品者は落札証明の出品者/落札者のスナップショットと照合して受け渡す。
-  - 使用場面は家具の予約や車のオークションである。
+- 概要
+  - オンラインで落札し、対面で受け渡すときに、落札者であることを証明できるようにする。
+  - 落札者は、Marketsの自分のプロフィールを出品者に見せる。
+
+- 使用場面
+  - ホテルの予約
+  - 車のオークション
 
 ## プロフィール
 
@@ -1261,12 +1262,23 @@ flowchart TD
   - 連携するアカウント名
   - Markets内ユーザーID
 
-## 対面決済・QR決済
+## 対面QR決済
 
-- 対面決済、QR決済、店舗履歴をMarketsに導入する。
-  - 対面決済の候補には、ただの消費とQRコード決済がある。
+- 概要
+  - 対面QR決済、店舗履歴
 
-- 出品時に選択して、QRコードを作成して、それを読み取ってもらったら評価軸ポイントを即時決済として消費する
+- 対面QR決済の流れ
+  1. 出品時に、「2次元コード決済」を選択する
+  2. 「2次元コード決済」を選択した場合はオークションに出品されず、ただQRコードが発行される
+  3. 店舗側がQRコードを表示する
+  4. 利用者がQRコードを読み取る
+  5. 利用者が支払う金額を入力する
+  6. 利用者が支払いを確定すると、評価軸ポイントを即時決済として消費する
+  7. 店舗側に支払い完了の通知が届く
+
+- 「QRコード」の文言を入れる場合は「2次元コード」と記載する
+
+- 一旦は出品時に、出品する商品名や金額を固定しない。
 
 ## 多言語に対応
 
@@ -1563,28 +1575,26 @@ flowchart TD
 
 ```ts
 betterAuth({
-	secrets: versionedBetterAuthSecrets,
-	disabledPaths: [
-		'/update-user'
-	],
-	session: {
-		freshAge: 0
-	},
-	account: {
-		storeStateStrategy: 'database',
-		storeAccountCookie: false,
-		accountLinking: {
-			enabled: true,
-			disableImplicitLinking: true,
-			trustedProviders: ['google', 'github'],
-			allowDifferentEmails: true,
-			updateUserInfoOnLink: false
-		}
-	},
-	plugins: [
-		// ほかのプラグインは省略する。
-		oAuthProxy({ productionURL })
-	]
+  secrets: versionedBetterAuthSecrets,
+  disabledPaths: ["/update-user"],
+  session: {
+    freshAge: 0,
+  },
+  account: {
+    storeStateStrategy: "database",
+    storeAccountCookie: false,
+    accountLinking: {
+      enabled: true,
+      disableImplicitLinking: true,
+      trustedProviders: ["google", "github"],
+      allowDifferentEmails: true,
+      updateUserInfoOnLink: false,
+    },
+  },
+  plugins: [
+    // ほかのプラグインは省略する。
+    oAuthProxy({ productionURL }),
+  ],
 });
 ```
 
@@ -2192,11 +2202,11 @@ flowchart TD
   - ファイル部分の容量はValibotの`v.pipe(v.file(), v.maxSize(...))`で検証し、超えた場合も`413 REQUEST_BODY_TOO_LARGE`とする。
     - ファイルの中身は、サーバーのPapa ParseとUTF-8の検証で判定する。
 
-| 対象                 | 容量を数える範囲                                | 上限                           |
-| -------------------- | ----------------------------------------------- | ------------------------------ |
-| 通常のJSON要求       | UTF-8の本文全体                                 | 262,144 bytes（256KiB）        |
-| CSVファイル          | `file`のファイル内容                            | 5,242,880 bytes（5MiB）        |
-| CSVのフォーム送信    | 区切り情報を含む本文全体                        | 5,308,416 bytes（5MiB＋64KiB） |
+| 対象              | 容量を数える範囲         | 上限                           |
+| ----------------- | ------------------------ | ------------------------------ |
+| 通常のJSON要求    | UTF-8の本文全体          | 262,144 bytes（256KiB）        |
+| CSVファイル       | `file`のファイル内容     | 5,242,880 bytes（5MiB）        |
+| CSVのフォーム送信 | 区切り情報を含む本文全体 | 5,308,416 bytes（5MiB＋64KiB） |
 
 - 取得APIで要求の待機時間を制限するときは、Hono標準の`timeout()`を使う。[公式資料](https://hono.dev/docs/middleware/builtin/timeout)
   - 適用先は、業務変更の確定を含まない処理に限定する。
@@ -2212,10 +2222,10 @@ flowchart TD
 
 ```json
 {
-	"data": {},
-	"meta": {
-		"requestId": "req_550e8400-e29b-41d4-a716-446655440000"
-	}
+  "data": {},
+  "meta": {
+    "requestId": "req_550e8400-e29b-41d4-a716-446655440000"
+  }
 }
 ```
 
@@ -2265,19 +2275,19 @@ flowchart TD
 
 ```json
 {
-	"type": "https://markets.freeism.app/problems/validation-failed",
-	"title": "Validation failed",
-	"status": 422,
-	"code": "VALIDATION_FAILED",
-	"requestId": "req_550e8400-e29b-41d4-a716-446655440000",
-	"errors": [
-		{
-			"row": 2,
-			"field": "amount",
-			"code": "INVALID_AMOUNT",
-			"message": "Enter a value in the documented format."
-		}
-	]
+  "type": "https://markets.freeism.app/problems/validation-failed",
+  "title": "Validation failed",
+  "status": 422,
+  "code": "VALIDATION_FAILED",
+  "requestId": "req_550e8400-e29b-41d4-a716-446655440000",
+  "errors": [
+    {
+      "row": 2,
+      "field": "amount",
+      "code": "INVALID_AMOUNT",
+      "message": "Enter a value in the documented format."
+    }
+  ]
 }
 ```
 
@@ -2292,27 +2302,27 @@ flowchart TD
 
 ### HTTP状態コード
 
-| 状態コード | 用途                                                                                                                |
-| ---------- | ------------------------------------------------------------------------------------------------------------------- |
-| `200`      | 要求された処理が成功し、取得した情報または処理結果を返す場合                                                        |
-| `201`      | 新しい対象の作成                                                                                                    |
-| `202`      | 処理を受け付けたが、まだ完了していない場合                                                                          |
-| `204`      | 本文なしの成功                                                                                                      |
-| `304`      | 条件付き取得で、保存済みの応答を利用できる場合                                                                      |
-| `400`      | 要求の構文を解析できない、必須の`Idempotency-Key`が欠落した場合 |
-| `401`      | 必要な認証がない、または無効な場合                                                                                  |
-| `403`      | 認証済みだが操作権限が不足する場合、または要求元を拒否した場合                                               |
-| `404`      | 対象が存在しない、または開示できない場合                                                                            |
-| `405`      | 経路は存在するが、そのHTTPメソッドを受け付けない場合                                                                |
-| `409`      | 更新番号、保存済みの冪等性キー、利用状態、残高などが要求と両立しない場合                                            |
-| `413`      | 要求本文・ファイルの容量上限を超えた場合                                                                            |
-| `415`      | その操作で受け付ける本文形式と異なる場合                                                                            |
-| `422`      | 解析済みの本文で、必須項目・型・入力値・登録条件が不正な場合                                                        |
-| `429`      | 要求回数の制限を超えた場合                                                                                          |
-| `500`      | 想定外の内部障害                                                                                                    |
-| `502`      | 外部サービスから不正な応答を受けた場合                                                                              |
-| `503`      | 一時的にサービスや外部依存を利用できない場合                                                                        |
-| `504`      | 外部サービスの応答待ちがタイムアウトした場合                                                                        |
+| 状態コード | 用途                                                                     |
+| ---------- | ------------------------------------------------------------------------ |
+| `200`      | 要求された処理が成功し、取得した情報または処理結果を返す場合             |
+| `201`      | 新しい対象の作成                                                         |
+| `202`      | 処理を受け付けたが、まだ完了していない場合                               |
+| `204`      | 本文なしの成功                                                           |
+| `304`      | 条件付き取得で、保存済みの応答を利用できる場合                           |
+| `400`      | 要求の構文を解析できない、必須の`Idempotency-Key`が欠落した場合          |
+| `401`      | 必要な認証がない、または無効な場合                                       |
+| `403`      | 認証済みだが操作権限が不足する場合、または要求元を拒否した場合           |
+| `404`      | 対象が存在しない、または開示できない場合                                 |
+| `405`      | 経路は存在するが、そのHTTPメソッドを受け付けない場合                     |
+| `409`      | 更新番号、保存済みの冪等性キー、利用状態、残高などが要求と両立しない場合 |
+| `413`      | 要求本文・ファイルの容量上限を超えた場合                                 |
+| `415`      | その操作で受け付ける本文形式と異なる場合                                 |
+| `422`      | 解析済みの本文で、必須項目・型・入力値・登録条件が不正な場合             |
+| `429`      | 要求回数の制限を超えた場合                                               |
+| `500`      | 想定外の内部障害                                                         |
+| `502`      | 外部サービスから不正な応答を受けた場合                                   |
+| `503`      | 一時的にサービスや外部依存を利用できない場合                             |
+| `504`      | 外部サービスの応答待ちがタイムアウトした場合                             |
 
 - 状態コードと、具体的な理由を表す`code`を組み合わせる。
   - 残高不足は`409 INSUFFICIENT_BALANCE`とする。
@@ -2554,10 +2564,10 @@ upgrade-insecure-requests
   - 管理対象の本人IDや、要求本文に書かれた任意の本人IDを計数に使わない。
   - キーには要求の種類も含め、本人ID・IPが同じ文字列でも別の種類の枠と区別する。
 
-| 要求の種類                   | 同じ枠として数える単位              |
-| ---------------------------- | ----------------------------------- |
-| 通常のログイン利用者         | 認証済み本人のID                    |
-| 未ログインの公開API          | Cloudflareが確認した接続元IP        |
+| 要求の種類           | 同じ枠として数える単位       |
+| -------------------- | ---------------------------- |
+| 通常のログイン利用者 | 認証済み本人のID             |
+| 未ログインの公開API  | Cloudflareが確認した接続元IP |
 
 - HTTP要求の入口で、業務処理の前に制限を確認する。
   - 操作主体の認証・識別を済ませてから、本人用の業務レコードの作成、外部の業務処理、冪等性結果の照合・保存へ進む前に判定する。
@@ -2681,11 +2691,11 @@ flowchart TD
   - APIとJSONでは十進数文字列、D1では`TEXT`として扱う。
   - 複数の額を区別する場合は、必要額の`requiredAmount`など対象名を付ける。
 
-| 意味                     | API・計算上の項目 | DB列               |
-| ------------------------ | ----------------- | ------------------ |
-| 金額                     | `amount`          | —                  |
-| 最小単位                 | `minimumUnit`     | `minimum_unit`     |
-| システムの金額刻み       | `amountUnit`      | —（固定値）        |
+| 意味               | API・計算上の項目 | DB列           |
+| ------------------ | ----------------- | -------------- |
+| 金額               | `amount`          | —              |
+| 最小単位           | `minimumUnit`     | `minimum_unit` |
+| システムの金額刻み | `amountUnit`      | —（固定値）    |
 
 - `minimumUnit="1"`は1ポイントを表す。CSVでも同じ小数文字列を使う。
 - Pointsの精算APIは、評価軸IDと必要額`requiredAmount`の組を配列で扱う。
@@ -2858,55 +2868,55 @@ flowchart TD
 
 ### テーブルの一覧
 
-| テーブル                         | 保存する内容                                                     |
-| -------------------------------- | ---------------------------------------------------------------- |
-| `user`                           | Better Authのユーザー                                            |
-| `session`                        | Better Authのログインセッション                                  |
-| `account`                        | Better Authのアカウント（Google・GitHub・Points連携のトークン）  |
-| `verification`                   | Better AuthのOAuth stateなどの検証値                             |
-| `rate_limit`                     | Better Authの回数制限                                            |
-| `markets_user`                   | Marketsの利用者                                                  |
-| `points_provider`                | Points提供先と、そのOAuthクライアント・鍵                        |
-| `points_connection`              | Markets利用者とPoints名義の連携                                  |
-| `points_oauth_state`             | Points連携・再認可・精算の手動再試行のOAuth state                |
-| `auction`                        | 商材情報と計算条件を含むオークション                             |
-| `auction_command`                | 受理したオークションのコマンド                                   |
-| `bid_position`                   | 利用者ごとの現在の入札状態と、固定した支払名義                   |
-| `bid`                            | 不変の入札イベント                                               |
-| `auction_event`                  | オークションの公開イベント                                       |
-| `auto_bid`                       | 自動入札の上限                                                   |
-| `buy_now_hold`                   | 即時購入の確保                                                   |
-| `auction_blacklist`              | 残高不足で除外した利用者のブラックリスト                         |
-| `settlement`                     | 精算の状態、不変の精算計画、現在のPoints要求、再試行の時刻・回数 |
-| `settlement_outbox`              | AuctionRoomへのアラーム配送のoutbox                              |
-| `settlement_round_winner`        | 要求に含めた落札者ごとの記録                                     |
-| `settlement_retry_event`         | 精算の手動再試行の記録                                           |
-| `allocation`                     | 確定した落札者ごとの配分                                         |
-| `auction_proof`                  | 公開・永続の落札証明                                             |
-| `trade_review`                   | 落札証明ごとの相互評価                                           |
-| `watchlist`                      | ウォッチリスト                                                   |
-| `announcement`                   | 管理者が送ったお知らせの本文と送信記録                           |
-| `notification`                   | 本人ごとの受信通知と既読情報                                     |
-| `auction_claim_token`            | 外部EC向けのclaim token                                          |
-| `idempotency_result`             | HTTPの更新操作の冪等性の結果                                     |
+| テーブル                  | 保存する内容                                                     |
+| ------------------------- | ---------------------------------------------------------------- |
+| `user`                    | Better Authのユーザー                                            |
+| `session`                 | Better Authのログインセッション                                  |
+| `account`                 | Better Authのアカウント（Google・GitHub・Points連携のトークン）  |
+| `verification`            | Better AuthのOAuth stateなどの検証値                             |
+| `rate_limit`              | Better Authの回数制限                                            |
+| `markets_user`            | Marketsの利用者                                                  |
+| `points_provider`         | Points提供先と、そのOAuthクライアント・鍵                        |
+| `points_connection`       | Markets利用者とPoints名義の連携                                  |
+| `points_oauth_state`      | Points連携・再認可・精算の手動再試行のOAuth state                |
+| `auction`                 | 商材情報と計算条件を含むオークション                             |
+| `auction_command`         | 受理したオークションのコマンド                                   |
+| `bid_position`            | 利用者ごとの現在の入札状態と、固定した支払名義                   |
+| `bid`                     | 不変の入札イベント                                               |
+| `auction_event`           | オークションの公開イベント                                       |
+| `auto_bid`                | 自動入札の上限                                                   |
+| `buy_now_hold`            | 即時購入の確保                                                   |
+| `auction_blacklist`       | 残高不足で除外した利用者のブラックリスト                         |
+| `settlement`              | 精算の状態、不変の精算計画、現在のPoints要求、再試行の時刻・回数 |
+| `settlement_outbox`       | AuctionRoomへのアラーム配送のoutbox                              |
+| `settlement_round_winner` | 要求に含めた落札者ごとの記録                                     |
+| `settlement_retry_event`  | 精算の手動再試行の記録                                           |
+| `allocation`              | 確定した落札者ごとの配分                                         |
+| `auction_proof`           | 公開・永続の落札証明                                             |
+| `trade_review`            | 落札証明ごとの相互評価                                           |
+| `watchlist`               | ウォッチリスト                                                   |
+| `announcement`            | 管理者が送ったお知らせの本文と送信記録                           |
+| `notification`            | 本人ごとの受信通知と既読情報                                     |
+| `auction_claim_token`     | 外部EC向けのclaim token                                          |
+| `idempotency_result`      | HTTPの更新操作の冪等性の結果                                     |
 
 ### `user`
 
 Better Authのユーザーを保存する。
 
-| 列              | 型                 | 説明                                                                 |
-| --------------- | ------------------ | -------------------------------------------------------------------- |
-| `id`            | String             | PK                                                                   |
-| `name`          | String             | 表示名                                                               |
-| `email`         | String             | メールアドレス。GitHubのメールが欠けている場合は`.invalid`の値が入る |
-| `emailVerified` | Boolean            | メールの検証済みフラグ                                               |
-| `image`         | String（NULL可）   | プロフィール画像のURL                                                |
-| `role`          | String（NULL可）   | Adminプラグインのロール。`appAdmin`を含む利用者がMarketsの管理者である|
-| `banned`        | Boolean（NULL可）  | Adminプラグインのログイン停止フラグ                                  |
-| `banReason`     | String（NULL可）   | Adminプラグインの停止理由                                            |
-| `banExpires`    | DateTime（NULL可） | Adminプラグインの停止期限                                            |
-| `createdAt`     | DateTime           | 作成日時                                                             |
-| `updatedAt`     | DateTime           | 更新日時                                                             |
+| 列              | 型                 | 説明                                                                   |
+| --------------- | ------------------ | ---------------------------------------------------------------------- |
+| `id`            | String             | PK                                                                     |
+| `name`          | String             | 表示名                                                                 |
+| `email`         | String             | メールアドレス。GitHubのメールが欠けている場合は`.invalid`の値が入る   |
+| `emailVerified` | Boolean            | メールの検証済みフラグ                                                 |
+| `image`         | String（NULL可）   | プロフィール画像のURL                                                  |
+| `role`          | String（NULL可）   | Adminプラグインのロール。`appAdmin`を含む利用者がMarketsの管理者である |
+| `banned`        | Boolean（NULL可）  | Adminプラグインのログイン停止フラグ                                    |
+| `banReason`     | String（NULL可）   | Adminプラグインの停止理由                                              |
+| `banExpires`    | DateTime（NULL可） | Adminプラグインの停止期限                                              |
+| `createdAt`     | DateTime           | 作成日時                                                               |
+| `updatedAt`     | DateTime           | 更新日時                                                               |
 
 - `email`、`name`、`image`は本人識別に使わない。
 
@@ -3576,18 +3586,18 @@ Marketsの管理者による精算の手動再試行を保存する。
 
 外部EC向けの落札証明のclaim tokenを保存する。
 
-| 列                    | 型                                              | 説明                                     |
-| --------------------- | ----------------------------------------------- | ---------------------------------------- |
-| `id`                  | 標準Nano ID                                     | PK。`claimId`                            |
-| `auctionProofId`      | 標準Nano ID                                     | 対象の落札証明。`auction_proof.id`へのFK。一意 |
-| `auctionId`           | 標準Nano ID                                     | 落札・商品。`auction.id`へのFK           |
-| `winnerMarketsUserId` | 標準Nano ID                                     | 落札者。`markets_user.id`へのFK          |
-| `sellerMarketsUserId` | 標準Nano ID                                     | 出品者。`markets_user.id`へのFK          |
-| `tokenHash`           | String                                          | トークンのハッシュ。一意                 |
-| `externalPlatform`    | String（NULL可）                                | 外部ECの名前（例: `mercari`）            |
-| `externalOrderId`     | String（NULL可）                                | 外部ECの注文ID（例: `m123456789`）       |
-| `createdAt`           | DateTime                                        | 作成日時                                 |
-| `updatedAt`           | DateTime                                        | 更新日時                                 |
+| 列                    | 型               | 説明                                           |
+| --------------------- | ---------------- | ---------------------------------------------- |
+| `id`                  | 標準Nano ID      | PK。`claimId`                                  |
+| `auctionProofId`      | 標準Nano ID      | 対象の落札証明。`auction_proof.id`へのFK。一意 |
+| `auctionId`           | 標準Nano ID      | 落札・商品。`auction.id`へのFK                 |
+| `winnerMarketsUserId` | 標準Nano ID      | 落札者。`markets_user.id`へのFK                |
+| `sellerMarketsUserId` | 標準Nano ID      | 出品者。`markets_user.id`へのFK                |
+| `tokenHash`           | String           | トークンのハッシュ。一意                       |
+| `externalPlatform`    | String（NULL可） | 外部ECの名前（例: `mercari`）                  |
+| `externalOrderId`     | String（NULL可） | 外部ECの注文ID（例: `m123456789`）             |
+| `createdAt`           | DateTime         | 作成日時                                       |
+| `updatedAt`           | DateTime         | 更新日時                                       |
 
 - 平文のトークンをDBに保存しない。
   - `tokenHash`だけを保存する。
@@ -3952,11 +3962,11 @@ markets-web-app/
   - URLから条件を復元し、共有・再読み込み・詳細画面からの復帰に対応する。
   - 既定の条件（すべて・初期の並び順・1ページ目）はURLに書かず、各画面のクエリは次のとおりとする。値はAPIの列挙値を使う。
 
-    | 画面                            | クエリ                                                                                       |
-    | ------------------------------- | -------------------------------------------------------------------------------------------- |
-    | `/notifications`                | `read`（`UNREAD`・`READ`）・`types`（複数）・`q`・`page`、削除の後の`deleted`                |
-    | `/settings/login-methods`       | 追加の結果の`linkResult=LINKED`・`error`                                                     |
-    | `/admin/announcements`          | `page`（送信済みお知らせ）                                                                   |
+    | 画面                      | クエリ                                                                        |
+    | ------------------------- | ----------------------------------------------------------------------------- |
+    | `/notifications`          | `read`（`UNREAD`・`READ`）・`types`（複数）・`q`・`page`、削除の後の`deleted` |
+    | `/settings/login-methods` | 追加の結果の`linkResult=LINKED`・`error`                                      |
+    | `/admin/announcements`    | `page`（送信済みお知らせ）                                                    |
 
 - 全画面に共通の枠を置く。
   - ヘッダーには、ホームへのロゴ・検索・ドキュメント・言語の切替を置く。未ログインではログインのボタン、ログイン中は通知の入口と、表示名のアカウントのメニューを置く。
