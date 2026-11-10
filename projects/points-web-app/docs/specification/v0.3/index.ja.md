@@ -5,7 +5,7 @@
   - [実装する理由](#実装する理由)
   - [方針](#方針)
   - [新しい仕様](#新しい仕様)
-    - [Cloudflare Workflows or Cloudflare Queueを使った再計算の非同期化](#cloudflare-workflows-or-cloudflare-queueを使った再計算の非同期化)
+    - [Cloudflare Workflows or Cloudflare Queueを使った再計算と精算の非同期化](#cloudflare-workflows-or-cloudflare-queueを使った再計算と精算の非同期化)
     - [データ取得APIの統合](#データ取得apiの統合)
     - [Marketsに非公開情報を返さない](#marketsに非公開情報を返さない)
     - [非公開の評価軸・パッケージ・OAuthクライアントへの招待機能](#非公開の評価軸パッケージoauthクライアントへの招待機能)
@@ -35,14 +35,22 @@
 
 ## 新しい仕様
 
-### Cloudflare Workflows or Cloudflare Queueを使った再計算の非同期化
+### Cloudflare Workflows or Cloudflare Queueを使った再計算と精算の非同期化
 
 - 説明
   - 再計算の処理を、Cloudflare Workflows or Cloudflare Queueを使って非同期化する。
+  - 精算の一括引き落とし（`POST /api/v1/settlement-debits`）の、1要求の落札者の人数の上限をなくす。
+    - v0.2.1では、要求本文の上限（1MiB）とWorkers FreeのCPU時間に収めるため、Marketsが1要求を500人までにしている。Marketsの販売数量も1〜500にしている。
+    - 落札者ごとのトークンとDPoP proofの検証は、人数に比例してCPU時間を使う。v0.2.1のstagingの計測では、100人で約50ms、700人で約680msだった。
+    - 落札者の検証と引き落としを、Cloudflare Workflows・Cloudflare Queueなどの制限時間の長いバックグラウンドの処理へ移すか、Workers Paidにするかを検討する。
 
 - その設計にする理由
   - 再計算が何度も起こってしまうUXが悪い。
   - サーバーの負荷がかかるし、他ユーザーの残高も上下が多くなるため
+  - Workers FreeのCPU時間（1回10ms）では、人数の多い精算を1回の要求で処理できないため
+
+- 確認すること
+  - バックグラウンドへ移す場合に、1つの競売の落札者全員をまとめて確定する（一部だけ引き落とさない）性質を保つ方法と、Marketsへ結果を返す方法。
 
 ### データ取得APIの統合
 
