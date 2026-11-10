@@ -58,3 +58,6 @@
    - https://ashunar0.dev/posts/valibot-vs-zod/
    - ブラウザで使用するなら、移行する意味があるらしい
 6. スナイピング対策をするか指定する機能
+7. 販売数量と1つの計算ラウンドの落札者の人数の上限をなくす
+   - v0.2.1では、Pointsの精算の要求本文の上限（1MiB）とWorkers FreeのCPU時間に収めるため、販売数量を1〜500、1つの計算ラウンドを最大500人にしている。
+   - Pointsの精算を、Cloudflare Workflows・Cloudflare Queueなどの制限時間の長いバックグラウンドの処理へ移すか、Workers Paidにすることを検討し、それに合わせて上限をなくす。
