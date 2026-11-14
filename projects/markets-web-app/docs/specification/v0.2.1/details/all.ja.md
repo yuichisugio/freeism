@@ -49,7 +49,7 @@
       - [トークンによる検証](#トークンによる検証)
     - [対面での受け渡し](#対面での受け渡し)
   - [プロフィール](#プロフィール)
-  - [対面決済・QR決済](#対面決済qr決済)
+  - [対面QR決済](#対面qr決済)
   - [多言語に対応](#多言語に対応)
   - [アクセシビリティ](#アクセシビリティ)
   - [利用規約](#利用規約)
@@ -63,7 +63,6 @@
     - [OAuthクライアントと鍵](#oauthクライアントと鍵)
     - [連携の開始](#連携の開始)
     - [トークンの保存と更新](#トークンの保存と更新)
-    - [オークションでの利用](#オークションでの利用)
     - [解除と再認可](#解除と再認可)
     - [連携画面](#連携画面)
   - [金額表現](#金額表現)
@@ -113,23 +112,15 @@
     - [`account`](#account)
     - [`verification`](#verification)
     - [`rate_limit`](#rate_limit)
-    - [`markets_user`](#markets_user)
     - [`points_provider`](#points_provider)
     - [`points_connection`](#points_connection)
     - [`points_oauth_state`](#points_oauth_state)
     - [`auction`](#auction)
-    - [`auction_command`](#auction_command)
-    - [`bid_position`](#bid_position)
     - [`bid`](#bid)
-    - [`auction_event`](#auction_event)
     - [`auto_bid`](#auto_bid)
-    - [`buy_now_hold`](#buy_now_hold)
-    - [`auction_blacklist`](#auction_blacklist)
     - [`settlement`](#settlement)
     - [`settlement_outbox`](#settlement_outbox)
     - [`settlement_round_winner`](#settlement_round_winner)
-    - [`settlement_retry_event`](#settlement_retry_event)
-    - [`allocation`](#allocation)
     - [`auction_proof`](#auction_proof)
     - [`trade_review`](#trade_review)
     - [`watchlist`](#watchlist)
@@ -337,7 +328,7 @@
   - 各SQL文はJSONチャンク1個だけをバインドパラメーターとする。
     - 固定SQLの`json_each(?)`／`json_extract`から、集合ベースでINSERT／UPDATEする。
     - SQL文字列を入力件数に応じて伸ばさない。
-  - 全オークション、スナップショット、コマンドのガード、冪等性の結果のSQL文を一つのD1 `batch()`へ入れる。
+  - 全オークション、スナップショット、冪等性の結果のSQL文を一つのD1 `batch()`へ入れる。
     - 1つのSQL文でも失敗すれば全件ロールバックし、複数の独立した`batch()`へ分けない。
   - 確定は全件成功または全件ロールバックとする。
     - 1件でも不正なら、全件を確定しない。
@@ -404,6 +395,10 @@
   - 数量が1以上で、販売数量以下の安全整数である。
   - 価格が0以上で、`packageTick`の倍数である。
 
+- オークションの読み取りでは`providerId`、`providerDisplayName`、`providerOrigin`、`providerStatus`を返す。
+
+- 入札者は初回の入札・自動入札設定・即時購入で、そのサービスへ連携済みのPoints名義を選ぶ。
+
 ### 入札API
 
 `POST /api/auctions/{auctionId}/bids`
@@ -412,10 +407,10 @@
 
 ```json
 {
-  "expectedVersion": 42,
-  "quantity": 2,
-  "priceTickCount": "15",
-  "autoBidMaxTickCount": "30"
+	"expectedVersion": 42,
+	"quantity": 2,
+	"priceTickCount": "15",
+	"autoBidMaxTickCount": "30"
 }
 ```
 
@@ -426,15 +421,15 @@
 
 ```json
 {
-  "data": {
-    "commandId": "Uakgb_J5m9g-0JDMbcJqL",
-    "version": 43,
-    "acceptedPriceTickCount": "16",
-    "quantity": 2
-  },
-  "meta": {
-    "requestId": "req_V1StGXR8_Z5jdHi6B-myT"
-  }
+	"data": {
+		"commandId": "Uakgb_J5m9g-0JDMbcJqL",
+		"version": 43,
+		"acceptedPriceTickCount": "16",
+		"quantity": 2
+	},
+	"meta": {
+		"requestId": "req_V1StGXR8_Z5jdHi6B-myT"
+	}
 }
 ```
 
@@ -618,7 +613,7 @@ flowchart TD
 
 - 評価軸の停止・不存在はオークション全体の失敗とし、特定の入札者を除外する理由にしない。
 
-- 通信失敗、タイムアウト、Pointsの`429`・5xx、OAuthの一時障害では候補を除外せず、ブラックリストも記録しない。
+- 通信失敗、タイムアウト、Pointsの`429`・5xx、OAuthの一時障害では候補を除外せず、ブラックカウントもしない。
   - 通信障害を落選として扱わない。
   - 同じ要求・キーで結果を確認する。
 
@@ -639,7 +634,7 @@ flowchart TD
   - DO IDは`auctionId`から決定論的に導き、任意の利用者の入力をそのまま名前にしない。
   - AuctionRoomは初回の閲覧・接続・入札時に遅延初期化し、使われないオークションのDOを大量に作らない。
 
-- AuctionRoomは入札の直列化、アラーム、冪等なコマンド、直近のイベントの再送、WebSocketを担当する。
+- AuctionRoomは入札の直列化、アラーム、冪等なコマンド、WebSocketを担当する。
   - 状態の変更はDOで直列化し、D1のCASのコミットが成功した後だけ成功を応答してブロードキャストする。
 
 - 流れ
@@ -669,23 +664,23 @@ flowchart TD
 
 ```json
 {
-  "type": "auction.updated",
-  "auctionId": "V1StGXR8_Z5jdHi6B-myT",
-  "version": 43,
-  "occurredAt": "2026-07-11T12:00:00.000Z",
-  "data": {
-    "eventType": "BID",
-    "marketsUserId": "Uakgb_J5m9g-0JDMbcJqL",
-    "priceTickCount": "16",
-    "quantity": 2,
-    "bidType": "MANUAL"
-  }
+	"type": "auction.updated",
+	"auctionId": "V1StGXR8_Z5jdHi6B-myT",
+	"version": 43,
+	"occurredAt": "2026-07-11T12:00:00.000Z",
+	"data": {
+		"eventType": "BID",
+		"userId": "Uakgb_J5m9g-0JDMbcJqL",
+		"priceTickCount": "16",
+		"quantity": 2,
+		"bidType": "MANUAL"
+	}
 }
 ```
 
-- `data`は`auction_event.payload`と同じ、公開できる差分とする。
+- `data`は、D1のコミット時に`bid`と`auction`から作る、公開できる差分とする。
   - `eventType`を必ず入れる。
-  - `BID`は、入札者の`marketsUserId`、到達した`priceTickCount`、`quantity`、`bidType`を入れる。
+  - `BID`は、入札者の`userId`、到達した`priceTickCount`、`quantity`、`bidType`を入れる。
   - 自動入札の上限、支払名義、残高は入れない。
   - 購読者は、この入札を入札履歴へ足し、その入札者の公開中の入札額と数量をこの値へ置き換える。
   - 暫定の順位は、読み込み済みの入札状態にこの差分を反映して求める。
@@ -695,6 +690,9 @@ flowchart TD
 - クライアントのフレーム（イベント）は4KiB以下とし、公開できる差分だけを持つ。
 
 - イベントは、その出来事の時点の`version`を持つ。
+
+- 入札履歴は、読み取り時に`bid`から作る。
+  - 再接続したときと、`version`の欠落を検知したときは、クライアントがオークションの現在の状態と入札履歴を取り直す。
 
 ## 公開API / Shields.ioのバッジ
 
@@ -1234,7 +1232,7 @@ flowchart TD
 
 - その落札の出品者でない利用者も、検証して有効なときの内容を確認できる。
   - 外部ECの注文IDの登録は、その落札の出品者だけができる。
-  - `sellerMarketsUserId`や`winnerMarketsUserId`は表示しない。
+  - `sellerUserId`や`winnerUserId`は表示しない。
 
 - 出品者は検証画面で外部ECの注文IDを後から登録できる。
   - 未登録のときは「外部EC注文ID」の入力欄と保存を表示する。
@@ -1501,7 +1499,6 @@ flowchart TD
   - ポリシー更新による再同意は求めない。
   - Accounts連携や外部アプリへの情報提供の同意は、それぞれの機能で扱う。
 
-
 ## 複数のMarketsアカウントの切り替え
 
 - アカウントと追加
@@ -1588,6 +1585,7 @@ flowchart TD
   - 本人による標準Userの物理削除は`user.deleteUser.enabled: false`で無効にする。
   - Adminの権限は`appAdmin`ロールで管理し、ロールの判定を迂回する`adminUserIds`は空にする。
   - `appAdmin`には、Adminプラグインの`ac`・`roles`で`user`の`list`・`set-role`・`ban`だけを与え、`user`ロールには権限を与えない。
+  - 管理者による標準Userの物理削除も、Adminプラグインの`delete`の権限を`appAdmin`に与えないことで止める。
   - 標準の`databaseHooks.account.delete.before`でGoogle・GitHubのAccount削除をエラーとして拒否する。
 
 - 認証情報の取得と保存
@@ -1704,26 +1702,26 @@ flowchart TD
 
 ```ts
 betterAuth({
-  secrets: versionedBetterAuthSecrets,
-  disabledPaths: ["/update-user"],
-  session: {
-    freshAge: 0,
-  },
-  account: {
-    storeStateStrategy: "database",
-    storeAccountCookie: false,
-    accountLinking: {
-      enabled: true,
-      disableImplicitLinking: true,
-      trustedProviders: ["google", "github"],
-      allowDifferentEmails: true,
-      updateUserInfoOnLink: false,
-    },
-  },
-  plugins: [
-    // ほかのプラグインは省略する。
-    oAuthProxy({ productionURL }),
-  ],
+	secrets: versionedBetterAuthSecrets,
+	disabledPaths: ['/update-user'],
+	session: {
+		freshAge: 0
+	},
+	account: {
+		storeStateStrategy: 'database',
+		storeAccountCookie: false,
+		accountLinking: {
+			enabled: true,
+			disableImplicitLinking: true,
+			trustedProviders: ['google', 'github'],
+			allowDifferentEmails: true,
+			updateUserInfoOnLink: false
+		}
+	},
+	plugins: [
+		// ほかのプラグインは省略する。
+		oAuthProxy({ productionURL })
+	]
 });
 ```
 
@@ -1747,10 +1745,8 @@ betterAuth({
   - 各提供先のissuerは登録したoriginと一致させる。
   - discoveryで認可・トークン・JWKSなどのエンドポイントを取得し、同一originであることを確認する。
 
-- オークションの読み取りでは`providerId`、`providerDisplayName`、`providerOrigin`、`providerStatus`を返す。
-
 - 停止中の提供先のオークションでは、入札と即時購入を受け付けない。
-  - 詳細画面は停止状態を表示し、入札・即時購入の操作を無効にする。
+  - 入札画面は停止状態を表示し、入札・即時購入の操作を無効にする。
   - 既存の自動入札の取消と、開始前のオークションの取消は受け付ける。
 
 ### OAuthクライアントと鍵
@@ -1780,28 +1776,23 @@ betterAuth({
 - 連携は、利用者がMarketsへログインした後に本人の操作で始める。
   - Marketsは連携開始前に、`points:read` scope（出品用情報の取得、残高の参照）と`points:edit` scope（落札精算）の利用目的を説明する。
   - 認可要求では`authorization_code`と`refresh_token`、scope `openid profile offline_access points:read points:edit`、Points APIのリソースを指定する。
-  - 連携（`LINK`）と再認可（`REAUTHORIZE`）の認可要求には、OIDC標準の`prompt=select_account`を付ける。Pointsは、Pointsにログイン済みならログイン中のPoints名義の一覧と別の名義でのログインを、未ログインならログインを表示し、本人が連携・再認可するPoints名義を選ぶ。
+  - 連携（`LINK`）と再認可（`REAUTHORIZE`）の認可要求には、OIDC標準の`prompt=select_account`を付ける。
+  - Pointsは、Pointsにログイン済みならログイン中のPoints名義の一覧と別の名義でのログインを、未ログインならログインを表示し、本人が連携・再認可するPoints名義を選ぶ。
 
 - 連携開始時は、Markets Workerがstate・nonce・PKCE verifier／challengeを生成する。
-  - 任意の`marketsUserId`を本人判定に使わない。
+  - 任意の`userId`を本人判定に使わない。
   - 期限切れの連携試行は次の連携要求時に期限を確認して終了する。
 
 - OAuth後の戻り先はフロー種別から固定する。
   - stateへ束縛するだけでは防げないオープンリダイレクトを防ぐためである。
-  - 連携は`/settings/points-connection`、精算の手動再試行はstateに束縛した`/settlements/{settlementId}`とする。
-  - 戻り先はクエリなしの固定パスとし、コールバックのクエリを遷移先に使わない。
-  - フラグメント、クエリ、認証情報、スキーム・ホスト、`//`始まり、元の値またはパーセントデコード後のバックスラッシュ・制御文字、複数回デコードで意味が変わる入力を拒否する。
-  - 内部関数でも任意の`returnTo`を受け取らない。
-  - コールバックはその固定パスへ`303`で戻し、結果コードはサーバー側のflash stateから表示する。
+  - 連携は`/settings/points-connection`とする。
 
 - ブラウザをPointsの認可画面へ送り、利用者が本人認証と同意を行う。
   - コールバック（GET）でMarkets Workerが一回限りの認可コードを、PKCE S256・`private_key_jwt`・DPoPで交換する。
   - state・nonce・issuer・リダイレクトURI・リソース・scope・Refresh Tokenの有無を検証する。
   - 開始時の本人・セッションとstateの期限を確認し、検証済みのPoints本人へトークンを紐付ける。
   - コールバックはトークンを保存し、保存に成功したときだけ連携を有効にして、固定の連携設定画面へ戻す。
-  - コールバックではオークション・精算の経済状態を変更しない。
   - 保存に失敗したら取得したトークンを破棄して連携を未完了とし、本人が連携をやり直す。
-  - 既存の連携と確定済みの取引は保持する。
 
 ```mermaid
 sequenceDiagram
@@ -1833,44 +1824,16 @@ sequenceDiagram
 
 ### トークンの保存と更新
 
-- Access TokenとRefresh Tokenの保存先は[`account`](#account)で定める。
-  - 新規保存、Refresh Tokenのローテーション、再連携などの次の書き込みで、現在のバージョンへそろえる。
-  - CASで置き換えるトークンにも標準の暗号化経路を使う。
-  - 標準アカウントの暗号化保存・更新経路を実物で検証し、複数のMarkets名義と同じPoints名義の連携を区別して保存・更新できることを確かめる。
-  - 標準APIで成立しない場合はリリースを停止し、保存モデルを別途判断する。
+- CASで置き換えるトークンにも標準の暗号化経路を使う。
 
 - トークンは外へ出さない。
   - PointsのトークンをMarketsのCookie、ブラウザのJavaScript、`localStorage`、セッションのペイロード、Problem Details、ログへ出さない。
 
 - Access Tokenの期限が切れたら、保存済みのRefresh Tokenで更新し、新しいAccess TokenとRefresh Tokenへ暗号化して置き換える。
-  - 取得・更新・資源APIへの要求で同じDPoP鍵を使う。
-  - Refresh Tokenのローテーションでは、同じRefresh Tokenを並列に使わない。
-  - 同時の更新では勝者の結果を読み直す。
-
-- APIが`401`を返したときの明示の更新と、同じAPI要求の再試行は、それぞれ1回だけとする。
-  - `Idempotency-Key`が必須の操作では同じキーを使い、読み取り専用の操作へはキーを追加しない。
-  - 更新と再試行の後に認可の確定失効（`invalid_grant`等）が判明したときだけ、連携を`REAUTH_REQUIRED`へ進めて再認可を求める。
-  - 無限に再試行しない。
-
-### オークションでの利用
-
-- 出品者はオークション作成時にPointsサービスと、パッケージまたは評価軸単体を選ぶ。
-
-- 入札者は初回の入札・自動入札設定・即時購入で、そのサービスへ連携済みのPoints名義を選ぶ。
-  - 支払名義の固定は[`bid_position`](#bid_position)と[`buy_now_hold`](#buy_now_hold)で定める。
-  - 精算では、オークションで固定した支払名義の連携のトークンを送る。
 
 ### 解除と再認可
 
-- Marketsの連携、認可の失効、Pointsでの同意の取消、トークンの失効を区別する。
-
 - 連携の解除はMarketsの設定画面で選んだ名義・サービスの組だけを対象とする。
-  - 解除は同じMarketsセッションのCSRF保護付きPOSTで行う。
-  - 対象の組を利用対象から外す。
-  - 他の連携、双方のログイン、確定済みのポイントと精算を保持する。
-  - 解除後は新しい残高の取得・引き落としを送らず、処理中のトークン更新が戻っても解除した連携へ保存しない。
-  - 解除前に送信した精算の結果が不明なら、Pointsの再送保証期間内に同じ要求・同じキーで確認する。
-  - 成功済みの引き落としは維持する。
 
 - Marketsでのトークン削除は、Pointsの同意削除やJWTの期限の変更とは別である。
   - トークンを保持するクライアントからRefresh Tokenを失効させるときは、標準の`/oauth2/revoke`を使う。
@@ -1895,7 +1858,7 @@ flowchart TD
 
 ### 連携画面
 
-- `/settings/points-connection`は、Markets本人・提供先・Points名義の組ごとに状態を表示する。
+- `/settings`は、Markets本人・提供先・Points名義の組ごとに状態を表示する。
   - 本人の操作で、連携・解除・再認可を始める。
   - 再認可が必要な連携は、新しい認証・同意へ案内する。
   - 別のPoints本人で認可した場合は、別名義として表示する。
@@ -2351,10 +2314,10 @@ flowchart TD
 
 ```json
 {
-  "data": {},
-  "meta": {
-    "requestId": "req_550e8400-e29b-41d4-a716-446655440000"
-  }
+	"data": {},
+	"meta": {
+		"requestId": "req_550e8400-e29b-41d4-a716-446655440000"
+	}
 }
 ```
 
@@ -2404,19 +2367,19 @@ flowchart TD
 
 ```json
 {
-  "type": "https://markets.freeism.app/problems/validation-failed",
-  "title": "Validation failed",
-  "status": 422,
-  "code": "VALIDATION_FAILED",
-  "requestId": "req_550e8400-e29b-41d4-a716-446655440000",
-  "errors": [
-    {
-      "row": 2,
-      "field": "amount",
-      "code": "INVALID_AMOUNT",
-      "message": "Enter a value in the documented format."
-    }
-  ]
+	"type": "https://markets.freeism.app/problems/validation-failed",
+	"title": "Validation failed",
+	"status": 422,
+	"code": "VALIDATION_FAILED",
+	"requestId": "req_550e8400-e29b-41d4-a716-446655440000",
+	"errors": [
+		{
+			"row": 2,
+			"field": "amount",
+			"code": "INVALID_AMOUNT",
+			"message": "Enter a value in the documented format."
+		}
+	]
 }
 ```
 
@@ -2959,14 +2922,15 @@ flowchart TD
   - 表の列名はDrizzleのプロパティ名（camelCase）であり、D1の列名はそのsnake_caseの形とする。
   - 外部キーの列は、D1では`{target}_id`、Drizzleのプロパティでは`{target}Id`とする。
   - Points提供先を指す`providerId`と、`account`を指す`betterAuthAccountId`は、本文とPoints連携の呼び名に合わせた例外とする。
-  - Markets利用者を参照する列は`marketsUserId`とし、役割を示す場合は`sellerMarketsUserId`のように役割を前に付ける。
+  - 利用者（`user`）を参照する列で役割を示す場合は、`sellerUserId`のように役割を前に付ける。
   - 一意制約、チェック制約、インデックスには目的を含む明示的な名前を付ける。
 
 - Better Authの標準テーブルは、生成されたスキーマの列と型をそのまま使う。
   - Adminプラグインの列（`user.role`など）も標準の列として持つ。
 
 - IDは標準Nano ID（URLセーフな文字列）とし、ドメインの接頭辞を付けない。
-  - 利用者IDは`markets_user.id`であり、プロフィールURLに入れる利用者IDも同じ値である。
+  - 利用者IDは`user.id`であり、Better Authの`advanced.database.generateId`で標準Nano IDを生成する。
+  - プロフィールURLに入れる利用者IDも同じ値である。
   - Pointsが発行したID（評価軸ID、`sub`など）は、受け取った値をそのまま文字列で保存する。
 
 - 日時（DateTime）はUTCで保存する。
@@ -2984,7 +2948,7 @@ flowchart TD
 
 - 不変または追記専用とするテーブルは、D1でUPDATEとDELETEを拒否する。
 
-- コマンド、精算計画のハッシュ、冪等キーはD1で一意にする。
+- 精算計画のハッシュと冪等キーはD1で一意にする。
   - 条件付きUPDATEが0行の場合を成功として扱わない。
 
 - 経済履歴を消さない。
@@ -2999,55 +2963,53 @@ flowchart TD
 
 | テーブル                  | 保存する内容                                                     |
 | ------------------------- | ---------------------------------------------------------------- |
-| `user`                    | Better Authのユーザー                                            |
+| `user`                    | Better Authのユーザーと、公開プロフィールの状態                  |
 | `session`                 | Better Authのログインセッション                                  |
 | `account`                 | Better Authのアカウント（Google・GitHub・Points連携のトークン）  |
 | `verification`            | Better AuthのOAuth stateなどの検証値                             |
 | `rate_limit`              | Better Authの回数制限                                            |
-| `markets_user`            | Marketsの利用者                                                  |
 | `points_provider`         | Points提供先と、そのOAuthクライアント・鍵                        |
 | `points_connection`       | Markets利用者とPoints名義の連携                                  |
 | `points_oauth_state`      | Points連携・再認可・精算の手動再試行のOAuth state                |
 | `auction`                 | 商材情報と計算条件を含むオークション                             |
-| `auction_command`         | 受理したオークションのコマンド                                   |
-| `bid_position`            | 利用者ごとの現在の入札状態と、固定した支払名義                   |
 | `bid`                     | 不変の入札イベント                                               |
-| `auction_event`           | オークションの公開イベント                                       |
 | `auto_bid`                | 自動入札の上限                                                   |
-| `buy_now_hold`            | 即時購入の確保                                                   |
-| `auction_blacklist`       | 残高不足で除外した利用者のブラックリスト                         |
 | `settlement`              | 精算の状態、不変の精算計画、現在のPoints要求、再試行の時刻・回数 |
-| `settlement_outbox`       | AuctionRoomへのアラーム配送のoutbox                              |
-| `settlement_round_winner` | 要求に含めた落札者ごとの記録                                     |
-| `settlement_retry_event`  | 精算の手動再試行の記録                                           |
-| `allocation`              | 確定した落札者ごとの配分                                         |
-| `auction_proof`           | 公開・永続の落札証明                                             |
+| `settlement_outbox`       | AuctionRoomへのアラーム配送のoutboxと、精算の手動再試行の記録    |
+| `settlement_round_winner` | 要求の回ごとに含めた落札者の記録と、拒否の理由                   |
+| `auction_proof`           | 確定した落札者ごとの配分と、公開・永続の落札証明                 |
 | `trade_review`            | 落札証明ごとの相互評価                                           |
 | `watchlist`               | ウォッチリスト                                                   |
 | `announcement`            | 管理者が送ったお知らせの本文と送信記録                           |
 | `notification`            | 本人ごとの受信通知と既読情報                                     |
 | `auction_claim_token`     | 外部EC向けのclaim token                                          |
-| `idempotency_result`      | HTTPの更新操作の冪等性の結果                                     |
+| `idempotency_result`      | HTTPの更新操作とオークションのコマンドの冪等性の結果             |
 
 ### `user`
 
-Better Authのユーザーを保存する。
+Better Authのユーザーと、Marketsの公開プロフィールの状態を保存する。
+ほかのテーブルは、このIDで利用者を参照する。
 
-| 列              | 型                 | 説明                                                                   |
-| --------------- | ------------------ | ---------------------------------------------------------------------- |
-| `id`            | String             | PK                                                                     |
-| `name`          | String             | 表示名                                                                 |
-| `email`         | String             | メールアドレス。GitHubのメールが欠けている場合は`.invalid`の値が入る   |
-| `emailVerified` | Boolean            | メールの検証済みフラグ                                                 |
-| `image`         | String（NULL可）   | プロフィール画像のURL                                                  |
-| `role`          | String（NULL可）   | Adminプラグインのロール。`appAdmin`を含む利用者がMarketsの管理者である |
-| `banned`        | Boolean（NULL可）  | Adminプラグインのログイン停止フラグ                                    |
-| `banReason`     | String（NULL可）   | Adminプラグインの停止理由                                              |
-| `banExpires`    | DateTime（NULL可） | Adminプラグインの停止期限                                              |
-| `createdAt`     | DateTime           | 作成日時                                                               |
-| `updatedAt`     | DateTime           | 更新日時                                                               |
+| 列              | 型                                       | 説明                                                                   |
+| --------------- | ---------------------------------------- | ---------------------------------------------------------------------- |
+| `id`            | String                                   | PK。利用者ID                                                           |
+| `name`          | String                                   | 表示名                                                                 |
+| `email`         | String                                   | メールアドレス。GitHubのメールが欠けている場合は`.invalid`の値が入る   |
+| `emailVerified` | Boolean                                  | メールの検証済みフラグ                                                 |
+| `image`         | String（NULL可）                         | プロフィール画像のURL                                                  |
+| `role`          | String（NULL可）                         | Adminプラグインのロール。`appAdmin`を含む利用者がMarketsの管理者である |
+| `banned`        | Boolean（NULL可）                        | Adminプラグインのログイン停止フラグ                                    |
+| `banReason`     | String（NULL可）                         | Adminプラグインの停止理由                                              |
+| `banExpires`    | DateTime（NULL可）                       | Adminプラグインの停止期限                                              |
+| `profileStatus` | Enum（`ACTIVE`、`CLOSED`、`ANONYMIZED`） | 公開プロフィールの状態                                                 |
+| `createdAt`     | DateTime                                 | 作成日時                                                               |
+| `updatedAt`     | DateTime                                 | 更新日時                                                               |
 
 - `email`、`name`、`image`は本人識別に使わない。
+
+- `profileStatus`は、Better Authの`user.additionalFields`で`input: false`として追加する。
+
+- 退会では行を削除せず、`profileStatus`を`CLOSED`または`ANONYMIZED`にする。
 
 ### `session`
 
@@ -3124,22 +3086,6 @@ Better Authの回数制限のカウンターを保存する。
 | `count`       | Integer | 回数                         |
 | `lastRequest` | Integer | 最後の要求時刻（Unixミリ秒） |
 
-### `markets_user`
-
-Marketsの利用者を保存する。
-Better Authの`user`と1対1で対応し、ほかのテーブルはこのIDで利用者を参照する。
-
-| 列              | 型                                       | 説明                          |
-| --------------- | ---------------------------------------- | ----------------------------- |
-| `id`            | 標準Nano ID                              | PK。プロフィールURLの利用者ID |
-| `authUserId`    | String                                   | `user.id`へのFK。一意         |
-| `profileStatus` | Enum（`ACTIVE`、`CLOSED`、`ANONYMIZED`） | 公開プロフィールの状態        |
-| `createdAt`     | DateTime                                 | 作成日時                      |
-| `updatedAt`     | DateTime                                 | 更新日時                      |
-
-- 退会時はプロフィールをclosedまたはanonymizedにする。
-  - 行は削除せず、`profileStatus`を`CLOSED`または`ANONYMIZED`にする。
-
 ### `points_provider`
 
 Marketsの管理者が登録したPoints互換の提供先と、そのOAuthクライアント・鍵を保存する。
@@ -3178,7 +3124,7 @@ Markets利用者と、Points提供先の名義の連携を保存する。
 | 列                      | 型                                              | 説明                                          |
 | ----------------------- | ----------------------------------------------- | --------------------------------------------- |
 | `id`                    | 標準Nano ID                                     | PK。`pointsConnectionId`                      |
-| `marketsUserId`         | 標準Nano ID                                     | `markets_user.id`へのFK                       |
+| `userId`                | 標準Nano ID                                     | `user.id`へのFK                               |
 | `providerId`            | 標準Nano ID                                     | `points_provider.id`へのFK                    |
 | `pointsIssuer`          | String                                          | 検証済みのPointsのissuer                      |
 | `pointsSubject`         | String                                          | 検証済みのPointsの`sub`                       |
@@ -3191,7 +3137,7 @@ Markets利用者と、Points提供先の名義の連携を保存する。
 | `updatedAt`             | DateTime                                        | 更新日時                                      |
 
 - 連携はMarkets本人・提供先の`providerId`・検証済みPointsの`sub`の組で区別する。
-  - `(marketsUserId, providerId, pointsSubject)`を一意にする。
+  - `(userId, providerId, pointsSubject)`を一意にする。
   - Points本人は検証済みのissuerと`sub`で識別する。
   - 一つのMarkets名義に同じPointsサービスの複数名義を連携でき、同じPoints名義を複数のMarkets名義へ連携できる。
 
@@ -3210,7 +3156,7 @@ Points提供先へのOAuthの認可要求ごとに、サーバー側のstateを�
 | `id`                 | 標準Nano ID                                       | PK。連携試行のID                                      |
 | `flowType`           | Enum（`LINK`、`REAUTHORIZE`、`SETTLEMENT_RETRY`） | フロー種別                                            |
 | `providerId`         | 標準Nano ID                                       | `points_provider.id`へのFK                            |
-| `marketsUserId`      | 標準Nano ID                                       | 開始時のMarkets本人。`markets_user.id`へのFK          |
+| `userId`             | 標準Nano ID                                       | 開始時のMarkets本人。`user.id`へのFK                  |
 | `sessionId`          | String                                            | 開始時のMarketsのセッションのID                       |
 | `pointsConnectionId` | 標準Nano ID（NULL可）                             | `REAUTHORIZE`で対象とする`points_connection.id`へのFK |
 | `settlementId`       | 標準Nano ID（NULL可）                             | `SETTLEMENT_RETRY`で戻り先にする`settlement.id`へのFK |
@@ -3236,7 +3182,7 @@ Points提供先へのOAuthの認可要求ごとに、サーバー側のstateを�
 | 列                          | 型                                                           | 説明                                                        |
 | --------------------------- | ------------------------------------------------------------ | ----------------------------------------------------------- |
 | `id`                        | 標準Nano ID                                                  | PK。オークションID                                          |
-| `sellerMarketsUserId`       | 標準Nano ID                                                  | 出品者。`markets_user.id`へのFK                             |
+| `sellerUserId`              | 標準Nano ID                                                  | 出品者。`user.id`へのFK                                     |
 | `sellerIdentitySnapshot`    | JSON                                                         | 出品者の公開する本人情報のスナップショット                  |
 | `providerId`                | 標準Nano ID                                                  | Points提供先。`points_provider.id`へのFK                    |
 | `pointsIssuer`              | String                                                       | Pointsのissuer                                              |
@@ -3265,7 +3211,7 @@ Points提供先へのOAuthの認可要求ごとに、サーバー側のstateを�
 
 - 「出品」は商材情報を含むオークションを作成して公開予定にする利用者操作を指す。
   - 商材とオークション条件は一つの`auction`に置き、独立した商材やリスティングのIDを作らない。
-  - 作成・開始前の編集・取消・検索・履歴・落札証明は、オークションID・`version`・オークションのコマンドだけを使う。
+  - 作成・開始前の編集・取消・検索・履歴・落札証明は、オークションID・`version`・`Idempotency-Key`だけを使う。
   - 再出品は既存オークションを再利用せず、新しいオークションIDで作成する。
   - オークションIDは標準Nano IDとする。
 
@@ -3303,73 +3249,36 @@ Points提供先へのOAuthの認可要求ごとに、サーバー側のstateを�
   - 次の遷移時刻は`status`と`startsAt`・`endAt`、精算の`nextAttemptAt`から求め、別の列に持たない。
   - AuctionRoomのDurable Object SQLiteに保存するアラームのメタデータは、再起動時の復旧用キャッシュである。
 
-- 順位と暫定の配分は保存せず、`bid_position`から求める。
-
-### `auction_command`
-
-AuctionRoomが受理したオークションのコマンドを保存する。
-
-| 列                   | 型                                                                                                      | 説明                                                    |
-| -------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| `id`                 | 標準Nano ID                                                                                             | PK                                                      |
-| `auctionId`          | 標準Nano ID                                                                                             | `auction.id`へのFK                                      |
-| `commandId`          | String                                                                                                  | `Idempotency-Key`の値                                   |
-| `actorMarketsUserId` | 標準Nano ID                                                                                             | コマンドを送った利用者。`markets_user.id`へのFK         |
-| `operation`          | Enum（`CREATE_AUCTION`、`UPDATE_AUCTION`、`CANCEL_AUCTION`、`PLACE_BID`、`CANCEL_AUTO_BID`、`BUY_NOW`） | コマンドの種類                                          |
-| `payloadHash`        | String                                                                                                  | 要求内容のハッシュ                                      |
-| `expectedversion`    | Integer（NULL可）                                                                                       | コマンドが期待した`version`。`CREATE_AUCTION`では`NULL` |
-| `createdAt`          | DateTime                                                                                                | 受理した日時                                            |
-
-- `Idempotency-Key`の値を`commandId`として保存し、`(auctionId, commandId)`をD1で一意にする。
-
-- 追記専用とする。
-
-- 再送に返す応答は`idempotency_result`に保存し、このテーブルには持たない。
-
-### `bid_position`
-
-1利用者1オークションにつき1件の、現在の有効な入札状態を保存する。
-
-| 列                   | 型                                  | 説明                                           |
-| -------------------- | ----------------------------------- | ---------------------------------------------- |
-| `id`                 | 標準Nano ID                         | PK                                             |
-| `auctionId`          | 標準Nano ID                         | `auction.id`へのFK                             |
-| `marketsUserId`      | 標準Nano ID                         | 入札者。`markets_user.id`へのFK                |
-| `pointsConnectionId` | 標準Nano ID                         | 固定した支払名義。`points_connection.id`へのFK |
-| `quantity`           | Integer                             | 希望数量                                       |
-| `priceTickCount`     | 十進数文字列（`packageTick`の個数） | 現在の到達価格                                 |
-| `reachedSequence`    | Integer                             | 現在の到達価格へ到達した順序                   |
-| `createdAt`          | DateTime                            | 作成日時                                       |
-| `updatedAt`          | DateTime                            | 更新日時                                       |
-
-- 1ユーザー1オークションにつき、有効な入札状態は1件とする。
-  - `(auctionId, marketsUserId)`を一意にする。
-  - 再入札は、入札状態の更新と、不変の`bid`の追加で行う。
-  - 同じ利用者の新しい有効な入札は、この行の到達価格・数量と、`auto_bid`の自動入札の状態を更新する。
-
-- 初回の入札・自動入札設定・即時購入で選んだ支払名義を、オークションとMarkets本人の組へ固定する。
-  - 再認可で別のPoints本人を選んでも、`pointsConnectionId`を変更しない。
-  - 同じオークションに`buy_now_hold`がある利用者は、その`pointsConnectionId`を使う。
+- 順位と暫定の配分は保存せず、入札者ごとの最新の`bid`から求める。
 
 ### `bid`
 
 入札のイベントを保存する。
 
-| 列                | 型                                  | 説明                                      |
-| ----------------- | ----------------------------------- | ----------------------------------------- |
-| `id`              | 標準Nano ID                         | PK                                        |
-| `auctionId`       | 標準Nano ID                         | `auction.id`へのFK                        |
-| `commandId`       | String                              | このイベントを生んだコマンドの`commandId` |
-| `marketsUserId`   | 標準Nano ID                         | 入札者。`markets_user.id`へのFK           |
-| `bidType`         | Enum（`MANUAL`、`AUTO`）            | 入札の種類                                |
-| `quantity`        | Integer                             | 希望数量                                  |
-| `priceTickCount`  | 十進数文字列（`packageTick`の個数） | 到達した価格                              |
-| `reachedSequence` | Integer                             | その価格へ到達した順序                    |
-| `bidAt`           | DateTime                            | 入札日時                                  |
+| 列                   | 型                                  | 説明                                                |
+| -------------------- | ----------------------------------- | --------------------------------------------------- |
+| `id`                 | 標準Nano ID                         | PK                                                  |
+| `auctionId`          | 標準Nano ID                         | `auction.id`へのFK                                  |
+| `commandId`          | String                              | このイベントを生んだコマンドの`Idempotency-Key`の値 |
+| `userId`             | 標準Nano ID                         | 入札者。`user.id`へのFK                             |
+| `pointsConnectionId` | 標準Nano ID                         | 固定した支払名義。`points_connection.id`へのFK      |
+| `bidType`            | Enum（`MANUAL`、`AUTO`）            | 入札の種類                                          |
+| `quantity`           | Integer                             | 希望数量                                            |
+| `priceTickCount`     | 十進数文字列（`packageTick`の個数） | 到達した価格                                        |
+| `reachedSequence`    | Integer                             | その価格へ到達した順序                              |
+| `bidAt`              | DateTime                            | 入札日時                                            |
 
 - 不変とし、落札後も更新しない。
 
 - サーバーがオークション内で`reachedSequence`を単調に増やす。
+
+- 入札者の現在の入札状態は、オークションと入札者の組で`reachedSequence`が最大の行とする。
+  - 再入札は、新しい行の追加で行う。
+  - `(auctionId, userId, reachedSequence)`に索引を設ける。
+
+- 初回の入札・自動入札設定・即時購入で選んだ支払名義を、オークションとMarkets本人の組へ固定する。
+  - 同じ組の`bid`と、`kind`が`BUY_NOW`の`settlement`は、同じ`pointsConnectionId`とする。
+  - 再認可で別のPoints本人を選んでも、`pointsConnectionId`を変更しない。
 
 - `bidType`はイベントの価格へ到達した方法を表す。
   - `MANUAL`は、コマンドの手動価格へ到達したイベントとする。
@@ -3380,118 +3289,68 @@ AuctionRoomが受理したオークションのコマンドを保存する。
 - 1つのコマンドが複数のイベントを生むことがある。
   - 競合の入札をきっかけにした自動の増額は、そのきっかけになったコマンドの`commandId`を持つ。
 
-### `auction_event`
-
-オークションの公開イベントを保存する。
-
-| 列           | 型                                          | 説明                                    |
-| ------------ | ------------------------------------------- | --------------------------------------- |
-| `id`         | 標準Nano ID                                 | PK                                      |
-| `auctionId`  | 標準Nano ID                                 | `auction.id`へのFK                      |
-| `version`    | Integer                                     | イベントの時点の`version`               |
-| `eventType`  | Enum（`BID`、`STATUS_CHANGED`、`EXTENDED`） | イベントの種類                          |
-| `bidId`      | 標準Nano ID（NULL可）                       | `BID`のとき`bid.id`へのFK。一意         |
-| `payload`    | JSON                                        | 公開できる差分。WebSocketの`data`と同じ |
-| `occurredAt` | DateTime                                    | 発生日時                                |
-
-- 入札、状態の遷移（開始・終了・取消）、終了間際の延長を記録する。
-  - `BID`の行は`bidId`で`bid`を参照する。
-
-- 追記専用とする。
+- `commandId`は外部キーにしない。
+  - 期限切れの`idempotency_result`を削除した後も、`bid`の行を残すためである。
 
 ### `auto_bid`
 
 自動入札の上限を保存する。
 
-| 列                    | 型                                  | 説明                                    |
-| --------------------- | ----------------------------------- | --------------------------------------- |
-| `id`                  | 標準Nano ID                         | PK                                      |
-| `auctionId`           | 標準Nano ID                         | `auction.id`へのFK                      |
-| `marketsUserId`       | 標準Nano ID                         | 設定した利用者。`markets_user.id`へのFK |
-| `autoBidMaxTickCount` | 十進数文字列（`packageTick`の個数） | 自動入札の上限                          |
-| `active`              | Boolean                             | 自動入札が有効か                        |
-| `createdAt`           | DateTime                            | 作成日時                                |
-| `updatedAt`           | DateTime                            | 更新日時                                |
+| 列                    | 型                                  | 説明                            |
+| --------------------- | ----------------------------------- | ------------------------------- |
+| `id`                  | 標準Nano ID                         | PK                              |
+| `auctionId`           | 標準Nano ID                         | `auction.id`へのFK              |
+| `userId`              | 標準Nano ID                         | 設定した利用者。`user.id`へのFK |
+| `autoBidMaxTickCount` | 十進数文字列（`packageTick`の個数） | 自動入札の上限                  |
+| `active`              | Boolean                             | 自動入札が有効か                |
+| `createdAt`           | DateTime                            | 作成日時                        |
+| `updatedAt`           | DateTime                            | 更新日時                        |
 
 - 上限はオークションの`packageTick`の整数個分（`autoBidMaxTickCount`）とする。
 
-- `(auctionId, marketsUserId)`を一意にする。
-  - 希望数量は`bid_position.quantity`を使う。
+- `(auctionId, userId)`を一意にする。
+  - 希望数量は、入札者の最新の`bid`の`quantity`を使う。
 
 - 自動入札の取消では`active`を`false`にし、行を削除しない。
-
-### `buy_now_hold`
-
-即時購入で確保した数量を保存する。
-
-| 列                     | 型                                              | 説明                                           |
-| ---------------------- | ----------------------------------------------- | ---------------------------------------------- |
-| `id`                   | 標準Nano ID                                     | PK。確保ID                                     |
-| `auctionId`            | 標準Nano ID                                     | `auction.id`へのFK                             |
-| `buyerMarketsUserId`   | 標準Nano ID                                     | 購入者。`markets_user.id`へのFK                |
-| `pointsConnectionId`   | 標準Nano ID                                     | 固定した支払名義。`points_connection.id`へのFK |
-| `quantity`             | Integer                                         | 要求全数量                                     |
-| `buyNowPriceTickCount` | 十進数文字列（`packageTick`の個数）             | 固定した即決価格                               |
-| `status`               | Enum（`PENDING`、`SETTLED`、`FAILED_RESTORED`） | 確保の状態。`PENDING`は未終端                  |
-| `createdAt`            | DateTime                                        | 作成日時                                       |
-| `updatedAt`            | DateTime                                        | 更新日時                                       |
-
-- 1件の確保で、要求全数量を確保する。
-
-- 支払名義は、オークションとMarkets本人の組で`bid_position`と同じ連携に固定する。
-  - 同じオークションに`bid_position`がある利用者は、その`pointsConnectionId`を使う。
-
-- 終端した確保（`SETTLED`、`FAILED_RESTORED`）の行は削除しない。
-
-### `auction_blacklist`
-
-精算で残高不足・負残高のため落札者にしなかった利用者を、オークションごとに保存する。
-
-| 列              | 型          | 説明                              |
-| --------------- | ----------- | --------------------------------- |
-| `id`            | 標準Nano ID | PK                                |
-| `auctionId`     | 標準Nano ID | `auction.id`へのFK                |
-| `marketsUserId` | 標準Nano ID | `markets_user.id`へのFK           |
-| `settlementId`  | 標準Nano ID | 拒否を受けた`settlement.id`へのFK |
-| `createdAt`     | DateTime    | 記録した日時                      |
-
-- オークションと利用者の組（`auctionId + marketsUserId`）で記録する。
-  - 同じオークションと利用者の組のブラックリストは1件だけとする。
-
-- 追記専用とする。
 
 ### `settlement`
 
 精算の状態、不変の精算計画、現在のPoints要求、再試行の時刻・回数を保存する。
 
-| 列                  | 型                                                                                                                                                | 説明                                                        |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `id`                | 標準Nano ID                                                                                                                                       | PK。精算ID                                                  |
-| `auctionId`         | 標準Nano ID                                                                                                                                       | `auction.id`へのFK                                          |
-| `kind`              | Enum（`END_OF_AUCTION`、`BUY_NOW`）                                                                                                               | 精算の種類                                                  |
-| `buyNowHoldId`      | 標準Nano ID（NULL可）                                                                                                                             | `BUY_NOW`の確保。`buy_now_hold.id`へのFK。一意              |
-| `version`           | Integer                                                                                                                                           | 精算計画を決めた時点のオークションのバージョン              |
-| `quantity`          | Integer                                                                                                                                           | 精算計画で割り当てる数量                                    |
-| `algorithmVersion`  | String                                                                                                                                            | 落札者・落札価格を決めるアルゴリズムのバージョン            |
-| `planHash`          | String                                                                                                                                            | 精算計画のハッシュ。一意                                    |
-| `idempotencyKey`    | String（NULL可）                                                                                                                                  | 現在のPoints要求の`Idempotency-Key`。値があるとき一意       |
-| `requestHash`       | String（NULL可）                                                                                                                                  | 現在の要求内容（`winners`の並び順と`components`）のハッシュ |
-| `debitStatus`       | Enum（`PENDING`、`DEBITED`、`REJECTED`、`FAILED`）（NULL可）                                                                                      | 現在のPoints要求の結果。要求を作るまで`NULL`                |
-| `sentAt`            | DateTime（NULL可）                                                                                                                                | 現在の要求の送信開始時刻                                    |
-| `debitedAt`         | DateTime（NULL可）                                                                                                                                | Pointsの成功応答の`debitedAt`。成功まで`NULL`               |
-| `status`            | Enum（`PLANNED`、`DEBITING`、`DEBITED`、`FINALIZING`、`SETTLED`、`SETTLEMENT_RETRYABLE`、`SETTLEMENT_MANUAL_ACTION_REQUIRED`、`FAILED_RESTORED`） | 精算の状態。`FAILED_RESTORED`は`BUY_NOW`だけで使う          |
-| `settlementAttempt` | Integer                                                                                                                                           | 手動再試行で増やす試行の番号。初回は1                       |
-| `attemptCount`      | Integer                                                                                                                                           | 試行回数                                                    |
-| `nextAttemptAt`     | DateTime（NULL可）                                                                                                                                | 次の試行時刻                                                |
-| `startedAt`         | DateTime                                                                                                                                          | 開始時刻                                                    |
-| `deadlineAt`        | DateTime                                                                                                                                          | 期限                                                        |
-| `failureReasonCode` | String（NULL可）                                                                                                                                  | 失敗の理由コード（`POINTS_DEBIT_RETRY_EXHAUSTED`など）      |
-| `createdAt`         | DateTime                                                                                                                                          | 作成日時                                                    |
-| `updatedAt`         | DateTime                                                                                                                                          | 更新日時                                                    |
+| 列                     | 型                                                                                                                                                | 説明                                                        |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `id`                   | 標準Nano ID                                                                                                                                       | PK。精算ID                                                  |
+| `auctionId`            | 標準Nano ID                                                                                                                                       | `auction.id`へのFK                                          |
+| `kind`                 | Enum（`END_OF_AUCTION`、`BUY_NOW`）                                                                                                               | 精算の種類                                                  |
+| `buyerUserId`          | 標準Nano ID（NULL可）                                                                                                                             | `BUY_NOW`の購入者。`user.id`へのFK                          |
+| `pointsConnectionId`   | 標準Nano ID（NULL可）                                                                                                                             | `BUY_NOW`の固定した支払名義。`points_connection.id`へのFK   |
+| `buyNowPriceTickCount` | 十進数文字列（NULL可）                                                                                                                            | `BUY_NOW`の固定した即決価格。`packageTick`の個数            |
+| `version`              | Integer                                                                                                                                           | 精算計画を決めた時点のオークションのバージョン              |
+| `quantity`             | Integer                                                                                                                                           | 精算計画で割り当てる数量                                    |
+| `algorithmVersion`     | String                                                                                                                                            | 落札者・落札価格を決めるアルゴリズムのバージョン            |
+| `planHash`             | String                                                                                                                                            | 精算計画のハッシュ。一意                                    |
+| `idempotencyKey`       | String（NULL可）                                                                                                                                  | 現在のPoints要求の`Idempotency-Key`。値があるとき一意       |
+| `requestHash`          | String（NULL可）                                                                                                                                  | 現在の要求内容（`winners`の並び順と`components`）のハッシュ |
+| `debitStatus`          | Enum（`PENDING`、`DEBITED`、`REJECTED`、`FAILED`）（NULL可）                                                                                      | 現在のPoints要求の結果。要求を作るまで`NULL`                |
+| `sentAt`               | DateTime（NULL可）                                                                                                                                | 現在の要求の送信開始時刻                                    |
+| `debitedAt`            | DateTime（NULL可）                                                                                                                                | Pointsの成功応答の`debitedAt`。成功まで`NULL`               |
+| `status`               | Enum（`PLANNED`、`DEBITING`、`DEBITED`、`FINALIZING`、`SETTLED`、`SETTLEMENT_RETRYABLE`、`SETTLEMENT_MANUAL_ACTION_REQUIRED`、`FAILED_RESTORED`） | 精算の状態。`FAILED_RESTORED`は`BUY_NOW`だけで使う          |
+| `settlementAttempt`    | Integer                                                                                                                                           | 手動再試行で増やす試行の番号。初回は1                       |
+| `attemptCount`         | Integer                                                                                                                                           | 試行回数                                                    |
+| `nextAttemptAt`        | DateTime（NULL可）                                                                                                                                | 次の試行時刻                                                |
+| `startedAt`            | DateTime                                                                                                                                          | 開始時刻                                                    |
+| `deadlineAt`           | DateTime                                                                                                                                          | 期限                                                        |
+| `failureReasonCode`    | String（NULL可）                                                                                                                                  | 失敗の理由コード（`POINTS_DEBIT_RETRY_EXHAUSTED`など）      |
+| `createdAt`            | DateTime                                                                                                                                          | 作成日時                                                    |
+| `updatedAt`            | DateTime                                                                                                                                          | 更新日時                                                    |
 
-- 終了時の精算は1オークションにつき1件、即時購入の精算は確保ごとに1件とする。
+- 終了時の精算は1オークションにつき1件、即時購入の精算は即時購入の申し込みごとに1件とする。
   - `kind`が`END_OF_AUCTION`の行は`auctionId`で一意にする。
-  - `kind`が`BUY_NOW`の行は`buyNowHoldId`を持ち、`buyNowHoldId`で一意にする。
+  - `kind`が`BUY_NOW`の行は、`buyerUserId`・`pointsConnectionId`・`buyNowPriceTickCount`を持つ。
+
+- `kind`が`BUY_NOW`の行が、即時購入で確保した数量を表す。
+  - `status`が`FAILED_RESTORED`でない行の`quantity`を、オークションの残数量から除く。
+  - 行は削除しない。
 
 - 再試行の時刻と回数は、Markets D1の精算の行に保存する。
   - 次の試行時刻・試行回数・開始時刻・期限を保存する。
@@ -3504,7 +3363,7 @@ AuctionRoomが受理したオークションのコマンドを保存する。
   - D1でこれらの列の更新を拒否する。
   - 精算計画は締切時刻、対象の入札、順位入力のハッシュ、計算条件、数量、アルゴリズムのバージョンから決める。
   - `END_OF_AUCTION`の締切時刻は`auction.endAt`、対象の入札はそのオークションの`bid`とする。順位入力のハッシュは精算の作成時に`bid`から求める。
-  - `BUY_NOW`の計画は、確保IDと、要求全数量・固定した即決価格を`buy_now_hold`の行から使う。
+  - `BUY_NOW`の計画は、精算ID、購入者、要求全数量、固定した即決価格をこの行から使う。
   - 計算条件は`auction`に保存した値を使う。
   - `planHash`はこれらの入力から求める。
 
@@ -3518,50 +3377,56 @@ AuctionRoomが受理したオークションのコマンドを保存する。
   - 同じ要求の再送と手動再試行では、同じ`idempotencyKey`を使う。
   - `idempotencyKey`は値があるとき一意にする。
 
-- 拒否された人の除外で内容が変わる場合も、計画は変えず、現在の要求と落札者の記録を置き換える。
+- 拒否された人の除外で内容が変わる場合も、計画は変えず、現在の要求を置き換える。
   - `debitStatus`が`PENDING`または`DEBITED`のあいだは置き換えない。
-  - 置き換えるときは、確定的な拒否のあとで、新しい`idempotencyKey`と要求内容を保存し、落札者の記録を削除して追加する。
+  - 置き換えるときは、確定的な拒否のあとで、新しい`idempotencyKey`と要求内容を保存し、`requestRound`を1増やした落札者の記録を追加する。
 
 ### `settlement_outbox`
 
 AuctionRoomへのアラーム配送のoutboxを保存する。
+`SETTLEMENT_RETRY`の行は、精算の手動再試行の記録を兼ねる。
 
-| 列                     | 型                                                                                   | 説明                                              |
-| ---------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------- |
-| `id`                   | 標準Nano ID                                                                          | PK。再送でも同じIDを使う                          |
-| `auctionId`            | 標準Nano ID                                                                          | `auction.id`へのFK                                |
-| `kind`                 | Enum（`AUCTION_SCHEDULE`、`SETTLEMENT_START`、`SETTLEMENT_RETRY`、`BUY_NOW_RESUME`） | outboxの種類                                      |
-| `version`              | Integer                                                                              | 配送するオークションのバージョン                  |
-| `settlementId`         | 標準Nano ID（NULL可）                                                                | 精算の種類で対象とする`settlement.id`へのFK       |
-| `settlementAttempt`    | Integer（NULL可）                                                                    | 精算の種類で対象とする`settlementAttempt`         |
-| `buyNowHoldId`         | 標準Nano ID（NULL可）                                                                | `BUY_NOW_RESUME`で終端した`buy_now_hold.id`へのFK |
-| `status`               | Enum（`PENDING`、`COMPLETED`）                                                       | outboxの状態                                      |
-| `deliveryAttemptCount` | Integer                                                                              | 配送を試みた回数                                  |
-| `dispatchedAt`         | DateTime（NULL可）                                                                   | 最後に配送した日時                                |
-| `createdAt`            | DateTime                                                                             | 作成日時                                          |
-| `completedAt`          | DateTime（NULL可）                                                                   | 完了した日時                                      |
+| 列                     | 型                                                                                   | 説明                                                          |
+| ---------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
+| `id`                   | 標準Nano ID                                                                          | PK。再送でも同じIDを使う                                      |
+| `auctionId`            | 標準Nano ID                                                                          | `auction.id`へのFK                                            |
+| `kind`                 | Enum（`AUCTION_SCHEDULE`、`SETTLEMENT_START`、`SETTLEMENT_RETRY`、`BUY_NOW_RESUME`） | outboxの種類                                                  |
+| `version`              | Integer                                                                              | 配送するオークションのバージョン                              |
+| `settlementId`         | 標準Nano ID（NULL可）                                                                | 精算と`BUY_NOW_RESUME`の種類で対象とする`settlement.id`へのFK |
+| `settlementAttempt`    | Integer（NULL可）                                                                    | 精算の種類で対象とする`settlementAttempt`                     |
+| `actorUserId`          | 標準Nano ID（NULL可）                                                                | `SETTLEMENT_RETRY`で再試行した管理者。`user.id`へのFK         |
+| `status`               | Enum（`PENDING`、`COMPLETED`）                                                       | outboxの状態                                                  |
+| `deliveryAttemptCount` | Integer                                                                              | 配送を試みた回数                                              |
+| `dispatchedAt`         | DateTime（NULL可）                                                                   | 最後に配送した日時                                            |
+| `createdAt`            | DateTime                                                                             | 作成日時                                                      |
+| `completedAt`          | DateTime（NULL可）                                                                   | 完了した日時                                                  |
 
 - `kind`は配送のきっかけを表す。
   - `AUCTION_SCHEDULE`は、作成確定・開始前の編集・取消の後に、オークションの次の時刻をAuctionRoomへ配送する。
   - `SETTLEMENT_START`は、精算の作成と同じトランザクションで作る。
   - `SETTLEMENT_RETRY`は、手動再試行で`settlementAttempt`を増やすのと同じトランザクションで作る。
-  - `BUY_NOW_RESUME`は、即時購入の確保の終端後に、残数量と元の終了時点からの再開をAuctionRoomへ配送する。
+  - `BUY_NOW_RESUME`は、即時購入の精算の終端後に、残数量と元の終了時点からの再開をAuctionRoomへ配送する。
 
-- `(settlementId, settlementAttempt)`と`buyNowHoldId`を一意にする。
+- `(settlementId, settlementAttempt)`を一意にし、`BUY_NOW_RESUME`の行は`settlementId`ごとに1件とする。
 
 - 精算の種類の行は、精算が終わった時点で`COMPLETED`にする。
   - ほかの種類の行は、AuctionRoomへの配送が成功した時点で`COMPLETED`にする。
+  - 行は削除しない。
+
+- `actorUserId`は、`SETTLEMENT_RETRY`の行だけに入れる。
+  - 同じ`actorUserId`と`auctionId`の組で、直近1時間の`SETTLEMENT_RETRY`の行が5件ある場合は、D1で追加を拒否する。
 
 ### `settlement_round_winner`
 
-Pointsへの要求に含めた落札者ごとの記録を保存する。
+Pointsへの要求に含めた落札者ごとの記録を、要求の回（`requestRound`）ごとに保存する。
 
 | 列                   | 型                                                                    | 説明                                            |
 | -------------------- | --------------------------------------------------------------------- | ----------------------------------------------- |
 | `id`                 | 標準Nano ID                                                           | PK                                              |
 | `settlementId`       | 標準Nano ID                                                           | `settlement.id`へのFK                           |
+| `requestRound`       | Integer                                                               | 要求の回。精算ごとに1から増やす                 |
 | `winnerIndex`        | Integer                                                               | `winners`での0始まりの配列位置                  |
-| `marketsUserId`      | 標準Nano ID                                                           | 落札者。`markets_user.id`へのFK                 |
+| `userId`             | 標準Nano ID                                                           | 落札者。`user.id`へのFK                         |
 | `pointsConnectionId` | 標準Nano ID                                                           | 固定した支払名義。`points_connection.id`へのFK  |
 | `quantity`           | Integer                                                               | 割当数量                                        |
 | `priceTickCount`     | 十進数文字列（`packageTick`の個数）                                   | 1個当たりの落札価格                             |
@@ -3570,70 +3435,41 @@ Pointsへの要求に含めた落札者ごとの記録を保存する。
 | `createdAt`          | DateTime                                                              | 作成日時                                        |
 
 - `winners`の並び順で、各落札者と`components`を要求の記録として保存する。
-  - `(settlementId, winnerIndex)`と`(settlementId, marketsUserId)`を一意にする。
+  - `(settlementId, requestRound, winnerIndex)`と`(settlementId, requestRound, userId)`を一意にする。
   - 要求の記録にはトークンとproofを含めない。
 
-- `rejectionReason`は、`rejectedWinners`の`index`と同じ`winnerIndex`の行に設定する。
-  - ほかの列は保存後に更新しない。
+- 現在の要求の記録は、その精算で`requestRound`が最大の行とする。
 
-### `settlement_retry_event`
+- `rejectionReason`は、`rejectedWinners`の`index`と同じ`winnerIndex`の行に1回だけ設定する。
+  - そのほかは、行を更新・削除しない。
 
-Marketsの管理者による精算の手動再試行を保存する。
+- 計算し直すときに除外する人は、その精算で`rejectionReason`を持つすべての行の利用者とする。
 
-| 列                   | 型          | 説明                                      |
-| -------------------- | ----------- | ----------------------------------------- |
-| `id`                 | 標準Nano ID | PK                                        |
-| `settlementId`       | 標準Nano ID | `settlement.id`へのFK                     |
-| `auctionId`          | 標準Nano ID | `auction.id`へのFK                        |
-| `actorMarketsUserId` | 標準Nano ID | 再試行した管理者。`markets_user.id`へのFK |
-| `settlementAttempt`  | Integer     | 再試行で増やした後の`settlementAttempt`   |
-| `settlementOutboxId` | 標準Nano ID | 作った`settlement_outbox.id`へのFK        |
-| `createdAt`          | DateTime    | 再試行した日時                            |
-
-- `(settlementId, settlementAttempt)`を一意にする。
-
-- 同じ管理者とオークションの組で、直近1時間の行が5件ある場合は、D1で追加を拒否する。
-
-- 追記専用とする。
-
-### `allocation`
-
-精算で確定した落札者ごとの配分を保存する。
-
-| 列                        | 型                                  | 説明                                                         |
-| ------------------------- | ----------------------------------- | ------------------------------------------------------------ |
-| `id`                      | 標準Nano ID                         | PK                                                           |
-| `auctionId`               | 標準Nano ID                         | `auction.id`へのFK                                           |
-| `settlementId`            | 標準Nano ID                         | `settlement.id`へのFK                                        |
-| `settlementRoundWinnerId` | 標準Nano ID                         | 引き落としに成功した`settlement_round_winner.id`へのFK。一意 |
-| `winnerMarketsUserId`     | 標準Nano ID                         | 落札者。`markets_user.id`へのFK                              |
-| `quantity`                | Integer                             | 落札数量                                                     |
-| `priceTickCount`          | 十進数文字列（`packageTick`の個数） | 1個当たりの落札価格                                          |
-| `settledAt`               | DateTime                            | 精算日時                                                     |
-| `createdAt`               | DateTime                            | 作成日時                                                     |
-
-- 不変とする。
+- ブラックカウントは、`END_OF_AUCTION`の精算で`rejectionReason`が`INSUFFICIENT_BALANCE`の行から求める。
+  - オークションは`settlement.auctionId`で結合して求め、オークションと利用者の組ごとに1件と数える。
 
 ### `auction_proof`
 
-配分ごとに1件の、公開・永続の落札証明を保存する。
+精算で確定した落札者ごとの配分と、配分ごとに1件の公開・永続の落札証明を保存する。
 
-| 列                       | 型                                  | 説明                                                       |
-| ------------------------ | ----------------------------------- | ---------------------------------------------------------- |
-| `id`                     | 標準Nano ID                         | PK。落札証明ID（`proofId`）                                |
-| `allocationId`           | 標準Nano ID                         | `allocation.id`へのFK。一意                                |
-| `auctionId`              | 標準Nano ID                         | `auction.id`へのFK                                         |
-| `itemSnapshot`           | JSON                                | 精算確定時のオークションから固定した商材のスナップショット |
-| `sellerIdentitySnapshot` | JSON                                | 出品者の識別情報のスナップショット                         |
-| `winnerIdentitySnapshot` | JSON                                | 落札者の識別情報のスナップショット                         |
-| `quantity`               | Integer                             | 配分の数量                                                 |
-| `priceTickCount`         | 十進数文字列（`packageTick`の個数） | 1個当たりの落札価格                                        |
-| `componentVector`        | JSON                                | component vector                                           |
-| `status`                 | Enum（`SETTLED`）                   | 完了状態                                                   |
-| `settledAt`              | DateTime                            | 精算日時                                                   |
-| `planHash`               | String                              | 精算計画のハッシュ                                         |
-| `contentHash`            | String                              | 落札証明の内容のハッシュ                                   |
-| `createdAt`              | DateTime                            | 作成日時                                                   |
+| 列                        | 型                                  | 説明                                                         |
+| ------------------------- | ----------------------------------- | ------------------------------------------------------------ |
+| `id`                      | 標準Nano ID                         | PK。落札証明ID（`proofId`）                                  |
+| `auctionId`               | 標準Nano ID                         | `auction.id`へのFK                                           |
+| `settlementId`            | 標準Nano ID                         | `settlement.id`へのFK                                        |
+| `settlementRoundWinnerId` | 標準Nano ID                         | 引き落としに成功した`settlement_round_winner.id`へのFK。一意 |
+| `winnerUserId`            | 標準Nano ID                         | 落札者。`user.id`へのFK                                      |
+| `itemSnapshot`            | JSON                                | 精算確定時のオークションから固定した商材のスナップショット   |
+| `sellerIdentitySnapshot`  | JSON                                | 出品者の識別情報のスナップショット                           |
+| `winnerIdentitySnapshot`  | JSON                                | 落札者の識別情報のスナップショット                           |
+| `quantity`                | Integer                             | 落札数量                                                     |
+| `priceTickCount`          | 十進数文字列（`packageTick`の個数） | 1個当たりの落札価格                                          |
+| `componentVector`         | JSON                                | component vector                                             |
+| `status`                  | Enum（`SETTLED`）                   | 完了状態                                                     |
+| `settledAt`               | DateTime                            | 精算日時                                                     |
+| `planHash`                | String                              | 精算計画のハッシュ                                           |
+| `contentHash`             | String                              | 落札証明の内容のハッシュ                                     |
+| `createdAt`               | DateTime                            | 作成日時                                                     |
 
 - 精算確定後は落札証明の行を更新しない（不変）。
   - 評価を更新しても落札証明の行は更新しない。
@@ -3645,21 +3481,21 @@ Marketsの管理者による精算の手動再試行を保存する。
 
 落札証明ごとに、出品者と落札者が相互に付ける評価を保存する。
 
-| 列                      | 型               | 説明                                      |
-| ----------------------- | ---------------- | ----------------------------------------- |
-| `id`                    | 標準Nano ID      | PK                                        |
-| `auctionProofId`        | 標準Nano ID      | 対象の落札証明。`auction_proof.id`へのFK  |
-| `reviewerMarketsUserId` | 標準Nano ID      | 評価した利用者。`markets_user.id`へのFK   |
-| `revieweeMarketsUserId` | 標準Nano ID      | 評価される利用者。`markets_user.id`へのFK |
-| `isSellerReview`        | Boolean          | 出品者による評価か、落札者による評価か    |
-| `rating`                | Integer（1〜5）  | 星の評価                                  |
-| `comment`               | Text             | 評価のコメント。任意であり、空を許す      |
-| `completionProofUrl`    | String（NULL可） | 取引完了を示すURL。任意                   |
-| `createdAt`             | DateTime         | 作成日時                                  |
-| `updatedAt`             | DateTime         | 更新日時                                  |
+| 列                   | 型               | 説明                                     |
+| -------------------- | ---------------- | ---------------------------------------- |
+| `id`                 | 標準Nano ID      | PK                                       |
+| `auctionProofId`     | 標準Nano ID      | 対象の落札証明。`auction_proof.id`へのFK |
+| `reviewerUserId`     | 標準Nano ID      | 評価した利用者。`user.id`へのFK          |
+| `revieweeUserId`     | 標準Nano ID      | 評価される利用者。`user.id`へのFK        |
+| `isSellerReview`     | Boolean          | 出品者による評価か、落札者による評価か   |
+| `rating`             | Integer（1〜5）  | 星の評価                                 |
+| `comment`            | Text             | 評価のコメント。任意であり、空を許す     |
+| `completionProofUrl` | String（NULL可） | 取引完了を示すURL。任意                  |
+| `createdAt`          | DateTime         | 作成日時                                 |
+| `updatedAt`          | DateTime         | 更新日時                                 |
 
 - 方向は出品者→落札者と落札者→出品者の2つとし、方向ごと1件の評価を持つ。
-  - `(auctionProofId, reviewerMarketsUserId)`を一意にする。
+  - `(auctionProofId, reviewerUserId)`を一意にする。
 
 - 編集では現在の行を更新する。
 
@@ -3667,14 +3503,14 @@ Marketsの管理者による精算の手動再試行を保存する。
 
 利用者がウォッチリストへ追加したオークションを保存する。
 
-| 列              | 型          | 説明                    |
-| --------------- | ----------- | ----------------------- |
-| `id`            | 標準Nano ID | PK                      |
-| `marketsUserId` | 標準Nano ID | `markets_user.id`へのFK |
-| `auctionId`     | 標準Nano ID | `auction.id`へのFK      |
-| `createdAt`     | DateTime    | 追加した日時            |
+| 列          | 型          | 説明               |
+| ----------- | ----------- | ------------------ |
+| `id`        | 標準Nano ID | PK                 |
+| `userId`    | 標準Nano ID | `user.id`へのFK    |
+| `auctionId` | 標準Nano ID | `auction.id`へのFK |
+| `createdAt` | DateTime    | 追加した日時       |
 
-- `(marketsUserId, auctionId)`を一意にする。
+- `(userId, auctionId)`を一意にする。
 
 - ウォッチリストからの削除では行を削除する。
 
@@ -3682,15 +3518,15 @@ Marketsの管理者による精算の手動再試行を保存する。
 
 管理者が送ったお知らせの本文と送信記録を保存する。
 
-| 列                    | 型                                           | 説明                            |
-| --------------------- | -------------------------------------------- | ------------------------------- |
-| `id`                  | 標準Nano ID                                  | PK。お知らせのID                |
-| `targetType`          | Enum（`APP`）                                | お知らせの対象の種類            |
-| `audience`            | Enum（`CO_ADMINS`、`RELATED_USERS`、`BOTH`） | 送信範囲                        |
-| `content`             | JSON                                         | 言語ごとのタイトルと本文        |
-| `senderMarketsUserId` | 標準Nano ID                                  | 送信者。`markets_user.id`へのFK |
-| `recipientCount`      | Integer                                      | 送信先の人数                    |
-| `createdAt`           | DateTime                                     | 送信日時                        |
+| 列               | 型                                           | 説明                     |
+| ---------------- | -------------------------------------------- | ------------------------ |
+| `id`             | 標準Nano ID                                  | PK。お知らせのID         |
+| `targetType`     | Enum（`APP`）                                | お知らせの対象の種類     |
+| `audience`       | Enum（`CO_ADMINS`、`RELATED_USERS`、`BOTH`） | 送信範囲                 |
+| `content`        | JSON                                         | 言語ごとのタイトルと本文 |
+| `senderUserId`   | 標準Nano ID                                  | 送信者。`user.id`へのFK  |
+| `recipientCount` | Integer                                      | 送信先の人数             |
+| `createdAt`      | DateTime                                     | 送信日時                 |
 
 - 受信者ごとの受信情報は`notification`に保存し、受信者が通知を削除してもこの行は削除しない。
 
@@ -3698,35 +3534,35 @@ Marketsの管理者による精算の手動再試行を保存する。
 
 本人ごとの受信通知と既読情報を保存する。
 
-| 列                       | 型                                       | 説明                                                |
-| ------------------------ | ---------------------------------------- | --------------------------------------------------- |
-| `id`                     | 標準Nano ID                              | PK。通知ID                                          |
-| `recipientMarketsUserId` | 標準Nano ID                              | 受信者。`markets_user.id`へのFK                     |
-| `notificationType`       | Enum（通知の章の`notificationType`の値） | 通知の種類                                          |
-| `announcementId`         | 標準Nano ID（NULL可）                    | `ANNOUNCEMENT`のとき`announcement.id`へのFK         |
-| `auctionId`              | 標準Nano ID（NULL可）                    | 対象のオークション。`auction.id`へのFK              |
-| `payload`                | JSON                                     | 通知の対象（`targets`）と種類ごとの内容（`detail`） |
-| `readAt`                 | DateTime（NULL可）                       | 既読日時。未読では`NULL`                            |
-| `createdAt`              | DateTime                                 | 受信日時                                            |
+| 列                 | 型                                       | 説明                                                |
+| ------------------ | ---------------------------------------- | --------------------------------------------------- |
+| `id`               | 標準Nano ID                              | PK。通知ID                                          |
+| `recipientUserId`  | 標準Nano ID                              | 受信者。`user.id`へのFK                             |
+| `notificationType` | Enum（通知の章の`notificationType`の値） | 通知の種類                                          |
+| `announcementId`   | 標準Nano ID（NULL可）                    | `ANNOUNCEMENT`のとき`announcement.id`へのFK         |
+| `auctionId`        | 標準Nano ID（NULL可）                    | 対象のオークション。`auction.id`へのFK              |
+| `payload`          | JSON                                     | 通知の対象（`targets`）と種類ごとの内容（`detail`） |
+| `readAt`           | DateTime（NULL可）                       | 既読日時。未読では`NULL`                            |
+| `createdAt`        | DateTime                                 | 受信日時                                            |
 
-- `ANNOUNCEMENT`の行は、`(announcementId, recipientMarketsUserId)`を一意にする。
+- `ANNOUNCEMENT`の行は、`(announcementId, recipientUserId)`を一意にする。
 
 ### `auction_claim_token`
 
 外部EC向けの落札証明のclaim tokenを保存する。
 
-| 列                    | 型               | 説明                                           |
-| --------------------- | ---------------- | ---------------------------------------------- |
-| `id`                  | 標準Nano ID      | PK。`claimId`                                  |
-| `auctionProofId`      | 標準Nano ID      | 対象の落札証明。`auction_proof.id`へのFK。一意 |
-| `auctionId`           | 標準Nano ID      | 落札・商品。`auction.id`へのFK                 |
-| `winnerMarketsUserId` | 標準Nano ID      | 落札者。`markets_user.id`へのFK                |
-| `sellerMarketsUserId` | 標準Nano ID      | 出品者。`markets_user.id`へのFK                |
-| `tokenHash`           | String           | トークンのハッシュ。一意                       |
-| `externalPlatform`    | String（NULL可） | 外部ECの名前（例: `mercari`）                  |
-| `externalOrderId`     | String（NULL可） | 外部ECの注文ID（例: `m123456789`）             |
-| `createdAt`           | DateTime         | 作成日時                                       |
-| `updatedAt`           | DateTime         | 更新日時                                       |
+| 列                 | 型               | 説明                                           |
+| ------------------ | ---------------- | ---------------------------------------------- |
+| `id`               | 標準Nano ID      | PK。`claimId`                                  |
+| `auctionProofId`   | 標準Nano ID      | 対象の落札証明。`auction_proof.id`へのFK。一意 |
+| `auctionId`        | 標準Nano ID      | 落札・商品。`auction.id`へのFK                 |
+| `winnerUserId`     | 標準Nano ID      | 落札者。`user.id`へのFK                        |
+| `sellerUserId`     | 標準Nano ID      | 出品者。`user.id`へのFK                        |
+| `tokenHash`        | String           | トークンのハッシュ。一意                       |
+| `externalPlatform` | String（NULL可） | 外部ECの名前（例: `mercari`）                  |
+| `externalOrderId`  | String（NULL可） | 外部ECの注文ID（例: `m123456789`）             |
+| `createdAt`        | DateTime         | 作成日時                                       |
+| `updatedAt`        | DateTime         | 更新日時                                       |
 
 - 平文のトークンをDBに保存しない。
   - `tokenHash`だけを保存する。
@@ -3741,21 +3577,24 @@ Marketsの管理者による精算の手動再試行を保存する。
 
 `Idempotency-Key`を必須とするHTTPの更新操作の結果を保存する。
 
-| 列                    | 型                             | 説明                                                  |
-| --------------------- | ------------------------------ | ----------------------------------------------------- |
-| `id`                  | 標準Nano ID                    | PK                                                    |
-| `actorMarketsUserId`  | 標準Nano ID                    | 操作者。`markets_user.id`へのFK                       |
-| `operation`           | String                         | 操作                                                  |
-| `idempotencyKey`      | String                         | `Idempotency-Key`の値                                 |
-| `payloadHash`         | String                         | ペイロードのハッシュ。CSVでは正規化した内容のハッシュ |
-| `status`              | Enum（`PENDING`、`COMPLETED`） | 処理の状態                                            |
-| `responseStatus`      | Integer（NULL可）              | 初回のHTTPステータス                                  |
-| `responseBody`        | Text（NULL可）                 | 初回のドメインの`data`またはProblem Details           |
-| `responseContentType` | String（NULL可）               | 初回の`Content-Type`                                  |
-| `createdAt`           | DateTime                       | 作成日時                                              |
-| `completedAt`         | DateTime（NULL可）             | 完了日時                                              |
+| 列                    | 型                             | 説明                                                              |
+| --------------------- | ------------------------------ | ----------------------------------------------------------------- |
+| `id`                  | 標準Nano ID                    | PK                                                                |
+| `actorUserId`         | 標準Nano ID                    | 操作者。`user.id`へのFK                                           |
+| `auctionId`           | 標準Nano ID（NULL可）          | 1つのオークションを対象とするコマンドで、対象の`auction.id`へのFK |
+| `operation`           | String                         | 操作                                                              |
+| `idempotencyKey`      | String                         | `Idempotency-Key`の値                                             |
+| `payloadHash`         | String                         | ペイロードのハッシュ。CSVでは正規化した内容のハッシュ             |
+| `status`              | Enum（`PENDING`、`COMPLETED`） | 処理の状態                                                        |
+| `responseStatus`      | Integer（NULL可）              | 初回のHTTPステータス                                              |
+| `responseBody`        | Text（NULL可）                 | 初回のドメインの`data`またはProblem Details                       |
+| `responseContentType` | String（NULL可）               | 初回の`Content-Type`                                              |
+| `createdAt`           | DateTime                       | 作成日時                                                          |
+| `completedAt`         | DateTime（NULL可）             | 完了日時                                                          |
 
-- `(actorMarketsUserId, operation, idempotencyKey)`を一意にする。
+- `(actorUserId, operation, idempotencyKey)`を一意にする。
+
+- `auctionId`は、オークションの作成・開始前の編集・取消・入札・自動入札の取消・即時購入で設定する。
 
 ## フォルダ構成
 
@@ -4770,7 +4609,11 @@ flowchart TD
 - Marketsが評価軸別の引き落とし額を計算し、Pointsが認証・権限・評価軸の存在と現在状態・金額・残高を検証して確定する。
 - 精算はCloudflare Workflowを使わず、AuctionRoomのアラームとMarkets D1の精算の状態で進める。
 - D1のテーブル名はsnake_caseの単数形とし、全テーブルの列と制約を「テーブル・データ構造」にまとめる。
-- 評価は落札証明ごとに付け、`trade_review`は`(auctionProofId, reviewerMarketsUserId)`で一意にする。
+- 評価は落札証明ごとに付け、`trade_review`は`(auctionProofId, reviewerUserId)`で一意にする。
+- 落札者ごとの配分は`auction_proof`に保存し、配分ごとに1件の落札証明とする。
+- 利用者はBetter Authの`user`で表し、`user.id`を利用者ID・プロフィールURLのIDとする。公開プロフィールの状態は`user.profileStatus`に保存する。
+- ブラックカウントは`settlement_round_winner`の拒否の理由から求める。計算し直すときは、落札者の記録を残したまま新しい`requestRound`を追加する。
+- WebSocketの`data`と入札履歴は、`bid`と`auction`から作る。
 - 通知、多言語、複数のMarketsアカウントの切り替え、OAuthログイン、金額表現、Cookie・CSRF・Origin、HTTPリクエスト・HTTPレスポンス、Rate limit、命名規則、フォルダ構成、ライブラリ、デプロイ設定は、Pointsと同じ記載にする。
 - 計算条件は`auction`の列に保存し、構成する評価軸はJSONの`pointPackageComponents`にまとめる。精算計画は`settlement`の列に保存する。終了時点の入札の集合は`bid`と`auction.endAt`から求める。CSVエクスポートは提供しない。障害、5xx率、使用量の通知はCloudflareのNotificationを使う。WebSocketの接続数のスロットは保存しない。精算の補助的な外向き接続に同時6件の上限は設けない。WebSocketのattachmentは使わない。公開イベントに`bidSeq`は持たない。WebSocketの`data`には、入札なら入札者と到達価格・数量・`bidType`、状態変化なら`status`、延長なら`endAt`と`extensionCount`を入れる。
 - アプリ内通知に、入札・終了・精算・即時購入・取消・Points連携・評価の自動通知を加える。
