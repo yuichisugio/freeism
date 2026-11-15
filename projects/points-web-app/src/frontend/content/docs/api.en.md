@@ -323,7 +323,7 @@ Auction apps such as Markets send the debits of all winning bidders of one aucti
 
 ## Rate limits
 
-APIs other than authentication allow up to 60 requests in total per 60 seconds for the same actor. Reads, checks, and confirmations are counted together.
+APIs other than authentication allow up to 600 requests in total per 60 seconds for the same actor. Reads, checks, and confirmations are counted together.
 
 - Requests from external apps are counted per pair of user and Client ID.
 - A settlement counts as one request for the calling Client ID. The number of winners is not counted.

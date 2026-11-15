@@ -14,7 +14,7 @@ import {
 
 /**
  * `completion: INCOMPLETE`の確定要求を自動で再送する間隔（3秒）。
- * 回数制限の60秒60回の枠に、ほかの取得の余地を残して収まる間隔とする。
+ * 回数制限の60秒600回の枠に、ほかの取得の余地を残して収まる間隔とする。
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#分割確定と再開
  */
 const RESEND_INTERVAL_MS = 3_000;

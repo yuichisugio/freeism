@@ -120,6 +120,10 @@ export default defineConfig(({ mode }) => ({
                 ...TEST_SECRETS,
                 TEST_MIGRATIONS: await readD1Migrations({ migrationsDir: D1_MIGRATIONS_DIR }),
               },
+              // 上限を超える要求を少ない回数で確かめるため、API共通の回数制限の上限はテストだけ60秒60回にする。
+              ratelimits: {
+                RATE_LIMITER: { namespace_id: "2000", simple: { limit: 60, period: 60 } },
+              },
             },
           })),
         ],

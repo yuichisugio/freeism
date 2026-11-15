@@ -4,7 +4,7 @@ import { signInAsNewUser } from "../../test/support/oauth-login";
 import { createTestBrowser, TestBrowser } from "../../test/support/test-browser";
 
 /**
- * API共通の回数制限（同じ操作主体の60秒60回）と、Better Authの回数制限の待機時間を確かめる。
+ * API共通の回数制限（同じ操作主体の枠。テストの設定では60秒60回）と、Better Authの回数制限の待機時間を確かめる。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#rate-limit
  */
 describe("API共通の回数制限", () => {

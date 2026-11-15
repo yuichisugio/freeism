@@ -10,7 +10,7 @@ export type RateLimitActor =
 
 /**
  * 操作主体の枠を、Rate Limiting bindingで1回数える。
- * 枠の上限（60秒60回）を超えていれば`false`を返す。
+ * 枠の上限（60秒600回）を超えていれば`false`を返す。
  * キーには要求の種類を含め、本人IDとIPが同じ文字列でも別の枠にする。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#rate-limit
  */

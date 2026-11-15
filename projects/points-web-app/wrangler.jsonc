@@ -24,9 +24,9 @@
     ],
   },
   "d1_databases": [{ "binding": "DB", "migrations_dir": "src/backend/infrastructure/db/drizzle" }],
-  // APIの共通の回数制限（60秒60回）。namespace_idは環境ごとに分け、Accountsなど他サービスとも重ねない。
+  // APIの共通の回数制限（60秒600回）。namespace_idは環境ごとに分け、Accountsなど他サービスとも重ねない。
   "ratelimits": [
-    { "name": "RATE_LIMITER", "namespace_id": "2000", "simple": { "limit": 60, "period": 60 } },
+    { "name": "RATE_LIMITER", "namespace_id": "2000", "simple": { "limit": 600, "period": 60 } },
   ],
   "observability": {
     "enabled": true,
@@ -80,7 +80,11 @@
         },
       ],
       "ratelimits": [
-        { "name": "RATE_LIMITER", "namespace_id": "2001", "simple": { "limit": 60, "period": 60 } },
+        {
+          "name": "RATE_LIMITER",
+          "namespace_id": "2001",
+          "simple": { "limit": 600, "period": 60 },
+        },
       ],
       "routes": [{ "pattern": "staging.points.freeism.app", "custom_domain": true }],
       "observability": {
@@ -113,7 +117,7 @@
           {
             "name": "RATE_LIMITER",
             "namespace_id": "2001",
-            "simple": { "limit": 60, "period": 60 },
+            "simple": { "limit": 600, "period": 60 },
           },
         ],
       },
@@ -146,7 +150,11 @@
         },
       ],
       "ratelimits": [
-        { "name": "RATE_LIMITER", "namespace_id": "2002", "simple": { "limit": 60, "period": 60 } },
+        {
+          "name": "RATE_LIMITER",
+          "namespace_id": "2002",
+          "simple": { "limit": 600, "period": 60 },
+        },
       ],
       "routes": [{ "pattern": "points.freeism.app", "custom_domain": true }],
       "observability": {
