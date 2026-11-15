@@ -1622,14 +1622,12 @@ flowchart TD
   - Pointsが出力する運用ログにはトークン・Cookie・メール・宛先識別情報・プロフィール本文を出力せず、処理名・結果・コード・件数などを記録する。
 
 - 保持と退会後の扱い
-  - 退会後は公開を止め、本人入力の表示名を仮名へ、説明を空へ、公開設定を非公開へ戻し、Accounts連携を削除する。
-  - 公式パッケージの登録と自動分配は、パッケージ0件で自動分配を無効にした設定へ切り替えて解除する。
-  - 本人の受信通知と既読情報も削除する。
-  - 全体管理者の権限と、評価軸・パッケージ・OAuthクライアントの管理者の所属を解除し、全てのセッションを削除する。
-  - 評価と受領済み記録、確定済みの取引記録、負の残高を含む残高、累計評価額、ポイント増減履歴、過去分の訂正に必要な計算設定のバージョンを保持する。
-  - 同じ本人を識別するログイン対応は非公開で保持し、評価入力の宛先識別情報・メモは管理権限の範囲で保持する。
+  - 退会では本人だけのデータを削除し、ほかの利用者と共有する取引の記録は残すことを説明する。
+    - 削除するものと残すものは、[`user`](#user)の退会の決まりに合わせて説明する。
+  - 残した取引の記録では、本人の表示名を「仮ユーザー」に置き換えることを説明する。
+  - 同じ認証元で登録し直したときに同じ本人と分かるよう、ログイン手段の対応を非公開で保持することを説明する。
+  - 残高不足のブラックカウントは、退会後も保持することを説明する。
   - 権限を持つ運営者や管理者には本人を特定できる場合があることを、保持する情報とともに説明する。
-  - 未受領評価は、後から受領や自動再計算を行えるよう期限を設けず保持する。
   - 運用ログと、Cloudflareが自動で記録する要求の情報は、Cloudflareの保持期間（最長7日）の後に削除される。
   - 認証の経路の回数制限の記録は、制限の時間を過ぎた後、その後の要求の処理の中でBetter Authが削除する。
   - セッションの有効期限と、保存情報を削除する時期は区別して説明する。
@@ -2839,6 +2837,8 @@ flowchart TD
 - マイグレーションの番号とファイル名は、生成ツールの規則に従う。
   - 連番と`kebab-case`または`snake_case`の説明を使い、番号はツールが生成する。
 - D1のバインディング名は`DB`とする。
+- 独自の制約名は一意制約を`{table}_{目的}_uidx`、索引を`{table}_{目的}_idx`、検査制約を`{table}_{目的}_check`とする。
+- 利用者（`user`）を参照する列で役割を示す場合は、`sellerUserId`のように役割を前に付ける。
 
 ### フロントエンド
 
@@ -2875,16 +2875,21 @@ flowchart TD
 
 ### 共通の規則
 
-- テーブル名はsnake_caseの単数形とする。
-  - Better Authの標準テーブル（`user`、`session`、`account`、`verification`、`rate_limit`）も同じ形である。
-  - 表の列名はDrizzleのプロパティ名（camelCase）であり、D1の列名はそのsnake_caseの形とする。
-  - 外部キーの列は、D1では`{target}_id`、Drizzleのプロパティでは`{target}Id`とする。
-  - Points提供先を指す`providerId`と、`account`を指す`betterAuthAccountId`は、本文とPoints連携の呼び名に合わせた例外とする。
-  - 利用者（`user`）を参照する列で役割を示す場合は、`sellerUserId`のように役割を前に付ける。
-  - 一意制約、チェック制約、インデックスには目的を含む明示的な名前を付ける。
+- Better Auth 1.7.18のテーブルは標準スキーマをそのまま使う。
+  - 標準テーブルの型と制約は、Better AuthのDrizzle（SQLite）の生成規則で決まる。
 
-- Better Authの標準テーブルは、生成されたスキーマの列と型をそのまま使う。
-  - Adminプラグインの列（`user.role`など）も標準の列として持つ。
+- 文字列は`TEXT`、真偽値は`INTEGER`の0・1、日時は`INTEGER`のUnixミリ秒、数値は`INTEGER`、JSONと配列は`TEXT`のJSONとする。
+  - `id`は全テーブルで`TEXT`の主キーとする。
+
+- 金額は`TEXT`で保存する。
+  - Drizzleの`customType`でbignumber.jsの値と相互に変換する。
+  - 書式・桁数・最小単位はWorkerと`customType`で検証し、DBの`CHECK`では検査しない。
+
+- 時刻は`INTEGER`のUnixミリ秒で保存する。
+
+- 真偽値は`INTEGER`の0・1、列挙値は大文字の`TEXT`、JSONは`TEXT`とし、`CHECK`で値の種類を検査する。
+
+- `version`は`INTEGER NOT NULL DEFAULT 1`とし、更新のたびに1増やす。
 
 - IDは標準Nano ID（URLセーフな文字列）とし、ドメインの接頭辞を付けない。
   - 利用者IDは`user.id`であり、Better Authの`advanced.database.generateId`で標準Nano IDを生成する。
@@ -2892,12 +2897,6 @@ flowchart TD
   - Pointsが発行したID（評価軸ID、`sub`など）は、受け取った値をそのまま文字列で保存する。
 
 - 日時（DateTime）はUTCで保存する。
-
-- 金額はTEXTの十進数文字列で保存する。
-  - 保存済みの金額は換算・丸め直しをしない。
-  - 精度を広げるための倍率変換や列の型変更も必要としない。
-  - `priceTickCount`などの`*TickCount`の列は、`packageTick`の個数を非負整数の十進数文字列で保持する。
-  - 数量・バージョン・順序はIntegerとし、金額と区別する。
 
 - 列挙値（Enum）は大文字の文字列で保存し、D1のチェック制約で値を限る。
   - JSONの列は、D1でJSONとして正しい値だけを許す。
@@ -2909,9 +2908,8 @@ flowchart TD
 - 精算計画のハッシュと冪等キーはD1で一意にする。
   - 条件付きUPDATEが0行の場合を成功として扱わない。
 
-- 経済履歴を消さない。
-  - アカウントの終了後も、オークション・精算・証明の経済履歴をカスケード削除しない。
-  - 経済履歴・精算の履歴を削除しない。
+- データ削除しない内容
+  - 退会後も、オークション・入札・精算・落札証明・評価の行を削除しない。
   - これらの行からの外部キーは`ON DELETE`をカスケードにせず、参照が残る削除を止める。
 
 - OAuthのAccess Token・Refresh Token、claim token、秘密鍵を平文でD1に保存しない。
@@ -2946,26 +2944,39 @@ flowchart TD
 Better Authのユーザーと、Marketsの公開プロフィールの状態を保存する。
 ほかのテーブルは、このIDで利用者を参照する。
 
-| 列              | 型                                       | 説明                                                                   |
-| --------------- | ---------------------------------------- | ---------------------------------------------------------------------- |
-| `id`            | String                                   | PK。利用者ID                                                           |
-| `name`          | String                                   | 表示名                                                                 |
-| `email`         | String                                   | メールアドレス。GitHubのメールが欠けている場合は`.invalid`の値が入る   |
-| `emailVerified` | Boolean                                  | メールの検証済みフラグ                                                 |
-| `image`         | String（NULL可）                         | プロフィール画像のURL                                                  |
-| `role`          | String（NULL可）                         | Adminプラグインのロール。`appAdmin`を含む利用者がMarketsの管理者である |
-| `banned`        | Boolean（NULL可）                        | Adminプラグインのログイン停止フラグ                                    |
-| `banReason`     | String（NULL可）                         | Adminプラグインの停止理由                                              |
-| `banExpires`    | DateTime（NULL可）                       | Adminプラグインの停止期限                                              |
-| `profileStatus` | Enum（`ACTIVE`、`CLOSED`、`ANONYMIZED`） | 公開プロフィールの状態                                                 |
-| `createdAt`     | DateTime                                 | 作成日時                                                               |
-| `updatedAt`     | DateTime                                 | 更新日時                                                               |
+| 列              | 型                         | 説明                                                                   |
+| --------------- | -------------------------- | ---------------------------------------------------------------------- |
+| `id`            | String                     | PK。利用者ID                                                           |
+| `name`          | String                     | 表示名                                                                 |
+| `email`         | String                     | メールアドレス。GitHubのメールが欠けている場合は`.invalid`の値が入る   |
+| `emailVerified` | Boolean                    | メールの検証済みフラグ                                                 |
+| `image`         | String（NULL可）           | プロフィール画像のURL                                                  |
+| `role`          | String（NULL可）           | Adminプラグインのロール。`appAdmin`を含む利用者がMarketsの管理者である |
+| `banned`        | Boolean（NULL可）          | Adminプラグインのログイン停止フラグ                                    |
+| `banReason`     | String（NULL可）           | Adminプラグインの停止理由                                              |
+| `banExpires`    | DateTime（NULL可）         | Adminプラグインの停止期限                                              |
+| `profileStatus` | Enum（`ACTIVE`、`CLOSED`） | 公開プロフィールの状態。退会で`CLOSED`にする                           |
+| `createdAt`     | DateTime                   | 作成日時                                                               |
+| `updatedAt`     | DateTime                   | 更新日時                                                               |
 
 - `email`、`name`、`image`は本人識別に使わない。
 
 - `profileStatus`は、Better Authの`user.additionalFields`で`input: false`として追加する。
 
-- 退会では行を削除せず、`profileStatus`を`CLOSED`または`ANONYMIZED`にする。
+- 退会では`user`の行を残し、本人だけのデータを削除する。
+  - `profileStatus`を`CLOSED`、`name`を「仮ユーザー」、`image`を`NULL`にし、`role`から`appAdmin`を外す。
+  - `email`は認証元から戻せない代用メールのため、そのまま残す。
+  - 本人の`session`をすべて削除する。
+  - Google・GitHubの`account`の行は`providerId`と`accountId`だけを残し、トークン・有効期限・scopeを`NULL`にする。
+  - 本人のすべての`points_connection`を、[連携の解除](#解除と再認可)と同じ手順で`UNLINKED`にする。
+  - 本人の`watchlist`・`notification`・`auto_bid`の行を削除する。
+
+- ほかの利用者と共有する`auction`・`bid`・`settlement`・`auction_proof`・`trade_review`・`auction_claim_token`の行は、退会後も残す。
+  - `auction`と`auction_proof`の識別情報のスナップショットでは、本人の表示名を「仮ユーザー」に置き換える。
+  - ブラックカウントは`settlement.rejectedUsers`から求めるため、退会後も残る。
+
+- 退会した本人が同じGoogle・GitHubでログインすると、残した`account`の行から同じ`user.id`へつながり、再開手順へ案内する。
+  - 再開では`profileStatus`を`ACTIVE`に戻し、ブラックカウントを引き継ぐ。
 
 ### `session`
 
@@ -3382,6 +3393,8 @@ Points提供先へのOAuthの認可要求ごとに、サーバー側のstateを�
 
 - 精算確定後は落札証明の行を更新しない（不変）。
   - 評価を更新しても落札証明の行は更新しない。
+  - 退会による識別情報のスナップショットの置き換えだけは例外とし、D1はそのほかの列の更新を拒否する。
+  - `contentHash`は、識別情報のスナップショットを含めずに求める。
 
 - 出品者/落札者の表示は精算確定時のスナップショットとする。
   - 後で名前を変えても、証明の内容は変わらない。
@@ -4516,6 +4529,7 @@ flowchart TD
 - 利用者はBetter Authの`user`で表し、`user.id`を利用者ID・プロフィールURLのIDとする。公開プロフィールの状態は`user.profileStatus`に保存する。
 - 拒否された人は`settlement.rejectedUsers`に追記し、計算し直すときの除外とブラックカウントはそこから求める。Pointsへ送る`winners`は保存せず、精算計画と拒否の記録から求める。
 - WebSocketの`data`と入札履歴は、`bid`と`auction`から作る。
+- 退会では`user`の行とGoogle・GitHubのログインの対応を残し、本人だけのデータを削除する。共有する取引の記録は残して本人の表示名を「仮ユーザー」に置き換え、ブラックカウントは退会後も引き継ぐ。`profileStatus`は`ACTIVE`と`CLOSED`の2つとする。
 - 通知、多言語、複数のMarketsアカウントの切り替え、OAuthログイン、金額表現、Cookie・CSRF・Origin、HTTPリクエスト・HTTPレスポンス、Rate limit、命名規則、フォルダ構成、ライブラリ、デプロイ設定は、Pointsと同じ記載にする。
 - 計算条件は`auction`の列に保存し、構成する評価軸はJSONの`pointPackageComponents`にまとめる。精算計画は`settlement`の列に保存する。終了時点の入札の集合は`bid`と`auction.endAt`から求める。CSVエクスポートは提供しない。障害、5xx率、使用量の通知はCloudflareのNotificationを使う。WebSocketの接続数のスロットは保存しない。精算の補助的な外向き接続に同時6件の上限は設けない。WebSocketのattachmentは使わない。公開イベントに`bidSeq`は持たない。WebSocketの`data`には、入札なら入札者と到達価格・数量・`bidType`、状態変化なら`status`、延長なら`endAt`と`extensionCount`を入れる。
 - アプリ内通知に、入札・終了・精算・即時購入・取消・Points連携・評価の自動通知を加える。
