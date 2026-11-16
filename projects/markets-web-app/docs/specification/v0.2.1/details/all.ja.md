@@ -574,7 +574,8 @@ flowchart TD
   - 同じオークションの精算はAuctionRoomで直列化し、同時に1つだけ進める。
 
 - 精算の状態は`DEBITING -> SETTLED`と進む。
-  - 失敗は`SETTLEMENT_RETRYABLE`、`SETTLEMENT_FAILED`、即時購入専用の`FAILED_RESTORED`として保持する。
+  - 通信の失敗と結果不明は`DEBITING`のまま、同じ要求・キーで送り直す。
+  - 失敗は`SETTLEMENT_FAILED`と、即時購入専用の`FAILED_RESTORED`として保持する。
 
 ```mermaid
 flowchart TD
@@ -600,7 +601,7 @@ flowchart TD
   - 検証・権限・要求ハッシュの不一致・冪等の競合・確定的な不足は、同じ要求で再試行しない。
 
 - 結果不明は保証期間内に同じ要求・キーで確認する。
-  - 最大試行または期限に達したら、`SETTLEMENT_FAILED`にし、自動再試行のループを止める。
+  - 期限に達したら、`SETTLEMENT_FAILED`にし、自動再試行のループを止める。
 
 - `SETTLEMENT_FAILED`の精算は、Marketsから再試行しない。
   - 再送保証の期限後に同じキーで送ると、Pointsで新規の処理として二重に引き落とすおそれがあるためである。
@@ -2940,7 +2941,7 @@ flowchart TD
 | `auction`             | 商材情報と計算条件を含むオークション                                        |
 | `bid`                 | 不変の入札イベント                                                          |
 | `auto_bid`            | 自動入札の上限                                                              |
-| `settlement`          | 精算の状態、現在のPoints要求、再試行の時刻・回数                            |
+| `settlement`          | 精算の状態、現在のPoints要求、次の試行時刻                                  |
 | `trade_review`        | 落札者ごとの相互評価                                                        |
 | `watchlist`           | ウォッチリスト                                                              |
 | `announcement`        | 管理者が送ったお知らせの本文と送信記録                                      |
@@ -3212,23 +3213,22 @@ Better Authの回数制限のカウンターを保存する。
 
 ### `settlement`
 
-精算の状態、現在のPoints要求、再試行の時刻・回数を保存する。
+精算の状態、現在のPoints要求、次の試行時刻を保存する。
 
-| 列                   | 型                                                                                            | 説明                                                                               |
-| -------------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `id`                 | 標準Nano ID                                                                                   | PK。精算ID                                                                         |
-| `auctionId`          | 標準Nano ID                                                                                   | `auction.id`へのFK                                                                 |
-| `pointsConnectionId` | 標準Nano ID（NULL可）                                                                         | 即時購入の固定した支払名義。Points連携の`account.id`へのFK。終了時の精算では`NULL` |
-| `quantity`           | Integer（NULL可）                                                                             | 即時購入で確保した数量。終了時の精算では`NULL`                                     |
-| `idempotencyKey`     | String                                                                                        | 現在のPoints要求の`Idempotency-Key`。一意                                          |
-| `sentAt`             | DateTime（NULL可）                                                                            | 現在の要求の送信開始時刻                                                           |
-| `debitedAt`          | DateTime（NULL可）                                                                            | Pointsの成功応答の`debitedAt`。成功まで`NULL`                                      |
-| `rejectedUsers`      | JSON                                                                                          | 確定的に拒否された人の`{userId, reason}`の配列。既定は空配列                       |
-| `status`             | Enum（`DEBITING`、`SETTLED`、`SETTLEMENT_RETRYABLE`、`SETTLEMENT_FAILED`、`FAILED_RESTORED`） | 精算の状態。`FAILED_RESTORED`は即時購入だけで使う                                  |
-| `attemptCount`       | Integer                                                                                       | 試行回数                                                                           |
-| `nextAttemptAt`      | DateTime（NULL可）                                                                            | 次の試行時刻                                                                       |
-| `createdAt`          | DateTime                                                                                      | 作成日時                                                                           |
-| `updatedAt`          | DateTime                                                                                      | 更新日時                                                                           |
+| 列                   | 型                                                                    | 説明                                                                               |
+| -------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `id`                 | 標準Nano ID                                                           | PK。精算ID                                                                         |
+| `auctionId`          | 標準Nano ID                                                           | `auction.id`へのFK                                                                 |
+| `pointsConnectionId` | 標準Nano ID（NULL可）                                                 | 即時購入の固定した支払名義。Points連携の`account.id`へのFK。終了時の精算では`NULL` |
+| `quantity`           | Integer（NULL可）                                                     | 即時購入で確保した数量。終了時の精算では`NULL`                                     |
+| `idempotencyKey`     | String                                                                | 現在のPoints要求の`Idempotency-Key`。一意                                          |
+| `sentAt`             | DateTime（NULL可）                                                    | 現在の要求の送信開始時刻                                                           |
+| `debitedAt`          | DateTime（NULL可）                                                    | Pointsの成功応答の`debitedAt`。成功まで`NULL`                                      |
+| `rejectedUsers`      | JSON                                                                  | 確定的に拒否された人の`{userId, reason}`の配列。既定は空配列                       |
+| `status`             | Enum（`DEBITING`、`SETTLED`、`SETTLEMENT_FAILED`、`FAILED_RESTORED`） | 精算の状態。`FAILED_RESTORED`は即時購入だけで使う                                  |
+| `nextAttemptAt`      | DateTime（NULL可）                                                    | 次の試行時刻                                                                       |
+| `createdAt`          | DateTime                                                              | 作成日時                                                                           |
+| `updatedAt`          | DateTime                                                              | 更新日時                                                                           |
 
 - 終了時の精算は1オークションにつき1件、即時購入の精算は即時購入の申し込みごとに1件とする。
   - `pointsConnectionId`が`NULL`の行を終了時の精算、値がある行を即時購入の精算とする。
@@ -3240,8 +3240,8 @@ Better Authの回数制限のカウンターを保存する。
   - `status`が`FAILED_RESTORED`でない行の`quantity`を、オークションの残数量から除く。
   - 行は削除しない。
 
-- 再試行の時刻と回数は、Markets D1の精算の行に保存する。
-  - 次の試行時刻と試行回数を保存する。
+- 次の試行時刻は、Markets D1の精算の行の`nextAttemptAt`に保存する。
+  - 次の試行時刻は、Pointsの`Retry-After`があればその時刻、なければサーバー側の定数の間隔の後とする。
   - 期限は、`sentAt`に再送保証の1日を足して求め、自動の再試行で延ばさない。
   - Cronが期限を過ぎた精算を探せるように、`(status, nextAttemptAt)`にインデックスを設ける。
 
@@ -3267,8 +3267,7 @@ Better Authの回数制限のカウンターを保存する。
 
 - 現在のPoints要求は`idempotencyKey`・`sentAt`・`debitedAt`に保存し、その結果は`status`で表す。
   - `idempotencyKey`は精算の作成時に生成する。
-  - `DEBITING`は送信前と結果不明を含み、結果が判明していない。
-  - `SETTLEMENT_RETRYABLE`は通信の失敗などで、同じ要求・キーの再送を待つ。
+  - `DEBITING`は送信前・通信の失敗・結果不明を含み、結果が判明していない。
   - `SETTLED`は成功の引き落としを受けた。
   - `SETTLEMENT_FAILED`はオークション全体の失敗、手順の失敗、または再試行の期限切れで終わった。
   - `FAILED_RESTORED`は即時購入が確定的な拒否または失敗で終わり、確保を戻した。
@@ -4427,3 +4426,4 @@ flowchart TD
 - 落札証明の検証画面は`/claims/verify`、詳細画面は`/claims/{claimId}`とし、`appAdmin`の`/admin/...`と分ける。
 - 落札証明・入札・オークション・精算のAPIも`/api/v1`配下に置く（`/api/v1/claims/...`、`/api/v1/auctions/...`、`/api/v1/settlements/...`）。
 - `idempotency_result`は結果の確定時だけ書き、`status`・`completedAt`・`responseContentType`を除く。`settlement`の`failureReasonCode`・`deadlineAt`（期限は`sentAt`から求める）、`notification.auctionId`、`auction_claim_token.externalPlatform`を除く。
+- `settlement.attemptCount`を除き、自動の再試行は期限（`sentAt`＋再送保証の1日）で止める。精算の状態から`SETTLEMENT_RETRYABLE`を除き、通信の失敗は`DEBITING`のまま同じ要求・キーで送り直す。
