@@ -62,7 +62,7 @@
     - [Better Auth共通設定](#better-auth共通設定)
   - [Points連携](#points連携)
     - [役割と識別](#役割と識別)
-    - [提供先の管理](#提供先の管理)
+    - [接続先の設定](#接続先の設定)
     - [OAuthクライアントと鍵](#oauthクライアントと鍵)
     - [連携の開始](#連携の開始)
     - [トークンの保存と更新](#トークンの保存と更新)
@@ -109,7 +109,6 @@
     - [`account`](#account)
     - [`verification`](#verification)
     - [`rate_limit`](#rate_limit)
-    - [`points_provider`](#points_provider)
     - [`auction`](#auction)
     - [`bid`](#bid)
     - [`auto_bid`](#auto_bid)
@@ -230,7 +229,7 @@
   - 1回の出品で、1個以上を1人以上へ販売できる。
   - 例えば、複数個の出品、複数人への出品、1個の出品、1人への出品ができる。
 
-- 出品者は作成時に、Pointsの提供先と、一つ以上のパッケージや評価軸を組み合わせて指定する。
+- 出品者は作成時に、Pointsの接続先と、その接続先の一つ以上のパッケージや評価軸を組み合わせて指定する。
   - 以下のような組み合わせが可能
     - 評価軸一つのみ
     - 複数の評価軸の組み合わせ
@@ -254,7 +253,7 @@
 | 即決価格       | 任意。作成時に取得した全構成軸が即決を許可する場合だけ設定できる                                                                                                                                                                                                                                                                                                                    |
 | 終了延長ルール | 任意。`extensionThresholdSeconds`・`extensionDurationSeconds`・`maxExtensions`を開始前に固定する。延長する場合は3つすべて必須。終了間際に受理され、公開価格を更新した入札だけが延長のきっかけになる。                                                                                                                                                                               |
 | 入札ポイント   | 必須。作成時に取得した全構成軸の割合と最小単位からMarketsが求める。`packageTick`は保存せず、保存した構成軸から求める                                                                                                                                                                                                                                                                |
-| Pointsサービス | 必須。作成時に取得した全構成軸の割合と最小単位からMarketsが求める。`packageTick`は保存せず、保存した構成軸から求める。複数のPoints提供先を1つのオークションで選択・混在させない。                                                                                                                                                                                                   |
+| Points接続先   | 必須。`acceptsNewAuctions`が`true`の接続先から1つ選ぶ。1つのオークションで複数の接続先を混在させない。                                                                                                                                                                                                                                                                              |
 | 販売人数       | 任意。落札できる人数を指定する。                                                                                                                                                                                                                                                                                                                                                    |
 
 ### 設定項目の更新
@@ -377,19 +376,19 @@
 - 入札の取り消しもできるようにする。
 
 - 残高の扱い
-  - ただし、入札時に、どのPointsサービスの、どのアカウントの残高を使用するか選択する。
+  - ただし、入札時に、どのPoints名義の残高を使用するか選択する。
   - ポイントは入札時に残高を照会・消費・予約・減算せず、落札時に保有ポイントから差し引く。
 
 - 次の条件をすべて満たす入札だけを受理する。
   - オークションがOPENである。
   - 入札者が出品者本人ではない。
-  - オークションの提供先に対する有効なPoints連携があり、提供先が`ACTIVE`である。
+  - オークションの接続先に対する、入札者の有効なPoints連携がある。
   - 数量が1以上で、販売数量以下の安全整数である。
   - 価格が0以上で、`packageTick`の倍数である。
 
-- オークションの読み取りでは`providerId`、`providerDisplayName`、`providerOrigin`、`providerStatus`を返す。
+- オークションの読み取りでは、接続先の`providerId`と`providerDisplayName`を返す。
 
-- 入札者は初回の入札・自動入札設定・即時購入で、そのサービスへ連携済みのPoints名義を選ぶ。
+- 入札者は初回の入札・自動入札設定・即時購入で、オークションの接続先へ連携済みのPoints名義を選ぶ。
 
 ### 入札API
 
@@ -520,7 +519,7 @@ flowchart TD
 - 即決ボタンは、オークションに即決価格があり、オークションがOPENで、残数量がある場合だけ表示する。
   - 数量とパッケージ刻みの総数を確認する。
 
-- 通常の入札と同じ本人認証、出品者自身の入札の拒否、提供先と連携の有効性、冪等性を検証する。
+- 通常の入札と同じ本人認証、出品者自身の入札の拒否、接続先への連携の有効性、冪等性を検証する。
   - 確保した数量は利用できる残数量から除く。
   - コミット後にAuctionRoomへ通知し、アラームを直ちに設定する。
   - 成功する数量を自動で減らさず、指定数量の全量が成功するか失敗するかのどちらかとする。
@@ -1753,21 +1752,18 @@ flowchart TD
 
 - 認証情報の取得と保存
   - Google・GitHubから認証時に取得する情報と、Marketsが保存する情報を区別する。
-  - 代用メール
-    - Better Auth標準の`mapProfileToUser`で、実メールの代わりに代用メールを設定する。
-    - 個人情報をできる限り保持したくないため、鍵を知らなければ認証元のアカウントIDへ戻せない代用メールを登録しておく。
-    - 代用メールは初回登録時に認証元の種類と不変のアカウントIDから生成し、`.invalid`ドメインを使う。
-      - 生成には`BETTER_AUTH_SECRETS`の現在の鍵からHKDFで導いた鍵によるHMAC-SHA256を使う。
-    - 代用メールはBetter Authの必須属性を満たすための値とする。
-    - 本人識別と通知には使わない。
-  - 同じ認証元アカウントでは、鍵を更新しても保存した代用メールを変えない。
-  - 異なる認証元アカウントの代用メールは区別する。
+  - メールやプロフィール画像などの個人情報は保持しない。
+  - ダミーのメール
+    - Better Auth標準の`mapProfileToUser`で、実メールの代わりにダミーのメールを設定する。
+    - ダミーのメールは認証元の情報から作らず、ランダムな値`{crypto.randomUUID()}@users.invalid`とする。
+    - 保存されるのは初回登録時の値だけで、`overrideUserInfoOnSignIn: false`により再ログインでは置き換えない。
+    - ダミーのメールはBetter Authの必須属性を満たすためだけの値とし、本人識別と通知には使わない。
+    - Better Authは本人を`account`の`(providerId, accountId)`で先に探すため、再ログインでメールを照合しない。
   - 初回登録の`name`には`mapProfileToUser`で「仮ユーザー」を設定し、その後は本人が入力した表示名を保存する。
   - `image`は空（`null`）、`emailVerified`は`false`とする。
   - 認証元の実メール・名前・姓名・画像・画像URL・メール確認状態は、保存属性へ引き継がない。
   - 同じ実メールを返すGoogle・GitHubでも、既存の本人対応がなければ別々のMarkets本人として登録する。
-  - ログインで受け取ったトークンは、[`account`](#account)のとおり暗号化して保存する。
-    - IDトークンはBetter Auth標準の認証検証に使う。
+  - ログインで受け取ったIDトークン・Access Token・Refresh Tokenは、Better Auth標準の認証の処理だけに使い、[`account`](#account)へ保存しない。
   - 認証元IDと、セッションのIPアドレス・User-Agentは保持する。
 
 - 画面と認証後の動作
@@ -1833,7 +1829,7 @@ flowchart TD
 
 - 公式資料
   - 本人対応は[標準のAccountモデル](https://better-auth.com/docs/concepts/database#account)、削除の制限は[ユーザー削除](https://better-auth.com/docs/concepts/users-accounts#delete-user)と[Adminのアクセス制御](https://better-auth.com/docs/plugins/admin#access-control)を参照する。
-  - 属性の変換と代用メールは[Better AuthのOAuth設定](https://better-auth.com/docs/concepts/oauth#mapprofiletouser)と[メールを提供しない認証元への対応](https://better-auth.com/docs/concepts/oauth#handling-providers-without-email)を参照する。
+  - 属性の変換とダミーのメールは[Better AuthのOAuth設定](https://better-auth.com/docs/concepts/oauth#mapprofiletouser)と[メールを提供しない認証元への対応](https://better-auth.com/docs/concepts/oauth#handling-providers-without-email)を参照する。
   - 明示連携は[Better Authのユーザー・アカウント管理](https://better-auth.com/docs/concepts/users-accounts)、有効期間と延長は[セッション管理](https://better-auth.com/docs/concepts/session-management)を参照する。
   - アカウント選択は[GoogleのOpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect)と[GitHubのOAuth認可](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps)を参照する。
 
@@ -1876,7 +1872,7 @@ betterAuth({
 		accountLinking: {
 			enabled: true,
 			disableImplicitLinking: true,
-			trustedProviders: ['google', 'github'],
+			trustedProviders: ['google', 'github', ...pointsProviderIds],
 			allowDifferentEmails: true,
 			updateUserInfoOnLink: false
 		}
@@ -1902,29 +1898,36 @@ betterAuth({
   - 各要求で、現在の本人と対象の権限が確認される。
   - 本人の退会・ログイン停止と対象の権限不足では、新規の利用が拒否される。
 
-### 提供先の管理
+### 接続先の設定
 
-- Marketsの管理者は複数のPoints互換提供先を`/admin/points-connections`で登録・有効化・停止する。
-  - 各提供先のissuerは登録したoriginと一致させる。
+- Marketsは1つ以上のPointsへ接続し、Google・GitHubと同じく接続先と認証情報を設定に書く。
+  - 接続先の一覧は、変数`POINTS_PROVIDERS`にJSONの配列で置く。
+  - 各要素は、`id`（接続先のID。英小文字・数字・`-`）、`displayName`（表示名）、`origin`、`resource`（Points APIのリソース）、`clientId`（OAuthクライアントID）、`acceptsNewAuctions`（新しい出品を受け付けるか）とする。
+  - Generic OAuthの設定には、要素ごとに`providerId`を`points-{id}`とした認証元を1件ずつ書く。
+  - 各接続先のissuerは`origin`と一致させる。
   - discoveryで認可・トークン・JWKSなどのエンドポイントを取得し、同一originであることを確認する。
+  - 接続先を足す・変えるときは、設定を変えて配信し直す。
 
-- 停止中の提供先のオークションでは、入札と即時購入を受け付けない。
-  - 入札画面は停止状態を表示し、入札・即時購入の操作を無効にする。
-  - 既存の自動入札の取消と、開始前のオークションの取消は受け付ける。
+- 接続先の受け付けを止めるときは、`acceptsNewAuctions`を`false`にして配信し直す。
+  - その接続先では新しい出品を受け付けない。
+  - 作成済みのオークションの入札・即時購入・精算と、連携・解除・再認可は続けて受け付ける。
+  - 接続先を`POINTS_PROVIDERS`から消すのは、その接続先のオークションがすべて終わり、精算が済んだ後とする。
 
 ### OAuthクライアントと鍵
 
-- Marketsの管理者は提供先ごとにPointsへOAuthクライアントを登録する。
-  - 登録するのは、アプリ名、コールバック`/api/auth/callback/points-{points_provider.id}`を含む1件以上のリダイレクトURI、公開JWKSである。
+- Marketsの運営者は環境と接続先ごとにPointsへOAuthクライアントを登録する。
+  - 登録するのは、アプリ名、コールバック`/api/auth/callback/points-{id}`を含む1件以上のリダイレクトURI、公開JWKSである。
   - 任意でHTTPSの紹介URLと説明文を登録できる。
   - 登録したクライアントは、Points側の`oauthClientAdmin`または`appAdmin`が管理する。
   - Pointsの登録・管理権限と登録上限に従う。
   - リダイレクトURIは登録値と完全一致させる。
   - 許可されたローカルHTTPのループバックURLだけは、ポートを比較から除く。
 
-- 鍵は提供先ごとにMarketsの管理者が生成する。
-  - Pointsへは公開JWKSだけを登録し、秘密鍵を提供先・ブラウザへ渡さない。
-  - 鍵を更新するときは、Marketsの秘密鍵を切り替えた後に旧公開鍵を削除する。
+- 鍵は環境と接続先ごとにMarketsの運営者が生成する。
+  - Pointsへは公開JWKSだけを登録し、秘密鍵をPoints・ブラウザへ渡さない。
+  - 秘密鍵は、Worker Secretの`POINTS_PROVIDER_KEYS`に、接続先の`id`をキーとするJSONで置く。
+  - 各値は、`clientPrivateKeyJwk`（クライアント認証の秘密鍵）と`dpopPrivateKeyJwk`（DPoP鍵の秘密鍵）とする。
+  - 鍵を更新するときは、Pointsへ新しい公開鍵を追加し、`clientPrivateKeyJwk`を新しい秘密鍵へ切り替えて配信した後に、旧公開鍵を削除する。
 
 - `private_key_jwt`は、トークン取得・イントロスペクション・失効だけで使う。
   - 登録済みの公開JWKSに対応する秘密鍵で署名し、DPoPと併用する。
@@ -1943,17 +1946,16 @@ betterAuth({
   - Pointsは、Pointsにログイン済みならログイン中のPoints名義の一覧と別の名義でのログインを、未ログインならログインを表示し、本人が連携・再認可するPoints名義を選ぶ。
 
 - 連携は、Better Auth標準の`linkSocial`で始める。
-  - 画面は`authClient.linkSocial({ provider: "points-{points_provider.id}", callbackURL, errorCallbackURL })`を呼ぶ。
+  - 画面は`authClient.linkSocial({ provider: "points-{id}", callbackURL, errorCallbackURL })`を呼ぶ。
   - 標準の`/link-social`は、ログイン済みの本人だけが呼べる。[Generic OAuth公式資料](https://better-auth.com/docs/plugins/generic-oauth)
   - 標準の`linkSocial`が、state・nonce・PKCE verifierを生成し、開始した本人（`link.userId`）とともに標準の`verification`の行へ保存する。
   - stateは一回限りで、標準の期限で失効する。
 
-- 提供先ごとの認証元は、独自プラグイン`pointsLinking`のbeforeフックが要求ごとにBetter Authへ登録する。
-  - 対象の要求は、`/link-social`（`provider`が`points-*`）と`/callback/points-*`とする。
-  - 対象の要求ごとに`ACTIVE`の提供先を1件読み、Generic OAuthの認証元として`socialProviders`へ、そのIDを`trustedProviders`へ加える。
-  - `ACTIVE`でない提供先は加えず、標準の`oauth_provider_not_found`で失敗する。
-  - 通常ログインの要求では認証元を加えないため、Points連携の認証元はログイン済みの本人への明示連携だけで使える。
-  - 認証元の設定は、`discoveryUrl`、`requireIdTokenVerification: true`、`disableSignUp: true`、`disableImplicitSignUp: true`、`accountSubject`（`sub`）、`getToken`、`getUserInfo`とする。
+- Pointsの認証元は、`POINTS_PROVIDERS`の全要素をGeneric OAuthの設定に常に登録する。
+  - 設定は、`providerId: "points-{id}"`、`discoveryUrl`、`clientId`、`requireIdTokenVerification: true`、`disableSignUp: true`、`disableImplicitSignUp: true`、`accountSubject`（`sub`）、`getToken`、`getUserInfo`とする。
+  - `account.accountLinking.trustedProviders`に全接続先の`points-{id}`を加え、メールの検証状態にかかわらず明示連携を受け付ける。
+  - Points連携の認証元は、ログイン済みの本人への明示連携だけで使う。
+  - 通常ログインでPointsの接続先を選んだ要求は、メールのない本人情報としてBetter Auth標準の`email_not_found`で失敗する。
 
 - OAuth後の戻り先は、`callbackURL`と`errorCallbackURL`に固定のパスを渡す。
   - 連携と再認可は`/settings/points-connection`、精算の画面から始めた再認可は`/settlements/{settlementId}`とする。
@@ -1961,9 +1963,9 @@ betterAuth({
 
 - コールバックは、Generic OAuthの標準処理で検証して連携を保存する。
   - state・`iss`・PKCE・ID Tokenの検証は、標準処理に任せる。
-  - 認可コードの交換は`getToken`で行い、`private_key_jwt`のclient assertionとDPoP proofを付ける。
-  - `getUserInfo`は、検証済みのID Tokenから`sub`を返す。
-  - Better Auth内部のメール属性は、提供先のoriginと`sub`から決定的に生成し、`allowDifferentEmails: true`でMarkets本人のメールと照合しない。
+  - 認可コードの交換は`getToken`で行い、接続先の鍵で`private_key_jwt`のclient assertionとDPoP proofを付ける。
+  - `getUserInfo`は、検証済みのID Tokenから`sub`だけを返し、メールを返さない。
+  - `allowDifferentEmails: true`により、Markets本人のメールと照合しない。
   - 検証に成功したら、標準の`linkSocial`のコールバック処理が、開始した本人の`account`の行を作成または更新する。
   - 同じPoints名義の行があれば、トークンとscopeを更新し、保存前の標準フックで`connectionStatus`を`ACTIVE`に戻す。
   - ほかのMarkets本人に連携済みのPoints名義で認証した場合は、標準のエラー`account_already_linked_to_different_user`で失敗する。
@@ -2033,11 +2035,11 @@ flowchart TD
 
 ### 連携画面
 
-- `/settings`は、Markets本人・提供先・Points名義の組ごとに状態を表示する。
+- `/settings`は、接続先とPoints名義の組ごとに状態を表示する。
   - 本人の操作で、連携・解除・再認可を始める。
   - 再認可が必要な連携は、新しい認証・同意へ案内する。
   - 別のPoints本人で認可した場合は、別名義として表示する。
-  - 連携先が停止中なら状態を案内し、他の連携と確定済みの取引を保持する。
+  - PointsでOAuthクライアントが一時停止中なら状態を案内し、連携と確定済みの取引を保持する。
 
 ## Points–Markets連携
 
@@ -2145,7 +2147,7 @@ flowchart TD
   - Pointsの200応答を受けた時点で、その`settlement`の`status`を`SETTLED`にし、`debitedAt`を保存する。
 
 - Pointsは一括精算を、呼出元クライアントIDの枠へ1要求につき1回数える。
-  - 上限は60秒間に600回で、その提供先への全オークションの一括精算が同じ枠を使う。
+  - 上限は60秒間に600回で、その接続先の全オークションの一括精算が同じ枠を使う。
   - 落札者の人数は回数に加えず、確定済み結果の再送も1回数える。
 
 ## Cookie、CSRF、Origin
@@ -2929,24 +2931,23 @@ flowchart TD
 
 ### テーブルの一覧
 
-| テーブル              | 保存する内容                                                    |
-| --------------------- | --------------------------------------------------------------- |
-| `user`                | Better Authのユーザーと、公開プロフィールの状態                 |
-| `session`             | Better Authのログインセッション                                 |
-| `account`             | Better Authのアカウント（Google・GitHub・Points連携のトークン） |
-| `verification`        | Better AuthのOAuth stateなどの検証値                            |
-| `rate_limit`          | Better Authの回数制限                                           |
-| `points_provider`     | Points提供先と、そのOAuthクライアント・鍵                       |
-| `auction`             | 商材情報と計算条件を含むオークション                            |
-| `bid`                 | 不変の入札イベント                                              |
-| `auto_bid`            | 自動入札の上限                                                  |
-| `settlement`          | 精算の状態、現在のPoints要求、再試行の時刻・回数                |
-| `trade_review`        | 落札者ごとの相互評価                                            |
-| `watchlist`           | ウォッチリスト                                                  |
-| `announcement`        | 管理者が送ったお知らせの本文と送信記録                          |
-| `notification`        | 本人ごとの受信通知と既読情報                                    |
-| `auction_claim_token` | 外部EC向けのclaim token                                         |
-| `idempotency_result`  | HTTPの更新操作とオークションのコマンドの冪等性の結果            |
+| テーブル              | 保存する内容                                                                |
+| --------------------- | --------------------------------------------------------------------------- |
+| `user`                | Better Authのユーザーと、公開プロフィールの状態                             |
+| `session`             | Better Authのログインセッション                                             |
+| `account`             | Better Authのアカウント（Google・GitHubのログインと、Points連携のトークン） |
+| `verification`        | Better AuthのOAuth stateなどの検証値                                        |
+| `rate_limit`          | Better Authの回数制限                                                       |
+| `auction`             | 商材情報と計算条件を含むオークション                                        |
+| `bid`                 | 不変の入札イベント                                                          |
+| `auto_bid`            | 自動入札の上限                                                              |
+| `settlement`          | 精算の状態、現在のPoints要求、再試行の時刻・回数                            |
+| `trade_review`        | 落札者ごとの相互評価                                                        |
+| `watchlist`           | ウォッチリスト                                                              |
+| `announcement`        | 管理者が送ったお知らせの本文と送信記録                                      |
+| `notification`        | 本人ごとの受信通知と既読情報                                                |
+| `auction_claim_token` | 外部EC向けのclaim token                                                     |
+| `idempotency_result`  | HTTPの更新操作とオークションのコマンドの冪等性の結果                        |
 
 ### `user`
 
@@ -2957,9 +2958,9 @@ Better Authのユーザーと、Marketsの公開プロフィールの状態を�
 | --------------- | -------------------------- | ---------------------------------------------------------------------- |
 | `id`            | String                     | PK。利用者ID                                                           |
 | `name`          | String                     | 表示名                                                                 |
-| `email`         | String                     | メールアドレス。GitHubのメールが欠けている場合は`.invalid`の値が入る   |
-| `emailVerified` | Boolean                    | メールの検証済みフラグ                                                 |
-| `image`         | String（NULL可）           | プロフィール画像のURL                                                  |
+| `email`         | String                     | ダミーのメール。認証元のメールは入れない                               |
+| `emailVerified` | Boolean                    | メールの検証済みフラグ。常に`false`                                    |
+| `image`         | String（NULL可）           | プロフィール画像のURL。使わないため常に`NULL`                          |
 | `role`          | String（NULL可）           | Adminプラグインのロール。`appAdmin`を含む利用者がMarketsの管理者である |
 | `banned`        | Boolean（NULL可）          | Adminプラグインのログイン停止フラグ                                    |
 | `banReason`     | String（NULL可）           | Adminプラグインの停止理由                                              |
@@ -2974,9 +2975,8 @@ Better Authのユーザーと、Marketsの公開プロフィールの状態を�
 
 - 退会では`user`の行を残し、本人だけのデータを削除する。
   - `profileStatus`を`CLOSED`、`name`を「仮ユーザー」、`image`を`NULL`にし、`role`から`appAdmin`を外す。
-  - `email`は認証元から戻せない代用メールのため、そのまま残す。
+  - `email`はダミーのメールのため、そのまま残す。
   - 本人の`session`をすべて削除する。
-  - Google・GitHubの`account`の行は`providerId`と`accountId`だけを残し、トークン・有効期限・scopeを`NULL`にする。
   - 本人のすべてのPoints連携の`account`の行を、[連携の解除](#解除と再認可)と同じ手順で`UNLINKED`にする。
   - 本人の`watchlist`・`notification`・`auto_bid`の行を削除する。
 
@@ -3007,36 +3007,39 @@ Better Authのログインセッションを保存する。
 Better Authのアカウントを保存する。
 Google・GitHubのログインと、Points連携の両方をこのテーブルに置く。
 
-| 列                      | 型                                                        | 説明                                                          |
-| ----------------------- | --------------------------------------------------------- | ------------------------------------------------------------- |
-| `id`                    | String                                                    | PK。Points連携の行では`pointsConnectionId`                    |
-| `accountId`             | String                                                    | プロバイダーでのアカウントID。Points連携ではPointsの`sub`     |
-| `providerId`            | String                                                    | プロバイダーのID。Points連携では`points-{points_provider.id}` |
-| `userId`                | String                                                    | `user.id`へのFK（カスケード削除）                             |
-| `accessToken`           | Text（NULL可）                                            | 暗号化したAccess Token                                        |
-| `refreshToken`          | Text（NULL可）                                            | 暗号化したRefresh Token                                       |
-| `idToken`               | Text（NULL可）                                            | IDトークン                                                    |
-| `accessTokenExpiresAt`  | DateTime（NULL可）                                        | Access Tokenの有効期限                                        |
-| `refreshTokenExpiresAt` | DateTime（NULL可）                                        | Refresh Tokenの有効期限                                       |
-| `scope`                 | Text（NULL可）                                            | 許可されたscope                                               |
-| `password`              | Text（NULL可）                                            | メール・パスワード認証を提供しないため使わない                |
-| `connectionStatus`      | Enum（`ACTIVE`、`REAUTH_REQUIRED`、`UNLINKED`）（NULL可） | Points連携の状態                                              |
-| `tokenVersion`          | Integer（NULL可）                                         | Points連携のトークンを置き換えるたびに増やすバージョン        |
-| `refreshLeaseOwner`     | String（NULL可）                                          | Refresh Tokenのローテーションのリースの所有者                 |
-| `refreshLeaseExpiresAt` | DateTime（NULL可）                                        | Refresh Tokenのローテーションのリースの期限                   |
-| `createdAt`             | DateTime                                                  | 作成日時。Points連携では連携日時                              |
-| `updatedAt`             | DateTime                                                  | 更新日時                                                      |
+| 列                      | 型                                                        | 説明                                                      |
+| ----------------------- | --------------------------------------------------------- | --------------------------------------------------------- |
+| `id`                    | String                                                    | PK。Points連携の行では`pointsConnectionId`                |
+| `accountId`             | String                                                    | プロバイダーでのアカウントID。Points連携ではPointsの`sub` |
+| `providerId`            | String                                                    | プロバイダーのID。`google`・`github`・`points-{id}`       |
+| `userId`                | String                                                    | `user.id`へのFK（カスケード削除）                         |
+| `accessToken`           | Text（NULL可）                                            | 暗号化したAccess Token。Points連携の行だけで保存する      |
+| `refreshToken`          | Text（NULL可）                                            | 暗号化したRefresh Token。Points連携の行だけで保存する     |
+| `idToken`               | Text（NULL可）                                            | IDトークン。保存しないため常に`NULL`                      |
+| `accessTokenExpiresAt`  | DateTime（NULL可）                                        | Access Tokenの有効期限。Points連携の行だけで保存する      |
+| `refreshTokenExpiresAt` | DateTime（NULL可）                                        | Refresh Tokenの有効期限。Points連携の行だけで保存する     |
+| `scope`                 | Text（NULL可）                                            | 許可されたscope。Points連携の行だけで保存する             |
+| `password`              | Text（NULL可）                                            | メール・パスワード認証を提供しないため使わない            |
+| `connectionStatus`      | Enum（`ACTIVE`、`REAUTH_REQUIRED`、`UNLINKED`）（NULL可） | Points連携の状態                                          |
+| `tokenVersion`          | Integer（NULL可）                                         | Points連携のトークンを置き換えるたびに増やすバージョン    |
+| `refreshLeaseOwner`     | String（NULL可）                                          | Refresh Tokenのローテーションのリースの所有者             |
+| `refreshLeaseExpiresAt` | DateTime（NULL可）                                        | Refresh Tokenのローテーションのリースの期限               |
+| `createdAt`             | DateTime                                                  | 作成日時。Points連携では連携日時                          |
+| `updatedAt`             | DateTime                                                  | 更新日時                                                  |
 
 - 本人は、`providerId`と`accountId`の組で識別する。
-  - `providerId`はGoogle・GitHubに加え、Points提供先ごとの`points-{points_provider.id}`も表す。
   - Points連携の行では、`accountId`にPointsの`sub`を入れる。
   - `(providerId, accountId)`を一意にし、同じPoints名義の連携先をMarketsの一人に限る。
 
+- 認証元のトークンなどは、必要な行だけに保存する。
+  - Google・GitHubの行は、`providerId`・`accountId`・`userId`と日時だけを保存する。
+  - Points連携の行は、`idToken`を除いて保存する。
+  - 標準の`databaseHooks.account.create.before`・`update.before`で、保存しない値を`NULL`にしてから保存する。
+
 - Points連携は、Points名義ごとに1行で表す。
   - 支払名義の`pointsConnectionId`は、この行の`id`を指す。
-  - 一人のMarkets本人は、同じ提供先の複数のPoints名義を連携できる。
+  - 一人のMarkets本人は、複数の接続先と、同じ接続先の複数のPoints名義を連携できる。
   - `connectionStatus`・`tokenVersion`・`refreshLeaseOwner`・`refreshLeaseExpiresAt`は、`account.additionalFields`で`input: false`として追加し、Points連携の行だけで使う。
-  - 提供先のissuer・originは`points_provider`から引き、この行に重ねて持たない。
 
 - 解除では行を削除せず、Access TokenとRefresh Tokenを`NULL`にし、`connectionStatus`を`UNLINKED`にする。
   - 入札と精算が、支払名義としてこの行を参照するためである。
@@ -3044,8 +3047,7 @@ Google・GitHubのログインと、Points連携の両方をこのテーブル�
 - Refresh Tokenのローテーションは、Points連携の行ごとのD1のリース／CASで1本にする。
   - `refreshLeaseOwner`、`refreshLeaseExpiresAt`、`tokenVersion`を条件付きUPDATEする。
 
-- OAuthトークンは、Better Auth標準の`account.encryptOAuthTokens: true`で暗号化してD1へ保存する。
-  - PointsのAccess TokenとRefresh Tokenも、同じ標準の暗号化経路で保存する。
+- Points連携のAccess TokenとRefresh Tokenは、Better Auth標準の`account.encryptOAuthTokens: true`で暗号化してD1へ保存する。
   - OAuthトークンはアカウントCookieへ保存しない。
 
 - Points連携の許可されたscopeは、この行の`scope`に保存する。
@@ -3076,35 +3078,6 @@ Better Authの回数制限のカウンターを保存する。
 | `count`       | Integer | 回数                         |
 | `lastRequest` | Integer | 最後の要求時刻（Unixミリ秒） |
 
-### `points_provider`
-
-Marketsの管理者が登録したPoints互換の提供先と、そのOAuthクライアント・鍵を保存する。
-
-| 列                                | 型                          | 説明                                                  |
-| --------------------------------- | --------------------------- | ----------------------------------------------------- |
-| `id`                              | 標準Nano ID                 | PK。`providerId`                                      |
-| `displayName`                     | String                      | 提供先の表示名                                        |
-| `origin`                          | String                      | 提供先のorigin。一意                                  |
-| `issuer`                          | String                      | 提供先のissuer。`origin`と一致させる                  |
-| `resource`                        | String                      | Points APIのリソース                                  |
-| `clientId`                        | String（NULL可）            | Pointsに登録したOAuthクライアントのID。登録前は`NULL` |
-| `clientPublicJwks`                | JSON                        | Pointsへ登録する公開JWKS                              |
-| `signingKid`                      | String                      | 署名に使う鍵の`kid`                                   |
-| `signingPrivateKeyCiphertext`     | Text                        | 署名に使うEd25519秘密鍵の暗号文                       |
-| `nextSigningKid`                  | String（NULL可）            | 鍵の更新中に追加した新しい鍵の`kid`                   |
-| `nextSigningPrivateKeyCiphertext` | Text（NULL可）              | 鍵の更新中に追加した新しいEd25519秘密鍵の暗号文       |
-| `dpopPrivateKeyCiphertext`        | Text                        | DPoP鍵の秘密鍵の暗号文                                |
-| `status`                          | Enum（`ACTIVE`、`STOPPED`） | 提供先の状態                                          |
-| `createdAt`                       | DateTime                    | 作成日時                                              |
-
-- 鍵は提供先ごとにMarketsの管理者が生成し、クライアントIDとEd25519秘密鍵をMarkets D1に保存する。
-  - 秘密鍵はWorker Secretの`POINTS_KEY_ENCRYPTION_KEY`で暗号化する。
-  - 鍵を更新するときは、新旧の`kid`を併存させる。
-  - 更新中は`signingKid`と`nextSigningKid`の両方の公開鍵を`clientPublicJwks`に含める。
-
-- 提供先を停止しても、既存の取引に必要な鍵・連携・結果を保持する。
-  - 停止は`status`を`STOPPED`にし、行を削除しない。
-
 ### `auction`
 
 オークションに出品される商材の情報と、オークションの条件・状態を保存する。
@@ -3113,7 +3086,7 @@ Marketsの管理者が登録したPoints互換の提供先と、そのOAuthク�
 | --------------------------- | ------------------------------------------------------------ | ------------------------------------------------------ |
 | `id`                        | 標準Nano ID                                                  | PK。オークションID                                     |
 | `sellerUserId`              | 標準Nano ID                                                  | 出品者。`user.id`へのFK                                |
-| `providerId`                | 標準Nano ID                                                  | Points提供先。`points_provider.id`へのFK               |
+| `providerId`                | String                                                       | Pointsの接続先。`points-{id}`                          |
 | `packageName`               | String（NULL可）                                             | パッケージの公開表示名。評価軸単体を選んだ場合は`NULL` |
 | `pointPackageComponents`    | JSON                                                         | 計算条件を構成する、全展開した評価軸の配列             |
 | `title`                     | String                                                       | タイトル                                               |
@@ -3138,8 +3111,8 @@ Marketsの管理者が登録したPoints互換の提供先と、そのOAuthク�
   - 再出品は既存オークションを再利用せず、新しいオークションIDで作成する。
   - オークションIDは標準Nano IDとする。
 
-- 1つのオークションは1つのPoints提供先（`providerId`）に固定する。
-  - Pointsのissuerとresourceは、`providerId`の`points_provider.issuer`・`resource`を使う。
+- 1つのオークションは、作成時に選んだ1つの接続先（`providerId`）に固定する。
+  - 接続先の`origin`・`resource`・`clientId`は、`POINTS_PROVIDERS`から引く。
 
 - オークションは現在のレコードを`version`の条件付きUPDATEで更新する。
   - 実行済みの取引・証明を保持する。
@@ -3148,7 +3121,7 @@ Marketsの管理者が登録したPoints互換の提供先と、そのOAuthク�
   - 取消後も行を`CANCELLED`で残す。
 
 - 最初の有効な入札以後は、結果に影響する項目を変える更新をD1でも拒否する。
-  - 対象は、出品者、販売数量、評価軸、割合、各軸の最小単位、入札額の刻み、価格式、Points提供先である。
+  - 対象は、出品者、販売数量、評価軸、割合、各軸の最小単位、入札額の刻み、価格式、Pointsの接続先である。
 
 - 計算条件は`packageName`・`pointPackageComponents`の列に保存する。
   - `totalWeight`は`pointPackageComponents`の`weight`の合計として求め、金額刻み`amountUnit`はシステムの固定値を使う。
@@ -3898,7 +3871,7 @@ markets-web-app/
   - `Env`の型は、型検査の前に`cf workers types`で生成する。[公式資料](https://developers.cloudflare.com/cf/projects/#generate-types)
     - このコマンドは`mode`を渡さないため、設定の関数は`mode`が未指定のとき`development`として扱う。
   - 値の形式は必要な項目だけアプリ側で検証する。
-    - `BETTER_AUTH_SECRETS`のバージョン付きの鍵の一覧や、`POINTS_KEY_ENCRYPTION_KEY`の32バイトの値などを検証する。
+    - `BETTER_AUTH_SECRETS`のバージョン付きの鍵の一覧や、`POINTS_PROVIDERS`と`POINTS_PROVIDER_KEYS`の接続先の`id`の一致などを検証する。
 
 - 開発・ビルドとCloudflareの接続には、導入済みのCloudflare Vite pluginと、導入予定の`cf`を使う。
   - `cf`は`cf@1.0.0-beta.21`をdevDependencyで固定する。
@@ -4174,12 +4147,12 @@ flowchart TD
   - プレビュー共通設定へ必要な秘密情報を登録する。
 
 - 運営者が、staging用のプレビュー共通設定へ秘密情報を登録・更新する。
-  - `BETTER_AUTH_SECRETS`、`POINTS_KEY_ENCRYPTION_KEY`、Google・GitHubの認証情報、BASIC認証のユーザー名とパスワードは、Workerのsecretとして設定する。
+  - `BETTER_AUTH_SECRETS`、`POINTS_PROVIDER_KEYS`、Google・GitHubの認証情報、BASIC認証のユーザー名とパスワードは、Workerのsecretとして設定する。
   - プレビューはstagingのWorker本体の設定を引き継がないため、Previews共通のsecretを別に登録する。
     - 登録は`wrangler preview base-config secret put`かダッシュボードで一度だけ行う。
   - 新しいプレビューは、作成時点の共通の秘密情報を受け取る。
   - 共通の秘密情報を変更した場合は、staging・プレビュー共通設定・作成済みプレビューの共有値をそろえる。
-  - 本番の`POINTS_KEY_ENCRYPTION_KEY`は本番Workerのsecretへ別の値を登録する。
+  - 本番の`POINTS_PROVIDER_KEYS`は、本番用に生成した鍵を本番Workerのsecretへ登録する。
 
 - 秘密情報の値は、保存先にかかわらずリポジトリ・仕様書・ログへ書かない。
 
@@ -4426,7 +4399,7 @@ flowchart TD
 
 ## v0.2.0からv0.2.1への変更
 
-- Marketsの提供先・複数名義・固定支払名義、OAuth開始・解除・再認可、秘密鍵とトークンの保存をMarkets側の責務としてまとめる。
+- Marketsの接続先・複数名義・固定支払名義、OAuth開始・解除・再認可、秘密鍵とトークンの保存をMarkets側の責務としてまとめる。
 - 作成時の割合・軸単位を保存し、bignumber.jsで必要額を計算する。全落札者は利用者認可付きの一括引き落としで精算し、再送保証は1日とする。
 - 一括精算は`POST /api/v1/settlement-debits`へ送り、本文は落札者ごとの利用者トークン・DPoP・`components`だけとし、再送でもトークンとDPoPを送る。呼出元はトークンの`client_id`、支払名義はトークンの`sub`で決まる。成功応答は`status`・`debitedAt`だけであり、拒否された落札者は`rejectedWinners`の`index`から送信した落札者へ対応付ける。
 - Pointsの二重処理防止は`Idempotency-Key`だけで行い、別のキーで同じオークションを二重精算しない管理はMarketsが行う。冪等キーの欠落は`400 IDEMPOTENCY_KEY_REQUIRED`、一括精算の要求回数は呼出元クライアントIDの枠で1回とする。
@@ -4456,9 +4429,11 @@ flowchart TD
 - AuctionRoomのアラームは、D1のコミット後の設定とAuctionRoomへの通知で更新し、通知の取りこぼしは5分ごとのCronで回収する。精算の手動再試行の上限は、`settlement`の`manualRetryCount`・`manualRetryWindowStartedAt`で確かめる。
 - `auction_claim_token`は精算と落札者の組ごとに1件とし、詳細画面とAPIは`claimId`で指す。再発行では`tokenHash`を置き換える。
 - Points連携はBetter Authの`account`の行で表し、`(providerId, accountId)`を一意にして同じPoints名義の連携先をMarketsの一人に限る。連携のOAuth stateは標準の`linkSocial`と`verification`で扱う。
-- 求められる値と使わない値を列に持たない。`auction`の出品者のスナップショット・金額刻み・重みの合計・取得時刻、`settlement`のバージョンと試行の番号、`trade_review`の方向・評価される人・完了URL、提供先の有効化・停止の日時、`auto_bid.active`を除き、精算の状態から`DEBITED`・`FINALIZING`を除く。
+- 求められる値と使わない値を列に持たない。`auction`の出品者のスナップショット・金額刻み・重みの合計・取得時刻、`settlement`のバージョンと試行の番号、`trade_review`の方向・評価される人・完了URL、`auto_bid.active`を除き、精算の状態から`DEBITED`・`FINALIZING`を除く。
 - 求められる値を列に持たない。`settlement`の`kind`・`debitStatus`・即決価格・終了時の精算の数量、`auction.packageTick`、`auto_bid`と`watchlist`の`id`を除き、精算の種類は`pointsConnectionId`の有無、要求の結果は`status`で表す。
 - 入力が変わらない値を確かめる列を持たない。`settlement`の`planHash`・`requestHash`・`buyerUserId`・`startedAt`と`trade_review.id`を除き、終了後の入札の追加はD1でも拒否する。
 - `bid`の`commandId`・`userId`と精算の`PLANNED`を除き、入札者は`pointsConnectionId`の`account.userId`とし、精算の冪等キーは作成時に生成する。
 - `bid.id`を除き、`(auctionId, reachedSequence)`を主キーにする。
 - `idempotency_result.id`を除き、`(actorUserId, operation, idempotencyKey)`を主キーにする。
+- Pointsの接続先・OAuthクライアントID・鍵は、Google・GitHubと同じく変数`POINTS_PROVIDERS`とWorker Secret`POINTS_PROVIDER_KEYS`に書き、接続先ごとの`points-{id}`をGeneric OAuthの認証元として登録する。`points_provider`、独自プラグイン`pointsLinking`、`/admin/points-connections`、`POINTS_KEY_ENCRYPTION_KEY`を除き、接続先の受け付けの停止は`acceptsNewAuctions`で行う。
+- メールなどの個人情報を保持しない。`user.email`は認証元の情報から作らないランダムなダミーの値とし、Google・GitHubの`account`の行にはトークン・有効期限・scopeを、Points連携の行には`idToken`を保存しない。
