@@ -17,14 +17,18 @@ import { ownProfileFactory } from "../../test/support/settings-factories";
 /**
  * 本人のプロフィールの取得に`profile`を返し、設定の保存の本文を記録する。
  * 保存は送った全体の公開設定と基本情報を反映し、その後の取得も保存した内容を返す。
+ * `holdSave`を渡すと、そのPromiseが解決するまで保存の応答を返さない。
  */
-function mockOwnProfile(profile: UserProfile = ownProfileFactory.build()) {
+function mockOwnProfile(
+  profile: UserProfile = ownProfileFactory.build(),
+  { holdSave }: { holdSave?: Promise<void> } = {},
+) {
   const patches: Record<string, unknown>[] = [];
   let current = profile;
   mockApi("/users/user_1", async (body, request) => {
     if (request.method !== "PATCH") return HttpResponse.json(bodyOf(current));
     patches.push(body);
-    await delay(20);
+    await holdSave;
     current = {
       ...current,
       isPublic: body.isPublic as boolean,
@@ -101,7 +105,9 @@ describe("本人のプロフィールの設定", () => {
   it("基本情報と区画の公開設定を、取得と同じ入れ子の形で送り、送信中は保存を押せない", async () => {
     const user = userEvent.setup();
     mockSignedIn({ id: "user_1", name: "山田" });
-    const patches = mockOwnProfile();
+    // 送信中の状態を確かめ終えるまで、保存の応答を返さない。
+    const save = Promise.withResolvers<void>();
+    const patches = mockOwnProfile(undefined, { holdSave: save.promise });
     renderRoute("/settings");
 
     const name = await screen.findByLabelText("表示名");
@@ -116,6 +122,7 @@ describe("本人のプロフィールの設定", () => {
         true,
       ),
     );
+    save.resolve();
     expect(await screen.findByText("保存しました。")).toBeTruthy();
     expect(patches).toEqual([
       {

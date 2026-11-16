@@ -502,6 +502,9 @@ importers:
       msw:
         specifier: 3.0.3
         version: 3.0.3(@types/node@26.6.6)(@voidzero-dev/vite-plus-core@1.4.0(@types/node@26.6.6)(@volar/typescript@2.4.28)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.46.2)(tsx@4.23.0)(typescript@7.0.2)(yaml@2.9.1))(graphql@16.13.2)(typescript@7.0.2)
+      nanostores:
+        specifier: 1.4.0
+        version: 1.4.0
       tailwindcss:
         specifier: 4.3.4
         version: 4.3.4
