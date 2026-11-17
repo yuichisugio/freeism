@@ -48,6 +48,7 @@
     - [匿名発送](#匿名発送)
     - [決済履歴](#決済履歴)
     - [落札証明](#落札証明)
+      - [アカウントで確認する方法](#アカウントで確認する方法)
       - [トークンによる検証](#トークンによる検証)
     - [対面での受け渡し](#対面での受け渡し)
   - [プロフィール](#プロフィール)
@@ -748,8 +749,9 @@ flowchart TD
   - 整数部の桁数に収まる場合、`900719925474.0991`と`900719925474.0992`はどちらも正確に扱う。負数も同じ絶対値で判定する。
   - パッケージの割合・件数・versionは金額と区別し、各機能で定める整数の条件を適用する。
 
-- システムの金額刻みと評価軸ごとの最小単位
-  - システムの金額刻み`amountUnit`は、小数4桁に対応する`"0.0001"`とする。
+- 小数精度の単位と評価軸ごとの最小単位
+  - 小数精度の単位`amountUnit`は、小数4桁に対応する固定値`"0.0001"`とする。
+  - `amountUnit`は、価格刻みを求めるときに最小単位を整数に直す計算で使う。
   - 評価軸の最小単位`minimumUnit`は、`amountUnit`以上で小数4桁までの正の値とする。小数桁数だけでなく、その値の整数倍を金額の単位とする。
   - 競売の精算では、受け取った必要額の書式・非負・範囲と、本人認可・全指定軸の現在状態・実残高などを検証する。
 
@@ -814,7 +816,7 @@ flowchart TD
 ### 必要額の計算
 
 - Marketsは精算時に、落札者が支払うポイントの種類と、それぞれの必要額を計算してPointsへ送る。
-  - 計算にはオークション作成時に保存した評価軸ごとの割合・最小単位と、そこから求めた価格刻み、システムの金額刻みを使う。
+  - 計算にはオークション作成時に保存した評価軸ごとの割合・最小単位と、そこから求めた価格刻みを使う。
   - Pointsへ渡すのは`{evaluationCriterionId, requiredAmount}`だけである。
   - Markets内部の価格・価格刻みの個数・数量・割合・計算スナップショットは精算要求に含めない。
 
@@ -825,7 +827,6 @@ flowchart TD
   | 変数                    | 意味                                                    | 具体例の値               |
   | ----------------------- | ------------------------------------------------------- | ------------------------ |
   | `priceTickCount`        | 精算に使う商品1個の確定価格が、価格刻み何個分に当たるか | 20,000個分               |
-  | `amountUnit`            | システムの金額刻み                                      | `"0.0001"`               |
   | `packageTick`           | 商品1個の価格刻み                                       | `"0.0005"`               |
   | `price`                 | 商品1個の価格                                           | `"10"`                   |
   | `quantity`              | 落札した商品の数量                                      | 2個                      |
@@ -2748,11 +2749,11 @@ flowchart TD
   - APIとJSONでは十進数文字列、D1では`TEXT`として扱う。
   - 複数の額を区別する場合は、必要額の`requiredAmount`など対象名を付ける。
 
-| 意味               | API・計算上の項目 | DB列           |
-| ------------------ | ----------------- | -------------- |
-| 金額               | `amount`          | —              |
-| 最小単位           | `minimumUnit`     | `minimum_unit` |
-| システムの金額刻み | `amountUnit`      | —（固定値）    |
+| 意味           | API・計算上の項目 | DB列           |
+| -------------- | ----------------- | -------------- |
+| 金額           | `amount`          | —              |
+| 最小単位       | `minimumUnit`     | `minimum_unit` |
+| 小数精度の単位 | `amountUnit`      | —（固定値）    |
 
 - `minimumUnit="1"`は1ポイントを表す。CSVでも同じ小数文字列を使う。
 - Pointsの精算APIは、評価軸IDと必要額`requiredAmount`の組を配列で扱う。
@@ -3104,12 +3105,12 @@ Better Authの回数制限のカウンターを保存する。
 - 物理削除はせず、履歴を保持する。
   - 取消後も行を`CANCELLED`で残す。
 
-- 最初の有効な入札以後は、結果に影響する項目を変える更新をD1でも拒否する。
+- オークションの開始以降は、結果に影響する項目を変える更新をD1でも拒否する。
   - 対象は、出品者、販売数量、評価軸、割合、各軸の最小単位、入札額の刻み、価格式、Pointsの接続先である。
 
 - 計算条件は`packageName`・`pointPackageComponents`の列に保存する。
-  - `totalWeight`は`pointPackageComponents`の`weight`の合計として求め、金額刻み`amountUnit`はシステムの固定値を使う。
-  - `packageTick`は`pointPackageComponents`の`weight`・`minimumUnit`と`amountUnit`から求める。
+  - `totalWeight`は`pointPackageComponents`の`weight`の合計として求める。
+  - `packageTick`は`pointPackageComponents`の`weight`・`minimumUnit`から求め、整数の計算には固定の`amountUnit`を使う。
   - 作成時と開始前の編集時に、Pointsから取得して検証した値を保存する。
   - 開始後は書き換えない。
   - その後のパッケージの構成変更・停止・非公開化・削除、評価軸の`minimumUnit`や共通小数桁数の変更では、保存した計算条件を書き換えない。
@@ -3118,7 +3119,6 @@ Better Authの回数制限のカウンターを保存する。
 - `pointPackageComponents`の各要素は、評価軸1件分の計算条件と表示名を持つ。
   - 要素は`evaluationCriterionId`（評価軸ID）・`weight`（割合）・`minimumUnit`（取得時の最小単位）・`publicName`（公開表示名）とする。
   - 配列の順を表示順とする。
-  - 重複する評価軸は取得時に合算された構成を保存し、同じ`evaluationCriterionId`を2件入れない。
 
 - 非公開軸の名前は公開表示へ保存しない。
   - `publicName`には`isPublic`が`true`の評価軸だけ`name`を入れ、非公開軸は`NULL`とする。
@@ -4385,7 +4385,7 @@ flowchart TD
 - オークションは出品フォームとCSVで作成する。対面決済、QR決済、店舗履歴をMarketsに導入する。外部ECのclaim tokenを実装し、検証は画面からのPOSTで行う。MarketsのIDは標準Nano IDとする。
 - オークション作成時と開始前編集時にパッケージの構成・割合・入札額の刻み・表示名を保存し、その後の更新・無効化にかかわらず保存した条件で開始・精算する。
 - 評価軸の`minimumUnit`は作成後も変更でき、既存のオークションの計算には保存した作成時の単位を使う。
-- 金額は十進数文字列としてbignumber.jsで計算し、割合・最小単位を作成時に保存する。Freeism Pointsとの連携では整数部は最大30桁、小数部は4桁とし、`amountUnit`は小数4桁に合わせた`"0.0001"`を作成時に保存する。PointsへはMarketsが計算した各軸の必要額を送る。
+- 金額は十進数文字列としてbignumber.jsで計算し、割合・最小単位を作成時に保存する。Freeism Pointsとの連携では整数部は最大30桁、小数部は4桁とする。PointsへはMarketsが計算した各軸の必要額を送る。
 - Marketsが評価軸別の引き落とし額を計算し、Pointsが認証・権限・評価軸の存在と現在状態・金額・残高を検証して確定する。
 - 精算はCloudflare Workflowを使わず、AuctionRoomのアラームとMarkets D1の精算の状態で進める。
 - D1のテーブル名はsnake_caseの単数形とし、全テーブルの列と制約を「テーブル・データ構造」にまとめる。
@@ -4401,7 +4401,7 @@ flowchart TD
 - AuctionRoomのアラームは、D1のコミット後の設定とAuctionRoomへの通知で更新し、通知の取りこぼしは5分ごとのCronで回収する。
 - `auction_claim_token`は精算と落札者の組ごとに1件とし、詳細画面とAPIは`claimId`で指す。再発行では`tokenHash`を置き換える。
 - Points連携はBetter Authの`account`の行で表し、`(providerId, accountId)`を一意にして同じPoints名義の連携先をMarketsの一人に限る。連携のOAuth stateは標準の`linkSocial`と`verification`で扱う。
-- 求められる値と使わない値を列に持たない。`auction`の出品者のスナップショット・金額刻み・重みの合計・取得時刻、`settlement`のバージョンと試行の番号、`trade_review`の方向・評価される人・完了URL、`auto_bid.active`を除き、精算の状態から`DEBITED`・`FINALIZING`を除く。
+- 求められる値と使わない値を列に持たない。`auction`の出品者のスナップショット・小数精度の単位・重みの合計・取得時刻、`settlement`のバージョンと試行の番号、`trade_review`の方向・評価される人・完了URL、`auto_bid.active`を除き、精算の状態から`DEBITED`・`FINALIZING`を除く。
 - 求められる値を列に持たない。`settlement`の`kind`・`debitStatus`・即決価格・終了時の精算の数量、`auction.packageTick`、`auto_bid`と`watchlist`の`id`を除き、精算の種類は`pointsConnectionId`の有無、要求の結果は`status`で表す。
 - 入力が変わらない値を確かめる列を持たない。`settlement`の`planHash`・`requestHash`・`buyerUserId`・`startedAt`と`trade_review.id`を除き、終了後の入札の追加はD1でも拒否する。
 - `bid`の`commandId`・`userId`と精算の`PLANNED`を除き、入札者は`pointsConnectionId`の`account.userId`とし、精算の冪等キーは作成時に生成する。
@@ -4418,4 +4418,5 @@ flowchart TD
 - プライバシーポリシーの対象をMarketsにし、取得する情報・外部サービス・ブラウザ保存を、Marketsが扱う情報（認証元ID、表示名、Points連携のトークン、出品・入札・精算・評価、落札証明、ブラックカウント）と送受信先（Google・GitHub・Points・Cloudflare）に合わせる。
 - 利用規約の対象をMarketsにし、含める内容をMarketsの機能（Points連携、出品・入札・即時購入、精算、評価、落札証明、ブラックカウント、発送を扱わないこと）に合わせる。
 - 運営者と窓口の名前を「Freeism Markets運営」とする。Workers Logsの取り込みの上限と保持期間は、無料枠の料金体系（2026-12-01から1日0.5GB・7日保持）に1か所でそろえる。
-- 落札の証明方法をトークンによる検証だけにし、プロフィールの表示項目を自分の星とMarkets内ユーザーIDにする。
+- 結果に影響する項目の更新をD1で拒否し始める時点を、オークションの開始とする。
+- `amountUnit`の呼び名を「小数精度の単位」とし、価格刻みは評価軸ごとの`weight`・`minimumUnit`から求め、`amountUnit`はその整数の計算で使う固定値とする。
