@@ -15,7 +15,7 @@ minimumReleaseAgeExclude:
   - "@voidzero-dev/vite-plus-win32-arm64-msvc@1.0.0"
 blockExoticSubdeps: true
 overrides:
-  "@cloudflare/vitest-plugin@^1.4.0>vitest": 5.0.5
+  "@cloudflare/vitest-plugin@^1.4.0>vitest": 5.1.0
   "@better-auth/drizzle-adapter@1.7.6>@better-auth/core": 1.7.6
   "@better-auth/i18n@1.7.6>@better-auth/core": 1.7.6
   "@better-auth/oauth-provider@1.7.6>@better-auth/core": 1.7.6
@@ -23,5 +23,3 @@ resolvePeersFromWorkspaceRoot: false
 onlyBuiltDependencies:
   - esbuild
   - workerd
-patchedDependencies:
-  hono-openapi@1.5.0: patches/hono-openapi@1.5.0.patch

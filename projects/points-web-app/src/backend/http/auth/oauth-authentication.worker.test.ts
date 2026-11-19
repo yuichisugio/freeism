@@ -208,7 +208,7 @@ describe("DPoPのAccess Tokenの検証", () => {
 
     expect(await problemOf(response)).toEqual({ status: 401, code: "INVALID_ACCESS_TOKEN" });
     expect(response.headers.get("www-authenticate")).toBe(
-      `Bearer resource_metadata="${APP_ORIGIN}/.well-known/oauth-protected-resource/api/v1"`,
+      `Bearer error="invalid_token", error_description="invalid access token", resource_metadata="${APP_ORIGIN}/.well-known/oauth-protected-resource/api/v1"`,
     );
   });
 
@@ -225,7 +225,7 @@ describe("DPoPのAccess Tokenの検証", () => {
 
       expect(await problemOf(response)).toEqual({ status: 401, code: "INVALID_ACCESS_TOKEN" });
       expect(response.headers.get("www-authenticate")).toBe(
-        `Bearer resource_metadata="${APP_ORIGIN}/.well-known/oauth-protected-resource/api/v1"`,
+        `Bearer error="invalid_token", error_description="invalid access token", resource_metadata="${APP_ORIGIN}/.well-known/oauth-protected-resource/api/v1"`,
       );
     },
   );

@@ -1,5 +1,5 @@
 import { createResourceServerChallenge } from "@better-auth/oauth-provider";
-import { APIError, isAPIError } from "better-auth/api";
+import { APIError } from "better-auth/api";
 import {
   createDpopReplayStore,
   type DpopReplayStore,
@@ -84,11 +84,17 @@ export async function verifyPointsAccessToken(
 
 /**
  * 有効なTokenでも、本人の状態や同意で受け付けないときの`InvalidAccessTokenError`を作る。
- * チャレンジは、Token自体が無効なときと同じ標準の形にする。
+ * チャレンジは、Token自体が無効なときと同じ標準の`invalid_token`の形にする。
+ * 説明は固定の文にし、ログイン停止などの理由を外部のアプリへ伝えない。
  */
 export function rejectedAccessTokenError(origin: string, reason: string): InvalidAccessTokenError {
+  const error = new APIError("UNAUTHORIZED", {
+    message: reason,
+    error: "invalid_token",
+    error_description: "invalid access token",
+  });
   // 認証の失敗（UNAUTHORIZED）からは、必ずチャレンジを作る。
-  return invalidAccessTokenErrorOf(new APIError("UNAUTHORIZED", { message: reason }), origin)!;
+  return invalidAccessTokenErrorOf(error, origin)!;
 }
 
 // --------------------------------------------------
@@ -102,26 +108,9 @@ function invalidAccessTokenErrorOf(
   error: unknown,
   origin: string,
 ): InvalidAccessTokenError | undefined {
-  const challenge = createResourceServerChallenge(
-    withChallengeSafeDescription(error),
-    pointsApiResource(origin),
-    { dpopSigningAlgorithms: DPOP_SIGNING_ALGORITHMS },
-  );
+  const challenge = createResourceServerChallenge(error, pointsApiResource(origin), {
+    dpopSigningAlgorithms: DPOP_SIGNING_ALGORITHMS,
+  });
   if (challenge?.status !== "UNAUTHORIZED") return undefined;
   return new InvalidAccessTokenError(new Headers(challenge.headers).get("www-authenticate") ?? "");
-}
-
-/**
- * 標準のチャレンジの`error_description`が受け付けない文字（`"`・`\`・ASCII以外・制御文字）を`'`へ置き換えた失敗を返す。
- * 標準のDPoP proofの検証は、joseの失敗の文面（要求者が決める`crit`の値を含む）をそのまま説明に入れるため。
- * @see ../../http/auth/oauth-authentication.worker.test.ts
- */
-function withChallengeSafeDescription(error: unknown): unknown {
-  if (!isAPIError(error) || typeof error.body?.error_description !== "string") return error;
-  const description = error.body.error_description.replace(/[^\x20-\x21\x23-\x5b\x5d-\x7e]/g, "'");
-  return new APIError(error.status, {
-    ...error.body,
-    message: description,
-    error_description: description,
-  });
 }
