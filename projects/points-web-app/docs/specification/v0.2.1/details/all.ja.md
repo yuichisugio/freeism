@@ -5636,7 +5636,7 @@ flowchart TD
 - OpenAPIの生成には導入済みのhono-openapiを使う。[公式資料](https://github.com/rhinobase/hono-openapi)
   - Valibotの定義は`@valibot/to-json-schema`でJSON Schemaへ変換する。
   - 要求の検証には、hono-openapiの`validator()`へ変換の設定を渡す共通の`requestValidator()`を使う。
-  - hono-openapi 1.5.0はQUERYの経路を出力しないため、QUERYとOpenAPI 3.2への対応（上流のPR #303）がリリースされるまで、`pnpm patch`で`ALLOWED_METHODS`に`QUERY`を足して使う。リリース後にpatchを外す。
+  - hono-openapi 1.6.0以上を使い、QUERYの経路をOpenAPI 3.2で出力する。
 
 - 配信と保存には、導入済みのCloudflare Workers・Static Assets・D1を使う。
   - Workersは画面の配信処理とAPI、Static AssetsはHTML・JavaScript・CSSなど、D1はデータベースを担当する。
@@ -7634,7 +7634,7 @@ flowchart TD
   - `405`では、利用できるメソッドを`Allow`応答ヘッダーへ返す。
   - `401`では、要求先で利用できる認証方式のチャレンジを`WWW-Authenticate`応答ヘッダーへ返す。
     - Points独自APIは、認証情報がない要求に、OAuth認証を受け付ける経路では`DPoP algs="EdDSA"`、Cookieセッションだけで受け付ける経路では`Cookie realm="Points"`を返す。Cookieセッションだけで受け付ける経路へのOAuth認証の要求も、`Cookie realm="Points"`の401とする。
-    - 無効なAccess Token・DPoP proofの`401 INVALID_ACCESS_TOKEN`には、Better Auth標準の`createResourceServerChallenge`のチャレンジを返す。DPoP proofとDPoPの結び付きの誤りは標準の`DPoP error="…", error_description="…", algs="EdDSA"`、それ以外は資源メタデータを示す`Bearer resource_metadata="{origin}/.well-known/oauth-protected-resource/api/v1"`とする。`error_description`のうち標準のチャレンジが受け付けない文字（`"`・`\`・ASCII以外・制御文字）は、`'`に置き換える。
+    - 無効なAccess Token・DPoP proofの`401 INVALID_ACCESS_TOKEN`には、Better Auth標準の`createResourceServerChallenge`のチャレンジを返す。DPoP proofとDPoPの結び付きの誤りは標準の`DPoP error="…", error_description="…", algs="EdDSA"`、それ以外は標準の`Bearer error="invalid_token", error_description="…", resource_metadata="{origin}/.well-known/oauth-protected-resource/api/v1"`とする。有効なTokenでも本人のログイン停止や同意の取り消しで受け付けないときは、理由を外部のアプリへ伝えないよう、`error_description`を固定の`invalid access token`にする。`error_description`の使えない文字は、標準のチャレンジが整える。
   - Better Auth標準APIは標準の応答形式と認証ヘッダーを維持する。
   - 外部障害で待ち時間が分かる場合も、`Retry-After`で案内する。
   - `Retry-After`はHTTP標準の秒数またはHTTP日時で扱う。
@@ -8403,7 +8403,7 @@ flowchart TD
 - 標準機能への移行時の確認
   - 同意画面では標準の`verifyOAuthQueryParams`・`oauth2.consent`と、ログイン画面では標準の`oauthProviderClient`・`oauth2.continue`を使い、採用するバージョンの公開export・型・動作を確認する。
   - 同意画面の改変・期限切れクエリの拒否、ログイン前の遷移、公開アプリ情報、要求scope・claimsの表示、承認・拒否と再送時の動作を確認する。
-  - クライアントの停止・再開には標準の`adminUpdateOAuthClient`で`disabled`を更新する。対応するBetter Auth `1.7.18`を採用する。[公式資料](https://better-auth.com/docs/plugins/oauth-provider#update-client)
+  - クライアントの停止・再開には標準の`adminUpdateOAuthClient`で`disabled`を更新する。対応するBetter Auth `1.7.25`を採用する。[公式資料](https://better-auth.com/docs/plugins/oauth-provider#update-client)
   - OAuth state・Proxyの暗号化方式が変わるバージョンへの更新では、同じProxyフローに参加する環境をそろえて更新し、更新前に開始したログイン・連携は最初からやり直す。導入済みの`1.7.6`からの更新もこの対象とする。[公式変更履歴](https://github.com/better-auth/better-auth/blob/v1.7.12/packages/better-auth/CHANGELOG.md#177)
   - 更新後は外部Providerへのログイン、OAuth Proxy、Accounts連携、認可コード・PKCE、JWT・DPoP、クライアント管理を確認する。
   - 公開鍵の更新では標準の`rotate-keys`で新旧の鍵を併記した送信、新しい鍵だけへの切替、切替後のクライアント認証を確認する。
@@ -10036,7 +10036,7 @@ flowchart TD
 
 - 共通規則
   - 説明
-    - Better Auth 1.7.18のテーブルは標準スキーマをそのまま使う。
+    - Better Auth 1.7.25のテーブルは標準スキーマをそのまま使う。
       - 認証スキーマは`auth-cli.ts`から`src/backend/infrastructure/db/schema/`へ生成する。
       - 列名はBetter Authのフィールド名（`emailVerified`など）を`snake_case`にしたもの（`email_verified`など）とする。
       - 本章では、標準テーブルも全列を書く。
@@ -10085,7 +10085,7 @@ flowchart TD
 - `user`
   - 説明
     - ユーザーごとの情報を保持する
-    - Better Auth 1.7.18の標準スキーマとAdminプラグインの列をそのまま使い、Pointsの追加列を加える。
+    - Better Auth 1.7.25の標準スキーマとAdminプラグインの列をそのまま使い、Pointsの追加列を加える。
     - 行は削除しない。
     - 追加列はすべて`input: false`・`returned: false`とし、Pointsの業務APIだけが更新・返却する。
     - 退会時は`description`と公開範囲の追加列を初期値へ戻す。
@@ -10171,7 +10171,7 @@ flowchart TD
 - `session`
   - 説明
     - ログインのセッションを保持する
-    - Better Auth 1.7.18の標準スキーマをそのまま使う。
+    - Better Auth 1.7.25の標準スキーマをそのまま使う。
     - 同じブラウザで保持するセッションは最大10件とする。
       - 切替の扱いは[複数のPointsアカウントの切り替え](#複数のpointsアカウントの切り替え)で定める。
     - 退会とログイン停止では、本人の全行を削除する。
@@ -10221,7 +10221,7 @@ flowchart TD
 - `account`
   - 説明
     - 連携したSNSアカウントごとの情報を保持する
-    - Better Auth 1.7.18の標準スキーマにPointsの追加列を加える。
+    - Better Auth 1.7.25の標準スキーマにPointsの追加列を加える。
     - Google・GitHubの行は削除しない。
     - 独自の一意索引`account_provider_account_uidx`を`(provider_id, account_id)`に設ける。
   - カラム
@@ -10290,7 +10290,7 @@ flowchart TD
 
 - `verification`
   - 説明
-    - Better Auth 1.7.18の標準スキーマをそのまま使う。
+    - Better Auth 1.7.25の標準スキーマをそのまま使う。
     - OAuth stateとして、`linkSocial`を開始した本人・nonce・code verifierを保存する。
     - DPoPの`replayStore`と、OAuth Proxyの一時情報も保存する。
     - Pointsが外部アプリへ発行する認可コードも保存する。
@@ -10326,7 +10326,7 @@ flowchart TD
 
 - `rate_limit`
   - 説明
-    - Better Auth 1.7.18の標準スキーマをそのまま使う。
+    - Better Auth 1.7.25の標準スキーマをそのまま使う。
     - Better Auth標準の回数制限のカウンターを保存する。
     - API共通の回数制限はRate Limiting bindingで数え、このテーブルには保存しない。
       - 回数制限は[Rate limit](#rate-limit)で定める。
@@ -10350,7 +10350,7 @@ flowchart TD
 
 - `organization`
   - 説明
-    - Better Auth 1.7.18の標準スキーマをそのまま使う。
+    - Better Auth 1.7.25の標準スキーマをそのまま使う。
     - 評価軸・パッケージ・OAuthクライアントごとに1件作る。
       - OAuthクライアントの登録の途中で処理が止まると、クライアントと結び付かない所属だけのOrganizationが残ることがある（[権限](#権限)）。
     - `membershipLimit`は20とし、Teamsは有効にしない。
@@ -10384,7 +10384,7 @@ flowchart TD
 
 - `member`
   - 説明
-    - Better Auth 1.7.18の標準スキーマをそのまま使う。
+    - Better Auth 1.7.25の標準スキーマをそのまま使う。
     - 独自の一意索引`member_organization_user_uidx`を`(organization_id, user_id)`に設ける。
     - 退会では本人の行を削除する。
   - カラム
@@ -10411,7 +10411,7 @@ flowchart TD
 
 - `invitation`
   - 説明
-    - Better Auth 1.7.18の標準スキーマに含まれるが、Pointsは使わない。
+    - Better Auth 1.7.25の標準スキーマに含まれるが、Pointsは使わない。
       - 管理者はユーザーIDで直接追加するため、行を作らない。
   - カラム
     - `id`
@@ -10449,7 +10449,7 @@ flowchart TD
 
 - `jwks`
   - 説明
-    - Better Auth 1.7.18の標準スキーマをそのまま使う。
+    - Better Auth 1.7.25の標準スキーマをそのまま使う。
   - カラム
     - `id`
       - Better AuthのJWTプラグインの標準の列とする。
@@ -10482,7 +10482,7 @@ flowchart TD
 
 - `oauth_client`
   - 説明
-    - Better Auth 1.7.18の標準スキーマをそのまま使う。
+    - Better Auth 1.7.25の標準スキーマをそのまま使う。
     - `reference_id`に独自の一意制約を設け、一意索引`oauth_client_reference_id_unique`を作る。
     - 管理の扱いは[開発者向けOAuthクライアント管理](#開発者向けoauthクライアント管理)で定める。
   - カラム
@@ -10634,7 +10634,7 @@ flowchart TD
 
 - `oauth_resource`
   - 説明
-    - Better Auth 1.7.18の標準スキーマをそのまま使う。
+    - Better Auth 1.7.25の標準スキーマをそのまま使う。
     - `oauthProvider`の`resources`の指定から、起動時に標準の処理で1行作る。
     - `allowedScopes`は指定せず、Providerの`scopes`をすべて許す。指定すると、要求したscopeのうち指定外の`openid`・`offline_access`などが外れる。
   - カラム
@@ -10701,7 +10701,7 @@ flowchart TD
 
 - `oauth_client_resource`
   - 説明
-    - Better Auth 1.7.18の標準スキーマをそのまま使う。
+    - Better Auth 1.7.25の標準スキーマをそのまま使う。
     - `enforcePerClientResources: false`とし、行を作らない。
     - 標準の一意索引を`(client_id, resource_id)`に設ける。
   - カラム
@@ -10728,7 +10728,7 @@ flowchart TD
 
 - `oauth_access_token`
   - 説明
-    - Better Auth 1.7.18の標準スキーマをそのまま使う。
+    - Better Auth 1.7.25の標準スキーマをそのまま使う。
     - JWT Access Tokenは保存せず、不透明なAccess Tokenを使う場合だけ行を作る。
     - 同意の取消しでは、その本人とクライアントの行を削除する。退会では本人の行を削除する。
   - カラム
@@ -10795,7 +10795,7 @@ flowchart TD
 
 - `oauth_refresh_token`
   - 説明
-    - Better Auth 1.7.18の標準スキーマをそのまま使う。
+    - Better Auth 1.7.25の標準スキーマをそのまま使う。
     - 同意の取消しでは、その本人とクライアントの行を削除する。退会では本人の行を削除する。
   - カラム
     - `id`
@@ -10873,7 +10873,7 @@ flowchart TD
 
 - `oauth_consent`
   - 説明
-    - Better Auth 1.7.18の標準スキーマをそのまま使う。
+    - Better Auth 1.7.25の標準スキーマをそのまま使う。
     - OAuthクライアントのお知らせの関係ユーザーは、このテーブルの行から決める。
       - 送信先は[通知する出来事と送信先](#通知する出来事と送信先)で定める。
     - 同意の取消と退会では行を削除する。
@@ -10917,7 +10917,7 @@ flowchart TD
 
 - `oauth_client_assertion`
   - 説明
-    - Better Auth 1.7.18の標準スキーマをそのまま使う。
+    - Better Auth 1.7.25の標準スキーマをそのまま使う。
     - 期限切れの行は既存の日次Cronで上限件数ずつ削除する。
   - カラム
     - `id`
