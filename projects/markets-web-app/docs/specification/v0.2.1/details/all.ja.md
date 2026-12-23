@@ -290,7 +290,7 @@
 | Points名義     | 必須。出品者の有効なPoints連携から1つ選ぶ。選んだ名義の接続先を、オークションの接続先とする。接続先は`acceptsNewAuctions`が`true`のものに限る。1つのオークションで複数の接続先を混在させない。                                                                                                                                                                                               |
 
 - 終了延長は、次のとおり計算する。
-  - 入札を受理した時点で、`endsAt`までの残り時間が`extensionThresholdSeconds`以下で、延長した回数が`maxExtensions`より少なければ、1回延長する。
+  - 延長のきっかけになる入札を受理した時点で、`endsAt`までの残り時間が`extensionThresholdSeconds`以下で、延長した回数が`maxExtensions`より少なければ、1回延長する。
   - 新しい終了時刻は、延長前の`endsAt`に`extensionDurationSeconds`を足した時刻とする。
   - `extensionThresholdSeconds`と`extensionDurationSeconds`は1〜3,600、`maxExtensions`は1〜100の整数とする。
   - 即時購入の結果が判明したときの自動入札の計算では、延長しない。
@@ -545,6 +545,7 @@
 
 - ウォッチリストへの追加は`PUT /api/v1/me/watchlist/{auctionId}`（`addWatchlistItem`）、解除は`DELETE /api/v1/me/watchlist/{auctionId}`（`removeWatchlistItem`）で行う。
   - 本人認証を必須とし、成功時は`204`を返す。
+  - 登録済みの追加と、登録がない解除も`204`とする。
 
 ## 入札
 
@@ -665,15 +666,17 @@
   - 新しい入札が生まれない上限の変更と取消では、`auction.version`を増やさない。
 
 - 入札・上限の変更・即時購入の結果の確定のたびに、サーバーが自動入札の到達額をまとめて計算する。
-  - 途中の額は記録せず、1回の計算につき、額が上がった人の最終の到達額だけを1人1件の入札として記録する。
-    - 新しく入札した人は、額が上がらなくても1件を記録する。
+  - 自動の増額では、途中の額は記録せず、1回の計算につき、額が上がった人の最終の到達額だけを1人1件の入札として記録する。
+    - 手動の価格の入札は、自動の増額より先に、別の1件として記録する。
+    - 上限だけで新しく入札した人は、最初の額から上がらなくても1件を記録する。
   - 上限だけで新しく入札した人は、枠が埋まっていなければ0、埋まっていれば現在価格に1単位を足した額を最初の額とする。
     - 数量を変えて上限だけを送った人も同じとし、自分の現在の入札額のほうが高ければその額とする。
   - 全員の希望数量が、即時購入の分を除いた販売数量以内なら、額を上げない。
 
 - 到達額は、次の順で決める。
-  1. 上限だけで新しく入札した人と、上限が現在価格と自分の現在の入札額のどちらよりも1単位以上高い自動入札を、額を上げる対象とする。
-     - この現在価格は、新しい入札を含めて求め、上限だけの新しい入札は最初の額で含める。
+  1. 上限だけで新しく入札した人と、上限が自分の現在の入札額より1単位以上高い自動入札を、額を上げる対象とする。
+     - 上限だけの新しい入札の最初の額は、4で記録するまで到達した額とみなさない。
+     - 求めた到達額が最初の額より低い場合は、最初の額を到達額とする。
   2. 対象の自動入札は上限、ほかの入札は現在の入札額で比べ、高い順に希望数量を割り当てる。
      - 同じ額なら、対象の自動入札よりほかの入札を先とし、自動入札どうしでは上限を先に設定した人を先とする。
   3. 割り当ての順位が低い人から順に、到達額を決める。
@@ -689,6 +692,7 @@
   - eがすでに10で入札している場合は、dは11になる。
   - どちらの場合も、dは3枠目を取れる額で止まり、aとbの額までは競らない。
   - 2人の上限が同じ場合は、2人とも上限の額になり、上限を先に設定した人が上の順位になる。
+  - 購入枠が1人分で、上限50のdが0で自動入札しているところへfが手動で60を入札すると、dは50まで上がり、fが50で落札する。
 
 ### 状態
 
@@ -850,12 +854,13 @@ flowchart TD
   - 更新が`429`になった場合は、`Retry-After`の時刻を`nextAttemptAt`にして続ける。
 
 - 以前の送信に結果不明がない要求で、`AUTHORIZATION_UNAVAILABLE`で拒否された落札者は、Access Tokenの更新の結果で除外するかを決める。
+  - 拒否を受けたら、Access Tokenを更新する前に`sentAt`を`NULL`に戻して保存し、送信前として扱う。更新が1回のアラームで終わらなくても、次のアラームが以前の送信を結果不明と判断しないようにするためである。
   - この精算を作った後に更新したAccess Tokenで拒否された人は、認可無効として除外する。
     - その連携は[確定失効](#解除と再認可)とし、本人へ再認可を求める。
   - それ以外の人は、Access Tokenを1回更新する。
   - 更新が`invalid_grant`になった人は、認可無効として除外する。
   - 更新できた人は、落札者に残す。
-  - 除外する人がいなければ、`sentAt`を`NULL`に戻し、同じ要求・キーで送り直す。
+  - 除外する人がいなければ、同じ要求・キーで送り直す。
 
 - 引き落としはその時点の落札者全員を利用者認可で1回の要求とする。
   - 各落札者の全評価軸を`components`へまとめ、全落札者分を一つのPoints要求で送る。
@@ -954,6 +959,8 @@ flowchart TD
   - 状態が`DEBITING`の間は、ブラウザが次のAPIを5秒ごとに呼ぶ。
   - 状態が`SETTLEMENT_FAILED`なら、引き落とされていないかをPointsのポイント増減履歴で確かめるように案内する。結果が分からないまま期限に達した精算では、引き落としが済んでいる場合があるためである。
 
+- 出品者が落札者を確かめられるように、落札者の表示名から[プロフィール](#プロフィール)を開けるようにする。
+
 - 落札者と購入者には、[バッジ](#公開api--shieldsioのバッジ)のMarkdownをコピーするボタンを表示する。
   - 状態が`SETTLED`の場合だけ表示する。
 
@@ -962,14 +969,14 @@ flowchart TD
   - 終了時の精算の落札者は、`SETTLED`では確定した落札者、`SETTLEMENT_FAILED`では最後に計算した落札者とし、`DEBITING`の間は取得できない。
   - ほかの利用者には`404 RESOURCE_NOT_FOUND`を返す。
 
-| 項目                                        | 型                                                            | 説明                                                                                                                                                                                                    |
-| ------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `settlementId`、`auctionId`、`auctionTitle` | `string`                                                      | 精算ID、オークションID、商品名                                                                                                                                                                          |
-| `isBuyNow`                                  | `boolean`                                                     | 即時購入の精算か                                                                                                                                                                                        |
-| `status`                                    | `DEBITING \| SETTLED \| SETTLEMENT_FAILED \| FAILED_RESTORED` | 精算の状態                                                                                                                                                                                              |
-| `debitedAt`                                 | `string \| null`（RFC 3339）                                  | 落札日時。引き落としが成功するまで`null`                                                                                                                                                                |
-| `seller`                                    | `{userId, name}`                                              | 出品者                                                                                                                                                                                                  |
-| `winners`                                   | 配列                                                          | 落札者の`userId`・`name`・`quantity`・`unitPrice`・`components`、本人が付けた評価`review`、相手から受けた評価`receivedReview`（どちらも`rating`・`comment`。未評価なら`null`）。`SETTLED`以外では空配列 |
+| 項目                                        | 型                                                            | 説明                                                                                                                                                                                                                                                                                                             |
+| ------------------------------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `settlementId`、`auctionId`、`auctionTitle` | `string`                                                      | 精算ID、オークションID、商品名                                                                                                                                                                                                                                                                                   |
+| `isBuyNow`                                  | `boolean`                                                     | 即時購入の精算か                                                                                                                                                                                                                                                                                                 |
+| `status`                                    | `DEBITING \| SETTLED \| SETTLEMENT_FAILED \| FAILED_RESTORED` | 精算の状態                                                                                                                                                                                                                                                                                                       |
+| `debitedAt`                                 | `string \| null`（RFC 3339）                                  | 落札日時。引き落としが成功するまで`null`                                                                                                                                                                                                                                                                         |
+| `seller`                                    | `{userId, name}`                                              | 出品者                                                                                                                                                                                                                                                                                                           |
+| `winners`                                   | 配列                                                          | 落札者の`userId`・`name`・`quantity`・`unitPrice`、軸ごとの必要額`components`（`evaluationCriterionId`・`name`・`requiredAmount`の配列。非公開の評価軸の`name`は`null`）、本人が付けた評価`review`、相手から受けた評価`receivedReview`（どちらも`rating`・`comment`。未評価なら`null`）。`SETTLED`以外では空配列 |
 
 - `winners`は、出品者には全員分、落札者・購入者には本人の分だけを返す。
 
@@ -1015,6 +1022,7 @@ flowchart TD
 - `GET /api/v1/auctions/{auctionId}/events`を、同一originのセッション付きで呼ぶ。
   - ログインしている画面だけが接続し、ログインしていない画面は再読み込みで更新する。
   - Durable ObjectのHibernation WebSocket APIを使い、`acceptWebSocket`で受け付ける。
+  - 接続を受け付ける`101`の応答はヘッダーを変更できないため、共通の`secureHeaders()`・`Cache-Control`・`X-Request-Id`の対象から外す。
 
 - アップグレード時に、ホスト限定のMarketsセッション、Origin、Fetch Metadata、オークションの存在、利用者IDを検査する。
 
@@ -1068,17 +1076,17 @@ flowchart TD
   - フォーム・CSV・APIは、半角数字と小数点によるカンマのない十進数文字列を受け付ける。
   - 整数部は`0`、または1〜9で始まる半角数字列とし、最大30桁とする。
   - 小数点を付けた場合は、小数部を1桁以上入力する。
-  - 負数は受け付けず、0と空欄の可否は操作ごとの条件で判断する。
-  - カンマ、全角数字、前後の空白、先頭の`+`、指数表記、Unicodeマイナス、`NaN`、`Infinity`を拒否する。
+  - 0と空欄の可否は操作ごとの条件で判断する。
+  - 0以外の負数、カンマ、全角数字、前後の空白、先頭の`+`、指数表記、Unicodeマイナス、`NaN`、`Infinity`を拒否する。
   - 確定小数桁数`p`は4の定数とする。
   - 新しい入力では小数部を末尾の0も含めて数え、`p`を超えた値を丸めずに拒否する。
   - `-0`や`-0.0000`は0として扱い、0を許可するか検証する。
 
-| 入力例                                       | 書式の判定                                                                   |
-| -------------------------------------------- | ---------------------------------------------------------------------------- |
-| `1`、`0.5`、`1234.5000`、`0.0001`、`-1.25`   | 書式・小数桁数が有効。軸の最小単位の倍数、符号、整数部の桁数は別途検証する。 |
-| `01`、`.5`、`1.`、`+1`、`1,000`、`１`、`1e3` | 書式エラー。入力例を表示して修正を求める。                                   |
-| `1.00000`                                    | 小数部5桁のため桁数超過として拒否する。                                      |
+| 入力例                                                | 書式の判定                                                             |
+| ----------------------------------------------------- | ---------------------------------------------------------------------- |
+| `1`、`0.5`、`1234.5000`、`0.0001`                     | 書式・小数桁数が有効。軸の最小単位の倍数、整数部の桁数は別途検証する。 |
+| `01`、`.5`、`1.`、`+1`、`-1.25`、`1,000`、`１`、`1e3` | 書式エラー。入力例を表示して修正を求める。                             |
+| `1.00000`                                             | 小数部5桁のため桁数超過として拒否する。                                |
 
 - 保存と送受信
   - 残高・価格・必要額・最小単位は、正規化した十進数文字列で保存・送受信する。
@@ -1111,10 +1119,10 @@ flowchart TD
   - `amountUnit`は、価格刻みを求めるときに最小単位を整数に直す計算で使う。
   - 評価軸の最小単位`minimumUnit`は、`amountUnit`以上で小数4桁までの正の値とする。小数桁数だけでなく、その値の整数倍を金額の単位とする。
 
-| 適用する最小単位 | 金額の例        | 新規入力の扱い                                       |
-| ---------------- | --------------- | ---------------------------------------------------- |
-| `0.05`           | `1.20`・`-1.20` | 単位の倍数。符号などの操作条件を満たせば受け付ける。 |
-| `0.05`           | `1.23`・`-1.23` | 単位の倍数でないため拒否する。                       |
+| 適用する最小単位 | 金額の例 | 新規入力の扱い                               |
+| ---------------- | -------- | -------------------------------------------- |
+| `0.05`           | `1.20`   | 単位の倍数。操作の条件を満たせば受け付ける。 |
+| `0.05`           | `1.23`   | 単位の倍数でないため拒否する。               |
 
 - 端数の扱い
   - パッケージの構成割合など、金額以外の計算・表示は各機能の仕様で定める。
@@ -1130,7 +1138,6 @@ flowchart TD
 | ------------------- | --------------------- | -------------------: | --------------------- |
 | `1234.5000`         | `"1234.5"`            |              1,234.5 | `"1234.5"`            |
 | `0.0001`            | `"0.0001"`            |               0.0001 | `"0.0001"`            |
-| `-1.2500`           | `"-1.25"`             |                -1.25 | `"-1.25"`             |
 | `-0.0000`           | `"0"`                 |                    0 | `"0"`                 |
 | `900719925474.0991` | `"900719925474.0991"` | 900,719,925,474.0991 | `"900719925474.0991"` |
 
@@ -1242,8 +1249,9 @@ flowchart TD
   - 同じオークションで複数回落札した場合は、落札日時が最も新しいものを返す。
 
 - 照合方法
-  1. バッジに表示されたGitHubアカウント名とコメントしているGitHubアカウント名を見て照合
-  2. 落札したタイトルを見て、そのIssueであることを確認
+  1. 出品者が、自分のオークションの[精算の画面](#精算の画面とapi)を開き、落札者の表示名から[プロフィール](#プロフィール)へ移る。
+  2. プロフィールのGitHubアカウント名と、コメントしている人のGitHubアカウント名を見比べる。
+  - 同じタイトルの出品や同じ見た目の画像はほかの人も作れるため、バッジは落札を知らせる表示とし、照合には使わない。
 
 ## 通知
 
@@ -1641,6 +1649,7 @@ flowchart TD
 
 - 履歴は、本人認証を必須とする次のAPIで、新しい順に20件ずつ取得する。
   - 本文に`page`を持ち、`meta`にページ情報を入れる。
+  - 並び順は、出品履歴はオークションの作成日時、入札履歴は本人の最新の入札日時、決済履歴は精算の作成日時で決める。
 
 | 画面     | API                                                  | 各要素                                                                            |
 | -------- | ---------------------------------------------------- | --------------------------------------------------------------------------------- |
@@ -1752,8 +1761,8 @@ flowchart TD
   5. 出品者が外部ECの注文メモからURLを開き、Marketsの検証画面へ移る。
   6. ログインしていなければログイン画面へ移る。
   7. ログイン後、トークンで検証する。
-  8. 検証画面に「有効」「存在しない」などを表示する。
-  9. 問題がなければ、出品者が受け渡し・発送をする。
+  8. 検証画面に「有効」「存在しない」などと、出品者本人の出品かを表示する。
+  9. 自分の出品の有効な落札証明であれば、出品者が受け渡し・発送をする。
 
 - 検証用URLの形は以下とする
   - `https://markets.freeism.app/claims/verify?token=clm_8fJ29xLmQp7vR4sAzK6TnY`
@@ -1800,13 +1809,14 @@ flowchart TD
 - 検証と詳細の取得は、成功時に`200`で次の項目を返す。
   - `claimId`に一致する落札証明がない詳細の取得には、`404 RESOURCE_NOT_FOUND`を返す。
 
-| 項目                        | 型                   | 説明                   |
-| --------------------------- | -------------------- | ---------------------- |
-| `claimId`                   | `string`             | 落札証明のID           |
-| `auctionId`、`auctionTitle` | `string`             | オークションID、商品名 |
-| `sellerName`、`winnerName`  | `string`             | 出品者・落札者の表示名 |
-| `debitedAt`                 | `string`（RFC 3339） | 落札日時               |
-| `quantity`                  | `integer`            | 落札数量               |
+| 項目                        | 型                   | 説明                                   |
+| --------------------------- | -------------------- | -------------------------------------- |
+| `claimId`                   | `string`             | 落札証明のID                           |
+| `auctionId`、`auctionTitle` | `string`             | オークションID、商品名                 |
+| `sellerName`、`winnerName`  | `string`             | 出品者・落札者の表示名                 |
+| `debitedAt`                 | `string`（RFC 3339） | 落札日時                               |
+| `quantity`                  | `integer`            | 落札数量                               |
+| `isSeller`                  | `boolean`            | 閲覧している本人が、その落札の出品者か |
 
 - 画面の状態は次の3種類とする。
   - 有効、存在しない、トークン未指定
@@ -1816,6 +1826,7 @@ flowchart TD
   - 落札数量は、落札証明と同じく精算から求める。
 
 - その落札の出品者でない利用者も、検証して有効なときの内容を確認できる。
+  - `isSeller`が`false`なら、有効であることと並べて、「あなたの出品ではありません」と目立つように表示する。ほかのオークションの落札証明を渡された出品者が、自分の出品の落札と取り違えないようにするためである。
   - `sellerUserId`や`winnerUserId`は表示しない。
 
 - この方式は署名付きの証明書ではなく、DBに保存した精算・入札とトークンを突き合わせる。
@@ -1964,7 +1975,7 @@ flowchart TD
   - エラーコードと標準の応答形式を保持し、翻訳がない認証エラーは標準の英語メッセージを表示する。
   - OAuthの画面遷移後に戻るエラーは、Markets画面がエラーコードから選択中の言語へ翻訳する。
     - 認証元から戻った後の失敗は、Better Authの`onAPIError.errorURL`に指定した`/auth/error`へ`error=`を付けて移す。ログインの開始では、PRプレビューでstagingのcallbackで失敗した場合も開始元へ戻すため、`errorCallbackURL`に開始元のorigin付きの`/auth/error`を渡す。
-    - `/auth/error`は、同意の拒否（`access_denied`）・手続きのやり直し（`state_not_found`と、OAuth Proxyの`payload_expired`・`provider_mismatch`など）・通信の失敗（`unable_to_get_user_info`など）・別の本人への連携（`account_already_linked_to_different_user`）・ログイン停止（`BANNED_USER`）を区別して案内し、ほかは認証の失敗とする。`error`の値も表示し、ログインのやり直しを案内する。
+    - `/auth/error`は、同意の拒否（`access_denied`）・手続きのやり直し（`state_not_found`・`state_mismatch`と、OAuth Proxyの`payload_expired`・`provider_mismatch`など）・通信の失敗（`unable_to_get_user_info`など）・別の本人への連携（`account_already_linked_to_different_user`）・ログイン停止（`BANNED_USER`）を区別して案内し、ほかは認証の失敗とする。`error`の値も表示し、ログインか連携のやり直しを案内する。
     - ログイン停止では、停止中であることと運営者への問い合わせを案内し、ログインのやり直しは案内しない。
     - 認証エラー画面から始めたログインは、成功後にホームへ戻る。
   - 表示中の認証エラーもコードを保持し、言語切替時に翻訳し直す。画面の項目名・案内と、Markets独自の業務エラーはMarketsの翻訳辞書で管理する。
@@ -2020,6 +2031,7 @@ flowchart TD
   - Marketsは評価軸ポイントで取引する場を提供し、運営はポイントの現金販売・換金を行わず、ポイントの金銭的価値を保証しない。
   - ポイントの残高と引き落としの扱いは、Pointsの利用規約に従う。
   - 落札時に保有ポイントが足りない入札者は落札者から除き、ブラックカウントを記録して公開プロフィールに表示する。
+  - 引き落としの結果を確かめられないまま精算が終わった場合は、引き落としが済んでいても落札が成立しないことがあり、Marketsは自動返金しない。
   - 商品の発送や受け渡しはMarketsの外で当事者が行い、Marketsは発送や住所を扱わない。
   - 未成年者は法定代理人の同意を得て利用する。
   - 年齢や法定代理人の同意を確認する専用の収集機能は設けない。
@@ -2072,6 +2084,9 @@ flowchart TD
   - 認証の経路の回数制限のため、ログイン中の要求も含めて、接続元のIPアドレス（IPv6は上位64ビット）・経路・回数・最後の要求の時刻を保存する。
   - Marketsが出力する構造化ログのオークションID・精算ID・処理の結果・件数・所要時間などの運用情報と、Cloudflareが自動で記録する要求の情報（クエリを除くURL・メソッド・状態コード・User-Agent・おおよその地域・ASNなど）を、障害調査とサービスの運用・改善に使う。
   - 管理者がログインを停止した利用者の、停止の状態と、指定した場合はその理由を、利用規約に基づくログインの停止に使う。
+  - 管理者の権限の有無を管理機能の権限の確認に、退会の状態を退会と再開の処理に使う。
+  - お知らせを送った管理者の利用者IDを、送信の記録として保存する。
+  - ログインと連携の開始時に、認証元から戻った要求を確かめるための一時的な情報を保存し、連携では開始した本人の利用者IDも含める。
 
 - 公開範囲と外部サービス
   - オークション・入札・評価・通知の情報は、各機能で定めた閲覧の範囲だけに表示する。
@@ -2205,7 +2220,7 @@ flowchart TD
     A["切替・アカウント追加を選ぶ"] --> B["未保存入力・確認結果の破棄を確認"]
     B -->|続行| E{"既存アカウントへ切り替えるか"}
     E -->|はい| F{"切替先のログインが有効か"}
-    F -->|はい| G["切替先を有効化し<br/>画面全体を読み込み直してホームを表示"]
+    F -->|はい| G["切替先を有効化し<br/>画面全体を読み込み直してホームを表示<br/>初回登録なら設定画面を表示"]
     F -->|いいえ| H["一覧から外して再ログインを案内<br/>現在のアカウントを維持"]
     E -->|追加| I["最大10件の上限を確認して追加ログイン"]
     I -->|成功| G
@@ -2228,7 +2243,7 @@ flowchart TD
   - 退会後も標準UserとGoogle・GitHubの標準Accountを保持し、同じ認証元でのログインを元のMarkets本人の再開へつなぐ。
   - 本人による標準Userの物理削除は`user.deleteUser.enabled: false`で無効にする。
   - Adminの権限は`appAdmin`ロールで管理し、ロールの判定を迂回する`adminUserIds`は空にする。
-  - `appAdmin`には、Adminプラグインの`ac`・`roles`で`user`の`list`・`set-role`・`ban`だけを与え、`user`ロールには権限を与えない。
+  - `appAdmin`には、Adminプラグインの`ac`・`roles`で`user`の`list`・`get`・`set-role`・`ban`だけを与え、`user`ロールには権限を与えない。
   - 管理者による標準Userの物理削除も、Adminプラグインの`delete`の権限を`appAdmin`に与えないことで止める。
   - 標準の`databaseHooks.account.delete.before`でGoogle・GitHub・Points連携のAccount削除をエラーとして拒否する。
 
@@ -2296,6 +2311,7 @@ flowchart TD
 
 - MarketsのGoogle・GitHubログインと明示連携
   - staging・PRプレビューは、OAuth Proxyで固定したstaging callbackを共有する。
+    - `OAUTH_PROXY_PRODUCTION_URL`は`https://staging.markets.freeism.app`とする。
     - staging callbackはコードの交換と本人情報の取得だけを行い、暗号化した本人情報を開始元のPR画面へ渡す。本人とセッションは開始元の環境のD1へ保存する。[公式資料](https://better-auth.com/docs/plugins/oauth-proxy)
     - 本番は本番自身のURLとcallbackを使う。
   - ローカルはOAuth Proxyを使わず、ローカル自身のcallbackで直接受ける。
@@ -2340,8 +2356,11 @@ flowchart TD
 
 - 画面には、「管理者」と「停止中の利用者」の2つのタブと、利用者IDの入力欄を置く。
   - タブの一覧には、表示名、利用者ID、操作のボタンを表示する。
+    - 「停止中の利用者」には、停止の理由も表示する。
+    - 理由を入力しなかった場合は、標準の処理が`No reason`を保存するため、「理由の入力なし」と表示する。
   - 「管理者」では「管理者から外す」、「停止中の利用者」では「ログインを再開する」を操作とする。
   - 利用者IDを入力すると、その人の表示名と、「管理者にする」「ログインを停止する」のボタンを表示する。
+    - 退会済みの人には「退会済み」と表示し、「管理者にする」のボタンを表示しない。
   - 表示名は、退会済みの人も含めて、Adminプラグインの標準APIで取得する。
   - どの操作も、対象の表示名と利用者IDを示した確認のモーダルで確定する。
   - ログインの停止では、理由を任意で入力できる。
@@ -2366,6 +2385,7 @@ flowchart TD
   - OAuth Proxy・OAuth stateと、D1に保存するOAuthトークンの暗号化に使う。
   - 先頭の鍵を現在の暗号化に使い、残りの鍵は復号だけに使う。
   - 鍵を替えたときは、前の鍵を90日間は復号用に残す。PointsのRefresh Tokenの有効期間が90日のためである。
+    - セッションのCookieは先頭の鍵だけで検証されるため、鍵を替えると全利用者がログインし直す。
 - 標準APIのセッションの新しさの確認は、`session.freshAge: 0`で無効にする。[公式資料](https://better-auth.com/docs/concepts/session-management)
 - セッションとBetter Authの回数制限に使うIPアドレスは、`advanced.ipAddress.ipAddressHeaders`に`cf-connecting-ip`を指定して取る。
 - Markets独自APIに置き換えた標準のHTTP経路は、`disabledPaths`で止める。
@@ -2393,7 +2413,7 @@ betterAuth({
 	},
 	plugins: [
 		// ほかのプラグインは省略する。
-		oAuthProxy({ productionURL })
+		oAuthProxy({ productionURL: env.OAUTH_PROXY_PRODUCTION_URL })
 	]
 });
 ```
@@ -2446,6 +2466,9 @@ betterAuth({
   - `clientPrivateKeyJwk`を新しい秘密鍵へ切り替えて配信した後に、新しい公開鍵だけの`jwks`を送る。
   - `dpopPrivateKeyJwk`は、クライアント認証の鍵を更新するときも替えない。PointsのRefresh TokenがDPoPの鍵に結び付くためである。
   - 漏えいなどで`dpopPrivateKeyJwk`を替えた場合は、その接続先のすべての連携で再認可を求める。
+    - 運営者が、新しい鍵を配信した後に、その接続先の`account`の行の`accessToken`と`refreshToken`をD1で`NULL`にする。
+    - 鍵が合わないトークンの更新にPointsが返す`invalid_dpop_proof`は、一時的な障害として扱われ、再認可の案内につながらないためである。
+    - この操作では`POINTS_REAUTH_REQUIRED`の通知が送られないため、お知らせで再認可を案内する。
 
 - `private_key_jwt`は、トークンの取得と更新、公開鍵の更新で使う。
   - DPoP proofも`EdDSA`で署名する。
@@ -2498,6 +2521,8 @@ betterAuth({
     - 解除・退会した後も行は残るため、一度連携したPoints名義は、別のMarketsアカウントに連携できない。
     - この失敗の説明では、過去に別のMarketsアカウントで連携した場合も含めて案内する。
   - 失敗した場合は、標準の処理が`errorCallbackURL`へクエリ`error=`を付けて戻し、連携の行を変更しない。
+    - 失敗の`error`は、ログインの認証エラー画面と同じ分け方で表示する。
+    - stateが使用済みで、どの連携の開始に当たるかが分からない場合は、標準の処理が`/auth/error`へ移す。
 
 ```mermaid
 sequenceDiagram
@@ -2535,10 +2560,11 @@ sequenceDiagram
   - PointsのトークンをMarketsのCookie、ブラウザのJavaScript、`localStorage`、セッションのペイロード、Problem Details、ログへ出さない。
 
 - Access Tokenの期限が切れたら、保存済みのRefresh Tokenで更新し、新しいAccess TokenとRefresh Tokenへ暗号化して置き換える。
-  - 同じ連携の更新が同時に起きても、Pointsは入れ替え済みのRefresh Tokenによる30秒以内の再送に同じ応答を返すため、どの更新も同じトークンを保存する。
-  - 更新の応答を受け取れなかったときと、新しいトークンを保存できなかったときは、同じ処理の中で、最初の送信から30秒以内に、同じRefresh Token・scope・resource・DPoPの鍵で再送する。
+  - 同じ連携の更新が同時に起きても、Pointsは入れ替え済みのRefresh Tokenによる30秒以内の再送に同じ応答を返すため、先に保存した更新のトークンをどの処理でも使える。
+  - 更新の応答を受け取れなかったときと、D1の失敗で新しいトークンを保存できなかったときは、同じ処理の中で、最初の送信から30秒以内に、同じRefresh Token・scope・resource・DPoPの鍵で再送する。
   - 30秒以内に更新を終えられなければ、次の機会に、保存済みのRefresh Tokenで更新する。最初の要求がPointsに届いていた場合は`invalid_grant`になり、[再認可](#解除と再認可)を求める。
   - 新しいトークンは、行のRefresh Tokenが更新に使った値のままの場合だけ保存する。更新の途中で連携を解除した場合に、トークンを書き戻さないためである。
+    - 値が変わっていて保存しなかった場合は、再送せずに行を読み直す。トークンがあればそれを使い、`NULL`なら連携が解除されたものとして扱う。
 
 ### 解除と再認可
 
@@ -2647,7 +2673,7 @@ flowchart TD
   - 一人のMarkets本人は、複数のAccountsユーザーを連携できる。
 
 - Accountsの認証元は、`providerId`を`accounts`とし、[Pointsの連携](#連携の開始)と同じく、使う要求でだけ登録する。
-  - 認可要求では、scope`openid`と`prompt=consent`を指定する。
+  - 認可要求では、scope`openid`と`prompt=consent`を指定し、`resource`は付けない。
   - 認証元のほかの設定、認可コードの交換、本人情報の扱い、失敗時の戻し方、PRプレビューでの扱いは、[Pointsの連携](#連携の開始)と同じとする。
   - 認可コードの交換で受け取ったトークンは保存しない。
 
@@ -3047,28 +3073,28 @@ flowchart TD
   - 列名の誤りは、`row`を1、`field`を列名とする。
   - 列数の誤りは、`field`を返さない。
 
-| 対象      | コード                                                              | 起きる場合                                                     |
-| --------- | ------------------------------------------------------------------- | -------------------------------------------------------------- |
-| 項目      | `REQUIRED`                                                          | 必須の項目がない                                               |
-| 項目      | `INVALID_TYPE`                                                      | 型が違う                                                       |
-| 項目      | `INVALID_FORMAT`                                                    | 日時、URL、CSVの`ID:重み`などの書式が違う                      |
-| 項目      | `INVALID_LENGTH`                                                    | 文字数、バイト数、配列の件数が範囲外                           |
-| 項目      | `OUT_OF_RANGE`                                                      | 整数や日時が範囲外。販売数量と評価軸の数を掛けた値の上限を含む |
-| 項目      | `DUPLICATED`                                                        | 同じパッケージや同じ評価軸を重ねて指定した                     |
-| 項目      | `INVALID_AMOUNT`                                                    | 金額の書式や桁数が違う                                         |
-| 出品      | `INVALID_PERIOD`                                                    | `startsAt`が`endsAt`より前ではない                             |
-| 出品      | `PRICE_NOT_MULTIPLE_OF_TICK`                                        | 即決価格が`packageTick`の倍数ではない                          |
-| 出品      | `BUY_NOW_NOT_ALLOWED`                                               | 即決を許可しない評価軸があるのに、即決価格を指定した           |
-| 出品      | `POINTS_ITEM_NOT_FOUND`                                             | パッケージや評価軸が、選んだPoints名義で見つからない           |
-| 出品      | `POINTS_ITEM_INACTIVE`                                              | パッケージや評価軸が停止中                                     |
-| 出品      | `POINTS_PROVIDER_UNAVAILABLE`                                       | 接続先が新しい出品を受け付けていない                           |
-| 出品      | `TOO_MANY_POINTS_ITEMS`                                             | 名義とパッケージ・評価軸の組の数が上限を超えた                 |
-| CSVの行   | `POINTS_LINK_REQUIRED`                                              | `pointsConnectionId`が本人の有効な連携ではない                 |
-| CSVの行   | `CSV_COLUMN_COUNT_MISMATCH`                                         | 見出しと列数が違う                                             |
-| CSVの列名 | `CSV_HEADER_DUPLICATED`、`CSV_HEADER_MISSING`、`CSV_HEADER_UNKNOWN` | 列名が重複している、足りない、定義にない                       |
-| CSVの全体 | `CSV_MALFORMED`                                                     | CSVの構文を解析できない                                        |
-| CSVの全体 | `CSV_ENCODING_INVALID`                                              | UTF-8ではない                                                  |
-| CSVの全体 | `CSV_NO_DATA_ROWS`、`CSV_TOO_MANY_ROWS`                             | データの行がない、行数の上限を超えた                           |
+| 対象      | コード                                                              | 起きる場合                                                                      |
+| --------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| 項目      | `REQUIRED`                                                          | 必須の項目がない                                                                |
+| 項目      | `INVALID_TYPE`                                                      | 型が違う                                                                        |
+| 項目      | `INVALID_FORMAT`                                                    | 日時、URL、CSVの`ID:重み`などの書式が違う                                       |
+| 項目      | `INVALID_LENGTH`                                                    | 文字数、バイト数、配列の件数が範囲外                                            |
+| 項目      | `OUT_OF_RANGE`                                                      | 整数や日時が範囲外。販売数量と評価軸の数を掛けた値の上限を含む                  |
+| 項目      | `DUPLICATED`                                                        | 同じパッケージ・評価軸・サービス名など、重複できない値を重ねて指定した          |
+| 項目      | `INVALID_AMOUNT`                                                    | 金額の書式や桁数が違う                                                          |
+| 出品      | `INVALID_PERIOD`                                                    | `startsAt`が`endsAt`より前ではない                                              |
+| 出品      | `PRICE_NOT_MULTIPLE_OF_TICK`                                        | 即決価格が`packageTick`の倍数ではない                                           |
+| 出品      | `BUY_NOW_NOT_ALLOWED`                                               | 即決を許可しない評価軸があるのに、即決価格を指定した                            |
+| 出品      | `POINTS_ITEM_NOT_FOUND`                                             | パッケージや評価軸が、選んだPoints名義で見つからない                            |
+| 出品      | `POINTS_ITEM_INACTIVE`                                              | パッケージや評価軸が停止中                                                      |
+| 出品      | `POINTS_PROVIDER_UNAVAILABLE`                                       | 接続先が新しい出品を受け付けていない                                            |
+| 出品      | `TOO_MANY_POINTS_ITEMS`                                             | 名義とパッケージ・評価軸の組の数が上限を超えた。CSVではファイル全体の誤りとする |
+| CSVの行   | `POINTS_LINK_REQUIRED`                                              | `pointsConnectionId`が本人の有効な連携ではない                                  |
+| CSVの行   | `CSV_COLUMN_COUNT_MISMATCH`                                         | 見出しと列数が違う                                                              |
+| CSVの列名 | `CSV_HEADER_DUPLICATED`、`CSV_HEADER_MISSING`、`CSV_HEADER_UNKNOWN` | 列名が重複している、足りない、定義にない                                        |
+| CSVの全体 | `CSV_MALFORMED`                                                     | CSVの構文を解析できない                                                         |
+| CSVの全体 | `CSV_ENCODING_INVALID`                                              | UTF-8ではない                                                                   |
+| CSVの全体 | `CSV_NO_DATA_ROWS`、`CSV_TOO_MANY_ROWS`                             | データの行がない、行数の上限を超えた                                            |
 
 - 共通のエラーコードを定める。
   - `MALFORMED_REQUEST`、`AUTHENTICATION_REQUIRED`、`PERMISSION_DENIED`、`ACCOUNT_CLOSED`、`REQUEST_ORIGIN_REJECTED`、`RESOURCE_NOT_FOUND`、`METHOD_NOT_ALLOWED`、`CONTENT_TYPE_UNSUPPORTED`、`REQUEST_BODY_TOO_LARGE`、`VALIDATION_FAILED`、`VERSION_CONFLICT`、`CONFIRMATION_CHANGED`、`IDEMPOTENCY_KEY_REQUIRED`、`IDEMPOTENCY_KEY_REUSED`、`RATE_LIMITED`、`INTERNAL_ERROR`、`DEPENDENCY_UNAVAILABLE`とする。
@@ -3234,7 +3260,7 @@ flowchart TD
   - 配信する静的HTML、SPAの初期HTML、画面へのフォールバック、Workerが返すHTML・JSON・Problem Detailsを対象とする。
   - CSP、コンテンツ形式の推測防止、参照元情報の抑制、ブラウザ機能の制限、フレーム内表示の拒否、HSTSの設定値をそろえる。
 
-- Workerの応答にはHono標準の`secureHeaders()`を使い、デフォルト設定を基本とする。[Hono公式資料](https://hono.dev/docs/middleware/builtin/secure-headers)
+- Workerが生成する応答にはHono標準の`secureHeaders()`を使い、デフォルト設定を基本とする。[Hono公式資料](https://hono.dev/docs/middleware/builtin/secure-headers)
   - CSPとPermissions Policyだけを下記の値で明示して設定する。
   - HSTS・`X-Frame-Options`・`X-Content-Type-Options`・`Referrer-Policy`は、デフォルト設定を使う。
   - 静的配信ではビルド時に生成する`_headers`の共通ルール`/*`へ、デフォルトを含めて同じ応答ヘッダーと値を記載する。
@@ -3249,7 +3275,7 @@ flowchart TD
   - 静的生成したページとSPAの初期HTMLを含む、最終成果物の全HTMLを対象とする。
   - 全対象のHTML出力が確定してから、インラインスクリプトのハッシュを集約する。
   - WorkerのCSPは集約したハッシュを除いて、静的配信と同じ値にする。
-    - ハッシュはビルドのたびに変わり、Workerの応答はインラインスクリプトを含まないため、Workerには入れない。
+    - ハッシュはビルドのたびに変わり、Workerが生成する応答はインラインスクリプトを含まないため、Workerには入れない。
   - `{artifactInlineScriptHashes}`は、この集約したハッシュを表す。
   - `{appHost}`は、対象アプリのstaging・production・PRプレビューのホストを表す。
 
@@ -3832,6 +3858,8 @@ Better Authの回数制限のカウンターを保存する。
 
 - 順位と暫定の配分は保存せず、入札者ごとの最新の`bid`から求める。
 
+- 公開の一覧を新しい順に引けるように、`createdAt`に索引を設ける。
+
 - 出品履歴と、出品者として受けた評価を引けるように、`(sellerUserId, createdAt)`に索引を設ける。
 
 ### `bid`
@@ -3969,10 +3997,9 @@ Better Authの回数制限のカウンターを保存する。
   - `idempotencyKey`は一意にする。
 
 - 認可無効・残高不足の人の除外で内容が変わる場合も、計画は変えず、現在の要求を置き換える。
-  - 置き換えは、終了時の精算で、送信前に認可が無効と分かったときと、認可無効・残高不足の確定的な拒否を受けたときだけ行い、`rejectedUsers`への追記と同じ更新で、新しい`idempotencyKey`を保存し、`sentAt`を`NULL`に戻す。
+  - 置き換えは、終了時の精算で落札者を除外するときだけ行い、`rejectedUsers`への追記と同じ更新で、新しい`idempotencyKey`を保存し、`sentAt`を`NULL`に戻す。
   - 送信済みで結果が判明していない要求と、`SETTLED`の精算では置き換えない。
-  - 認可で拒否された全員のトークンを更新できた場合は、要求とキーを変えず、`sentAt`だけを`NULL`に戻す。
-  - 以前の送信に結果不明がない要求が`429`を受けた場合も、要求とキーを変えず、`sentAt`だけを`NULL`に戻す。
+  - 以前の送信に結果不明がない要求が、認可の拒否か`429`を受けた場合は、要求とキーを変えず、`sentAt`だけを`NULL`に戻す。
 
 - オークションと購入者から引けるように、`auctionId`と`pointsConnectionId`のそれぞれに索引を設ける。
 
@@ -4708,7 +4735,6 @@ markets-web-app/
   - Vite+が内部で使うlint-stagedは、直接設定するツールと区別する。
 
 - nuqsの役割は、TanStack Router標準の検索パラメータへまとめる。
-- cmdkの役割は、HeroUIの検索欄・一覧・モーダルへまとめる。
 - micromarkの直接採用は、react-markdownへまとめる。
   - react-markdownの内部依存にmicromarkが含まれる場合も、Marketsから直接呼ぶ処理とは区別する。
 
@@ -4781,19 +4807,20 @@ markets-web-app/
 
 - 環境ごとの変数とsecretは、次のとおりとする。
 
-| 名前                                             | 種類   | 内容                                               | 環境                  |
-| ------------------------------------------------ | ------ | -------------------------------------------------- | --------------------- |
-| `APP_ENV`                                        | 変数   | `mode`と同じ値。PRプレビューでは`staging`          | すべて                |
-| `APP_ORIGIN`、`APP_HOST`                         | 変数   | 画面のoriginとホスト                               | すべて                |
-| `POINTS_PROVIDERS`                               | 変数   | [Pointsの接続先](#接続先の設定)の一覧              | すべて                |
-| `ACCOUNTS_ORIGIN`、`ACCOUNTS_CLIENT_ID`          | 変数   | [Accountsの接続先](#accountsの接続先と鍵)          | すべて                |
-| `PREVIEW_WORKERS_SUBDOMAIN`                      | 変数   | PRプレビューのURLに使う`workers.dev`のサブドメイン | staging・PRプレビュー |
-| `BETTER_AUTH_SECRETS`                            | secret | 認証の署名と、保存するトークンの暗号化の鍵         | すべて                |
-| `POINTS_PROVIDER_KEYS`、`ACCOUNTS_PROVIDER_KEYS` | secret | 接続先ごとのクライアント認証とDPoPの秘密鍵         | すべて                |
-| `CLAIM_TOKEN_HMAC_KEY`                           | secret | 証明コードのハッシュの鍵                           | すべて                |
-| `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET`       | secret | GoogleログインのOAuthクライアント                  | すべて                |
-| `GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET`       | secret | GitHubログインのOAuthクライアント                  | すべて                |
-| `BASIC_AUTH_USERNAME`、`BASIC_AUTH_PASSWORD`     | secret | BASIC認証の資格情報                                | staging・PRプレビュー |
+| 名前                                             | 種類   | 内容                                                                      | 環境                  |
+| ------------------------------------------------ | ------ | ------------------------------------------------------------------------- | --------------------- |
+| `APP_ENV`                                        | 変数   | `mode`と同じ値。PRプレビューでは`staging`                                 | すべて                |
+| `APP_ORIGIN`、`APP_HOST`                         | 変数   | 画面のoriginとホスト                                                      | すべて                |
+| `OAUTH_PROXY_PRODUCTION_URL`                     | 変数   | OAuth Proxyが使うcallbackのorigin。本番とローカルでは`APP_ORIGIN`と同じ値 | すべて                |
+| `POINTS_PROVIDERS`                               | 変数   | [Pointsの接続先](#接続先の設定)の一覧                                     | すべて                |
+| `ACCOUNTS_ORIGIN`、`ACCOUNTS_CLIENT_ID`          | 変数   | [Accountsの接続先](#accountsの接続先と鍵)                                 | すべて                |
+| `PREVIEW_WORKERS_SUBDOMAIN`                      | 変数   | PRプレビューのURLに使う`workers.dev`のサブドメイン                        | staging・PRプレビュー |
+| `BETTER_AUTH_SECRETS`                            | secret | 認証の署名と、保存するトークンの暗号化の鍵                                | すべて                |
+| `POINTS_PROVIDER_KEYS`、`ACCOUNTS_PROVIDER_KEYS` | secret | 接続先ごとのクライアント認証とDPoPの秘密鍵                                | すべて                |
+| `CLAIM_TOKEN_HMAC_KEY`                           | secret | 証明コードのハッシュの鍵                                                  | すべて                |
+| `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET`       | secret | GoogleログインのOAuthクライアント                                         | すべて                |
+| `GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET`       | secret | GitHubログインのOAuthクライアント                                         | すべて                |
+| `BASIC_AUTH_USERNAME`、`BASIC_AUTH_PASSWORD`     | secret | BASIC認証の資格情報                                                       | staging・PRプレビュー |
   - [設定ファイルの公式資料](https://developers.cloudflare.com/cf/projects/cloudflare-config/)を参照する。
 
 - 共有テスト環境とPRプレビューは、同じテスト用D1を使う。
@@ -4867,6 +4894,7 @@ flowchart TD
     - 静的生成のビルド中の要求は、BASIC認証の対象外とする。
   - `assets.runWorkerFirst: true`で静的配信前にWorkerを実行し、BASIC認証を確認する。
   - 認証を通過した画面・静的ファイルの要求は、`env.ASSETS.fetch(request)`へ渡す。
+    - 応答には`_headers`の値が付いているため、`secureHeaders()`を掛けずにそのまま返す。
     - `env.ASSETS.fetch()`を経由した要求にも`assets.notFoundHandling`が適用され、静的ファイルが見つからない要求には本番と同じく`index.html`を返す。
   - APIとOAuth callbackは、それぞれに定めたSession・公開範囲で扱う。
   - 本番の画面・静的ファイルは、アプリの公開範囲と通常の認証で扱う。
@@ -5152,7 +5180,7 @@ flowchart TD
     - 1つのWorkerなら、host-onlyのセッションCookieのまま同一originのBFFを利用できる。
     - ブラウザから別サブドメインのAPIを直接呼ばない。
   - 疎結合にする対象は「UIとAPI」ではなく「PointsとMarkets」である。
-    - アプリ間はOAuth・OpenAPI定義・登録済みoriginへの外部HTTPS通信で連携し、各アプリの内部はフルスタックのWorkerとして簡潔に保つ。
+    - アプリ間はOAuthと登録済みoriginへの外部HTTPS通信で連携し、各アプリの内部はフルスタックのWorkerとして簡潔に保つ。
 
 ## v0.2.0からv0.2.1への変更
 
@@ -5193,11 +5221,11 @@ flowchart TD
 - `idempotency_result.id`を除き、`(actorUserId, operation, idempotencyKey)`を主キーにする。
 - Pointsの接続先・OAuthクライアントID・鍵は、Google・GitHubと同じく変数`POINTS_PROVIDERS`とWorker Secret`POINTS_PROVIDER_KEYS`に書き、接続先ごとの`points-{id}`をGeneric OAuthの認証元として登録する。`points_provider`、独自プラグイン`pointsLinking`、`/admin/points-connections`、`POINTS_KEY_ENCRYPTION_KEY`を除き、接続先の受け付けの停止は`acceptsNewAuctions`で行う。
 - メールなどの個人情報を保持しない。`user.email`は認証元の情報から作らないランダムなダミーの値とし、Google・GitHubの`account`の行にはトークン・有効期限・scopeを、Points連携の行には`idToken`を保存しない。
-- 精算の手動再試行を設けず、`settlement`の`manualRetryCount`・`manualRetryWindowStartedAt`を除く。自動の再試行で終わらなかった精算は`SETTLEMENT_FAILED`、その通知は`SETTLEMENT_FAILED`とする。
+- 精算の手動再試行を設けず、`settlement`の`manualRetryCount`・`manualRetryWindowStartedAt`を除く。自動の再試行で終わらなかった精算は`SETTLEMENT_FAILED`（送信する前に終わった即時購入は`FAILED_RESTORED`）、その通知は`SETTLEMENT_FAILED`とする。
 - 落札証明の検証画面は`/claims/verify`、詳細画面は`/claims/{claimId}`とし、`appAdmin`の`/admin/...`と分ける。
 - 落札証明・入札・オークション・精算のAPIも`/api/v1`配下に置く（`/api/v1/claims/...`、`/api/v1/auctions/...`、`/api/v1/settlements/...`）。
-- `idempotency_result`は結果の確定時だけ書き、`status`・`completedAt`・`responseContentType`を除く。`settlement`の`failureReasonCode`・`deadlineAt`（期限は`sentAt`から求める）、`notification.auctionId`、`auction_claim_token.externalPlatform`を除く。
-- `settlement.attemptCount`を除き、自動の再試行は期限（`sentAt`＋再送保証の1日）で止める。精算の状態から`SETTLEMENT_RETRYABLE`を除き、通信の失敗は`DEBITING`のまま同じ要求・キーで送り直す。
+- `idempotency_result`は結果の確定時だけ書き、`status`・`completedAt`・`responseContentType`を除く。`settlement`の`failureReasonCode`・`deadlineAt`（期限は、送信した後は`sentAt`、送信する前は`createdAt`から求める）、`notification.auctionId`、`auction_claim_token.externalPlatform`を除く。
+- `settlement.attemptCount`を除き、自動の再試行は期限（送信した後は`sentAt`、送信する前は`createdAt`に再送保証の1日を足した時刻）で止める。精算の状態から`SETTLEMENT_RETRYABLE`を除き、通信の失敗は`DEBITING`のまま同じ要求・キーで送り直す。
 - `account`に足していた`connectionStatus`・`tokenVersion`・`refreshLeaseOwner`・`refreshLeaseExpiresAt`を除く。連携の有効・無効はRefresh Tokenの有無で表し、解除と確定失効ではトークンを`NULL`にする。同時の更新は、Pointsの再送の猶予（30秒）で同じトークンを受け取る。
 - プライバシーポリシーの対象をMarketsにし、取得する情報・外部サービス・ブラウザ保存を、Marketsが扱う情報（認証元ID、表示名、Points連携のトークン、Accountsの外部アカウント、出品・入札・精算・評価、落札証明、ブラックカウント）と送受信先（Google・GitHub・Points・Accounts・Shields.io・Cloudflare）に合わせる。
 - 利用規約の対象をMarketsにし、含める内容をMarketsの機能（Points連携、Accounts連携、出品・入札・即時購入、精算、評価、落札証明、ブラックカウント、発送を扱わないこと）に合わせる。
@@ -5292,7 +5320,7 @@ flowchart TD
 - 入札の支払名義の誤りと、ポイント額の桁数の超過のエラーを定める。
 - 精算が失敗で終わった画面では、Pointsのポイント増減履歴の確認を案内する。
 - Points連携のscopeを`openid offline_access points:read points:edit`とする。
-- DPoPの鍵は通常の鍵の更新では替えず、替えた場合は再認可を求める。
+- DPoPの鍵は通常の鍵の更新では替えず、替えた場合は、運営者がその接続先のトークンを`NULL`にして再認可を求める。
 - 解除の途中で更新されたトークンは保存しない。
 - 決済履歴のURLを`/me/histories/settlements`とする。
 - 落札のバッジの`message`の並びと日時の書式を定める。
@@ -5300,3 +5328,8 @@ flowchart TD
 - 外部サービスの失敗は`503 DEPENDENCY_UNAVAILABLE`、有効な連携がない要求は`403 POINTS_LINK_REQUIRED`にそろえる。
 - 入力項目がない更新の要求では`{}`を送る。
 - 環境ごとの変数とsecretの一覧を定める。
+- 自動入札は、上限が自分の現在の入札額より1単位以上高ければ、現在価格にかかわらず到達額を計算する。
+- 落札証明の検証と詳細の応答に`isSeller`を加え、ほかの人の出品の落札証明であることを画面に示す。
+- バッジを見た出品者は、精算の画面から開いた落札者のプロフィールで本人を確かめる。
+- 認可の拒否を受けた精算は、Access Tokenを更新する前に送信前へ戻す。
+- 利用規約に、結果を確かめられないまま精算が終わった場合の扱いを含める。プライバシーポリシーに、管理者の権限、退会の状態、お知らせの送信者、認証の一時的な情報を加える。
