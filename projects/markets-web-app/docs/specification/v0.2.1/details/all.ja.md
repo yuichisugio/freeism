@@ -299,7 +299,7 @@
   - 延長のきっかけになる入札を受理した時点で、`endsAt`までの残り時間が`extensionThresholdSeconds`以下で、延長した回数が`maxExtensions`より少なければ、1回延長する。
   - 新しい終了時刻は、延長前の`endsAt`に`extensionDurationSeconds`を足した時刻とする。
   - `extensionThresholdSeconds`と`extensionDurationSeconds`は1〜3,600、`maxExtensions`は1〜100の整数とする。
-  - 即時購入の結果が判明したときの自動入札の計算では、延長しない。
+  - 即時購入の結果が判明したときと、自動入札を取り消したときの自動入札の計算では、延長しない。
 
 ### 設定項目の更新
 
@@ -551,7 +551,7 @@
 
 - `QUERY /api/v1/auctions/{auctionId}/bids`（`listBids`）
   - 入札履歴を、新しい順に20件ずつ返す。
-  - 各要素は、入札者の`userId`・`name`と、`priceTickCount`・`quantity`・`bidType`・`bidAt`とする。
+  - 各要素は、入札者の`userId`・`name`と、`reachedSequence`・`priceTickCount`・`quantity`・`bidType`・`bidAt`とする。
 
 - ウォッチリストへの追加は`PUT /api/v1/me/watchlist/{auctionId}`（`addWatchlistItem`）、解除は`DELETE /api/v1/me/watchlist/{auctionId}`（`removeWatchlistItem`）で行う。
   - 本人認証を必須とし、成功時は`204`を返す。
@@ -684,11 +684,13 @@
   - その希望数量を受け取れる順位にギリギリなれる額を入札する
   - 上限の変更と、自動入札の取消を入札画面からできる。
   - 取消は`DELETE /api/v1/auctions/{auctionId}/auto-bid`（`deleteAutoBid`）で行い、成功時は`204`を返す。設定がない場合も`204`とし、受理済みの入札は残る。
-    - オークションが`OPEN`でなければ、`409 AUCTION_NOT_OPEN`で拒否する。
+    - オークションが`OPEN`でないか、サーバー時刻が`endsAt`以後なら、`409 AUCTION_NOT_OPEN`で拒否する。
   - 上限は本人以外へ公開しない。
   - 新しい入札が生まれない上限の変更と取消では、`auction.version`を増やさない。
 
-- 入札・上限の変更・即時購入の結果の確定のたびに、サーバーが自動入札の到達額をまとめて計算する。
+- 入札・上限の変更・自動入札の取消・即時購入の結果の確定のたびに、サーバーが自動入札の到達額をまとめて計算する。
+  - 取消では、本人の上限を消してから、残る自動入札を計算する。
+    - 本人の上限が消えると暫定の配分の決まり方が変わり、ほかの人の到達額が上がる場合があるためである。
   - 自動の増額では、途中の額は記録せず、1回の計算につき、額が上がった人の最終の到達額だけを1人1件の入札として記録する。
     - 手動の価格の入札は、自動の増額より先に、別の1件として記録する。
     - 上限だけで新しく入札した人は、最初の額から上がらなくても1件を記録する。
@@ -982,7 +984,7 @@ flowchart TD
   - 状態が`DEBITING`の間は、ブラウザが次のAPIを5秒ごとに呼ぶ。
   - 状態が`SETTLEMENT_FAILED`なら、落札者・購入者に本人の必要額を表示し、引き落とされていないかをPointsのポイント増減履歴で確かめるように案内する。
     - 結果が分からないまま期限に達した精算では、引き落としが済んでいる場合があるためである。
-    - 即時購入の購入者が残高不足か認可無効で除かれた場合は、その理由も表示する。
+  - 状態が`FAILED_RESTORED`なら、購入者に購入が成立しなかったことを表示し、残高不足か認可無効で除かれた場合は、その理由も表示する。
 
 - 出品者が落札者を確かめられるように、落札者の表示名から[プロフィール](#プロフィール)を開けるようにする。
 
@@ -1072,6 +1074,7 @@ flowchart TD
 		"eventType": "BID",
 		"userId": "Uakgb_J5m9g-0JDMbcJqL",
 		"name": "Example Bidder",
+		"reachedSequence": 12,
 		"priceTickCount": "16",
 		"quantity": 2,
 		"bidType": "AUTO"
@@ -1081,9 +1084,11 @@ flowchart TD
 
 - `data`は、D1のコミット時に`bid`・`auction`・`user`から作る、公開できる差分とする。
   - `eventType`を必ず入れる。
-  - `BID`は、入札者の`userId`と表示名`name`、到達した`priceTickCount`、`quantity`、`bidType`を入れる。
+  - `BID`は、入札者の`userId`と表示名`name`、`reachedSequence`、到達した`priceTickCount`、`quantity`、`bidType`を入れる。
   - 自動入札の上限、支払名義、残高は入れない。
   - 購読者は、この入札を入札履歴へ足し、その入札者の公開中の入札額と数量をこの値へ置き換える。
+    - 入札履歴では、`reachedSequence`が同じ入札を1件として扱う。
+      - 取り直した入札履歴に同じ入札が入っている場合に、二重に表示しないためである。
   - 暫定の順位は、読み込み済みの入札状態にこの差分を反映して求める。
   - `STATUS_CHANGED`は`status`を入れる。
   - `EXTENDED`は`endsAt`と`extensionCount`を入れる。
@@ -1094,6 +1099,9 @@ flowchart TD
 - イベントは、その出来事のコミットの後の`version`を持つ。
   - 1回のコミットで生まれた複数のイベントは、同じ`version`とする。
   - クライアントは、`version`が2以上進んだときに欠落と判断する。
+  - 取り直しの間に届いたイベントは、オークションの現在の状態と入札履歴の両方がそろってから、届いた順に反映する。
+  - 取り直したオークションの`version`以下のイベントは、入札履歴へ足すだけとし、オークションの現在の状態へは反映しない。
+    - 取り直した`version`より新しければ、同じ`version`の複数のイベントもすべて反映する。
 
 - 入札履歴は、読み取り時に`bid`から作る。
   - 接続が開いたとき（初回と再接続）と、`version`の欠落を検知したときは、クライアントがオークションの現在の状態と入札履歴を取り直す。
@@ -1320,7 +1328,7 @@ flowchart TD
 - 自動通知は、出来事を確定した業務変更と同じD1の確定単位で保存する。
   - 入札の通知はAuctionRoomの入札の確定、精算の通知は精算の状態の更新と一緒に保存する。
 
-- `BID_OUTBID`は、入札の確定と即時購入の結果の確定で、自動入札の計算後の配分を直前の配分と比べて決める。
+- `BID_OUTBID`は、入札・自動入札の取消・即時購入の結果の確定で、自動入札の計算後の配分を直前の配分と比べて決める。
   - 即時購入の結果の確定では、数量を確保する前の配分と比べる。
 
 - `BID_OUTBID`は、同じオークションで本人の未読の`BID_OUTBID`があれば新しく作らず、その通知の受信日時を更新する。
@@ -1950,6 +1958,7 @@ flowchart TD
 - 退会した本人が同じGoogle・GitHubでログインすると、再開画面`/account/reopen`へ案内する。
   - 画面は、業務APIの`403 ACCOUNT_CLOSED`を受けたときも、`/account/reopen`へ移る。
   - `CLOSED`の本人には、再開、ログアウト、アカウントの切り替えと、公開ページの閲覧だけを許す。
+    - Better Authの`hooks.before`で、`CLOSED`の本人の`/link-social`と`/unlink-account`を`403 ACCOUNT_CLOSED`で拒否する。
   - 共通ヘッダーは、`CLOSED`の本人では通知を取得しない。
 
 - 本人が再開画面で確認し、`POST /api/v1/me/reopening`（`reopenAccount`）で再開を確定する。
@@ -2029,7 +2038,6 @@ flowchart TD
 ## 利用規約
 
 - 次のサイトを参考にする。
-  - [https://www.hayabusatrip.com/](https://www.hayabusatrip.com/)
   - [https://nani.now/ja/terms](https://nani.now/ja/terms)
 
 - 次のテンプレートを使う。
@@ -2080,7 +2088,6 @@ flowchart TD
   - 日本語と英語の扱いは、多言語に対応の章のとおりとする。
 
 - 次のサイトを参考にする。
-  - [https://www.hayabusatrip.com/](https://www.hayabusatrip.com/)
   - [https://nani.now/ja/terms?tab=privacy](https://nani.now/ja/terms?tab=privacy)
 
 - 次のテンプレートを使う。
@@ -2138,7 +2145,7 @@ flowchart TD
   - Better Authのクライアントが、ログイン状態の変化を同じブラウザの別のタブへ知らせるため、`localStorage`の`better-auth.message`へ出来事の種類・ランダムなID・時刻を書き込む。
   - 表示言語は、同じブラウザの`localStorage`の`freeism-language`へ保存する。
   - 落札証明の検証の途中でログインするときは、証明コードを`sessionStorage`へ一時的に保存し、検証が終わったら消す。
-  - 初回登録やPoints連携の後に元の画面へ戻れるように、画面のパスを`sessionStorage`へ一時的に保存し、その画面を開いたときに消す。
+  - 初回登録やPoints連携の後に元の画面へ戻れるように、画面のパスを`sessionStorage`へ一時的に保存し、その画面を開いたときと、別アカウントの追加を始めるときに消す。
   - 認証と表示設定の保存を、広告目的の追跡と区別して説明する。
   - HTTPSによる通信保護、本人認証、管理権限と閲覧の範囲の検証を行う。
   - Marketsが出力する運用ログの項目と、ログに出さない情報は、[ログとメトリクス](#ログとメトリクス)に従う。
@@ -2303,7 +2310,8 @@ flowchart TD
   - 初回登録では、そのボタンから登録することで利用規約に同意する旨を表示する。
   - 認証は同じタブで認証元の画面へ移動する。通常ログイン・別アカウント追加・ログイン手段の連携では、両認証元へ`prompt=select_account`を送り、毎回アカウント選択を要求する。
   - 認証開始前に、未保存入力と未確定の確認結果を破棄することを案内する。認証開始時に破棄し、成功・中止・失敗のいずれでも復元しない。
-  - 通常ログイン成功後は、Markets内の開始した画面へ戻る。権限がなければホームへ移動し、未確定操作は自動実行しない。
+  - 通常ログイン成功後は、Markets内の開始した画面へ戻り、未確定操作は自動実行しない。
+    - その画面を見る権限がなければ、権限がないことか、見つからないことを、その画面で表示する。
   - 初回登録やPoints連携の後にリンクで戻れるように、通常ログインを始めた画面と、連携の画面へ移る前のオークションの画面のパスを、`sessionStorage`へ保存する。
     - 保存したパスの画面を開いたときと、別アカウントの追加を始めるときに消す。
     - 認証エラー画面から始めたログインでは、保存済みのパスを変えない。
@@ -2552,6 +2560,8 @@ betterAuth({
 - コールバックは、Generic OAuthの標準処理で検証して連携を保存する。
   - state・`iss`・PKCE・ID Tokenの検証は、標準処理に任せる。
   - 認可コードの交換は`getToken`で行い、接続先の鍵で`private_key_jwt`のclient assertionとDPoP proofを付ける。
+  - `getToken`では、応答のscopeに`openid offline_access points:read points:edit`がすべて含まれ、Refresh Tokenがあることを確かめ、足りなければ連携を失敗にする。
+    - 引き落としの権限がない連携で入札すると、終了後のトークンの更新が失敗し続け、精算全体が終わらないためである。
   - `getUserInfo`は、検証済みのID Tokenから`sub`だけを返し、メールを返さない。
   - `allowDifferentEmails: true`により、Markets本人のメールと照合しない。
   - 検証に成功したら、標準の`linkSocial`のコールバック処理が、開始した本人の`account`の行を作成または更新する。
@@ -2599,6 +2609,7 @@ sequenceDiagram
   - PointsのトークンをMarketsのCookie、ブラウザのJavaScript、`localStorage`、セッションのペイロード、Problem Details、ログへ出さない。
 
 - Access Tokenの期限が切れたら、保存済みのRefresh Tokenで更新し、新しいAccess TokenとRefresh Tokenへ暗号化して置き換える。
+  - 更新では、連携のときの認可要求と同じscopeを送る。
   - 同じ連携の更新が同時に起きても、Pointsは入れ替え済みのRefresh Tokenによる30秒以内の再送に同じ応答を返すため、先に保存した更新のトークンをどの処理でも使える。
   - 更新の応答を受け取れなかったときと、D1の失敗で新しいトークンを保存できなかったときは、同じ処理の中で、最初の送信から30秒以内に、同じRefresh Token・scope・resource・DPoPの鍵で再送する。
   - 30秒以内に更新を終えられなければ、次の機会に、保存済みのRefresh Tokenで更新する。最初の要求がPointsに届いていた場合は`invalid_grant`になり、[再認可](#解除と再認可)を求める。
@@ -2716,6 +2727,7 @@ flowchart TD
   - 認可要求では、scope`openid`と`prompt=consent`を指定し、`resource`は付けない。
   - 認証元のほかの設定、認可コードの交換、本人情報の扱い、失敗時の戻し方、PRプレビューでの扱いは、[Pointsの連携](#連携の開始)と同じとする。
   - 認可コードの交換で受け取ったトークンは保存しない。
+  - Pointsの連携で行う、応答のscopeとRefresh Tokenの確認は、Accountsでは行わない。
 
 - 外部アカウントは、連携が成功して設定画面へ戻ったときと、本人が「情報を更新」を押したときに取得する。
   - 画面は、本人のAccounts連携ごとに`refreshAccountsConnection`を呼ぶ。
@@ -2740,6 +2752,7 @@ flowchart TD
 
 - `/settings/accounts-connection`に、連携したAccountsユーザーと、取得済みの外部アカウントを表示する。
   - 本人の操作で、連携・情報の更新・解除を行う。
+  - リンクだけで証明した、ユーザー名のないURLは、取得の対象にならないことを案内する。
 
 - 本人の連携は、次のAPIで扱う。
   - 本人認証を必須とし、ほかの人の連携には`404 RESOURCE_NOT_FOUND`を返す。
@@ -3139,7 +3152,7 @@ flowchart TD
 - 共通のエラーコードを定める。
   - `MALFORMED_REQUEST`、`AUTHENTICATION_REQUIRED`、`PERMISSION_DENIED`、`ACCOUNT_CLOSED`、`REQUEST_ORIGIN_REJECTED`、`RESOURCE_NOT_FOUND`、`METHOD_NOT_ALLOWED`、`CONTENT_TYPE_UNSUPPORTED`、`REQUEST_BODY_TOO_LARGE`、`VALIDATION_FAILED`、`VERSION_CONFLICT`、`CONFIRMATION_CHANGED`、`IDEMPOTENCY_KEY_REQUIRED`、`IDEMPOTENCY_KEY_REUSED`、`RATE_LIMITED`、`INTERNAL_ERROR`、`DEPENDENCY_UNAVAILABLE`とする。
   - `403 PERMISSION_DENIED`は、認証済みだが対象の権限がない場合とする。本人が閲覧できない対象では、`404 RESOURCE_NOT_FOUND`を返す。
-  - `403 ACCOUNT_CLOSED`は、退会済みの本人が、公開情報の取得と再開を除く業務APIを呼んだ場合とする。
+  - `403 ACCOUNT_CLOSED`は、退会済みの本人が、公開情報の取得と再開を除く業務APIか、Better Authの`/link-social`・`/unlink-account`を呼んだ場合とする。
   - `409 VERSION_CONFLICT`は、要求の`expectedVersion`が現在の`version`と違う場合とする。
   - `409 CONFIRMATION_CHANGED`は、確定時に計算し直した確認項目が`validationHash`と一致しない場合とする。画面は確認の`QUERY`を呼び直す。
   - 操作固有のコードには、`BID_TOO_LOW`、`BUY_NOW_PENDING`、`POINTS_UNLINK_BLOCKED`など、各操作で定めた値を使う。
@@ -3199,7 +3212,7 @@ flowchart TD
   - QUERYと標準のGET・HEADでは要求しない。
   - 内部の項目名は`idempotencyKey`とする。
   - HTTPメソッドの冪等性と、Marketsが業務結果を保存して返す処理を区別する。
-  - `Idempotency-Key`はMarketsの補足ルールとする。[IETF文書](https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/)は2026-10-07時点で期限切れの草案として掲載されている。
+  - `Idempotency-Key`はMarketsの補足ルールとする。[IETF文書](https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/)はRFCになっていない草案である。
 
 - 二重処理防止と再送応答の結果は、D1の`idempotency_result`へ保存する。
   - 本人の操作はユーザーID・操作種別・冪等性キーの組で識別する。
@@ -3317,7 +3330,7 @@ flowchart TD
   - 静的生成したページとSPAの初期HTMLを含む、最終成果物の全HTMLを対象とする。
   - 全対象のHTML出力が確定してから、インラインスクリプトのハッシュを集約する。
   - WorkerのCSPは集約したハッシュを除いて、静的配信と同じ値にする。
-    - ハッシュはビルドのたびに変わり、Workerが生成する応答はインラインスクリプトを含まないため、Workerには入れない。
+    - ハッシュはビルドのたびに変わり、CSPを付けるWorkerの応答はインラインスクリプトを含まないため、Workerには入れない。
   - `{artifactInlineScriptHashes}`は、この集約したハッシュを表す。
   - `{appHost}`は、対象アプリのstaging・production・PRプレビューのホストを表す。
 
@@ -3793,6 +3806,8 @@ Google・GitHubのログイン、Points連携、Accounts連携をこのテーブ
     - `accountName`は、ユーザー名とする。なければ`null`とする。
     - `url`は、`identifiers`の最初のURLとする。なければ`null`とする。
     - `verifiedAt`は、`verifications`の`verifiedAt`のうち最も古い日時とする。
+  - ユーザー名がなく、`verifiedAt`のある証明が`bidirectional_link`だけの外部アカウントは、保存しない。
+    - リンクの証明は、他人の記事へのコメントに本人のURLがあるだけでも成立し、ページの所有を示さないためである。
   - 解除では行を削除する。
 
 - Points連携のAccess TokenとRefresh Tokenは、Better Auth標準の`account.encryptOAuthTokens: true`で暗号化してD1へ保存する。
@@ -3894,7 +3909,7 @@ Better Authの回数制限のカウンターを保存する。
 - `buyNowPriceTickCount`は、`packageTick`の非負の整数個分とする。
 
 - `currentPrice`は、[現在価格](#落札)を一覧の表示と絞り込みに使うために保存する。
-  - 入札の確定と、即時購入の確保・確定・復元で、同じD1の原子処理で更新する。
+  - 入札と自動入札の取消の確定と、即時購入の確保・確定・復元で、同じD1の原子処理で更新する。
 
 - 終了延長の3列（`extensionThresholdSeconds`・`extensionDurationSeconds`・`maxExtensions`）は任意とし、開始前に固定する。
   - 延長する場合は3つすべてを持つ。
@@ -4700,7 +4715,7 @@ markets-web-app/
   - 整形はOxfmt、静的解析はOxlintをVite+から実行する。
   - コミット前検査は、Vite+標準のフック管理と`vp staged`で行う。[公式資料](https://viteplus.dev/guide/commit-hooks)を参照する。
   - 公式の`vp migrate`はモノレポ全体を移すため、Marketsの依存だけを更新するときは実行しない。[公式移行手順](https://viteplus.dev/guide/migrate)
-  - Vite+の更新時は`vite`のaliasも同じバージョンの`@voidzero-dev/vite-plus-core`へそろえる。
+  - Vite+の更新時は、`vite`のaliasを、そのVite+が`dependencies`で指定する`@voidzero-dev/vite-plus-core`のバージョンへそろえる。
 
 - 開発時とCIの書式の検査・静的解析・型検査には、`vp check`を使う。
   - ワークスペースルートの`vite.config.ts`の`lint.options`に、`typeAware: true`と`typeCheck: true`を設定する。
@@ -4723,6 +4738,8 @@ markets-web-app/
   - VitestはVite+に同梱されたものを使い、テストAPIは`vite-plus/test`から読み込む。
   - Vitest本体・snapshot・utilsはVite+の内部依存として扱う。
   - 設定は`vite.config.ts`の`test`へまとめ、実行環境ごとにVitest標準のプロジェクトを分ける。
+    - `cloudflare()`・`tanstackStart()`などビルド用のプラグインは、`process.env.VITEST`がある場合は読み込まない。
+      - テストのときにも動くと、`vp test`が起動に失敗するためである。
   - 通常の実行とCIには`vp test`、変更の監視には`vp test watch`、カバレッジの計測には`vp test run --coverage`を使う。[Vite+公式資料](https://viteplus.dev/guide/test)
   - 実行するプロジェクトは`--project`で選び、単体テスト、ビルド、結合テストの順に進める。
   - カバレッジの計測にはWorkers内のテストに対応するIstanbulを使い、`@vitest/coverage-istanbul`を同梱Vitestと同じバージョンで追加する。[Cloudflare公式資料](https://developers.cloudflare.com/workers/testing/vitest-integration/known-issues/#coverage)、[Vite+公式資料](https://viteplus.dev/guide/vitest-v5#entry-points-and-packages)
@@ -4819,13 +4836,8 @@ markets-web-app/
 
 - Webサービス紹介サイトへの掲載は、今後の検討候補とする。
   - [Service Safari](https://www.service-safari.com/)
-  - [startapp](http://startapp.jp/)
   - [applishow](https://applishow.com/)
-  - [eightbit](http://creators.eightbit.jp/)
-  - [webatume](http://webatume.net/)
-  - [tsukutter](http://inajob.dip.jp/tsukutter/)
   - [seekups](https://seekups.seekgeeks.net/)
-  - [eggineer](https://www.eggineer.com/)
 
 - Sentryによるエラー通知は、今後の検討候補とする。
   - 導入する場合は例外を一箇所に集め、利用者・リリース・環境を付けて本番の例外を追う。
@@ -4852,6 +4864,7 @@ markets-web-app/
   - アカウントIDは`accountId`に書く。
   - `AuctionRoom`は、`worker.exports`に`exports.durableObject({ storage: "sqlite" })`で宣言する。
   - `AUCTION_ROOMS`は、`bindings.durableObject()`で同じ`mode`のWorkerの`AuctionRoom`につなぐ。
+    - 生成される`Env`の型には`AuctionRoom`のメソッドが出ないため、受け取る1か所で`DurableObjectNamespace<AuctionRoom>`へ変換する。
   - 変数の`APP_ENV`は`mode`と同じ値とし、BASIC認証の適用と、本番ビルドの仮の値の検査に使う。
   - PRプレビューの`APP_ENV`は`staging`とする。
   - 設定ファイルで書けない一度だけの操作（通知の作成など）は、運用の文書に書いた`cf`のコマンドで行う。
@@ -4900,7 +4913,18 @@ markets-web-app/
   - `start.ts`の`createStart()`で`defaultSsr: false`とし、経路は既定でサーバーで描画しない。静的生成するページの経路だけ`ssr: true`として、本文を含むHTMLを出力する。[公式資料](https://tanstack.com/start/latest/docs/framework/react/guide/selective-ssr)
     - 親の経路が`false`なら子の経路もサーバーで描画しないため、全体の枠（root）の経路も`ssr: true`とする。
 
-- 静的HTMLは、TanStack Startの静的生成の後に動くViteのプラグイン（`buildApp`の`order: "post"`）で、静的ファイルの出力先の全HTMLを読んで収集する。[公式資料](https://vite.dev/guide/api-environment-frameworks#environments-during-build)
+- 静的生成では、ビルドしたWorkerに画面を要求して描画する。
+  - Workerは、`env.ASSETS.fetch(request)`が`404`を返した画面の要求だけを、`@tanstack/react-start/server-entry`に渡して描画する。
+  - `404`になるのは、静的ファイルがまだないビルド時の静的生成と、開発サーバーの場合である。
+  - 描画した応答には、`secureHeaders()`を掛けない。
+    - インラインスクリプトを含むため、ハッシュのないWorkerのCSPでは動かなくなるためである。
+  - `@tanstack/react-start/server-entry`は、使うときに動的に読み込む。
+    - 静的に読み込むと、Workers内のテストが`src/backend/server.ts`を読み込めないためである。
+
+- 静的HTMLは、TanStack Startの静的生成の後に動くViteのプラグインで、静的ファイルの出力先の全HTMLを読んで収集する。[公式資料](https://vite.dev/guide/api-environment-frameworks#environments-during-build)
+  - プラグインには`enforce: "post"`と`buildApp`の`order: "post"`を付け、`plugins`で`tanstackStart()`より後ろに並べる。
+    - TanStack Startの静的生成も同じ指定のプラグインで動くため、どれかが欠けると、HTMLができる前に収集してしまうためである。
+  - HTMLを1件も収集できなければ、ビルドを失敗にする。
   - 収集したHTMLは、最終成果物の全HTMLを確認してCSPのハッシュを生成するために使う。
   - SPAの初期HTMLも含め、ハッシュ生成とヘッダー設定は[セキュリティヘッダー](#セキュリティヘッダー)に従う。
 
@@ -4908,7 +4932,7 @@ markets-web-app/
   - `cloudflare.config.ts`の`worker.assets`で、`notFoundHandling: "single-page-application"`、`htmlHandling: "auto-trailing-slash"`とする。[公式資料](https://developers.cloudflare.com/workers/static-assets/routing/single-page-application/)
   - 静的HTMLの末尾スラッシュはStatic Assets、画面のURLはTanStack Routerの標準機能で扱う。
 
-- 本番とローカルでは静的ファイルを先に配信する。
+- 本番では静的ファイルを先に配信する。
   - `assets.runWorkerFirst: ["/api/*"]`とし、APIの要求はWorkerを先に実行する。
   - 末尾にスラッシュのない`/api`は、この配列に一致しない。
   - 静的ファイルが見つからない要求には、Workerを起動せずに`index.html`を返し、ブラウザがSPAを描画する。
@@ -4920,7 +4944,7 @@ markets-web-app/
 
 ```mermaid
 flowchart TD
-  A["本番・ローカルへのHTTP要求"] --> B{"APIか"}
+  A["本番へのHTTP要求"] --> B{"APIか"}
   B -->|はい| C["Workerで処理する<br/>存在しないAPIは404"]
   B -->|いいえ| D{"静的ファイルがあるか"}
   D -->|はい| E["Static Assetsから配信"]
@@ -4953,6 +4977,7 @@ flowchart TD
   - BASIC認証の`401`は`app.onError()`で変換せず、`basicAuth()`の応答をそのまま返す。
     - 変換すると`WWW-Authenticate`が消え、ブラウザが認証の入力欄を出さないためである。
   - 認証を通過した画面・静的ファイルの要求は、`env.ASSETS.fetch(request)`へ渡す。
+    - `404`が返った画面の要求は、[静的生成](#画面静的ファイルビルド)の処理で描画する。
     - 応答には`_headers`の値が付いているため、`secureHeaders()`を掛けずにそのまま返す。
     - `env.ASSETS.fetch()`を経由した要求にも`assets.notFoundHandling`が適用され、静的ファイルが見つからない要求には本番と同じく`index.html`を返す。
   - APIとOAuth callbackは、それぞれに定めたSession・公開範囲で扱う。
@@ -5000,13 +5025,15 @@ flowchart TD
 - GitHub Actionsは、PRの作成・更新・再開時に検査と配信を行う。
   - Marketsに影響する変更を対象とし、`web-app-staging`の配信用資格情報を使う。
   - [配信前の共通検査](#自動配信と設定の管理)を行う。
+  - 配信の前に`pnpm run openapi:generate`を実行する。
+    - `cf previews deploy`は、`pnpm run build`を通らずにビルドするためである。
   - 環境変数`PR_NUMBER`を渡し、`cf previews deploy --preview-name markets-pr-<PR番号>`で、同じプレビュー名へ配信する。[公式資料](https://developers.cloudflare.com/cf/projects/#deploy-a-preview)
     - staging本体の稼働コードは維持する。
   - 配信後に、未認証の画面の要求が`401`を返すことを確かめ、BASIC認証の設定漏れを見つける。
 
 - GitHub Actionsは、PR終了時にプレビューを削除する。
-  - マージ済み・未マージの両方で、同じプレビュー名を指定して`cf previews delete`を実行する。
-    - 非対話の実行では、破壊的なコマンドは`--force`がないと中断するため、プレビュー名の渡し方と`--force`の要否を実装時に`--help`で確かめる。[CIの公式資料](https://developers.cloudflare.com/cf/ci/)
+  - マージ済み・未マージの両方で、`cf previews delete markets-pr-<PR番号> --worker markets-worker-staging --force`を実行する。
+    - 非対話の実行では、破壊的なコマンドは`--force`がないと中断するためである。[CIの公式資料](https://developers.cloudflare.com/cf/ci/)
   - 対象プレビューだけを削除し、共有D1のデータとstaging本体を保持する。
   - 再開したPRは、同じ名前で再作成する。
 
@@ -5122,9 +5149,13 @@ flowchart TD
     - 戻す時点より後に作成・更新された`settlement`の行と、その精算に使う`auction`・`bid`の行
     - `user`と`account`のすべての行
       - 古いRefresh Tokenに戻ると、開催中のオークションの入札者が認可無効で除かれるためである。
-  - 戻した後に、`user`・`account`、足りない`bid`、`auction`、`settlement`の順に書き戻す。
+  - 戻した後に、控えにない`account`の行と、`session`のすべての行を削除する。
+    - 解除したAccounts連携と、退会やログイン停止で失効させたセッションが、復活しないようにするためである。
+    - 同じAccountsユーザーをつなぎ直していると、古い行が残ったままでは、一意制約により控えた行を書き戻せないためでもある。
+    - 利用者には、もう一度ログインしてもらう。
+  - 続けて、`user`・`account`、足りない`bid`、`auction`、`settlement`の順に書き戻す。
     - `auction`が`OPEN`でなくなると`bid`を追加できないため、`auction`の最後の状態は`bid`の後に書く。
-    - 戻した時点に`auction`の行がなければ、先に`OPEN`の状態で作る。
+    - 戻した時点に`auction`の行がないか、状態が`SCHEDULED`なら、先に、控えた行の内容を`OPEN`の状態で書く。
   - 引き落とし済みの精算が`SETTLED`であることを確かめてから再開する。
 
 ### 基盤のセキュリティと運用監視
@@ -5280,7 +5311,7 @@ flowchart TD
 - 拒否された人は`settlement.rejectedUsers`に追記し、計算し直すときの除外とブラックカウントはそこから求める。Pointsへ送る`winners`は保存せず、精算計画と拒否の記録から求める。
 - WebSocketの`data`と入札履歴は、`bid`・`auction`・`user`から作る。
 - 退会では`user`の行とGoogle・GitHubのログインの対応を残し、本人だけのデータを削除する。共有する取引の記録は残して本人の表示名を「仮ユーザー」に置き換え、ブラックカウントは退会後も引き継ぐ。`profileStatus`は`ACTIVE`と`CLOSED`の2つとする。
-- 計算条件は`auction`の列に保存し、構成する評価軸はJSONの`pointPackageComponents`にまとめる。精算計画は保存せず、変えない行から求める。終了時点の入札の集合は`bid`と`auction.endsAt`から求める。CSVエクスポートは提供しない。障害の通知はCloudflareのNotificationを使い、5xx率と使用量はダッシュボードで確認する。WebSocketの接続数のスロットは保存しない。精算の補助的な外向き接続に同時6件の上限は設けない。WebSocketのattachmentは使わない。公開イベントに`bidSeq`は持たない。WebSocketの`data`には、入札なら入札者と到達価格・数量・`bidType`、状態変化なら`status`、延長なら`endsAt`と`extensionCount`、残数量の変化なら`remainingQuantity`と`buyNowPending`を入れる。
+- 計算条件は`auction`の列に保存し、構成する評価軸はJSONの`pointPackageComponents`にまとめる。精算計画は保存せず、変えない行から求める。終了時点の入札の集合は`bid`から求める。CSVエクスポートは提供しない。障害の通知はCloudflareのNotificationを使い、5xx率と使用量はダッシュボードで確認する。WebSocketの接続数のスロットは保存しない。精算の補助的な外向き接続に同時6件の上限は設けない。WebSocketのattachmentは使わない。WebSocketの`data`には、入札なら入札者と到達価格・数量・`bidType`、状態変化なら`status`、延長なら`endsAt`と`extensionCount`、残数量の変化なら`remainingQuantity`と`buyNowPending`を入れる。
 - アプリ内通知に、入札・終了・精算・即時購入・Points連携・評価の自動通知を加える。
 - AuctionRoomのアラームは、D1のコミット後の設定とAuctionRoomへの通知で更新し、通知の取りこぼしは5分ごとのCronで回収する。
 - `auction_claim_token`は精算と落札者の組ごとに1件とし、詳細画面とAPIは`claimId`で指す。再発行では`tokenHash`を置き換える。
@@ -5414,3 +5445,9 @@ flowchart TD
 - D1を過去の時点へ戻すときに、精算の記録を引き継ぐ手順を定める。
 - 配信用のビルドは`vp build --mode`で行い、`cf`は成果物の配信に使う。
 - 初回登録とPoints連携の後に、始めた画面へ戻るリンクを表示する。
+- Points連携のコールバックで、必要なscopeとRefresh Tokenがそろっていることを確かめる。
+- 自動入札の取消でも、残る自動入札の到達額を計算する。
+- 入札履歴とWebSocketの`BID`に`reachedSequence`を加え、同じ入札を二重に表示しない。
+- リンクだけで証明した、ユーザー名のない外部アカウントは、Accountsから取り込まない。
+- 退会済みの本人のログイン手段の追加と、連携の追加・解除を拒否する。
+- 静的生成の描画を、静的ファイルがない場合だけTanStack Startに渡す。
