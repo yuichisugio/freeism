@@ -90,6 +90,20 @@ describe("Better Authの回数制限", () => {
       message: "Too many requests. Please try again later.",
     });
   });
+
+  it("Tokenの発行は、同じ接続元から60秒に20回を超えて受け付ける", async () => {
+    const server = new TestBrowser("198.51.100.3");
+
+    const statuses = await sendRepeatedly(25, () =>
+      server.fetch("/api/auth/oauth2/token", {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: "missing" }),
+      }),
+    );
+
+    expect(statuses).not.toContain(429);
+  }, 30_000);
 });
 
 // --------------------------------------------------

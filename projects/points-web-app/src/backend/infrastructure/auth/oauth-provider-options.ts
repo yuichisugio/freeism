@@ -45,6 +45,12 @@ const REFRESH_TOKEN_EXPIRES_IN_SECONDS = 7_776_000;
 const REFRESH_TOKEN_REUSE_INTERVAL_SECONDS = 30;
 
 /**
+ * Token発行の経路の回数制限（秒と回数）。
+ * 外部サービスのサーバーは、大勢の利用者のTokenを同じ接続元から続けて更新するため、共通枠と同じ60秒600回とする。
+ */
+const TOKEN_RATE_LIMIT = { window: 60, max: 600 };
+
+/**
  * Points独自APIに置き換える、OAuth Providerのクライアント管理・同意画面のアプリ情報の標準のHTTP経路と、セッションからJWTを出すJWTプラグインの経路。
  * サーバーからの`auth.api.*`の呼び出しは、`disabledPaths`の影響を受けない。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#better-auth共通設定
@@ -99,6 +105,7 @@ export function createOAuthProviderPlugins(origin: string) {
       accessTokenExpiresIn: ACCESS_TOKEN_EXPIRES_IN_SECONDS,
       refreshTokenExpiresIn: REFRESH_TOKEN_EXPIRES_IN_SECONDS,
       refreshTokenReuseInterval: REFRESH_TOKEN_REUSE_INTERVAL_SECONDS,
+      rateLimit: { token: TOKEN_RATE_LIMIT },
       allowClientKeyRotation: true,
       dpop: { signingAlgorithms: [...DPOP_SIGNING_ALGORITHMS] },
       resources: [
