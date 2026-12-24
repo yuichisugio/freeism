@@ -1,4 +1,4 @@
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import * as v from "valibot";
 
@@ -48,7 +48,7 @@ export const auctionRoutes = new Hono<AppEnv>()
     requireIdempotencyKey,
     completeAfterDisconnect,
     async (c) => {
-      const { responseStatus, data } = await createAuctions(c.var.dependencies, {
+      const { responseStatus, data } = await createAuctions(withWaitUntil(c), {
         userId: c.var.viewer.userId,
         idempotencyKey: c.var.idempotencyKey,
         auctions: c.req.valid("json").auctions,
@@ -95,7 +95,7 @@ export const auctionRoutes = new Hono<AppEnv>()
       } = c.req.valid("json");
       return successResponse<AuctionVersion>(
         c,
-        await updateAuction(c.var.dependencies, {
+        await updateAuction(withWaitUntil(c), {
           userId: c.var.viewer.userId,
           auctionId: c.req.param("auctionId"),
           expectedVersion,
@@ -138,9 +138,25 @@ export const auctionRoutes = new Hono<AppEnv>()
     async (c) =>
       successResponse<AuctionVersion>(
         c,
-        await cancelAuction(c.var.dependencies, {
+        await cancelAuction(withWaitUntil(c), {
           auctionId: c.req.param("auctionId"),
           operator: c.var.viewer,
         }),
       ),
   );
+
+// --------------------------------------------------
+
+/** 応答を遅らせずにAuctionRoomへ知らせるため、要求ごとの`waitUntil`を実装に加える。 */
+function withWaitUntil({
+  var: { dependencies },
+  executionCtx,
+}: {
+  var: Pick<AppEnv["Variables"], "dependencies">;
+  executionCtx: Context["executionCtx"];
+}) {
+  return {
+    ...dependencies,
+    waitUntil: (task: Promise<void>) => executionCtx.waitUntil(task),
+  };
+}

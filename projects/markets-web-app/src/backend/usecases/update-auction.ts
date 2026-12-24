@@ -14,6 +14,7 @@ import {
   resolvePointTerms,
 } from "./point-terms.ts";
 import type { AuctionRepository, StoredAuction } from "./ports/auction-repository.ts";
+import type { AuctionRooms, WaitUntil } from "./ports/auction-rooms.ts";
 import { type InputViolation, UseCaseError } from "./use-case-error.ts";
 
 interface AuctionUpdate {
@@ -34,7 +35,11 @@ interface AuctionUpdate {
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#設定項目の更新
  */
 export async function updateAuction(
-  dependencies: PointTermsDependencies & { auctions: AuctionRepository },
+  dependencies: PointTermsDependencies & {
+    auctions: AuctionRepository;
+    auctionRooms: AuctionRooms;
+    waitUntil: WaitUntil;
+  },
   request: AuctionUpdate,
 ): Promise<{ auctionId: string; version: number }> {
   const { userId, auctionId, expectedVersion, changes, pointSelection } = request;
@@ -79,9 +84,9 @@ export async function updateAuction(
     now,
   );
   // 確認してから保存するまでに、ほかの変更か開始時刻の到来があれば、最初から判定し直す。
-  return isUpdated
-    ? { auctionId, version: current.version + 1 }
-    : updateAuction(dependencies, request);
+  if (!isUpdated) return updateAuction(dependencies, request);
+  dependencies.waitUntil(dependencies.auctionRooms.notifyScheduled(auctionId));
+  return { auctionId, version: current.version + 1 };
 }
 
 // --------------------------------------------------

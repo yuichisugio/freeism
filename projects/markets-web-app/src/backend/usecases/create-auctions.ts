@@ -2,6 +2,7 @@ import { executeIdempotently } from "./idempotency.ts";
 import { type AuctionInput, createAuctionInputError, prepareNewAuctions } from "./new-auctions.ts";
 import type { PointTermsDependencies } from "./point-terms.ts";
 import type { AuctionRepository } from "./ports/auction-repository.ts";
+import type { AuctionRooms, WaitUntil } from "./ports/auction-rooms.ts";
 import type { IdempotencyResultRepository } from "./ports/idempotency-result-repository.ts";
 
 /**
@@ -12,6 +13,8 @@ import type { IdempotencyResultRepository } from "./ports/idempotency-result-rep
 export async function createAuctions(
   dependencies: PointTermsDependencies & {
     auctions: AuctionRepository;
+    auctionRooms: AuctionRooms;
+    waitUntil: WaitUntil;
     idempotencyResults: IdempotencyResultRepository;
   },
   {
@@ -44,7 +47,11 @@ export async function createAuctions(
     return {
       responseStatus: 201,
       data: auctions.map(({ id }) => ({ auctionId: id, version: 1 })),
-      commit: (record) => dependencies.auctions.createAll(auctions, record),
+      commit: async (record) => {
+        await dependencies.auctions.createAll(auctions, record);
+        const { auctionRooms, waitUntil } = dependencies;
+        for (const { id } of auctions) waitUntil(auctionRooms.notifyScheduled(id));
+      },
     };
   });
 }

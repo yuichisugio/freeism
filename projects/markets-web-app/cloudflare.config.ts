@@ -1,4 +1,4 @@
-import { bindings, defineConfig, exports } from "cf/config";
+import { bindings, defineConfig, exports, triggers } from "cf/config";
 
 import * as entrypoint from "./src/backend/server.ts" with { type: "cf-worker" };
 
@@ -136,6 +136,8 @@ export default defineConfig(({ mode }) => {
         GITHUB_CLIENT_SECRET: bindings.secret(),
       },
       exports: { AuctionRoom: exports.durableObject({ storage: "sqlite" }) },
+      // 通知を取りこぼしたAuctionRoomを起こし、期限の切れた記録を消す。
+      triggers: [triggers.scheduled({ schedule: "*/5 * * * *" })],
     },
   };
 });

@@ -1,4 +1,9 @@
-import { env, exports } from "cloudflare:workers";
+import {
+  createExecutionContext,
+  runInDurableObject,
+  waitOnExecutionContext,
+} from "cloudflare:test";
+import { env, exports, waitUntil } from "cloudflare:workers";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { delay, HttpResponse } from "msw";
@@ -8,13 +13,15 @@ import { describe, expect, it } from "vite-plus/test";
 import type { AuctionVersion } from "../../../shared/contracts/auction-inputs.ts";
 import type { ProblemDetails } from "../../../shared/contracts/problem-details.ts";
 import { APP_ADMIN_ROLE } from "../../../shared/contracts/auth.ts";
-import { createApp } from "../../app.ts";
+import { createApp, createDependencies } from "../../app.ts";
 import { createAuth } from "../../infrastructure/auth/auth.ts";
 import { createTokenCipher } from "../../infrastructure/auth/token-cipher.ts";
 import { D1AuctionRepository } from "../../infrastructure/db/repositories/auction-repository.ts";
 import { auction } from "../../infrastructure/db/schema/auction.ts";
 import { notification } from "../../infrastructure/db/schema/notification.ts";
+import worker from "../../server.ts";
 import { createSignedInUser } from "../../test/support/auth.ts";
+import { auctionRooms } from "../../test/support/bidding.ts";
 import { auctionFactory, pointsConnectionFactory } from "../../test/support/factories.ts";
 import { useMockNetwork } from "../../test/support/login-providers.ts";
 import { createPointsServer, problem } from "../../test/support/oauth-server.ts";
@@ -164,6 +171,13 @@ function createScheduled(sellerUserId: string, overrides: Partial<AuctionRow> = 
 
 async function readAuction(auctionId: string) {
   return (await db.select().from(auction).where(eq(auction.id, auctionId)).get())!;
+}
+
+/** AuctionRoomが次に起きる時刻。 */
+function readAlarm(auctionId: string) {
+  return runInDurableObject(env.AUCTION_ROOMS.getByName(auctionId), (_, { storage }) =>
+    storage.getAlarm(),
+  );
 }
 
 function listAuctionsOf(sellerUserId: string) {
@@ -866,6 +880,58 @@ describe("updateAuction", () => {
 
 // --------------------------------------------------
 
+describe("AuctionRoomへの知らせ", () => {
+  it("作成・編集・取消を確定すると、開始時刻のアラームを設定・変更・削除する", async () => {
+    const seller = await createSeller();
+    servePoints();
+    const startsAt = new Date(Date.now() + HOUR_MS);
+    const [created] = await readData<AuctionVersion[]>(
+      await seller.create([input(seller.connection.id, { startsAt: startsAt.toISOString() })]),
+      201,
+    );
+    const { auctionId } = created!;
+    await expect.poll(() => readAlarm(auctionId)).toBe(startsAt.getTime());
+
+    const editedStartsAt = new Date(startsAt.getTime() + 1_000);
+    await readData(
+      await seller.update(auctionId, {
+        expectedVersion: 1,
+        startsAt: editedStartsAt.toISOString(),
+      }),
+      200,
+    );
+    await expect.poll(() => readAlarm(auctionId)).toBe(editedStartsAt.getTime());
+
+    await readData(await seller.cancel(auctionId), 200);
+    await expect.poll(() => readAlarm(auctionId)).toBeNull();
+  });
+
+  it("同じキーの再送では知らせない", async () => {
+    const seller = await createSeller();
+    servePoints();
+    const auctions = [input(seller.connection.id)];
+    const [created] = await readData<AuctionVersion[]>(await seller.create(auctions, "key"), 201);
+    const { auctionId } = created!;
+    await expect.poll(() => readAlarm(auctionId)).not.toBeNull();
+    await runInDurableObject(env.AUCTION_ROOMS.getByName(auctionId), (_, { storage }) =>
+      storage.deleteAlarm(),
+    );
+
+    const context = createExecutionContext();
+    await worker.fetch(
+      request("POST", "", seller.headers, { auctions }, "key") as Parameters<
+        typeof worker.fetch
+      >[0],
+      env,
+      context,
+    );
+    await waitOnExecutionContext(context);
+    expect(await readAlarm(auctionId)).toBeNull();
+  });
+});
+
+// --------------------------------------------------
+
 describe("cancelAuction", () => {
   it("作成者が開始前のオークションを取り消す。通知は送らない", async () => {
     const seller = await createSeller();
@@ -917,7 +983,7 @@ describe("cancelAuction", () => {
     }
 
     const cancelled = await cancelAuction(
-      { auctions: new EditedAfterRead(db) },
+      { ...createDependencies(env), auctions: new EditedAfterRead(db), waitUntil },
       { auctionId: id, operator: { userId: seller.userId, isAppAdmin: false } },
     );
 
@@ -932,6 +998,21 @@ describe("cancelAuction", () => {
     expect((await admin.cancel(id)).status).toBe(200);
 
     expect(await listNotifications(admin.userId)).toHaveLength(1);
+  });
+
+  it("appAdminが開催中のオークションを取り消し、AuctionRoomのアラームを消す", async () => {
+    const seller = await createSeller();
+    const admin = await createSeller({ role: APP_ADMIN_ROLE });
+    const { id } = await auctionFactory.create({ sellerUserId: seller.userId });
+    await auctionRooms.wake(id);
+
+    expect(await readData(await admin.cancel(id), 200)).toEqual({ auctionId: id, version: 2 });
+
+    expect(await readAuction(id)).toMatchObject({ status: "CANCELLED", version: 2 });
+    expect(await readAlarm(id)).toBeNull();
+    expect(await listNotifications(seller.userId)).toMatchObject([
+      { notificationType: "AUCTION_CANCELLED" },
+    ]);
   });
 
   it("操作者と状態に応じたコードで拒否する", async () => {

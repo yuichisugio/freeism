@@ -5,6 +5,7 @@ import {
   findCancellationRejection,
   findEditRejection,
   findNextAuctionStatus,
+  findNextTransitionTime,
 } from "./auction-status.ts";
 
 const STARTS_AT = new Date("2026-07-11T12:00:00.000Z");
@@ -52,6 +53,24 @@ describe("findNextAuctionStatus", () => {
   it("終了したオークションと取り消したオークションは進めない", () => {
     expect(findNextAuctionStatus(closing, ENDS_AT)).toBeNull();
     expect(findNextAuctionStatus(cancelled, ENDS_AT)).toBeNull();
+  });
+});
+
+describe("findNextTransitionTime", () => {
+  it("開始前は開始時刻、開催中は終了時刻を返す", () => {
+    expect(findNextTransitionTime(scheduled, BEFORE_START)).toEqual(STARTS_AT);
+    expect(findNextTransitionTime(open, OPENING)).toEqual(ENDS_AT);
+  });
+
+  it("即時購入の結果を待つ間は、終了時刻を過ぎるまで終了時刻を返す", () => {
+    const pending = { ...open, buyNowPending: true };
+    expect(findNextTransitionTime(pending, BEFORE_END)).toEqual(ENDS_AT);
+    expect(findNextTransitionTime(pending, ENDS_AT)).toBeNull();
+  });
+
+  it("終了したオークションと取り消したオークションには、次の時刻がない", () => {
+    expect(findNextTransitionTime(closing, OPENING)).toBeNull();
+    expect(findNextTransitionTime(cancelled, BEFORE_START)).toBeNull();
   });
 });
 

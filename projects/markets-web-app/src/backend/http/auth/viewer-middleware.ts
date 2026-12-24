@@ -45,7 +45,7 @@ export const requireCookieSession = requireSession({ allowsClosedAccount: false 
 
 /**
  * ログインしていない要求だけを拒否する。
- * 退会済みの本人が呼ぶ、再開の操作に使う。
+ * 退会済みの本人にも許す、再開の操作と公開の情報の購読に使う。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#退会と再開
  */
 export const requireCookieSessionIncludingClosed = requireSession({ allowsClosedAccount: true });

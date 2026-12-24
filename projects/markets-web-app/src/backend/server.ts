@@ -1,8 +1,15 @@
-import { createApp } from "./app.ts";
-
-export { AuctionRoom } from "./infrastructure/auction-room/auction-room.ts";
+import { createApp, createAuctionRoomDependencies, createScheduledDependencies } from "./app.ts";
+import { AuctionRoom as AuctionRoomBase } from "./infrastructure/auction-room/auction-room.ts";
+import { runScheduledTasks } from "./usecases/run-scheduled-tasks.ts";
 
 const app = createApp();
+
+/** `app.ts`で組み立てた実装を渡した、Workerが公開するAuctionRoom。 */
+export class AuctionRoom extends AuctionRoomBase {
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env, createAuctionRoomDependencies(env));
+  }
+}
 
 /**
  * Workerの配信入口。
@@ -18,5 +25,9 @@ export default {
     // 静的に読み込むと、Workers内のテストがこのファイルを読み込めない。
     const { default: startHandler } = await import("@tanstack/react-start/server-entry");
     return startHandler.fetch(request);
+  },
+  /** 5分ごとのCron Triggersで、取りこぼした処理の再開と、期限の切れた記録の削除を行う。 */
+  async scheduled(_controller, env) {
+    await runScheduledTasks(createScheduledDependencies(env));
   },
 } satisfies ExportedHandler<Env>;

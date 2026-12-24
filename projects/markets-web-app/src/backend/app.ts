@@ -11,13 +11,17 @@ import { auditAdminOperation } from "./http/middleware/audit-middleware.ts";
 import { betterAuthRetryAfter, commonRateLimit } from "./http/middleware/rate-limit-middleware.ts";
 import { problemResponse } from "./http/problem-details.ts";
 import { accountsConnectionRoutes } from "./http/routes/accounts-connection-routes.ts";
+import { auctionEventRoutes } from "./http/routes/auction-event-routes.ts";
 import { auctionImportRoutes } from "./http/routes/auction-import-routes.ts";
 import { auctionRoutes } from "./http/routes/auction-routes.ts";
 import { auctionViewRoutes } from "./http/routes/auction-view-routes.ts";
+import { bidRoutes } from "./http/routes/bid-routes.ts";
 import { pointsConnectionRoutes } from "./http/routes/points-connection-routes.ts";
 import { pointsProviderRoutes } from "./http/routes/points-provider-routes.ts";
 import { watchlistRoutes } from "./http/routes/watchlist-routes.ts";
 import { AccountsApi } from "./infrastructure/accounts/accounts-api.ts";
+import { AuctionRoomClient } from "./infrastructure/auction-room/auction-room-client.ts";
+import type { AuctionRoomDependencies } from "./infrastructure/auction-room/auction-room.ts";
 import { createAuth } from "./infrastructure/auth/auth.ts";
 import {
   readAccountsClient,
@@ -26,7 +30,10 @@ import {
 import { createTokenCipher } from "./infrastructure/auth/token-cipher.ts";
 import { D1AccountsConnectionRepository } from "./infrastructure/db/repositories/accounts-connection-repository.ts";
 import { D1AuctionRepository } from "./infrastructure/db/repositories/auction-repository.ts";
+import { D1AuctionRoomRepository } from "./infrastructure/db/repositories/auction-room-repository.ts";
 import { D1AuctionViewRepository } from "./infrastructure/db/repositories/auction-view-repository.ts";
+import { D1DueAuctionRepository } from "./infrastructure/db/repositories/due-auction-repository.ts";
+import { D1ExpiredRecordRepository } from "./infrastructure/db/repositories/expired-record-repository.ts";
 import { D1IdempotencyResultRepository } from "./infrastructure/db/repositories/idempotency-result-repository.ts";
 import { D1PointsConnectionRepository } from "./infrastructure/db/repositories/points-connection-repository.ts";
 import { D1WatchlistRepository } from "./infrastructure/db/repositories/watchlist-repository.ts";
@@ -73,7 +80,30 @@ export function createDependencies(env: Env): Dependencies {
     accountsGateway: new AccountsApi(readAccountsClient(env)),
     auctions: new D1AuctionRepository(db),
     auctionViews: new D1AuctionViewRepository(db),
+    auctionRooms: new AuctionRoomClient(env.AUCTION_ROOMS, createLogger(env.APP_ENV)),
     watchlist: new D1WatchlistRepository(db),
+  };
+}
+
+/** AuctionRoomの中で使う、外側の実装を作る。 */
+export function createAuctionRoomDependencies(env: Env): AuctionRoomDependencies {
+  const db = drizzle(env.DB);
+  return {
+    rooms: new D1AuctionRoomRepository(db),
+    idempotencyResults: new D1IdempotencyResultRepository(db),
+    logger: createLogger(env.APP_ENV),
+    metrics: createMetrics(env.OPS_METRICS, env.APP_ENV),
+  };
+}
+
+/** 5分ごとのCronの処理が使う、外側の実装を作る。 */
+export function createScheduledDependencies(env: Env) {
+  const db = drizzle(env.DB);
+  return {
+    logger: createLogger(env.APP_ENV),
+    auctionRooms: new AuctionRoomClient(env.AUCTION_ROOMS, createLogger(env.APP_ENV)),
+    dueAuctions: new D1DueAuctionRepository(db),
+    expiredRecords: new D1ExpiredRecordRepository(db),
   };
 }
 
@@ -118,5 +148,7 @@ function createMarketsApi() {
     .route("/", auctionRoutes)
     .route("/", auctionImportRoutes)
     .route("/", auctionViewRoutes)
+    .route("/", auctionEventRoutes)
+    .route("/", bidRoutes)
     .route("/", watchlistRoutes);
 }

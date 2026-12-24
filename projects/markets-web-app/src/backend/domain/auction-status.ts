@@ -32,6 +32,20 @@ export function findNextAuctionStatus(
 }
 
 /**
+ * 時刻の到来でオークションの状態を進める、次の時刻を求める。
+ * 時刻では進まない場合は`null`を返す。
+ * 終了時刻を過ぎて即時購入の結果を待つ間は、精算の結果で進むため、時刻を持たない。
+ */
+export function findNextTransitionTime(
+  { status, startsAt, endsAt, buyNowPending }: Omit<AuctionState, "remainingQuantity">,
+  now: Date,
+): Date | null {
+  if (status === "SCHEDULED") return startsAt;
+  if (status === "OPEN" && (!buyNowPending || now < endsAt)) return endsAt;
+  return null;
+}
+
+/**
  * 入札・自動入札の設定と取消・即時購入を、オークションの状態から受け付けられない理由を求める。
  * 受け付けられる場合は`null`を返す。
  */

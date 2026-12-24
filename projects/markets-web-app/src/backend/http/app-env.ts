@@ -4,6 +4,7 @@ import type { ApiErrorCode } from "../../shared/contracts/error-codes.ts";
 import type { AccountsConnectionRepository } from "../usecases/ports/accounts-connection-repository.ts";
 import type { AccountsGateway } from "../usecases/ports/accounts-gateway.ts";
 import type { AuctionRepository } from "../usecases/ports/auction-repository.ts";
+import type { AuctionRooms } from "../usecases/ports/auction-rooms.ts";
 import type { AuctionViewRepository } from "../usecases/ports/auction-view-repository.ts";
 import type { AuditLog } from "../usecases/ports/audit-log.ts";
 import type { IdempotencyResultRepository } from "../usecases/ports/idempotency-result-repository.ts";
@@ -36,6 +37,7 @@ export interface Dependencies {
   accountsGateway: AccountsGateway;
   auctions: AuctionRepository;
   auctionViews: AuctionViewRepository;
+  auctionRooms: AuctionRooms;
   watchlist: WatchlistRepository;
 }
 

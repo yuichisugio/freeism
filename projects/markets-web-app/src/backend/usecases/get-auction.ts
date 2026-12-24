@@ -1,7 +1,8 @@
 import { compareBids } from "../domain/bid-standings.ts";
 import { calculateRemainingQuantity } from "../domain/buy-now.ts";
 import { calculatePackageTick } from "../domain/point-package-components.ts";
-import type { AuctionRecord, AuctionViewRepository } from "./ports/auction-view-repository.ts";
+import { findFixedConnectionId } from "./fixed-points-connection.ts";
+import type { AuctionViewRepository } from "./ports/auction-view-repository.ts";
 import type { PointsProvider } from "./ports/points-provider.ts";
 import { UseCaseError } from "./use-case-error.ts";
 
@@ -52,23 +53,4 @@ export async function getAuction(
             isWatched: isWatchedByViewer,
           },
   };
-}
-
-// --------------------------------------------------
-
-/**
- * 本人がこのオークションで固定した支払名義を返す。
- * 入札も、成立しうる即時購入もなければ、`null`を返す。
- * @see ../../../docs/specification/v0.2.1/details/all.ja.md#bid
- */
-function findFixedConnectionId(
-  { bidders, buyNowSettlements }: AuctionRecord,
-  userId: string,
-): string | null {
-  const payment =
-    bidders.find((bidder) => bidder.userId === userId) ??
-    buyNowSettlements.find(
-      ({ buyerUserId, status }) => buyerUserId === userId && status !== "FAILED_RESTORED",
-    );
-  return payment?.pointsConnectionId ?? null;
 }
