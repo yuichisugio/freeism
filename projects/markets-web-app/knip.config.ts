@@ -6,8 +6,25 @@ import type { KnipConfig } from "knip";
  * @see ./docs/specification/v0.2.1/details/all.ja.md#開発品質検査テスト
  */
 const config: KnipConfig = {
-  // TanStack StartとCloudflare Vite pluginが読み込む入口。
-  entry: ["src/frontend/{router,start}.{ts,tsx}", "src/frontend/routes/**/*.tsx"],
+  // TanStack StartとCloudflare Vite plugin、`auth generate`が読み込む入口。
+  entry: [
+    "src/frontend/{router,start}.{ts,tsx}",
+    "src/frontend/routes/**/*.tsx",
+    "src/backend/infrastructure/auth/auth-cli.ts",
+  ],
+  // 導入済みで、まだ使っていない依存。使い始めたら消す。
+  ignoreDependencies: [
+    "@hookform/resolvers",
+    "@playwright/test",
+    "@tanstack/react-query",
+    "@testing-library/.+",
+    "@types/papaparse",
+    "lucide-react",
+    "papaparse",
+    "react-hook-form",
+    "react-markdown",
+    "wrangler",
+  ],
   ignoreExportsUsedInFile: { interface: true, type: true },
 };
 

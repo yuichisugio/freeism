@@ -1084,7 +1084,7 @@ flowchart TD
 - `GET /api/v1/auctions/{auctionId}/events`を、同一originのセッション付きで呼ぶ。
   - ログインしている画面だけが接続し、ログインしていない画面は再読み込みで更新する。
   - Durable ObjectのHibernation WebSocket APIを使い、`acceptWebSocket`で受け付ける。
-  - 接続を受け付ける`101`の応答はヘッダーを変更できないため、共通の`secureHeaders()`・`Cache-Control`・`X-Request-Id`の対象から外す。
+  - 接続を受け付ける`101`の応答にも、共通の`secureHeaders()`・`Cache-Control`・`X-Request-Id`を付ける。
 
 - アップグレード時に、ホスト限定のMarketsセッション、Origin、Fetch Metadata、オークションの存在、利用者IDを検査する。
 
@@ -2399,6 +2399,7 @@ flowchart TD
     - `OAUTH_PROXY_PRODUCTION_URL`は`https://staging.markets.freeism.app`とする。
     - staging callbackはコードの交換と本人情報の取得だけを行い、暗号化した本人情報を開始元のPR画面へ渡す。本人とセッションは開始元の環境のD1へ保存する。[公式資料](https://better-auth.com/docs/plugins/oauth-proxy)
     - 本番は本番自身のURLとcallbackを使う。
+    - OAuth Proxyの`currentURL`には`APP_ORIGIN`を渡し、要求のURLに左右されずに、本番とローカルでProxyを使わないようにする。
   - ローカルはOAuth Proxyを使わず、ローカル自身のcallbackで直接受ける。
     - ローカルのoriginは`http://localhost:3001`とする。
   - 運営者は、Google・GitHubのOAuthアプリへcallbackを登録する。
@@ -2502,7 +2503,7 @@ betterAuth({
   },
   plugins: [
     // ほかのプラグインは省略する。
-    oAuthProxy({ productionURL: env.OAUTH_PROXY_PRODUCTION_URL }),
+    oAuthProxy({ productionURL: env.OAUTH_PROXY_PRODUCTION_URL, currentURL: env.APP_ORIGIN }),
   ],
 });
 ```
@@ -3493,8 +3494,15 @@ flowchart TD
 
 - 構造化ログの項目を決める。
   - `level`、`event`、`app`、`environment`、`requestId`または`correlationId`、`operation`、`outcome`、安定した`code`、`durationMs`、試行、リソースの型を記録する。
+  - 想定外の例外は、例外の名前と発生箇所（スタックの関数名・ファイル・行）を`error`に記録する。
+    - 例外の`message`は、SQLの値やトークンを含みうるため記録しない。
   - correlation IDにはオークションID、精算ID、PointsのリクエストIDを使う。
   - 個別のリソースIDはcorrelation IDとして使うオークションID、精算IDのほかは記録しない。
+
+- Better Authのログは、標準の出力を使わず、`logger.log`で同じ形の構造化ログにする。
+  - `event`は`BETTER_AUTH`とし、渡された例外は名前と発生箇所だけを記録する。
+  - 文言は、要求の値が入る`:`より後を除いて記録する。
+  - `onAPIError.throw`を`true`にし、想定外の例外をMarketsの共通のエラー処理で500にする。
 
 - ログに次を出さない。
   - OAuthのトークン、Authorization Code、OAuthクライアントの秘密鍵、Cookie、シークレット、メール。
@@ -4725,7 +4733,7 @@ markets-web-app/
   - 公式の`@better-auth/i18n`は導入予定とし、認証エラーの翻訳を[多言語の共通仕様](#多言語に対応)に従って扱う。
   - CLIで認証スキーマを生成するため、`src/backend/infrastructure/auth/auth-cli.ts`で認証インスタンスをエクスポートする。
     - 実行時と同じ認証インスタンス生成処理と共通設定を使う。
-    - Marketsのプロジェクト直下で、`pnpm exec auth generate --config src/backend/infrastructure/auth/auth-cli.ts --adapter drizzle --dialect sqlite --output src/backend/infrastructure/db/schema/auth.ts --yes`を実行する。
+    - Marketsのプロジェクト直下で、`pnpm run auth:generate`（`auth generate`）を実行する。
   - 独自の索引と一意制約はBetter Authのプラグインの`schema`で宣言し、`auth generate`でDrizzleのスキーマへ出力する。[公式資料](https://better-auth.com/docs/concepts/plugins#schema)
     - 複数列の一意索引は`indexes`で宣言する。必須でない列の一意制約は、Better Authが`indexes`で受け付けないため、列の`unique`で宣言する。
     - D1マイグレーションは、出力したスキーマからDrizzle Kitで生成する。
@@ -5536,3 +5544,6 @@ flowchart TD
 - 共有したURLのタイトル・説明・OGPはサービス共通とし、公開プロフィールは検索結果に載せない。
 - 停止中に終了時刻を過ぎたオークションは、終了を延ばさず精算する。
 - 出品の計算した値が上限を超えた場合のエラーと、即時購入の結果を待つ間に終了時刻を過ぎた場合のエラーを定める。
+- 入札の数量を増やすときは、設定済みの自動入札の上限も、新しい数量で桁数の上限を確かめる。
+- OAuth Proxyの`currentURL`を`APP_ORIGIN`に固定する。
+- 想定外の例外は、名前と発生箇所だけをログに残す。Better Authのログも同じ形にそろえる。

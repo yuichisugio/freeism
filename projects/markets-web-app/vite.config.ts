@@ -5,6 +5,9 @@ import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import react from "@vitejs/plugin-react";
 import { configDefaults, defineConfig } from "vite-plus";
 
+import { TEST_SECRETS } from "./src/backend/test/support/test-secrets.ts";
+import { openApiAsset } from "./src/shared/scripts/openapi-asset.ts";
+
 /**
  * D1のマイグレーションの置き場所。
  * `drizzle.config.ts`の`out`も同じ場所にする。
@@ -49,6 +52,7 @@ export default defineConfig({
         }),
         react(),
         tailwindcss(),
+        openApiAsset(),
       ],
   // Google・GitHubのcallbackに登録したローカルのoriginに合わせる。
   server: { port: 3001, strictPort: true },
@@ -90,6 +94,7 @@ export default defineConfig({
             config: true,
             miniflare: {
               bindings: {
+                ...TEST_SECRETS,
                 TEST_MIGRATIONS: await readD1Migrations({ migrationsDir: D1_MIGRATIONS_DIR }),
               },
             },

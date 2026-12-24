@@ -3,34 +3,137 @@ import { bindings, defineConfig, exports } from "cf/config";
 import * as entrypoint from "./src/backend/server.ts" with { type: "cf-worker" };
 
 /**
+ * 運営者がまだ決めていない値。
+ * D1の作成と、PointsとAccountsへのOAuthクライアントの登録の後に、実際の値へ替える。
+ */
+const UNSET = "UNSET";
+
+/**
+ * 環境ごとに変わる値。
+ */
+const ENVIRONMENTS = {
+  development: {
+    workerName: "markets-worker",
+    origin: "http://localhost:3001",
+    oauthProxyProductionUrl: "http://localhost:3001",
+    databaseId: "00000000-0000-4000-8000-000000000001",
+    rateLimitNamespace: "2101",
+    opsMetricsDataset: "markets_ops_local",
+    traceSamplingRate: 0,
+    pointsProviders: [
+      {
+        id: "local",
+        displayName: "Points (local)",
+        origin: "http://localhost:3000",
+        resource: "http://localhost:3000/api/v1",
+        clientId: UNSET,
+        acceptsNewAuctions: true,
+      },
+    ],
+    accountsOrigin: "http://localhost:3002",
+    accountsClientId: UNSET,
+  },
+  staging: {
+    workerName: "markets-worker-staging",
+    origin: "https://staging.markets.freeism.app",
+    oauthProxyProductionUrl: "https://staging.markets.freeism.app",
+    databaseId: UNSET,
+    rateLimitNamespace: "2102",
+    opsMetricsDataset: "markets_ops_staging",
+    traceSamplingRate: 1,
+    pointsProviders: [
+      {
+        id: "freeism",
+        displayName: "Freeism Points (staging)",
+        origin: "https://staging.points.freeism.app",
+        resource: "https://staging.points.freeism.app/api/v1",
+        clientId: UNSET,
+        acceptsNewAuctions: true,
+      },
+    ],
+    accountsOrigin: "https://staging.accounts.freeism.app",
+    accountsClientId: UNSET,
+  },
+  production: {
+    workerName: "markets-worker-production",
+    origin: "https://markets.freeism.app",
+    oauthProxyProductionUrl: "https://markets.freeism.app",
+    databaseId: UNSET,
+    rateLimitNamespace: "2103",
+    opsMetricsDataset: "markets_ops_production",
+    traceSamplingRate: 0.05,
+    pointsProviders: [
+      {
+        id: "freeism",
+        displayName: "Freeism Points",
+        origin: "https://points.freeism.app",
+        resource: "https://points.freeism.app/api/v1",
+        clientId: UNSET,
+        acceptsNewAuctions: true,
+      },
+    ],
+    accountsOrigin: "https://accounts.freeism.app",
+    accountsClientId: UNSET,
+  },
+};
+
+/**
  * Cloudflareの構成。
- * `mode`ごとに、Worker名・ドメイン・D1・変数を切り替える。
+ * テストの`mode`（`test`）は、ローカルと同じ値を使う。
  * @see ./docs/specification/v0.2.1/details/all.ja.md#環境と配信先
  */
-const LOCAL_DATABASE_ID = "00000000-0000-4000-8000-000000000001";
-
 export default defineConfig(({ mode }) => {
-  const name =
-    mode === "production" || mode === "staging" ? `markets-worker-${mode}` : "markets-worker";
+  const appEnv = mode === "staging" || mode === "production" ? mode : "development";
+  const environment = ENVIRONMENTS[appEnv];
   return {
     worker: {
-      name,
+      name: environment.workerName,
       entrypoint,
       compatibilityDate: "2026-12-16",
       compatibilityFlags: ["nodejs_compat", "global_fetch_strictly_public"],
       workersDev: false,
+      previewUrls: appEnv === "staging",
+      domains: appEnv === "development" ? [] : [new URL(environment.origin).host],
       assets: {
         notFoundHandling: "single-page-application",
         htmlHandling: "auto-trailing-slash",
-        runWorkerFirst: mode === "staging" ? true : ["/api/*"],
+        // stagingは、静的ファイルを返す前にBASIC認証を確認する。
+        runWorkerFirst: appEnv === "staging" ? true : ["/api/*"],
+      },
+      observability: {
+        redactQueryString: true,
+        logs: { enabled: true, headSamplingRate: 1 },
+        traces: { enabled: true, headSamplingRate: environment.traceSamplingRate },
       },
       env: {
         ASSETS: bindings.assets(),
-        DB: bindings.d1({ id: LOCAL_DATABASE_ID }),
-        AUCTION_ROOMS: bindings.durableObject({ worker: name, exportName: "AuctionRoom" }),
-        RATE_LIMITER: bindings.rateLimit({ namespace: "2001", simple: { limit: 600, period: 60 } }),
-        OPS_METRICS: bindings.analyticsEngineDataset({ name: "markets_ops_local" }),
-        APP_ENV: bindings.text(mode ?? "development"),
+        DB: bindings.d1({ id: environment.databaseId }),
+        AUCTION_ROOMS: bindings.durableObject({
+          worker: environment.workerName,
+          exportName: "AuctionRoom",
+        }),
+        RATE_LIMITER: bindings.rateLimit({
+          namespace: environment.rateLimitNamespace,
+          simple: { limit: 600, period: 60 },
+        }),
+        OPS_METRICS: bindings.analyticsEngineDataset({ name: environment.opsMetricsDataset }),
+        APP_ENV: bindings.text(appEnv),
+        APP_ORIGIN: bindings.text(environment.origin),
+        APP_HOST: bindings.text(new URL(environment.origin).host),
+        OAUTH_PROXY_PRODUCTION_URL: bindings.text(environment.oauthProxyProductionUrl),
+        POINTS_PROVIDERS: bindings.json(environment.pointsProviders),
+        ACCOUNTS_ORIGIN: bindings.text(environment.accountsOrigin),
+        ACCOUNTS_CLIENT_ID: bindings.text(environment.accountsClientId),
+        // stagingとPRプレビューだけが、PRプレビューのoriginを許可する。
+        ...(appEnv === "staging" && { PREVIEW_WORKERS_SUBDOMAIN: bindings.text("kyogoku") }),
+        BETTER_AUTH_SECRETS: bindings.secret(),
+        POINTS_PROVIDER_KEYS: bindings.secret(),
+        ACCOUNTS_PROVIDER_KEYS: bindings.secret(),
+        CLAIM_TOKEN_HMAC_KEY: bindings.secret(),
+        GOOGLE_CLIENT_ID: bindings.secret(),
+        GOOGLE_CLIENT_SECRET: bindings.secret(),
+        GITHUB_CLIENT_ID: bindings.secret(),
+        GITHUB_CLIENT_SECRET: bindings.secret(),
       },
       exports: { AuctionRoom: exports.durableObject({ storage: "sqlite" }) },
     },

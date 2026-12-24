@@ -5,11 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "vp dev",
-    "build": "vp build --mode development",
+    "build": "pnpm run openapi:generate && vp build --mode development",
     "check": "vp check --deny-warnings",
     "knip": "knip",
     "test": "vp test --project unit --project frontend --project worker",
     "test:integration": "pnpm run build && vp test --project integration --no-file-parallelism",
+    "openapi:generate": "tsx src/backend/scripts/generate-openapi.ts",
+    "auth:generate": "auth generate --config src/backend/infrastructure/auth/auth-cli.ts --adapter drizzle --dialect sqlite --output src/backend/infrastructure/db/schema/auth.ts --yes",
     "db:generate": "drizzle-kit generate",
     "types:worker": "cf workers types"
   },

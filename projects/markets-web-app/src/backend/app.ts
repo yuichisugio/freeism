@@ -1,10 +1,87 @@
+import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
+import { csrf } from "hono/csrf";
+import { methodNotAllowed } from "hono/method-not-allowed";
+
+import { POINTS_PROVIDER_ID_PREFIX } from "../shared/contracts/auth.ts";
+import type { AppEnv, Dependencies } from "./http/app-env.ts";
+import { resolveViewer } from "./http/auth/viewer-middleware.ts";
+import { createBaseApp } from "./http/base-app.ts";
+import { auditAdminOperation } from "./http/middleware/audit-middleware.ts";
+import { betterAuthRetryAfter, commonRateLimit } from "./http/middleware/rate-limit-middleware.ts";
+import { problemResponse } from "./http/problem-details.ts";
+import { pointsProviderRoutes } from "./http/routes/points-provider-routes.ts";
+import { createAuth } from "./infrastructure/auth/auth.ts";
+import { D1IdempotencyResultRepository } from "./infrastructure/db/repositories/idempotency-result-repository.ts";
+import { createAuditLog, createLogger } from "./infrastructure/observability/logger.ts";
+import { createMetrics } from "./infrastructure/observability/metrics.ts";
+import { createRateLimiter } from "./infrastructure/ratelimit/rate-limiter.ts";
 
 /**
- * APIのHonoアプリを組み立てる。
+ * `/api/*`のHonoアプリを組み立てる。
  * ユースケースと外側の実装をつなぐのは、このファイルだけとする。
+ *
+ * 経路を足すときは、`http/routes/{resource}-routes.ts`に`Hono<AppEnv>`を作り、`createMarketsApi()`へ並べる。
+ * ユースケースが新しい実装を使うときは、`Dependencies`に項目を足し、`createDependencies()`で作る。
  * @see ../../docs/specification/v0.2.1/details/all.ja.md#フォルダ構成
  */
 export function createApp() {
-  return new Hono<{ Bindings: Env }>();
+  return createBaseApp((env) => createLogger(env.APP_ENV), createDependencies)
+    .route("/api/auth", createAuthApi())
+    .route("/api/v1", createMarketsApi());
+}
+
+/** Workerの変数とバインディングから、外側の実装を作る。 */
+export function createDependencies(env: Env): Dependencies {
+  const db = drizzle(env.DB);
+  return {
+    auth: createAuth(env),
+    consumeRateLimit: createRateLimiter(env.RATE_LIMITER),
+    logger: createLogger(env.APP_ENV),
+    auditLog: createAuditLog(env.APP_ENV),
+    metrics: createMetrics(env.OPS_METRICS, env.APP_ENV),
+    idempotencyResults: new D1IdempotencyResultRepository(db),
+    pointsProviders: env.POINTS_PROVIDERS.map(({ id, displayName, acceptsNewAuctions }) => ({
+      providerId: `${POINTS_PROVIDER_ID_PREFIX}${id}`,
+      displayName,
+      acceptsNewAuctions,
+    })),
+  };
+}
+
+// --------------------------------------------------
+
+/** Better Authへ委譲する、認証の標準API。 */
+function createAuthApi() {
+  const app = new Hono<AppEnv>();
+  app.use(betterAuthRetryAfter);
+  app.post("/admin/set-role", auditAdminOperation({ operation: "set-role" }));
+  app.post("/admin/ban-user", auditAdminOperation({ operation: "ban-user", nextStatus: "BANNED" }));
+  app.post(
+    "/admin/unban-user",
+    auditAdminOperation({ operation: "unban-user", nextStatus: "ACTIVE" }),
+  );
+  // 標準の制限に加えて、共通枠でも数える経路。
+  for (const path of ["/admin/*", "/list-accounts", "/unlink-account"]) {
+    app.use(path, resolveViewer, commonRateLimit);
+  }
+  return app.all("/*", (c) => c.var.dependencies.auth.handler(c.req.raw));
+}
+
+/** Markets独自API。 */
+function createMarketsApi() {
+  const app = new Hono<AppEnv>();
+  app.use(
+    methodNotAllowed({
+      app,
+      onMethodNotAllowed: (c, methods) => {
+        c.header("Allow", methods.join(", "));
+        return problemResponse(c, "METHOD_NOT_ALLOWED");
+      },
+    }),
+    csrf(),
+  );
+  // 本人の確認と共通枠の対象にしない経路は、ここへ並べる。
+  app.use(resolveViewer, commonRateLimit);
+  return app.route("/", pointsProviderRoutes);
 }

@@ -1,0 +1,76 @@
+/**
+ * APIが返すエラーコードの一覧。
+ * バックエンドの状態コードの表と、画面の日英の辞書は、これをキーとする`Record`で作る。
+ * @see ../../../docs/specification/v0.2.1/details/all.ja.md#失敗時の応答
+ */
+
+/** Markets独自APIのProblem Detailsの`code`。 */
+export const API_ERROR_CODES = [
+  // 全操作に共通するコード。
+  "MALFORMED_REQUEST",
+  "AUTHENTICATION_REQUIRED",
+  "PERMISSION_DENIED",
+  "ACCOUNT_CLOSED",
+  "REQUEST_ORIGIN_REJECTED",
+  "RESOURCE_NOT_FOUND",
+  "METHOD_NOT_ALLOWED",
+  "CONTENT_TYPE_UNSUPPORTED",
+  "REQUEST_BODY_TOO_LARGE",
+  "VALIDATION_FAILED",
+  "VERSION_CONFLICT",
+  "CONFIRMATION_CHANGED",
+  "IDEMPOTENCY_KEY_REQUIRED",
+  "IDEMPOTENCY_KEY_REUSED",
+  "RATE_LIMITED",
+  "INTERNAL_ERROR",
+  "DEPENDENCY_UNAVAILABLE",
+  // 出品・入札・即時購入のコード。
+  "AUCTION_ALREADY_STARTED",
+  "AUCTION_CANCELLED",
+  "AUCTION_NOT_OPEN",
+  "BID_TOO_LOW",
+  "BUY_NOW_PENDING",
+  "BUY_NOW_QUANTITY_UNAVAILABLE",
+  "BUY_NOW_UNAVAILABLE",
+  "INVALID_PRICE_TICK",
+  "INVALID_QUANTITY",
+  "SELLER_CANNOT_BID",
+  // 連携と退会のコード。
+  "ACCOUNT_CLOSE_BLOCKED",
+  "POINTS_LINK_REQUIRED",
+  "POINTS_UNLINK_BLOCKED",
+] as const;
+
+export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
+
+/** 入力エラーを表す`errors[].code`。 */
+export const INPUT_ERROR_CODES = [
+  // 項目の誤り。
+  "REQUIRED",
+  "INVALID_TYPE",
+  "INVALID_FORMAT",
+  "INVALID_LENGTH",
+  "OUT_OF_RANGE",
+  "DUPLICATED",
+  "INVALID_AMOUNT",
+  // 出品の誤り。
+  "INVALID_PERIOD",
+  "PRICE_NOT_MULTIPLE_OF_TICK",
+  "BUY_NOW_NOT_ALLOWED",
+  "POINTS_ITEM_NOT_FOUND",
+  "POINTS_ITEM_INACTIVE",
+  "POINTS_PROVIDER_UNAVAILABLE",
+  "TOO_MANY_POINTS_ITEMS",
+  // CSVの誤り。
+  "POINTS_LINK_REQUIRED",
+  "CSV_COLUMN_COUNT_MISMATCH",
+  "CSV_HEADER_DUPLICATED",
+  "CSV_HEADER_MISSING",
+  "CSV_HEADER_UNKNOWN",
+  "CSV_MALFORMED",
+  "CSV_ENCODING_INVALID",
+  "CSV_NO_DATA_ROWS",
+  "CSV_TOO_MANY_ROWS",
+] as const;
+
+export type InputErrorCode = (typeof INPUT_ERROR_CODES)[number];

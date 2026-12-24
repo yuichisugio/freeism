@@ -1,0 +1,38 @@
+import type { RequestIdVariables } from "hono/request-id";
+
+import type { ApiErrorCode } from "../../shared/contracts/error-codes.ts";
+import type { AuditLog } from "../usecases/ports/audit-log.ts";
+import type { IdempotencyResultRepository } from "../usecases/ports/idempotency-result-repository.ts";
+import type { Logger } from "../usecases/ports/logger.ts";
+import type { Metrics } from "../usecases/ports/metrics.ts";
+import type { PointsProvider } from "../usecases/ports/points-provider.ts";
+import type { Auth } from "../infrastructure/auth/auth.ts";
+import type { ConsumeRateLimit } from "../infrastructure/ratelimit/rate-limiter.ts";
+import type { Viewer } from "./auth/viewer-middleware.ts";
+
+/**
+ * 経路がユースケースへ渡す実装の一覧。
+ * 実装は`app.ts`の`createDependencies()`が作り、経路は`c.var.dependencies`から受け取る。
+ * ユースケースは必要な項目だけを引数の型に書くため、経路はこの一覧をそのまま渡す。
+ */
+export interface Dependencies {
+  auth: Auth;
+  consumeRateLimit: ConsumeRateLimit;
+  logger: Logger;
+  auditLog: AuditLog;
+  metrics: Metrics;
+  idempotencyResults: IdempotencyResultRepository;
+  pointsProviders: readonly PointsProvider[];
+}
+
+/** `/api/*`の全経路で使うHonoの環境型。 */
+export interface AppEnv {
+  Bindings: Env;
+  Variables: RequestIdVariables & {
+    dependencies: Dependencies;
+    /** ログインしている本人。未ログインなら`null`。 */
+    viewer: Viewer | null;
+    /** 失敗の応答に入れたエラーコード。運用のログに使う。 */
+    errorCode?: ApiErrorCode;
+  };
+}
