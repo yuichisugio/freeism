@@ -38,7 +38,7 @@ describe("initializeDocument", () => {
     { saved: null, preferred: ["en-GB", "ja"], expected: "en" },
     { saved: null, preferred: ["fr-FR"], expected: "en" },
   ])(
-    "保存値$saved・優先言語$preferredでは、表示言語を$expectedにする",
+    "保存値「$saved」と優先言語「$preferred」では、表示言語を「$expected」にする",
     ({ saved, preferred, expected }) => {
       if (saved) localStorage.setItem("freeism-language", saved);
       preferLanguages(...preferred);

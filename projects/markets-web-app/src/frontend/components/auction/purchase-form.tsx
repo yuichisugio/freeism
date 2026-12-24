@@ -12,6 +12,7 @@ import { formatNumber } from "../../i18n/format.ts";
 import { useMessages } from "../../i18n/language.ts";
 import { auctionDetailMessages } from "../../i18n/messages/auction-detail-messages.ts";
 import { dataQuery } from "../../query/api-query.ts";
+import { auctionQuery } from "../../query/auction.ts";
 import { Amount } from "../amount.tsx";
 import { ButtonLink } from "../app-link.tsx";
 import { FormSelect, useValidatedForm } from "../form.tsx";
@@ -160,6 +161,12 @@ export function PurchaseResult({ settlementId }: { settlementId: string }) {
       predicate: ({ queryKey }) => String(queryKey[2]).endsWith("/balances"),
     });
   }, [queryClient, status]);
+  // 不成立では支払名義の固定が外れるが、リアルタイム配信は本人だけの項目を知らせない。
+  const restoredAuctionId = status === "FAILED_RESTORED" ? settlement.data?.auctionId : undefined;
+  useEffect(() => {
+    if (!restoredAuctionId) return;
+    void queryClient.invalidateQueries({ queryKey: auctionQuery(restoredAuctionId).queryKey });
+  }, [queryClient, restoredAuctionId]);
   const noticeStatus =
     status === "SETTLEMENT_FAILED" || status === "FAILED_RESTORED" ? "danger" : "success";
   return (

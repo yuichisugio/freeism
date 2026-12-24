@@ -11,11 +11,15 @@ import { errorMessages } from "../i18n/messages/error-messages.ts";
 export function describeFailure(error: Error, language: Language): string {
   const messages = errorMessages[language];
   if (error instanceof ApiError) {
-    return error.code ? messages.api[error.code] : messages.unknown(error.status);
+    // 新しい版のAPIが足したコードは、辞書にないことがある。
+    const description = error.code && (messages.api as Partial<typeof messages.api>)[error.code];
+    return description ?? messages.unknown(error.status);
   }
   if (error instanceof AuthError) {
     // 回数制限の応答は、コードを持たないことがある。
     if (error.status === 429) return messages.api.RATE_LIMITED;
+    // Markets独自のコードは、Better Authの辞書にない。
+    if (error.code === "DEPENDENCY_UNAVAILABLE") return messages.api.DEPENDENCY_UNAVAILABLE;
     return translateAuthError(error, language) ?? messages.unknown(error.status);
   }
   return messages.connection;

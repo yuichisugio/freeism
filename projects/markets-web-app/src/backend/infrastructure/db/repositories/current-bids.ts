@@ -34,7 +34,7 @@ export function currentBidRowIds(auctionId: string): SQL {
  * 現在の入札の額へ、現在の数量で初めて到達した順序を求める。
  * 再入札では額も数量も下がらないため、額と数量が現在と同じ入札は、一番新しい入札まで続けて並ぶ。
  * 額か数量が違う最後の入札の、次の入札の順序とする。
- * @see ../../../../domain/bid-standings.ts
+ * @see ../../../domain/bid-standings.ts
  */
 export function firstReachedSequence(): SQL<number> {
   return sql<number>`(

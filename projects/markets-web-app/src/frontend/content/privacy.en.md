@@ -61,7 +61,7 @@ This Privacy Policy (the “Policy”) explains how Freeism Markets運営 (the �
    - The stars and comments of reviews received, the display name and user ID of each reviewer, the auction title, and the date and time
    - The black count
    - External accounts verified by Accounts, and external account names registered by the user
-3. On the auction screen, anyone can see the display names of the seller and bidders, and the price, quantity, time, and method (manual or automatic) of each bid. An automatic bidding limit is shown only to the person who set it.
+3. On the auction screen, anyone can see the display names and user IDs of the seller and bidders, and the price, quantity, time, and method (manual or automatic) of each bid. An automatic bidding limit is shown only to the person who set it.
 4. People who verify a winning claim see information about the item, the display names of the seller and the winner, the date and time of the win, and the quantity won.
 5. Anyone who specifies an auction ID and a user ID can get whether that user won and the information for the winning badge. The badge information is the GitHub account name, the auction title, the date and time of the win, the auction ID, and the display names of the seller and the winner. Shields.io uses the information it gets for up to one day, so a badge may keep showing the previous information after you unlink a service, close your account, or change an account name or display name.
 6. Announcements sent by administrators can be read by all active users.
@@ -144,7 +144,7 @@ The Operator does the following to protect information.
 
 1. A login is valid for 7 days. While you use the service, it is extended once a day to 7 days from that time. An expired login can no longer be used, and its record is deleted by a later periodic process.
 2. Temporary information stored when you start logging in or linking a service is deleted when you return from the provider. If you do not return, it is deleted by a periodic process after it expires.
-3. Operation logs and request information recorded automatically by Cloudflare (including source IP addresses) are deleted after Cloudflare’s retention period (up to 7 days).
+3. Operation logs and request information recorded automatically by Cloudflare (including source IP addresses) are deleted after Cloudflare’s retention period (up to 7 days). Records used to total counts, processing times, and similar figures, which do not include user IDs, are deleted after up to three months.
 4. Records for limiting authentication requests are deleted while later requests are processed, after the limit period has passed.
 5. Records that prevent double processing are deleted by a periodic process after one day has passed since the operation was finalized.
 6. Notifications are kept until you delete them or close your account.
@@ -152,6 +152,7 @@ The Operator does the following to protect information.
 8. If you stop sharing an external account in Accounts, it stays visible in Markets until you refresh the information or unlink Accounts on the settings screen. When you unlink Accounts, your Accounts user ID and the external accounts we got are deleted.
 9. The contact details of people who contact us, the content of the inquiry, and the information used to verify their identity are kept only for the period needed to respond.
 10. Other information is kept until you delete it or close your account. The next article lists the information that remains after you close your account.
+11. Deleted information remains for up to 30 days in the database history used to recover from failures.
 
 ## Article 9 (After you close your account) {#closure}
 

@@ -133,6 +133,47 @@ it.each([
   expect(keys[1]).toBe(keys[0]);
 });
 
+it("購入が不成立になり名義の固定が外れたら、別の名義を選べる", async () => {
+  const { state, events, user, buy } = await openPurchase({}, [
+    createConnection(),
+    createConnection({ pointsConnectionId: "connection-2", pointsUserId: "points-user-2" }),
+  ]);
+  await waitFor(() => expect(events.connections).toHaveLength(1));
+  const findPayers = () => screen.queryAllByRole("button", { name: /支払うPoints名義/ });
+  let status = "DEBITING";
+  mockApi("QUERY", "/settlements/settlement-1", () =>
+    dataResponse({ settlementId: "settlement-1", auctionId: "auction-1", status }),
+  );
+  const viewer = state.auction.viewer!;
+  mockApi("POST", "/auctions/auction-1/buy-now", () => {
+    state.auction = {
+      ...state.auction,
+      version: 6,
+      buyNowPending: true,
+      remainingQuantity: 2,
+      viewer: { ...viewer, pointsConnectionId: "connection-1" },
+    };
+    return dataResponse({ settlementId: "settlement-1" }, 202);
+  });
+  await user.click(findPayers().at(-1)!);
+  await user.click(await screen.findByRole("option", { name: /points-user-1/ }));
+  await buy("1");
+  await user.click(await screen.findByRole("button", { name: "購入を確定する" }));
+  await waitFor(() => expect(findPayers()).toHaveLength(0));
+
+  status = "FAILED_RESTORED";
+  state.auction = {
+    ...state.auction,
+    version: 7,
+    buyNowPending: false,
+    remainingQuantity: 3,
+    viewer,
+  };
+  events.send(7, { eventType: "QUANTITY_CHANGED", remainingQuantity: 3, buyNowPending: false });
+  // 入札と購入の、それぞれの欄で選べる。
+  await waitFor(() => expect(findPayers()).toHaveLength(2), { timeout: 7_000 });
+}, 12_000);
+
 it("入札中の人には、入札と自動入札が残ることを示す", async () => {
   const { buy } = await openPurchase({
     bidders: [{ ...VIEWER, priceTickCount: "2", quantity: 1 }],

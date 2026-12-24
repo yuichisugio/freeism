@@ -691,7 +691,7 @@ describe("結果不明と失敗からの復旧", () => {
   );
 
   it.each(failures)(
-    "終了時の精算の$position回目の保存が失敗しても（保存済み：$isSaved）、1回だけ引き落とす",
+    "終了時の精算の保存が失敗しても（何回目：$position、保存済み：$isSaved）、1回だけ引き落とす",
     async ({ position, isSaved }) => {
       const { id, a, b, c } = await createClosedSale();
       points.rejectedSubjects.set(b.pointsSubject, "INSUFFICIENT_BALANCE");
@@ -723,7 +723,7 @@ describe("結果不明と失敗からの復旧", () => {
   );
 
   it.each(failures)(
-    "即時購入の$position回目の保存が失敗しても（保存済み：$isSaved）、引き落としと確保が一致する",
+    "即時購入の保存が失敗しても（何回目：$position、保存済み：$isSaved）、引き落としと確保が一致する",
     async ({ position, isSaved }) => {
       const { id } = await createSale({ quantity: 2 });
       const [buyer, a, b] = [await createPayer(), await createPayer(), await createPayer()];

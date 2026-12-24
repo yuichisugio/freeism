@@ -104,13 +104,12 @@ describe("createMetrics", () => {
       resourceStatus: "DEBITING",
       durationMs: 850,
       delaySeconds: 30,
-      attempt: 2,
     });
     expect(points).toEqual([
       {
         indexes: ["SETTLEMENT"],
         blobs: ["SETTLEMENT", "markets", "production", "DEPENDENCY_UNAVAILABLE", "DEBITING"],
-        doubles: [1, 850, 30, 2],
+        doubles: [1, 850, 30],
       },
     ]);
   });

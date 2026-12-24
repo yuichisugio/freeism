@@ -139,9 +139,13 @@ describe("auctionInputSchema", () => {
   });
 
   it("外部参照URLは5件まで、1件は2,048バイトまでとする", () => {
-    const longest = `https://example.com/${"あ".repeat(676)}`;
+    const longest = `https://example.com/${"a".repeat(2_028)}`;
     expect(findInvalidFields({ externalUrls: Array(5).fill(longest) })).toEqual([]);
     expect(findInvalidFields({ externalUrls: [`${longest}a`] })).toEqual(["externalUrls.0"]);
+    // 日本語の1文字は、保存する値では9バイトになる。
+    const withJapanese = (length: number) => [`https://example.com/${"あ".repeat(length)}`];
+    expect(findInvalidFields({ externalUrls: withJapanese(225) })).toEqual([]);
+    expect(findInvalidFields({ externalUrls: withJapanese(226) })).toEqual(["externalUrls.0"]);
     expect(findInvalidFields({ externalUrls: Array(6).fill("https://example.com/") })).toEqual([
       "externalUrls",
     ]);

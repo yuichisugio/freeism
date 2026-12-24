@@ -4,8 +4,6 @@ export type MetricEvent =
   | "AUCTION_START_DELAY"
   /** オークションの終了の遅延。 */
   | "AUCTION_CLOSE_DELAY"
-  /** WebSocketの欠落による再同期。 */
-  | "WEBSOCKET_RESYNC"
   /** 精算の試行とその結果。 */
   | "SETTLEMENT"
   /** 停滞した精算。 */
@@ -26,7 +24,6 @@ export interface MetricPoint {
   count?: number;
   durationMs?: number;
   delaySeconds?: number;
-  attempt?: number;
 }
 
 /**

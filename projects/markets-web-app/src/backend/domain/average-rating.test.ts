@@ -10,7 +10,7 @@ it.each([
   { totalRating: 17, reviewCount: 4, expected: 4.3 },
   { totalRating: 87, reviewCount: 20, expected: 4.4 },
   { totalRating: 23, reviewCount: 20, expected: 1.2 },
-])("星の合計$totalRatingの$reviewCount件の平均を、$expectedとする", (row) => {
+])("平均を「$expected」とする（星の合計：$totalRating、件数：$reviewCount）", (row) => {
   expect(calculateAverageRating(row)).toBe(row.expected);
 });
 

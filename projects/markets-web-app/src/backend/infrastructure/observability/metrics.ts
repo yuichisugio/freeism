@@ -17,12 +17,11 @@ export function createMetrics(
       count = 1,
       durationMs = 0,
       delaySeconds = 0,
-      attempt = 0,
     }) =>
       dataset.writeDataPoint({
         indexes: [event],
         blobs: [event, "markets", environment, outcome, resourceStatus],
-        doubles: [count, durationMs, delaySeconds, attempt],
+        doubles: [count, durationMs, delaySeconds],
       }),
   };
 }

@@ -72,10 +72,10 @@ const descriptionSchema = v.pipe(
 /** 標準のURLパーサーで正規化する、外部参照URL。 */
 const externalUrlSchema = v.pipe(
   v.string(),
-  v.maxBytes(2_048),
   v.regex(SINGLE_LINE_PATTERN),
   v.check(isSafeHttpsUrl),
   v.transform((url) => new URL(url).href),
+  v.maxBytes(2_048),
 );
 
 const externalUrlsSchema = boundedArray(externalUrlSchema, { maxLength: 5 });

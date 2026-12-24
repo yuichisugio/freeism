@@ -25,7 +25,6 @@ export type LogEntry = LogCorrelation & {
   /** 安定したエラーコード。 */
   code?: string;
   durationMs?: number;
-  attempt?: number;
   /** 対象の種類。IDは含めない。 */
   resourceType?: string;
   /** 想定外の例外。名前と発生箇所だけを出力し、入力値の入る`message`は出力しない。 */

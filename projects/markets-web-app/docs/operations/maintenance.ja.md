@@ -37,14 +37,14 @@ pnpm exec cf observability tail --worker "$WORKER"
 
 Analytics Engineのデータセットは、本番が`markets_ops_production`、stagingが`markets_ops_staging`です。
 
-| 列        | 内容                                                                                                                                         |
-| --------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `index1`  | イベント。`AUCTION_START_DELAY`、`AUCTION_CLOSE_DELAY`、`WEBSOCKET_RESYNC`、`SETTLEMENT`、`SETTLEMENT_STALLED`、`SETTLEMENT_EXPIRED`のどれか |
-| `blob4`   | 結果                                                                                                                                         |
-| `blob5`   | 精算の状態                                                                                                                                   |
-| `double1` | 件数                                                                                                                                         |
-| `double2` | 所要時間（ミリ秒）                                                                                                                           |
-| `double3` | 遅延（秒）                                                                                                                                   |
+| 列        | 内容                                                                                                                     |
+| --------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `index1`  | イベント。`AUCTION_START_DELAY`、`AUCTION_CLOSE_DELAY`、`SETTLEMENT`、`SETTLEMENT_STALLED`、`SETTLEMENT_EXPIRED`のどれか |
+| `blob4`   | 結果                                                                                                                     |
+| `blob5`   | 精算の状態                                                                                                               |
+| `double1` | 件数                                                                                                                     |
+| `double2` | 所要時間（ミリ秒）                                                                                                       |
+| `double3` | 遅延（秒）                                                                                                               |
 
 件数は、間引きの割合`_sample_interval`を掛けて数えます。
 
@@ -70,6 +70,14 @@ SELECT index1 AS event, quantileExactWeighted(0.95)(double3, _sample_interval) A
 FROM markets_ops_production
 WHERE index1 IN ('AUCTION_START_DELAY', 'AUCTION_CLOSE_DELAY') AND timestamp >= NOW() - INTERVAL '1' DAY
 GROUP BY event
+```
+
+期限切れで終わった精算の件数と、最も長い停滞時間です。
+
+```sql
+SELECT SUM(_sample_interval * double1) AS total, MAX(double3) AS max_stalled_seconds
+FROM markets_ops_production
+WHERE index1 = 'SETTLEMENT_EXPIRED' AND timestamp >= NOW() - INTERVAL '7' DAY
 ```
 
 精算の所要時間の、1時間ごとの推移です。

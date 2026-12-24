@@ -137,7 +137,6 @@
     - [各領域の役割と依存関係](#各領域の役割と依存関係)
     - [テストとスクリプトの配置](#テストとスクリプトの配置)
     - [開発ツールの設定と生成先](#開発ツールの設定と生成先)
-    - [フォルダ構成の移行時に確認すること](#フォルダ構成の移行時に確認すること)
   - [ライブラリ](#ライブラリ)
     - [画面・画面遷移・取得データ](#画面画面遷移取得データ)
     - [入力フォーム・表示補助](#入力フォーム表示補助)
@@ -182,7 +181,7 @@
 - 簡潔にする。
   - リッチな機能やリッチなUIは提供せず、すぐ理解できるシンプルな機能だけにする。
 
-- 各パラメータは定数ファイルで管理し、すぐに変更できるようにする。
+- 各パラメータは、名前を付けた定数で管理し、すぐに変更できるようにする。
 
 - サーバー負荷と、データベースやストレージの保存容量をできる限り削減する。
 
@@ -277,17 +276,17 @@
   - 出品で選べる購入方式は「消費」だけとする。
     - 落札時に保有ポイントから差し引き、出品者へポイントを渡さない。
 
-| 項目           | 条件                                                                                                                                                                                                                                                                                                                                                                                         |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| タイトル       | 必須。NFC正規化・前後空白除去後に1〜120コードポイント、UTF-8で最大480バイト。改行と制御文字を許可しない                                                                                                                                                                                                                                                                                      |
-| 説明           | 任意。NFC正規化・CRLFをLFへ統一した後に1〜4,000コードポイント、UTF-8で最大16,000バイト。LFとタブ以外の制御文字を許可しない                                                                                                                                                                                                                                                                   |
-| 外部参照URL    | 任意。オークションごとに最大5件。1件につきUTF-8で最大2,048バイト。`https`だけを許可し、userinfo・フラグメント・制御文字を拒否する。標準のURLパーサーで正規化して保存する。スキームとIDNA変換後のホストは小文字にし、既定のポートを除く。パスのドットセグメントとパーセントエンコーディングを正規化する。URLの表示ラベルへ生のHTMLを使わず、遷移時も保存済みの正規化したHTTPS URLだけを使う。 |
-| 販売数量       | 必須。1以上で、サーバー側の定数（500）以下の安全整数。展開後の評価軸の数を掛けた値にも、サーバー側の定数の上限を設ける。どちらの上限も、[精算](#精算)を1回の要求で処理できる値とする                                                                                                                                                                                                         |
-| 開始・終了時刻 | 必須。`startsAt`は`endsAt`より前、`endsAt`はサーバー時刻より後とする                                                                                                                                                                                                                                                                                                                         |
-| 即決価格       | 任意。保存した全構成軸の`buyNowEnabled`が`true`の場合だけ設定できる。1個当たりのポイント額で入力し、`packageTick`の倍数とする                                                                                                                                                                                                                                                                |
-| 終了延長ルール | 任意。`extensionThresholdSeconds`・`extensionDurationSeconds`・`maxExtensions`を開始前に固定する。延長する場合は3つすべて必須。終了間際に受理され、自動入札の計算後に、現在価格・暫定の落札者・割当数量のどれかを変えた入札が延長のきっかけになる。                                                                                                                                          |
-| 入札ポイント   | 必須。全構成軸の割合と、作成時に取得した最小単位からMarketsが求める。`packageTick`は保存せず、保存した構成軸から求める                                                                                                                                                                                                                                                                       |
-| Points名義     | 必須。出品者の有効なPoints連携から1つ選ぶ。選んだ名義の接続先を、オークションの接続先とする。接続先は`acceptsNewAuctions`が`true`のものに限る。1つのオークションで複数の接続先を混在させない。                                                                                                                                                                                               |
+| 項目           | 条件                                                                                                                                                                                                                                                                                                                                                                                                         |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| タイトル       | 必須。NFC正規化・前後空白除去後に1〜120コードポイント、UTF-8で最大480バイト。改行と制御文字を許可しない                                                                                                                                                                                                                                                                                                      |
+| 説明           | 任意。NFC正規化・CRLFをLFへ統一した後に1〜4,000コードポイント、UTF-8で最大16,000バイト。LFとタブ以外の制御文字を許可しない                                                                                                                                                                                                                                                                                   |
+| 外部参照URL    | 任意。オークションごとに最大5件。1件につき、正規化した後のUTF-8で最大2,048バイト。`https`だけを許可し、userinfo・フラグメント・制御文字を拒否する。標準のURLパーサーで正規化して保存する。スキームとIDNA変換後のホストは小文字にし、既定のポートを除く。パスのドットセグメントとパーセントエンコーディングを正規化する。URLの表示ラベルへ生のHTMLを使わず、遷移時も保存済みの正規化したHTTPS URLだけを使う。 |
+| 販売数量       | 必須。1以上で、サーバー側の定数（500）以下の安全整数。展開後の評価軸の数を掛けた値にも、サーバー側の定数の上限を設ける。どちらの上限も、[精算](#精算)を1回の要求で処理できる値とする                                                                                                                                                                                                                         |
+| 開始・終了時刻 | 必須。`startsAt`は`endsAt`より前、`endsAt`はサーバー時刻より後とする                                                                                                                                                                                                                                                                                                                                         |
+| 即決価格       | 任意。保存した全構成軸の`buyNowEnabled`が`true`の場合だけ設定できる。1個当たりのポイント額で入力し、`packageTick`の倍数とする                                                                                                                                                                                                                                                                                |
+| 終了延長ルール | 任意。`extensionThresholdSeconds`・`extensionDurationSeconds`・`maxExtensions`を開始前に固定する。延長する場合は3つすべて必須。終了間際に受理され、自動入札の計算後に、現在価格・暫定の落札者・割当数量のどれかを変えた入札が延長のきっかけになる。                                                                                                                                                          |
+| 入札ポイント   | 必須。全構成軸の割合と、作成時に取得した最小単位からMarketsが求める。`packageTick`は保存せず、保存した構成軸から求める                                                                                                                                                                                                                                                                                       |
+| Points名義     | 必須。出品者の有効なPoints連携から1つ選ぶ。選んだ名義の接続先を、オークションの接続先とする。接続先は`acceptsNewAuctions`が`true`のものに限る。1つのオークションで複数の接続先を混在させない。                                                                                                                                                                                                               |
 
 - 計算した値が上限を超える出品は、`422 VALIDATION_FAILED`とし、`errors`に次の項目を入れる。
   - 展開後の`weight`の合計が安全整数を超えるか、`packageTick`が[金額の桁数の上限](#金額表現)を超える場合は、重みの項目を`OUT_OF_RANGE`とする。
@@ -335,7 +334,8 @@
 - `appAdmin`は、規約に反する出品を、開始前と開催中に取り消せる。
   - 対象は、`SCHEDULED`か`OPEN`で、サーバー時刻が`endsAt`より前のオークションである。
   - 取消の入口は、`appAdmin`が開いたオークションの詳細画面に、この条件を満たす場合だけ表示する。
-  - 確認では、入札があっても精算しないことと、元に戻せないことを表示する。
+  - 確認では、元に戻せないことを表示する。
+    - 開催中は、入札があっても精算しないことも表示する。
 
 - 出品フォームとCSVで作成した後は出品履歴を、編集と取消の後はオークションの詳細画面を開く。
 
@@ -2190,6 +2190,7 @@ flowchart TD
 
 - 公開範囲と外部サービス
   - オークション・入札・評価・通知の情報は、各機能で定めた閲覧の範囲だけに表示する。
+  - オークションの画面では、出品者と入札者の利用者IDも公開する。
   - 公開プロフィールの受けた評価には、星・コメント・評価した人の表示名と利用者ID・オークション名・日時を表示する。
   - 管理操作や取引に必要な情報は、各機能の権限に基づいて扱う。
   - 管理者のお知らせは、利用中の全ユーザーへ共有する。
@@ -2230,6 +2231,8 @@ flowchart TD
   - 残高不足のブラックカウントは、退会後も保持することを説明する。
   - 権限を持つ運営者や管理者には本人を特定できる場合があることを、保持する情報とともに説明する。
   - 運用ログと、Cloudflareが自動で記録する要求の情報は、Cloudflareの保持期間（最長7日）の後に削除される。
+  - 利用者のIDを含まない集計用の記録は、最長3か月の後に削除される。
+  - 削除した情報も、障害から復旧するためのデータベースの履歴には、最長30日残る。
   - 認証の経路の回数制限の記録は、制限の時間を過ぎた後、その後の要求の処理の中でBetter Authが削除する。
   - セッションの有効期限と、保存情報を削除する時期は区別して説明する。
 
@@ -3530,7 +3533,7 @@ flowchart TD
     - 取り込みの上限と保持期間は、[基盤のセキュリティと運用監視](#基盤のセキュリティと運用監視)の無料枠に従う。
 
 - 構造化ログの項目を決める。
-  - `level`、`event`、`app`、`environment`、`requestId`または`correlationId`、`operation`、`outcome`、安定した`code`、`durationMs`、試行、リソースの型のうち、処理に該当する項目を記録する。
+  - `level`、`event`、`app`、`environment`、`requestId`または`correlationId`、`operation`、`outcome`、安定した`code`、`durationMs`、リソースの型のうち、処理に該当する項目を記録する。
   - 想定外の例外は、例外の名前と発生箇所（スタックの関数名・ファイル・行）を`error`に記録する。
     - 例外の`message`は、SQLの値やトークンを含みうるため記録しない。
   - 外部サービスの失敗の応答は、その状態コードと安定した`code`だけを`error`に加える。
@@ -3549,7 +3552,7 @@ flowchart TD
 
 - `OPS_METRICS`のAnalytics Engine bindingはアプリと環境ごとのデータセットへ接続する。
   - データポイントのblobにはイベントの型、アプリ、環境、結果またはコード、リソースの状態を入れる。
-  - doubleには件数、所要時間、遅延秒数、試行を入れる。
+  - doubleには件数、所要時間、遅延秒数を入れる。
   - indexには固定したイベント名を使う。
   - 個別のリソースIDは入れない。
   - 書込みは非同期であり、失敗してもドメインのトランザクションを再実行しない。
@@ -3557,7 +3560,6 @@ flowchart TD
 
 - メトリクスの対象は次のとおりとする。
   - オークションの開始・終了の遅延。
-  - WebSocketの欠落の再同期。
   - 精算と、停滞した精算のsaga。停滞は、作成から10分以上`DEBITING`のままの精算を試行した場合とする。
   - 期限切れで終わった精算の件数と、最も古い停滞時間。
 
@@ -3699,21 +3701,21 @@ flowchart TD
 
 - TanStack Routerの経路ファイルと経路コンポーネントは、ライブラリが定める名前を使う。
 - Reactコンポーネントは`PascalCase`、フックは`useXxx`、通常のファイルは`kebab-case.tsx`とする。
-- サーバー状態のキーを作る関数は`camelCase`とし、キー配列の先頭に対象の業務領域を置く。
+- サーバー状態のキーを作る関数は`camelCase`とし、Markets独自APIのキー配列の先頭には、共通の`"api"`を置く。
 - ブラウザへ公開する環境変数には`VITE_`を付ける。
   - 秘密鍵・トークン・Client Secretを含む環境変数には付けない。
 - 新規コードのファイル名と機能名は、採用しているVite・React・TanStack Routerの規則を使う。
 
 ### テスト
 
-- テストファイルは`*.test.ts`・`*.test.tsx`、Workerを対象とするテストは`*.worker.test.ts`とする。
+- テストファイルは`*.test.ts`・`*.test.tsx`、Workerを対象とするテストは`*.worker.test.ts`、Playwrightのテストは`*.spec.ts`とする。
 - 検証用データには、秘密を含む実際の認証資格情報を置かない。
 - テスト名は、操作と期待する結果を表す名前にする。
 
 ### スクリプト
 
 - パッケージのスクリプト名は、用途を`:`で区切る。
-  - 例は`test:worker`・`db:migrate:staging`とする。
+  - 例は`test:contract`・`db:migrate:local`とする。
 - スクリプト名の単語は`kebab-case`とする。
 - 本番操作のコマンド名には、対象の環境を明記する。
 - リポジトリのスクリプトと説明に載せるコマンドは、pnpm・Vite+の規則を使う。
@@ -4327,15 +4329,16 @@ markets-web-app/
 │  │  │  ├─ accounts/         Accounts APIの呼び出し
 │  │  │  ├─ crypto/           証明コードのハッシュ化
 │  │  │  └─ observability/    ログ・監査・メトリクスの出力
-│  │  ├─ scripts/             DB更新などの補助処理
+│  │  ├─ scripts/             鍵・OpenAPIの生成とDB復旧の補助処理
 │  │  └─ test/
-│  │     ├─ integration/      API・D1の結合テスト
-│  │     └─ contract/         外部APIとの契約テスト
+│  │     ├─ integration/      ビルドした成果物の結合テスト
+│  │     ├─ contract/         外部APIとの契約テスト
+│  │     └─ support/          バックエンドのテスト補助
 │  └─ shared/
 │     ├─ contracts/           共通の入出力の型
 │     ├─ schemas/             共通の入力形式・値の検証
 │     ├─ utils/               共通の計算・変換処理
-│     ├─ scripts/             全体のビルド・配信・稼働確認
+│     ├─ scripts/             全体のビルドの補助処理
 │     └─ test/
 │        ├─ e2e/              ブラウザ・API・DBを通した検証
 │        ├─ smoke/            配信後の疎通確認
@@ -4353,19 +4356,20 @@ markets-web-app/
 
   - 依存してよい先
     - `http/`は、`usecases/`・`shared/contracts/`・`shared/schemas/`・`shared/utils/`と、認証の確認・回数の計数のための`infrastructure/auth/`・`infrastructure/ratelimit/`を読み込む。
-      - サーバーだけで使う列挙値・上限値と、値の変換のために、`domain/`も読み込む。
     - `usecases/`は、`domain/`・`usecases/ports/`・`shared/utils/`を読み込む。
     - `domain/`は、`shared/utils/`だけを読み込む。
     - `infrastructure/`は、実装する`usecases/ports/`、変換に使う`domain/`の型・定数・純粋な関数、`shared/utils/`を読み込む。
       - `infrastructure/auction-room/`は、コマンドとアラームの入口になるため、`usecases/`も読み込む。
         - 使う実装は、`app.ts`の組み立てを`server.ts`から受け取る。
-      - `infrastructure/auth/`は、画面と同じ値を使う認証の定数を`shared/contracts/auth`から読み込む。
+      - `infrastructure/`の中では、互いに読み込んでよい。
+      - `infrastructure/auth/`と`infrastructure/db/`は、画面と同じ値を使う認証の定数を`shared/contracts/auth`から読み込む。
     - `frontend/`は`shared/`だけを読み込み、`backend/`は読み込まない。
 
   - 依存してはいけない先
     - `domain/`・`usecases/`から、`http/`・`infrastructure/`・Better Auth・Drizzle・D1・Hono・外部APIを読み込まない。
     - `usecases/`・`domain/`から、`shared/contracts/`のAPIの型を読み込まない。
     - `shared/`から、`frontend/`・`backend/`を読み込まない。
+      - `shared/test/`は、アプリ全体を動かすために`backend/`を読み込む。
 
 - `frontend/`
   - 説明
@@ -4488,6 +4492,7 @@ markets-web-app/
         - `auth/`
           - 説明
             - Better Authの認証設定・認証処理と、スキーマ生成用の入口`auth-cli.ts`を置く。
+            - PointsとAccountsへ送るclient assertion・DPoPの署名を行う。
             - 標準フックもここへ置く。
         - `ratelimit/`
           - 説明
@@ -4498,10 +4503,10 @@ markets-web-app/
             - コマンド・アラーム・WebSocketを受け、業務の手順は`usecases/`を呼ぶ。
         - `points/`
           - 説明
-            - Points APIの呼び出しと、client assertion・DPoPの署名を行う。
+            - Points APIの呼び出しを行う。
         - `accounts/`
           - 説明
-            - Accounts APIの呼び出しと、client assertion・DPoPの署名を行う。
+            - Accounts APIの呼び出しを行う。
         - `crypto/`
           - 説明
             - 証明コードをHMAC-SHA256でハッシュ化する。
@@ -4510,10 +4515,10 @@ markets-web-app/
             - 構造化ログ・監査ログ・`OPS_METRICS`へのメトリクスを出力し、そのポートを実装する。
     - `scripts/`
       - 説明
-        - DB更新などの補助処理を置く。
+        - 鍵とOpenAPIの生成、DBの復旧の補助処理を置く。
     - `test/`
       - 説明
-        - `integration/`にAPI・D1の結合テスト、`contract/`に外部APIとの契約テストを置く。
+        - `integration/`にビルドした成果物の結合テスト、`contract/`に外部APIとの契約テスト、`support/`にテスト補助を置く。
         - 契約テストは`pnpm run test:contract`で実行し、相手のアプリで作ったOpenAPIの文書と照らす。
 
 - `shared/`
@@ -4542,23 +4547,23 @@ markets-web-app/
         - 金額の十進数文字列の扱いやUTCの日時など、共通の計算・変換処理を置く。
     - `scripts/`
       - 説明
-        - 全体のビルド・配信・稼働確認を置く。
+        - 全体のビルドの補助処理を置く。
     - `test/`
       - 説明
-        - `e2e/`にブラウザ・API・DBを通した検証、`fixtures/`に複数領域で使う検証用データ、`support/`に複数領域で使うテスト補助を置く。
+        - `e2e/`にブラウザ・API・DBを通した検証、`smoke/`に配信後の疎通確認、`fixtures/`に複数領域で使う検証用データ、`support/`に複数領域で使うテスト補助を置く。
 
 ### テストとスクリプトの配置
 
-- 単体テストは、各領域の対象ファイルの隣へ置く。
+- 単体テストと、API・D1をWorkers内で確かめるテスト（`*.worker.test.ts`）は、各領域の対象ファイルの隣へ置く。
 - 特定領域だけの結合テスト・検証用データ・テスト補助は、その領域の`test/`へ置く。
-  - API・D1の結合テストは`src/backend/test/integration/`、外部APIとの契約テストは`src/backend/test/contract/`へ置く。
+  - ビルドした成果物の結合テストは`src/backend/test/integration/`、外部APIとの契約テストは`src/backend/test/contract/`へ置く。
   - 領域専用の検証用データはその領域の`test/fixtures/`、テスト補助は`test/support/`へ置く。
 
 - ブラウザからAPI・DBまで確認するE2Eは、`src/shared/test/e2e/`へ置く。
 - 配信後の疎通確認は、`src/shared/test/smoke/`へ置く。
 - 複数領域で使う検証用データは`src/shared/test/fixtures/`、テスト補助は`src/shared/test/support/`へ置く。
 - 補助スクリプトは、その用途が属する領域の`scripts/`へ置く。
-  - 表示用データの生成はfrontend、DB更新はbackend、全体のビルド・配信・稼働確認はsharedへ置く。
+  - 表示用データの生成はfrontend、鍵・OpenAPIの生成とDBの復旧はbackend、全体のビルドの補助はsharedへ置く。
   - テストとスクリプトは、用途に応じた実行環境で動かす。
   - ブラウザ・Workerのビルド対象は、保存場所とは別に入口と依存関係から決める。
 
@@ -4577,27 +4582,13 @@ markets-web-app/
 - Playwrightのテスト探索先は、E2Eを`src/shared/test/e2e/`、配信後の疎通確認を`src/shared/test/smoke/`とし、設定ファイルを分ける。
 - 単体・結合テストの探索先は、各領域の配置に合わせて指定する。
 
-### フォルダ構成の移行時に確認すること
-
-- この構成への移行では、実ファイルの移動と、設定・コマンド内の参照先の更新を合わせて行う。
-  - 現在の`src/client/`・`src/routes/`・`src/content/`、プロジェクト直下の`worker/`・`drizzle/`・`test/`・`scripts/`から、役割に応じて移す。
-  - `package.json`・CI・補助スクリプト内のパスと、移動したファイルの相対参照も更新する。
-  - 外部アクセスの実装を`infrastructure/`へ集約し、現在のユースケースからD1操作などへの直接参照は、操作のインターフェースを使う形へそろえる。
-  - 現在の`src/backend/csv/`の解析・検証は`http/csv/`へ、D1の一括書き込みは`infrastructure/db/`へ、`domain/`・`usecases/`が使う検証値の計算は`shared/utils/`へ移す。
-  - ユースケースから認証基盤・ログを直接呼ぶ処理は、ポートを通す形へそろえる。
-
-- 実装時は、ルート生成とテストの除外、画面と固定ページの静的生成、Workerの配信を確認する。
-- 認証スキーマ生成、DBマイグレーション、単体・結合・契約・E2Eのテスト探索、補助コマンドとCIの実行を確認する。
-
 ## ライブラリ
 
 - v0.2.1で採用するライブラリ・開発ツール・サービスを、用途ごとに整理する。
-  - 「導入済み」は、現在の依存・設定・実装に含まれることを示す。機能全体の実装完了を意味するものではない。
-  - 「導入予定」は、v0.2.1で導入する方針が決まったものを示す。
   - 細かなバージョンは`package.json`とロックファイルで管理し、ここには互換性に関わる主なバージョンだけを記載する。
 
 - 実行用・開発用のライブラリとツールは、相互に互換性がある最新の安定バージョンを採用する。
-  - 導入予定のライブラリも同じ方針で選び、更新時に公式の変更履歴・Node.js要件・関連パッケージの依存条件を確認する。
+  - 更新時に公式の変更履歴・Node.js要件・関連パッケージの依存条件を確認する。
   - 依存パッケージの選定にはpnpmで定める公開後の待機と例外条件も適用する。
   - Vite+や`cf`、Cloudflare Vite pluginが内部で使うツールは、採用した本体が指定する組合せで使う。
   - 更新後は型検査・静的解析・ビルド・単体テスト・結合テスト・E2Eを行い、採用するバージョンとロックファイルを確定する。
@@ -4609,14 +4600,14 @@ markets-web-app/
 
 ### 画面・画面遷移・取得データ
 
-- React 19以上で画面を作る。Reactは導入済みである。
+- React 19以上で画面を作る。
   - React・ReactDOMと各型定義は、互いに対応するバージョンへまとめて更新する。
 
-- HeroUI v3とTailwind CSS v4を導入する。
+- 画面の部品はHeroUI v3、スタイルはTailwind CSS v4を使う。
   - HeroUIは入力欄・ボタン・一覧・モーダルなどの表示を担当する。見た目が好きなため採用する。
   - Tailwind CSSは画面のスタイルを担当する。
-  - 両方とも導入予定とする。ReactとTailwind CSSのバージョンは、[HeroUIの公式要件](https://heroui.com/docs/react/getting-started/quick-start)に合わせる。
-    - HeroUIのpeer dependencyのReact Aria（`react-aria`・`react-aria-components`・`@react-aria/ssr`・`@react-aria/utils`）と`@internationalized/date`も、要求するバージョンを直接の依存に入れる。
+  - ReactとTailwind CSSのバージョンは、[HeroUIの公式要件](https://heroui.com/docs/react/getting-started/quick-start)に合わせる。
+    - HeroUIのpeer dependencyの`react-aria`・`react-aria-components`・`@internationalized/date`も、要求するバージョンを直接の依存に入れる。
     - Tailwind CSSは`@tailwindcss/vite`で読み込み、画面のCSSで`tailwindcss`、`@heroui/styles`の順に読み込む。
   - 全画面の見本と、色・文字・余白・部品の使い方は、[デザインシステム](./design-system.ja.html)の「カード」にまとめる。
   - 配色と角の丸みは、HeroUIのテーマ変数の値をデザインシステムの値に替える。
@@ -4625,7 +4616,7 @@ markets-web-app/
     - hydrationの前に実行するスクリプトで、`<html>`の`dark`クラスと`data-theme`へ反映し、OSの設定の変更にも追従する。
   - 書体は、CSPで外部の書体を読み込まないため、OSの書体を使う。
 
-- TanStack Start・TanStack Routerで、画面遷移と静的生成を扱う。両方とも導入済みである。
+- TanStack Start・TanStack Routerで、画面遷移と静的生成を扱う。
   - 更新時は、Startが要求するRouter・Vite・Node.jsのバージョンへそろえる。
   - `navigate({ reloadDocument: true })`の遷移で離脱確認が二重にならないバージョン（`@tanstack/router-core` 1.171.32以上）を使う。
   - 検索条件・ページ・タブは、[Router標準の検索パラメータ](https://tanstack.com/router/latest/docs/guide/search-params)で管理する。
@@ -4680,7 +4671,6 @@ markets-web-app/
   - ホーム`/`は、未ログインでは紹介と、検索・ログイン・ドキュメントへの導線を表示する。ログイン中は、連携ごとの残高（`listPointsBalances`）と、通知への導線を表示する。
 
 - TanStack QueryでAPIから取得したデータと、更新後の再取得を管理する。
-  - 導入済みであり、画面の取得と再取得に使う。
   - 検索条件・ページなど、取得結果を変える条件を`queryKey`へ含める。[公式資料](https://tanstack.com/query/latest/docs/framework/react/guides/query-keys)
     - Markets独自APIの取得の`queryKey`は`["api", 認証の扱い, 経路, 本文]`とする。認証の扱いは、公開の取得の`public`と本人用の取得の`session`とし、同じ経路でも別の取得結果として扱う。
     - 確定が完了したら、`["api"]`から始まる取得結果を古いものとし、表示中の画面を取得し直す。
@@ -4700,7 +4690,7 @@ markets-web-app/
 ### 入力フォーム・表示補助
 
 - 登録・編集の入力状態はReact Hook Form、値の形と制約はValibotで管理する。
-  - React Hook Form・[公式のValibot resolver](https://github.com/react-hook-form/resolvers#valibot)は導入予定、Valibotは導入済みである。
+  - React Hook FormとValibotは、[公式のValibot resolver](https://github.com/react-hook-form/resolvers#valibot)でつなぐ。
   - Valibotは、バンドルの小ささを重視して採用する。
   - HeroUIで入力欄とエラーを表示し、React Hook FormからValibotの検証を呼び出す。
   - 通常の入力欄は`defaultValues`を設定し、`formState.isDirty`で未保存の変更を判定する。[公式資料](https://react-hook-form.com/docs/useform/formstate)
@@ -4727,25 +4717,25 @@ markets-web-app/
   - 検証で見つかった問題は、共通の入力エラー形式へ変換する。
   - CSVでは行番号と列名も付ける。
 
-- 金額の検証後の計算・集計には導入予定の`bignumber.js`、画面の表示には標準の`Intl.NumberFormat`を使う。
+- 金額の検証後の計算・集計には`bignumber.js`、画面の表示には標準の`Intl.NumberFormat`を使う。
   - 金額の共通処理で十進数文字列を受け渡し、業務上の丸めと表示を分ける。[公式API](https://mikemcl.github.io/bignumber.js/)
 
-- Markdownの表示には、導入済みのreact-markdownを使う。
+- Markdownの表示には、react-markdownを使う。
   - 固定ページ・ドキュメントの本文を、Reactの画面と静的HTMLへ描画する。
   - 文書の経路のチャンクだけで読み込み、ほかの画面の読み込みに含めない。
   - Markdown内のHTMLは描画せず、[react-markdownの公式機能](https://github.com/remarkjs/react-markdown)で扱う。
 
-- アイコンには導入予定のlucide-reactを使う。
+- アイコンにはlucide-reactを使う。
 
 ### CSV・ファイル・日時
 
-- サーバーでのCSVの構文解析にはPapa Parseを導入する。
+- サーバーでのCSVの構文解析にはPapa Parseを使う。
 
-- ファイル選択と保存には、導入済みのブラウザ標準機能を使う。
+- ファイル選択と保存には、ブラウザ標準機能を使う。
   - 選択はボタンと`<input type="file">`で行う。
   - ブラウザ内の`Blob`・オブジェクトURL・ダウンロードリンクを使う。
 
-- 日付の比較・加算には導入済みの標準`Date`のUTC機能を使う。
+- 日付の比較・加算には標準`Date`のUTC機能を使う。
   - APIとの受け渡しはUTC（RFC 3339）とする。
 
 - 日時の表示には標準の`Intl.DateTimeFormat`を使う。[MDN](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/DateTimeFormat)
@@ -4753,33 +4743,33 @@ markets-web-app/
 
 ### バックエンド・認証・配信
 
-- フロントエンドとバックエンドの言語は、導入済みのTypeScriptとする。
+- フロントエンドとバックエンドの言語は、TypeScriptとする。
   - 型で値の扱いを確認し、読める人が多い言語で実装するため採用する。
 
-- バックエンドのHTTP処理には、導入済みのHonoを使う。
-  - `app.query()`と`methodNotAllowed()`に対応するHono 4.13以上を使う。
+- バックエンドのHTTP処理には、Honoを使う。
+  - `app.query()`と`methodNotAllowed()`に対応するHono 4.13系を使う。
   - 軽さ・速さと、HTTP処理の読みやすさを重視して採用する。
   - HTTP処理を読みやすくまとめ、外部から呼ぶAPIもHTTPのエンドポイントとして提供する。
   - APIはREST形式とし、HTTPのメソッドとURLでリソースの取得・更新を扱う。
   - GraphQLとの比較では、実装の単純さを重視してRESTを採用する。
 
-- OpenAPIの生成には導入予定のhono-openapiを使う。[公式資料](https://github.com/rhinobase/hono-openapi)
+- OpenAPIの生成にはhono-openapiを使う。[公式資料](https://github.com/rhinobase/hono-openapi)
   - Valibotの定義は`@valibot/to-json-schema`でJSON Schemaへ変換する。
   - 要求の検証には、hono-openapiの`validator()`へ変換の設定を渡す共通の`requestValidator()`を使う。
   - QUERYの経路とOpenAPI 3.2を出力できる、hono-openapi 1.6.0以降を使う。
 
-- 配信と保存には、導入済みのCloudflare Workers・Static Assets・D1を使う。
+- 配信と保存には、Cloudflare Workers・Static Assets・D1を使う。
   - Workersは画面の配信処理とAPI、Static AssetsはHTML・JavaScript・CSSなど、D1はデータベースを担当する。
-  - D1のテーブル定義・クエリ・マイグレーションは、導入済みのDrizzleで管理する。
+  - D1のテーブル定義・クエリ・マイグレーションは、Drizzleで管理する。
   - Drizzleは、軽さ・速さと、SQLに近い書き方による学習の負荷の小ささを重視して採用する。
 
-- ログイン認証には、導入済みのBetter Authと公式のDrizzle adapterを使う。
-  - Better Auth本体・公式adapter・`auth` CLI・導入するi18nは、同じリリースへまとめて更新する。
+- ログイン認証には、Better Authと公式のDrizzle adapterを使う。
+  - Better Auth本体・公式adapter・`auth` CLI・i18nは、同じリリースへまとめて更新する。
   - Drizzle ORMとKitも、adapterと相互に互換性がある最新の安定バージョンへそろえる。
   - [公式の`better-auth/minimal`](https://better-auth.com/docs/installation)を使い、adapterをDrizzleに絞って未使用のKysely adapterを除いたWorkerのバンドルを構成する。
-  - OAuth Proxyは導入予定である。
-  - Adminは導入済み、Multi Sessionは導入予定とし、管理権限と複数アカウントの切替を標準プラグインで扱う。
-  - 公式の`@better-auth/i18n`は導入予定とし、認証エラーの翻訳を[多言語の共通仕様](#多言語に対応)に従って扱う。
+  - OAuth Proxyで、stagingとPRプレビューのcallbackを共有する。
+  - 管理権限はAdmin、複数アカウントの切替はMulti Sessionの標準プラグインで扱う。
+  - 公式の`@better-auth/i18n`で、認証エラーの翻訳を[多言語の共通仕様](#多言語に対応)に従って扱う。
   - CLIで認証スキーマを生成するため、`src/backend/infrastructure/auth/auth-cli.ts`で認証インスタンスをエクスポートする。
     - 実行時と同じ認証インスタンス生成処理と共通設定を使う。
     - Marketsのプロジェクト直下で、`pnpm run auth:generate`（`auth generate`）を実行する。
@@ -4787,15 +4777,15 @@ markets-web-app/
     - 複数列の一意索引は`indexes`で宣言する。必須でない列の一意制約は、Better Authが`indexes`で受け付けないため、列の`unique`で宣言する。
     - D1マイグレーションは、出力したスキーマからDrizzle Kitで生成する。
 
-- IDの生成には、導入予定のNano ID（`nanoid`）を使う。
+- IDの生成には、Nano ID（`nanoid`）を使う。
 
-- client assertionとDPoP proofの署名には、導入済みの`jose`を使う。
+- client assertionとDPoP proofの署名には、`jose`を使う。
 
 - 運用のメトリクスは、Analytics Engineへ書き込む。
 
 - secretと`Env`の型は`cf`の標準機能で管理する。
   - secretは`cloudflare.config.ts`で`bindings.secret()`として宣言する。
-  - 値は環境ごとに一度だけ`cf workers secrets bulk-edit`で登録する。
+  - 値の変更は、`cf workers secrets update`で登録する。
     - `cf deploy`は登録済みのsecretを保持するため、配信のたびには渡さない。
     - Workerがまだない環境の最初の配信だけは、運営者が`cf deploy --secrets-file <ファイル>`で値を渡す。
   - PRプレビューのsecretは[テスト環境の認証とPRプレビュー](#テスト環境の認証とprプレビュー)に書いたPreviews共通の設定へ登録する。
@@ -4805,7 +4795,7 @@ markets-web-app/
   - 値の形式は必要な項目だけアプリ側で検証する。
     - `BETTER_AUTH_SECRETS`のバージョン付きの鍵の一覧や、`POINTS_PROVIDERS`と`POINTS_PROVIDER_KEYS`の接続先の`id`の一致、`ACCOUNTS_PROVIDER_KEYS`の形式などを検証する。
 
-- 開発・ビルドとCloudflareの接続には、導入済みのCloudflare Vite pluginと、導入予定の`cf`を使う。
+- 開発・ビルドとCloudflareの接続には、Cloudflare Vite pluginと`cf`を使う。
   - `cf`はv1を使い、devDependencyに入れる。
   - Cloudflare Vite pluginはv2を使う。`cf`はv2に対応する。[公式資料](https://developers.cloudflare.com/cf/projects/)
   - Cloudflare Vite pluginは、Viteの開発・ビルドとWorker・接続先・Static Assetsを結び付ける。
@@ -4816,7 +4806,7 @@ markets-web-app/
 
 ### 開発・品質検査・テスト
 
-- パッケージ管理には、導入済みのpnpmを使う。
+- パッケージ管理には、pnpmを使う。
   - pnpm 12系への更新時は依存パッケージのビルド許可を`allowBuilds`へ移し、`esbuild: true`と`workerd: true`を設定する。[公式移行手順](https://pnpm.io/migration)
   - ルートの`packageManager`・`engines.pnpm`・CIのバージョン指定をまとめて更新し、更新したロックファイルで`vp install --frozen-lockfile`が成功することを確認する。
   - `minimumReleaseAge: 4320`で、公開から4,320分経過したバージョンを依存解決の対象にする。
@@ -4824,7 +4814,6 @@ markets-web-app/
   - 適用する例外は、リポジトリのpnpm設定で管理する。[pnpm公式資料](https://pnpm.io/settings)
 
 - 開発・ビルド・整形・静的解析・型検査・テスト・コミット前検査は、Vite+へまとめる。
-  - Vite+は導入済みとし、コミット前検査とテスト構成の整備は導入予定とする。
   - 整形はOxfmt、静的解析はOxlintをVite+から実行する。
   - コミット前検査は、Vite+標準のフック管理と`vp staged`で行う。[公式資料](https://viteplus.dev/guide/commit-hooks)を参照する。
   - 公式の`vp migrate`はモノレポ全体を移すため、Marketsの依存だけを更新するときは実行しない。[公式移行手順](https://viteplus.dev/guide/migrate)
@@ -4842,10 +4831,9 @@ markets-web-app/
   - Node.jsのバージョンは`.node-version`、pnpmのバージョンは`package.json`の`packageManager`へ記載する。
   - 開発端末とCIは、採用するVite+に対応する同じバージョンを使う。[環境管理の公式資料](https://viteplus.dev/guide/env)
 
-- 未使用のexport・ファイル・依存の検出には、導入予定のKnipを使う。
+- 未使用のexport・ファイル・依存の検出には、Knipを使う。
   - 設定はMarketsの`knip.config.ts`に置き、`pnpm knip`で実行する。入口はKnip標準のプラグインが各ツールの設定から読み取る。
   - 同じファイル内で使う型は未使用のexportとして扱わない。
-  - 導入済みで画面からまだ使っていない依存は、使い始めるまで検出の対象から外す。
 
 - 単体テストと結合テストは、Vite+標準の`vp test`で実行する。
   - VitestはVite+に同梱されたものを使い、テストAPIは`vite-plus/test`から読み込む。
@@ -4859,38 +4847,38 @@ markets-web-app/
 
 - Workerに依存しない計算ロジックは、Node.js上の単体テストで検証する。
   - 画面の部品はTesting Libraryで検証し、テスト用のDOM環境のhappy-domで実行する。
-  - Testing Libraryは導入予定とする。
   - 画面のテストは、実際の経路の一覧とRouterの設定をメモリ上の履歴で描画し、APIへの要求はNode.js側のMSWで置き換える。
 
 - Workerの関数・モジュール・接続先は、Cloudflare公式の`@cloudflare/vitest-plugin`で検証する。
-  - Vite+同梱のVitestに対応するバージョンを使い、既存の`@cloudflare/vitest-pool-workers`から依存名・設定のimport・TypeScriptの型参照を移す。[公式移行手順](https://developers.cloudflare.com/workers/testing/vitest-integration/migration-guides/migrate-to-vitest-plugin/)
+  - Vite+同梱のVitestに対応するバージョンを使う。
   - `cloudflareTest({ config: true })`で`cloudflare.config.ts`を読み込み、テストと対象の処理をWorkersの実行環境である`workerd`内で動かす。[公式資料](https://developers.cloudflare.com/workers/testing/vitest-integration/configuration/)
   - Worker固有APIやD1などの接続先を直接使い、処理結果と保存内容を確認する。[Cloudflare公式の単体テスト手順](https://developers.cloudflare.com/workers/testing/vitest-integration/write-your-first-test/)
   - D1のマイグレーションは、Node.js側で`readD1Migrations()`により読み込み、Workers内で`applyD1Migrations()`を適用する。
   - ストレージはテストファイルごとに分離されるため、同じファイル内の各テストに必要な初期状態を用意する。[分離の仕様](https://developers.cloudflare.com/workers/testing/vitest-integration/isolation-and-concurrency/)
 
-- アプリ全体は、Cloudflare公式の`@cloudflare/test-server`による結合テストで検証する。
+- ビルドした成果物は、Cloudflare公式の`@cloudflare/test-server`による結合テストで検証する。
   - `createTestServer()`の`projectDir`にMarketsのプロジェクトディレクトリを指定し、`vp build`の成果物を動かす。
   - 実験的なパッケージでありマイナーバージョンでもAPIが変わるため、バージョンを固定し、更新時は結合テストで確かめる。[公式資料](https://developers.cloudflare.com/workers/testing/test-server/)
   - 変数とsecretのテスト用の値は、`envOverrides`で渡す。[公式資料](https://developers.cloudflare.com/workers/testing/test-server/configure/)
   - テストコードはNode.js上の`vp test`で実行し、Worker本体は`workerd`内で動かす。
   - `server.listen()`で起動し、`server.fetch()`でHTTP要求を送り、終了時に`server.close()`で閉じる。[Cloudflare公式の結合テスト手順](https://developers.cloudflare.com/workers/testing/test-server/get-started/)
-  - APIの応答とD1への保存結果から、認証・権限・原子的な確定・失敗時の全件未反映を確認する。
-  - テスト間は`server.reset()`で状態を戻し、次のテスト前に`worker.applyD1Migrations(bindingName, { dir })`でD1のマイグレーションを適用する。
-  - マイグレーションの適用後に、必要な初期データを準備する。[準備手順](https://developers.cloudflare.com/workers/testing/test-server/prepare-test-state/)
+  - 画面・静的ファイル・セキュリティヘッダーの配信を確認する。
+    - 認証・権限・原子的な確定・失敗時の全件未反映は、Workers内のテストで確認する。
+  - E2Eでも同じパッケージで成果物を動かし、起動時に`worker.applyD1Migrations(bindingName, { dir })`でD1のマイグレーションを適用する。
+    - テストごとに、D1の見本データを入れ直す。[準備手順](https://developers.cloudflare.com/workers/testing/test-server/prepare-test-state/)
 
 - 外部通信は、Cloudflareが案内する方法でテスト用の応答へ置き換える。
   - Workers内のテストでは`@msw/cloudflare`を使う。[公式資料](https://developers.cloudflare.com/workers/testing/vitest-integration/mock-outbound-requests/)
   - MSWと`@msw/cloudflare`は相互の依存条件を満たす組合せで導入・更新する。
-  - 結合テストでは、Node.js側のMSWまたは`vi.spyOn()`で通信を置き換える。
+  - E2Eでは、手元で起動した偽の接続先へ通信を向ける。
   - D1のテストデータはローカルに用意し、共有テスト環境や本番のD1から分離する。
 
 - ブラウザ操作と配信後のHTTP疎通は、Playwrightで検証する。
-  - Playwrightは導入済みとし、E2Eテストは専用コマンドで実行する。
+  - E2Eテストは専用コマンドで実行する。
   - E2Eの実行系は、APIの安定性を重視してPlaywrightを採用する。
   - Playwrightの更新時は対応するブラウザもインストールする。
 
-- テストデータはfisheryと`@faker-js/faker`を組み合わせて作る。両方とも導入予定である。
+- テストデータはfisheryと`@faker-js/faker`を組み合わせて作る。
 
 - テストは、仕様の入出力を確かめるブラックボックスの検査に絞る。
   - 外から呼ぶHTTPのAPIとユースケースへ入力を渡し、応答と保存結果を確かめる。
@@ -4928,7 +4916,7 @@ markets-web-app/
 ### v0.2.1の対象外・今後の検討
 
 - Docker・Docker Composeはv0.2.1の対象外とする。
-  - ローカルとCIを同じコンテナ・compose定義へ揃える案は、今回の構成には含めない。
+  - ローカルとCIを同じコンテナ・compose定義へ揃える案も含めない。
 
 - fflateは、圧縮の用途が決まるまで保留とする。
 - Bunは対象外とする。必要な処理を実現できるか、理解が十分でないためである。
@@ -5047,7 +5035,7 @@ markets-web-app/
   - 静的HTMLの末尾スラッシュはStatic Assets、画面のURLはTanStack Routerの標準機能で扱う。
 
 - URLを共有したときに表示するタイトル・説明・OGPは、全画面でサービス共通の内容とする。
-  - `index.html`に書き、オークションや利用者ごとの内容は入れない。
+  - 画面の経路の一番外側（`src/frontend/routes/__root.tsx`）に書き、オークションや利用者ごとの内容は入れない。
   - 静的生成するページは、ページごとのタイトルと説明にする。
 
 - 公開プロフィールは、検索エンジンの検索結果に載せない。
@@ -5073,7 +5061,6 @@ flowchart TD
 ```
 
 - Vite+で開発サーバーと、結合テスト用・配信用のビルドを実行する。
-  - タスクの実行・キャッシュ・依存関係は[vite-task](https://viteplus.dev/guide/run)で管理する。
   - 開発時の高速化には、[Vite 8.1の実験的なフルバンドルモード](https://vite.dev/blog/announcing-vite8-1)の`experimental.bundledDev`を検討する。
 
 - `vp build --mode <staging|production>`で、配信先の環境用にビルドする。
@@ -5138,7 +5125,7 @@ flowchart TD
     - `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET`、`GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET`
     - `BASIC_AUTH_USERNAME`、`BASIC_AUTH_PASSWORD`
   - プレビューはstagingのWorker本体の設定を引き継がないため、Previews共通のsecretを別に登録する。
-    - 登録は`wrangler preview base-config secret put`かダッシュボードで一度だけ行う。
+    - 最初の登録は`wrangler preview base-config secret bulk`、値の変更は`wrangler preview base-config secret put`で行う。
   - 新しいプレビューは、作成時点の共通の秘密情報を受け取る。
   - 共通の秘密情報を変更した場合は、staging・プレビュー共通設定・作成済みプレビューの共有値をそろえる。
   - 本番の`POINTS_PROVIDER_KEYS`と`ACCOUNTS_PROVIDER_KEYS`は、本番用に生成した鍵を本番Workerのsecretへ登録する。
@@ -5187,9 +5174,8 @@ flowchart TD
   - 依存関係は、`setup-vp`標準の`vp install`でインストールする。
   - `cache: true`でpnpmの依存データを再利用する。[CIの公式資料](https://viteplus.dev/guide/ci)、[setup-vpの公式資料](https://github.com/voidzero-dev/setup-vp)
   - `cache-dependency-path`に`../../pnpm-lock.yaml`を指定し、Marketsの作業ディレクトリからリポジトリ直下のロックファイルを参照する。
-  - 依存データのキャッシュと、Vite Taskが管理するタスクの実行結果のキャッシュを区別する。
 
-- `main`は、現在のリポジトリ構成でPRを使って保護する。
+- `main`は、PRを使って保護する。
   - PR、必須検査の成功、最新の`main`との一致を、取り込みの条件とする。
   - 直接push、強制push、ブランチ削除、管理者による保護の迂回を禁止する。
   - 一人運用中の必須承認人数は0人とし、二人目の保守担当者を追加したら1人へ変更する。
@@ -5198,7 +5184,8 @@ flowchart TD
   - `vp check`で書式の検査・静的解析・型検査を実行する。
   - `mode`ごとの`cloudflare.config.ts`の設定と、計算・画面・Workers内の単体テストを確認する。
   - ビルド後に、アプリ全体の結合テストを実行する。
-  - ブラウザ操作と認証は、[実環境での確認](#実環境での確認)に従って確認する。
+  - 未使用のコードと依存、スキーマとマイグレーションの差分、Pointsとの契約テスト、E2Eも実行する。
+  - 配信先でのブラウザ操作と認証は、[実環境での確認](#実環境での確認)に従って確認する。
   - 初回本番配信では、ブランチ保護、Cloudflareの認証・利用プラン、依存関係、必要なDB構造、接続先、復旧手順も確認する。
 
 - 共有テスト環境と本番の配信は、「静的検査・単体テスト→ビルド→結合テスト→DB更新→Worker配信→画面・APIの疎通確認」の順に行う。
@@ -5391,8 +5378,6 @@ flowchart TD
 
 - 文書の検査と、実機での受入結果を区別する。
   - 文書では環境・認証・DB・手順の整合性と、参照リンクを確認する。
-  - 2026-10-01にsubdomain `kyogoku`を読み取り確認した記録は保持する。
-  - 今回の仕様更新では、Worker Previewsの実配信、DB更新、GitHub Actions実行、外部OAuth、実URLへのアクセスは実施していない。
   - 実機での受入は、上記の操作を確認してから完了とする。
 
 ### 配信・取得の効率
@@ -5470,7 +5455,7 @@ flowchart TD
 - 落札証明・入札・オークション・精算のAPIも`/api/v1`配下に置く（`/api/v1/claims/...`、`/api/v1/auctions/...`、`/api/v1/settlements/...`）。
 - `idempotency_result`は結果の確定時だけ書き、`status`・`completedAt`・`responseContentType`を除く。`settlement`の`failureReasonCode`・`deadlineAt`（期限は、送信した後は`sentAt`、送信する前は`createdAt`から求める）、`notification.auctionId`、`auction_claim_token.externalPlatform`を除く。
 - `settlement.attemptCount`を除き、自動の再試行は期限（送信した後は`sentAt`、送信する前は`createdAt`に再送保証の1日を足した時刻）で止める。精算の状態から`SETTLEMENT_RETRYABLE`を除き、通信の失敗は`DEBITING`のまま同じ要求・キーで送り直す。
-- `account`に足していた`connectionStatus`・`tokenVersion`・`refreshLeaseOwner`・`refreshLeaseExpiresAt`を除く。連携の有効・無効はRefresh Tokenの有無で表し、解除と確定失効ではトークンを`NULL`にする。同時の更新は、Pointsの再送の猶予（30秒）で同じトークンを受け取る。
+- `account`に足していた`connectionStatus`・`tokenVersion`・`refreshLeaseOwner`・`refreshLeaseExpiresAt`を除く。連携の有効・無効はRefresh Tokenの有無で表し、解除と確定失効ではトークンを`NULL`にする。
 - プライバシーポリシーの対象をMarketsにし、取得する情報・外部サービス・ブラウザ保存を、Marketsが扱う情報（認証元ID、表示名、Points連携のトークン、Accountsの外部アカウント、出品・入札・精算・評価、落札証明、ブラックカウント）と送受信先（Google・GitHub・Points・Accounts・Shields.io・Cloudflare）に合わせる。
 - 利用規約の対象をMarketsにし、含める内容をMarketsの機能（Points連携、Accounts連携、出品・入札・即時購入、精算、評価、落札証明、ブラックカウント、発送を扱わないこと）に合わせる。
 - 運営者と窓口の名前を「Freeism Markets運営」とする。Workers Logsの取り込みの上限と保持期間は、無料枠の料金体系（1日0.5GB・7日保持）に1か所でそろえる。
@@ -5556,7 +5541,6 @@ flowchart TD
 - 落札証明の検証用URLは出品者だけが見る場所に貼り、公開の場ではバッジを使う。
 - PRプレビューはstagingの`AuctionRoom`を使い、入札・即時購入・精算はstagingで確認する。共有テスト環境のドメインは`staging.markets.freeism.app`とする。
 - 共通の回数制限は60秒600回とし、バッジの取得は対象外とする。
-- 販売数量の上限の初期値は50とする。
 - 終了時の精算が失敗で終わったことを、入札者全員に通知する。
 - 不成立の即時購入だけでは、支払名義を固定しない。
 - 終了時刻の項目名を`endsAt`とする。
@@ -5597,7 +5581,6 @@ flowchart TD
 - 未ログインで本人用の画面を開いた場合は、案内とログインのボタンを表示する。編集と取消の入口は、オークションの詳細画面に置く。
 - `appAdmin`が、規約に反する出品を開始前と開催中に取り消せるようにし、出品者と入札者へ`AUCTION_CANCELLED`で知らせる。取消の要求の`expectedVersion`を除く。
 - 失敗した精算で引き落としが済んでいた場合は、連絡を受けた運営者が`SETTLED`に訂正する。
-- 販売数量の上限を500にする。
 - 共有したURLのタイトル・説明・OGPはサービス共通とし、公開プロフィールは検索結果に載せない。
 - 停止中に終了時刻を過ぎたオークションは、終了を延ばさず精算する。
 - 出品の計算した値が上限を超えた場合のエラーと、即時購入の結果を待つ間に終了時刻を過ぎた場合のエラーを定める。
@@ -5625,3 +5608,6 @@ flowchart TD
 - 確定の応答を受け取れなかった場合の案内を加える。
 - PRプレビューにはCron Triggersを設定しない。
 - D1を過去の時点へ戻すときの処理の止め方と、マイグレーションの適用し直しを加える。
+- 外部参照URLの長さは、正規化した後の値で検査する。
+- 運用のメトリクスからWebSocketの欠落の再同期を、メトリクスと構造化ログから試行の回数を除く。
+- プライバシーポリシーの説明に、オークションの画面で公開する利用者ID、集計用の記録の保存期間、DBの復旧用の履歴を加える。

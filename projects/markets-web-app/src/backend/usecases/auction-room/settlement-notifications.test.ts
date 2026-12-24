@@ -22,7 +22,7 @@ describe("createSettlementNotifications", () => {
       ],
     },
   ])(
-    "終了時の精算が$statusなら、精算を開ける人だけに精算を対象として知らせる",
+    "終了時の精算が「$status」なら、精算を開ける人だけに精算を対象として知らせる",
     ({ status, expected }) => {
       expect(
         listNotifications({
@@ -44,7 +44,7 @@ describe("createSettlementNotifications", () => {
     },
     { status: "FAILED_RESTORED" as const, type: "BUY_NOW_FAILED", recipients: ["buyer"] },
   ])(
-    "即時購入の精算が$statusなら、$recipientsへ精算を対象として知らせる",
+    "即時購入の精算が「$status」なら、「$recipients」へ精算を対象として知らせる",
     ({ status, type, recipients }) => {
       expect(
         listNotifications({

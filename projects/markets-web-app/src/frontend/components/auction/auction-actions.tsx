@@ -16,7 +16,7 @@ import { useNow } from "../remaining-time.tsx";
 /**
  * 出品の編集と取消の入口。
  * 出品者は開始前だけ、運営は終了前まで使える。
- * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#編集
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#設定項目の更新
  */
 export function AuctionActions({ auction }: { auction: AuctionDetail }) {
   const { actions } = useMessages(auctionDetailMessages);

@@ -94,6 +94,18 @@ describe("Accounts連携の設定", () => {
     });
   });
 
+  it("Accountsが応答せず始められなければ、利用できないと案内する", async () => {
+    mockConnections([]);
+    mockRoute("POST", "/api/auth/link-social", () =>
+      HttpResponse.json({ code: "DEPENDENCY_UNAVAILABLE", message: "x" }, { status: 503 }),
+    );
+    const { user } = await renderApp("/settings/accounts-connection");
+    await user.click(await screen.findByRole("button", { name: "Accountsへ進む" }));
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "連携しているサービスを利用できませんでした。",
+    );
+  });
+
   it("連携から戻ったら、すべての連携の外部アカウントを1回ずつ取得する", async () => {
     const refreshes = mockConnections([FETCHED, NOT_FETCHED]);
     const { router } = await renderApp("/settings/accounts-connection?linkResult=LINKED");

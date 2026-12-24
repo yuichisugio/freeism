@@ -61,12 +61,13 @@ function InputErrorTable({ errors }: { errors: InputError[] }) {
           { label: messages.content },
         ]}
         label={title}
-        rows={errors.map(({ row, field, code, packageTick }, index) => ({
+        rows={errors.map(({ row, field, code, message, packageTick }, index) => ({
           key: String(index),
           cells: [
             row,
             field === "file" ? messages.file : <code key="field">{field}</code>,
-            input[code as InputErrorCode] +
+            // 新しい版のAPIが足したコードは、辞書にないことがある。
+            ((input as Partial<Record<InputErrorCode, string>>)[code] ?? message) +
               (packageTick === undefined ? "" : describeTick(formatNumber(packageTick))),
           ],
         }))}
