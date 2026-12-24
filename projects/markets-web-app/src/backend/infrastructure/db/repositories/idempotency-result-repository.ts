@@ -1,4 +1,4 @@
-import { and, eq, gt, lte } from "drizzle-orm";
+import { and, eq, gt, lte, sql } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 
 import {
@@ -8,6 +8,7 @@ import {
   type IdempotencyScope,
   type IdempotentOutcome,
 } from "../../../usecases/ports/idempotency-result-repository.ts";
+import { user } from "../schema/auth.ts";
 import { idempotencyResult } from "../schema/idempotency-result.ts";
 
 /** D1の`idempotency_result`から、操作の結果を読む。 */
@@ -38,6 +39,7 @@ export class D1IdempotencyResultRepository implements IdempotencyResultRepositor
  * 操作の結果を保存する文を作る。
  * 業務変更を保存するリポジトリが、同じ`batch()`の最後に並べる。
  * 期限切れの行だけを先に消すため、有効な結果があれば一意制約で`batch()`全体が取り消される。
+ * 本人が先に退会していれば、`actorUserId`が`NULL`になり、同じく全体が取り消される。
  */
 export function saveIdempotencyResult(db: DrizzleD1Database, record: IdempotencyRecord) {
   const { data, ...columns } = record;
@@ -50,7 +52,11 @@ export function saveIdempotencyResult(db: DrizzleD1Database, record: Idempotency
           lte(idempotencyResult.createdAt, expirationThreshold(record.createdAt)),
         ),
       ),
-    db.insert(idempotencyResult).values({ ...columns, responseBody: JSON.stringify(data) }),
+    db.insert(idempotencyResult).values({
+      ...columns,
+      actorUserId: sql`(SELECT ${user.id} FROM ${user} WHERE ${user.id} = ${record.actorUserId} AND ${user.profileStatus} = 'ACTIVE')`,
+      responseBody: JSON.stringify(data),
+    }),
   ] as const;
 }
 

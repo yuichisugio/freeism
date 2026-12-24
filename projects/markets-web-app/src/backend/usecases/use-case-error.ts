@@ -1,5 +1,6 @@
 /** ユースケースが業務の失敗として返すコード。 */
 export type UseCaseErrorCode =
+  | "ACCOUNT_CLOSED"
   | "ACCOUNT_CLOSE_BLOCKED"
   | "AUCTION_ALREADY_STARTED"
   | "AUCTION_CANCELLED"

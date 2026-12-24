@@ -1,4 +1,16 @@
-import { and, desc, eq, gte, inArray, lte, or, type SQL, type SQLWrapper, sql } from "drizzle-orm";
+import {
+  and,
+  desc,
+  eq,
+  gte,
+  inArray,
+  lte,
+  max,
+  or,
+  type SQL,
+  type SQLWrapper,
+  sql,
+} from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 
@@ -46,6 +58,58 @@ export class D1AuctionViewRepository implements AuctionViewRepository {
       .limit(limit)
       .offset(offset);
     return toPage(rows.map(toAuctionSummary), page);
+  }
+
+  async listCreatedBy(userId: string, page: number) {
+    const { limit, offset } = pageWindow(page);
+    const rows = await this.#db
+      .select(auctionSummaryColumns(userId))
+      .from(auction)
+      .innerJoin(user, eq(user.id, auction.sellerUserId))
+      .where(eq(auction.sellerUserId, userId))
+      .orderBy(desc(auction.createdAt), desc(rowId(auction)))
+      .limit(limit)
+      .offset(offset);
+    return toPage(rows.map(toAuctionSummary), page);
+  }
+
+  async listBidBy(userId: string, page: number) {
+    const { limit, offset } = pageWindow(page);
+    const latestBid = this.#db
+      .select({
+        auctionId: bid.auctionId,
+        reachedSequence: max(bid.reachedSequence).as("latest_sequence"),
+      })
+      .from(account)
+      .innerJoin(bid, eq(bid.pointsConnectionId, account.id))
+      .where(eq(account.userId, userId))
+      .groupBy(bid.auctionId)
+      .as("latest_bid");
+    const rows = await this.#db
+      .select({
+        ...auctionSummaryColumns(userId),
+        myBid: { priceTickCount: bid.priceTickCount, quantity: bid.quantity },
+      })
+      .from(latestBid)
+      .innerJoin(
+        bid,
+        and(
+          eq(bid.auctionId, latestBid.auctionId),
+          eq(bid.reachedSequence, latestBid.reachedSequence),
+        ),
+      )
+      .innerJoin(auction, eq(auction.id, bid.auctionId))
+      .innerJoin(user, eq(user.id, auction.sellerUserId))
+      .orderBy(desc(bid.bidAt), desc(rowId(bid)))
+      .limit(limit)
+      .offset(offset);
+    return toPage(
+      rows.map(({ pointPackageComponents, ...row }) => ({
+        ...row,
+        components: pointPackageComponents.map(toComponentWithUnit),
+      })),
+      page,
+    );
   }
 
   async find(auctionId: string, viewerUserId: string | null) {
@@ -111,10 +175,7 @@ export class D1AuctionViewRepository implements AuctionViewRepository {
     const { pointPackageComponents, isWatchedByViewer, ...columns } = row;
     return {
       ...columns,
-      components: pointPackageComponents.map((component) => ({
-        ...toAuctionComponent(component),
-        minimumUnit: component.minimumUnit,
-      })),
+      components: pointPackageComponents.map(toComponentWithUnit),
       bidders,
       buyNowSettlements,
       isWatchedByViewer: isWatchedByViewer ?? false,
@@ -178,6 +239,10 @@ function toAuctionSummary<Row extends { pointPackageComponents: PointPackageComp
 
 function toAuctionComponent({ evaluationCriterionId, publicName, weight }: PointPackageComponent) {
   return { evaluationCriterionId, name: publicName, weight };
+}
+
+function toComponentWithUnit(component: PointPackageComponent) {
+  return { ...toAuctionComponent(component), minimumUnit: component.minimumUnit };
 }
 
 /** 閲覧者のウォッチリストにあるかを求める式。ログインしていなければ`null`とする。 */

@@ -224,11 +224,13 @@ function rejectAccountDeletion({ providerId }: { providerId: string }): void {
 }
 
 /**
- * 退会済みの本人による、認証元の連携と解除を拒否する。
+ * 退会済みの本人による、認証元の連携と解除、管理者の操作を拒否する。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#退会と再開
  */
 const rejectClosedAccount = createAuthMiddleware(async (ctx) => {
-  if (ctx.path !== "/link-social" && ctx.path !== "/unlink-account") return;
+  const isRejected =
+    ["/link-social", "/unlink-account"].includes(ctx.path) || ctx.path.startsWith("/admin/");
+  if (!isRejected) return;
   const session = await getSessionFromCtx<{ profileStatus: string }>(ctx);
   if (session?.user.profileStatus === "CLOSED") {
     throw new APIError("FORBIDDEN", { code: "ACCOUNT_CLOSED", message: "Account is closed" });

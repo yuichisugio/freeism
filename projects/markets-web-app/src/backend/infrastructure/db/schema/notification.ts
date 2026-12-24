@@ -1,19 +1,14 @@
 import { sql } from "drizzle-orm";
 import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
+import type {
+  AnnouncementContent,
+  NotificationTarget,
+} from "../../../usecases/ports/notification-repository.ts";
 import { isEnumValue, isJson } from "../column-checks.ts";
 import { user } from "./auth.ts";
 
-/** お知らせの、言語ごとのタイトルと本文。 */
-export type AnnouncementContent = Partial<Record<"ja" | "en", { title: string; body: string }>>;
-
-/**
- * 通知の対象のID。
- * 持つ項目は、通知の種類ごとに決まる。
- */
-export type NotificationTarget = Partial<
-  Record<"auctionId" | "settlementId" | "winnerUserId" | "pointsConnectionId", string>
->;
+export type { AnnouncementContent, NotificationTarget };
 
 /**
  * 管理者が送ったお知らせの本文と送信記録。

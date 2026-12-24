@@ -1,8 +1,11 @@
 import { listDurableObjectIds } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
+import { eq } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/d1";
 import { nanoid } from "nanoid";
 import { expect, it } from "vite-plus/test";
 
+import { user } from "../../infrastructure/db/schema/auth.ts";
 import { createSignedInUser } from "../../test/support/auth.ts";
 import { createAuction, listAutoBids, listBids, readAuction } from "../../test/support/bidding.ts";
 import { pointsConnectionFactory } from "../../test/support/factories.ts";
@@ -12,11 +15,11 @@ import { pointsConnectionFactory } from "../../test/support/factories.ts";
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#入札api
  */
 
-type Overrides = Parameters<typeof createSignedInUser>[0];
+const db = drizzle(env.DB);
 
 /** ログイン済みの本人と有効なPoints連携を作り、APIを呼ぶ関数を返す。 */
-async function createBidder(overrides?: Overrides) {
-  const { userId, headers } = await createSignedInUser(overrides);
+async function createBidder() {
+  const { userId, headers } = await createSignedInUser();
   const { id: pointsConnectionId } = await pointsConnectionFactory.create({ userId });
   return {
     userId,
@@ -151,7 +154,8 @@ it("書式の誤りとIdempotency-Keyのない要求を、AuctionRoomへ渡さ�
 it("未ログイン・退会済みの本人と、存在しないオークションを拒否する", async () => {
   const { id } = await createAuction();
   const order = { quantity: 1, priceTickCount: "1" };
-  const closedUser = await createBidder({ profileStatus: "CLOSED" });
+  const closedUser = await createBidder();
+  await db.update(user).set({ profileStatus: "CLOSED" }).where(eq(user.id, closedUser.userId));
   const bidder = await createBidder();
 
   expect((await send("POST", `${id}/bids`, undefined, order, "key")).status).toBe(401);

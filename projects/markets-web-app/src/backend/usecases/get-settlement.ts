@@ -1,6 +1,6 @@
-import { decideSettlementAccess, findRejectionReason } from "../domain/settlement-access.ts";
+import { findRejectionReason } from "../domain/settlement-access.ts";
 import type { SettlementViewRepository } from "./ports/settlement-view-repository.ts";
-import { listSettlementWinners } from "./settlement-winners.ts";
+import { getSettlementAccess } from "./settlement-winners.ts";
 import { UseCaseError } from "./use-case-error.ts";
 
 /**
@@ -17,15 +17,11 @@ export async function getSettlement(
   if (!settlement) throw new UseCaseError("RESOURCE_NOT_FOUND");
   const { auctionId, auctionTitle, status, debitedAt, seller, purchase } = settlement;
 
-  const { canView, visibleWinners } = decideSettlementAccess({
-    settlement: {
-      status,
-      sellerUserId: seller.userId,
-      buyerUserId: purchase && purchase.buyer.userId,
-    },
-    winners: await listSettlementWinners(dependencies, settlement),
+  const { canView, visibleWinners } = await getSettlementAccess(
+    dependencies,
+    settlement,
     viewerUserId,
-  });
+  );
   if (!canView) throw new UseCaseError("RESOURCE_NOT_FOUND");
 
   // 評価を付けられるのは、確定した精算だけである。

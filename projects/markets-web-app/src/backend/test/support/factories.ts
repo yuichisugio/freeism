@@ -9,6 +9,7 @@ import { nanoid } from "nanoid";
 import { auction } from "../../infrastructure/db/schema/auction.ts";
 import { account } from "../../infrastructure/db/schema/auth.ts";
 import { bid } from "../../infrastructure/db/schema/bid.ts";
+import { announcement, notification } from "../../infrastructure/db/schema/notification.ts";
 import { settlement } from "../../infrastructure/db/schema/settlement.ts";
 
 const db = drizzle(env.DB);
@@ -93,4 +94,28 @@ export const settlementFactory = defineRowFactory(settlement, () => ({
   status: "DEBITING" as const,
   createdAt: new Date(),
   updatedAt: new Date(),
+}));
+
+/**
+ * 管理者が送ったお知らせ。
+ * 指定した言語だけを持たせられるように、内容の既定値を空にする。
+ */
+export const announcementFactory = defineRowFactory(announcement, () => ({
+  id: nanoid(),
+  content: {},
+  senderUserId: nanoid(),
+  createdAt: new Date(),
+}));
+
+/**
+ * 未読の自動通知。
+ * 指定した項目だけを持たせられるように、対象の既定値を空にする。
+ * お知らせでは、`notificationType`と`announcementId`を指定し、`target`を`null`にする。
+ */
+export const notificationFactory = defineRowFactory(notification, () => ({
+  id: nanoid(),
+  recipientUserId: nanoid(),
+  notificationType: "AUCTION_CLOSED" as const,
+  target: {},
+  createdAt: new Date(),
 }));

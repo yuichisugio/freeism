@@ -35,6 +35,13 @@ export interface AuctionSummary {
   isWatched: boolean | null;
 }
 
+/** 入札履歴の1件。価格刻みを求められるように、評価軸の最小単位を加える。 */
+export interface BidAuctionRecord extends AuctionSummary {
+  components: (AuctionComponent & { minimumUnit: string })[];
+  /** 本人の現在の入札。 */
+  myBid: Pick<Bid, "priceTickCount" | "quantity">;
+}
+
 /** 一覧の検索条件。空の配列と、指定のない項目では絞り込まない。 */
 export interface AuctionFilter {
   /** タイトル・説明・オークションID・出品者の表示名のどれかに含まれる文字列。 */
@@ -106,6 +113,10 @@ export interface AuctionViewRepository {
     page: number;
     viewerUserId: string | null;
   }): Promise<Page<AuctionSummary>>;
+  /** 利用者が出品したオークションを、作成日時の新しい順に返す。 */
+  listCreatedBy(userId: string, page: number): Promise<Page<AuctionSummary>>;
+  /** 利用者が入札したオークションを、その利用者の最新の入札日時の新しい順に返す。 */
+  listBidBy(userId: string, page: number): Promise<Page<BidAuctionRecord>>;
   /** 存在しないオークションでは`undefined`を返す。 */
   find(auctionId: string, viewerUserId: string | null): Promise<AuctionRecord | undefined>;
   /** 入札を新しい順に返す。存在しないオークションでは`undefined`を返す。 */

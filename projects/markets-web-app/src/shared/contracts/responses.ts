@@ -20,9 +20,18 @@ export function dataResponseSchema<const Data extends v.GenericSchema>(data: Dat
   return v.object({ data, meta: responseMetaSchema });
 }
 
-/** ページに分ける一覧の、成功の本文`{ data, meta }`の定義を作る。 */
-export function pageResponseSchema<const Item extends v.GenericSchema>(item: Item) {
-  return v.object({ data: v.array(item), meta: pageMetaSchema });
+/**
+ * ページに分ける一覧の、成功の本文`{ data, meta }`の定義を作る。
+ * `additionalMeta`には、`meta`へページ情報に加えて入れる項目を渡す。
+ */
+export function pageResponseSchema<const Item extends v.GenericSchema>(
+  item: Item,
+  additionalMeta: v.ObjectEntries = {},
+) {
+  return v.object({
+    data: v.array(item),
+    meta: v.object({ ...pageMetaSchema.entries, ...additionalMeta }),
+  });
 }
 
 /** 1件か全件を返す成功の本文。 */
@@ -31,8 +40,11 @@ export interface DataResponse<Data> {
   meta: v.InferOutput<typeof responseMetaSchema>;
 }
 
-/** ページに分ける一覧の、成功の本文。 */
-export interface PageResponse<Item> {
+/**
+ * ページに分ける一覧の、成功の本文。
+ * `AdditionalMeta`には、`meta`へページ情報に加えて入れる項目を渡す。
+ */
+export interface PageResponse<Item, AdditionalMeta extends object = object> {
   data: Item[];
-  meta: v.InferOutput<typeof pageMetaSchema>;
+  meta: v.InferOutput<typeof pageMetaSchema> & AdditionalMeta;
 }

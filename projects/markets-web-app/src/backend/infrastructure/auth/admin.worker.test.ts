@@ -126,6 +126,25 @@ describe("管理者ではない利用者", () => {
   });
 });
 
+describe("退会済みの管理者", () => {
+  it("管理者の操作は、どれもACCOUNT_CLOSEDで拒否される", async () => {
+    const admin = await openAdmin();
+    const { id: userId } = await createUser();
+    await db.update(user).set({ profileStatus: "CLOSED" }).where(eq(user.id, admin.userId));
+
+    const responses = [
+      await admin.get("/admin/list-users"),
+      await admin.post("/admin/ban-user", { userId }),
+    ];
+
+    for (const response of responses) {
+      expect(response.status).toBe(403);
+      expect(await response.json()).toMatchObject({ code: "ACCOUNT_CLOSED" });
+    }
+    expect(await findUser(userId)).toMatchObject({ banned: false });
+  });
+});
+
 describe("停止中の本人のログイン", () => {
   it("認証エラー画面へ戻し、再開の後は同じ本人でログインできる", async () => {
     network.use(

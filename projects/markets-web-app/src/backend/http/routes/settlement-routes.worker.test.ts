@@ -1,4 +1,3 @@
-import BigNumber from "bignumber.js";
 import { env, exports } from "cloudflare:workers";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
@@ -6,27 +5,27 @@ import { nanoid } from "nanoid";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { Settlement } from "../../../shared/contracts/settlements.ts";
-import { auction } from "../../infrastructure/db/schema/auction.ts";
-import { type settlement, tradeReview } from "../../infrastructure/db/schema/settlement.ts";
+import { user } from "../../infrastructure/db/schema/auth.ts";
+import { notification } from "../../infrastructure/db/schema/notification.ts";
+import { tradeReview } from "../../infrastructure/db/schema/settlement.ts";
 import { createSignedInUser } from "../../test/support/auth.ts";
+import { settlementFactory } from "../../test/support/factories.ts";
 import {
-  auctionFactory,
-  bidFactory,
-  pointsConnectionFactory,
-  settlementFactory,
-} from "../../test/support/factories.ts";
+  createBuyNowSettlement,
+  createClosingSettlement,
+  createPricedAuction,
+  DEBITED_AT,
+  type SettlementStatus,
+  type SignedInUser,
+} from "../../test/support/settlements.ts";
 
 /**
- * 精算の取得APIを確かめる。
+ * 精算の取得と、相互評価のAPIを確かめる。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#精算の画面とapi
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#相互評価
  */
 
 const db = drizzle(env.DB);
-
-const DEBITED_AT = new Date("2026-12-01T00:00:00.000Z");
-
-type Status = (typeof settlement.$inferSelect)["status"];
-type User = Awaited<ReturnType<typeof createSignedInUser>>;
 
 function query(settlementId: string, headers?: Headers) {
   const requestHeaders = new Headers(headers);
@@ -41,7 +40,7 @@ function query(settlementId: string, headers?: Headers) {
   );
 }
 
-async function getSettlement(settlementId: string, { headers }: User) {
+async function getSettlement(settlementId: string, { headers }: SignedInUser) {
   const response = await query(settlementId, headers);
   expect(response.status).toBe(200);
   return (await response.json<{ data: Settlement }>()).data;
@@ -51,7 +50,7 @@ async function getSettlement(settlementId: string, { headers }: User) {
  * 利用者ごとに見える内容を、表と比べられる形にする。
  * 取得できなければ`404`、取得できれば落札者の表示名と除かれた理由を返す。
  */
-async function readVisibility(settlementId: string, users: Record<string, User>) {
+async function readVisibility(settlementId: string, users: Record<string, SignedInUser>) {
   const entries = Object.entries(users).map(async ([role, { headers }]) => {
     const response = await query(settlementId, headers);
     if (response.status !== 200) return [role, response.status] as const;
@@ -61,134 +60,10 @@ async function readVisibility(settlementId: string, users: Record<string, User>)
   return Object.fromEntries(await Promise.all(entries));
 }
 
-/** 1個10ポイントを3対2で支払う例と同じ、価格刻みが0.0005になる出品を作る。 */
-async function createAuction(seller: User) {
-  const [publicCriterionId, privateCriterionId] = [nanoid(), nanoid()];
-  const component = { minimumUnit: "0.0001", buyNowEnabled: true };
-  const created = await auctionFactory.create({
-    sellerUserId: seller.userId,
-    title: "手作りの棚",
-    quantity: 4,
-    buyNowPriceTickCount: new BigNumber(20_000),
-    pointPackageComponents: [
-      {
-        ...component,
-        evaluationCriterionId: publicCriterionId,
-        weight: 3,
-        publicName: "貢献",
-      },
-      { ...component, evaluationCriterionId: privateCriterionId, weight: 2, publicName: null },
-    ],
-  });
-  return { auctionId: created.id, publicCriterionId, privateCriterionId };
-}
-
-async function createPayer(name: string) {
-  const user = await createSignedInUser({ name });
-  const { id: pointsConnectionId } = await pointsConnectionFactory.create({ userId: user.userId });
-  return { ...user, pointsConnectionId };
-}
-
-/**
- * 残高不足の1人を除いた後の、終了時の精算を作る。
- * 販売数量4のうち、成立した即時購入の1個を除いた3個を、落札者2人が受け取る。
- */
-async function createClosingSettlement(status: Status) {
-  const [seller, stranger] = await Promise.all([
-    createSignedInUser({ name: "出品者" }),
-    createSignedInUser(),
-  ]);
-  const [winner, lateWinner, loser, rejected, buyer] = await Promise.all(
-    ["落札者", "後の落札者", "落選者", "除かれた人", "購入者"].map(createPayer),
-  );
-  const auctionTerms = await createAuction(seller);
-  const { auctionId } = auctionTerms;
-  const bids = [
-    { payer: winner!, quantity: 2, tickCount: 20_000 },
-    { payer: loser!, quantity: 1, tickCount: 20_000 },
-    { payer: lateWinner!, quantity: 1, tickCount: 30_000 },
-    { payer: rejected!, quantity: 1, tickCount: 60_000 },
-    { payer: winner!, quantity: 2, tickCount: 100_000 },
-  ];
-  for (const [index, { payer, quantity, tickCount }] of bids.entries()) {
-    await bidFactory.create({
-      auctionId,
-      pointsConnectionId: payer.pointsConnectionId,
-      quantity,
-      priceTickCount: new BigNumber(tickCount),
-      reachedSequence: index + 1,
-    });
-  }
-  await db.update(auction).set({ status: "CLOSING" }).where(eq(auction.id, auctionId));
-  for (const buyNowStatus of ["SETTLED", "FAILED_RESTORED"] as const) {
-    await settlementFactory.create({
-      auctionId,
-      pointsConnectionId: buyer!.pointsConnectionId,
-      quantity: 1,
-      status: buyNowStatus,
-    });
-  }
-  const { id: settlementId } = await settlementFactory.create({
-    auctionId,
-    status,
-    debitedAt: status === "SETTLED" ? DEBITED_AT : null,
-    rejectedUsers: [{ userId: rejected!.userId, reason: "INSUFFICIENT_BALANCE" }],
-  });
-  return {
-    ...auctionTerms,
-    settlementId,
-    users: {
-      seller,
-      winner: winner!,
-      lateWinner: lateWinner!,
-      loser: loser!,
-      rejected: rejected!,
-      buyer: buyer!,
-      stranger,
-    },
-  };
-}
-
-/** 2個の即時購入の精算を作る。 */
-async function createBuyNowSettlement(
-  status: Status,
-  rejectionReason?: "INSUFFICIENT_BALANCE" | "AUTHORIZATION_UNAVAILABLE",
-) {
-  const [seller, stranger] = await Promise.all([
-    createSignedInUser({ name: "出品者" }),
-    createSignedInUser(),
-  ]);
-  const [buyer, otherBuyer, bidder] = await Promise.all(
-    ["購入者", "ほかの購入者", "入札者"].map(createPayer),
-  );
-  const auctionTerms = await createAuction(seller);
-  const { auctionId } = auctionTerms;
-  await bidFactory.create({ auctionId, pointsConnectionId: bidder!.pointsConnectionId });
-  await settlementFactory.create({
-    auctionId,
-    pointsConnectionId: otherBuyer!.pointsConnectionId,
-    quantity: 1,
-    status: "SETTLED",
-  });
-  const { id: settlementId } = await settlementFactory.create({
-    auctionId,
-    pointsConnectionId: buyer!.pointsConnectionId,
-    quantity: 2,
-    status,
-    debitedAt: status === "SETTLED" ? DEBITED_AT : null,
-    rejectedUsers: rejectionReason ? [{ userId: buyer!.userId, reason: rejectionReason }] : [],
-  });
-  return {
-    ...auctionTerms,
-    settlementId,
-    users: { seller, buyer: buyer!, otherBuyer: otherBuyer!, bidder: bidder!, stranger },
-  };
-}
-
 // --------------------------------------------------
 
 describe("getSettlement", () => {
-  it.each<[Status, Record<string, unknown>]>([
+  it.each<[SettlementStatus, Record<string, unknown>]>([
     [
       "DEBITING",
       { seller: [[], null], winner: 404, lateWinner: 404, loser: 404, rejected: 404, buyer: 404 },
@@ -220,7 +95,7 @@ describe("getSettlement", () => {
     expect(await readVisibility(settlementId, users)).toEqual({ ...expected, stranger: 404 });
   });
 
-  it.each<[Status, Record<string, unknown>]>([
+  it.each<[SettlementStatus, Record<string, unknown>]>([
     ["DEBITING", { seller: [[], null], buyer: [[], null] }],
     ["SETTLED", { seller: [["購入者"], null], buyer: [["購入者"], null] }],
     ["SETTLEMENT_FAILED", { seller: [[], null], buyer: [["購入者"], null] }],
@@ -335,7 +210,7 @@ describe("getSettlement", () => {
     await saveReview(winner.userId, winner.userId, fromWinner!);
     await saveReview(lateWinner.userId, lateWinner.userId, fromLateWinner!);
 
-    const readReviews = async (viewer: User) =>
+    const readReviews = async (viewer: SignedInUser) =>
       (await getSettlement(settlementId, viewer)).winners.map(({ review, receivedReview }) => ({
         review,
         receivedReview,
@@ -352,7 +227,7 @@ describe("getSettlement", () => {
 
   it("落札者がいない精算では、出品者に引き落としのない確定を返す", async () => {
     const seller = await createSignedInUser();
-    const { auctionId } = await createAuction(seller);
+    const { auctionId } = await createPricedAuction(seller);
     const { id } = await settlementFactory.create({ auctionId, status: "SETTLED" });
     expect(await getSettlement(id, seller)).toMatchObject({
       status: "SETTLED",
@@ -367,5 +242,178 @@ describe("getSettlement", () => {
     expect(missing.status).toBe(404);
     expect(await missing.json()).toMatchObject({ code: "RESOURCE_NOT_FOUND" });
     expect((await query(nanoid())).status).toBe(401);
+  });
+});
+
+// --------------------------------------------------
+
+describe("replaceReview", () => {
+  function putReview(
+    { settlementId, winnerUserId }: { settlementId: string; winnerUserId: string },
+    review: object,
+    headers?: Headers,
+  ) {
+    const requestHeaders = new Headers(headers);
+    requestHeaders.set("Origin", env.APP_ORIGIN);
+    requestHeaders.set("Content-Type", "application/json");
+    return exports.default.fetch(
+      new Request(
+        `${env.APP_ORIGIN}/api/v1/settlements/${settlementId}/winners/${winnerUserId}/review`,
+        { method: "PUT", headers: requestHeaders, body: JSON.stringify(review) },
+      ),
+    );
+  }
+
+  function listSavedReviews(settlementId: string) {
+    return db.select().from(tradeReview).where(eq(tradeReview.settlementId, settlementId));
+  }
+
+  function listReceivedNotifications({ userId }: SignedInUser) {
+    return db
+      .select({ notificationType: notification.notificationType, target: notification.target })
+      .from(notification)
+      .where(eq(notification.recipientUserId, userId));
+  }
+
+  it("出品者と落札者が互いに付けた評価を、本人と相手の立場に合わせて保存する", async () => {
+    const { settlementId, users } = await createClosingSettlement("SETTLED");
+    const { seller, winner } = users;
+    const trade = { settlementId, winnerUserId: winner.userId };
+    const [fromSeller, fromWinner] = [
+      { rating: 5, comment: "丁寧でした" },
+      { rating: 1, comment: "" },
+    ];
+
+    const response = await putReview(trade, fromSeller, seller.headers);
+    expect(response.status).toBe(200);
+    expect((await response.json<{ data: unknown }>()).data).toEqual(fromSeller);
+    expect((await putReview(trade, fromWinner, winner.headers)).status).toBe(200);
+
+    expect((await getSettlement(settlementId, winner)).winners).toMatchObject([
+      { review: fromWinner, receivedReview: fromSeller },
+    ]);
+    expect((await getSettlement(settlementId, seller)).winners).toMatchObject([
+      { userId: winner.userId, review: fromSeller, receivedReview: fromWinner },
+      { review: null, receivedReview: null },
+    ]);
+  });
+
+  it("編集では同じ評価を置き換え、省いたコメントを空にする", async () => {
+    const { settlementId, users } = await createClosingSettlement("SETTLED");
+    const trade = { settlementId, winnerUserId: users.winner.userId };
+    await db.insert(tradeReview).values({
+      ...trade,
+      reviewerUserId: users.winner.userId,
+      rating: 5,
+      comment: "届きました",
+      createdAt: DEBITED_AT,
+      updatedAt: DEBITED_AT,
+    });
+
+    const response = await putReview(trade, { rating: 3 }, users.winner.headers);
+
+    expect((await response.json<{ data: unknown }>()).data).toEqual({ rating: 3, comment: "" });
+    const saved = await listSavedReviews(settlementId);
+    expect(saved).toMatchObject([{ rating: 3, comment: "", createdAt: DEBITED_AT }]);
+    expect(saved[0]!.updatedAt).not.toEqual(DEBITED_AT);
+  });
+
+  it("初めての評価だけを、評価された人へ1件知らせる", async () => {
+    const { settlementId, users } = await createClosingSettlement("SETTLED");
+    const { seller, winner, lateWinner } = users;
+    const trade = { settlementId, winnerUserId: winner.userId };
+
+    // 送信のボタンを続けて押し、要求が重なった場合も含む。
+    await Promise.all([4, 5].map((rating) => putReview(trade, { rating }, seller.headers)));
+    await putReview(trade, { rating: 3 }, seller.headers);
+    const received = [{ notificationType: "REVIEW_RECEIVED", target: trade }];
+    expect(await listReceivedNotifications(winner)).toEqual(received);
+    expect(await listReceivedNotifications(seller)).toEqual([]);
+
+    await putReview(trade, { rating: 3 }, winner.headers);
+    expect(await listReceivedNotifications(seller)).toEqual(received);
+    expect(await listReceivedNotifications(winner)).toEqual(received);
+    expect(await listReceivedNotifications(lateWinner)).toEqual([]);
+  });
+
+  it("退会した相手への評価は、保存して通知を作らない", async () => {
+    const { settlementId, users } = await createBuyNowSettlement("SETTLED");
+    const { seller, buyer } = users;
+    await db.update(user).set({ profileStatus: "CLOSED" }).where(eq(user.id, buyer.userId));
+
+    const trade = { settlementId, winnerUserId: buyer.userId };
+    expect((await putReview(trade, { rating: 4 }, seller.headers)).status).toBe(200);
+
+    expect(await listSavedReviews(settlementId)).toMatchObject([{ rating: 4 }]);
+    expect(await listReceivedNotifications(buyer)).toEqual([]);
+  });
+
+  it("本人の取引でない評価と、落札者でない人の評価を404で拒否する", async () => {
+    const { settlementId, users } = await createClosingSettlement("SETTLED");
+    const { seller, winner, lateWinner, loser, rejected, buyer, stranger } = users;
+    const statusOf = async (reviewer: SignedInUser, { userId }: SignedInUser) =>
+      (await putReview({ settlementId, winnerUserId: userId }, { rating: 1 }, reviewer.headers))
+        .status;
+
+    expect(await statusOf(lateWinner, winner)).toBe(404);
+    expect(await statusOf(stranger, winner)).toBe(404);
+    for (const notWinner of [seller, loser, rejected, buyer]) {
+      expect(await statusOf(seller, notWinner)).toBe(404);
+      expect(await statusOf(notWinner, notWinner)).toBe(404);
+    }
+    const missing = { settlementId: nanoid(), winnerUserId: winner.userId };
+    const response = await putReview(missing, { rating: 1 }, seller.headers);
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({ code: "RESOURCE_NOT_FOUND" });
+    expect(await listSavedReviews(settlementId)).toEqual([]);
+  });
+
+  it.each(["DEBITING", "SETTLEMENT_FAILED"] as const)(
+    "%sの精算への評価を404で拒否し、通知を作らない",
+    async (status) => {
+      const { settlementId, users } = await createBuyNowSettlement(status);
+      const { seller, buyer } = users;
+      const trade = { settlementId, winnerUserId: buyer.userId };
+      expect((await putReview(trade, { rating: 1 }, seller.headers)).status).toBe(404);
+      expect(await listSavedReviews(settlementId)).toEqual([]);
+      expect(await listReceivedNotifications(buyer)).toEqual([]);
+    },
+  );
+
+  it("コメントは2,000文字まで、改行をそろえて保存する", async () => {
+    const { settlementId, users } = await createBuyNowSettlement("SETTLED");
+    const { seller, buyer } = users;
+    const response = await putReview(
+      { settlementId, winnerUserId: buyer.userId },
+      { rating: 5, comment: `1行目\r\n${"😀".repeat(1_996)}` },
+      seller.headers,
+    );
+    expect((await response.json<{ data: unknown }>()).data).toEqual({
+      rating: 5,
+      comment: `1行目\n${"😀".repeat(1_996)}`,
+    });
+  });
+
+  it.each([
+    [{}, "rating", "REQUIRED"],
+    [{ rating: 0 }, "rating", "OUT_OF_RANGE"],
+    [{ rating: 6 }, "rating", "OUT_OF_RANGE"],
+    [{ rating: 4.5 }, "rating", "INVALID_TYPE"],
+    [{ rating: 5, comment: "あ".repeat(2_001) }, "comment", "INVALID_LENGTH"],
+    [{ rating: 5, comment: "\u0000" }, "comment", "INVALID_FORMAT"],
+  ])("入力の誤り%#を、項目とコードで返す", async (review, field, code) => {
+    const { headers } = await createSignedInUser();
+    const response = await putReview(
+      { settlementId: nanoid(), winnerUserId: nanoid() },
+      review,
+      headers,
+    );
+    expect(response.status).toBe(422);
+    expect(await response.json()).toMatchObject({ errors: [{ field, code }] });
+  });
+
+  it("ログインしていなければ401を返す", async () => {
+    const trade = { settlementId: nanoid(), winnerUserId: nanoid() };
+    expect((await putReview(trade, { rating: 5 })).status).toBe(401);
   });
 });

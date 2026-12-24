@@ -44,10 +44,10 @@ export const maxExtensionsSchema = v.pipe(positiveIntegerSchema, v.maxValue(MAX_
 // --------------------------------------------------
 
 /** 改行と制御文字を含まない文字列。 */
-const SINGLE_LINE_PATTERN = /^[^\p{Cc}\u2028\u2029]*$/u;
+export const SINGLE_LINE_PATTERN = /^[^\p{Cc}\u2028\u2029]*$/u;
 
 /** LFとタブ以外の制御文字を含まない文字列。 */
-const MULTI_LINE_PATTERN = /^(?:[\n\t]|\P{Cc})*$/u;
+export const MULTI_LINE_PATTERN = /^(?:[\n\t]|\P{Cc})*$/u;
 
 /** 1コードポイントは4バイト以下のため、文字数の上限で、480バイトの上限も満たす。 */
 const titleSchema = v.pipe(

@@ -1,8 +1,9 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 
 import type { WatchlistRepository } from "../../../usecases/ports/watchlist-repository.ts";
 import { auction } from "../schema/auction.ts";
+import { user } from "../schema/auth.ts";
 import { watchlist } from "../schema/watchlist.ts";
 
 /** D1の`watchlist`を読み書きする。 */
@@ -21,9 +22,19 @@ export class D1WatchlistRepository implements WatchlistRepository {
       .where(eq(auction.id, auctionId))
       .get();
     if (!row) return false;
+    // 本人の確認の後に退会が確定していれば、追加しない。
     await this.#db
       .insert(watchlist)
-      .values({ userId, auctionId, createdAt: new Date() })
+      .select(
+        this.#db
+          .select({
+            userId: user.id,
+            auctionId: sql<string>`${auctionId}`.as("auction_id"),
+            createdAt: sql`${Date.now()}`.as("created_at"),
+          })
+          .from(user)
+          .where(and(eq(user.id, userId), eq(user.profileStatus, "ACTIVE"))),
+      )
       .onConflictDoNothing();
     return true;
   }

@@ -31,3 +31,39 @@ export function auditAdminOperation(change: AdminOperation) {
     });
   });
 }
+
+/**
+ * 本人の退会と再開の成功・拒否・失敗を、応答が確定した後に監査へ残す。
+ * すでに利用中の本人の再開は、状態を変えないため残さない。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#監査ログ
+ */
+export function auditAccountStatusChange({
+  operation,
+  nextStatus,
+}: {
+  operation: "closeAccount" | "reopenAccount";
+  nextStatus: "ACTIVE" | "CLOSED";
+}) {
+  return createMiddleware<AppEnv>(async (c, next) => {
+    await next();
+    const { dependencies, requestId, errorCode, viewer } = c.var;
+    if (!c.res.ok) {
+      dependencies.auditLog.record({
+        requestId,
+        operation,
+        outcome: c.res.status >= 500 ? "FAILED" : "REJECTED",
+        code: errorCode,
+      });
+      return;
+    }
+    const previousStatus = viewer!.profileStatus;
+    if (previousStatus === nextStatus) return;
+    dependencies.auditLog.record({
+      requestId,
+      operation,
+      outcome: "SUCCEEDED",
+      previousStatus,
+      nextStatus,
+    });
+  });
+}

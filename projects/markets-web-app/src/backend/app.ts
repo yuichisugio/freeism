@@ -10,16 +10,23 @@ import { createBaseApp } from "./http/base-app.ts";
 import { auditAdminOperation } from "./http/middleware/audit-middleware.ts";
 import { betterAuthRetryAfter, commonRateLimit } from "./http/middleware/rate-limit-middleware.ts";
 import { problemResponse } from "./http/problem-details.ts";
+import { accountRoutes } from "./http/routes/account-routes.ts";
 import { accountsConnectionRoutes } from "./http/routes/accounts-connection-routes.ts";
+import { announcementRoutes } from "./http/routes/announcement-routes.ts";
 import { auctionEventRoutes } from "./http/routes/auction-event-routes.ts";
 import { auctionImportRoutes } from "./http/routes/auction-import-routes.ts";
 import { auctionRoutes } from "./http/routes/auction-routes.ts";
 import { auctionViewRoutes } from "./http/routes/auction-view-routes.ts";
+import { badgeRoutes } from "./http/routes/badge-routes.ts";
 import { bidRoutes } from "./http/routes/bid-routes.ts";
 import { buyNowRoutes } from "./http/routes/buy-now-routes.ts";
+import { claimRoutes } from "./http/routes/claim-routes.ts";
+import { historyRoutes } from "./http/routes/history-routes.ts";
+import { notificationRoutes } from "./http/routes/notification-routes.ts";
 import { pointsConnectionRoutes } from "./http/routes/points-connection-routes.ts";
 import { pointsProviderRoutes } from "./http/routes/points-provider-routes.ts";
 import { settlementRoutes } from "./http/routes/settlement-routes.ts";
+import { userRoutes } from "./http/routes/user-routes.ts";
 import { watchlistRoutes } from "./http/routes/watchlist-routes.ts";
 import { AccountsApi } from "./infrastructure/accounts/accounts-api.ts";
 import { AuctionRoomClient } from "./infrastructure/auction-room/auction-room-client.ts";
@@ -30,15 +37,23 @@ import {
   readPointsClients,
 } from "./infrastructure/auth/oauth-client-config.ts";
 import { createTokenCipher } from "./infrastructure/auth/token-cipher.ts";
+import { createClaimTokenHasher } from "./infrastructure/crypto/claim-token-hasher.ts";
+import { D1AccountStatusRepository } from "./infrastructure/db/repositories/account-status-repository.ts";
 import { D1AccountsConnectionRepository } from "./infrastructure/db/repositories/accounts-connection-repository.ts";
+import { D1AnnouncementRepository } from "./infrastructure/db/repositories/announcement-repository.ts";
 import { D1AuctionRepository } from "./infrastructure/db/repositories/auction-repository.ts";
 import { D1AuctionRoomRepository } from "./infrastructure/db/repositories/auction-room-repository.ts";
 import { D1AuctionViewRepository } from "./infrastructure/db/repositories/auction-view-repository.ts";
+import { D1ClaimRepository } from "./infrastructure/db/repositories/claim-repository.ts";
+import { D1DeclaredAccountRepository } from "./infrastructure/db/repositories/declared-account-repository.ts";
 import { D1DueAuctionRepository } from "./infrastructure/db/repositories/due-auction-repository.ts";
 import { D1ExpiredRecordRepository } from "./infrastructure/db/repositories/expired-record-repository.ts";
 import { D1IdempotencyResultRepository } from "./infrastructure/db/repositories/idempotency-result-repository.ts";
+import { D1NotificationRepository } from "./infrastructure/db/repositories/notification-repository.ts";
 import { D1PointsConnectionRepository } from "./infrastructure/db/repositories/points-connection-repository.ts";
 import { D1SettlementViewRepository } from "./infrastructure/db/repositories/settlement-view-repository.ts";
+import { D1TradeReviewRepository } from "./infrastructure/db/repositories/trade-review-repository.ts";
+import { D1UserRepository } from "./infrastructure/db/repositories/user-repository.ts";
 import { D1WatchlistRepository } from "./infrastructure/db/repositories/watchlist-repository.ts";
 import { createAuditLog, createLogger } from "./infrastructure/observability/logger.ts";
 import { createMetrics } from "./infrastructure/observability/metrics.ts";
@@ -86,7 +101,15 @@ export function createDependencies(env: Env): Dependencies {
     auctionViews: new D1AuctionViewRepository(db),
     auctionRooms: new AuctionRoomClient(env.AUCTION_ROOMS, createLogger(env.APP_ENV)),
     settlementViews: new D1SettlementViewRepository(db),
+    tradeReviews: new D1TradeReviewRepository(db),
+    claims: new D1ClaimRepository(db),
+    hashClaimToken: createClaimTokenHasher(env.CLAIM_TOKEN_HMAC_KEY),
+    declaredAccounts: new D1DeclaredAccountRepository(db),
+    users: new D1UserRepository(db),
+    accountStatuses: new D1AccountStatusRepository(db),
     watchlist: new D1WatchlistRepository(db),
+    notifications: new D1NotificationRepository(db),
+    announcements: new D1AnnouncementRepository(db),
   };
 }
 
@@ -147,6 +170,7 @@ function createMarketsApi() {
     csrf(),
   );
   // 本人の確認と共通枠の対象にしない経路は、ここへ並べる。
+  app.route("/", badgeRoutes);
   app.use(resolveViewer, commonRateLimit);
   return app
     .route("/", pointsProviderRoutes)
@@ -159,5 +183,11 @@ function createMarketsApi() {
     .route("/", bidRoutes)
     .route("/", buyNowRoutes)
     .route("/", settlementRoutes)
-    .route("/", watchlistRoutes);
+    .route("/", historyRoutes)
+    .route("/", claimRoutes)
+    .route("/", userRoutes)
+    .route("/", accountRoutes)
+    .route("/", watchlistRoutes)
+    .route("/", notificationRoutes)
+    .route("/", announcementRoutes);
 }

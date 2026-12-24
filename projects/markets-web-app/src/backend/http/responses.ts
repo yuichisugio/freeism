@@ -23,15 +23,14 @@ export function successResponse<Data>(
 
 /**
  * ページに分ける一覧の、成功の応答`{ data, meta }`を作る。
- * 型引数に`shared/contracts/`の1件の型を渡す。
+ * 型引数に`shared/contracts/`の1件の型を渡し、`meta`へ項目を加える場合はその型も渡す。
  */
-export function pageResponse<Item>(
+export function pageResponse<Item, AdditionalMeta extends object = object>(
   c: ResponseContext,
   { items, page, pageSize, hasNext }: Page<Item>,
+  ...[additionalMeta]: object extends AdditionalMeta ? [] : [AdditionalMeta]
 ): Response {
-  const body: PageResponse<Item> = {
-    data: items,
-    meta: { requestId: c.var.requestId, page, pageSize, hasPrevious: page > 1, hasNext },
-  };
+  const pageMeta = { requestId: c.var.requestId, page, pageSize, hasPrevious: page > 1, hasNext };
+  const body: PageResponse<Item> = { data: items, meta: { ...pageMeta, ...additionalMeta } };
   return c.body(JSON.stringify(body), 200, { "Content-Type": "application/json" });
 }

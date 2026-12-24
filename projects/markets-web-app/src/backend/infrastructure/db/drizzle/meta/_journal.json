@@ -15,6 +15,13 @@
       "when": 1798102740179,
       "tag": "0001_create_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798124093470,
+      "tag": "0002_reject_links_of_closed_users",
+      "breakpoints": true
     }
   ]
 }

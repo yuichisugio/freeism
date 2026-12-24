@@ -1,4 +1,5 @@
 import { calculateRemainingQuantity } from "../domain/buy-now.ts";
+import { decideSettlementAccess } from "../domain/settlement-access.ts";
 import {
   calculateSettlementPlan,
   type PayingWinner,
@@ -10,6 +11,7 @@ import type {
   SettlementUser,
   SettlementViewRepository,
 } from "./ports/settlement-view-repository.ts";
+import { UseCaseError } from "./use-case-error.ts";
 
 /** 表示名を加えた、精算の落札者・購入者。 */
 export type SettlementWinner = SettlementUser &
@@ -45,6 +47,51 @@ export async function listSettlementWinners(
     remainingQuantity: calculateRemainingQuantity(auctionQuantity, buyNowSettlements),
   });
 }
+
+/** 閲覧者が精算を取得できるかと、見せてよい落札者・購入者を求める。 */
+export async function getSettlementAccess(
+  dependencies: { settlementViews: SettlementViewRepository },
+  settlement: SettlementRecord,
+  viewerUserId: string,
+) {
+  const { status, seller, purchase } = settlement;
+  return decideSettlementAccess({
+    settlement: {
+      status,
+      sellerUserId: seller.userId,
+      buyerUserId: purchase && purchase.buyer.userId,
+    },
+    winners: await listSettlementWinners(dependencies, settlement),
+    viewerUserId,
+  });
+}
+
+/** 確定した精算の、指定した利用者の落札を返す。落札していなければ`undefined`を返す。 */
+export async function findSettledWinner(
+  dependencies: { settlementViews: SettlementViewRepository },
+  settlement: SettlementRecord,
+  winnerUserId: string,
+): Promise<SettlementWinner | undefined> {
+  if (settlement.status !== "SETTLED") return undefined;
+  const winners = await listSettlementWinners(dependencies, settlement);
+  return winners.find(({ userId }) => userId === winnerUserId);
+}
+
+/**
+ * 確定した精算と、指定した利用者の落札を返す。
+ * 確定していない精算と、落札していない利用者には、存在しない精算と同じ失敗を返す。
+ */
+export async function getSettledTrade(
+  dependencies: { settlementViews: SettlementViewRepository },
+  { settlementId, winnerUserId }: { settlementId: string; winnerUserId: string },
+) {
+  const settlement = await dependencies.settlementViews.find(settlementId);
+  const winner = settlement && (await findSettledWinner(dependencies, settlement, winnerUserId));
+  if (!winner) throw new UseCaseError("RESOURCE_NOT_FOUND");
+  return { settlement, winner };
+}
+
+// --------------------------------------------------
 
 /** 精算の計画を求め、支払名義を除いて表示名を加える。 */
 function calculateWinners(

@@ -78,6 +78,20 @@ export const auctionSummarySchema = v.object({
 
 export type AuctionSummary = v.InferOutput<typeof auctionSummarySchema>;
 
+/** 入札履歴の1件。 */
+export const bidAuctionSchema = v.object({
+  ...auctionSummarySchema.entries,
+  myBid: v.pipe(
+    v.object({
+      price: v.pipe(decimalSchema, v.description("Price per item.")),
+      quantity: v.pipe(v.number(), v.integer()),
+    }),
+    v.description("The user's current bid."),
+  ),
+});
+
+export type BidAuction = v.InferOutput<typeof bidAuctionSchema>;
+
 export const auctionDetailSchema = v.object({
   auctionId: v.string(),
   title: v.string(),
@@ -133,7 +147,7 @@ export const auctionDetailSchema = v.object({
 
 export type AuctionDetail = v.InferOutput<typeof auctionDetailSchema>;
 
-/** 入札履歴の1件。 */
+/** オークションの入札履歴の1件。 */
 export const bidSchema = v.object({
   ...auctionUserSchema.entries,
   reachedSequence: v.pipe(v.number(), v.integer()),

@@ -1,8 +1,8 @@
 import * as v from "valibot";
 
-import { INPUT_ERROR_CODES, type InputErrorCode } from "../../shared/contracts/error-codes.ts";
+import type { InputErrorCode } from "../../shared/contracts/error-codes.ts";
+import { toInputErrorCode } from "../../shared/contracts/input-error-code.ts";
 import type { InputError } from "../../shared/contracts/problem-details.ts";
-import { AMOUNT_PATTERN } from "../../shared/utils/amount.ts";
 
 const FORMAT_MESSAGE = "Enter a value in the documented format.";
 
@@ -40,7 +40,6 @@ export function describeInputError(error: Omit<InputError, "message">): InputErr
 
 /**
  * Valibotの検証エラーを、応答の`errors`へ変換する。
- * `v.check()`などの独自の検査は、メッセージに入力エラーのコードを渡す。
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#失敗時の応答
  */
 export function toInputErrors(issues: readonly v.BaseIssue<unknown>[]): InputError[] {
@@ -48,29 +47,4 @@ export function toInputErrors(issues: readonly v.BaseIssue<unknown>[]): InputErr
     const field = v.getDotPath(issue);
     return describeInputError({ ...(field !== null && { field }), code: toInputErrorCode(issue) });
   });
-}
-
-// --------------------------------------------------
-
-const customCodes: ReadonlySet<string> = new Set(INPUT_ERROR_CODES);
-
-function toInputErrorCode(issue: v.BaseIssue<unknown>): InputErrorCode {
-  if (customCodes.has(issue.message)) return issue.message as InputErrorCode;
-  if (issue.kind === "schema") return issue.received === "undefined" ? "REQUIRED" : "INVALID_TYPE";
-  if (issue.requirement === AMOUNT_PATTERN) return "INVALID_AMOUNT";
-  switch (issue.type) {
-    case "safe_integer":
-      return Number.isInteger(issue.input) ? "OUT_OF_RANGE" : "INVALID_TYPE";
-    case "min_value":
-    case "max_value":
-      return "OUT_OF_RANGE";
-    case "min_length":
-    case "max_length":
-    case "min_code_points":
-    case "max_code_points":
-    case "max_bytes":
-      return "INVALID_LENGTH";
-    default:
-      return "INVALID_FORMAT";
-  }
 }

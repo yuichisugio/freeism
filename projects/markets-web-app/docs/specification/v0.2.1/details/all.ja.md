@@ -1313,7 +1313,7 @@ flowchart TD
 - 返す項目
   1. 落札者のGitHubアカウント名（ある場合だけ）
      - Accountsから取得した、`service`が`github`の名前をすべて並べる。
-     - 取得した名前がなければ、本人がプロフィールに登録した名前に「本人の申告」を付ける。
+     - 取得した名前がなければ、本人がプロフィールに登録した名前に「本人の申告」を付ける。例は「example-user（本人の申告）」とする。
   2. 出品名
   3. 落札日時
   4. オークションID
@@ -1327,6 +1327,10 @@ flowchart TD
     - 落札日時は、UTCの`YYYY-MM-DD HH:mm UTC`とする。
     - 例は「example-user / Example Item / 2026-07-11 12:00 UTC / V1StGXR8_Z5jdHi6B-myT / 出品者 Example Seller / 落札者 Example Winner」とする。
   - 落札していない利用者や存在しないオークションでは、`isError`を`true`、`message`を「落札の記録なし」とする。
+  - 落札の記録がある場合は、`cacheSeconds`を86,400とし、Shields.ioのキャッシュの時間を1日にする。
+    - 既定の5分では、表示のたびにAPIとD1を使いやすいためである。
+    - 記録がない場合は付けず、精算が終わった後や一時的な失敗の後に、既定の時間で表示が直るようにする。
+    - `cacheSeconds`は、公式ページの応答の項目の表にはないが、Shields.ioのエンドポイントバッジの実装が受け付ける。
   - 同じオークションで複数回落札した場合は、落札日時が最も新しいものを返す。
 
 - 照合方法
@@ -2006,7 +2010,7 @@ flowchart TD
 - 退会した本人が同じGoogle・GitHubでログインすると、再開画面`/account/reopen`へ案内する。
   - 画面は、業務APIの`403 ACCOUNT_CLOSED`を受けたときも、`/account/reopen`へ移る。
   - `CLOSED`の本人には、再開、ログアウト、アカウントの切り替えと、公開ページの閲覧だけを許す。
-    - Better Authの`hooks.before`で、`CLOSED`の本人の`/link-social`と`/unlink-account`を`403 ACCOUNT_CLOSED`で拒否する。
+    - Better Authの`hooks.before`で、`CLOSED`の本人の`/link-social`・`/unlink-account`と、`/admin/`から始まる管理者の操作を、`403 ACCOUNT_CLOSED`で拒否する。
   - 共通ヘッダーは、`CLOSED`の本人では通知を取得しない。
 
 - 本人が再開画面で確認し、`POST /api/v1/me/reopening`（`reopenAccount`）で再開を確定する。
@@ -3215,7 +3219,7 @@ flowchart TD
 - 共通のエラーコードを定める。
   - `MALFORMED_REQUEST`、`AUTHENTICATION_REQUIRED`、`PERMISSION_DENIED`、`ACCOUNT_CLOSED`、`REQUEST_ORIGIN_REJECTED`、`RESOURCE_NOT_FOUND`、`METHOD_NOT_ALLOWED`、`CONTENT_TYPE_UNSUPPORTED`、`REQUEST_BODY_TOO_LARGE`、`VALIDATION_FAILED`、`VERSION_CONFLICT`、`CONFIRMATION_CHANGED`、`IDEMPOTENCY_KEY_REQUIRED`、`IDEMPOTENCY_KEY_REUSED`、`RATE_LIMITED`、`INTERNAL_ERROR`、`DEPENDENCY_UNAVAILABLE`とする。
   - `403 PERMISSION_DENIED`は、認証済みだが対象の権限がない場合とする。本人が閲覧できない対象では、`404 RESOURCE_NOT_FOUND`を返す。
-  - `403 ACCOUNT_CLOSED`は、退会済みの本人が、公開情報の取得と再開を除く業務APIか、Better Authの`/link-social`・`/unlink-account`を呼んだ場合とする。
+  - `403 ACCOUNT_CLOSED`は、退会済みの本人が、公開情報の取得と再開を除く業務API、Better Authの`/link-social`・`/unlink-account`か、`/admin/`から始まる管理者の操作を呼んだ場合とする。
   - `409 VERSION_CONFLICT`は、要求の`expectedVersion`が現在の`version`と違う場合とする。
   - `409 CONFIRMATION_CHANGED`は、確定時に計算し直した確認項目が`validationHash`と一致しない場合とする。画面は確認の`QUERY`を呼び直す。
   - 操作固有のコードには、`BID_TOO_LOW`、`BUY_NOW_PENDING`、`POINTS_UNLINK_BLOCKED`など、各操作で定めた値を使う。
@@ -3888,6 +3892,9 @@ Google・GitHubのログイン、Points連携、Accounts連携をこのテーブ
 
 - Points連携の許可されたscopeは、この行の`scope`に保存する。
 
+- 退会済みの利用者への、Points連携・Accounts連携の追加とPointsのトークンの保存は、D1でも拒否する。
+  - 連携はBetter Authが保存するため、退会の確定と重なったときに、退会した人の連携とトークンが残らないようにするためである。
+
 ### `verification`
 
 Better Authの検証値を保存する。
@@ -4230,6 +4237,7 @@ Better Authの回数制限のカウンターを保存する。
 - 平文のトークンをDBに保存しない。
   - `tokenHash`だけを保存する。
   - 計算はHMAC-SHA256とし、鍵はWorker Secretの`CLAIM_TOKEN_HMAC_KEY`に置く。
+  - 鍵は、32バイト以上の乱数から作った文字列とする。
 
 - 行は精算と落札者の組ごとに1件とし、`(settlementId, winnerUserId)`を一意にする。
   - オークションは`settlement`から求める。
@@ -5351,7 +5359,7 @@ flowchart TD
   - 本番DBの分離、共有DBのデータ保持、秘密情報の更新、DB更新、配信失敗時の手順を確認する。
 
 - stagingで、重い処理のCPU時間を測り、無料枠の1回10msに収まるかを確かめる。
-  - 対象は、評価軸が1件と50件のパッケージでのCSVの最大入力の検証と確定、Pointsの一括精算、入札が5,000件あるオークションへの入札、Cronで上限件数のAuctionRoomを起こす処理とする。
+  - 対象は、評価軸が1件と50件のパッケージでのCSVの最大入力の検証と確定、Pointsの一括精算、入札が5,000件あるオークションへの入札、決済履歴の1ページ、Cronで上限件数のAuctionRoomを起こす処理とする。
   - 終了直前に入札が集中したときに、1つのオークションで1秒間に処理できる入札の件数も測る。
   - 一括精算は、落札者の人数と評価軸の数を変えて測り、Access Tokenを全員分更新する時間も測る。
   - 販売数量の上限の500人分を、1回の精算で処理できることを確かめる。
@@ -5583,3 +5591,6 @@ flowchart TD
 - stagingでの測定の対象に、Cronで上限件数のAuctionRoomを起こす処理と、終了直前に集中した入札を加える。
 - 精算の結果不明の後に受けた拒否の扱い、再送をやめる時刻、再試行の間隔を定める。
 - 精算の停滞を、作成から10分以上`DEBITING`のままの精算を試行した場合とする。
+- 退会済みの利用者への連携の追加とトークンの保存を、D1でも拒否する。
+- 落札の記録があるバッジの応答で、Shields.ioのキャッシュの時間を1日にする。
+- 退会済みの管理者による、Better Authの管理者の操作を拒否する。

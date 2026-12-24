@@ -1,18 +1,39 @@
 import * as v from "valibot";
 
+import { MULTI_LINE_PATTERN } from "../schemas/auction.ts";
+import { auctionDetailSchema } from "./auctions.ts";
 import { decimalSchema, timestampSchema } from "./values.ts";
 
 /**
- * 精算の状態と、確定した後の落札証明。
+ * 精算の状態と確定した後の落札証明、決済履歴、相互評価。
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#精算の画面とapi
  */
 
 const settlementUserSchema = v.object({ userId: v.string(), name: v.string() });
 
-const reviewSchema = v.object({
+export const reviewSchema = v.object({
   rating: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(5)),
   comment: v.string(),
 });
+
+export type Review = v.InferOutput<typeof reviewSchema>;
+
+/** 評価の入力。省いたコメントは空とする。 */
+export const replaceReviewRequestSchema = v.object({
+  rating: v.pipe(v.number(), v.safeInteger(), v.minValue(1), v.maxValue(5)),
+  comment: v.optional(
+    v.pipe(
+      v.string(),
+      v.transform((text) => text.replaceAll("\r\n", "\n")),
+      v.normalize("NFC"),
+      v.maxCodePoints(2_000),
+      v.regex(MULTI_LINE_PATTERN),
+    ),
+    "",
+  ),
+});
+
+// --------------------------------------------------
 
 const settlementWinnerSchema = v.object({
   ...settlementUserSchema.entries,
@@ -65,3 +86,31 @@ export const settlementSchema = v.object({
 });
 
 export type Settlement = v.InferOutput<typeof settlementSchema>;
+
+// --------------------------------------------------
+
+/**
+ * 決済履歴の1件。
+ * @see ../../../docs/specification/v0.2.1/details/all.ja.md#決済履歴
+ */
+export const settlementSummarySchema = v.object({
+  ...v.omit(settlementSchema, ["winners"]).entries,
+  components: auctionDetailSchema.entries.components,
+  packageTick: auctionDetailSchema.entries.packageTick,
+  isWinner: v.pipe(
+    v.nullable(v.boolean()),
+    v.description("Null for the seller and until the settlement is settled."),
+  ),
+  winners: v.pipe(
+    v.array(v.omit(settlementWinnerSchema, ["components", "review", "receivedReview"])),
+    v.description(
+      "Every winner for the seller, and only the user's own entry for a winner or buyer. Empty until the settlement is settled.",
+    ),
+  ),
+  canViewSettlement: v.pipe(
+    v.boolean(),
+    v.description("Whether the user can get the settlement with `getSettlement`."),
+  ),
+});
+
+export type SettlementSummary = v.InferOutput<typeof settlementSummarySchema>;
