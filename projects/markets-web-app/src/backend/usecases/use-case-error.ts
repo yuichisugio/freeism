@@ -60,8 +60,9 @@ export class UseCaseError extends Error {
   readonly code: UseCaseErrorCode;
   readonly details: UseCaseErrorDetails;
 
-  constructor(code: UseCaseErrorCode, details: UseCaseErrorDetails = {}) {
-    super(code);
+  /** `options.cause`には、運用のログに残す外部通信の例外を渡す。 */
+  constructor(code: UseCaseErrorCode, details: UseCaseErrorDetails = {}, options?: ErrorOptions) {
+    super(code, options);
     this.name = "UseCaseError";
     this.code = code;
     this.details = details;

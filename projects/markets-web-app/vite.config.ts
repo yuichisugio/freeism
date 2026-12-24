@@ -75,7 +75,7 @@ export default defineConfig({
           exclude: [
             ...configDefaults.exclude,
             "**/*.worker.test.ts",
-            "src/backend/test/integration/**",
+            "src/backend/test/{contract,integration}/**",
             "src/shared/test/e2e/**",
           ],
           environment: "node",
@@ -104,6 +104,13 @@ export default defineConfig({
           name: "worker",
           include: ["src/backend/**/*.worker.test.ts"],
           setupFiles: ["./src/backend/test/support/apply-d1-migrations.ts"],
+        },
+      },
+      {
+        test: {
+          name: "contract",
+          include: ["src/backend/test/contract/**/*.test.ts"],
+          environment: "node",
         },
       },
       {

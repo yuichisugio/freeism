@@ -1,6 +1,7 @@
 import type { BetterAuthOptions } from "better-auth";
 
 import type { AuditLog } from "../../usecases/ports/audit-log.ts";
+import { ExternalServiceError } from "../../usecases/ports/external-service-error.ts";
 import type { Logger } from "../../usecases/ports/logger.ts";
 
 type AppEnvironment = Env["APP_ENV"];
@@ -61,12 +62,20 @@ export function createAuthLogger(environment: AppEnvironment): BetterAuthOptions
   };
 }
 
-/** 例外の名前と発生箇所を返す。`message`には入力値やトークンが入りうるため、含めない。 */
+/**
+ * 例外の名前と発生箇所を返す。
+ * 外部サービスの失敗には、状態コードとエラーコードを加える。
+ * `message`には入力値やトークンが入りうるため、含めない。
+ */
 function describeError(error: unknown): string {
   if (!(error instanceof Error)) return typeof error;
   const frames = error.stack
     ?.replace(error.message, "")
     .split("\n")
     .filter((line) => /^\s+at /.test(line));
-  return [error.name, ...(frames ?? [])].join("\n");
+  const title =
+    error instanceof ExternalServiceError
+      ? [error.name, error.status, error.code].filter(Boolean).join(" ")
+      : error.name;
+  return [title, ...(frames ?? [])].join("\n");
 }

@@ -9,6 +9,7 @@
     "check": "vp check --deny-warnings",
     "knip": "knip",
     "test": "vp test --project unit --project frontend --project worker",
+    "test:contract": "pnpm --filter @freeism/points-web-app run openapi:generate && vp test --project contract",
     "test:integration": "pnpm run build && vp test --project integration --no-file-parallelism",
     "openapi:generate": "tsx src/backend/scripts/generate-openapi.ts",
     "auth:generate": "auth generate --config src/backend/infrastructure/auth/auth-cli.ts --adapter drizzle --dialect sqlite --output src/backend/infrastructure/db/schema/auth.ts --yes",

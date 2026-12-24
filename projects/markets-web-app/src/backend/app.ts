@@ -10,11 +10,23 @@ import { createBaseApp } from "./http/base-app.ts";
 import { auditAdminOperation } from "./http/middleware/audit-middleware.ts";
 import { betterAuthRetryAfter, commonRateLimit } from "./http/middleware/rate-limit-middleware.ts";
 import { problemResponse } from "./http/problem-details.ts";
+import { accountsConnectionRoutes } from "./http/routes/accounts-connection-routes.ts";
+import { pointsConnectionRoutes } from "./http/routes/points-connection-routes.ts";
 import { pointsProviderRoutes } from "./http/routes/points-provider-routes.ts";
+import { AccountsApi } from "./infrastructure/accounts/accounts-api.ts";
 import { createAuth } from "./infrastructure/auth/auth.ts";
+import {
+  readAccountsClient,
+  readPointsClients,
+} from "./infrastructure/auth/oauth-client-config.ts";
+import { createTokenCipher } from "./infrastructure/auth/token-cipher.ts";
+import { D1AccountsConnectionRepository } from "./infrastructure/db/repositories/accounts-connection-repository.ts";
 import { D1IdempotencyResultRepository } from "./infrastructure/db/repositories/idempotency-result-repository.ts";
+import { D1PointsConnectionRepository } from "./infrastructure/db/repositories/points-connection-repository.ts";
 import { createAuditLog, createLogger } from "./infrastructure/observability/logger.ts";
 import { createMetrics } from "./infrastructure/observability/metrics.ts";
+import { PointsApi } from "./infrastructure/points/points-api.ts";
+import { PointsTokens } from "./infrastructure/points/points-tokens.ts";
 import { createRateLimiter } from "./infrastructure/ratelimit/rate-limiter.ts";
 
 /**
@@ -34,8 +46,10 @@ export function createApp() {
 /** Workerの変数とバインディングから、外側の実装を作る。 */
 export function createDependencies(env: Env): Dependencies {
   const db = drizzle(env.DB);
+  const auth = createAuth(env);
+  const pointsTokens = new PointsTokens(db, readPointsClients(env), createTokenCipher(auth));
   return {
-    auth: createAuth(env),
+    auth,
     consumeRateLimit: createRateLimiter(env.RATE_LIMITER),
     logger: createLogger(env.APP_ENV),
     auditLog: createAuditLog(env.APP_ENV),
@@ -46,6 +60,10 @@ export function createDependencies(env: Env): Dependencies {
       displayName,
       acceptsNewAuctions,
     })),
+    pointsConnections: new D1PointsConnectionRepository(db),
+    pointsGateway: new PointsApi(pointsTokens),
+    accountsConnections: new D1AccountsConnectionRepository(db),
+    accountsGateway: new AccountsApi(readAccountsClient(env)),
   };
 }
 
@@ -83,5 +101,8 @@ function createMarketsApi() {
   );
   // 本人の確認と共通枠の対象にしない経路は、ここへ並べる。
   app.use(resolveViewer, commonRateLimit);
-  return app.route("/", pointsProviderRoutes);
+  return app
+    .route("/", pointsProviderRoutes)
+    .route("/", pointsConnectionRoutes)
+    .route("/", accountsConnectionRoutes);
 }

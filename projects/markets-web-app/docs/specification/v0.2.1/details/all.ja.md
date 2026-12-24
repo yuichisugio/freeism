@@ -2374,6 +2374,7 @@ flowchart TD
   - ログイン済み本人は、`linkSocial`でGoogle・GitHubのアカウントを明示的に連携できる。
   - 既に別のMarkets本人へ対応するOAuthアカウントの連携は拒否する。追加の中止・失敗では既存の手段を維持する。
   - ログイン手段の解除は提供しない。
+    - 標準の`/unlink-account`はAccounts連携の行だけを受け付け、ほかの行は`403 ACCOUNT_DELETION_FORBIDDEN`で拒否する。
   - 本人が変更した表示名などの情報は、再ログインやログイン手段の追加でも維持する。
   - Google・GitHubに`overrideUserInfoOnSignIn: false`、アカウント連携に`account.accountLinking.updateUserInfoOnLink: false`を設定する。[ログイン時の更新設定](https://better-auth.com/docs/concepts/oauth#overrideuserinfoonsignin)
 
@@ -2654,9 +2655,12 @@ sequenceDiagram
 
 - Access Tokenの期限が切れたら、保存済みのRefresh Tokenで更新し、新しいAccess TokenとRefresh Tokenへ暗号化して置き換える。
   - 更新では、連携のときの認可要求と同じscopeを送る。
-  - 同じ連携の更新が同時に起きても、Pointsは入れ替え済みのRefresh Tokenによる30秒以内の再送に同じ応答を返すため、先に保存した更新のトークンをどの処理でも使える。
+  - Pointsは、入れ替え済みのRefresh Tokenによる30秒以内の再送に、同じ応答を返す。
+  - 同じ連携の更新が同時に起きると、Pointsは先に届いた更新の応答を保存し終えるまで、ほかの更新を`invalid_grant`で拒否する。
+    - `invalid_grant`を受けたら行を読み直し、ほかの処理がトークンを置き換えていれば、それを使う。
+    - 置き換わっていなければ、0.5秒後に同じ内容で1回だけ再送する。
   - 更新の応答を受け取れなかったときと、D1の失敗で新しいトークンを保存できなかったときは、同じ処理の中で、最初の送信から30秒以内に、同じRefresh Token・scope・resource・DPoPの鍵で再送する。
-  - 30秒以内に更新を終えられなければ、次の機会に、保存済みのRefresh Tokenで更新する。最初の要求がPointsに届いていた場合は`invalid_grant`になり、[再認可](#解除と再認可)を求める。
+  - 30秒以内に更新を終えられなければ、次の機会に、保存済みのRefresh Tokenで更新する。最初の要求がPointsに届いていた場合は確定失効になり、[再認可](#解除と再認可)を求める。
   - 新しいトークンは、行のRefresh Tokenが更新に使った値のままの場合だけ保存する。更新の途中で連携を解除した場合に、トークンを書き戻さないためである。
     - 値が変わっていて保存しなかった場合は、再送せずに行を読み直す。トークンがあればそれを使い、`NULL`なら連携が解除されたものとして扱う。
 
@@ -2679,7 +2683,7 @@ sequenceDiagram
 
 | 応答                                                              | 扱い                                                                        |
 | ----------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| トークン更新の`invalid_grant`                                     | 確定失効とする                                                              |
+| トークン更新の`invalid_grant`                                     | 1回再送し、再送も`invalid_grant`なら確定失効とする                          |
 | 資源APIの`403 ACCOUNT_CLOSED`、`403 INSUFFICIENT_SCOPE`           | 確定失効とする                                                              |
 | 資源APIの`401 INVALID_ACCESS_TOKEN`                               | トークンを1回更新し、更新の結果で決める。更新後も同じ拒否なら確定失効とする |
 | 一括精算の`409`で、`reason`が`AUTHORIZATION_UNAVAILABLE`の落札者  | トークンを1回更新し、更新の結果で決める。更新後も同じ拒否なら確定失効とする |
@@ -3496,6 +3500,7 @@ flowchart TD
   - `level`、`event`、`app`、`environment`、`requestId`または`correlationId`、`operation`、`outcome`、安定した`code`、`durationMs`、試行、リソースの型を記録する。
   - 想定外の例外は、例外の名前と発生箇所（スタックの関数名・ファイル・行）を`error`に記録する。
     - 例外の`message`は、SQLの値やトークンを含みうるため記録しない。
+  - 外部サービスの失敗の応答は、その状態コードと安定した`code`だけを`error`に加える。
   - correlation IDにはオークションID、精算ID、PointsのリクエストIDを使う。
   - 個別のリソースIDはcorrelation IDとして使うオークションID、精算IDのほかは記録しない。
 
@@ -3844,7 +3849,8 @@ Google・GitHubのログイン、Points連携、Accounts連携をこのテーブ
   - 支払名義の`pointsConnectionId`は、この行の`id`を指す。
   - 一人のMarkets本人は、複数の接続先と、同じ接続先の複数のPoints名義を連携できる。
   - Refresh Tokenがある行を、有効な連携とする。
-    - 90日間更新せずにPointsで期限が切れた連携は、次に使ったときに`invalid_grant`を受けて[確定失効](#解除と再認可)とする。
+    - `updatedAt`から90日を過ぎた連携は、Refresh Tokenの期限が切れているため、次に使ったときに、Pointsへ送らずに[確定失効](#解除と再認可)とする。
+      - 暗号化に使った前の鍵が設定から外れていても、再認可を案内できるようにするためである。
 
 - 解除では行を削除せず、Access TokenとRefresh Tokenを`NULL`にする。
   - 入札と精算が、支払名義としてこの行を参照するためである。
@@ -3854,10 +3860,11 @@ Google・GitHubのログイン、Points連携、Accounts連携をこのテーブ
     - 型は、[`user.externalAccounts`](#user)と同じ理由で`string`とする。
   - 各要素は、Accountsの応答の外部アカウント1件から、次の項目を取り出したものとする。
     - `service`は、サービスの識別子とする。不明なら`null`とする。
-    - `accountName`は、ユーザー名とする。なければ`null`とする。
+    - `accountName`は、`service`と同じサービスのユーザー名とする。なければ`null`とする。
+      - Accountsの1件には、URLの転送先の変更などで別のサービスのユーザー名も入りうるためである。
     - `url`は、`identifiers`の最初のURLとする。なければ`null`とする。
     - `verifiedAt`は、`verifications`の`verifiedAt`のうち最も古い日時とする。
-  - ユーザー名がなく、`verifiedAt`のある証明が`bidirectional_link`だけの外部アカウントは、保存しない。
+  - `accountName`が`null`で、`verifiedAt`のある証明が`bidirectional_link`だけの外部アカウントは、保存しない。
     - リンクの証明は、他人の記事へのコメントに本人のURLがあるだけでも成立し、ページの所有を示さないためである。
   - 解除では行を削除する。
 
@@ -4468,6 +4475,7 @@ markets-web-app/
     - `test/`
       - 説明
         - `integration/`にAPI・D1の結合テスト、`contract/`に外部APIとの契約テストを置く。
+        - 契約テストは`pnpm run test:contract`で実行し、相手のアプリで作ったOpenAPIの文書と照らす。
 
 - `shared/`
   - 説明
@@ -5547,3 +5555,6 @@ flowchart TD
 - 入札の数量を増やすときは、設定済みの自動入札の上限も、新しい数量で桁数の上限を確かめる。
 - OAuth Proxyの`currentURL`を`APP_ORIGIN`に固定する。
 - 想定外の例外は、名前と発生箇所だけをログに残す。Better Authのログも同じ形にそろえる。
+- Accountsから取り込むユーザー名は、外部アカウントの`service`と同じサービスのものだけにする。
+- Pointsのトークンの同時の更新で、片方だけが`invalid_grant`になっても連携を保つ。90日間更新していない連携は、Pointsへ送らずに確定失効とする。
+- 外部サービスの失敗は、状態コードと`code`をログに残す。

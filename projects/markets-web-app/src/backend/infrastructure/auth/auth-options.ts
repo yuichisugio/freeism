@@ -18,6 +18,8 @@ import {
 } from "../../../shared/contracts/auth.ts";
 import { createAuthLogger } from "../observability/logger.ts";
 import { accessControl, roles } from "./access-control.ts";
+import { linkProviders } from "./link-providers.ts";
+import type { OAuthClientEnv } from "./oauth-client-config.ts";
 
 /**
  * 認証の設定に使う変数とsecret。
@@ -33,7 +35,8 @@ export type AuthEnv = Pick<
   | "GOOGLE_CLIENT_SECRET"
   | "GITHUB_CLIENT_ID"
   | "GITHUB_CLIENT_SECRET"
-> & { PREVIEW_WORKERS_SUBDOMAIN?: string };
+> &
+  OAuthClientEnv & { PREVIEW_WORKERS_SUBDOMAIN?: string };
 
 /**
  * Better Authの設定を組み立てる。
@@ -108,6 +111,7 @@ export function createAuthOptions(env: AuthEnv) {
     plugins: [
       admin({ ac: accessControl, roles, adminRoles: [APP_ADMIN_ROLE], adminUserIds: [] }),
       multiSession({ maximumSessions: MAXIMUM_SESSIONS }),
+      linkProviders(env),
       // 本番とローカルでは2つが同じ値になり、Proxyを通らない。
       // `currentURL`を省くと要求のURLと比べるため、本番へ`http:`で届いた要求がProxyを通り、stateのCookieの照合が外れる。
       oAuthProxy({ productionURL: env.OAUTH_PROXY_PRODUCTION_URL, currentURL: env.APP_ORIGIN }),

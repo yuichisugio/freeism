@@ -136,6 +136,7 @@ describe("連携の解除", () => {
       const response = await browser.fetch("/unlink-account", { body: { accountId: target!.id } });
 
       expect(response.status).toBe(403);
+      expect(await response.json()).toMatchObject({ code: "ACCOUNT_DELETION_FORBIDDEN" });
       expect(await listAccounts(userId)).toEqual(before);
     },
   );
