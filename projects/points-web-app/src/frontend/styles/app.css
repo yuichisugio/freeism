@@ -1,19 +1,212 @@
 /*
  * 画面全体のスタイル。
  * Tailwind CSSを先に読み込み、HeroUIのスタイルを重ねる。
- * 配色はHeroUIのライトとダークを使い、ダークは`<html>`の`.dark`と`data-theme`で切り替える（`color-scheme.ts`）。
+ * 配色と角の丸みは、HeroUIのテーマ変数の値をデザインシステムの値に替える。
+ * ダークは`<html>`の`.dark`と`data-theme`で切り替える（`color-scheme.ts`）。
  * 書体はCSPで外部の書体を読み込まないため、OSの書体を使う。
- * @see https://heroui.com/docs/react/getting-started/quick-start
+ * @see https://heroui.com/docs/react/getting-started/theming
+ * @see ../../../docs/specification/v0.2.1/details/design-system.ja.html
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#画面画面遷移取得データ
  */
 @import "tailwindcss";
 @import "@heroui/styles";
 
+/*
+ * 評価軸・パッケージ・利用者の印の色。
+ * 色相（`--hue`）は、印を描く部品がIDから決める。
+ * @see ../components/target-mark.tsx
+ */
+@theme inline {
+  --color-mark: oklch(var(--mark-lightness) var(--mark-chroma) var(--hue));
+  --color-mark-foreground: oklch(var(--mark-text-lightness) 0.09 var(--hue));
+  --color-mark-solid: oklch(var(--mark-solid-lightness) 0.14 var(--hue));
+}
+
 @layer base {
+  :root {
+    --background: #fff;
+    --foreground: #18181b;
+    --surface: #fff;
+    --surface-secondary: #f7f7f8;
+    --overlay: #fff;
+    --default: #f0f0f2;
+    --default-foreground: #18181b;
+    --default-hover: #e7e7ea;
+    --muted: #62626b;
+    --border: #dedee3;
+    --separator: #e8e8ec;
+    --accent: #18181b;
+    --accent-foreground: #fff;
+    --field-background: #fff;
+    --field-foreground: #18181b;
+    --field-border: #cfcfd6;
+    --segment: #fff;
+    --segment-foreground: #18181b;
+    --success: #19713f;
+    --danger: #b3352c;
+    --danger-foreground: #fff;
+    --danger-soft: #f8e7e5;
+    --warning-soft: #f8efd9;
+    --warning-soft-foreground: #6f4b0c;
+    --backdrop: rgb(24 24 27 / 0.45);
+
+    /* 影はフォーカスの輪と同じ`box-shadow`に並べて使われるため、`none`ではなく透明の影で消す。 */
+    --surface-shadow: 0 0 0 0 transparent;
+    --field-shadow: 0 0 0 0 transparent;
+    --overlay-shadow: 0 12px 32px rgb(24 24 27 / 0.16);
+
+    --radius: 0.125rem;
+    --field-radius: 0.375rem;
+    --field-border-width: 1px;
+
+    --mark-lightness: 0.92;
+    --mark-chroma: 0.055;
+    --mark-text-lightness: 0.38;
+    --mark-solid-lightness: 0.58;
+  }
+
+  /* `:root`の値はHeroUIのダークの値にも勝つため、ライトで替えた色はすべてここでも決める。 */
+  .dark,
+  [data-theme="dark"] {
+    --background: #131315;
+    --foreground: #ececef;
+    --surface: #131315;
+    --surface-secondary: #1a1a1d;
+    --overlay: #1d1d21;
+    --default: #27272b;
+    --default-foreground: #ececef;
+    --default-hover: #323238;
+    --muted: #a0a0aa;
+    --border: #35353b;
+    --separator: #29292e;
+    --accent: #ececef;
+    --accent-foreground: #131315;
+    --field-background: #18181b;
+    --field-foreground: #ececef;
+    --field-border: #46464e;
+    --segment: #131315;
+    --segment-foreground: #ececef;
+    --success: #6fcf97;
+    --danger: #f28b82;
+    --danger-foreground: #2b0a07;
+    --danger-soft: #3b2220;
+    --warning-soft: #3a3019;
+    --warning-soft-foreground: #ebcb85;
+    --backdrop: rgb(0 0 0 / 0.6);
+    --overlay-shadow: 0 0 0 1px #35353b;
+
+    --mark-lightness: 0.33;
+    --mark-chroma: 0.06;
+    --mark-text-lightness: 0.88;
+    --mark-solid-lightness: 0.68;
+  }
+
   body {
     min-height: 100dvh;
     background-color: var(--background);
     color: var(--foreground);
+    font-size: 0.875rem;
+    line-height: 1.6;
+  }
+}
+
+/*
+ * HeroUIの部品の見た目のうち、テーマ変数だけでは替えられないもの。
+ * @see https://heroui.com/docs/react/getting-started/styling
+ */
+@layer components {
+  .button {
+    font-weight: 600;
+  }
+  .button:not(.button--icon-only) {
+    @apply px-3.5;
+  }
+  .button--ghost:not(.button--icon-only) {
+    @apply px-2.5;
+  }
+  .button--outline {
+    --button-bg: var(--surface);
+    --button-bg-hover: var(--default);
+  }
+
+  .card {
+    @apply gap-4 border border-border p-4.5;
+  }
+
+  .chip {
+    padding: 1px 5px;
+  }
+  .chip--warning {
+    --chip-bg: var(--warning-soft);
+  }
+
+  .alert {
+    @apply gap-2 bg-default px-3.5 py-2.5;
+  }
+  .alert--warning {
+    @apply bg-warning-soft;
+  }
+  .alert--danger {
+    @apply bg-danger-soft;
+  }
+  .alert--warning .alert__description,
+  .alert--danger .alert__description {
+    color: inherit;
+  }
+
+  /* 入力欄の名前。スイッチやメニューの項目の名前は、本文と同じ見た目のままにする。 */
+  :is(.textfield, .select, .radio-group, .number-field, .search-field) > .label {
+    @apply font-normal text-muted;
+    font-size: 0.8125rem;
+  }
+
+  /* 下線のタブ。 */
+  .tabs--secondary {
+    &[data-orientation="horizontal"] > .tabs__list-container {
+      @apply border-separator;
+    }
+    > .tabs__list-container .tabs__tab {
+      @apply h-9 w-auto px-3;
+      &[data-selected="true"] {
+        @apply font-semibold;
+      }
+    }
+  }
+  .tabs__panel {
+    @apply mt-2.5 p-0;
+  }
+
+  /* チェックボックスは、選ぶ前から枠が見分けられる濃さにする。 */
+  .checkbox__control {
+    border-color: var(--muted);
+  }
+
+  /* スイッチは、角の丸みの設定によらず丸い形にする。 */
+  .switch {
+    --switch-control-bg: color-mix(in oklab, var(--muted) 75%, var(--surface));
+  }
+  .switch__control,
+  .switch__thumb {
+    @apply rounded-full;
+  }
+
+  /* 決まった選択肢の切り替え。狭い画面では折り返し、すべての選択肢を見せる。 */
+  .toggle-button-group {
+    @apply max-w-full flex-wrap justify-start rounded-[calc(var(--radius)*4)] bg-default p-0.75;
+  }
+  .toggle-button-group .toggle-button {
+    @apply h-auto rounded-3xl px-3 py-1.75 font-normal md:py-1;
+    --toggle-button-bg: transparent;
+    --toggle-button-bg-hover: transparent;
+    --toggle-button-bg-pressed: transparent;
+    --toggle-button-bg-selected: var(--surface);
+    --toggle-button-bg-selected-hover: var(--surface);
+    --toggle-button-bg-selected-pressed: var(--surface);
+    --toggle-button-fg: var(--muted);
+    --toggle-button-fg-selected: var(--foreground);
+    &[data-selected="true"] {
+      @apply font-semibold;
+    }
   }
 }
 
@@ -24,37 +217,42 @@
  */
 @layer components {
   .document-body {
+    @apply leading-[1.85];
+
+    & > :first-child {
+      @apply mt-0;
+    }
     & h2 {
-      @apply mt-8 scroll-mt-4 text-xl font-bold;
+      @apply mt-8 mb-2 scroll-mt-20 text-lg font-bold;
     }
     & h3 {
-      @apply mt-6 scroll-mt-4 text-lg font-bold;
+      @apply mt-5.5 mb-1.5 scroll-mt-20 text-[15px] font-bold;
     }
     & p,
     & ul,
     & ol,
     & pre,
     & blockquote {
-      @apply mt-3;
+      @apply mb-3;
     }
     & ul {
-      @apply list-disc pl-6;
+      @apply list-disc pl-[1.5em];
     }
     & ol {
-      @apply list-decimal pl-6;
+      @apply list-decimal pl-[1.5em];
     }
     & li > ul,
     & li > ol {
-      @apply mt-1;
+      @apply mb-0;
     }
     & a {
       @apply underline;
     }
     & code {
-      @apply rounded bg-default px-1 font-mono text-sm break-all;
+      @apply rounded-[4px] bg-default px-1.25 py-px font-mono text-[12.5px] break-all;
     }
     & pre {
-      @apply overflow-x-auto rounded bg-default p-3;
+      @apply overflow-x-auto rounded-3xl bg-surface-secondary p-3.5;
     }
     & pre code {
       @apply bg-transparent p-0 break-normal;

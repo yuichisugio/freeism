@@ -76,6 +76,8 @@ function PackageManage({ userId }: Readonly<{ userId: string }>) {
   return (
     <ManageLayout
       title={messages.pageTitles.packageManage}
+      type="package"
+      profileLink={linkOptions({ to: "/package/$pointPackageId", params: { pointPackageId } })}
       query={pointPackage}
       tabs={tabs}
       selectedTab={selectedTab}

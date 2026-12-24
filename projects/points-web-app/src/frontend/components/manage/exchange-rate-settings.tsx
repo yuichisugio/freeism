@@ -1,10 +1,10 @@
 import { valibotResolver } from "@hookform/resolvers/valibot";
-import { Button } from "@heroui/react";
+import { Button, Chip, FieldError, Input, TextField } from "@heroui/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi } from "@tanstack/react-router";
-import { Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
-import { type Control, useFieldArray, useForm } from "react-hook-form";
+import { Plus } from "lucide-react";
+import { type ReactNode, useState } from "react";
+import { type Control, Controller, useFieldArray, useForm } from "react-hook-form";
 import * as v from "valibot";
 
 import type { ExchangeRateCsvPreview } from "../../../shared/contracts/csv-import";
@@ -12,16 +12,24 @@ import type { EvaluationCriterionDetail } from "../../../shared/contracts/evalua
 import type { ExchangeRate, ExchangeRatesBody } from "../../../shared/contracts/exchange-rates";
 import { idSchema, positiveAmountTextSchema } from "../../../shared/schemas/common";
 import { requestApi } from "../../api/api-client";
+import { formErrorText } from "../../i18n/field-errors";
 import { formatMessage, type Messages, useMessages } from "../../i18n/messages";
 import { API_QUERY_KEY_ROOT, apiQueryOptions } from "../../query/api-query";
-import { CompletionNotice, ConfirmationPanel } from "../confirmation-panel";
+import { ChoiceButtons } from "../choice-buttons";
+import { CompletionNotice, ConfirmationPanel, FormActions } from "../confirmation-panel";
 import { CsvChangeSummary, CsvImport } from "../csv-import";
+import { DataTable, HiddenCells } from "../data-table";
 import { RadioFormField, SwitchFormField, TextFormField } from "../form-fields";
+import { InputTabs } from "../input-tabs";
 import { LoadState } from "../load-state";
 import { PageNavigation } from "../page-navigation";
 import { ProblemMessage } from "../problem-message";
+import { EmptyNotice, Row, RowList } from "../row-list";
 import { ProfileSection } from "../target-display";
+import { TargetMark } from "../target-mark";
 import { useUnsavedChanges } from "../unsaved-changes";
+import { Item, ItemList } from "./item-list";
+import { FieldPair } from "./target-fields";
 import { useListFocus } from "./use-list-focus";
 
 /**
@@ -225,16 +233,32 @@ function changesOf(
 }
 
 /**
- * 変更の倍率と状態の文。
+ * 確認に示す、操作の印。
+ * 取り消せない削除だけを、注意の色で示す。
+ */
+function RateActionChip({ action }: Readonly<{ action: ExchangeRateChange["action"] }>) {
+  const messages = useMessages();
+  return (
+    <Chip
+      size="sm"
+      className="whitespace-nowrap"
+      color={action === "DELETE" ? "warning" : "default"}
+    >
+      {messages.exchangeRateSettings.actions[action]}
+    </Chip>
+  );
+}
+
+/**
+ * 確認に示す、変更の倍率と状態の文。
  */
 function rateTextOf(
   rate: { multiplier: string; status: (typeof RATE_STATUSES)[number] },
   messages: Messages,
 ): string {
-  return [
-    formatMessage(messages.exchangeRates.multiplier, { multiplier: rate.multiplier }),
-    messages.exchangeRates.statuses[rate.status],
-  ].join(messages.common.listSeparator);
+  return [rate.multiplier, messages.exchangeRates.statuses[rate.status]].join(
+    messages.common.listSeparator,
+  );
 }
 
 /**
@@ -285,61 +309,73 @@ export function ExchangeRateSettingsPanel({
   );
   return (
     <>
-      <p className="text-sm">{messages.exchangeRateSettings.description}</p>
-      <ProfileSection title={messages.exchangeRateSettings.formTitle}>
-        {isSaved && <CompletionNotice title={messages.exchangeRateSettings.saved} />}
-        <LoadState query={rates}>
-          {({ data, meta }) => (
-            <>
-              <ExchangeRateForm
-                // 確定や別のページで一覧が変わったら、今の値でフォームを作り直す。
-                key={JSON.stringify(data.map((rate) => [rate.source, rate.target, rate.version]))}
-                rates={data}
-                criterion={criterion}
-                onSaving={() => setIsSaved(false)}
-                onSaved={() => setIsSaved(true)}
-              />
-              <PageNavigation
-                meta={meta}
-                onChange={(next) =>
-                  void navigate({
-                    search: (previous) => ({ ...previous, page: next === 1 ? undefined : next }),
-                    resetScroll: false,
-                  })
-                }
-              />
-            </>
-          )}
-        </LoadState>
-      </ProfileSection>
-      <ProfileSection title={messages.exchangeRateSettings.csvTitle}>
-        <CsvImport<ExchangeRateCsvPreview>
-          userId={userId}
-          operation="exchange-rates"
-          columns={CSV_COLUMNS.map((name) => ({
-            name,
-            description: messages.exchangeRateSettings.csvColumns[name],
-          }))}
-          example={CSV_EXAMPLE}
-          renderSummary={(preview) => <CsvChangeSummary summary={preview.summary} />}
-          renderRows={(preview) => <ExchangeRateCsvRows preview={preview} />}
-        />
-      </ProfileSection>
+      <p className="text-muted">{messages.exchangeRateSettings.description}</p>
+      <InputTabs
+        userId={userId}
+        csvOperation="exchange-rates"
+        form={
+          <div className="flex flex-col gap-4">
+            {isSaved && <CompletionNotice title={messages.exchangeRateSettings.saved} />}
+            <LoadState query={rates}>
+              {({ data, meta }) => (
+                <ExchangeRateForm
+                  // 確定や別のページで一覧が変わったら、今の値でフォームを作り直す。
+                  key={JSON.stringify(data.map((rate) => [rate.source, rate.target, rate.version]))}
+                  rates={data}
+                  criterion={criterion}
+                  pageNavigation={
+                    <PageNavigation
+                      meta={meta}
+                      onChange={(next) =>
+                        void navigate({
+                          search: (previous) => ({
+                            ...previous,
+                            page: next === 1 ? undefined : next,
+                          }),
+                          resetScroll: false,
+                        })
+                      }
+                    />
+                  }
+                  onSaving={() => setIsSaved(false)}
+                  onSaved={() => setIsSaved(true)}
+                />
+              )}
+            </LoadState>
+          </div>
+        }
+        csv={
+          <CsvImport<ExchangeRateCsvPreview>
+            userId={userId}
+            operation="exchange-rates"
+            columns={CSV_COLUMNS.map((name) => ({
+              name,
+              description: messages.exchangeRateSettings.csvColumns[name],
+            }))}
+            example={CSV_EXAMPLE}
+            renderSummary={(preview) => <CsvChangeSummary summary={preview.summary} />}
+            renderRows={(preview) => <ExchangeRateCsvRows preview={preview} />}
+          />
+        }
+      />
     </>
   );
 }
 
 /**
  * 交換倍率の変更・追加・削除のフォームと確認。
+ * `pageNavigation`は、一覧のすぐ下に置く。
  */
 function ExchangeRateForm({
   rates,
   criterion,
+  pageNavigation,
   onSaving,
   onSaved,
 }: Readonly<{
   rates: readonly ExchangeRate[];
   criterion: EvaluationCriterionDetail;
+  pageNavigation: ReactNode;
   onSaving: () => void;
   onSaved: () => void;
 }>) {
@@ -380,7 +416,7 @@ function ExchangeRateForm({
         actions={
           <>
             <Button
-              variant="secondary"
+              variant="outline"
               isDisabled={update.isPending}
               onPress={() => {
                 update.reset();
@@ -398,29 +434,42 @@ function ExchangeRateForm({
           </>
         }
       >
-        <ol className="flex flex-col gap-1 text-sm">
-          {changes.map((change, index) => (
+        <DataTable
+          label={messages.manage.changes}
+          columns={[
+            { label: messages.directEvaluations.entry, isNumber: true, isWideOnly: true },
+            { label: messages.manage.action, isWideOnly: true },
+            {
+              label: `${messages.exchangeRateSettings.source} → ${messages.exchangeRateSettings.target}`,
+            },
+            { label: messages.manage.before, isNumber: true, isWideOnly: true },
+            { label: messages.manage.after, isNumber: true },
+          ]}
+          rows={changes.map(({ action, pair, before, item }, index) => ({
             // 同じ方向を重ねて追加した誤りもサーバーで示すため、並び順で区別する。
-            // oxlint-disable-next-line react/no-array-index-key
-            <li key={index}>
-              {`${index + 1}. ${formatMessage(messages.common.labeledValue, {
-                label: messages.exchangeRateSettings.actions[change.action],
-                value: change.pair,
-              })}`}
-              {change.before !== null && (
-                <span className="block pl-4">
-                  {`${messages.manage.before}${rateTextOf(change.before, messages)}`}
-                </span>
-              )}
-              {change.item.operation === "SAVE" && (
-                <span className="block pl-4">
-                  {`${messages.manage.after}${rateTextOf(change.item, messages)}`}
-                </span>
-              )}
-            </li>
-          ))}
-        </ol>
-        <p className="text-sm">{messages.exchangeRateSettings.confirmNotice}</p>
+            key: index,
+            cells: [
+              index + 1,
+              <RateActionChip key="action" action={action} />,
+              pair,
+              before === null ? "—" : rateTextOf(before, messages),
+              item.operation === "SAVE" ? rateTextOf(item, messages) : "—",
+            ],
+            narrowDetail: (
+              <HiddenCells
+                cells={[
+                  { label: messages.directEvaluations.entry, value: index + 1 },
+                  { label: messages.manage.action, value: <RateActionChip action={action} /> },
+                  {
+                    label: messages.manage.before,
+                    value: before === null ? "—" : rateTextOf(before, messages),
+                  },
+                ]}
+              />
+            ),
+          }))}
+        />
+        <p className="text-[13px] text-muted">{messages.exchangeRateSettings.confirmNotice}</p>
         {update.isError && (
           <ProblemMessage
             error={update.error}
@@ -433,7 +482,7 @@ function ExchangeRateForm({
   return (
     <form
       noValidate
-      className="flex flex-col gap-4"
+      className="flex flex-col gap-7"
       onSubmit={(event) =>
         void form.handleSubmit((values) => {
           const next = changesOf(rates, values, criterion, messages);
@@ -445,82 +494,157 @@ function ExchangeRateForm({
         })(event)
       }
     >
-      {hasNoChanges && <output className="block text-sm">{messages.manage.noChanges}</output>}
-      {rates.length === 0 ? (
-        <p className="text-sm">{messages.exchangeRates.empty}</p>
-      ) : (
-        <ul className="flex flex-col gap-3">
-          {rates.map((rate, index) => (
-            <ExchangeRateRow
-              key={`${rate.source.evaluationCriterionId}-${rate.target.evaluationCriterionId}`}
-              control={form.control}
-              rate={rate}
-              index={index}
-            />
-          ))}
-        </ul>
-      )}
+      {hasNoChanges && <output className="block">{messages.manage.noChanges}</output>}
+      <ProfileSection title={messages.exchangeRateSettings.formTitle}>
+        {rates.length === 0 ? (
+          <EmptyNotice>{messages.exchangeRates.empty}</EmptyNotice>
+        ) : (
+          <RowList>
+            {rates.map((rate, index) => (
+              <ExchangeRateRow
+                key={`${rate.source.evaluationCriterionId}-${rate.target.evaluationCriterionId}`}
+                control={form.control}
+                rate={rate}
+                criterionId={criterion.id}
+                index={index}
+              />
+            ))}
+          </RowList>
+        )}
+        {pageNavigation}
+      </ProfileSection>
       <ExchangeRateAdditions control={form.control} />
-      <div>
+      <FormActions>
         <Button type="submit">{messages.form.confirm}</Button>
-      </div>
+      </FormActions>
     </form>
   );
 }
 
 /**
  * 一覧の倍率の1件の表示と入力欄。
+ * 印は、相手の評価軸のものとする。
  * 編集できる倍率は倍率・状態・削除を、交換元として管理する倍率は削除だけを入力できる。
  */
 function ExchangeRateRow({
   control,
   rate,
+  criterionId,
   index,
-}: Readonly<{ control: Control<ExchangeRateFormValues>; rate: ExchangeRate; index: number }>) {
+}: Readonly<{
+  control: Control<ExchangeRateFormValues>;
+  rate: ExchangeRate;
+  criterionId: string;
+  index: number;
+}>) {
   const messages = useMessages();
   const pairLabel = pairLabelOf(rate);
+  const other = rate.source.evaluationCriterionId === criterionId ? rate.target : rate.source;
   return (
-    <li className="flex flex-col gap-2 rounded border border-separator p-3 text-sm">
-      <p className="font-bold">
-        {`${criterionTextOf(rate.source, messages)} → ${criterionTextOf(rate.target, messages)}`}
-      </p>
-      <p>
-        {[
-          rateTextOf(rate, messages),
-          rate.exchangeAvailable
-            ? messages.exchangeRates.available
-            : rate.unavailableReasons
-                .map((reason) => messages.exchangeRates.unavailableReasons[reason])
-                .join(" "),
-        ].join(messages.common.listSeparator)}
-      </p>
-      {rate.editable ? (
+    <Row
+      mark={<TargetMark type="criterion" id={other.evaluationCriterionId} name={other.name} />}
+      detail={
         <>
-          <TextFormField
-            control={control}
-            name={`rows.${index}.multiplier`}
-            label={formatMessage(messages.exchangeRateSettings.multiplierOf, { pair: pairLabel })}
-            inputMode="decimal"
-          />
-          <RadioFormField
-            control={control}
-            name={`rows.${index}.status`}
-            label={formatMessage(messages.exchangeRateSettings.statusOf, { pair: pairLabel })}
-            options={RATE_STATUSES.map((value) => ({
-              value,
-              label: messages.exchangeRates.statuses[value],
-            }))}
-          />
+          <p className="wrap-anywhere">
+            {`${rate.source.evaluationCriterionId} → ${rate.target.evaluationCriterionId}`}
+          </p>
+          <p>
+            {rate.exchangeAvailable
+              ? messages.exchangeRates.available
+              : rate.unavailableReasons
+                  .map((reason) => messages.exchangeRates.unavailableReasons[reason])
+                  .join(" ")}
+          </p>
+          {!rate.editable && <p>{messages.exchangeRateSettings.deleteOnly}</p>}
         </>
-      ) : (
-        <p className="text-xs text-muted">{messages.exchangeRateSettings.deleteOnly}</p>
-      )}
-      <SwitchFormField
-        control={control}
-        name={`rows.${index}.remove`}
-        label={formatMessage(messages.exchangeRateSettings.removeOf, { pair: pairLabel })}
-      />
-    </li>
+      }
+      end={
+        <>
+          {rate.editable ? (
+            <>
+              <RateMultiplierField
+                control={control}
+                index={index}
+                label={formatMessage(messages.exchangeRateSettings.multiplierOf, {
+                  pair: pairLabel,
+                })}
+              />
+              <Controller
+                control={control}
+                name={`rows.${index}.status`}
+                render={({ field }) => (
+                  <ChoiceButtons
+                    aria-label={formatMessage(messages.exchangeRateSettings.statusOf, {
+                      pair: pairLabel,
+                    })}
+                    value={field.value}
+                    options={RATE_STATUSES.map((value) => ({
+                      value,
+                      label: messages.exchangeRates.statuses[value],
+                    }))}
+                    onChange={field.onChange}
+                  />
+                )}
+              />
+            </>
+          ) : (
+            <>
+              <span className="font-semibold tabular-nums">{`× ${rate.multiplier}`}</span>
+              <Chip size="sm">{messages.exchangeRates.statuses[rate.status]}</Chip>
+            </>
+          )}
+          <span className="flex shrink-0 items-center gap-2 whitespace-nowrap">
+            <span aria-hidden="true" className="text-[13px] text-muted">
+              {messages.exchangeRateSettings.actions.DELETE}
+            </span>
+            <SwitchFormField
+              control={control}
+              name={`rows.${index}.remove`}
+              label={formatMessage(messages.exchangeRateSettings.removeOf, { pair: pairLabel })}
+              isLabelHidden
+            />
+          </span>
+        </>
+      }
+    >
+      <span className="font-semibold">{`${rate.source.name} → ${rate.target.name}`}</span>
+    </Row>
+  );
+}
+
+/**
+ * 一覧の行の中の、倍率の入力欄。
+ * 行の題で何の倍率か分かるため、名前は読み上げだけにする。
+ */
+function RateMultiplierField({
+  control,
+  index,
+  label,
+}: Readonly<{ control: Control<ExchangeRateFormValues>; index: number; label: string }>) {
+  const messages = useMessages();
+  return (
+    <Controller
+      control={control}
+      name={`rows.${index}.multiplier`}
+      render={({ field, fieldState }) => {
+        const error = formErrorText(fieldState.error, messages);
+        return (
+          <TextField
+            aria-label={label}
+            name={field.name}
+            value={field.value}
+            onChange={field.onChange}
+            onBlur={field.onBlur}
+            isInvalid={error !== undefined}
+            validationBehavior="aria"
+            className="w-24"
+          >
+            <Input ref={field.ref} inputMode="decimal" className="text-right tabular-nums" />
+            {error !== undefined && <FieldError>{error}</FieldError>}
+          </TextField>
+        );
+      }}
+    />
   );
 }
 
@@ -535,71 +659,73 @@ function ExchangeRateAdditions({
   const { listRef, addButtonRef, afterRemove } = useListFocus();
   const labels = messages.exchangeRateSettings.addition;
   return (
-    <div className="flex flex-col gap-3">
-      <ol ref={listRef} className="flex flex-col gap-3">
-        {fields.map((field, index) => {
-          const label = (template: string) => formatMessage(template, { index: index + 1 });
-          return (
-            <li key={field.id} className="flex flex-col gap-2 rounded border border-separator p-3">
-              <RadioFormField
-                control={control}
-                name={`additions.${index}.direction`}
-                label={label(labels.direction)}
-                options={DIRECTIONS.map((value) => ({
-                  value,
-                  label: messages.exchangeRateSettings.directions[value],
-                }))}
-              />
-              <TextFormField
-                control={control}
-                name={`additions.${index}.otherId`}
-                label={label(labels.otherId)}
-              />
-              <TextFormField
-                control={control}
-                name={`additions.${index}.multiplier`}
-                label={label(labels.multiplier)}
-                inputMode="decimal"
-              />
-              <RadioFormField
-                control={control}
-                name={`additions.${index}.status`}
-                label={label(labels.status)}
-                options={RATE_STATUSES.map((value) => ({
-                  value,
-                  label: messages.exchangeRates.statuses[value],
-                }))}
-              />
-              <div>
-                <Button
-                  size="sm"
-                  variant="danger-soft"
-                  onPress={() => {
-                    afterRemove(index);
-                    remove(index);
-                  }}
-                >
-                  <Trash2 aria-hidden="true" size={16} />
-                  {label(labels.remove)}
-                </Button>
-              </div>
-            </li>
-          );
-        })}
-      </ol>
-      <div>
+    <ProfileSection
+      title={messages.exchangeRateSettings.add}
+      action={
         <Button
           ref={addButtonRef}
-          variant="secondary"
+          size="sm"
+          variant="ghost"
+          aria-label={messages.exchangeRateSettings.add}
           onPress={() =>
             append({ direction: "TO_THIS", otherId: "", multiplier: "", status: "ACTIVE" })
           }
         >
-          <Plus aria-hidden="true" size={16} />
-          {messages.exchangeRateSettings.add}
+          <Plus aria-hidden="true" />
+          {messages.exchangeRateSettings.addShort}
         </Button>
-      </div>
-    </div>
+      }
+    >
+      {fields.length > 0 && (
+        <ItemList listRef={listRef}>
+          {fields.map((field, index) => {
+            const label = (template: string) => formatMessage(template, { index: index + 1 });
+            return (
+              <Item
+                key={field.id}
+                removeLabel={label(labels.remove)}
+                onRemove={() => {
+                  afterRemove(index);
+                  remove(index);
+                }}
+              >
+                <RadioFormField
+                  control={control}
+                  name={`additions.${index}.direction`}
+                  label={label(labels.direction)}
+                  options={DIRECTIONS.map((value) => ({
+                    value,
+                    label: messages.exchangeRateSettings.directions[value],
+                  }))}
+                />
+                <FieldPair>
+                  <TextFormField
+                    control={control}
+                    name={`additions.${index}.otherId`}
+                    label={label(labels.otherId)}
+                  />
+                  <TextFormField
+                    control={control}
+                    name={`additions.${index}.multiplier`}
+                    label={label(labels.multiplier)}
+                    inputMode="decimal"
+                  />
+                </FieldPair>
+                <RadioFormField
+                  control={control}
+                  name={`additions.${index}.status`}
+                  label={label(labels.status)}
+                  options={RATE_STATUSES.map((value) => ({
+                    value,
+                    label: messages.exchangeRates.statuses[value],
+                  }))}
+                />
+              </Item>
+            );
+          })}
+        </ItemList>
+      )}
+    </ProfileSection>
   );
 }
 
@@ -609,29 +735,28 @@ function ExchangeRateAdditions({
 function ExchangeRateCsvRows({ preview }: Readonly<{ preview: ExchangeRateCsvPreview }>) {
   const messages = useMessages();
   return (
-    <table aria-label={messages.csv.rows} className="w-full text-left text-sm">
-      <thead>
-        <tr>
-          <th scope="col">{messages.csv.row}</th>
-          <th scope="col">{messages.manage.action}</th>
-          <th scope="col">{messages.exchangeRateSettings.source}</th>
-          <th scope="col">{messages.exchangeRateSettings.target}</th>
-          <th scope="col">{messages.exchangeRateSettings.multiplier}</th>
-          <th scope="col">{messages.targets.status}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {preview.rows.map((row) => (
-          <tr key={row.row}>
-            <td>{row.row}</td>
-            <td>{messages.manage.actions[row.action]}</td>
-            <td>{row.sourceEvaluationCriterionId}</td>
-            <td>{row.targetEvaluationCriterionId}</td>
-            <td>{row.multiplier ?? ""}</td>
-            <td>{row.status === null ? "" : messages.exchangeRates.statuses[row.status]}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <DataTable
+      label={messages.csv.rows}
+      columns={[
+        { label: messages.csv.row, isNumber: true },
+        { label: messages.manage.action },
+        { label: messages.exchangeRateSettings.source },
+        { label: messages.exchangeRateSettings.target },
+        { label: messages.exchangeRateSettings.multiplier, isNumber: true },
+        { label: messages.targets.status },
+      ]}
+      rows={preview.rows.map((row) => ({
+        key: row.row,
+        cells: [
+          row.row,
+          messages.manage.actions[row.action],
+          row.sourceEvaluationCriterionId,
+          row.targetEvaluationCriterionId,
+          row.multiplier,
+          row.status === null ? null : messages.exchangeRates.statuses[row.status],
+        ],
+      }))}
+      isOneLine
+    />
   );
 }

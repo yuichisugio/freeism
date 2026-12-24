@@ -1,4 +1,4 @@
-import { Button, Spinner } from "@heroui/react";
+import { Alert, Button, Spinner } from "@heroui/react";
 import type { ReactNode } from "react";
 
 import { type SessionUser, useSessionUser } from "../auth/session-user";
@@ -22,11 +22,16 @@ export function SignInGate({
     return <Spinner className="m-4" aria-label={messages.loadState.loading} />;
   if (user !== null) return children(user);
   return (
-    <PageLayout title={title}>
-      <p className="mt-2">{messages.login.required}</p>
-      <Button className="mt-4" onPress={() => openLogin("signIn")}>
-        {messages.header.login}
-      </Button>
+    <PageLayout title={title} width="reading">
+      <div className="flex flex-col items-start gap-4">
+        <Alert status="warning">
+          <Alert.Indicator />
+          <Alert.Content>
+            <Alert.Title>{messages.login.required}</Alert.Title>
+          </Alert.Content>
+        </Alert>
+        <Button onPress={() => openLogin("signIn")}>{messages.header.login}</Button>
+      </div>
     </PageLayout>
   );
 }

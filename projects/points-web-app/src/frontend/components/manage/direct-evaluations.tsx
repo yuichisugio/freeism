@@ -1,7 +1,7 @@
 import { valibotResolver } from "@hookform/resolvers/valibot";
 import { Button, Spinner } from "@heroui/react";
-import { Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { Plus } from "lucide-react";
+import { type ReactNode, useState } from "react";
 import { type Control, useFieldArray, useForm, useWatch } from "react-hook-form";
 import * as v from "valibot";
 
@@ -22,7 +22,6 @@ import {
   DIRECT_EVALUATION_ENTRY_LIMIT,
   DIRECT_EVALUATION_MEMO_MAX_LENGTH,
 } from "../../../shared/schemas/direct-evaluation";
-import { formatAmountForDisplay } from "../../../shared/utils/amount-display";
 import { ApiError } from "../../api/api-client";
 import { formatMessage, type Messages, useMessages } from "../../i18n/messages";
 import {
@@ -30,13 +29,18 @@ import {
   type StoppedCommit,
   usePreviewCommit,
 } from "../../query/use-preview-commit";
+import { Amount } from "../amount";
 import { CompletionNotice, ConfirmationPanel, WarningNotice } from "../confirmation-panel";
 import { CsvAmountTotals, CsvImport } from "../csv-import";
+import { DataTable, HiddenCells } from "../data-table";
 import { RadioFormField, SelectFormField, TextFormField } from "../form-fields";
+import { InputTabs } from "../input-tabs";
 import { ProblemMessage } from "../problem-message";
-import { ProfileSection } from "../target-display";
 import { useUnsavedChanges } from "../unsaved-changes";
+import { Item, ItemList } from "./item-list";
+import { ReceiptStatus } from "./receipt-status";
 import { recipientTextOf, resolutionTextOf } from "./recipient-text";
+import { FieldPair } from "./target-fields";
 import { useListFocus } from "./use-list-focus";
 
 /**
@@ -271,28 +275,30 @@ export function DirectEvaluationsPanel({
   const messages = useMessages();
   return (
     <>
-      <p className="text-sm">{messages.directEvaluations.description}</p>
-      <ProfileSection title={messages.directEvaluations.formTitle}>
-        <DirectEvaluationForm userId={userId} criterion={criterion} />
-      </ProfileSection>
-      <ProfileSection title={messages.directEvaluations.csvTitle}>
-        <CsvImport<DirectEvaluationCsvPreview>
-          userId={userId}
-          operation="direct-evaluations"
-          columns={CSV_COLUMNS.map((name) => ({
-            name,
-            description: messages.directEvaluations.csvColumns[name],
-          }))}
-          example={CSV_EXAMPLE}
-          renderSummary={(preview) => (
-            <CsvAmountTotals
-              totals={preview.amountTotals}
-              criterionNames={new Map([[criterion.id, criterion.name]])}
-            />
-          )}
-          renderRows={(preview) => <DirectEvaluationCsvRows preview={preview} />}
-        />
-      </ProfileSection>
+      <p className="text-muted">{messages.directEvaluations.description}</p>
+      <InputTabs
+        userId={userId}
+        csvOperation="direct-evaluations"
+        form={<DirectEvaluationForm userId={userId} criterion={criterion} />}
+        csv={
+          <CsvImport<DirectEvaluationCsvPreview>
+            userId={userId}
+            operation="direct-evaluations"
+            columns={CSV_COLUMNS.map((name) => ({
+              name,
+              description: messages.directEvaluations.csvColumns[name],
+            }))}
+            example={CSV_EXAMPLE}
+            renderSummary={(preview) => (
+              <CsvAmountTotals
+                totals={preview.amountTotals}
+                criterionNames={new Map([[criterion.id, criterion.name]])}
+              />
+            )}
+            renderRows={(preview) => <DirectEvaluationCsvRows preview={preview} />}
+          />
+        }
+      />
     </>
   );
 }
@@ -447,7 +453,7 @@ function DirectEvaluationForm({
       )}
       {/* 開き直して自動で再開した登録は、確認を開いていないため入力の上に進み具合を示す。 */}
       {operation.commit.isPending && (
-        <output className="flex flex-col gap-1 text-sm">
+        <output className="flex flex-col gap-1">
           <Spinner aria-label={messages.loadState.loading} />
           <span>{messages.directEvaluations.resuming}</span>
           {operation.commit.progress?.completion === "INCOMPLETE" && (
@@ -466,13 +472,15 @@ function DirectEvaluationForm({
           stopped={operation.stopped}
         />
       )}
-      <EntryFields control={form.control} />
-      <div>
-        {/* 再開した登録が終わるまでは、新しい登録を始めさせない。 */}
-        <Button type="submit" isDisabled={operation.commit.isPending}>
-          {messages.form.confirm}
-        </Button>
-      </div>
+      <EntryFields
+        control={form.control}
+        submit={
+          // 再開した登録が終わるまでは、新しい登録を始めさせない。
+          <Button type="submit" isDisabled={operation.commit.isPending}>
+            {messages.form.confirm}
+          </Button>
+        }
+      />
     </form>
   );
 }
@@ -480,23 +488,39 @@ function DirectEvaluationForm({
 /**
  * 直接評価の各件の入力欄。
  * 宛先は、選んだ種類の入力欄だけを表示する。
+ * 末尾に、件の追加と`submit`のボタンを並べる。
  */
 function EntryFields({
   control,
-}: Readonly<{ control: Control<DirectEvaluationFormInput, unknown, DirectEvaluationFormValues> }>) {
+  submit,
+}: Readonly<{
+  control: Control<DirectEvaluationFormInput, unknown, DirectEvaluationFormValues>;
+  submit: ReactNode;
+}>) {
   const messages = useMessages();
   const { fields, append, remove } = useFieldArray({ control, name: "entries" });
   const entries = useWatch({ control, name: "entries" });
   const { listRef, addButtonRef, afterRemove } = useListFocus();
   const labels = messages.directEvaluations.fields;
   return (
-    <div className="flex flex-col gap-4">
-      <ol ref={listRef} className="flex flex-col gap-4">
+    <>
+      <ItemList listRef={listRef}>
         {fields.map((field, index) => {
           const label = (template: string) => formatMessage(template, { index: index + 1 });
           const type = entries[index]?.recipientType ?? "URL";
           return (
-            <li key={field.id} className="flex flex-col gap-2 rounded border border-separator p-3">
+            <Item
+              key={field.id}
+              removeLabel={label(messages.directEvaluations.remove)}
+              onRemove={
+                fields.length > 1
+                  ? () => {
+                      afterRemove(index);
+                      remove(index);
+                    }
+                  : undefined
+              }
+            >
               <RadioFormField
                 control={control}
                 name={`entries.${index}.recipientType`}
@@ -516,7 +540,7 @@ function EntryFields({
                 />
               )}
               {type === "ACCOUNTS_USER" && (
-                <>
+                <FieldPair>
                   <TextFormField
                     control={control}
                     name={`entries.${index}.accountsOrigin`}
@@ -527,79 +551,68 @@ function EntryFields({
                     name={`entries.${index}.accountsUserId`}
                     label={label(labels.accountsUserId)}
                   />
-                </>
+                </FieldPair>
               )}
               {(type === "PROVIDER_ACCOUNT" || type === "PROVIDER_USERNAME") && (
-                <SelectFormField
-                  control={control}
-                  name={`entries.${index}.provider`}
-                  label={label(labels.provider)}
-                  options={PROVIDER_IDS.map((provider) => ({ value: provider, label: provider }))}
-                />
+                <FieldPair>
+                  <SelectFormField
+                    control={control}
+                    name={`entries.${index}.provider`}
+                    label={label(labels.provider)}
+                    options={PROVIDER_IDS.map((provider) => ({ value: provider, label: provider }))}
+                  />
+                  {type === "PROVIDER_ACCOUNT" ? (
+                    <TextFormField
+                      control={control}
+                      name={`entries.${index}.providerAccountId`}
+                      label={label(labels.providerAccountId)}
+                    />
+                  ) : (
+                    <TextFormField
+                      control={control}
+                      name={`entries.${index}.providerUsername`}
+                      label={label(labels.providerUsername)}
+                    />
+                  )}
+                </FieldPair>
               )}
-              {type === "PROVIDER_ACCOUNT" && (
+              <div className="grid gap-4 lg:grid-cols-3">
                 <TextFormField
                   control={control}
-                  name={`entries.${index}.providerAccountId`}
-                  label={label(labels.providerAccountId)}
+                  name={`entries.${index}.amount`}
+                  label={label(labels.amount)}
+                  description={messages.directEvaluations.amountDescription}
+                  inputMode="decimal"
                 />
-              )}
-              {type === "PROVIDER_USERNAME" && (
                 <TextFormField
                   control={control}
-                  name={`entries.${index}.providerUsername`}
-                  label={label(labels.providerUsername)}
+                  name={`entries.${index}.evaluationAt`}
+                  label={label(labels.evaluationAt)}
+                  description={messages.directEvaluations.evaluationAtDescription}
                 />
-              )}
-              <TextFormField
-                control={control}
-                name={`entries.${index}.amount`}
-                label={label(labels.amount)}
-                description={messages.directEvaluations.amountDescription}
-                inputMode="decimal"
-              />
-              <TextFormField
-                control={control}
-                name={`entries.${index}.evaluationAt`}
-                label={label(labels.evaluationAt)}
-                description={messages.directEvaluations.evaluationAtDescription}
-              />
-              <TextFormField
-                control={control}
-                name={`entries.${index}.memo`}
-                label={label(labels.memo)}
-              />
-              {fields.length > 1 && (
-                <div>
-                  <Button
-                    size="sm"
-                    variant="danger-soft"
-                    onPress={() => {
-                      afterRemove(index);
-                      remove(index);
-                    }}
-                  >
-                    <Trash2 aria-hidden="true" size={16} />
-                    {label(messages.directEvaluations.remove)}
-                  </Button>
-                </div>
-              )}
-            </li>
+                <TextFormField
+                  control={control}
+                  name={`entries.${index}.memo`}
+                  label={label(labels.memo)}
+                />
+              </div>
+            </Item>
           );
         })}
-      </ol>
-      <div>
+      </ItemList>
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <Button
           ref={addButtonRef}
-          variant="secondary"
+          variant="ghost"
           isDisabled={fields.length >= DIRECT_EVALUATION_ENTRY_LIMIT}
           onPress={() => append(NEW_ENTRY)}
         >
-          <Plus aria-hidden="true" size={16} />
+          <Plus aria-hidden="true" />
           {messages.directEvaluations.addEntry}
         </Button>
+        {submit}
       </div>
-    </div>
+    </>
   );
 }
 
@@ -623,7 +636,7 @@ function DirectEvaluationConfirmation({
     <ConfirmationPanel
       actions={
         <>
-          <Button variant="secondary" isDisabled={commit.isPending} onPress={operation.cancel}>
+          <Button variant="outline" isDisabled={commit.isPending} onPress={operation.cancel}>
             {messages.form.edit}
           </Button>
           <Button
@@ -640,53 +653,66 @@ function DirectEvaluationConfirmation({
       {preview.isPending && <Spinner aria-label={messages.loadState.loading} />}
       {preview.isError && <DirectEvaluationProblem error={preview.error} entryCount={entryCount} />}
       {preview.data !== undefined && request !== null && (
-        <div className="overflow-x-auto">
-          <table
-            aria-label={messages.directEvaluations.entries}
-            className="w-full text-left text-sm"
-          >
-            <thead>
-              <tr>
-                <th scope="col">{messages.directEvaluations.entry}</th>
-                <th scope="col">{messages.directEvaluations.recipient}</th>
-                <th scope="col">{messages.directEvaluations.resolution}</th>
-                <th scope="col">{messages.directEvaluations.receipt}</th>
-                <th scope="col">{messages.directEvaluations.amount}</th>
-                <th scope="col">{messages.directEvaluations.evaluationMonth}</th>
-                <th scope="col">{messages.directEvaluations.evaluationAt}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {preview.data.entries.map((entry, index) => (
-                // 確認の件は、要求の件と同じ順に並ぶ。
-                // oxlint-disable-next-line react/no-array-index-key
-                <tr key={index}>
-                  <td>{index + 1}</td>
-                  <td className="break-all">
-                    {request.entries[index] === undefined
-                      ? ""
-                      : recipientTextOf(request.entries[index].recipient)}
-                  </td>
-                  <td>{resolutionTextOf(entry.recipientResolution, messages)}</td>
-                  <td>{messages.directEvaluations.receiptStatuses[entry.receiptStatus]}</td>
-                  <td>{formatAmountForDisplay(entry.amount)}</td>
-                  <td>{entry.evaluationMonth}</td>
-                  <td>{entry.evaluationAt ?? ""}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          label={messages.directEvaluations.entries}
+          columns={[
+            { label: messages.directEvaluations.entry, isNumber: true, isWideOnly: true },
+            { label: messages.directEvaluations.recipient },
+            { label: messages.directEvaluations.resolution, isWideOnly: true },
+            { label: messages.directEvaluations.receipt, isWideOnly: true },
+            { label: messages.directEvaluations.amount, isNumber: true },
+            { label: messages.directEvaluations.evaluationMonth, isWideOnly: true },
+            { label: messages.directEvaluations.evaluationAt, isWideOnly: true },
+          ]}
+          rows={preview.data.entries.map((entry, index) => ({
+            // 確認の件は、要求の件と同じ順に並ぶ。
+            key: index,
+            cells: [
+              index + 1,
+              <span key="recipient" className="block min-w-32 wrap-anywhere">
+                {request.entries[index] !== undefined &&
+                  recipientTextOf(request.entries[index].recipient)}
+              </span>,
+              resolutionTextOf(entry.recipientResolution, messages),
+              <ReceiptStatus key="receipt" status={entry.receiptStatus} />,
+              <Amount key="amount" value={entry.amount} />,
+              entry.evaluationMonth,
+              <span key="evaluationAt" className="whitespace-nowrap">
+                {entry.evaluationAt}
+              </span>,
+            ],
+            narrowDetail: (
+              <HiddenCells
+                cells={[
+                  { label: messages.directEvaluations.entry, value: index + 1 },
+                  {
+                    label: messages.directEvaluations.resolution,
+                    value: resolutionTextOf(entry.recipientResolution, messages),
+                  },
+                  {
+                    label: messages.directEvaluations.receipt,
+                    value: <ReceiptStatus status={entry.receiptStatus} />,
+                  },
+                  {
+                    label: messages.directEvaluations.evaluationMonth,
+                    value: entry.evaluationMonth,
+                  },
+                  { label: messages.directEvaluations.evaluationAt, value: entry.evaluationAt },
+                ]}
+              />
+            ),
+          }))}
+        />
       )}
       {commit.isPending && commit.progress?.completion === "INCOMPLETE" && (
-        <output className="block text-sm">
+        <output className="block">
           {formatMessage(messages.directEvaluations.incomplete, {
             count: commit.progress.entries.length,
           })}
         </output>
       )}
       {commit.retryWaitSeconds !== null && (
-        <output className="block text-sm">
+        <output className="block">
           {formatMessage(messages.csv.waitingRetry, { seconds: commit.retryWaitSeconds })}
         </output>
       )}
@@ -703,31 +729,30 @@ function DirectEvaluationConfirmation({
 function DirectEvaluationCsvRows({ preview }: Readonly<{ preview: DirectEvaluationCsvPreview }>) {
   const messages = useMessages();
   return (
-    <table aria-label={messages.csv.rows} className="w-full text-left text-sm">
-      <thead>
-        <tr>
-          <th scope="col">{messages.csv.row}</th>
-          <th scope="col">{messages.targets.criterionId}</th>
-          <th scope="col">{messages.directEvaluations.resolution}</th>
-          <th scope="col">{messages.directEvaluations.receipt}</th>
-          <th scope="col">{messages.directEvaluations.amount}</th>
-          <th scope="col">{messages.directEvaluations.evaluationMonth}</th>
-          <th scope="col">{messages.directEvaluations.evaluationAt}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {preview.rows.map((row) => (
-          <tr key={row.row}>
-            <td>{row.row}</td>
-            <td>{row.evaluationCriterionId}</td>
-            <td>{resolutionTextOf(row.recipientResolution, messages)}</td>
-            <td>{messages.directEvaluations.receiptStatuses[row.receiptStatus]}</td>
-            <td>{formatAmountForDisplay(row.amount)}</td>
-            <td>{row.evaluationMonth}</td>
-            <td>{row.evaluationAt ?? ""}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <DataTable
+      label={messages.csv.rows}
+      columns={[
+        { label: messages.csv.row, isNumber: true },
+        { label: messages.targets.criterionId },
+        { label: messages.directEvaluations.resolution },
+        { label: messages.directEvaluations.receipt },
+        { label: messages.directEvaluations.amount, isNumber: true },
+        { label: messages.directEvaluations.evaluationMonth },
+        { label: messages.directEvaluations.evaluationAt },
+      ]}
+      rows={preview.rows.map((row) => ({
+        key: row.row,
+        cells: [
+          row.row,
+          row.evaluationCriterionId,
+          resolutionTextOf(row.recipientResolution, messages),
+          <ReceiptStatus key="receipt" status={row.receiptStatus} />,
+          <Amount key="amount" value={row.amount} />,
+          row.evaluationMonth,
+          row.evaluationAt,
+        ],
+      }))}
+      isOneLine
+    />
   );
 }

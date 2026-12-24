@@ -1,14 +1,19 @@
 import { buttonVariants, Chip } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { Link2, Megaphone, Plus, Shield } from "lucide-react";
 
 import type { SearchResultItem } from "../../../shared/contracts/search";
 import { isAppAdmin } from "../../auth/session-user";
 import { CompletionNotice } from "../../components/confirmation-panel";
+import { IconMark } from "../../components/icon-mark";
 import { LoadState } from "../../components/load-state";
+import { PageLayout } from "../../components/page-layout";
 import { PageNavigation } from "../../components/page-navigation";
-import { SettingsLayout } from "../../components/settings-layout";
+import { EmptyNotice, Row, RowList } from "../../components/row-list";
+import { SignInGate } from "../../components/sign-in-gate";
 import { ProfileSection, TargetBadges } from "../../components/target-display";
+import { TargetMark } from "../../components/target-mark";
 import { useMessages } from "../../i18n/messages";
 import {
   editableTargetsQueryOptions,
@@ -58,7 +63,7 @@ export const Route = createFileRoute("/settings/managed")({
 });
 
 /**
- * 管理対象の一覧の画面。
+ * 管理の画面。
  * 本人が管理できる評価軸とパッケージを種類ごとに作成の新しい順で表示し、管理画面・プロフィール・作成画面への導線を置く。
  * 管理しているOAuthクライアントも表示し、開発者向けの画面への導線を置く。
  * 全体管理者には、全ての評価軸・パッケージ・OAuthクライアントと、全体のお知らせ・接続先Accountsの管理への導線を表示する。
@@ -71,18 +76,18 @@ function ManagedPage() {
   const messages = useMessages();
   const { deleted } = Route.useSearch();
   return (
-    <SettingsLayout title={messages.pageTitles.managed}>
+    <SignInGate title={messages.pageTitles.managed}>
       {(user) => (
-        <>
+        <PageLayout width="narrow" title={messages.pageTitles.managed}>
           {deleted !== undefined && <CompletionNotice title={messages.managed.deleted[deleted]} />}
           {MANAGED_TYPES.map((type) => (
             <ManagedTargets key={type} type={type} />
           ))}
           <ManagedOAuthClients />
           {isAppAdmin(user) && <AppAdministration />}
-        </>
+        </PageLayout>
       )}
-    </SettingsLayout>
+    </SignInGate>
   );
 }
 
@@ -97,27 +102,30 @@ function ManagedTargets({ type }: Readonly<{ type: ManagedType }>) {
   const targets = useQuery(editableTargetsQueryOptions(type, search[pageParam] ?? 1));
   const labels = messages.managed.types[type];
   return (
-    <ProfileSection title={labels.title}>
-      <div>
+    <ProfileSection
+      title={messages.targets.types[type]}
+      action={
         <Link
           to={type === "EVALUATION_CRITERION" ? "/criteria/new" : "/package/new"}
-          className={buttonVariants({ variant: "secondary" })}
+          className={buttonVariants({ variant: "outline", size: "sm" })}
         >
+          <Plus aria-hidden="true" />
           {labels.create}
         </Link>
-      </div>
+      }
+    >
       <LoadState
         query={targets}
         isEmpty={({ data }) => data.length === 0}
-        empty={<p className="text-sm">{labels.empty}</p>}
+        empty={<EmptyNotice>{labels.empty}</EmptyNotice>}
       >
         {({ data, meta }) => (
           <>
-            <ul className="divide-y divide-separator text-sm">
+            <RowList>
               {data.map((item) => (
-                <ManagedTargetItem key={item.id} item={item} />
+                <ManagedTargetRow key={item.id} item={item} />
               ))}
-            </ul>
+            </RowList>
             <PageNavigation
               meta={meta}
               onChange={(page) =>
@@ -139,62 +147,70 @@ function ManagedTargets({ type }: Readonly<{ type: ManagedType }>) {
 }
 
 /**
- * 管理対象の1件。
- * 名前・ID・公開と利用の状態と、管理画面・プロフィールへのリンクを表示する。
+ * 管理画面へのリンクとする、一覧の行の名前の見た目。
  */
-function ManagedTargetItem({ item }: Readonly<{ item: SearchResultItem }>) {
+const NAME_LINK_CLASS = "font-semibold wrap-anywhere hover:underline";
+
+/**
+ * 管理対象の1件。
+ * 管理画面へのリンクとする名前と、ID・公開と利用の状態・プロフィールへのリンクを表示する。
+ */
+function ManagedTargetRow({ item }: Readonly<{ item: SearchResultItem }>) {
   const messages = useMessages();
   const isCriterion = item.type === "EVALUATION_CRITERION";
+  const profileLinkClass = buttonVariants({ variant: "ghost", size: "sm" });
   return (
-    <li className="flex flex-wrap items-center gap-2 py-2">
-      <span className="font-bold">{item.name}</span>
-      <span className="text-xs text-muted">{item.id}</span>
-      <TargetBadges isPublic={item.isPublic} status={item.status} />
-      <span className="ml-auto flex flex-wrap gap-3">
-        {isCriterion ? (
+    <Row
+      mark={
+        <TargetMark type={isCriterion ? "criterion" : "package"} id={item.id} name={item.name} />
+      }
+      detail={<span className="wrap-anywhere">{item.id}</span>}
+      end={
+        !item.isPublic ? undefined : isCriterion ? (
           <Link
-            to="/criteria/$evaluationCriterionId/manage"
+            to="/criteria/$evaluationCriterionId"
             params={{ evaluationCriterionId: item.id }}
-            className="underline"
+            className={profileLinkClass}
           >
-            {messages.criterion.manage}
+            {messages.manage.viewProfile}
           </Link>
         ) : (
           <Link
-            to="/package/$pointPackageId/manage"
+            to="/package/$pointPackageId"
             params={{ pointPackageId: item.id }}
-            className="underline"
+            className={profileLinkClass}
           >
-            {messages.criterion.manage}
+            {messages.manage.viewProfile}
           </Link>
-        )}
-        {item.isPublic &&
-          (isCriterion ? (
-            <Link
-              to="/criteria/$evaluationCriterionId"
-              params={{ evaluationCriterionId: item.id }}
-              className="underline"
-            >
-              {messages.managed.profile}
-            </Link>
-          ) : (
-            <Link
-              to="/package/$pointPackageId"
-              params={{ pointPackageId: item.id }}
-              className="underline"
-            >
-              {messages.managed.profile}
-            </Link>
-          ))}
-      </span>
-    </li>
+        )
+      }
+    >
+      {isCriterion ? (
+        <Link
+          to="/criteria/$evaluationCriterionId/manage"
+          params={{ evaluationCriterionId: item.id }}
+          className={NAME_LINK_CLASS}
+        >
+          {item.name}
+        </Link>
+      ) : (
+        <Link
+          to="/package/$pointPackageId/manage"
+          params={{ pointPackageId: item.id }}
+          className={NAME_LINK_CLASS}
+        >
+          {item.name}
+        </Link>
+      )}
+      <TargetBadges isPublic={item.isPublic} status={item.status} />
+    </Row>
   );
 }
 
 /**
  * 管理しているOAuthクライアントの一覧。
  * 名前・Client IDと、一時停止中ならその状態を表示し、登録と管理は開発者向けの画面へ案内する。
- * 開発者向けの画面は同じ順と件数で一覧を表示するため、同じページへ移る。
+ * 開発者向けの画面は同じ順と件数で一覧を表示するため、名前のリンクは同じページへ移る。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#開発者向けoauthクライアント管理
  */
 function ManagedOAuthClients() {
@@ -203,34 +219,47 @@ function ManagedOAuthClients() {
   const navigate = Route.useNavigate();
   const clients = useQuery(oauthClientsQueryOptions(clientsPage));
   return (
-    <ProfileSection title={messages.managed.oauthClients.title}>
+    <ProfileSection
+      title={messages.managed.oauthClients.title}
+      action={
+        <Link to="/settings/developer" className={buttonVariants({ variant: "ghost", size: "sm" })}>
+          {messages.pageTitles.developer}
+        </Link>
+      }
+    >
       <LoadState
         query={clients}
         isEmpty={({ data }) => data.length === 0}
-        empty={<p className="text-sm">{messages.managed.oauthClients.empty}</p>}
+        empty={<EmptyNotice>{messages.managed.oauthClients.empty}</EmptyNotice>}
       >
         {({ data, meta }) => (
           <>
-            <ul className="divide-y divide-separator text-sm">
+            <RowList>
               {data.map((client) => (
-                <li key={client.clientId} className="flex flex-wrap items-center gap-2 py-2">
-                  <span className="font-bold">{client.name}</span>
-                  <span className="text-xs text-muted">{client.clientId}</span>
+                <Row
+                  key={client.clientId}
+                  mark={
+                    <IconMark>
+                      <Shield />
+                    </IconMark>
+                  }
+                  detail={<span className="wrap-anywhere">{client.clientId}</span>}
+                >
+                  <Link
+                    to="/settings/developer"
+                    search={{ page: clientsPage === 1 ? undefined : clientsPage }}
+                    className={NAME_LINK_CLASS}
+                  >
+                    {client.name}
+                  </Link>
                   {client.status === "INACTIVE" && (
                     <Chip size="sm" color="warning">
                       {messages.developer.statuses.INACTIVE}
                     </Chip>
                   )}
-                  <Link
-                    to="/settings/developer"
-                    search={{ page: clientsPage === 1 ? undefined : clientsPage }}
-                    className="ml-auto underline"
-                  >
-                    {messages.managed.oauthClients.manage}
-                  </Link>
-                </li>
+                </Row>
               ))}
-            </ul>
+            </RowList>
             <PageNavigation
               meta={meta}
               onChange={(page) =>
@@ -258,19 +287,31 @@ function ManagedOAuthClients() {
 function AppAdministration() {
   const messages = useMessages();
   return (
-    <ProfileSection title={messages.managed.appAdmin.title}>
-      <ul className="flex flex-col gap-2">
-        <li>
-          <Link to="/admin/announcements" className="underline">
-            {messages.managed.appAdmin.announcements}
+    <ProfileSection title={messages.managed.appAdmin}>
+      <RowList>
+        <Row
+          mark={
+            <IconMark>
+              <Megaphone />
+            </IconMark>
+          }
+        >
+          <Link to="/admin/announcements" className={NAME_LINK_CLASS}>
+            {messages.pageTitles.adminAnnouncements}
           </Link>
-        </li>
-        <li>
-          <Link to="/admin/accounts-connections" className="underline">
-            {messages.managed.appAdmin.accountsConnections}
+        </Row>
+        <Row
+          mark={
+            <IconMark>
+              <Link2 />
+            </IconMark>
+          }
+        >
+          <Link to="/admin/accounts-connections" className={NAME_LINK_CLASS}>
+            {messages.pageTitles.adminAccountsConnections}
           </Link>
-        </li>
-      </ul>
+        </Row>
+      </RowList>
     </ProfileSection>
   );
 }

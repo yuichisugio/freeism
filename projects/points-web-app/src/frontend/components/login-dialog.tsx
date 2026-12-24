@@ -86,9 +86,7 @@ function LoginDialog({
               </Modal.Heading>
             </Modal.Header>
             <Modal.Body className="flex flex-col gap-3">
-              {mode !== null && hasUnsavedChanges() && (
-                <p className="text-sm">{messages.login.discardNotice}</p>
-              )}
+              {mode !== null && hasUnsavedChanges() && <p>{messages.login.discardNotice}</p>}
               <LoginOptions callbackURL={callbackURL} />
             </Modal.Body>
           </Modal.Dialog>
@@ -162,26 +160,19 @@ export function LoginOptions({
 
   return (
     <>
-      {LOGIN_PROVIDERS.map((provider) => (
+      {LOGIN_PROVIDERS.map((provider, index) => (
         <Button
           key={provider.id}
           fullWidth
-          variant="secondary"
+          size="lg"
+          variant={index === 0 ? "primary" : "outline"}
           isDisabled={isStarting}
           onPress={() => void start(provider.id)}
         >
           {formatMessage(messages.login.continueWith, { provider: provider.label })}
         </Button>
       ))}
-      <p className="text-sm">{messages.login.consent}</p>
-      <p className="flex gap-4 text-sm">
-        <Link to="/terms" target="_blank" className="underline">
-          {messages.staticPages.terms}
-        </Link>
-        <Link to="/privacy" target="_blank" className="underline">
-          {messages.staticPages.privacy}
-        </Link>
-      </p>
+      <ConsentNote />
       {hasFailed && (
         <Alert status="danger" role="alert">
           <Alert.Indicator />
@@ -191,5 +182,30 @@ export function LoginOptions({
         </Alert>
       )}
     </>
+  );
+}
+
+/**
+ * 初めての登録で規約に同意したことになる旨の案内。
+ * 文の中の規約とプライバシーポリシーの名前を、新しいタブで開くリンクにする。
+ */
+function ConsentNote() {
+  const messages = useMessages();
+  const links: Record<string, ReactNode> = {
+    "{terms}": (
+      <Link key="terms" to="/terms" target="_blank" className="underline">
+        {messages.staticPages.terms}
+      </Link>
+    ),
+    "{privacy}": (
+      <Link key="privacy" to="/privacy" target="_blank" className="underline">
+        {messages.staticPages.privacy}
+      </Link>
+    ),
+  };
+  return (
+    <p className="text-[13px] text-muted">
+      {messages.login.consent.split(/(\{\w+\})/).map((text) => links[text] ?? text)}
+    </p>
   );
 }

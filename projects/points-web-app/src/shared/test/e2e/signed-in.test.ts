@@ -6,28 +6,31 @@ import { expect, test } from "../support/e2e-fixtures";
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#開発品質検査テスト
  */
 test.describe("ログイン後の画面", () => {
-  test("ホームに残高と通知の入口を表示する", async ({ page }) => {
+  test("ホームに受領の案内と、サイドバーに通知の入口を表示する", async ({ page }) => {
     await page.goto("/");
 
-    await expect(page.getByRole("heading", { level: 1, name: "ホーム" })).toBeVisible();
-    await expect(page.getByText("まだポイントはありません。")).toBeVisible();
-    await expect(page.getByRole("link", { name: "通知を見る" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "ポイント" })).toBeVisible();
+    await expect(page.getByText(/まだポイントはありません。/)).toBeVisible();
+    await expect(page.getByRole("link", { name: "通知" })).toBeVisible();
     await expect(
       page.getByRole("button", { name: "アカウントのメニュー: 仮ユーザー" }),
     ).toBeVisible();
   });
 
-  test("設定のタブを切り替えて、それぞれの画面を開く", async ({ page }) => {
-    await page.goto("/settings");
-    await expect(page.getByRole("heading", { level: 1, name: "設定" })).toBeVisible();
-
-    const tabs = page.getByRole("tablist", { name: "設定の画面" });
-    for (const name of ["ポイントと履歴", "ポイントの交換", "ログイン手段", "データの出力と復元"]) {
-      await tabs.getByRole("tab", { name }).click();
+  test("サイドバーと設定の一覧から、それぞれの画面を開く", async ({ page }) => {
+    await page.goto("/");
+    const sidebar = page.getByRole("navigation", { name: "サイト内の移動" });
+    for (const name of ["履歴", "交換", "譲渡", "管理"]) {
+      await sidebar.getByRole("link", { name }).click();
       await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
     }
-    await tabs.getByRole("tab", { name: "プロフィール" }).click();
-    await expect(page.getByRole("heading", { level: 1, name: "設定" })).toBeVisible();
+
+    await sidebar.getByRole("link", { name: "設定" }).click();
+    const settings = page.getByRole("navigation", { name: "設定の画面" });
+    for (const name of ["ポイントの公開", "ログイン手段", "データの出力と復元", "プロフィール"]) {
+      await settings.getByRole("link", { name }).click();
+      await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+    }
   });
 
   test("お知らせを通知の一覧に表示し、すべて既読にする", async ({

@@ -10,6 +10,7 @@ import { AuthCallbackErrorAlert } from "../../components/auth-callback-error-ale
 import { CompletionNotice } from "../../components/confirmation-panel";
 import { LoadState } from "../../components/load-state";
 import { ProblemMessage } from "../../components/problem-message";
+import { Row, RowList } from "../../components/row-list";
 import { SettingsLayout } from "../../components/settings-layout";
 import { ProfileSection } from "../../components/target-display";
 import { formatDateTime } from "../../i18n/format";
@@ -73,34 +74,35 @@ function LoginMethodsPage() {
           <ProfileSection title={messages.loginMethods.listTitle}>
             <LoadState query={loginAccounts}>
               {(accounts) => (
-                <ul aria-label={messages.loginMethods.listTitle} className="flex flex-col gap-2">
+                <RowList label={messages.loginMethods.listTitle}>
                   {LOGIN_PROVIDERS.flatMap((provider) =>
                     accounts
                       .filter((account) => account.providerId === provider.id)
                       .map((account) => (
-                        <li key={account.id} className="flex flex-wrap gap-x-4 text-sm">
-                          <span className="font-bold">{provider.label}</span>
-                          <span>
-                            {formatMessage(messages.common.labeledValue, {
-                              label: messages.loginMethods.addedAt,
-                              value: formatDateTime(account.createdAt.toISOString()),
-                            })}
-                          </span>
-                        </li>
+                        <Row
+                          key={account.id}
+                          detail={formatMessage(messages.targets.addedAt, {
+                            addedAt: formatDateTime(account.createdAt.toISOString()),
+                          })}
+                        >
+                          <span className="font-semibold">{provider.label}</span>
+                        </Row>
                       )),
                   )}
-                </ul>
+                </RowList>
               )}
             </LoadState>
-            <p className="text-sm text-muted">{messages.loginMethods.noRemoval}</p>
           </ProfileSection>
           <ProfileSection title={messages.loginMethods.addTitle}>
-            <p className="text-sm">{messages.loginMethods.addDescription}</p>
+            <div className="text-muted">
+              <p>{messages.loginMethods.addDescription}</p>
+              <p>{messages.loginMethods.noRemoval}</p>
+            </div>
             <div className="flex flex-wrap gap-2">
               {LOGIN_PROVIDERS.map((provider) => (
                 <Button
                   key={provider.id}
-                  variant="secondary"
+                  variant="outline"
                   isDisabled={link.isStarting}
                   onPress={() => link.start(provider.id)}
                 >

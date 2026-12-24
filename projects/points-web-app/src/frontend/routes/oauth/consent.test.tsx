@@ -95,13 +95,13 @@ describe("OAuthの同意画面", () => {
       }),
     ).toBeTruthy();
     expect(screen.getByText("落札の支払いにポイントを使います。")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "アプリの紹介ページ" }).getAttribute("href")).toBe(
-      "https://markets.example.com/about",
-    );
     expect(
-      screen.getByText("許可・拒否の後は、https://markets.example.com へ戻ります。"),
-    ).toBeTruthy();
-    expect(screen.getByText("ログイン中のアカウント：山田（ユーザーID：user_1）")).toBeTruthy();
+      screen.getByRole("link", { name: "https://markets.example.com/about" }).getAttribute("href"),
+    ).toBe("https://markets.example.com/about");
+    expect(screen.getByText("https://markets.example.com", { exact: true })).toBeTruthy();
+    const account = screen.getByRole("list", { name: "ログイン中のアカウント" });
+    expect(account.textContent).toContain("山田");
+    expect(account.textContent).toContain("ユーザーID：user_1");
     expect(bodies).toEqual([{ method: "QUERY", body: { oauthQuery: SIGNED_QUERY } }]);
   });
 
@@ -113,14 +113,14 @@ describe("OAuthの同意画面", () => {
     const items = (await screen.findAllByRole("listitem")).map((item) => item.textContent);
     expect(items).toEqual(
       expect.arrayContaining([
-        expect.stringContaining("あなたを識別します"),
+        expect.stringContaining("あなたを識別する"),
         expect.stringContaining("連携を更新して使い続けます"),
         expect.stringContaining("非公開の情報"),
-        expect.stringContaining("落札の支払いでポイントを引き落とします"),
-        expect.stringContaining("プロフィールを非公開にしていても提供します"),
+        expect.stringContaining("落札の支払いでの引き落とし"),
       ]),
     );
-    expect(items.join()).not.toContain("管理者の権限を使う変更");
+    expect(items.join()).not.toContain("管理者として変更する");
+    expect(screen.getByText(/プロフィールを非公開にしていても提供します/)).toBeTruthy();
   });
 
   it("表示名を求めない要求では、表示名の提供を説明しない", async () => {
@@ -128,7 +128,7 @@ describe("OAuthの同意画面", () => {
     mockPreview({ ...PREVIEW, scopes: ["openid"], providesDisplayName: false });
     renderConsentPage();
 
-    await screen.findByText(/あなたを識別します/);
+    await screen.findByText("あなたを識別する");
 
     expect(screen.queryByText(/表示名を、このアプリへ提供します/)).toBeNull();
   });
@@ -200,7 +200,7 @@ describe("OAuthの同意画面", () => {
     mockPreview();
     renderConsentPage({ language: "en" });
 
-    expect(await screen.findByText(/debiting points to pay for won auctions/)).toBeTruthy();
+    expect(await screen.findByText(/debits to pay for won auctions/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Allow" })).toBeTruthy();
   });
 });

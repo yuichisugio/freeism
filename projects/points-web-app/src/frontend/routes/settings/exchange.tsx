@@ -2,8 +2,9 @@ import { valibotResolver } from "@hookform/resolvers/valibot";
 import { Button, Spinner } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
-import { useForm, useWatch } from "react-hook-form";
+import { ArrowDownUp } from "lucide-react";
+import { type ReactNode, useState } from "react";
+import { type UseFormReturn, useController, useForm, useWatch } from "react-hook-form";
 import * as v from "valibot";
 
 import type { ExchangeCsvPreview } from "../../../shared/contracts/csv-import";
@@ -11,19 +12,24 @@ import type { ExchangePreview, ExchangeResult } from "../../../shared/contracts/
 import { positiveAmountTextSchema } from "../../../shared/schemas/common";
 import { EXCHANGE_SAME_CRITERION_CODE } from "../../../shared/schemas/exchange";
 import { formatAmountForDisplay } from "../../../shared/utils/amount-display";
+import { Amount } from "../../components/amount";
 import {
   CompletionNotice,
   ConfirmationPanel,
   WarningNotice,
 } from "../../components/confirmation-panel";
-import { RadioFormField, SelectFormField, TextFormField } from "../../components/form-fields";
 import { CsvAmountTotals, CsvImport } from "../../components/csv-import";
+import { CriterionAmountField } from "../../components/criterion-amount-field";
+import { DataTable } from "../../components/data-table";
+import { InputTabs } from "../../components/input-tabs";
 import { LoadState } from "../../components/load-state";
+import { PageLayout } from "../../components/page-layout";
 import { ProblemMessage } from "../../components/problem-message";
-import { SettingsLayout } from "../../components/settings-layout";
-import { FieldList, ProfileSection, withUnlistedIdOptions } from "../../components/target-display";
+import { SignInGate } from "../../components/sign-in-gate";
+import { FieldList, withUnlistedIdOptions } from "../../components/target-display";
 import { useUnsavedChanges } from "../../components/unsaved-changes";
-import { formatMessage, useMessages } from "../../i18n/messages";
+import { formErrorText } from "../../i18n/field-errors";
+import { useMessages } from "../../i18n/messages";
 import { type PreviewCommit, usePreviewCommit } from "../../query/use-preview-commit";
 import { type OwnPointItem, ownProfileQueryOptions } from "../../query/viewer-queries";
 import { searchTextOf } from "../../search-params";
@@ -41,7 +47,7 @@ export const Route = createFileRoute("/settings/exchange")({
 
 /**
  * 交換のフォームの検証。
- * 金額の指定方法（消費上限か希望最低受取額か）を選び、選んだ方の金額だけを入れる。
+ * 金額は1つだけを持ち、入力した欄を指定方法（消費上限か希望最低受取額か）とする。
  * 金額の書式と交換元と同じ交換先の検査は、サーバーと共通の定義とコードを使う。
  * 単位の倍数・交換の可否・残高は、確認でサーバーが検査する。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#ポイント交換する機能
@@ -79,7 +85,7 @@ interface ExchangeRequest {
 
 /**
  * フォームの値から、交換の確認の本文を作る。
- * 選んだ指定方法の金額だけを送る。
+ * 入力した欄の金額だけを送る。
  */
 function exchangeRequestOf({ basis, amount, ...pair }: ExchangeForm): ExchangeRequest {
   return basis === "SOURCE_AMOUNT"
@@ -113,7 +119,7 @@ const CSV_EXAMPLE = [
 
 /**
  * ポイントの交換の画面。
- * フォームの交換と、CSVでまとめた交換を、確認してから確定する。
+ * フォームの交換と、CSVでまとめた交換を切り替え、確認してから確定する。
  * 評価軸のプロフィールの交換の導線から、`source`に交換元、`target`に交換先の評価軸のIDを受け取る。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#ポイント交換する機能
  * @see ./exchange.test.tsx
@@ -122,38 +128,42 @@ function ExchangePage() {
   const messages = useMessages();
   const search = Route.useSearch();
   return (
-    <SettingsLayout title={messages.pageTitles.exchange}>
+    <SignInGate title={messages.pageTitles.exchange}>
       {(user) => (
-        <>
-          <ExchangeFormSection userId={user.id} search={search} />
-          <ProfileSection title={messages.exchange.csvTitle}>
-            <CsvImport<ExchangeCsvPreview>
-              userId={user.id}
-              operation="exchanges"
-              columns={CSV_COLUMNS.map((name) => ({
-                name,
-                description: messages.exchange.csvColumns[name],
-              }))}
-              example={CSV_EXAMPLE}
-              renderSummary={(preview) => (
-                <CsvAmountTotals
-                  totals={preview.amountTotals}
-                  criterionNames={
-                    new Map(
-                      preview.rows.flatMap((row) => [
-                        [row.source.evaluationCriterionId, row.source.name],
-                        [row.target.evaluationCriterionId, row.target.name],
-                      ]),
-                    )
-                  }
-                />
-              )}
-              renderRows={(preview) => <ExchangeCsvRows preview={preview} />}
-            />
-          </ProfileSection>
-        </>
+        <PageLayout title={messages.pageTitles.exchange} width="reading">
+          <InputTabs
+            userId={user.id}
+            csvOperation="exchanges"
+            form={<ExchangeFormSection userId={user.id} search={search} />}
+            csv={
+              <CsvImport<ExchangeCsvPreview>
+                userId={user.id}
+                operation="exchanges"
+                columns={CSV_COLUMNS.map((name) => ({
+                  name,
+                  description: messages.exchange.csvColumns[name],
+                }))}
+                example={CSV_EXAMPLE}
+                renderSummary={(preview) => (
+                  <CsvAmountTotals
+                    totals={preview.amountTotals}
+                    criterionNames={
+                      new Map(
+                        preview.rows.flatMap((row) => [
+                          [row.source.evaluationCriterionId, row.source.name],
+                          [row.target.evaluationCriterionId, row.target.name],
+                        ]),
+                      )
+                    }
+                  />
+                )}
+                renderRows={(preview) => <ExchangeCsvRows preview={preview} />}
+              />
+            }
+          />
+        </PageLayout>
       )}
-    </SettingsLayout>
+    </SignInGate>
   );
 }
 
@@ -165,20 +175,17 @@ function ExchangeFormSection({
   userId,
   search,
 }: Readonly<{ userId: string; search: { source?: string; target?: string } }>) {
-  const messages = useMessages();
   const profile = useQuery(ownProfileQueryOptions(userId));
   return (
-    <ProfileSection title={messages.exchange.formTitle}>
-      <LoadState query={profile}>
-        {({ data }) => (
-          <ExchangeFormView
-            userId={userId}
-            items={"items" in data.points ? data.points.items : []}
-            search={search}
-          />
-        )}
-      </LoadState>
-    </ProfileSection>
+    <LoadState query={profile}>
+      {({ data }) => (
+        <ExchangeFormView
+          userId={userId}
+          items={"items" in data.points ? data.points.items : []}
+          search={search}
+        />
+      )}
+    </LoadState>
   );
 }
 
@@ -215,20 +222,25 @@ function ExchangeFormView({
       form.reset();
     },
   });
-  useUnsavedChanges(form.formState.isDirty || operation.request !== null, () => {
+  const { isDirty, isSubmitted } = form.formState;
+  useUnsavedChanges(isDirty || operation.request !== null, () => {
     form.reset();
     operation.cancel();
   });
-  const [sourceId, basis] = useWatch({
+  const [sourceId, targetId] = useWatch({
     control: form.control,
-    name: ["sourceEvaluationCriterionId", "basis"],
+    name: ["sourceEvaluationCriterionId", "targetEvaluationCriterionId"],
   });
-  const source = items.find((item) => item.evaluationCriterionId === sourceId);
+  const spendableBalance = items.find(
+    (item) => item.evaluationCriterionId === sourceId,
+  )?.spendableBalance;
   const options = withUnlistedIdOptions(
     items.map((item) => ({ value: item.evaluationCriterionId, label: item.name })),
     [search.source, search.target],
     messages,
   );
+  // ボタンで入れた値も、入力欄と同じく、一度送った後は検証し直す。
+  const setOptions = { shouldDirty: true, shouldValidate: isSubmitted };
 
   if (operation.request !== null) {
     return <ExchangeConfirmation operation={operation} />;
@@ -251,52 +263,109 @@ function ExchangeFormView({
       )}
       {operation.commit.isPending && <Spinner aria-label={messages.loadState.loading} />}
       {operation.commitError !== null && <ProblemMessage error={operation.commitError} />}
-      <SelectFormField
-        control={form.control}
-        name="sourceEvaluationCriterionId"
-        label={messages.exchange.source}
-        options={options}
-        description={
-          source?.balance === undefined
-            ? undefined
-            : formatMessage(messages.exchange.balanceHint, {
-                balance: formatAmountForDisplay(source.balance),
-                spendable: formatAmountForDisplay(source.spendableBalance ?? "0"),
-                unit: formatAmountForDisplay(source.minimumUnit),
-              })
-        }
-      />
-      <SelectFormField
-        control={form.control}
-        name="targetEvaluationCriterionId"
-        label={messages.exchange.target}
-        options={options}
-      />
-      <RadioFormField
-        control={form.control}
-        name="basis"
-        label={messages.exchange.basis}
-        options={(["SOURCE_AMOUNT", "TARGET_AMOUNT"] as const).map((value) => ({
-          value,
-          label: messages.exchange.bases[value],
-        }))}
-      />
-      <TextFormField
-        control={form.control}
-        name="amount"
-        label={
-          basis === "SOURCE_AMOUNT"
-            ? messages.exchange.sourceAmount
-            : messages.exchange.targetAmount
-        }
-        inputMode="decimal"
-      />
-      <div>
-        <Button type="submit" isDisabled={operation.commit.isPending}>
-          {messages.form.confirm}
-        </Button>
+      <div className="rounded-3xl border border-border bg-surface">
+        <ExchangeSide
+          form={form}
+          basis="SOURCE_AMOUNT"
+          items={items}
+          options={options}
+          action={
+            spendableBalance !== undefined && (
+              <button
+                type="button"
+                className="shrink-0 self-start underline underline-offset-3"
+                onClick={() => {
+                  form.setValue("basis", "SOURCE_AMOUNT");
+                  form.setValue("amount", spendableBalance, setOptions);
+                }}
+              >
+                {messages.exchange.spendAll}
+              </button>
+            )
+          }
+        />
+        <div className="relative h-px bg-separator">
+          <Button
+            isIconOnly
+            variant="outline"
+            aria-label={messages.exchange.swap}
+            className="absolute top-1/2 left-1/2 size-8.5 -translate-1/2 rounded-full"
+            onPress={() => {
+              form.setValue("sourceEvaluationCriterionId", targetId, setOptions);
+              form.setValue("targetEvaluationCriterionId", sourceId, setOptions);
+            }}
+          >
+            <ArrowDownUp aria-hidden="true" size={16} />
+          </Button>
+        </div>
+        <ExchangeSide form={form} basis="TARGET_AMOUNT" items={items} options={options} />
       </div>
+      <Button type="submit" size="lg" fullWidth isDisabled={operation.commit.isPending}>
+        {messages.form.confirm}
+      </Button>
     </form>
+  );
+}
+
+/**
+ * 交換元・交換先の欄ごとの、評価軸の項目と文言。
+ * 金額の欄は、入力するとその欄の指定方法になる。
+ */
+const EXCHANGE_SIDES = {
+  SOURCE_AMOUNT: {
+    criterionName: "sourceEvaluationCriterionId",
+    criterionLabel: "source",
+    amountLabel: "sourceAmount",
+  },
+  TARGET_AMOUNT: {
+    criterionName: "targetEvaluationCriterionId",
+    criterionLabel: "target",
+    amountLabel: "targetAmount",
+  },
+} as const;
+
+/**
+ * 交換元または交換先の、評価軸と金額の入力。
+ * 金額は両方の欄で1つの値を持ち、指定方法でない側の欄は空で表示する。
+ */
+function ExchangeSide({
+  form,
+  basis,
+  items,
+  options,
+  action,
+}: Readonly<{
+  form: UseFormReturn<ExchangeForm>;
+  basis: ExchangeForm["basis"];
+  items: readonly OwnPointItem[];
+  options: readonly { value: string; label: string }[];
+  action?: ReactNode;
+}>) {
+  const messages = useMessages();
+  const { criterionName, criterionLabel, amountLabel } = EXCHANGE_SIDES[basis];
+  const criterion = useController({ control: form.control, name: criterionName });
+  const amount = useController({ control: form.control, name: "amount" });
+  const isTyped = useWatch({ control: form.control, name: "basis" }) === basis;
+  return (
+    <CriterionAmountField
+      criterionLabel={messages.exchange[criterionLabel]}
+      criterionField={criterion.field}
+      criterionError={formErrorText(criterion.fieldState.error, messages)}
+      amountLabel={messages.exchange[amountLabel]}
+      amountField={{
+        ...amount.field,
+        ref: isTyped ? amount.field.ref : undefined,
+        value: isTyped ? amount.field.value : "",
+        onChange: (value) => {
+          form.setValue("basis", basis);
+          amount.field.onChange(value);
+        },
+      }}
+      amountError={isTyped ? formErrorText(amount.fieldState.error, messages) : undefined}
+      items={items}
+      options={options}
+      action={action}
+    />
   );
 }
 
@@ -315,7 +384,7 @@ function ExchangeConfirmation({
     <ConfirmationPanel
       actions={
         <>
-          <Button variant="secondary" isDisabled={commit.isPending} onPress={operation.cancel}>
+          <Button variant="outline" isDisabled={commit.isPending} onPress={operation.cancel}>
             {messages.form.edit}
           </Button>
           <Button
@@ -356,6 +425,7 @@ function ExchangeDetails({ view }: Readonly<{ view: ExchangePreview | ExchangeRe
     value === undefined ? null : formatAmountForDisplay(value);
   return (
     <FieldList
+      layout="summary"
       fields={[
         [messages.exchange.source, view.source.name],
         [messages.exchange.target, view.target.name],
@@ -369,10 +439,7 @@ function ExchangeDetails({ view }: Readonly<{ view: ExchangePreview | ExchangeRe
           `${view.source.name} ${amount(view.source.minimumUnit)} / ${view.target.name} ${amount(view.target.minimumUnit)}`,
         ],
         [messages.exchange.unusedSourceAmount, amount(view.unusedSourceAmount)],
-        [
-          messages.exchange.balanceAfter,
-          `${view.source.name} ${amount(view.source.balanceAfter)} / ${view.target.name} ${amount(view.target.balanceAfter)}`,
-        ],
+        [messages.exchange.balanceAfter, balancesAfterOf(view)],
       ]}
     />
   );
@@ -384,38 +451,44 @@ function ExchangeDetails({ view }: Readonly<{ view: ExchangePreview | ExchangeRe
  */
 function ExchangeCsvRows({ preview }: Readonly<{ preview: ExchangeCsvPreview }>) {
   const messages = useMessages();
-  const amount = (value: string | undefined) =>
-    value === undefined ? "" : formatAmountForDisplay(value);
   return (
-    <table className="w-full text-left text-sm">
-      <thead>
-        <tr>
-          <th scope="col">{messages.csv.row}</th>
-          <th scope="col">{messages.exchange.source}</th>
-          <th scope="col">{messages.exchange.target}</th>
-          <th scope="col">{messages.exchange.sourceAmount}</th>
-          <th scope="col">{messages.exchange.targetAmount}</th>
-          <th scope="col">{messages.exchange.consumedAmount}</th>
-          <th scope="col">{messages.exchange.receivedAmount}</th>
-          <th scope="col">{messages.exchange.multiplier}</th>
-          <th scope="col">{messages.exchange.balanceAfter}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {preview.rows.map((row) => (
-          <tr key={row.row}>
-            <td>{row.row}</td>
-            <td>{row.source.name}</td>
-            <td>{row.target.name}</td>
-            <td>{amount(row.sourceAmount)}</td>
-            <td>{amount(row.targetAmount)}</td>
-            <td>{amount(row.consumedAmount)}</td>
-            <td>{amount(row.receivedAmount)}</td>
-            <td>{row.multiplier}</td>
-            <td>{`${amount(row.source.balanceAfter)} / ${amount(row.target.balanceAfter)}`}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <DataTable
+      isOneLine
+      label={messages.csv.rows}
+      columns={[
+        { label: messages.csv.row, isNumber: true },
+        { label: messages.exchange.source },
+        { label: messages.exchange.target },
+        { label: messages.exchange.sourceAmount, isNumber: true },
+        { label: messages.exchange.targetAmount, isNumber: true },
+        { label: messages.exchange.consumedAmount, isNumber: true },
+        { label: messages.exchange.receivedAmount, isNumber: true },
+        { label: messages.exchange.multiplier, isNumber: true },
+        { label: messages.exchange.balanceAfter },
+      ]}
+      rows={preview.rows.map((row) => ({
+        key: row.row,
+        cells: [
+          row.row,
+          row.source.name,
+          row.target.name,
+          row.sourceAmount !== undefined && <Amount key="source" value={row.sourceAmount} />,
+          row.targetAmount !== undefined && <Amount key="target" value={row.targetAmount} />,
+          <Amount key="consumed" value={row.consumedAmount} />,
+          <Amount key="received" value={row.receivedAmount} />,
+          row.multiplier,
+          balancesAfterOf(row),
+        ],
+      }))}
+    />
   );
+}
+
+/**
+ * 交換後の両方の残高を、評価軸の名前を付けて並べる。
+ */
+function balancesAfterOf({ source, target }: Pick<ExchangePreview, "source" | "target">): string {
+  return [source, target]
+    .map(({ name, balanceAfter }) => `${name} ${formatAmountForDisplay(balanceAfter)}`)
+    .join(" / ");
 }

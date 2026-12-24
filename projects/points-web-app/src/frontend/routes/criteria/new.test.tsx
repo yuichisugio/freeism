@@ -157,7 +157,8 @@ describe("評価軸のCSV", () => {
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     renderRoute("/criteria/new");
 
-    await user.click(await screen.findByRole("button", { name: "テンプレートをダウンロード" }));
+    await user.click(await screen.findByRole("tab", { name: "CSV" }));
+    await user.click(screen.getByRole("button", { name: "テンプレートをダウンロード" }));
 
     expect(await (createObjectURL.mock.calls[0]![0] as Blob).text()).toBe(
       [
@@ -189,7 +190,7 @@ describe("評価軸のCSV", () => {
     );
     renderRoute("/criteria/new");
 
-    await screen.findByRole("button", { name: "CSVファイルを選ぶ" });
+    await user.click(await screen.findByRole("tab", { name: "CSV" }));
     await user.upload(
       document.querySelector<HTMLInputElement>('input[type="file"]')!,
       new File(["operation\n"], "criteria.csv", { type: "text/csv" }),
@@ -226,7 +227,7 @@ describe("評価軸のCSV", () => {
     });
     renderRoute("/criteria/new");
 
-    await screen.findByRole("button", { name: "CSVファイルを選ぶ" });
+    await user.click(await screen.findByRole("tab", { name: "CSV" }));
     await user.upload(
       document.querySelector<HTMLInputElement>('input[type="file"]')!,
       new File(["operation\n"], "criteria.csv", { type: "text/csv" }),

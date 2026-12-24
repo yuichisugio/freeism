@@ -113,6 +113,11 @@ function CriterionManage({ userId }: Readonly<{ userId: string }>) {
   return (
     <ManageLayout
       title={messages.pageTitles.criterionManage}
+      type="criterion"
+      profileLink={linkOptions({
+        to: "/criteria/$evaluationCriterionId",
+        params: { evaluationCriterionId },
+      })}
       query={criterion}
       tabs={tabs}
       selectedTab={selectedTab}

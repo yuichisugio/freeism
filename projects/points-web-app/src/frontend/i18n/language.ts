@@ -67,6 +67,13 @@ export function useLanguage(): Language {
 }
 
 /**
+ * 切り替え先の表示言語を返す。
+ */
+export function useOtherLanguage(): Language {
+  return useLanguage() === "ja" ? "en" : "ja";
+}
+
+/**
  * 表示言語を切り替え、`<html lang>`へ反映して保存する。
  * 保存できない環境でも、画面内では切り替える。
  * 入力内容や検索条件は各画面の状態に残り、切替では消さない。

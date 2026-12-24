@@ -1,5 +1,5 @@
 import { valibotResolver } from "@hookform/resolvers/valibot";
-import { Button, Disclosure, Tabs } from "@heroui/react";
+import { Button, buttonVariants, Disclosure, Tabs } from "@heroui/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -12,9 +12,10 @@ import { formatMessage, useMessages } from "../i18n/messages";
 import { API_QUERY_KEY_ROOT } from "../query/api-query";
 import { AnnouncementsPanel } from "./announcements";
 import { ConfirmActionButton } from "./confirm-action-button";
-import { CompletionNotice } from "./confirmation-panel";
+import { CompletionNotice, FormActions } from "./confirmation-panel";
 import { TextFormField } from "./form-fields";
 import { TargetAdmins } from "./manage/target-admins";
+import { FieldPanel } from "./manage/target-fields";
 import {
   type SettingsFormInput,
   type SettingsFormOutput,
@@ -22,6 +23,8 @@ import {
   settingsFormSchemaOf,
 } from "./oauth-client-fields";
 import { ProblemMessage } from "./problem-message";
+import { Row, RowList } from "./row-list";
+import { ProfileSection } from "./target-display";
 import { useUnsavedChanges } from "./unsaved-changes";
 
 /**
@@ -56,20 +59,23 @@ export function OAuthClientManagement({
   const path = `/oauth-clients/${encodeURIComponent(client.clientId)}`;
   return (
     <Disclosure
+      className="px-4.5 py-2.5"
       onExpandedChange={(isExpanded) => {
         if (isExpanded) setHasOpened(true);
       }}
     >
       <Disclosure.Heading>
-        <Disclosure.Trigger>
+        <Disclosure.Trigger
+          className={buttonVariants({ variant: "ghost", size: "sm", className: "-ml-2.5" })}
+        >
           {formatMessage(messages.developer.manage, { name: client.name })}
           <Disclosure.Indicator />
         </Disclosure.Trigger>
       </Disclosure.Heading>
       <Disclosure.Content>
-        <Disclosure.Body>
+        <Disclosure.Body className="-mx-2">
           {hasOpened && (
-            <Tabs defaultSelectedKey="settings">
+            <Tabs variant="secondary" defaultSelectedKey="settings">
               <Tabs.ListContainer>
                 <Tabs.List
                   aria-label={formatMessage(messages.developer.manage, { name: client.name })}
@@ -85,11 +91,11 @@ export function OAuthClientManagement({
               <Tabs.Panel
                 id="settings"
                 shouldForceMount
-                className="mt-2 flex flex-col gap-4 data-inert:hidden"
+                className="flex flex-col gap-7 data-inert:hidden"
               >
                 <ClientSettings client={client} user={user} path={path} onDeleted={onDeleted} />
               </Tabs.Panel>
-              <Tabs.Panel id="admins" className="mt-2">
+              <Tabs.Panel id="admins" className="flex flex-col gap-3">
                 <TargetAdmins
                   path={path}
                   admins={client.admins.map((admin) => ({ hidden: false, ...admin }))}
@@ -97,7 +103,7 @@ export function OAuthClientManagement({
                   onLeft={onLeft}
                 />
               </Tabs.Panel>
-              <Tabs.Panel id="announcements" shouldForceMount className="mt-2 data-inert:hidden">
+              <Tabs.Panel id="announcements" shouldForceMount className="data-inert:hidden">
                 <AnnouncementsPanel
                   userId={user.id}
                   target={{ targetType: "OAUTH_CLIENT", targetId: client.clientId }}
@@ -149,42 +155,66 @@ function ClientSettings({
   return (
     <>
       {isMember && <ClientSettingsForm client={client} path={path} />}
-      <p className="text-sm">{messages.developer.jwksNotice}</p>
-      {statusNotice !== null && <CompletionNotice key={statusNotice} title={statusNotice} />}
-      <div className="flex flex-wrap gap-2">
-        {client.status === "ACTIVE" ? (
-          <ConfirmActionButton
-            label={messages.developer.pause}
-            title={messages.developer.pauseTitle}
-            description={messages.developer.pauseDescription}
-            isPending={changeStatus.isPending}
-            onConfirm={() => {
-              setStatusNotice(null);
-              changeStatus.mutate("INACTIVE");
-            }}
-          />
-        ) : (
-          <Button
-            variant="secondary"
-            isPending={changeStatus.isPending}
-            onPress={() => {
-              setStatusNotice(null);
-              changeStatus.mutate("ACTIVE");
-            }}
+      <ProfileSection title={messages.developer.usageTitle}>
+        {statusNotice !== null && <CompletionNotice key={statusNotice} title={statusNotice} />}
+        <RowList>
+          {client.status === "ACTIVE" ? (
+            <Row
+              detail={messages.developer.pauseSummary}
+              end={
+                <ConfirmActionButton
+                  label={messages.developer.pause}
+                  triggerLabel={messages.developer.pause}
+                  title={messages.developer.pauseTitle}
+                  description={messages.developer.pauseDescription}
+                  isPending={changeStatus.isPending}
+                  onConfirm={() => {
+                    setStatusNotice(null);
+                    changeStatus.mutate("INACTIVE");
+                  }}
+                />
+              }
+            >
+              <span className="font-semibold">{messages.developer.pauseShort}</span>
+            </Row>
+          ) : (
+            <Row
+              end={
+                <Button
+                  variant="outline"
+                  size="sm"
+                  isPending={changeStatus.isPending}
+                  onPress={() => {
+                    setStatusNotice(null);
+                    changeStatus.mutate("ACTIVE");
+                  }}
+                >
+                  {messages.developer.resume}
+                </Button>
+              }
+            >
+              <span className="font-semibold">{messages.developer.statuses.INACTIVE}</span>
+            </Row>
+          )}
+          <Row
+            detail={messages.developer.deleteSummary}
+            end={
+              <ConfirmActionButton
+                label={messages.developer.delete}
+                triggerLabel={messages.developer.delete}
+                title={messages.developer.deleteTitle}
+                description={messages.developer.deleteDescription}
+                isPending={remove.isPending}
+                onConfirm={() => remove.mutate()}
+              />
+            }
           >
-            {messages.developer.resume}
-          </Button>
-        )}
-        <ConfirmActionButton
-          label={messages.developer.delete}
-          title={messages.developer.deleteTitle}
-          description={messages.developer.deleteDescription}
-          isPending={remove.isPending}
-          onConfirm={() => remove.mutate()}
-        />
-      </div>
-      {changeStatus.isError && <ProblemMessage error={changeStatus.error} />}
-      {remove.isError && <ProblemMessage error={remove.error} />}
+            <span className="font-semibold">{messages.developer.deleteShort}</span>
+          </Row>
+        </RowList>
+        {changeStatus.isError && <ProblemMessage error={changeStatus.error} />}
+        {remove.isError && <ProblemMessage error={remove.error} />}
+      </ProfileSection>
     </>
   );
 }
@@ -236,30 +266,30 @@ function ClientSettingsForm({ client, path }: Readonly<{ client: OAuthClient; pa
       }
     >
       {notice === "saved" && <CompletionNotice title={messages.form.saved} />}
-      {notice === "noChanges" && (
-        <output className="block text-sm">{messages.manage.noChanges}</output>
-      )}
-      <TextFormField control={form.control} name="name" label={messages.developer.name} />
-      <TextFormField
-        control={form.control}
-        name="uri"
-        label={messages.developer.uri}
-        description={messages.developer.uriDescription}
-      />
-      <TextFormField
-        control={form.control}
-        name="description"
-        label={messages.developer.appDescription}
-        description={messages.developer.descriptionDescription}
-        multiline
-      />
-      <TextFormField
-        control={form.control}
-        name="redirectUris"
-        label={messages.developer.redirectUris}
-        description={messages.developer.redirectUrisDescription}
-        multiline
-      />
+      {notice === "noChanges" && <output className="block">{messages.manage.noChanges}</output>}
+      <FieldPanel>
+        <TextFormField control={form.control} name="name" label={messages.developer.name} />
+        <TextFormField
+          control={form.control}
+          name="uri"
+          label={messages.developer.uri}
+          description={messages.developer.uriDescription}
+        />
+        <TextFormField
+          control={form.control}
+          name="description"
+          label={messages.developer.appDescription}
+          description={messages.developer.descriptionDescription}
+          multiline
+        />
+        <TextFormField
+          control={form.control}
+          name="redirectUris"
+          label={messages.developer.redirectUris}
+          description={messages.developer.redirectUrisDescription}
+          multiline
+        />
+      </FieldPanel>
       {save.isError && (
         <ProblemMessage
           error={save.error}
@@ -271,11 +301,11 @@ function ClientSettingsForm({ client, path }: Readonly<{ client: OAuthClient; pa
           }}
         />
       )}
-      <div>
+      <FormActions>
         <Button type="submit" isPending={save.isPending}>
           {messages.form.save}
         </Button>
-      </div>
+      </FormActions>
     </form>
   );
 }

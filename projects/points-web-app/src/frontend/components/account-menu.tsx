@@ -1,7 +1,7 @@
 import { Alert, Button, CloseButton, Description, Dropdown, Label } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { CircleUserRound } from "lucide-react";
+import { ChevronsUpDown } from "lucide-react";
 
 import { MAXIMUM_ACCOUNTS } from "../../shared/contracts/auth";
 import { deviceAccountsQueryOptions, useAccountActions } from "../auth/accounts";
@@ -9,6 +9,7 @@ import type { SessionUser } from "../auth/session-user";
 import { displayUserName } from "../i18n/display-names";
 import { formatMessage, useMessages } from "../i18n/messages";
 import { useOpenLogin } from "./login-dialog";
+import { TargetMark } from "./target-mark";
 
 /**
  * 操作の項目のID。
@@ -21,7 +22,7 @@ const SIGN_OUT_ALL = "sign-out-all";
 const SWITCH_PREFIX = "switch:";
 
 /**
- * ヘッダーの、現在の表示名とアカウントのメニュー。
+ * サイドバーの、現在の表示名とアカウントのメニュー。
  * ログイン中のアカウントの一覧（名前順・同名はユーザーID順）、切替、追加、ログアウトを置く。
  * 現在のアカウントは、React Ariaの単一選択の区画の選択中の項目として表し、支援技術にも伝える。
  * 選択は表示だけとし、切替は項目の操作で行う。
@@ -57,12 +58,28 @@ export function AccountMenu({ user }: Readonly<{ user: SessionUser }>) {
 
   return (
     <>
+      {notice !== null && (
+        <Alert status={notice === "expired" ? "warning" : "danger"} role="alert" className="mb-1.5">
+          <Alert.Indicator />
+          <Alert.Content>
+            <Alert.Title>{messages.accounts[notice]}</Alert.Title>
+          </Alert.Content>
+          <CloseButton aria-label={messages.common.close} onPress={dismissNotice} />
+        </Alert>
+      )}
       <Dropdown>
-        <Button variant="ghost" aria-label={`${messages.header.accountMenu}: ${userName}`}>
-          <CircleUserRound aria-hidden="true" size={18} />
-          <span className="max-w-40 truncate">{userName}</span>
+        <Button
+          fullWidth
+          size="lg"
+          variant="ghost"
+          aria-label={`${messages.header.accountMenu}: ${userName}`}
+          className="justify-start text-sm font-normal"
+        >
+          <TargetMark type="user" id={user.id} name={userName} size="sm" />
+          <span className="truncate">{userName}</span>
+          <ChevronsUpDown aria-hidden="true" className="ml-auto text-muted" />
         </Button>
-        <Dropdown.Popover placement="bottom end">
+        <Dropdown.Popover placement="top start">
           <Dropdown.Menu
             aria-label={messages.header.accountMenu}
             disabledKeys={isLimitReached ? [ADD_ACCOUNT] : []}
@@ -115,19 +132,6 @@ export function AccountMenu({ user }: Readonly<{ user: SessionUser }>) {
           </Dropdown.Menu>
         </Dropdown.Popover>
       </Dropdown>
-      {notice !== null && (
-        <Alert
-          status={notice === "expired" ? "warning" : "danger"}
-          role="alert"
-          className="order-last basis-full"
-        >
-          <Alert.Indicator />
-          <Alert.Content>
-            <Alert.Title>{messages.accounts[notice]}</Alert.Title>
-          </Alert.Content>
-          <CloseButton aria-label={messages.common.close} onPress={dismissNotice} />
-        </Alert>
-      )}
     </>
   );
 }

@@ -1,4 +1,4 @@
-import { Button, Checkbox, CheckboxGroup, Label } from "@heroui/react";
+import { Button } from "@heroui/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -14,19 +14,17 @@ import {
   NOTIFICATION_TYPES,
 } from "../../../shared/schemas/notifications";
 import { requestApi } from "../../api/api-client";
+import { ChoiceButtons } from "../../components/choice-buttons";
 import { CompletionNotice } from "../../components/confirmation-panel";
-import { FilterSelect } from "../../components/filter-select";
 import { LoadState } from "../../components/load-state";
-import {
-  notificationSourceText,
-  notificationTitle,
-  ReadStateChip,
-} from "../../components/notification-display";
+import { notificationSourceText, notificationTitle } from "../../components/notification-display";
 import { PageLayout } from "../../components/page-layout";
 import { PageNavigation } from "../../components/page-navigation";
 import { ProblemMessage } from "../../components/problem-message";
+import { EmptyNotice, Row, RowList } from "../../components/row-list";
 import { SearchInput } from "../../components/search-input";
 import { SignInGate } from "../../components/sign-in-gate";
+import { TypeFilter } from "../../components/type-filter";
 import { formatDateTime } from "../../i18n/format";
 import { useLanguage } from "../../i18n/language";
 import { formatMessage, useMessages } from "../../i18n/messages";
@@ -66,20 +64,14 @@ export const Route = createFileRoute("/notifications/")({
 
 /**
  * 通知の一覧の画面。
- * ヘッダーの通知のベルとホームの通知の導線の移動先とする。
+ * サイドバーとヘッダーの、通知の移動先とする。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#通知の閲覧と保存
  * @see ./notifications.test.tsx
  */
 function NotificationsPage() {
   const messages = useMessages();
   return (
-    <SignInGate title={messages.pageTitles.notifications}>
-      {() => (
-        <PageLayout title={messages.pageTitles.notifications}>
-          <Notifications />
-        </PageLayout>
-      )}
-    </SignInGate>
+    <SignInGate title={messages.pageTitles.notifications}>{() => <Notifications />}</SignInGate>
   );
 }
 
@@ -114,108 +106,107 @@ function Notifications() {
   const unreadCount = notifications.data?.meta.unreadCount;
 
   return (
-    <div className="mt-4 flex flex-col gap-4">
-      {deleted && <CompletionNotice title={messages.notifications.deleted} />}
-      {notice !== null && (
-        <CompletionNotice
-          key={notice.kind === "markedUnread" ? notice.notificationId : notice.kind}
-          title={messages.notifications[notice.kind]}
-        />
-      )}
-      <div className="flex flex-wrap items-center gap-3">
-        {unreadCount !== undefined && (
-          <span className="font-bold">
-            {formatMessage(messages.notifications.unreadCount, { count: unreadCount })}
-          </span>
+    <PageLayout
+      title={messages.pageTitles.notifications}
+      width="narrow"
+      actions={
+        <div className="flex items-center gap-2.5">
+          {unreadCount !== undefined && (
+            <span className="text-muted tabular-nums">
+              {formatMessage(messages.notifications.unreadCount, { count: unreadCount })}
+            </span>
+          )}
+          <Button
+            variant="outline"
+            size="sm"
+            isDisabled={unreadCount === undefined || unreadCount === 0}
+            isPending={readAll.isPending}
+            onPress={() => {
+              setNotice(null);
+              readAll.mutate();
+            }}
+          >
+            {messages.notifications.markAllRead}
+          </Button>
+        </div>
+      }
+    >
+      <div className="flex flex-col gap-3.5">
+        {deleted && <CompletionNotice title={messages.notifications.deleted} />}
+        {notice !== null && (
+          <CompletionNotice
+            key={notice.kind === "markedUnread" ? notice.notificationId : notice.kind}
+            title={messages.notifications[notice.kind]}
+          />
         )}
-        <Button
-          variant="secondary"
-          size="sm"
-          isDisabled={unreadCount === undefined || unreadCount === 0}
-          isPending={readAll.isPending}
-          onPress={() => {
-            setNotice(null);
-            readAll.mutate();
-          }}
-        >
-          {messages.notifications.markAllRead}
-        </Button>
-      </div>
-      {readAll.isError && <ProblemMessage error={readAll.error} />}
-      <SearchInput
-        q={conditions.q}
-        label={messages.notifications.query}
-        placeholder={messages.notifications.placeholder}
-        submitLabel={messages.notifications.submit}
-        onSubmit={(q) => changeConditions({ q })}
-      />
-      <div className="flex flex-wrap items-end gap-4">
-        <FilterSelect
-          label={messages.notifications.readFilter}
-          value={conditions.read ?? "ALL"}
-          options={NOTIFICATION_READ_FILTERS.map((filter) => ({
-            value: filter,
-            label: messages.notifications.readFilters[filter],
-          }))}
-          onChange={(read) => changeConditions({ read: read === "ALL" ? undefined : read })}
-        />
-        <CheckboxGroup
-          value={conditions.types ?? []}
+        {readAll.isError && <ProblemMessage error={readAll.error} />}
+        <div className="flex flex-wrap gap-2">
+          <ChoiceButtons
+            aria-label={messages.notifications.readFilter}
+            value={conditions.read ?? "ALL"}
+            options={NOTIFICATION_READ_FILTERS.map((filter) => ({
+              value: filter,
+              label: messages.notifications.readFilters[filter],
+            }))}
+            onChange={(read) => changeConditions({ read: read === "ALL" ? undefined : read })}
+          />
+          <div className="flex-1 basis-80">
+            <SearchInput
+              q={conditions.q}
+              label={messages.notifications.query}
+              placeholder={messages.notifications.placeholder}
+              submitLabel={messages.notifications.submit}
+              onSubmit={(q) => changeConditions({ q })}
+            />
+          </div>
+        </div>
+        <TypeFilter
+          label={messages.notifications.types}
+          types={NOTIFICATION_TYPES}
+          labels={messages.notifications.typeLabels}
+          value={conditions.types}
           onChange={(values) =>
             changeConditions({ types: searchChoicesOf(values, NOTIFICATION_TYPES) })
           }
-          className="flex flex-wrap gap-4"
+        />
+        <LoadState
+          query={notifications}
+          isEmpty={({ data }) => data.length === 0}
+          empty={<EmptyNotice>{messages.notifications.empty}</EmptyNotice>}
         >
-          <Label>{messages.notifications.types}</Label>
-          {NOTIFICATION_TYPES.map((type) => (
-            <Checkbox key={type} value={type}>
-              <Checkbox.Content>
-                <Checkbox.Control>
-                  <Checkbox.Indicator />
-                </Checkbox.Control>
-                {messages.notifications.typeLabels[type]}
-              </Checkbox.Content>
-            </Checkbox>
-          ))}
-        </CheckboxGroup>
+          {({ data, meta }) => (
+            <>
+              <RowList label={messages.notifications.list}>
+                {data.map((notification) => (
+                  <NotificationItem
+                    key={notification.notificationId}
+                    notification={notification}
+                    onMarkedUnread={() =>
+                      setNotice({
+                        kind: "markedUnread",
+                        notificationId: notification.notificationId,
+                      })
+                    }
+                  />
+                ))}
+              </RowList>
+              <PageNavigation
+                meta={meta}
+                onChange={(page) =>
+                  void navigate({
+                    search: (previous) => ({
+                      ...previous,
+                      page: page === 1 ? undefined : page,
+                      deleted: undefined,
+                    }),
+                  })
+                }
+              />
+            </>
+          )}
+        </LoadState>
       </div>
-      <LoadState
-        query={notifications}
-        isEmpty={({ data }) => data.length === 0}
-        empty={<p>{messages.notifications.empty}</p>}
-      >
-        {({ data, meta }) => (
-          <>
-            <ul aria-label={messages.notifications.list} className="divide-y divide-separator">
-              {data.map((notification) => (
-                <NotificationItem
-                  key={notification.notificationId}
-                  notification={notification}
-                  onMarkedUnread={() =>
-                    setNotice({
-                      kind: "markedUnread",
-                      notificationId: notification.notificationId,
-                    })
-                  }
-                />
-              ))}
-            </ul>
-            <PageNavigation
-              meta={meta}
-              onChange={(page) =>
-                void navigate({
-                  search: (previous) => ({
-                    ...previous,
-                    page: page === 1 ? undefined : page,
-                    deleted: undefined,
-                  }),
-                })
-              }
-            />
-          </>
-        )}
-      </LoadState>
-    </div>
+    </PageLayout>
   );
 }
 
@@ -223,7 +214,8 @@ function Notifications() {
  * 通知の一覧の1件。
  * タイトル（詳細へのリンク）・種類・送信元・受信日時・既読状態を表示し、既読の通知には未読に戻す操作を置く。
  * 未読に戻すと操作のボタンが消えるため、`onMarkedUnread`で一覧の上に完了を案内させる。
- * 未読は太字にして、既読と見分けやすくする。
+ * 未読は印と太字で、既読と見分けやすくする。
+ * 既読状態は、印の代わりに文字で読み上げさせる。
  */
 function NotificationItem({
   notification,
@@ -246,20 +238,28 @@ function NotificationItem({
   const isUnread = notification.readAt === null;
   const title = notificationTitle(notification, messages, language);
   return (
-    <li className="flex flex-col gap-1 py-2">
-      <Link
-        to="/notifications/$notificationId"
-        params={{ notificationId: notification.notificationId }}
-        className={isUnread ? "font-bold underline" : "underline"}
-      >
-        {title}
-      </Link>
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <ReadStateChip readAt={notification.readAt} />
-        <span>{messages.notifications.typeLabels[notification.notificationType]}</span>
-        <span>{notificationSourceText(notification.targets, messages)}</span>
-        <span className="text-muted">{formatDateTime(notification.createdAt)}</span>
-        {!isUnread && (
+    <Row
+      mark={
+        <span className={`size-2 shrink-0 rounded-full ${isUnread ? "bg-accent" : ""}`}>
+          <span className="sr-only">
+            {isUnread ? messages.notifications.unread : messages.notifications.read}
+          </span>
+        </span>
+      }
+      detail={
+        <>
+          <p>
+            {[
+              messages.notifications.typeLabels[notification.notificationType],
+              notificationSourceText(notification.targets, messages),
+            ].join(messages.common.listSeparator)}
+          </p>
+          <p>{formatDateTime(notification.createdAt)}</p>
+          {markUnread.isError && <ProblemMessage error={markUnread.error} />}
+        </>
+      }
+      end={
+        isUnread ? undefined : (
           <Button
             variant="ghost"
             size="sm"
@@ -269,9 +269,16 @@ function NotificationItem({
           >
             {messages.notifications.markUnread}
           </Button>
-        )}
-      </div>
-      {markUnread.isError && <ProblemMessage error={markUnread.error} />}
-    </li>
+        )
+      }
+    >
+      <Link
+        to="/notifications/$notificationId"
+        params={{ notificationId: notification.notificationId }}
+        className={`hover:underline ${isUnread ? "font-semibold" : ""}`}
+      >
+        {title}
+      </Link>
+    </Row>
   );
 }

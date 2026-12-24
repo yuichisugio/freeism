@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import apiEn from "../../content/docs/api.en.md?raw";
 import apiJa from "../../content/docs/api.ja.md?raw";
 import { DocsPage } from "../../components/document-page";
+import { Row, RowList } from "../../components/row-list";
 import { formatMessage, useMessages } from "../../i18n/messages";
 
 /**
@@ -111,7 +112,7 @@ function DocsApiLoadFailedPage() {
   const messages = useMessages();
   return (
     <DocsPage page="api" markdown={API_MARKDOWN}>
-      <p role="alert" className="mt-8 text-danger">
+      <p role="alert" className="mt-7 text-danger">
         {messages.documents.apiOperationsFailed}
       </p>
     </DocsPage>
@@ -129,31 +130,34 @@ function ApiOperationList({ operations }: Readonly<{ operations: ApiOperation[] 
       ? formatMessage(messages.documents.apiAccess.scope, { scope: access.scope })
       : messages.documents.apiAccess[access.kind];
   return (
-    <section aria-labelledby="api-operations" className="mt-8">
-      <h2 id="api-operations" className="text-xl font-bold">
+    <section aria-labelledby="api-operations" className="mt-8 flex flex-col gap-2.5">
+      <h2 id="api-operations" className="text-lg font-bold">
         {messages.documents.apiOperationsTitle}
       </h2>
-      <p className="mt-2">
+      <p>
         {messages.documents.apiOperationsDescription}{" "}
         <a href="/openapi.json" className="underline">
           /openapi.json
         </a>
       </p>
-      <ul
-        aria-label={messages.documents.apiOperationsTitle}
-        className="mt-4 divide-y divide-separator"
-      >
+      <RowList label={messages.documents.apiOperationsTitle}>
         {operations.map((operation) => (
-          <li key={`${operation.method} ${operation.path}`} className="py-2">
-            <code className="font-bold break-all">{`${operation.method} ${operation.path}`}</code>
-            <p>{operation.summary}</p>
-            <p className="text-sm text-muted">
-              <code>{operation.operationId}</code>
-            </p>
-            <p className="text-sm">{accessLabelOf(operation.access)}</p>
-          </li>
+          <Row
+            key={`${operation.method} ${operation.path}`}
+            detail={
+              <>
+                <p>{operation.summary}</p>
+                <p className="font-mono text-xs">{operation.operationId}</p>
+                <p>{accessLabelOf(operation.access)}</p>
+              </>
+            }
+          >
+            <code className="font-mono text-[13px] font-semibold break-all">
+              {`${operation.method} ${operation.path}`}
+            </code>
+          </Row>
         ))}
-      </ul>
+      </RowList>
     </section>
   );
 }

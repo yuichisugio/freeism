@@ -1,7 +1,7 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { delay, HttpResponse } from "msw";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { HttpResponse } from "msw";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import type { UserProfile } from "../../../shared/contracts/user-profile";
 import {
@@ -13,6 +13,7 @@ import {
 import { mockSignedIn } from "../../test/support/msw-server";
 import { renderRoute } from "../../test/support/render-route";
 import { ownProfileFactory } from "../../test/support/settings-factories";
+import { resetViewport, setPhoneViewport } from "../../test/support/viewport";
 
 /**
  * 本人のプロフィールの取得に`profile`を返し、設定の保存の本文を記録する。
@@ -38,6 +39,8 @@ function mockOwnProfile(
   });
   return patches;
 }
+
+afterEach(resetViewport);
 
 /**
  * 本人のプロフィールと公開設定の画面の、表示・入力の検証・送る本文・未保存の確認を確かめる。
@@ -65,7 +68,7 @@ describe("本人のプロフィールの設定", () => {
       "/user-profile/user_1",
     );
     expect(screen.getByText(/プロフィールは非公開です。/)).toBeTruthy();
-    expect(screen.getByRole("tab", { name: "プロフィール", selected: true })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "プロフィール", current: "page" })).toBeTruthy();
   });
 
   it("初回登録の後は、設定の案内を表示する", async () => {
@@ -147,41 +150,24 @@ describe("本人のプロフィールの設定", () => {
     await user.type(await screen.findByLabelText("表示名"), "2");
     await user.click(screen.getByRole("button", { name: "保存" }));
     await screen.findByText("保存しました。");
-    await user.click(screen.getByRole("tab", { name: "ポイントと履歴" }));
+    await user.click(screen.getByRole("link", { name: "ポイントの公開" }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe("/settings/points"));
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
-  it("設定のタブは、矢印キーではフォーカスだけを移し、Enterで選んだ画面へ移る", async () => {
+  it("狭い幅では、選択欄で選んだ設定の画面へ移る", async () => {
+    setPhoneViewport();
     const user = userEvent.setup();
     mockSignedIn({ id: "user_1", name: "山田" });
     mockOwnProfile();
-    mockApi("/users/user_1/history", () => HttpResponse.json(bodyOf([])));
     const { router } = renderRoute("/settings");
 
-    await screen.findByLabelText("表示名");
-    act(() => screen.getByRole("tab", { name: "プロフィール" }).focus());
-    await user.keyboard("{ArrowRight}");
-    await delay(50);
-
-    expect(router.state.location.pathname).toBe("/settings");
-    expect(document.activeElement).toBe(screen.getByRole("tab", { name: "ポイントと履歴" }));
-    await user.keyboard("{Enter}");
+    await user.click(await screen.findByRole("button", { name: /設定の画面/ }));
+    expect(screen.getByRole("option", { name: "プロフィール", selected: true })).toBeTruthy();
+    await user.click(screen.getByRole("option", { name: "ポイントの公開" }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe("/settings/points"));
-  });
-
-  it("設定のタブは、表示したときに選んでいるタブを帯の見える位置までスクロールする", async () => {
-    const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView");
-    mockSignedIn({ id: "user_1", name: "山田" });
-    mockOwnProfile();
-    renderRoute("/settings");
-
-    const selected = await screen.findByRole("tab", { name: "プロフィール", selected: true });
-
-    expect(scrollIntoView.mock.contexts).toContain(selected);
-    expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest", inline: "center" });
   });
 
   it("保存していない入力があれば、移る前に破棄を確認し、破棄すると移る", async () => {
@@ -192,7 +178,7 @@ describe("本人のプロフィールの設定", () => {
     const { router } = renderRoute("/settings");
 
     await user.type(await screen.findByLabelText("表示名"), "2");
-    await user.click(screen.getByRole("tab", { name: "ポイントと履歴" }));
+    await user.click(screen.getByRole("link", { name: "ポイントの公開" }));
     const dialog = await screen.findByRole("alertdialog");
     expect(router.state.location.pathname).toBe("/settings");
     await user.click(within(dialog).getByRole("button", { name: "破棄して続ける" }));

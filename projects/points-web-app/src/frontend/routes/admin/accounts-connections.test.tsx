@@ -83,7 +83,7 @@ describe("接続先Accountsの管理", () => {
     expect(
       within(pending).getByText("https://points.freeism.app/api/auth/callback/accounts-acon_1"),
     ).toBeTruthy();
-    expect(within(pending).getByText(/"kid": "acon-key"/)).toBeTruthy();
+    expect(within(pending).getByText(/"kid":"acon-key"/)).toBeTruthy();
     const withdrawn = screen.getByRole("article", { name: "Old Accounts" });
     expect(within(withdrawn).getByText("取り下げ済み")).toBeTruthy();
     expect(within(withdrawn).queryByRole("button", { name: "取り下げる" })).toBeNull();

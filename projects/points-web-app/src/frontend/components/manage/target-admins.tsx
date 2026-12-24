@@ -1,5 +1,5 @@
 import { valibotResolver } from "@hookform/resolvers/valibot";
-import { Button } from "@heroui/react";
+import { Button, cardVariants } from "@heroui/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -18,7 +18,8 @@ import { ConfirmActionButton } from "../confirm-action-button";
 import { CompletionNotice } from "../confirmation-panel";
 import { TextFormField } from "../form-fields";
 import { ProblemMessage } from "../problem-message";
-import { PersonName } from "../target-display";
+import { Row, RowList } from "../row-list";
+import { PersonName, ProfileSection } from "../target-display";
 import { useUnsavedChanges } from "../unsaved-changes";
 
 /**
@@ -104,30 +105,38 @@ export function TargetAdmins({
   const isLastAdmin = admins.length === 1;
 
   return (
-    <div className="flex flex-col gap-4">
+    <>
       {notice !== null && (
         <CompletionNotice
           key={`${notice.kind}-${notice.name}`}
           title={formatMessage(messages.adminSettings.notices[notice.kind], { name: notice.name })}
         />
       )}
-      <p className="text-sm">
-        {formatMessage(messages.adminSettings.count, { count: admins.length, limit: ADMIN_LIMIT })}
-      </p>
-      <ul className="divide-y divide-separator text-sm">
-        {admins.map((admin, index) => (
-          // 隠す管理者はIDを持たないため、追加日時の順で区別する。
-          // oxlint-disable-next-line react/no-array-index-key
-          <li key={index} className="flex flex-wrap items-center gap-2 py-2">
-            <PersonName person={admin} />
-            <span className="text-xs text-muted">
-              {formatMessage(messages.targets.addedAt, { addedAt: formatDateTime(admin.addedAt) })}
-            </span>
-            {!admin.hidden && (
-              <span className="ml-auto">
-                {admin.userId === userId ? (
+      <ProfileSection
+        title={messages.targets.admins}
+        action={
+          <span className="text-[13px] text-muted tabular-nums">
+            {formatMessage(messages.adminSettings.count, {
+              count: admins.length,
+              limit: ADMIN_LIMIT,
+            })}
+          </span>
+        }
+      >
+        <RowList>
+          {admins.map((admin, index) => (
+            // 隠す管理者はIDを持たないため、追加日時の順で区別する。
+            // oxlint-disable-next-line react/no-array-index-key
+            <Row
+              key={index}
+              detail={formatMessage(messages.targets.addedAt, {
+                addedAt: formatDateTime(admin.addedAt),
+              })}
+              end={
+                admin.hidden ? undefined : admin.userId === userId ? (
                   <ConfirmActionButton
                     label={messages.adminSettings.leave}
+                    triggerLabel={messages.adminSettings.leave}
                     title={messages.adminSettings.leaveTitle}
                     description={
                       isLastAdmin
@@ -142,6 +151,7 @@ export function TargetAdmins({
                     label={formatMessage(messages.adminSettings.remove, {
                       name: displayUserName(admin.name, messages),
                     })}
+                    triggerLabel={messages.adminSettings.removeShort}
                     title={messages.adminSettings.removeTitle}
                     description={formatMessage(messages.adminSettings.removeDescription, {
                       name: displayUserName(admin.name, messages),
@@ -149,16 +159,18 @@ export function TargetAdmins({
                     isPending={remove.isPending && remove.variables.userId === admin.userId}
                     onConfirm={() => remove.mutate(admin)}
                   />
-                )}
-              </span>
-            )}
-          </li>
-        ))}
-      </ul>
-      {remove.isError && <ProblemMessage error={remove.error} />}
+                )
+              }
+            >
+              <PersonName person={admin} />
+            </Row>
+          ))}
+        </RowList>
+        {remove.isError && <ProblemMessage error={remove.error} />}
+      </ProfileSection>
       <form
         noValidate
-        className="flex flex-col gap-3"
+        className={cardVariants().base()}
         onSubmit={(event) =>
           void form.handleSubmit((body) => {
             setNotice(null);
@@ -166,19 +178,20 @@ export function TargetAdmins({
           })(event)
         }
       >
-        <TextFormField
-          control={form.control}
-          name="userId"
-          label={messages.adminSettings.userId}
-          description={messages.adminSettings.userIdDescription}
-        />
-        {add.isError && <ProblemMessage error={add.error} />}
-        <div>
-          <Button type="submit" isPending={add.isPending}>
+        <div className="flex flex-col gap-3 md:flex-row md:items-start md:gap-2">
+          <TextFormField
+            control={form.control}
+            name="userId"
+            label={messages.adminSettings.userId}
+            description={messages.adminSettings.userIdDescription}
+          />
+          {/* 横に並べる幅では、入力欄の名前の高さだけ下げ、入力欄とそろえる。 */}
+          <Button type="submit" isPending={add.isPending} className="shrink-0 md:mt-6">
             {messages.adminSettings.add}
           </Button>
         </div>
+        {add.isError && <ProblemMessage error={add.error} />}
       </form>
-    </div>
+    </>
   );
 }

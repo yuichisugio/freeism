@@ -71,8 +71,8 @@ describe("パッケージのプロフィール", () => {
         .getAllByRole("listitem")
         .map((item) => item.textContent),
     ).toEqual([
-      "評価軸開発 ID：criterion_1停止中1/3・約33.3333%",
-      "パッケージ匿名Bのパッケージ2/3・約66.6667%",
+      "開開発ID：criterion_1評価軸停止中1/3・約33.3333%",
+      "匿名Bのパッケージパッケージ2/3・約66.6667%",
     ]);
     const calculation = await screen.findByRole("region", { name: "最終的な評価軸の割合" });
     expect(within(calculation).getAllByRole("link")).toHaveLength(1);
@@ -117,7 +117,7 @@ describe("パッケージのプロフィール", () => {
     expect(credentialsOf("/users/user_1")).toEqual(["same-origin"]);
   });
 
-  it("登録済みのパッケージは、追加を無効にして登録済みであることを表示する", async () => {
+  it("登録済みのパッケージは、追加の操作の代わりに登録済みであることを表示する", async () => {
     mockSignedIn({ id: "user_1", name: "山田" });
     mockApi("/point-packages/package_1", () => HttpResponse.json(bodyOf(pointPackage)));
     mockApi("/search", () => HttpResponse.json(bodyOf([])));
@@ -126,10 +126,9 @@ describe("パッケージのプロフィール", () => {
     );
     renderRoute("/package/package_1");
 
-    expect(await screen.findByText("公式パッケージに登録済みです。")).toBeTruthy();
-    expect(
-      screen.getByRole("button", { name: "公式パッケージに追加" }).hasAttribute("disabled"),
-    ).toBe(true);
+    expect(await screen.findByText("公式パッケージに登録済み")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "公式パッケージに追加" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "公式パッケージに追加" })).toBeNull();
   });
 
   it("停止中のパッケージは、登録しても自動分配の計算から除かれることを案内する", async () => {
@@ -138,9 +137,8 @@ describe("パッケージのプロフィール", () => {
     );
     renderRoute("/package/package_3");
 
-    const summary = await screen.findByRole("region", { name: "基本情報" });
     expect(
-      within(summary).getByText(
+      await screen.findByText(
         "このパッケージは停止中です。登録していても自動分配の計算から除かれます。",
       ),
     ).toBeTruthy();

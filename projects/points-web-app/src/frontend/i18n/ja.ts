@@ -12,9 +12,13 @@ export const ja = {
   common: {
     close: "閉じる",
     nameWithId: "{name}（{id}）",
-    withNote: "{text}（{note}）",
     labeledValue: "{label}：{value}",
     listSeparator: "・",
+  },
+  inputTabs: {
+    label: "入力の方法",
+    form: "フォーム",
+    csv: "CSV",
   },
   notFound: {
     title: "ページが見つかりません",
@@ -32,11 +36,8 @@ export const ja = {
   },
   licenses: {
     pointsTitle: "Freeism Pointsのライセンス",
-    pointsDescription: "Freeism Pointsのソースコードは、Apache License 2.0で公開しています。",
     sourceCode: "ソースコード",
     dependenciesTitle: "利用しているライブラリ",
-    dependenciesDescription:
-      "画面に含まれるライブラリと、そのライセンスです。各項目を開くと、ライセンスの原文を表示します。",
     unknownLicense: "記載なし",
     npmPage: "{package}のnpmのページ",
     licenseText: "ライセンスの原文",
@@ -50,7 +51,6 @@ export const ja = {
     backToHome: "ホームへ戻る",
     searchLabel: "ドキュメントを検索",
     searchPlaceholder: "見出し・本文の語",
-    searchSubmit: "検索",
     searchResults: "検索結果",
     searchResultTitle: "{page}：{section}",
     searchFound: "{count}件の章が見つかりました。",
@@ -225,6 +225,9 @@ export const ja = {
     otherLanguage: "English",
     login: "ログイン",
     accountMenu: "アカウントのメニュー",
+    menu: "メニュー",
+    openMenu: "メニューを開く",
+    criteria: "評価軸",
   },
   footer: {
     navigation: "サイトの情報",
@@ -234,7 +237,7 @@ export const ja = {
     addAccountTitle: "アカウントを追加",
     continueWith: "{provider}で続ける",
     consent:
-      "初めての場合は、このボタンから登録すると、利用規約とプライバシーポリシーに同意したことになります。",
+      "初めての場合は、このボタンから登録すると、{terms}と{privacy}に同意したことになります。",
     discardNotice: "ログインを始めると、保存していない入力と確認中の内容は破棄されます。",
     startFailed: "ログインを始められませんでした。しばらく待ってからやり直してください。",
     required: "この画面を使うには、ログインしてください。",
@@ -254,8 +257,7 @@ export const ja = {
       "このアカウントのログインは期限切れか無効になったため、一覧から外しました。もう一度ログインしてください。",
     failed: "操作できませんでした。しばらく待ってからやり直してください。",
     selectTitle: "アカウントを選ぶ",
-    selectDescription: "続けるアカウントを選んでください。",
-    continueAs: "このアカウントで続ける",
+    continueAs: "続ける",
     none: "ログイン中のアカウントはありません。",
   },
   unsavedChanges: {
@@ -265,29 +267,24 @@ export const ja = {
     cancel: "戻る",
   },
   home: {
-    unreadNotifications: "未読の通知が{count}件あります。",
-    introTitle: "Freeism Points",
+    introTitle: "貢献への評価を、ポイントとして記録する。",
     intro: [
-      "Freeism Pointsは、貢献への評価をポイントとして記録するサービスです。評価軸ごとに管理者が評価を登録し、受け取ったポイントは、登録したパッケージに沿って自動で分配したり、ほかの人へ譲渡したり、別の評価軸のポイントへ交換したりできます。",
+      "評価軸ごとに管理者が評価を登録し、受け取ったポイントは、登録したパッケージに沿って自動で分配したり、ほかの人へ譲渡したり、別の評価軸のポイントへ交換したりできます。",
       "まだ登録していない人への評価も、宛先ごとに保存されます。あとからFreeism Accountsと連携すると、自分宛ての評価をまとめて受け取れます。",
       "評価軸・パッケージ・利用者は、ログインしなくても検索できます。",
     ],
     search: "検索する",
     docs: "ドキュメントを読む",
-    title: "ホーム",
-    balances: "残高",
+    title: "ポイント",
     balancesEmpty: "まだポイントはありません。",
-    inactive: "停止中",
-    notifications: "通知",
-    notificationsDescription: "評価や管理の変更などの通知を確認できます。",
-    notificationsLink: "通知を見る",
-    receipt: "評価の受領",
-    receiptDescription:
-      "Accountsと連携すると、あなた宛ての評価や分配を受け取れます。連携を追加・確認してください。",
+    balanceDetail: "使える額 {spendable}・累計評価額 {evaluationTotal}",
+    receiptDescription: "Accountsと連携すると、あなた宛ての評価や分配を受け取れます。",
     receiptLink: "Accounts連携を開く",
-    managed: "管理対象",
-    managedDescription: "管理している評価軸・パッケージを確認できます。",
-    managedLink: "管理対象を開く",
+    actions: "操作",
+    exchangeOf: "{name}を交換",
+    transferOf: "{name}を譲渡",
+    recentHistory: "最近の増減",
+    allHistory: "すべて見る",
   },
   reopen: {
     title: "アカウントの再開",
@@ -336,38 +333,52 @@ export const ja = {
   oauthConsent: {
     title: "アプリとの連携",
     request: "「{name}」が、あなたのPointsアカウントの利用を求めています。",
-    signedInAs: "ログイン中のアカウント：{name}（ユーザーID：{userId}）",
-    appUri: "アプリの紹介ページ",
-    clientId: "Client ID：{clientId}",
-    redirectOrigin: "許可・拒否の後は、{origin} へ戻ります。",
+    appUri: "紹介ページ",
+    clientId: "Client ID",
+    redirectOrigin: "戻り先",
     scopesTitle: "このアプリに許可する内容",
     scopes: {
-      openid: "Pointsのユーザーとして、あなたを識別します（ユーザーIDを渡します）。",
-      offline_access: "あなたがPointsを開いていない間も、このアプリが連携を更新して使い続けます。",
-      "points:read":
-        "ポイント・履歴・通知・設定などを読み取ります。非公開の情報と、管理者として見られる情報も含みます。",
-      "points:edit":
-        "管理者の権限を使わない変更を行います。プロフィールと公開設定、評価軸・パッケージの作成、公式パッケージと自動分配の設定、譲渡・交換・受領、通知の既読・未読の変更と削除、設定の復元のほか、落札の支払いでポイントを引き落とします。",
-      "points:admin":
-        "管理者の権限を使う変更を行います。評価軸・パッケージの更新と削除、交換倍率、管理者の追加と解除、直接評価、月別評価、お知らせの送信、Accounts接続先の管理を含みます。",
+      openid: { title: "あなたを識別する", description: "ユーザーIDを渡します。" },
+      offline_access: {
+        title: "使い続ける",
+        description: "あなたがPointsを開いていない間も、このアプリが連携を更新して使い続けます。",
+      },
+      "points:read": {
+        title: "読み取る",
+        description:
+          "ポイント・履歴・通知・設定。非公開の情報と、管理者として見られる情報も含みます。",
+      },
+      "points:edit": {
+        title: "変更する",
+        description:
+          "プロフィールと公開設定、評価軸・パッケージの作成、公式パッケージと自動分配の設定、譲渡・交換・受領、通知の変更と削除、設定の復元、落札の支払いでの引き落とし。",
+      },
+      "points:admin": {
+        title: "管理者として変更する",
+        description:
+          "評価軸・パッケージの更新と削除、交換倍率、管理者の追加と解除、直接評価、月別評価、お知らせの送信、Accounts接続先の管理。",
+      },
     },
     displayName:
       "あなたの表示名を、このアプリへ提供します。プロフィールを非公開にしていても提供します。",
-    revocable: "許可した後も、設定からいつでも取り消せます。",
+    revocation: "取り消し",
+    revocable: "設定の「許可したアプリ」から、いつでも取り消せます。",
     approve: "許可する",
     deny: "拒否する",
     decisionFailed:
       "連携を確定できませんでした。時間が経った場合は、連携先のアプリから最初からやり直してください。",
   },
   pageTitles: {
+    home: "ホーム",
+    history: "履歴",
     search: "検索",
     notifications: "通知",
     settings: "設定",
     connections: "Accounts連携",
-    managed: "管理対象",
+    managed: "管理",
     autoDistribution: "公式パッケージと自動分配",
-    exchange: "ポイントの交換",
-    transfer: "ポイントの譲渡",
+    exchange: "交換",
+    transfer: "譲渡",
     criterionManage: "評価軸の管理",
     packageManage: "パッケージの管理",
     loginMethods: "ログイン手段",
@@ -379,7 +390,7 @@ export const ja = {
     notification: "通知の詳細",
     developer: "開発者向け",
     adminAnnouncements: "全体のお知らせ",
-    adminAccountsConnections: "接続先Accountsの管理",
+    adminAccountsConnections: "接続先Accounts",
   },
   displayNames: {
     provisionalUser: "仮ユーザー",
@@ -428,6 +439,7 @@ export const ja = {
   },
   userProfile: {
     title: "ユーザーのプロフィール",
+    edit: "プロフィールを編集",
     tabs: "プロフィールの表示",
     profileTab: "プロフィール",
     historyTab: "履歴",
@@ -440,6 +452,7 @@ export const ja = {
     pointPackages: "公式パッケージ",
     pointPackagesEmpty: "登録した公式パッケージはありません。",
     autoDistribution: "自動分配",
+    autoDistributionState: "状態",
     autoDistributionUnset: "未設定",
     enabled: "有効",
     disabled: "無効",
@@ -448,7 +461,6 @@ export const ja = {
     effectiveAt: "適用開始",
     connections: "連携情報",
     connectionsEmpty: "公開している連携はありません。",
-    accountsService: "連携先",
     accountsProfile: "連携先のプロフィール",
     unknownService: "サービス名なし",
     verificationStatus: {
@@ -464,6 +476,9 @@ export const ja = {
     linkedAt: "連携日時：{linkedAt}",
   },
   history: {
+    occurredAt: "発生日時",
+    detail: "内容",
+    delta: "増減",
     kind: "種類",
     allKinds: "すべての種類",
     kinds: {
@@ -483,16 +498,16 @@ export const ja = {
     evaluationMonth: "評価対象月：{month}",
     evaluationAt: "（評価日時：{at}）",
     settlementClient: "精算したサービス：{name}",
-    correctionAmounts: "（訂正前 {previous} → 訂正後 {current}）",
+    correctionAmounts: "訂正前 {previous} → 訂正後 {current}",
     originalEntry: "元の履歴を見る",
     emptyOwn: "履歴はありません。",
     receivedAt: "受領日時：{at}",
     exchangeMultiplier: "適用倍率：{multiplier}",
-    counterparty: "譲渡の相手",
+    counterparty: "譲渡の相手：",
   },
   criterion: {
     title: "評価軸のプロフィール",
-    basicInfo: "基本情報と設定",
+    basicInfo: "基本情報",
     inactiveNotice:
       "この評価軸は停止中です。決済での利用が止まり、新しい分配の計算元から除かれます。",
     allowed: "許可",
@@ -508,17 +523,12 @@ export const ja = {
     minimumUnit: "最小単位",
     minimumUnitDescription:
       "新しい付与・譲渡・交換・通常の消費の金額と、競売を作るときの価格の刻み、自動分配の丸めと再分配の終わりの判定に使います。",
-    actions: "利用と管理",
-    transfer: "この評価軸のポイントを譲渡",
     transferDisabled: "この評価軸は譲渡を許可していません。",
     exchangeFrom: "この評価軸から交換",
     exchangeTo: "この評価軸へ交換",
     exchangeDisabled: "この評価軸は交換を許可していません。",
-    exchangeRates: "交換倍率の一覧",
-    exchangeRatesFrom: "この評価軸からの交換倍率",
-    exchangeRatesTo: "この評価軸への交換倍率",
+    allExchangeRates: "すべて見る",
     manage: "管理画面を開く",
-    people: "管理者と更新者",
     statusChangedBy: "最後に停止・再開した人",
     noStatusChange: "停止・再開の記録はありません。",
     monthlySettings: "月別の評価方式",
@@ -537,7 +547,6 @@ export const ja = {
   exchangeRates: {
     title: "交換倍率",
     titleOf: "「{name}」の交換倍率",
-    backToCriterion: "評価軸のプロフィールへ戻る",
     direction: "方向",
     bothDirections: "両方向",
     directions: {
@@ -562,9 +571,8 @@ export const ja = {
     title: "パッケージのプロフィール",
     basicInfo: "基本情報",
     inactiveNotice: "このパッケージは停止中です。登録していても自動分配の計算から除かれます。",
-    actions: "登録と管理",
     addToOfficial: "公式パッケージに追加",
-    alreadyRegistered: "公式パッケージに登録済みです。",
+    alreadyRegistered: "公式パッケージに登録済み",
     limitReached: "公式パッケージは{limit}件まで登録できます。",
     manage: "管理画面を開く",
     components: "構成",
@@ -573,8 +581,6 @@ export const ja = {
       PACKAGE: "パッケージ",
     },
     calculation: "最終的な評価軸の割合",
-    calculationDescription:
-      "子パッケージまで展開して、同じ評価軸を合わせた割合です。非公開の評価軸は匿名名で示します。",
   },
   search: {
     query: "検索語",
@@ -621,7 +627,6 @@ export const ja = {
     list: "検索結果と移動先",
     results: "検索結果",
     exchangeRatesOf: "「{name}」の交換倍率",
-    searchSection: "検索",
     allResults: "「{q}」の検索結果をすべて見る",
     destinations: "移動",
     home: "ホーム",
@@ -643,8 +648,12 @@ export const ja = {
   },
   settings: {
     navigation: "設定の画面",
+    accountGroup: "アカウント",
+    receiptGroup: "ポイントの受け取り",
+    externalAppGroup: "外部アプリ",
+    dataGroup: "データ",
     profileTab: "プロフィール",
-    pointsTab: "ポイントと履歴",
+    pointsTab: "ポイントの公開",
     profileUrl: "プロフィールのURL",
     viewPublicProfile: "公開プロフィールを確認",
     publicProfileNotice: "公開プロフィールには、保存した公開内容が表示されます。",
@@ -658,11 +667,13 @@ export const ja = {
     connectionsPublic: "連携情報を公開する",
     historyPublic: "履歴を公開する",
     sectionVisibilityNote:
-      "各区画の公開設定は、プロフィールを公開しているときに使われます。評価軸ごとの金額は「ポイントと履歴」で設定します。",
+      "各区画の公開設定は、プロフィールを公開しているときに使われます。評価軸ごとの金額は「ポイントの公開」で設定します。",
     displayNameDescription: "1〜100文字",
     descriptionDescription: "500文字まで",
   },
   settingsPoints: {
+    balanceColumn: "残高を公開",
+    evaluationTotalColumn: "累計評価額を公開",
     empty: "ポイントを持つ評価軸はありません。",
     balancePublic: "{name}の残高を公開",
     evaluationTotalPublic: "{name}の累計評価額を公開",
@@ -692,20 +703,17 @@ export const ja = {
     alreadyRegistered: "このパッケージは登録済みです。",
     addNotFound: "追加するパッケージが見つかりません。",
     limitReached: "登録できるのは{limit}件までです。",
+    findPackages: "パッケージを探す",
     normalizationNote: "配分割合は、保存するときに最大公約数で割った値になります。",
   },
   exchange: {
-    formTitle: "フォームで交換",
     source: "交換元の評価軸",
     target: "交換先の評価軸",
-    basis: "金額の指定方法",
-    bases: {
-      SOURCE_AMOUNT: "使う上限を指定",
-      TARGET_AMOUNT: "受け取りたい最低額を指定",
-    },
     sourceAmount: "消費上限",
     targetAmount: "希望最低受取額",
-    balanceHint: "残高：{balance}（使える額：{spendable}、最小単位：{unit}）",
+    balanceHint: "残高 {balance}・使える額 {spendable}・最小単位 {unit}",
+    spendAll: "すべて使う",
+    swap: "交換元と交換先を入れ替える",
     consumedAmount: "実消費額",
     receivedAmount: "実受取額",
     multiplier: "適用倍率",
@@ -713,7 +721,6 @@ export const ja = {
     unusedSourceAmount: "上限の未使用額",
     balanceAfter: "交換後の残高",
     completed: "交換しました。",
-    csvTitle: "CSVでまとめて交換",
     csvColumns: {
       sourceEvaluationCriterionId: "交換元の評価軸のID（必須）",
       sourceAmount: "消費上限。希望最低受取額と、どちらか一方だけを入れる",
@@ -722,20 +729,19 @@ export const ja = {
     },
   },
   transfer: {
-    formTitle: "フォームで譲渡",
     criterion: "譲渡する評価軸",
     amount: "譲渡額",
     recipient: "譲渡先のユーザーID",
     recipientDescription:
       "相手の公開プロフィールのURLにあるユーザーIDを入れるか、下の検索から選んでください。",
     recipientSearch: "譲渡先を検索",
+    choose: "選ぶ",
     chooseRecipient: "{name}を譲渡先にする",
     recipientSearchEmpty: "該当する利用者はいません。",
     recipientNameHidden: "名前は表示できません",
     minimumUnit: "最小単位",
     balanceAfter: "譲渡後の残高",
     completed: "譲渡しました。",
-    csvTitle: "CSVでまとめて譲渡",
     csvColumns: {
       evaluationCriterionId: "譲渡する評価軸のID（必須）",
       amount: "譲渡額。最小単位の倍数の正の金額（必須）",
@@ -764,14 +770,12 @@ export const ja = {
     empty: "Accountsとの連携はありません。",
     origin: "接続先",
     accountsUserId: "AccountsのユーザーID",
-    status: "状態",
     statuses: {
       PROVIDED: "提供中",
       NOT_PROVIDED: "情報提供なし",
       NOT_FETCHED: "未取得",
     },
     fetchedAt: "取得日時",
-    externalAccounts: "外部アカウント",
     externalAccountsEmpty: "提供された外部アカウントはありません。",
     accountLinks: "Accountsの連携の管理",
     profile: "Accountsのプロフィール",
@@ -819,8 +823,6 @@ export const ja = {
   },
   loginMethods: {
     listTitle: "追加済みのログイン手段",
-    provider: "認証元",
-    addedAt: "追加日時",
     noRemoval: "追加したログイン手段は解除できません。",
     addTitle: "ログイン手段の追加",
     addDescription:
@@ -834,9 +836,7 @@ export const ja = {
       "外部アプリに許可した内容です。取り消すと、そのアプリが持つ更新用のトークンも無効になり、次に使うときは許可し直す必要があります。",
     empty: "許可したアプリはありません。",
     clientId: "Client ID",
-    scopes: "許可した内容",
-    grantedAt: "許可した日時",
-    updatedAt: "更新日時",
+    grantedAt: "{grantedAt}に許可",
     revoke: "取り消す",
     revokeTitle: "許可を取り消しますか",
     revokeDescription:
@@ -878,7 +878,6 @@ export const ja = {
     registration: "復元した後の公式パッケージ",
     registrationTargets: "登録するパッケージ",
     newPackage: "新しく作るパッケージ",
-    weight: "重み",
     skipped: "反映しない項目",
     skipCodes: {
       POINT_ACCOUNT_NOT_FOUND: "ポイントを持たない評価軸の金額の公開設定は反映しません。",
@@ -927,40 +926,30 @@ export const ja = {
   managed: {
     types: {
       EVALUATION_CRITERION: {
-        title: "管理している評価軸",
         create: "評価軸を作成",
         empty: "管理している評価軸はありません。",
       },
       POINT_PACKAGE: {
-        title: "管理しているパッケージ",
         create: "パッケージを作成",
         empty: "管理しているパッケージはありません。",
       },
     },
-    profile: "プロフィール",
     deleted: {
       EVALUATION_CRITERION: "評価軸を削除しました。",
       POINT_PACKAGE: "パッケージを削除しました。",
     },
     oauthClients: {
-      title: "管理しているOAuthクライアント",
+      title: "OAuthクライアント",
       empty: "管理しているOAuthクライアントはありません。",
-      manage: "開発者向けの画面で管理",
     },
-    appAdmin: {
-      title: "アプリ全体の管理",
-      announcements: "全体のお知らせを送る",
-      accountsConnections: "接続先Accountsを管理",
-    },
+    appAdmin: "アプリ全体",
   },
   criterionForm: {
-    formTitle: "フォームで作成",
-    csvTitle: "CSVでまとめて作成・更新・削除",
     name: "名前",
-    descriptionDescription: "200文字まで。必須です。",
-    relatedUrlDescription: "1行に1つ、https:// で始まるURLを20件まで入れます。",
+    nameDescription: "30文字まで",
+    descriptionDescription: "200文字まで",
+    relatedUrlDescription: "1行に1つ、https:// で始まるURLを20件まで",
     statuses: { ACTIVE: "有効", INACTIVE: "停止中" },
-    isPublic: "公開する",
     visibility: "公開範囲",
     public: "公開",
     private: "非公開",
@@ -989,20 +978,21 @@ export const ja = {
     },
   },
   manage: {
-    before: "変更前：",
-    after: "変更後：",
+    item: "項目",
+    before: "変更前",
+    after: "変更後",
+    changes: "変更した項目",
     action: "操作",
     actions: { CREATE: "作成", UPDATE: "更新", DELETE: "削除" },
     titleOf: "{name}の管理",
     tabs: "管理のタブ",
     record: "作成と更新の記録",
-    settings: "設定の変更",
-    viewProfile: "公開プロフィールを見る",
+    viewProfile: "公開プロフィール",
     saved: "設定を保存しました。",
     noChanges: "変更した項目がありません。",
   },
   packageForm: {
-    descriptionDescription: "500文字まで。空欄にもできます。",
+    descriptionDescription: "500文字まで（任意）",
     componentsDescription:
       "評価軸か子パッケージのIDと、1以上の整数の割合を、表示する順に1,000件まで入れます。割合は保存のときに最大公約数で割ります。新しく加えられるのは、公開の要素か、あなたが管理する非公開の要素です。",
     componentType: "{index}件目の種類",
@@ -1075,6 +1065,7 @@ export const ja = {
     leaveDescription: "抜けると、この管理画面を開けなくなります。",
     lastAdminNotice: "あなたは最後の管理者のため、抜けた後は全体管理者だけが管理できます。",
     remove: "{name}さんを解除",
+    removeShort: "解除",
     removeTitle: "管理者を解除しますか？",
     removeDescription: "{name}さんを管理者から外します。本人に通知が届きます。",
     notices: {
@@ -1085,9 +1076,7 @@ export const ja = {
   },
   directEvaluations: {
     description:
-      "登録した評価は直せません。額を変えるときは差額を新しい評価として登録し、評価軸や月を移すときは元の評価を打ち消す逆符号の評価と、移し先の評価を登録してください。",
-    formTitle: "フォームで登録（この評価軸に100件まで）",
-    csvTitle: "CSVでまとめて登録（評価軸をまたいで1,000行まで）",
+      "登録した評価は直せません。額を変えるときは差額を新しい評価として登録し、評価軸や月を移すときは元の評価を打ち消す逆符号の評価と、移し先の評価を登録してください。フォームではこの評価軸に100件まで、CSVでは評価軸をまたいで1,000行まで登録できます。",
     fields: {
       recipientType: "{index}件目の宛先の種類",
       profileUrls: "{index}件目のプロフィールのURL",
@@ -1157,8 +1146,6 @@ export const ja = {
     kind: "種類",
     initialAmount: "初回の額",
     currentAmount: "現在の額",
-    recipientUserId: "受領した本人",
-    receivedAt: "受領日時",
     memo: "メモ",
     actorUserId: "操作者",
     requestId: "通信ID",
@@ -1169,8 +1156,9 @@ export const ja = {
       "設定のない月は直接評価です。代用評価の月は、代用元の評価軸の評価に係数を掛けて評価します。変更と再計算は、全員の増減を試算して確かめてから確定します。",
     currentTitle: "今の月別設定",
     formTitle: "変更と再計算（12か月まで）",
-    csvTitle: "CSVでまとめて変更・再計算",
+    formEmpty: "変更または再計算する月を選んでください。",
     edit: "{month}を再計算・変更",
+    editShort: "再計算・変更",
     item: "{index}件目",
     fields: {
       evaluationMonth: "{index}件目の評価対象月",
@@ -1216,12 +1204,12 @@ export const ja = {
     description:
       "倍率と有効・無効を決めるのは交換先の評価軸の管理者です。交換元の評価軸の管理者は、倍率の削除だけができます。交換を許可していない評価軸や停止中の評価軸でも設定できます。",
     formTitle: "交換倍率の変更（100件まで）",
-    csvTitle: "CSVでまとめて設定・削除",
     multiplierOf: "{pair}の倍率",
     statusOf: "{pair}の状態",
     removeOf: "{pair}を削除",
     deleteOnly: "交換先の評価軸の管理者が倍率を決めます。交換元として削除だけができます。",
     add: "交換倍率を追加",
+    addShort: "追加",
     directions: {
       TO_THIS: "ほかの評価軸からこの評価軸へ",
       FROM_THIS: "この評価軸からほかの評価軸へ",
@@ -1300,8 +1288,6 @@ export const ja = {
     receivedAt: "受信日時",
     related: "関連する画面",
     amounts: "評価軸ごとの増減",
-    managedTargets: "管理対象",
-    backToList: "通知の一覧へ戻る",
     pointResultTitle: "{operation}によるポイントの増減",
     operations: {
       DIRECT_EVALUATION: "直接評価",
@@ -1334,9 +1320,7 @@ export const ja = {
     },
   },
   announcements: {
-    formTitle: "お知らせを送る",
-    description:
-      "送信範囲を選び、日本語・英語の少なくとも一方でタイトルと本文を入力します。送信前に送信先の人数を確認します。",
+    description: "日本語・英語の少なくとも一方で、タイトルと本文を入力します。",
     audience: "送信範囲",
     audiences: {
       CO_ADMINS: "共同管理者",
@@ -1361,8 +1345,7 @@ export const ja = {
     sent: "お知らせを{count}人へ送信しました。",
     sentTitle: "送信済みのお知らせ",
     sentEmpty: "送信済みのお知らせはありません。",
-    sentAt: "送信日時",
-    sender: "送信者のユーザーID",
+    sentDetail: "{sentAt}・{audience}・{people}・送信者 {sender}",
   },
   developer: {
     description:
@@ -1393,6 +1376,9 @@ export const ja = {
     settingsOf: "{name}の設定",
     tabs: { settings: "設定", admins: "管理者", announcements: "お知らせ" },
     jwksNotice: "公開鍵は、アプリが標準のrotate-keysで更新します。",
+    usageTitle: "利用の停止と削除",
+    pauseShort: "一時停止",
+    pauseSummary: "新しい認可とTokenの発行・更新を止めます。登録内容と利用者の同意は残ります。",
     pause: "一時停止する",
     pauseTitle: "OAuthクライアントを一時停止しますか？",
     pauseDescription:
@@ -1400,6 +1386,8 @@ export const ja = {
     resume: "再開する",
     paused: "OAuthクライアントを一時停止しました。",
     resumed: "OAuthクライアントを再開しました。",
+    deleteShort: "削除",
+    deleteSummary: "Client ID・登録内容・利用者の同意とTokenを削除します。元に戻せません。",
     delete: "削除する",
     deleteTitle: "OAuthクライアントを削除しますか？",
     deleteDescription:
@@ -1408,8 +1396,6 @@ export const ja = {
     left: "OAuthクライアントの管理者から抜けました。",
   },
   accountsConnectionsAdmin: {
-    description:
-      "利用者が連携先として選べるAccountsを登録します。追加した後に表示する情報をAccountsへ登録し、発行されたClient IDを入力して有効にします。",
     createTitle: "接続先の追加",
     origin: "origin",
     originDescription: "例：https://accounts.example.com（path・query・fragmentを含めない）",
@@ -1417,7 +1403,6 @@ export const ja = {
     displayNameDescription: "利用者が連携先を選ぶときの名前。1〜100文字",
     create: "追加する",
     created: "接続先を追加しました。表示した情報をAccountsへ登録してください。",
-    listTitle: "接続先",
     empty: "接続先はありません。",
     statuses: {
       PENDING_CLIENT_REGISTRATION: "登録待ち",
@@ -1441,9 +1426,6 @@ export const ja = {
     withdrawDescription:
       "この接続先を取り下げ、利用者の連携と保存した秘密鍵を削除します。確定済みのポイントと履歴は残ります。取り下げた接続先は再び有効にできません。",
     withdrawn: "接続先を取り下げました。",
-  },
-  adminAnnouncements: {
-    description: "全体管理者と、利用中の全ユーザーへお知らせを送ります。",
   },
   confirmDialog: {
     cancel: "やめる",
@@ -1492,8 +1474,8 @@ export const ja = {
       "monthly-evaluation-settings":
         "確定済みの行は、評価軸の管理画面の今の月別設定で確かめられます。",
       "exchange-rates": "反映済みかは、評価軸の管理画面の交換倍率のタブで確かめられます。",
-      transfers: "確定済みの行は「ポイントと履歴」の履歴で確かめられます。",
-      exchanges: "確定済みの行は「ポイントと履歴」の履歴で確かめられます。",
+      transfers: "確定済みの行は「履歴」で確かめられます。",
+      exchanges: "確定済みの行は「履歴」で確かめられます。",
     },
     completed: "{count}行を確定しました。",
     waitingRetry: "{seconds}秒待ってから続きを送ります。",

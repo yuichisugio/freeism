@@ -1,7 +1,7 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { http, HttpResponse } from "msw";
-import { describe, expect, it } from "vite-plus/test";
+import { delay, http, HttpResponse } from "msw";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
   bodyOf,
@@ -80,6 +80,24 @@ describe("評価軸の管理画面", () => {
     expect(credentials("/evaluation-criteria/criterion_1")).toEqual(["same-origin"]);
   });
 
+  it("管理のタブは、選んでいるタブを見える位置へ寄せ、矢印キーではフォーカスだけを移し、Enterで選ぶ", async () => {
+    const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView");
+    const user = userEvent.setup();
+    signInAsAdmin();
+    const { router } = renderRoute("/criteria/criterion_1/manage?tab=admins");
+
+    const selected = await screen.findByRole("tab", { name: "管理者", selected: true });
+    expect(scrollIntoView.mock.contexts).toContain(selected);
+    act(() => selected.focus());
+    await user.keyboard("{ArrowLeft}");
+    await delay(50);
+
+    expect(router.state.location.search).toEqual({ tab: "admins" });
+    expect(document.activeElement).toBe(screen.getByRole("tab", { name: "交換倍率" }));
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(router.state.location.search).toEqual({ tab: "exchange-rates" }));
+  });
+
   it("管理できない公開の評価軸は、権限がないことを示す", async () => {
     signInAsAdmin({ editable: false, isPublic: true });
     renderRoute("/criteria/criterion_1/manage");
@@ -108,7 +126,7 @@ describe("評価軸の管理画面の設定", () => {
     const name = await screen.findByLabelText("名前");
     await user.clear(name);
     await user.type(name, "開発2");
-    await user.click(screen.getByRole("switch", { name: "公開する" }));
+    await user.click(screen.getByRole("radio", { name: "公開" }));
     await user.click(screen.getByRole("radio", { name: "停止中" }));
     await user.click(screen.getByRole("button", { name: "確認する" }));
 

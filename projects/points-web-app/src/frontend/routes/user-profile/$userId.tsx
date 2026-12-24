@@ -1,12 +1,14 @@
-import { Tabs } from "@heroui/react";
+import { buttonVariants, Card, Tabs } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 
 import type { SuccessBody } from "../../../shared/contracts/success-body";
 import type { UserProfile } from "../../../shared/contracts/user-profile";
 import { formatAmountForDisplay } from "../../../shared/utils/amount-display";
 import { isResourceNotFound } from "../../api/api-client";
-import { CopyButton } from "../../components/copy-button";
+import { useSessionUser } from "../../auth/session-user";
+import { Amount } from "../../components/amount";
+import { DataTable } from "../../components/data-table";
 import { ExternalAccountList } from "../../components/external-accounts";
 import { LoadState } from "../../components/load-state";
 import {
@@ -17,6 +19,13 @@ import {
 import { NotFoundPage } from "../../components/not-found-page";
 import { PageLayout } from "../../components/page-layout";
 import {
+  AnonymousTarget,
+  BasicInfoSection,
+  ProfileColumns,
+  ProfileDescription,
+} from "../../components/public-profile";
+import { EmptyNotice, Row, RowList } from "../../components/row-list";
+import {
   CriterionLink,
   ExternalLink,
   FieldList,
@@ -25,6 +34,7 @@ import {
   ProfileSection,
   TargetBadges,
 } from "../../components/target-display";
+import { TargetMark } from "../../components/target-mark";
 import { displayTargetName, displayUserName } from "../../i18n/display-names";
 import { formatDateTime, formatShare } from "../../i18n/format";
 import { useLanguage } from "../../i18n/language";
@@ -61,9 +71,10 @@ function userProfileQueryOptions(userId: string) {
 
 /**
  * 利用者の公開プロフィールの画面。
- * 基本情報・ポイント一覧・公式パッケージ・連携情報の4区画と、履歴のタブを表示する。
+ * 基本情報・ポイント一覧・公式パッケージ・連携情報の区画と、履歴のタブを表示する。
  * 公開していない区画も見出しを表示し、「この情報は非表示です」と案内する。
  * 存在しない・退会済み・非公開の利用者は、見つからない画面とする。
+ * 本人が開いた場合は、見出しに編集の画面への導線を加える。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#公開プロフィールと本人の設定画面
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#公開する情報と画面の構成
  * @see ./user-profile.test.tsx
@@ -73,116 +84,117 @@ function UserProfilePage() {
   const { userId } = Route.useParams();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
+  const user = useSessionUser();
   const profile = useQuery(userProfileQueryOptions(userId));
   if (isResourceNotFound(profile.error)) return <NotFoundPage />;
   const basicInfo = profile.data?.data.basicInfo;
-  const title =
-    basicInfo !== undefined && "name" in basicInfo
-      ? displayUserName(basicInfo.name, messages)
-      : messages.userProfile.title;
+  const shownInfo = basicInfo !== undefined && "name" in basicInfo ? basicInfo : undefined;
+  const name = shownInfo && displayUserName(shownInfo.name, messages);
   return (
-    <PageLayout title={title}>
-      <div className="mt-4">
-        <LoadState query={profile}>
-          {({ data }) => (
-            <Tabs
-              selectedKey={search.tab ?? "profile"}
-              onSelectionChange={(key) =>
-                void navigate({ search: key === "history" ? { tab: "history" } : {} })
-              }
-            >
-              <Tabs.ListContainer>
-                <Tabs.List aria-label={messages.userProfile.tabs}>
-                  <Tabs.Tab id="profile">
-                    {messages.userProfile.profileTab}
-                    <Tabs.Indicator />
-                  </Tabs.Tab>
-                  <Tabs.Tab id="history">
-                    {messages.userProfile.historyTab}
-                    <Tabs.Indicator />
-                  </Tabs.Tab>
-                </Tabs.List>
-              </Tabs.ListContainer>
-              <Tabs.Panel id="profile">
-                <ProfileSections profile={data} />
-              </Tabs.Panel>
-              <Tabs.Panel id="history">
-                {data.history.isPublic ? (
-                  <PointHistoryPanel
-                    userId={data.id}
-                    access="public"
-                    criteria={"items" in data.points ? data.points.items : []}
-                    search={search}
-                    onSearchChange={(change) =>
-                      void navigate({
-                        search: (previous) => ({ ...previous, ...change }),
-                        resetScroll: false,
-                      })
-                    }
-                  />
-                ) : (
-                  <HiddenNotice />
-                )}
-              </Tabs.Panel>
-            </Tabs>
-          )}
-        </LoadState>
-      </div>
+    <PageLayout
+      title={name ?? messages.userProfile.title}
+      mark={name && <TargetMark type="user" id={userId} name={name} size="lg" />}
+      subtitle={
+        shownInfo?.description && <ProfileDescription>{shownInfo.description}</ProfileDescription>
+      }
+      actions={
+        user?.id === userId && (
+          <Link to="/settings" className={buttonVariants({ variant: "outline" })}>
+            {messages.userProfile.edit}
+          </Link>
+        )
+      }
+    >
+      <LoadState query={profile}>
+        {({ data }) => (
+          <Tabs
+            variant="secondary"
+            selectedKey={search.tab ?? "profile"}
+            onSelectionChange={(key) =>
+              void navigate({ search: key === "history" ? { tab: "history" } : {} })
+            }
+          >
+            <Tabs.ListContainer>
+              <Tabs.List aria-label={messages.userProfile.tabs}>
+                <Tabs.Tab id="profile">
+                  {messages.userProfile.profileTab}
+                  <Tabs.Indicator />
+                </Tabs.Tab>
+                <Tabs.Tab id="history">
+                  {messages.userProfile.historyTab}
+                  <Tabs.Indicator />
+                </Tabs.Tab>
+              </Tabs.List>
+            </Tabs.ListContainer>
+            <Tabs.Panel id="profile">
+              <ProfileSections profile={data} />
+            </Tabs.Panel>
+            <Tabs.Panel id="history">
+              {data.history.isPublic ? (
+                <PointHistoryPanel
+                  userId={data.id}
+                  access="public"
+                  criteria={"items" in data.points ? data.points.items : []}
+                  search={search}
+                  onSearchChange={(change) =>
+                    void navigate({
+                      search: (previous) => ({ ...previous, ...change }),
+                      resetScroll: false,
+                    })
+                  }
+                />
+              ) : (
+                <HiddenNotice />
+              )}
+            </Tabs.Panel>
+          </Tabs>
+        )}
+      </LoadState>
     </PageLayout>
   );
 }
 
 /**
- * プロフィールのタブの4区画。
+ * プロフィールのタブの区画。
+ * 自動分配の設定は、公式パッケージを公開しているときだけ区画を分けて示す。
  */
 function ProfileSections({ profile }: Readonly<{ profile: UserProfile }>) {
   const messages = useMessages();
   const { basicInfo, points, pointPackages, connections } = profile;
   return (
-    <>
-      <ProfileSection title={messages.userProfile.basicInfo}>
-        {"name" in basicInfo ? (
-          <>
-            <FieldList
-              fields={[
-                [messages.userProfile.displayName, displayUserName(basicInfo.name, messages)],
-                [messages.targets.userId, profile.id],
-                [
-                  messages.targets.description,
-                  basicInfo.description === "" ? null : (
-                    <span key="description" className="whitespace-pre-wrap">
-                      {basicInfo.description}
-                    </span>
-                  ),
-                ],
-              ]}
+    <ProfileColumns
+      aside={
+        <>
+          {"name" in basicInfo ? (
+            <BasicInfoSection
+              title={messages.userProfile.basicInfo}
+              id={profile.id}
+              copyIdLabel={messages.copy.userId}
+              fields={[[messages.targets.userId, profile.id]]}
             />
-            <div className="flex flex-wrap gap-2">
-              <CopyButton value={profile.id} label={messages.copy.userId} />
-              <CopyButton
-                value={`${window.location.origin}${window.location.pathname}`}
-                label={messages.copy.url}
-              />
-            </div>
-          </>
-        ) : (
-          <HiddenNotice />
-        )}
-      </ProfileSection>
+          ) : (
+            <ProfileSection title={messages.userProfile.basicInfo}>
+              <HiddenNotice />
+            </ProfileSection>
+          )}
+          <ProfileSection title={messages.userProfile.pointPackages}>
+            {"items" in pointPackages ? (
+              <PointPackageItems items={pointPackages.items} />
+            ) : (
+              <HiddenNotice />
+            )}
+          </ProfileSection>
+          {"items" in pointPackages && <AutoDistribution section={pointPackages} />}
+        </>
+      }
+    >
       <ProfileSection title={messages.userProfile.points}>
         {"items" in points ? <PointItems items={points.items} /> : <HiddenNotice />}
-      </ProfileSection>
-      <ProfileSection title={messages.userProfile.pointPackages}>
-        {"items" in pointPackages ? (
-          <PointPackageItems section={pointPackages} />
-        ) : (
-          <HiddenNotice />
-        )}
       </ProfileSection>
       <ProfileSection title={messages.userProfile.connections}>
         {"items" in connections ? <ConnectionItems items={connections.items} /> : <HiddenNotice />}
       </ProfileSection>
-    </>
+    </ProfileColumns>
   );
 }
 
@@ -199,77 +211,96 @@ type ShownSection<TSection> = Extract<TSection, { items: unknown }>;
  */
 function PointItems({ items }: Readonly<{ items: ShownSection<UserProfile["points"]>["items"] }>) {
   const messages = useMessages();
-  if (items.length === 0) return <p className="text-sm">{messages.userProfile.pointsEmpty}</p>;
+  if (items.length === 0) return <EmptyNotice>{messages.userProfile.pointsEmpty}</EmptyNotice>;
   return (
-    <ul className="divide-y divide-separator">
-      {items.map((item) => (
-        <li key={item.evaluationCriterionId} className="flex flex-col gap-1 py-2">
-          <div className="flex flex-wrap items-center gap-2">
+    <DataTable
+      label={messages.userProfile.points}
+      columns={[
+        { label: messages.history.criterion },
+        { label: messages.userProfile.balance, isNumber: true },
+        { label: messages.userProfile.evaluationTotal, isNumber: true },
+      ]}
+      rows={items.map((item) => ({
+        key: item.evaluationCriterionId,
+        cells: [
+          <div key="criterion" className="flex flex-wrap items-center gap-2">
             <CriterionLink id={item.evaluationCriterionId} name={item.name} />
             <TargetBadges status={item.status} />
-          </div>
-          <FieldList
-            fields={[
-              [
-                messages.userProfile.balance,
-                item.balance === undefined ? null : formatAmountForDisplay(item.balance),
-              ],
-              [
-                messages.userProfile.evaluationTotal,
-                item.evaluationTotal === undefined
-                  ? null
-                  : formatAmountForDisplay(item.evaluationTotal),
-              ],
-            ]}
-          />
-        </li>
-      ))}
-    </ul>
+          </div>,
+          <strong key="balance">
+            <PublicAmount value={item.balance} />
+          </strong>,
+          <PublicAmount key="evaluationTotal" value={item.evaluationTotal} />,
+        ],
+      }))}
+    />
   );
 }
 
 /**
- * 公式パッケージの一覧と自動分配の設定。
+ * 公開した金額。
+ * 公開していない金額は、その旨を示す。
+ */
+function PublicAmount({ value }: Readonly<{ value: string | undefined }>) {
+  const messages = useMessages();
+  return value === undefined ? (
+    <span className="font-normal whitespace-nowrap text-muted">{messages.targets.private}</span>
+  ) : (
+    <Amount value={value} />
+  );
+}
+
+/**
+ * 公式パッケージの一覧。
  * 見る人が閲覧できない非公開パッケージは、匿名名と配分割合だけを示し、リンクとIDを出さない。
  */
 function PointPackageItems({
+  items,
+}: Readonly<{ items: ShownSection<UserProfile["pointPackages"]>["items"] }>) {
+  const messages = useMessages();
+  const language = useLanguage();
+  const totalWeight = items.reduce((sum, item) => sum + item.weight, 0);
+  if (items.length === 0) {
+    return <EmptyNotice>{messages.userProfile.pointPackagesEmpty}</EmptyNotice>;
+  }
+  return (
+    <RowList>
+      {items.map((item, index) => (
+        // 匿名のパッケージはIDを持たないため、設定した表示順で区別する。
+        // oxlint-disable-next-line react/no-array-index-key
+        <Row key={index} end={formatShare(item.weight, totalWeight, language)}>
+          {item.anonymized || item.pointPackageId === null ? (
+            <AnonymousTarget type="package" name={displayTargetName(item, messages)} />
+          ) : (
+            <PackageLink id={item.pointPackageId} name={item.name} />
+          )}
+        </Row>
+      ))}
+    </RowList>
+  );
+}
+
+/**
+ * 自動分配の設定。
+ */
+function AutoDistribution({
   section,
 }: Readonly<{ section: ShownSection<UserProfile["pointPackages"]> }>) {
   const messages = useMessages();
-  const language = useLanguage();
-  const totalWeight = section.items.reduce((sum, item) => sum + item.weight, 0);
   return (
-    <>
-      <FieldList
-        fields={[
-          [messages.userProfile.autoDistribution, autoDistributionText(section, messages)],
-          [
-            messages.userProfile.effectiveAt,
-            section.effectiveAt === null ? null : formatDateTime(section.effectiveAt),
-          ],
-        ]}
-      />
-      {section.items.length === 0 ? (
-        <p className="text-sm">{messages.userProfile.pointPackagesEmpty}</p>
-      ) : (
-        <ul className="divide-y divide-separator">
-          {section.items.map((item, index) => (
-            // 匿名のパッケージはIDを持たないため、設定した表示順で区別する。
-            // oxlint-disable-next-line react/no-array-index-key
-            <li key={index} className="flex flex-wrap items-center gap-2 py-2">
-              {item.anonymized || item.pointPackageId === null ? (
-                <span>{displayTargetName(item, messages)}</span>
-              ) : (
-                <PackageLink id={item.pointPackageId} name={item.name} />
-              )}
-              <span className="ml-auto text-sm">
-                {formatShare(item.weight, totalWeight, language)}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </>
+    <ProfileSection title={messages.userProfile.autoDistribution}>
+      <Card>
+        <FieldList
+          fields={[
+            [messages.userProfile.autoDistributionState, autoDistributionText(section, messages)],
+            [
+              messages.userProfile.effectiveAt,
+              section.effectiveAt === null ? null : formatDateTime(section.effectiveAt),
+            ],
+          ]}
+        />
+      </Card>
+    </ProfileSection>
   );
 }
 
@@ -305,29 +336,26 @@ function ConnectionItems({
   items,
 }: Readonly<{ items: ShownSection<UserProfile["connections"]>["items"] }>) {
   const messages = useMessages();
-  if (items.length === 0) return <p className="text-sm">{messages.userProfile.connectionsEmpty}</p>;
-  return (
-    <ul className="divide-y divide-separator">
-      {items.map((item) => (
-        <li
-          key={`${item.accountsOrigin} ${item.accountsUserId}`}
-          className="flex flex-col gap-2 py-2"
-        >
-          <FieldList
-            fields={[
-              [messages.userProfile.accountsService, item.accountsServiceName],
-              [messages.targets.userId, item.accountsUserId],
-              [
-                messages.userProfile.accountsProfile,
-                <ExternalLink key="profile" href={item.accountsProfileUrl} />,
-              ],
-            ]}
-          />
-          {item.externalAccounts !== null && (
-            <ExternalAccountList accounts={item.externalAccounts} />
-          )}
+  if (items.length === 0) return <EmptyNotice>{messages.userProfile.connectionsEmpty}</EmptyNotice>;
+  return items.map((item) => (
+    <RowList key={`${item.accountsOrigin} ${item.accountsUserId}`} label={item.accountsServiceName}>
+      <Row
+        end={
+          <ExternalLink href={item.accountsProfileUrl}>
+            {messages.userProfile.accountsProfile}
+          </ExternalLink>
+        }
+      >
+        <span className="font-semibold">{item.accountsServiceName}</span>
+        <span className="text-xs wrap-anywhere text-muted">
+          {formatMessage(messages.targets.id, { id: item.accountsUserId })}
+        </span>
+      </Row>
+      {item.externalAccounts !== null && item.externalAccounts.length > 0 && (
+        <li>
+          <ExternalAccountList accounts={item.externalAccounts} />
         </li>
-      ))}
-    </ul>
-  );
+      )}
+    </RowList>
+  ));
 }

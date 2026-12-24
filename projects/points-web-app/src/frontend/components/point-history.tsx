@@ -1,4 +1,4 @@
-import { Button, Card, Chip } from "@heroui/react";
+import { Alert, Button, Chip } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
@@ -10,14 +10,17 @@ import {
 } from "../../shared/contracts/point-history";
 import { formatAmountForDisplay } from "../../shared/utils/amount-display";
 import type { ApiAccess } from "../api/api-client";
-import { formatDateTime, formatDeltaAmount } from "../i18n/format";
+import { formatDateTime } from "../i18n/format";
 import { formatMessage, useMessages } from "../i18n/messages";
 import { apiQueryOptions } from "../query/api-query";
 import { searchChoiceOf, searchPageOf, searchTextOf } from "../search-params";
+import { DeltaAmount } from "./amount";
+import { DataTable } from "./data-table";
 import { FilterSelect } from "./filter-select";
 import { LoadState } from "./load-state";
 import { PageNavigation } from "./page-navigation";
-import { withUnlistedIdOptions } from "./target-display";
+import { EmptyNotice } from "./row-list";
+import { CriterionLink, withUnlistedIdOptions } from "./target-display";
 
 /**
  * 絞り込みを指定しない選択肢の値。
@@ -34,6 +37,11 @@ export interface PointHistorySearch {
   page?: number;
   entry?: string;
 }
+
+/**
+ * 元の履歴を開く画面。
+ */
+type HistoryPage = "." | "/settings/points";
 
 /**
  * 画面のクエリから、履歴のタブの絞り込みを読む。
@@ -77,8 +85,8 @@ export function PointHistoryPanel({
   const changeFilter = (filter: Pick<PointHistorySearch, "kind" | "criterion" | "entry">) =>
     onSearchChange({ ...filter, page: undefined });
   return (
-    <div className="mt-4 flex flex-col gap-4">
-      <div className="flex flex-wrap gap-4">
+    <div className="flex flex-col gap-3.5">
+      <div className="flex flex-wrap gap-2">
         <FilterSelect
           label={messages.history.kind}
           value={search.kind ?? ALL}
@@ -109,12 +117,14 @@ export function PointHistoryPanel({
         />
       </div>
       {search.entry !== undefined && (
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <span>{messages.history.entryFiltered}</span>
-          <Button variant="secondary" size="sm" onPress={() => changeFilter({ entry: undefined })}>
+        <Alert className="items-center">
+          <Alert.Content>
+            <Alert.Title>{messages.history.entryFiltered}</Alert.Title>
+          </Alert.Content>
+          <Button variant="outline" size="sm" onPress={() => changeFilter({ entry: undefined })}>
             {messages.history.clearEntry}
           </Button>
-        </div>
+        </Alert>
       )}
       <HistoryList
         userId={userId}
@@ -159,22 +169,14 @@ function HistoryList({
       query={history}
       isEmpty={({ data }) => data.length === 0}
       empty={
-        <p className="text-sm">
+        <EmptyNotice>
           {access === "public" ? messages.history.empty : messages.history.emptyOwn}
-        </p>
+        </EmptyNotice>
       }
     >
       {({ data, meta }) => (
         <>
-          <ul className="flex flex-col gap-2">
-            {data.map((item) => (
-              <li
-                key={`${item.occurredAt} ${item.kind} ${item.isCorrection} ${item.changes[0]?.firstLedgerEntryId}`}
-              >
-                <HistoryCard item={item} entry={search.entry} />
-              </li>
-            ))}
-          </ul>
+          <PointHistoryTable items={data} entry={search.entry} />
           <PageNavigation meta={meta} onChange={onPageChange} />
         </>
       )}
@@ -183,93 +185,168 @@ function HistoryList({
 }
 
 /**
- * 履歴の1件。
- * 発生日時・種類・評価対象月・評価日時・精算したサービスと、評価軸ごとの増減を表示する。
- * 本人の取得で返す受領日時・適用倍率・譲渡の相手も表示する。
+ * 履歴の表。
+ * 1件に複数の評価軸の増減があれば、評価軸と増減を同じ順に上下へ並べる。
+ * `entry`は、表示中の絞り込みの初回履歴IDとする。
+ * `historyPage`は、元の履歴を開く画面とする。履歴の画面と公開プロフィールでは、今の画面で開く。
  */
-function HistoryCard({ item, entry }: Readonly<{ item: PointHistoryItem; entry?: string }>) {
+export function PointHistoryTable({
+  items,
+  entry,
+  historyPage = ".",
+}: Readonly<{ items: readonly PointHistoryItem[]; entry?: string; historyPage?: HistoryPage }>) {
   const messages = useMessages();
   return (
-    <Card>
-      <Card.Content className="flex flex-col gap-2 text-sm">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-bold">{messages.history.kinds[item.kind]}</span>
-          {item.isCorrection && <Chip size="sm">{messages.history.correction}</Chip>}
-          <span className="text-muted">{formatDateTime(item.occurredAt)}</span>
-        </div>
-        {item.evaluationMonth !== null && (
-          <p>
-            {formatMessage(messages.history.evaluationMonth, { month: item.evaluationMonth })}
-            {item.evaluationAt !== null &&
-              ` ${formatMessage(messages.history.evaluationAt, { at: evaluationAtText(item.evaluationAt) })}`}
-          </p>
-        )}
-        {item.settlementClient !== undefined && (
-          <p>
-            {formatMessage(messages.history.settlementClient, {
-              name: item.settlementClient.name ?? item.settlementClient.clientId,
-            })}
-          </p>
-        )}
-        {item.exchangeMultiplier !== undefined && (
-          <p>
-            {formatMessage(messages.history.exchangeMultiplier, {
-              multiplier: item.exchangeMultiplier,
-            })}
-          </p>
-        )}
-        {item.counterpartyUserId !== undefined && (
-          <p className="flex flex-wrap gap-2">
-            <span className="text-muted">{messages.history.counterparty}</span>
+    <DataTable
+      label={messages.pageTitles.history}
+      columns={[
+        { label: messages.history.occurredAt, isWideOnly: true },
+        { label: messages.history.criterion },
+        { label: messages.history.kind, isWideOnly: true },
+        { label: messages.history.detail, isWideOnly: true },
+        { label: messages.history.delta, isNumber: true },
+      ]}
+      rows={items.map((item) => ({
+        key: `${item.occurredAt} ${item.kind} ${item.isCorrection} ${item.changes[0]?.firstLedgerEntryId}`,
+        cells: [
+          <span key="occurredAt" className="whitespace-nowrap text-muted">
+            {formatDateTime(item.occurredAt)}
+          </span>,
+          <div key="criteria" className="flex flex-col gap-1">
+            {item.changes.map((change) => (
+              <CriterionLink
+                key={change.firstLedgerEntryId}
+                id={change.evaluationCriterionId}
+                name={change.name}
+                hasId={false}
+              />
+            ))}
+          </div>,
+          <span key="kind" className="whitespace-nowrap">
+            {messages.history.kinds[item.kind]}
+          </span>,
+          <HistoryDetail key="detail" item={item} entry={entry} historyPage={historyPage} />,
+          <div key="delta" className="flex flex-col gap-1">
+            {item.changes.map((change) => (
+              <DeltaAmount key={change.firstLedgerEntryId} value={change.deltaAmount} />
+            ))}
+          </div>,
+        ],
+        narrowDetail: (
+          <div className="mt-0.5 text-[13px] text-muted">
+            {messages.history.kinds[item.kind]}・{formatDateTime(item.occurredAt)}
+            <HistoryDetail item={item} entry={entry} historyPage={historyPage} />
+          </div>
+        ),
+      }))}
+    />
+  );
+}
+
+/**
+ * 履歴の1件の内容。
+ * 評価対象月・評価日時・精算したサービスと、訂正の前後の額を表示する。
+ * 本人の取得で返す受領日時・適用倍率・譲渡の相手も表示する。
+ */
+function HistoryDetail({
+  item,
+  entry,
+  historyPage,
+}: Readonly<{ item: PointHistoryItem; entry: string | undefined; historyPage: HistoryPage }>) {
+  const messages = useMessages();
+  return (
+    <div className="text-[13px] text-muted">
+      {item.evaluationMonth !== null && (
+        <p>
+          {formatMessage(messages.history.evaluationMonth, { month: item.evaluationMonth })}
+          {item.evaluationAt !== null &&
+            ` ${formatMessage(messages.history.evaluationAt, { at: evaluationAtText(item.evaluationAt) })}`}
+        </p>
+      )}
+      {item.settlementClient !== undefined && (
+        <p>
+          {formatMessage(messages.history.settlementClient, {
+            name: item.settlementClient.name ?? item.settlementClient.clientId,
+          })}
+        </p>
+      )}
+      {item.exchangeMultiplier !== undefined && (
+        <p>
+          {formatMessage(messages.history.exchangeMultiplier, {
+            multiplier: item.exchangeMultiplier,
+          })}
+        </p>
+      )}
+      {item.counterpartyUserId !== undefined && (
+        <p className="flex flex-wrap gap-x-1">
+          {messages.history.counterparty}
+          <Link
+            to="/user-profile/$userId"
+            params={{ userId: item.counterpartyUserId }}
+            className="wrap-anywhere underline"
+          >
+            {item.counterpartyUserId}
+          </Link>
+        </p>
+      )}
+      {item.changes.map((change) => (
+        <HistoryChangeDetail
+          key={change.firstLedgerEntryId}
+          change={change}
+          isCorrection={item.isCorrection}
+          hasOriginalLink={item.isCorrection && entry !== change.firstLedgerEntryId}
+          historyPage={historyPage}
+        />
+      ))}
+    </div>
+  );
+}
+
+/**
+ * 評価軸ごとの、受領日時と、訂正の前後の額と、元の履歴へのリンク。
+ */
+function HistoryChangeDetail({
+  change,
+  isCorrection,
+  hasOriginalLink,
+  historyPage,
+}: Readonly<{
+  change: PointHistoryItem["changes"][number];
+  isCorrection: boolean;
+  hasOriginalLink: boolean;
+  historyPage: HistoryPage;
+}>) {
+  const messages = useMessages();
+  return (
+    <>
+      {change.receivedAt !== undefined && (
+        <p>
+          {formatMessage(messages.history.receivedAt, { at: formatDateTime(change.receivedAt) })}
+        </p>
+      )}
+      {isCorrection && (
+        <p className="flex flex-wrap items-center gap-x-2">
+          <Chip size="sm">{messages.history.correction}</Chip>
+          {change.previousAmount !== undefined && change.currentAmount !== undefined && (
+            <span className="tabular-nums">
+              {formatMessage(messages.history.correctionAmounts, {
+                previous: formatAmountForDisplay(change.previousAmount),
+                current: formatAmountForDisplay(change.currentAmount),
+              })}
+            </span>
+          )}
+          {hasOriginalLink && (
             <Link
-              to="/user-profile/$userId"
-              params={{ userId: item.counterpartyUserId }}
+              to={historyPage}
+              search={{ tab: "history", entry: change.firstLedgerEntryId }}
               className="underline"
             >
-              {item.counterpartyUserId}
+              {messages.history.originalEntry}
             </Link>
-          </p>
-        )}
-        <ul className="flex flex-col gap-1">
-          {item.changes.map((change) => (
-            <li key={change.firstLedgerEntryId} className="flex flex-wrap items-center gap-2">
-              <Link
-                to="/criteria/$evaluationCriterionId"
-                params={{ evaluationCriterionId: change.evaluationCriterionId }}
-                className="underline"
-              >
-                {change.name}
-              </Link>
-              <span className="font-mono">{formatDeltaAmount(change.deltaAmount)}</span>
-              {change.previousAmount !== undefined && change.currentAmount !== undefined && (
-                <span>
-                  {formatMessage(messages.history.correctionAmounts, {
-                    previous: formatAmountForDisplay(change.previousAmount),
-                    current: formatAmountForDisplay(change.currentAmount),
-                  })}
-                </span>
-              )}
-              {change.receivedAt !== undefined && (
-                <span className="text-muted">
-                  {formatMessage(messages.history.receivedAt, {
-                    at: formatDateTime(change.receivedAt),
-                  })}
-                </span>
-              )}
-              {item.isCorrection && entry !== change.firstLedgerEntryId && (
-                <Link
-                  to="."
-                  search={{ tab: "history", entry: change.firstLedgerEntryId }}
-                  className="underline"
-                >
-                  {messages.history.originalEntry}
-                </Link>
-              )}
-            </li>
-          ))}
-        </ul>
-      </Card.Content>
-    </Card>
+          )}
+        </p>
+      )}
+    </>
   );
 }
 

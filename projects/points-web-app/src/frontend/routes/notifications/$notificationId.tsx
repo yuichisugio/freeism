@@ -1,6 +1,6 @@
-import { Button } from "@heroui/react";
+import { Button, buttonVariants, Card } from "@heroui/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, linkOptions, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 
 import type {
@@ -10,8 +10,9 @@ import type {
 } from "../../../shared/contracts/notifications";
 import type { SuccessBody } from "../../../shared/contracts/success-body";
 import { isResourceNotFound, requestApi } from "../../api/api-client";
+import { DeltaAmount } from "../../components/amount";
 import { ConfirmActionButton } from "../../components/confirm-action-button";
-import { CompletionNotice } from "../../components/confirmation-panel";
+import { CompletionNotice, FormActions } from "../../components/confirmation-panel";
 import { LoadState } from "../../components/load-state";
 import { NotFoundPage } from "../../components/not-found-page";
 import {
@@ -24,12 +25,19 @@ import {
 } from "../../components/notification-display";
 import { PageLayout } from "../../components/page-layout";
 import { ProblemMessage } from "../../components/problem-message";
+import { Row, RowList } from "../../components/row-list";
 import { SignInGate } from "../../components/sign-in-gate";
-import { FieldList } from "../../components/target-display";
-import { formatDateTime, formatDeltaAmount } from "../../i18n/format";
+import { FieldList, ProfileSection } from "../../components/target-display";
+import { TargetMark } from "../../components/target-mark";
+import { formatDateTime } from "../../i18n/format";
 import { useLanguage } from "../../i18n/language";
 import { type Messages, useMessages } from "../../i18n/messages";
 import { API_QUERY_KEY_ROOT, apiQueryOptions } from "../../query/api-query";
+
+/**
+ * 関連する画面へのリンクの見た目。
+ */
+const RELATED_LINK_CLASS = buttonVariants({ variant: "outline" });
 
 export const Route = createFileRoute("/notifications/$notificationId")({
   component: NotificationPage,
@@ -98,20 +106,23 @@ function NotificationDetailView() {
   const data = notification.data?.data;
   return (
     <PageLayout
+      width="reading"
+      back={{
+        link: linkOptions({ to: "/notifications" }),
+        label: messages.pageTitles.notifications,
+      }}
       title={
         data === undefined
           ? messages.pageTitles.notification
           : notificationTitle(data, messages, language)
       }
+      badges={data && <ReadStateChip readAt={data.readAt} />}
     >
-      <div className="mt-4 flex flex-col gap-4">
-        {markedUnread && <CompletionNotice title={messages.notifications.markedUnread} />}
-        <LoadState query={notification}>
-          {({ data: detail }) => (
-            <>
-              <div className="flex flex-wrap items-center gap-2">
-                <ReadStateChip readAt={detail.readAt} />
-              </div>
+      {markedUnread && <CompletionNotice title={messages.notifications.markedUnread} />}
+      <LoadState query={notification}>
+        {({ data: detail }) => (
+          <>
+            <Card>
               <FieldList
                 fields={[
                   [
@@ -122,35 +133,33 @@ function NotificationDetailView() {
                   [messages.notifications.receivedAt, formatDateTime(detail.createdAt)],
                 ]}
               />
-              <NotificationBody notification={detail} />
-              <RelatedLinks notification={detail} />
-              <div className="flex flex-wrap gap-2">
-                {detail.readAt !== null && (
-                  <Button
-                    variant="secondary"
-                    isPending={changeRead.isPending}
-                    onPress={() => changeRead.mutate(false)}
-                  >
-                    {messages.notifications.markUnread}
-                  </Button>
-                )}
-                <ConfirmActionButton
-                  label={messages.notifications.delete}
-                  title={messages.notifications.deleteTitle}
-                  description={messages.notifications.deleteDescription}
-                  isPending={remove.isPending}
-                  onConfirm={() => remove.mutate()}
-                />
-              </div>
-              {changeRead.isError && <ProblemMessage error={changeRead.error} />}
-              {remove.isError && <ProblemMessage error={remove.error} />}
-            </>
-          )}
-        </LoadState>
-        <Link to="/notifications" className="underline">
-          {messages.notifications.backToList}
-        </Link>
-      </div>
+            </Card>
+            <NotificationBody notification={detail} />
+            <RelatedLinks notification={detail} />
+            <FormActions>
+              {detail.readAt !== null && (
+                <Button
+                  variant="ghost"
+                  isPending={changeRead.isPending}
+                  onPress={() => changeRead.mutate(false)}
+                >
+                  {messages.notifications.markUnread}
+                </Button>
+              )}
+              <ConfirmActionButton
+                label={messages.notifications.delete}
+                triggerLabel={messages.notifications.delete}
+                title={messages.notifications.deleteTitle}
+                description={messages.notifications.deleteDescription}
+                isPending={remove.isPending}
+                onConfirm={() => remove.mutate()}
+              />
+            </FormActions>
+            {changeRead.isError && <ProblemMessage error={changeRead.error} />}
+            {remove.isError && <ProblemMessage error={remove.error} />}
+          </>
+        )}
+      </LoadState>
     </PageLayout>
   );
 }
@@ -171,23 +180,29 @@ function NotificationBody({ notification }: Readonly<{ notification: MyNotificat
   if (notification.notificationType !== "POINT_RESULT") return null;
   const targetsById = new Map(notification.targets.map((target) => [target.id, target]));
   return (
-    <ul aria-label={messages.notifications.amounts} className="divide-y divide-separator text-sm">
-      {Object.entries(notification.detail.amounts).map(([evaluationCriterionId, amount]) => (
-        <li key={evaluationCriterionId} className="flex flex-wrap gap-2 py-2">
-          <span className="mr-auto">
-            {notificationTargetName(
-              targetsById.get(evaluationCriterionId) ?? {
-                type: "EVALUATION_CRITERION",
-                id: evaluationCriterionId,
-                name: null,
-              },
-              messages,
-            )}
-          </span>
-          <span className="font-mono">{formatDeltaAmount(amount)}</span>
-        </li>
-      ))}
-    </ul>
+    <ProfileSection title={messages.notifications.amounts}>
+      <RowList label={messages.notifications.amounts}>
+        {Object.entries(notification.detail.amounts).map(([evaluationCriterionId, amount]) => {
+          const name = notificationTargetName(
+            targetsById.get(evaluationCriterionId) ?? {
+              type: "EVALUATION_CRITERION",
+              id: evaluationCriterionId,
+              name: null,
+            },
+            messages,
+          );
+          return (
+            <Row
+              key={evaluationCriterionId}
+              mark={<TargetMark type="criterion" id={evaluationCriterionId} name={name} />}
+              end={<DeltaAmount value={amount} />}
+            >
+              {name}
+            </Row>
+          );
+        })}
+      </RowList>
+    </ProfileSection>
   );
 }
 
@@ -214,30 +229,29 @@ function RelatedLinks({ notification }: Readonly<{ notification: MyNotificationD
             key="points"
             to="/settings/points"
             search={{ tab: "history" }}
-            className="underline"
+            className={RELATED_LINK_CLASS}
           >
-            {messages.settings.pointsTab}
+            {messages.pageTitles.history}
           </Link>,
         ]
       : []),
     ...(notification.notificationType === "ADMIN_ROLE_CHANGE"
       ? [
-          <Link key="managed" to="/settings/managed" className="underline">
-            {messages.notifications.managedTargets}
+          <Link key="managed" to="/settings/managed" className={RELATED_LINK_CLASS}>
+            {messages.pageTitles.managed}
           </Link>,
         ]
       : []),
   ];
   if (links.length === 0) return null;
   return (
-    <section className="flex flex-col gap-1">
-      <h2 className="font-bold">{messages.notifications.related}</h2>
-      <ul className="flex flex-wrap gap-3">
+    <ProfileSection title={messages.notifications.related}>
+      <ul className="flex flex-wrap gap-2">
         {links.map((link) => (
           <li key={link.key}>{link}</li>
         ))}
       </ul>
-    </section>
+    </ProfileSection>
   );
 }
 
@@ -266,7 +280,7 @@ function targetLinksOf(
               : "/criteria/$evaluationCriterionId"
           }
           params={{ evaluationCriterionId: id }}
-          className="underline"
+          className={RELATED_LINK_CLASS}
         >
           {name}
         </Link>,
@@ -277,20 +291,24 @@ function targetLinksOf(
           key={id}
           to={isAdminRoleChange ? "/package/$pointPackageId/manage" : "/package/$pointPackageId"}
           params={{ pointPackageId: id }}
-          className="underline"
+          className={RELATED_LINK_CLASS}
         >
           {name}
         </Link>,
       ];
     case "OAUTH_CLIENT":
       return [
-        <Link key={id} to="/settings/developer" className="underline">
+        <Link key={id} to="/settings/developer" className={RELATED_LINK_CLASS}>
           {name}
         </Link>,
         ...(isAdminRoleChange
           ? []
           : [
-              <Link key={`${id}-consents`} to="/settings/oauth-consents" className="underline">
+              <Link
+                key={`${id}-consents`}
+                to="/settings/oauth-consents"
+                className={RELATED_LINK_CLASS}
+              >
                 {messages.pageTitles.oauthConsents}
               </Link>,
             ]),

@@ -16,6 +16,8 @@ import { DeviceAccountList } from "../components/device-account-list";
 import { LoadState } from "../components/load-state";
 import { LoginOptions } from "../components/login-dialog";
 import { PageLayout } from "../components/page-layout";
+import { EmptyNotice } from "../components/row-list";
+import { ProfileSection } from "../components/target-display";
 import { useMessages } from "../i18n/messages";
 
 export const Route = createFileRoute("/login")({
@@ -80,12 +82,17 @@ function OAuthLoginPage() {
     );
   }
   return (
-    <PageLayout title={messages.oauthLogin.title}>
-      <p className="mt-2">
-        {signInRequired && user !== null
-          ? messages.oauthLogin.reauthentication
-          : messages.oauthLogin.description}
-      </p>
+    <PageLayout
+      title={messages.oauthLogin.title}
+      width="centered"
+      subtitle={
+        <p className="text-muted">
+          {signInRequired && user !== null
+            ? messages.oauthLogin.reauthentication
+            : messages.oauthLogin.description}
+        </p>
+      }
+    >
       <SignInErrorAlert error={signInError} />
       <OAuthLoginOptions returnURL={returnURL} />
     </PageLayout>
@@ -99,7 +106,7 @@ function OAuthLoginPage() {
 function OAuthLoginOptions({ returnURL }: Readonly<{ returnURL: string }>) {
   const messages = useMessages();
   return (
-    <div className="mt-4 flex max-w-sm flex-col gap-3">
+    <div className="flex flex-col gap-2.5">
       <LoginOptions
         callbackURL={returnURL}
         errorCallbackURL={returnURL}
@@ -117,13 +124,7 @@ function OAuthLoginOptions({ returnURL }: Readonly<{ returnURL: string }>) {
 function SignInErrorAlert({ error }: Readonly<{ error: string | null }>) {
   const messages = useMessages();
   if (error === null) return null;
-  return (
-    <AuthCallbackErrorAlert
-      className="mt-4"
-      title={messages.authError[authErrorKindOf(error)]}
-      code={error}
-    />
-  );
+  return <AuthCallbackErrorAlert title={messages.authError[authErrorKindOf(error)]} code={error} />;
 }
 
 // --------------------------------------------------
@@ -171,43 +172,45 @@ function AccountSelection({
   if (isSelected) return <ResumeAuthorization created={false} />;
 
   return (
-    <PageLayout title={messages.oauthLogin.selectAccountTitle}>
-      <p className="mt-2">{messages.oauthLogin.selectAccountDescription}</p>
+    <PageLayout
+      title={messages.oauthLogin.selectAccountTitle}
+      width="centered"
+      subtitle={<p className="text-muted">{messages.oauthLogin.selectAccountDescription}</p>}
+    >
       <SignInErrorAlert error={signInError} />
       {notice !== null && (
-        <Alert status={notice === "expired" ? "warning" : "danger"} role="alert" className="mt-4">
+        <Alert status={notice === "expired" ? "warning" : "danger"} role="alert">
           <Alert.Indicator />
           <Alert.Content>
             <Alert.Title>{messages.accounts[notice]}</Alert.Title>
           </Alert.Content>
         </Alert>
       )}
-      <div className="mt-4">
-        <LoadState
-          query={accounts}
-          isEmpty={(data) => data.length === 0}
-          empty={<p>{messages.accounts.none}</p>}
-        >
-          {(data) => (
-            <DeviceAccountList
-              accounts={data}
-              currentUserId={currentUserId}
-              actions={(account, labelId) => (
-                <Button
-                  size="sm"
-                  aria-describedby={labelId}
-                  isDisabled={isSwitching}
-                  onPress={() => void select(account)}
-                >
-                  {messages.accounts.continueAs}
-                </Button>
-              )}
-            />
-          )}
-        </LoadState>
-      </div>
-      <h2 className="mt-6 text-lg font-bold">{messages.oauthLogin.otherAccount}</h2>
-      <OAuthLoginOptions returnURL={returnURL} />
+      <LoadState
+        query={accounts}
+        isEmpty={(data) => data.length === 0}
+        empty={<EmptyNotice>{messages.accounts.none}</EmptyNotice>}
+      >
+        {(data) => (
+          <DeviceAccountList
+            accounts={data}
+            currentUserId={currentUserId}
+            actions={(account, labelId) => (
+              <Button
+                size="sm"
+                aria-describedby={labelId}
+                isDisabled={isSwitching}
+                onPress={() => void select(account)}
+              >
+                {messages.accounts.continueAs}
+              </Button>
+            )}
+          />
+        )}
+      </LoadState>
+      <ProfileSection title={messages.oauthLogin.otherAccount}>
+        <OAuthLoginOptions returnURL={returnURL} />
+      </ProfileSection>
     </PageLayout>
   );
 }
@@ -236,16 +239,16 @@ function ResumeAuthorization({ created }: Readonly<{ created: boolean }>) {
   }, [created, navigate]);
 
   return (
-    <PageLayout title={messages.oauthLogin.title}>
+    <PageLayout title={messages.oauthLogin.title} width="centered">
       {hasFailed ? (
-        <Alert status="danger" role="alert" className="mt-4">
+        <Alert status="danger" role="alert">
           <Alert.Indicator />
           <Alert.Content>
             <Alert.Title>{messages.oauthLogin.resumeFailed}</Alert.Title>
           </Alert.Content>
         </Alert>
       ) : (
-        <output className="mt-2 flex items-center gap-2">
+        <output className="flex items-center gap-2">
           <Spinner size="sm" aria-hidden />
           {messages.oauthLogin.resuming}
         </output>

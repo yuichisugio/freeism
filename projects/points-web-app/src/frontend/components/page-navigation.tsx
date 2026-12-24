@@ -19,27 +19,28 @@ export function PageNavigation({
   const messages = useMessages();
   if (!meta.hasPrevious && !meta.hasNext) return null;
   return (
-    <nav aria-label={messages.pagination.label} className="mt-4 flex items-center gap-2">
+    <nav
+      aria-label={messages.pagination.label}
+      className="flex items-center justify-center gap-2 text-muted"
+    >
       <Button
-        variant="secondary"
-        size="sm"
+        isIconOnly
+        variant="ghost"
+        aria-label={messages.pagination.previous}
         isDisabled={!meta.hasPrevious}
         onPress={() => onChange(meta.page - 1)}
       >
-        <ChevronLeft aria-hidden="true" size={16} />
-        {messages.pagination.previous}
+        <ChevronLeft aria-hidden="true" />
       </Button>
-      <span className="text-sm">
-        {formatMessage(messages.pagination.page, { page: meta.page })}
-      </span>
+      <span>{formatMessage(messages.pagination.page, { page: meta.page })}</span>
       <Button
-        variant="secondary"
-        size="sm"
+        isIconOnly
+        variant="ghost"
+        aria-label={messages.pagination.next}
         isDisabled={!meta.hasNext}
         onPress={() => onChange(meta.page + 1)}
       >
-        {messages.pagination.next}
-        <ChevronRight aria-hidden="true" size={16} />
+        <ChevronRight aria-hidden="true" />
       </Button>
     </nav>
   );

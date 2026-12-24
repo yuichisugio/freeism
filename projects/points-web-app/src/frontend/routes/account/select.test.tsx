@@ -43,9 +43,7 @@ describe("アカウントの選択画面", () => {
     expect((await findAccountRow("山田")).textContent).toContain("選択中");
     expect((await findAccountRow("佐藤")).textContent).not.toContain("選択中");
     expect(screen.getByRole("button", { name: "ログアウト", description: /佐藤/ })).toBeTruthy();
-    expect(
-      screen.getByRole("button", { name: "このアカウントで続ける", description: /山田/ }),
-    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "続ける", description: /山田/ })).toBeTruthy();
   });
 
   it("現在のアカウントをログアウトし、ほかが残れば、選択画面を読み込み直す", async () => {

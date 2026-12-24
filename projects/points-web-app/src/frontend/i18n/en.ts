@@ -12,9 +12,13 @@ export const en = {
   common: {
     close: "Close",
     nameWithId: "{name} ({id})",
-    withNote: "{text} ({note})",
     labeledValue: "{label}: {value}",
     listSeparator: ", ",
+  },
+  inputTabs: {
+    label: "Input method",
+    form: "Form",
+    csv: "CSV",
   },
   notFound: {
     title: "Page not found",
@@ -32,12 +36,8 @@ export const en = {
   },
   licenses: {
     pointsTitle: "License of Freeism Points",
-    pointsDescription:
-      "The source code of Freeism Points is published under the Apache License 2.0.",
     sourceCode: "Source code",
     dependenciesTitle: "Libraries in use",
-    dependenciesDescription:
-      "Libraries included in the web app and their licenses. Open an item to show the original license text.",
     unknownLicense: "Not specified",
     npmPage: "npm page of {package}",
     licenseText: "License text",
@@ -51,7 +51,6 @@ export const en = {
     backToHome: "Back to home",
     searchLabel: "Search the documentation",
     searchPlaceholder: "Words in headings and text",
-    searchSubmit: "Search",
     searchResults: "Search results",
     searchResultTitle: "{page}: {section}",
     searchFound: "{count} matching sections found.",
@@ -239,6 +238,9 @@ export const en = {
     otherLanguage: "日本語",
     login: "Sign in",
     accountMenu: "Account menu",
+    menu: "Menu",
+    openMenu: "Open menu",
+    criteria: "Evaluation criteria",
   },
   footer: {
     navigation: "Site information",
@@ -248,7 +250,7 @@ export const en = {
     addAccountTitle: "Add account",
     continueWith: "Continue with {provider}",
     consent:
-      "If this is your first time, signing up with this button means you agree to the Terms of Service and the Privacy Policy.",
+      "If this is your first time, signing up with this button means you agree to the {terms} and the {privacy}.",
     discardNotice: "Signing in discards any unsaved input and pending confirmations.",
     startFailed: "Could not start signing in. Wait a moment and try again.",
     required: "Sign in to use this page.",
@@ -267,8 +269,7 @@ export const en = {
       "This account's sign-in has expired or is no longer valid, so it was removed from the list. Sign in again.",
     failed: "The operation failed. Wait a moment and try again.",
     selectTitle: "Choose an account",
-    selectDescription: "Choose the account to continue with.",
-    continueAs: "Continue with this account",
+    continueAs: "Continue",
     none: "No accounts are signed in.",
   },
   unsavedChanges: {
@@ -278,29 +279,25 @@ export const en = {
     cancel: "Go back",
   },
   home: {
-    unreadNotifications: "You have {count} unread notifications.",
-    introTitle: "Freeism Points",
+    introTitle: "Record evaluations of contributions as points.",
     intro: [
-      "Freeism Points records evaluations of contributions as points. Administrators register evaluations for each evaluation criterion, and you can distribute the points you receive automatically according to your registered packages, transfer them to others, or exchange them for points of another evaluation criterion.",
+      "Administrators register evaluations for each evaluation criterion, and you can distribute the points you receive automatically according to your registered packages, transfer them to others, or exchange them for points of another evaluation criterion.",
       "Evaluations for people who have not registered yet are stored for each recipient. When you later connect to Freeism Accounts, you can receive the evaluations addressed to you all at once.",
       "You can search evaluation criteria, packages, and users without signing in.",
     ],
     search: "Search",
     docs: "Read the documentation",
-    title: "Home",
-    balances: "Balances",
+    title: "Points",
     balancesEmpty: "You have no points yet.",
-    inactive: "Inactive",
-    notifications: "Notifications",
-    notificationsDescription: "Check notifications about evaluations and administration changes.",
-    notificationsLink: "View notifications",
-    receipt: "Receiving evaluations",
+    balanceDetail: "Spendable {spendable}, total evaluation {evaluationTotal}",
     receiptDescription:
-      "Connect Accounts to receive evaluations and distributions addressed to you. Add or check your connections.",
+      "Connect Accounts to receive evaluations and distributions addressed to you.",
     receiptLink: "Open Accounts connections",
-    managed: "Managed items",
-    managedDescription: "Check the evaluation criteria and packages you manage.",
-    managedLink: "Open managed items",
+    actions: "Actions",
+    exchangeOf: "Exchange {name}",
+    transferOf: "Transfer {name}",
+    recentHistory: "Recent changes",
+    allHistory: "View all",
   },
   reopen: {
     title: "Reopen account",
@@ -348,37 +345,51 @@ export const en = {
   oauthConsent: {
     title: "Connect an app",
     request: "“{name}” wants to use your Points account.",
-    signedInAs: "Signed in as {name} (user ID: {userId})",
-    appUri: "About this app",
-    clientId: "Client ID: {clientId}",
-    redirectOrigin: "After you allow or deny, you will return to {origin}.",
+    appUri: "About page",
+    clientId: "Client ID",
+    redirectOrigin: "Returns to",
     scopesTitle: "What you allow this app to do",
     scopes: {
-      openid: "Identify you as a Points user (your user ID is shared).",
-      offline_access: "Keep refreshing the connection and using it while you are not using Points.",
-      "points:read":
-        "Read your points, history, notifications, settings, and more, including private information and information you can see as an admin.",
-      "points:edit":
-        "Make changes that do not use admin permissions: your profile and visibility, creating evaluation criteria and packages, official package and auto distribution settings, transfers, exchanges, and receipts, marking notifications as read or unread and deleting them, and restoring settings. This also includes debiting points to pay for won auctions.",
-      "points:admin":
-        "Make changes that use admin permissions: updating and deleting evaluation criteria and packages, exchange rates, adding and removing admins, direct evaluations, monthly evaluations, sending announcements, and managing Accounts connections.",
+      openid: { title: "Identify you", description: "Your user ID is shared." },
+      offline_access: {
+        title: "Keep using it",
+        description: "Keeps refreshing the connection and using it while you are not using Points.",
+      },
+      "points:read": {
+        title: "Read",
+        description:
+          "Your points, history, notifications, and settings, including private information and information you can see as an admin.",
+      },
+      "points:edit": {
+        title: "Make changes",
+        description:
+          "Your profile and visibility, creating evaluation criteria and packages, official package and auto distribution settings, transfers, exchanges, and receipts, changing and deleting notifications, restoring settings, and debits to pay for won auctions.",
+      },
+      "points:admin": {
+        title: "Make changes as an admin",
+        description:
+          "Updating and deleting evaluation criteria and packages, exchange rates, adding and removing admins, direct evaluations, monthly evaluations, sending announcements, and managing Accounts connections.",
+      },
     },
     displayName: "Share your display name with this app, even if your profile is private.",
-    revocable: "You can revoke this permission at any time in your settings.",
+    revocation: "Revoking",
+    revocable: 'You can revoke this at any time in "Authorized apps" in your settings.',
     approve: "Allow",
     deny: "Deny",
     decisionFailed:
       "Could not complete the connection. If some time has passed, start again from the app you are connecting.",
   },
   pageTitles: {
+    home: "Home",
+    history: "History",
     search: "Search",
     notifications: "Notifications",
     settings: "Settings",
     connections: "Accounts connections",
-    managed: "Managed items",
+    managed: "Manage",
     autoDistribution: "Official packages and auto distribution",
-    exchange: "Exchange points",
-    transfer: "Transfer points",
+    exchange: "Exchange",
+    transfer: "Transfer",
     criterionManage: "Manage evaluation criterion",
     packageManage: "Manage package",
     loginMethods: "Sign-in methods",
@@ -390,7 +401,7 @@ export const en = {
     notification: "Notification",
     developer: "Developers",
     adminAnnouncements: "App-wide announcements",
-    adminAccountsConnections: "Manage Accounts connections",
+    adminAccountsConnections: "Accounts to connect",
   },
   displayNames: {
     provisionalUser: "Provisional user",
@@ -439,6 +450,7 @@ export const en = {
   },
   userProfile: {
     title: "User profile",
+    edit: "Edit profile",
     tabs: "Profile views",
     profileTab: "Profile",
     historyTab: "History",
@@ -451,6 +463,7 @@ export const en = {
     pointPackages: "Official packages",
     pointPackagesEmpty: "No official packages registered.",
     autoDistribution: "Auto distribution",
+    autoDistributionState: "Status",
     autoDistributionUnset: "Not set",
     enabled: "On",
     disabled: "Off",
@@ -459,7 +472,6 @@ export const en = {
     effectiveAt: "Effective from",
     connections: "Connections",
     connectionsEmpty: "No public connections.",
-    accountsService: "Connected to",
     accountsProfile: "Profile on the connected service",
     unknownService: "Unnamed service",
     verificationStatus: {
@@ -475,6 +487,9 @@ export const en = {
     linkedAt: "Connected: {linkedAt}",
   },
   history: {
+    occurredAt: "Date",
+    detail: "Details",
+    delta: "Change",
     kind: "Type",
     allKinds: "All types",
     kinds: {
@@ -494,16 +509,16 @@ export const en = {
     evaluationMonth: "Evaluation month: {month}",
     evaluationAt: "(evaluated at {at})",
     settlementClient: "Settled by: {name}",
-    correctionAmounts: "(before {previous} → after {current})",
+    correctionAmounts: "Before {previous} → after {current}",
     originalEntry: "View the original entry",
     emptyOwn: "No history yet.",
     receivedAt: "Received: {at}",
     exchangeMultiplier: "Applied rate: {multiplier}",
-    counterparty: "Transfer counterparty",
+    counterparty: "Transfer counterparty:",
   },
   criterion: {
     title: "Evaluation criterion",
-    basicInfo: "Basic information and settings",
+    basicInfo: "Basic information",
     inactiveNotice:
       "This evaluation criterion is inactive. It cannot be used for payments and is excluded from new distribution sources.",
     allowed: "Allowed",
@@ -519,17 +534,12 @@ export const en = {
     minimumUnit: "Minimum unit",
     minimumUnitDescription:
       "Used for amounts of new grants, transfers, exchanges, and regular spending, for auction price steps, and for rounding auto distributions and deciding when redistribution ends.",
-    actions: "Use and manage",
-    transfer: "Transfer points of this criterion",
     transferDisabled: "This evaluation criterion does not allow transfers.",
     exchangeFrom: "Exchange from this criterion",
     exchangeTo: "Exchange to this criterion",
     exchangeDisabled: "This evaluation criterion does not allow exchanges.",
-    exchangeRates: "Exchange rates",
-    exchangeRatesFrom: "Rates from this criterion",
-    exchangeRatesTo: "Rates to this criterion",
+    allExchangeRates: "View all",
     manage: "Open management",
-    people: "Admins and editors",
     statusChangedBy: "Last deactivated or reactivated by",
     noStatusChange: "Never deactivated or reactivated.",
     monthlySettings: "Monthly evaluation methods",
@@ -548,7 +558,6 @@ export const en = {
   exchangeRates: {
     title: "Exchange rates",
     titleOf: "Exchange rates of “{name}”",
-    backToCriterion: "Back to the evaluation criterion",
     direction: "Direction",
     bothDirections: "Both directions",
     directions: {
@@ -574,9 +583,8 @@ export const en = {
     basicInfo: "Basic information",
     inactiveNotice:
       "This package is inactive. It is excluded from auto-distribution calculations even if registered.",
-    actions: "Register and manage",
     addToOfficial: "Add to official packages",
-    alreadyRegistered: "Already registered as an official package.",
+    alreadyRegistered: "Registered as an official package",
     limitReached: "You can register up to {limit} official packages.",
     manage: "Open management",
     components: "Components",
@@ -585,8 +593,6 @@ export const en = {
       PACKAGE: "Package",
     },
     calculation: "Final evaluation criterion shares",
-    calculationDescription:
-      "Shares after expanding child packages and combining the same criteria. Private criteria are shown with anonymous names.",
   },
   search: {
     query: "Search terms",
@@ -633,7 +639,6 @@ export const en = {
     list: "Search results and pages",
     results: "Search results",
     exchangeRatesOf: "Exchange rates of “{name}”",
-    searchSection: "Search",
     allResults: "See all results for “{q}”",
     destinations: "Go to",
     home: "Home",
@@ -655,8 +660,12 @@ export const en = {
   },
   settings: {
     navigation: "Settings pages",
+    accountGroup: "Account",
+    receiptGroup: "Receiving points",
+    externalAppGroup: "External apps",
+    dataGroup: "Data",
     profileTab: "Profile",
-    pointsTab: "Points and history",
+    pointsTab: "Point visibility",
     profileUrl: "Profile URL",
     viewPublicProfile: "View public profile",
     publicProfileNotice: "Your public profile shows the saved public information.",
@@ -670,11 +679,13 @@ export const en = {
     connectionsPublic: "Show connections",
     historyPublic: "Show history",
     sectionVisibilityNote:
-      'Section settings apply while your profile is public. Set the amounts for each criterion in "Points and history".',
+      'Section settings apply while your profile is public. Set the amounts for each criterion in "Point visibility".',
     displayNameDescription: "1 to 100 characters",
     descriptionDescription: "Up to 500 characters",
   },
   settingsPoints: {
+    balanceColumn: "Show balance",
+    evaluationTotalColumn: "Show total",
     empty: "You have no points in any evaluation criterion.",
     balancePublic: "Show the balance of {name}",
     evaluationTotalPublic: "Show the total evaluation of {name}",
@@ -704,20 +715,17 @@ export const en = {
     alreadyRegistered: "This package is already registered.",
     addNotFound: "The package to add was not found.",
     limitReached: "You can register up to {limit} packages.",
+    findPackages: "Find packages",
     normalizationNote: "Weights are divided by their greatest common divisor when saved.",
   },
   exchange: {
-    formTitle: "Exchange with a form",
     source: "Source criterion",
     target: "Target criterion",
-    basis: "How to specify the amount",
-    bases: {
-      SOURCE_AMOUNT: "Spending limit",
-      TARGET_AMOUNT: "Minimum amount to receive",
-    },
     sourceAmount: "Spending limit",
     targetAmount: "Minimum amount to receive",
-    balanceHint: "Balance: {balance} (spendable: {spendable}, minimum unit: {unit})",
+    balanceHint: "Balance {balance} · Spendable {spendable} · Minimum unit {unit}",
+    spendAll: "Use all",
+    swap: "Swap source and target",
     consumedAmount: "Amount spent",
     receivedAmount: "Amount received",
     multiplier: "Applied rate",
@@ -725,7 +733,6 @@ export const en = {
     unusedSourceAmount: "Unused part of the limit",
     balanceAfter: "Balance after the exchange",
     completed: "Exchanged.",
-    csvTitle: "Exchange in bulk with CSV",
     csvColumns: {
       sourceEvaluationCriterionId: "ID of the source criterion (required)",
       sourceAmount: "Spending limit. Enter either this or targetAmount",
@@ -734,20 +741,19 @@ export const en = {
     },
   },
   transfer: {
-    formTitle: "Transfer with a form",
     criterion: "Criterion to transfer",
     amount: "Amount",
     recipient: "Recipient user ID",
     recipientDescription:
       "Enter the user ID in the recipient's public profile URL, or choose from the search below.",
     recipientSearch: "Search for a recipient",
+    choose: "Choose",
     chooseRecipient: "Choose {name} as the recipient",
     recipientSearchEmpty: "No matching users.",
     recipientNameHidden: "Name not available",
     minimumUnit: "Minimum unit",
     balanceAfter: "Balance after the transfer",
     completed: "Transferred.",
-    csvTitle: "Transfer in bulk with CSV",
     csvColumns: {
       evaluationCriterionId: "ID of the criterion to transfer (required)",
       amount: "Positive amount that is a multiple of the minimum unit (required)",
@@ -775,14 +781,12 @@ export const en = {
     empty: "You have no Accounts connections.",
     origin: "Service origin",
     accountsUserId: "Accounts user ID",
-    status: "Status",
     statuses: {
       PROVIDED: "Provided",
       NOT_PROVIDED: "Not provided",
       NOT_FETCHED: "Not fetched",
     },
     fetchedAt: "Fetched at",
-    externalAccounts: "External accounts",
     externalAccountsEmpty: "No external accounts are provided.",
     accountLinks: "Manage connections in Accounts",
     profile: "Accounts profile",
@@ -833,8 +837,6 @@ export const en = {
   },
   loginMethods: {
     listTitle: "Your sign-in methods",
-    provider: "Provider",
-    addedAt: "Added at",
     noRemoval: "Sign-in methods cannot be removed once added.",
     addTitle: "Add a sign-in method",
     addDescription:
@@ -848,9 +850,7 @@ export const en = {
       "These are the permissions you granted to external apps. Revoking a permission also invalidates the app's refresh tokens, and the app must ask for permission again.",
     empty: "You have not authorized any apps.",
     clientId: "Client ID",
-    scopes: "Granted permissions",
-    grantedAt: "Granted at",
-    updatedAt: "Updated at",
+    grantedAt: "Allowed on {grantedAt}",
     revoke: "Revoke",
     revokeTitle: "Revoke this permission?",
     revokeDescription:
@@ -892,7 +892,6 @@ export const en = {
     registration: "Official packages after restoring",
     registrationTargets: "Packages to register",
     newPackage: "New package",
-    weight: "Weight",
     skipped: "Items not applied",
     skipCodes: {
       POINT_ACCOUNT_NOT_FOUND:
@@ -942,40 +941,30 @@ export const en = {
   managed: {
     types: {
       EVALUATION_CRITERION: {
-        title: "Evaluation criteria you manage",
         create: "Create an evaluation criterion",
         empty: "You do not manage any evaluation criteria.",
       },
       POINT_PACKAGE: {
-        title: "Packages you manage",
         create: "Create a package",
         empty: "You do not manage any packages.",
       },
     },
-    profile: "Profile",
     deleted: {
       EVALUATION_CRITERION: "The evaluation criterion was deleted.",
       POINT_PACKAGE: "The package was deleted.",
     },
     oauthClients: {
-      title: "OAuth clients you manage",
+      title: "OAuth clients",
       empty: "You do not manage any OAuth clients.",
-      manage: "Manage on the developers page",
     },
-    appAdmin: {
-      title: "App administration",
-      announcements: "Send an app-wide announcement",
-      accountsConnections: "Manage Accounts connections",
-    },
+    appAdmin: "App-wide",
   },
   criterionForm: {
-    formTitle: "Create with the form",
-    csvTitle: "Create, update, and delete with CSV",
     name: "Name",
-    descriptionDescription: "Up to 200 characters. Required.",
-    relatedUrlDescription: "Enter up to 20 URLs starting with https://, one per line.",
+    nameDescription: "Up to 30 characters",
+    descriptionDescription: "Up to 200 characters",
+    relatedUrlDescription: "Up to 20 URLs starting with https://, one per line",
     statuses: { ACTIVE: "Active", INACTIVE: "Inactive" },
-    isPublic: "Make public",
     visibility: "Visibility",
     public: "Public",
     private: "Private",
@@ -1005,20 +994,21 @@ export const en = {
     },
   },
   manage: {
-    before: "Before: ",
-    after: "After: ",
+    item: "Item",
+    before: "Before",
+    after: "After",
+    changes: "Changed items",
     action: "Operation",
     actions: { CREATE: "Create", UPDATE: "Update", DELETE: "Delete" },
     titleOf: "Manage {name}",
     tabs: "Management tabs",
     record: "Creation and update records",
-    settings: "Change settings",
-    viewProfile: "View the public profile",
+    viewProfile: "Public profile",
     saved: "The settings were saved.",
     noChanges: "No items were changed.",
   },
   packageForm: {
-    descriptionDescription: "Up to 500 characters. Can be left blank.",
+    descriptionDescription: "Up to 500 characters (optional)",
     componentsDescription:
       "Enter up to 1,000 evaluation criterion or child package IDs with integer weights of 1 or more, in display order. Weights are divided by their greatest common divisor when saved. You can newly add public items or private items you manage.",
     componentType: "Type of item {index}",
@@ -1093,6 +1083,7 @@ export const en = {
     lastAdminNotice:
       " You are the last administrator, so only app administrators can manage it afterward.",
     remove: "Remove {name}",
+    removeShort: "Remove",
     removeTitle: "Remove the administrator?",
     removeDescription: "{name} will be removed from the administrators and notified.",
     notices: {
@@ -1103,9 +1094,7 @@ export const en = {
   },
   directEvaluations: {
     description:
-      "Registered evaluations cannot be edited. To change an amount, register the difference as a new evaluation. To move it to another criterion or month, register an opposite-sign evaluation that cancels the original and a new one at the destination.",
-    formTitle: "Register with the form (up to 100 for this criterion)",
-    csvTitle: "Register with CSV (up to 1,000 rows across criteria)",
+      "Registered evaluations cannot be edited. To change an amount, register the difference as a new evaluation. To move it to another criterion or month, register an opposite-sign evaluation that cancels the original and a new one at the destination. You can register up to 100 evaluations for this criterion with the form, or up to 1,000 rows across criteria with CSV.",
     fields: {
       recipientType: "Recipient type of entry {index}",
       profileUrls: "Profile URLs of entry {index}",
@@ -1178,8 +1167,6 @@ export const en = {
     kind: "Type",
     initialAmount: "Initial amount",
     currentAmount: "Current amount",
-    recipientUserId: "Recipient who received it",
-    receivedAt: "Received at",
     memo: "Memo",
     actorUserId: "Operator",
     requestId: "Request ID",
@@ -1190,8 +1177,9 @@ export const en = {
       "Months without a setting use direct evaluation. Substitution months evaluate by multiplying the source criterion's evaluations by a coefficient. Changes and recalculations are committed after previewing everyone's changes.",
     currentTitle: "Current monthly settings",
     formTitle: "Change and recalculate (up to 12 months)",
-    csvTitle: "Change and recalculate with CSV",
+    formEmpty: "Select the months to change or recalculate.",
     edit: "Recalculate or change {month}",
+    editShort: "Recalculate or change",
     item: "Item {index}",
     fields: {
       evaluationMonth: "Evaluation month of item {index}",
@@ -1239,13 +1227,13 @@ export const en = {
     description:
       "The target criterion's administrators set the rate and whether it is active. Source criterion administrators can only delete rates. Rates can be set even for criteria that do not allow exchanges or are inactive.",
     formTitle: "Change exchange rates (up to 100)",
-    csvTitle: "Set and delete with CSV",
     multiplierOf: "Rate of {pair}",
     statusOf: "Status of {pair}",
     removeOf: "Delete {pair}",
     deleteOnly:
       "The target criterion's administrators set this rate. As the source, you can only delete it.",
     add: "Add an exchange rate",
+    addShort: "Add",
     directions: {
       TO_THIS: "From another criterion to this one",
       FROM_THIS: "From this criterion to another one",
@@ -1325,8 +1313,6 @@ export const en = {
     receivedAt: "Received at",
     related: "Related pages",
     amounts: "Changes by evaluation criterion",
-    managedTargets: "Managed items",
-    backToList: "Back to notifications",
     pointResultTitle: "Point changes from {operation}",
     operations: {
       DIRECT_EVALUATION: "direct evaluation",
@@ -1359,9 +1345,7 @@ export const en = {
     },
   },
   announcements: {
-    formTitle: "Send an announcement",
-    description:
-      "Choose the audience and enter a title and body in at least one of Japanese and English. You confirm the number of recipients before sending.",
+    description: "Enter a title and body in at least one of Japanese and English.",
     audience: "Audience",
     audiences: {
       CO_ADMINS: "Co-administrators",
@@ -1386,8 +1370,7 @@ export const en = {
     sent: "The announcement was sent to {count} people.",
     sentTitle: "Sent announcements",
     sentEmpty: "No announcements have been sent.",
-    sentAt: "Sent at",
-    sender: "Sender user ID",
+    sentDetail: "{sentAt} · {audience} · {people} · Sent by {sender}",
   },
   developer: {
     description:
@@ -1418,6 +1401,10 @@ export const en = {
     settingsOf: "Settings for {name}",
     tabs: { settings: "Settings", admins: "Administrators", announcements: "Announcements" },
     jwksNotice: "The app updates its public keys with the standard rotate-keys endpoint.",
+    usageTitle: "Suspend or delete",
+    pauseShort: "Suspend",
+    pauseSummary:
+      "Stops new authorizations and token issuance and refresh. The registration and users' consents remain.",
     pause: "Suspend",
     pauseTitle: "Suspend this OAuth client?",
     pauseDescription:
@@ -1425,6 +1412,9 @@ export const en = {
     resume: "Resume",
     paused: "The OAuth client was suspended.",
     resumed: "The OAuth client was resumed.",
+    deleteShort: "Delete",
+    deleteSummary:
+      "Deletes the Client ID, the registration, and users' consents and tokens. You cannot undo this.",
     delete: "Delete",
     deleteTitle: "Delete this OAuth client?",
     deleteDescription:
@@ -1433,8 +1423,6 @@ export const en = {
     left: "You left the administrators of the OAuth client.",
   },
   accountsConnectionsAdmin: {
-    description:
-      "Register the Accounts services that users can connect to. After adding one, register the shown information in Accounts, then enter the issued Client ID to activate it.",
     createTitle: "Add a connection",
     origin: "Origin",
     originDescription:
@@ -1443,7 +1431,6 @@ export const en = {
     displayNameDescription: "The name users see when choosing a connection. 1 to 100 characters",
     create: "Add",
     created: "The connection was added. Register the shown information in Accounts.",
-    listTitle: "Connections",
     empty: "There are no connections.",
     statuses: {
       PENDING_CLIENT_REGISTRATION: "Awaiting registration",
@@ -1467,9 +1454,6 @@ export const en = {
     withdrawDescription:
       "This withdraws the connection and deletes users' links and the stored private keys. Confirmed points and history remain. A withdrawn connection cannot be activated again.",
     withdrawn: "The connection was withdrawn.",
-  },
-  adminAnnouncements: {
-    description: "Send an announcement to app administrators and all active users.",
   },
   confirmDialog: {
     cancel: "Cancel",
@@ -1520,8 +1504,8 @@ export const en = {
         "You can check the confirmed rows in the current monthly settings of the criterion's management page.",
       "exchange-rates":
         "You can check whether it was applied in the exchange rates tab of the criterion's management page.",
-      transfers: 'You can check the confirmed rows in the history under "Points and history".',
-      exchanges: 'You can check the confirmed rows in the history under "Points and history".',
+      transfers: 'You can check the confirmed rows in "History".',
+      exchanges: 'You can check the confirmed rows in "History".',
     },
     completed: "Confirmed {count} rows.",
     waitingRetry: "Sending the rest in {seconds} seconds.",

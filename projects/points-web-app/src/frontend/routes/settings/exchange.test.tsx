@@ -1,5 +1,5 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { delay, HttpResponse } from "msw";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -60,6 +60,13 @@ function csvFile(name = "exchanges.csv") {
 }
 
 /**
+ * CSVの入力へ切り替える。
+ */
+async function openCsv(user: UserEvent) {
+  await user.click(await screen.findByRole("tab", { name: "CSV" }));
+}
+
+/**
  * CSVのファイルの選択欄を返す。
  * 画面の読み込みを待ってから、ファイルを選ぶボタンが持つ選択欄を返す。
  */
@@ -93,7 +100,7 @@ describe("ポイントの交換のフォーム", () => {
     });
     renderRoute("/settings/exchange?source=criterion_1&target=criterion_9");
 
-    expect(await screen.findByText(/残高：100.5（使える額：100.5、最小単位：0.5）/)).toBeTruthy();
+    expect(await screen.findByText("残高 100.5・使える額 100.5・最小単位 0.5")).toBeTruthy();
     expect(screen.getByRole("button", { name: /ID：criterion_9/ })).toBeTruthy();
     await user.type(screen.getByLabelText("消費上限"), "3");
     await user.click(screen.getByRole("button", { name: "確認する" }));
@@ -122,7 +129,7 @@ describe("ポイントの交換のフォーム", () => {
     expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/);
   });
 
-  it("希望額指定では、希望最低受取額として送る", async () => {
+  it("交換先の欄に入力すると、交換元の欄を空にし、希望最低受取額として送る", async () => {
     const user = userEvent.setup();
     signIn();
     const previews = mockApi("/me/exchanges/preview", () =>
@@ -130,8 +137,12 @@ describe("ポイントの交換のフォーム", () => {
     );
     renderRoute("/settings/exchange?source=criterion_1&target=criterion_2");
 
-    await user.click(await screen.findByRole("radio", { name: "受け取りたい最低額を指定" }));
-    await user.type(screen.getByLabelText("希望最低受取額"), "1.1");
+    const sourceAmount = await screen.findByLabelText<HTMLInputElement>("消費上限");
+    const targetAmount = screen.getByLabelText<HTMLInputElement>("希望最低受取額");
+    await user.type(sourceAmount, "3");
+    await user.type(targetAmount, "1.1");
+    expect(sourceAmount.value).toBe("");
+    expect(targetAmount.value).toBe("1.1");
     await user.click(screen.getByRole("button", { name: "確認する" }));
 
     await waitFor(() =>
@@ -140,6 +151,55 @@ describe("ポイントの交換のフォーム", () => {
           sourceEvaluationCriterionId: "criterion_1",
           targetEvaluationCriterionId: "criterion_2",
           targetAmount: "1.1",
+        },
+      ]),
+    );
+  });
+
+  it("「すべて使う」は、交換先の欄を空にし、使える額を消費上限として送る", async () => {
+    const user = userEvent.setup();
+    signIn();
+    const previews = mockApi("/me/exchanges/preview", () =>
+      HttpResponse.json(bodyOf(exchangePreviewFactory.build())),
+    );
+    renderRoute("/settings/exchange?source=criterion_1&target=criterion_2");
+
+    const targetAmount = await screen.findByLabelText<HTMLInputElement>("希望最低受取額");
+    await user.type(targetAmount, "1.1");
+    await user.click(screen.getByRole("button", { name: "すべて使う" }));
+    expect(screen.getByLabelText<HTMLInputElement>("消費上限").value).toBe("100.5");
+    expect(targetAmount.value).toBe("");
+    await user.click(screen.getByRole("button", { name: "確認する" }));
+
+    await waitFor(() =>
+      expect(previews).toEqual([
+        {
+          sourceEvaluationCriterionId: "criterion_1",
+          targetEvaluationCriterionId: "criterion_2",
+          sourceAmount: "100.5",
+        },
+      ]),
+    );
+  });
+
+  it("交換元と交換先を入れ替えると、入れ替えた評価軸で送る", async () => {
+    const user = userEvent.setup();
+    signIn();
+    const previews = mockApi("/me/exchanges/preview", () =>
+      HttpResponse.json(bodyOf(exchangePreviewFactory.build())),
+    );
+    renderRoute("/settings/exchange?source=criterion_1&target=criterion_2");
+
+    await user.type(await screen.findByLabelText("消費上限"), "3");
+    await user.click(screen.getByRole("button", { name: "交換元と交換先を入れ替える" }));
+    await user.click(screen.getByRole("button", { name: "確認する" }));
+
+    await waitFor(() =>
+      expect(previews).toEqual([
+        {
+          sourceEvaluationCriterionId: "criterion_2",
+          targetEvaluationCriterionId: "criterion_1",
+          sourceAmount: "3",
         },
       ]),
     );
@@ -300,6 +360,7 @@ describe("ポイントの交換のCSV", () => {
     vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     renderRoute("/settings/exchange");
+    await openCsv(user);
 
     await user.click(await screen.findByRole("button", { name: "テンプレートをダウンロード" }));
 
@@ -327,6 +388,7 @@ describe("ポイントの交換のCSV", () => {
       ]),
     );
     renderRoute("/settings/exchange");
+    await openCsv(user);
 
     await user.upload(await fileInput(), csvFile("first.csv"));
     const alert = await screen.findByRole("alert");
@@ -345,8 +407,28 @@ describe("ポイントの交換のCSV", () => {
     ).toBeTruthy();
     expect(screen.queryByText(/3行目のsourceAmount/)).toBeNull();
     expect(screen.getByText("2, 3行目（合計 6）")).toBeTruthy();
-    expect(screen.getByText("開発: 増加 0 / 減少 -4")).toBeTruthy();
+    expect(
+      within(screen.getByRole("table", { name: "評価軸ごとの増減の合計" }))
+        .getAllByRole("row")
+        .map((row) => within(row).queryAllByRole("cell").at(-1)?.textContent),
+    ).toEqual([undefined, "-4", "0"]);
     expect(previews.map((body) => (body.file as File).name)).toEqual(["first.csv", "second.csv"]);
+  });
+
+  it("確認から入力に戻ると、選んだファイルを外し、ファイルの選択を示す", async () => {
+    const user = userEvent.setup();
+    signIn();
+    mockApi("/csv-imports/exchanges/preview", () => HttpResponse.json(bodyOf(csvPreview)));
+    renderRoute("/settings/exchange");
+    await openCsv(user);
+
+    await user.upload(await fileInput(), csvFile());
+    const confirmation = await screen.findByRole("region", { name: "内容の確認" });
+    expect(within(confirmation).getByText("exchanges.csv・2行")).toBeTruthy();
+    await user.click(within(confirmation).getByRole("button", { name: "入力に戻る" }));
+
+    expect(screen.getByRole("button", { name: "CSVファイルを選ぶ" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "内容の確認" })).toBeNull();
   });
 
   it("確定がINCOMPLETEなら同じキーで自動で再送し、完了したら確定した行数を示す", async () => {
@@ -360,6 +442,7 @@ describe("ポイントの交換のCSV", () => {
       return sequentialCommit(keys.length);
     });
     renderRoute("/settings/exchange");
+    await openCsv(user);
 
     await user.upload(await fileInput(), csvFile());
     const commitButton = await screen.findByRole("button", { name: "確定する" });
@@ -390,6 +473,7 @@ describe("ポイントの交換のCSV", () => {
       return keys.length === 2 ? HttpResponse.error() : sequentialCommit(keys.length);
     });
     renderRoute("/settings/exchange");
+    await openCsv(user);
 
     await user.upload(await fileInput(), csvFile());
     await user.click(await screen.findByRole("button", { name: "確定する" }));
@@ -416,6 +500,7 @@ describe("ポイントの交換のCSV", () => {
       return keys.length === 1 ? HttpResponse.error() : sequentialCommit(2);
     });
     renderRoute("/settings/exchange");
+    await openCsv(user);
 
     await user.upload(await fileInput(), csvFile());
     await user.click(await screen.findByRole("button", { name: "確定する" }));
@@ -447,13 +532,16 @@ describe("ポイントの交換のCSV", () => {
           );
     });
     renderRoute("/settings/exchange");
+    await openCsv(user);
 
     await user.upload(await fileInput(), csvFile());
     await user.click(await screen.findByRole("button", { name: "確定する" }));
     expect(
       await screen.findByText(/2行目まで確定しました。残りの行は確定していません。/),
     ).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "同じファイルで再送" }));
+    const resend = screen.getByRole("button", { name: "同じファイルで再送" });
+    expect(document.activeElement).toBe(resend);
+    await user.click(resend);
 
     expect(await screen.findByText("2行を確定しました。")).toBeTruthy();
     expect(keys[1]).toBe(keys[0]);
@@ -484,6 +572,7 @@ describe("ポイントの交換のCSV", () => {
           );
     });
     renderRoute("/settings/exchange");
+    await openCsv(user);
 
     await user.upload(await fileInput(), csvFile());
     await user.click(await screen.findByRole("button", { name: "確定する" }));
@@ -511,6 +600,7 @@ describe("ポイントの交換のCSV", () => {
       problemResponse(409, { code: "CONFIRMATION_CHANGED", lastCompletedRow: 2 }),
     );
     renderRoute("/settings/exchange");
+    await openCsv(user);
 
     await user.upload(await fileInput(), csvFile());
     await user.click(await screen.findByRole("button", { name: "確定する" }));
@@ -553,6 +643,7 @@ describe("ポイントの交換のCSV", () => {
     renderRoute("/settings/exchange");
 
     expect(await screen.findByText("未完了のCSVがあります")).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "CSV" }).getAttribute("aria-selected")).toBe("true");
     expect(screen.getByText(/前に確定を始めたCSV（5行）が未完了です。/)).toBeTruthy();
     await user.upload(await fileInput(), csvFile());
 

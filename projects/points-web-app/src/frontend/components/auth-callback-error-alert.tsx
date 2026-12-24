@@ -12,11 +12,10 @@ export function AuthCallbackErrorAlert({
   title,
   message,
   code,
-  className,
-}: Readonly<{ title: string; message?: string; code: string; className?: string }>) {
+}: Readonly<{ title: string; message?: string; code: string }>) {
   const messages = useMessages();
   return (
-    <Alert status="danger" role="alert" className={className}>
+    <Alert status="danger" role="alert">
       <Alert.Indicator />
       <Alert.Content>
         <Alert.Title>{title}</Alert.Title>

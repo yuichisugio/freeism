@@ -25,7 +25,9 @@ test("JavaScript・CSSを読み込み、画面からAPIを呼んでホームを�
 
   expect((await sessionResponse).status()).toBe(200);
   await expect(
-    page.getByRole("main").getByRole("heading", { level: 1, name: "Freeism Points" }),
+    page
+      .getByRole("main")
+      .getByRole("heading", { level: 1, name: "貢献への評価を、ポイントとして記録する。" }),
   ).toBeVisible();
   expect(await page.evaluate(() => document.styleSheets.length)).toBeGreaterThan(0);
   expect(failedAssets).toEqual([]);
@@ -45,7 +47,9 @@ test("JavaScriptが無効なら案内を表示し、有効にして読み込み�
 
   await page.goto("/");
   await expect(
-    page.getByRole("main").getByRole("heading", { level: 1, name: "Freeism Points" }),
+    page
+      .getByRole("main")
+      .getByRole("heading", { level: 1, name: "貢献への評価を、ポイントとして記録する。" }),
   ).toBeVisible();
   await page.goto("/terms");
   await expect(page.getByRole("heading", { level: 1, name: "利用規約" })).toBeVisible();

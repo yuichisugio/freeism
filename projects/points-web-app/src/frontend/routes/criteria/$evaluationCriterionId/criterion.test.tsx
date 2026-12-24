@@ -1,7 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { describe, expect, it } from "vite-plus/test";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import {
   bodyOf,
@@ -12,6 +12,7 @@ import {
 import { mockSignedIn, server } from "../../../test/support/msw-server";
 import {
   evaluationCriterionFactory,
+  exchangeRateFactory,
   searchResultFactory,
 } from "../../../test/support/public-factories";
 import { renderRoute } from "../../../test/support/render-route";
@@ -22,6 +23,12 @@ import { renderRoute } from "../../../test/support/render-route";
  * @see ./index.tsx
  */
 describe("評価軸のプロフィール", () => {
+  beforeEach(() => {
+    mockApi("/evaluation-criteria/:evaluationCriterionId/exchange-rates", () =>
+      HttpResponse.json(bodyOf([])),
+    );
+  });
+
   it("非公開の人物と代用元を隠し、月別設定と停止中の案内を表示する", async () => {
     const criterion = evaluationCriterionFactory.build({
       id: "criterion_1",
@@ -44,14 +51,16 @@ describe("評価軸のプロフィール", () => {
 
     expect(await screen.findByRole("heading", { level: 1, name: "開発" })).toBeTruthy();
     expect(screen.getByText(/この評価軸は停止中です。/)).toBeTruthy();
-    const people = await screen.findByRole("region", { name: "管理者と更新者" });
-    expect(within(people).getAllByText("非公開のユーザー")).toHaveLength(2);
-    expect(within(people).getByText("停止・再開の記録はありません。")).toBeTruthy();
-    expect(within(people).queryByRole("link")).toBeNull();
+    const admins = screen.getByRole("region", { name: "管理者" });
+    expect(within(admins).getByText("非公開のユーザー")).toBeTruthy();
+    expect(within(admins).queryByRole("link")).toBeNull();
+    const basicInfo = screen.getByRole("region", { name: "基本情報" });
+    expect(within(basicInfo).getByText("非公開のユーザー")).toBeTruthy();
+    expect(within(basicInfo).getByText("停止・再開の記録はありません。")).toBeTruthy();
     const monthly = await screen.findByRole("region", { name: "月別の評価方式" });
     const items = within(monthly).getAllByRole("listitem");
     expect(items.map((item) => item.textContent)).toEqual([
-      "2026-10代用評価代用元は非公開係数：0.5",
+      "2026-10代用元は非公開係数：0.5代用評価",
       "2026-09直接評価",
     ]);
   });
@@ -76,20 +85,10 @@ describe("評価軸のプロフィール", () => {
     mockApi("/evaluation-criteria/criterion_3", () => HttpResponse.json(bodyOf(criterion)));
     renderRoute("/criteria/criterion_3");
 
-    const actions = await screen.findByRole("region", { name: "利用と管理" });
-    const transfer = within(actions).getByRole("button", { name: "この評価軸のポイントを譲渡" });
+    const transfer = await screen.findByRole("button", { name: "譲渡" });
     expect(transfer.hasAttribute("disabled")).toBe(true);
-    expect(within(actions).getByText("この評価軸は譲渡を許可していません。")).toBeTruthy();
-    expect(
-      within(actions)
-        .getAllByRole("link")
-        .map((link) => link.getAttribute("href")),
-    ).toEqual([
-      "/criteria/criterion_3/exchange-rates",
-      "/criteria/criterion_3/exchange-rates?direction=SOURCE",
-      "/criteria/criterion_3/exchange-rates?direction=TARGET",
-    ]);
-    await user.click(within(actions).getByRole("button", { name: "この評価軸から交換" }));
+    expect(screen.getByText("この評価軸は譲渡を許可していません。")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "この評価軸から交換" }));
 
     expect(await screen.findByRole("dialog", { name: "ログイン" })).toBeTruthy();
   });
@@ -104,13 +103,17 @@ describe("評価軸のプロフィール", () => {
     const credentialsOf = spyApiCredentials();
     renderRoute("/criteria/criterion_4");
 
-    const actions = await screen.findByRole("region", { name: "利用と管理" });
+    const main = await screen.findByRole("main");
     expect(
-      (await within(actions).findByRole("link", { name: "管理画面を開く" })).getAttribute("href"),
+      (await within(main).findByRole("link", { name: "管理画面を開く" })).getAttribute("href"),
     ).toBe("/criteria/criterion_4/manage");
-    expect(
-      within(actions).getByRole("link", { name: "この評価軸から交換" }).getAttribute("href"),
-    ).toBe("/settings/exchange?source=criterion_4");
+    for (const [name, href] of [
+      ["譲渡", "/settings/transfer?criterion=criterion_4"],
+      ["この評価軸から交換", "/settings/exchange?source=criterion_4"],
+      ["この評価軸へ交換", "/settings/exchange?target=criterion_4"],
+    ]) {
+      expect(within(main).getByRole("link", { name }).getAttribute("href")).toBe(href);
+    }
     expect(searchBodies[0]).toEqual({
       types: ["EVALUATION_CRITERION"],
       ids: ["criterion_4"],
@@ -118,6 +121,35 @@ describe("評価軸のプロフィール", () => {
     });
     expect(credentialsOf("/evaluation-criteria/criterion_4")).toEqual(["omit"]);
     expect(credentialsOf("/search")).toEqual(["same-origin"]);
+  });
+
+  it("交換倍率は、Cookieを送らない取得の先頭の5件と、一覧の画面への導線を表示する", async () => {
+    mockApi("/evaluation-criteria/criterion_8", () =>
+      HttpResponse.json(bodyOf(evaluationCriterionFactory.build({ id: "criterion_8" }))),
+    );
+    mockApi("/evaluation-criteria/criterion_8/exchange-rates", () =>
+      HttpResponse.json(
+        bodyOf(
+          Array.from({ length: 6 }, (_, index) =>
+            exchangeRateFactory.build({
+              source: { evaluationCriterionId: "criterion_8", name: "開発" },
+              target: { evaluationCriterionId: `target_${index}`, name: `交換先${index}` },
+            }),
+          ),
+        ),
+      ),
+    );
+    const credentialsOf = spyApiCredentials();
+    renderRoute("/criteria/criterion_8");
+
+    const rates = await screen.findByRole("region", { name: "交換倍率" });
+    const items = await within(rates).findAllByRole("listitem");
+    expect(items).toHaveLength(5);
+    expect(items[0]!.textContent).toContain("× 1.5");
+    expect(within(rates).getByRole("link", { name: "すべて見る" }).getAttribute("href")).toBe(
+      "/criteria/criterion_8/exchange-rates",
+    );
+    expect(credentialsOf("/evaluation-criteria/criterion_8/exchange-rates")).toEqual(["omit"]);
   });
 
   it("存在しない・非公開の評価軸は、見つからない画面を表示する", async () => {
@@ -143,11 +175,12 @@ describe("評価軸のプロフィール", () => {
     mockApi("/evaluation-criteria/criterion_5", () => HttpResponse.json(bodyOf(criterion)));
     renderRoute("/criteria/criterion_5");
 
-    const actions = await screen.findByRole("region", { name: "利用と管理" });
-    expect(within(actions).queryByRole("button", { name: "この評価軸から交換" })).toBeNull();
-    expect(within(actions).getAllByLabelText("読み込み中")).toHaveLength(3);
+    await screen.findByText("表示できる交換倍率はありません。");
+    const main = screen.getByRole("main");
+    expect(within(main).queryByRole("button", { name: "この評価軸から交換" })).toBeNull();
+    expect(within(main).getByLabelText("読み込み中")).toBeTruthy();
     releaseSession();
-    expect(await within(actions).findByRole("button", { name: "この評価軸から交換" })).toBeTruthy();
+    expect(await within(main).findByRole("button", { name: "この評価軸から交換" })).toBeTruthy();
   });
 
   it("対象月は入力の途中では誤りを出さず、絞り込む時に形を検査して、正しい月だけをURLへ書く", async () => {
@@ -182,7 +215,7 @@ describe("評価軸のプロフィール", () => {
     await user.click(await screen.findByRole("button", { name: /次のページ/ }));
 
     await expect.poll(() => router.state.location.search).toEqual({ page: 2 });
-    expect(screen.getByRole("region", { name: "基本情報と設定" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "基本情報" })).toBeTruthy();
     expect(screen.getByText("1ページ目")).toBeTruthy();
     expect(screen.queryByLabelText("読み込み中")).toBeNull();
     releaseSecondPage();

@@ -1,6 +1,17 @@
-import { Alert, Button, Spinner } from "@heroui/react";
+import {
+  Alert,
+  Button,
+  buttonVariants,
+  Card,
+  Chip,
+  Label,
+  ListBox,
+  Select,
+  Spinner,
+} from "@heroui/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { ExternalLink as ExternalLinkIcon, Link as LinkIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useState } from "react";
 
 import type { AccountsConnection } from "../../../shared/contracts/accounts-connections";
@@ -8,25 +19,28 @@ import { ACCOUNTS_PROVIDER_ID_PREFIX } from "../../../shared/contracts/auth";
 import type { ClaimPreview, ClaimResult } from "../../../shared/contracts/claims";
 import type { SuccessBody } from "../../../shared/contracts/success-body";
 import type { ProfileConnectionItem } from "../../../shared/contracts/user-profile";
-import { formatAmountForDisplay } from "../../../shared/utils/amount-display";
 import { ApiError } from "../../api/api-client";
 import { authClient } from "../../auth/auth-client";
 import { authRequest } from "../../auth/auth-request";
 import { useLinkSocial } from "../../auth/use-link-social";
+import { Amount, DeltaAmount } from "../../components/amount";
 import { AuthCallbackErrorAlert } from "../../components/auth-callback-error-alert";
 import { ConfirmActionButton } from "../../components/confirm-action-button";
 import {
   CompletionNotice,
   ConfirmationPanel,
+  FormActions,
   WarningNotice,
 } from "../../components/confirmation-panel";
+import { DataTable } from "../../components/data-table";
 import { ExternalAccountList } from "../../components/external-accounts";
-import { FilterSelect } from "../../components/filter-select";
+import { IconMark } from "../../components/icon-mark";
 import { LoadState } from "../../components/load-state";
 import { ProblemMessage } from "../../components/problem-message";
+import { EmptyNotice } from "../../components/row-list";
 import { SettingsLayout } from "../../components/settings-layout";
-import { ExternalLink, FieldList, ProfileSection } from "../../components/target-display";
-import { formatDateTime, formatDeltaAmount } from "../../i18n/format";
+import { CriterionLink, FieldList, ProfileSection } from "../../components/target-display";
+import { formatDateTime } from "../../i18n/format";
 import {
   type AccountsLinkErrorKind,
   formatMessage,
@@ -232,42 +246,31 @@ function ConnectionsView({ userId }: Readonly<{ userId: string }>) {
         />
       )}
       {link.error !== null && <ProblemMessage error={link.error} />}
-      <ProfileSection title={messages.connections.linkTitle}>
-        <p className="text-sm">{messages.connections.linkDescription}</p>
-        <LoadState
-          query={connections}
-          isEmpty={({ data }) => data.length === 0}
-          empty={<p className="text-sm">{messages.connections.noServices}</p>}
-        >
-          {({ data }) => (
-            <LinkForm
-              connections={data}
-              isStarting={link.isStarting}
-              onLink={(connectionId) => link.start(`${ACCOUNTS_PROVIDER_ID_PREFIX}${connectionId}`)}
-            />
-          )}
-        </LoadState>
-      </ProfileSection>
-      <ProfileSection title={messages.connections.listTitle}>
+      <ProfileSection
+        title={messages.connections.listTitle}
+        action={
+          items.length > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              isDisabled={!isReady || activeItems.length === 0}
+              isPending={queue.length > 0}
+              onPress={() => setRun({ ended: [], stoppedOrigins: [] })}
+            >
+              {messages.connections.refresh}
+            </Button>
+          )
+        }
+      >
         <LoadState
           query={profile}
           isEmpty={() => items.length === 0}
-          empty={<p className="text-sm">{messages.connections.empty}</p>}
+          empty={<EmptyNotice>{messages.connections.empty}</EmptyNotice>}
         >
           {() => (
             <>
-              <p className="text-sm">{messages.connections.refreshDescription}</p>
-              <div>
-                <Button
-                  variant="secondary"
-                  isDisabled={!isReady || activeItems.length === 0}
-                  isPending={queue.length > 0}
-                  onPress={() => setRun({ ended: [], stoppedOrigins: [] })}
-                >
-                  {messages.connections.refresh}
-                </Button>
-              </div>
-              <ul aria-label={messages.connections.listTitle} className="divide-y divide-separator">
+              <p className="text-[13px] text-muted">{messages.connections.refreshDescription}</p>
+              <ul aria-label={messages.connections.listTitle} className="flex flex-col gap-3">
                 {items.map((item) => {
                   const connectionId = connectionIds.get(item.accountsOrigin);
                   return (
@@ -302,6 +305,21 @@ function ConnectionsView({ userId }: Readonly<{ userId: string }>) {
           )}
         </LoadState>
       </ProfileSection>
+      <ProfileSection title={messages.connections.linkTitle}>
+        <LoadState
+          query={connections}
+          isEmpty={({ data }) => data.length === 0}
+          empty={<EmptyNotice>{messages.connections.noServices}</EmptyNotice>}
+        >
+          {({ data }) => (
+            <LinkForm
+              connections={data}
+              isStarting={link.isStarting}
+              onLink={(connectionId) => link.start(`${ACCOUNTS_PROVIDER_ID_PREFIX}${connectionId}`)}
+            />
+          )}
+        </LoadState>
+      </ProfileSection>
     </>
   );
 }
@@ -323,20 +341,41 @@ function LinkForm({
   const [selected, setSelected] = useState<string | null>(null);
   const connectionId = selected ?? connections[0]!.id;
   return (
-    <div className="flex flex-wrap items-end gap-2">
-      <FilterSelect
-        label={messages.connections.service}
+    <Card>
+      <Select
         value={connectionId}
-        options={connections.map(({ id, displayName, origin }) => ({
-          value: id,
-          label: formatMessage(messages.common.nameWithId, { name: displayName, id: origin }),
-        }))}
-        onChange={setSelected}
-      />
-      <Button isDisabled={isStarting} onPress={() => onLink(connectionId)}>
-        {messages.connections.link}
-      </Button>
-    </div>
+        onChange={(key) => setSelected(key as string)}
+        className="w-full"
+      >
+        <Label>{messages.connections.service}</Label>
+        <Select.Trigger>
+          <Select.Value />
+          <Select.Indicator />
+        </Select.Trigger>
+        <Select.Popover>
+          <ListBox>
+            {connections.map(({ id, displayName, origin }) => {
+              const name = formatMessage(messages.common.nameWithId, {
+                name: displayName,
+                id: origin,
+              });
+              return (
+                <ListBox.Item key={id} id={id} textValue={name}>
+                  {name}
+                  <ListBox.ItemIndicator />
+                </ListBox.Item>
+              );
+            })}
+          </ListBox>
+        </Select.Popover>
+      </Select>
+      <p className="text-[13px] text-muted">{messages.connections.linkDescription}</p>
+      <FormActions>
+        <Button isDisabled={isStarting} onPress={() => onLink(connectionId)}>
+          {messages.connections.link}
+        </Button>
+      </FormActions>
+    </Card>
   );
 }
 
@@ -420,88 +459,132 @@ function ConnectionEntry({
   }, [isTurn, isFollowingUp]);
 
   return (
-    <li className="flex flex-col gap-3 py-4">
-      <FieldList
-        fields={[
-          [messages.userProfile.accountsService, item.accountsServiceName],
-          [messages.connections.origin, item.accountsOrigin],
-          [messages.connections.accountsUserId, item.accountsUserId],
-          [
-            messages.connections.status,
-            messages.connections.statuses[item.provisionStatus ?? "NOT_FETCHED"],
-          ],
-          [
-            messages.connections.fetchedAt,
-            item.externalAccountsFetchedAt == null
-              ? null
-              : formatDateTime(item.externalAccountsFetchedAt),
-          ],
-        ]}
-      />
-      <p className="flex flex-wrap gap-4 text-sm">
-        <ExternalLink href={`${item.accountsOrigin}/account-links`}>
-          {messages.connections.accountLinks}
-        </ExternalLink>
-        <ExternalLink href={item.accountsProfileUrl}>{messages.connections.profile}</ExternalLink>
-      </p>
-      {item.externalAccounts !== null && (
-        <div className="flex flex-col gap-1">
-          <h3 className="text-sm font-bold">{messages.connections.externalAccounts}</h3>
-          {item.externalAccounts.length === 0 ? (
-            <p className="text-sm">{messages.connections.externalAccountsEmpty}</p>
-          ) : (
-            <ExternalAccountList accounts={item.externalAccounts} />
-          )}
+    <li className="divide-y divide-separator rounded-3xl border border-border bg-surface *:p-4.5">
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <IconMark>
+            <LinkIcon />
+          </IconMark>
+          <h3 className="mr-auto min-w-0 font-semibold wrap-anywhere">
+            {item.accountsServiceName}
+          </h3>
+          <Chip size="sm" color={item.provisionStatus === "PROVIDED" ? "success" : "default"}>
+            {messages.connections.statuses[item.provisionStatus ?? "NOT_FETCHED"]}
+          </Chip>
         </div>
-      )}
-      {onRelink === undefined && <p className="text-sm">{messages.connections.inactive}</p>}
-      <div className="flex flex-wrap gap-2">
-        {onRelink !== undefined && (
-          <>
-            <Button
-              isDisabled={isRunning || commit.isPending || operation.request !== null}
-              onPress={() => {
-                setResult(null);
-                operation.start({ accountsLinkId: item.id });
-              }}
-            >
-              {messages.connections.claim}
-            </Button>
-            <Button variant="secondary" isDisabled={isLinkStarting} onPress={onRelink}>
-              {messages.connections.relink}
-            </Button>
-          </>
+        <FieldList
+          fields={[
+            [
+              messages.connections.origin,
+              <span key="origin" className="font-mono text-[13px]">
+                {item.accountsOrigin}
+              </span>,
+            ],
+            [
+              messages.connections.accountsUserId,
+              <span key="accountsUserId" className="font-mono text-[13px]">
+                {item.accountsUserId}
+              </span>,
+            ],
+            [
+              messages.connections.fetchedAt,
+              item.externalAccountsFetchedAt == null
+                ? messages.connections.statuses.NOT_FETCHED
+                : formatDateTime(item.externalAccountsFetchedAt),
+            ],
+          ]}
+        />
+        {onRelink === undefined && (
+          <Alert status="warning">
+            <Alert.Indicator />
+            <Alert.Content>
+              <Alert.Title>{messages.connections.inactive}</Alert.Title>
+            </Alert.Content>
+          </Alert>
         )}
-        <ConfirmActionButton
-          label={messages.connections.unlink}
-          title={messages.connections.unlinkTitle}
-          description={messages.connections.unlinkDescription}
-          isPending={unlink.isPending}
-          isDisabled={commit.isPending}
-          onConfirm={() => unlink.mutate()}
-        />
       </div>
-      {unlink.isError && <ProblemMessage error={unlink.error} />}
-      {isSkipped && <p className="text-sm">{messages.connections.skipped}</p>}
-      {operation.request !== null ? (
-        <ClaimConfirmation operation={operation} />
-      ) : (
-        operation.commitError !== null && <ClaimFailure error={operation.commitError} />
-      )}
-      {commit.isPending && (
-        <ClaimProgress
-          isIncomplete={commit.progress?.completion === "INCOMPLETE"}
-          retryWaitSeconds={commit.retryWaitSeconds}
-        />
-      )}
-      {result !== null && !commit.isPending && (
-        <ClaimResultNotice
-          result={result.data}
-          criterionNames={criterionNames}
-          focuses={result.confirmed}
-        />
-      )}
+      {item.externalAccounts !== null &&
+        (item.externalAccounts.length === 0 ? (
+          <p className="text-muted">{messages.connections.externalAccountsEmpty}</p>
+        ) : (
+          <div className="p-0!">
+            <ExternalAccountList accounts={item.externalAccounts} />
+          </div>
+        ))}
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {onRelink !== undefined && (
+            <>
+              <Button
+                isDisabled={isRunning || commit.isPending || operation.request !== null}
+                onPress={() => {
+                  setResult(null);
+                  operation.start({ accountsLinkId: item.id });
+                }}
+              >
+                {messages.connections.claim}
+              </Button>
+              <Button variant="outline" isDisabled={isLinkStarting} onPress={onRelink}>
+                {messages.connections.relink}
+              </Button>
+            </>
+          )}
+          <AccountsPageLink href={`${item.accountsOrigin}/account-links`}>
+            {messages.connections.accountLinks}
+          </AccountsPageLink>
+          <AccountsPageLink href={item.accountsProfileUrl}>
+            {messages.connections.profile}
+          </AccountsPageLink>
+          <ConfirmActionButton
+            label={messages.connections.unlink}
+            triggerLabel={messages.connections.unlink}
+            title={messages.connections.unlinkTitle}
+            description={messages.connections.unlinkDescription}
+            isPending={unlink.isPending}
+            isDisabled={commit.isPending}
+            onConfirm={() => unlink.mutate()}
+          />
+        </div>
+        {unlink.isError && <ProblemMessage error={unlink.error} />}
+        {isSkipped && <p>{messages.connections.skipped}</p>}
+        {operation.request !== null ? (
+          <ClaimConfirmation operation={operation} />
+        ) : (
+          operation.commitError !== null && <ClaimFailure error={operation.commitError} />
+        )}
+        {commit.isPending && (
+          <ClaimProgress
+            isIncomplete={commit.progress?.completion === "INCOMPLETE"}
+            retryWaitSeconds={commit.retryWaitSeconds}
+          />
+        )}
+        {result !== null && !commit.isPending && (
+          <ClaimResultNotice
+            result={result.data}
+            criterionNames={criterionNames}
+            focuses={result.confirmed}
+          />
+        )}
+      </div>
     </li>
+  );
+}
+
+/**
+ * Accountsの画面へのリンク。
+ * 連携の操作と並べるため、小さなボタンの見た目にし、新しいタブで開く。
+ */
+function AccountsPageLink({ href, children }: Readonly<{ href: string; children: string }>) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={buttonVariants({ variant: "ghost", size: "sm" })}
+    >
+      {children}
+      <ExternalLinkIcon aria-hidden="true" size={14} />
+    </a>
   );
 }
 
@@ -515,7 +598,7 @@ function ClaimProgress({
 }: Readonly<{ isIncomplete: boolean; retryWaitSeconds: number | null }>) {
   const messages = useMessages();
   return (
-    <output className="flex items-center gap-2 text-sm">
+    <output className="flex items-center gap-2">
       <Spinner size="sm" aria-label={messages.loadState.loading} />
       {isIncomplete && <span>{messages.connections.incomplete}</span>}
       {retryWaitSeconds !== null && (
@@ -533,7 +616,7 @@ function ClaimFailure({ error }: Readonly<{ error: unknown }>) {
   const messages = useMessages();
   return (
     <div className="flex flex-col gap-1">
-      <p className="text-sm">
+      <p>
         {isFetchFailure(error)
           ? messages.connections.fetchFailed
           : messages.connections.claimFailed}
@@ -564,12 +647,12 @@ function ClaimResultNotice({
       ? messages.connections.claimedNone
       : formatMessage(messages.connections.claimed, { count: result.claimedCount });
   const details = (
-    <>
+    <div className="mt-1 flex flex-col gap-2">
       {result.byEvaluationCriterion.length > 0 && (
         <ClaimResultTable result={result} criterionNames={criterionNames} messages={messages} />
       )}
       <p>{messages.connections.completed}</p>
-    </>
+    </div>
   );
   return focuses ? (
     <CompletionNotice title={title}>{details}</CompletionNotice>
@@ -587,6 +670,20 @@ function ClaimResultNotice({
 }
 
 /**
+ * 評価軸ごとの、受け取る・受け取った件数の表示。
+ */
+function countsText(
+  row: Readonly<{ positiveCount: number; negativeCount: number; totalCount: number }>,
+  messages: Messages,
+): string {
+  return formatMessage(messages.connections.counts, {
+    positive: row.positiveCount,
+    negative: row.negativeCount,
+    total: row.totalCount,
+  });
+}
+
+/**
  * 受け取りの結果の、評価軸ごとの表。
  * 評価軸の名前は本人のポイント一覧から引き、見つからなければIDを示す。
  */
@@ -600,32 +697,38 @@ function ClaimResultTable({
   messages: Messages;
 }>) {
   return (
-    <table aria-label={messages.connections.claimResultTitle} className="w-full text-left text-sm">
-      <thead>
-        <tr>
-          <th scope="col">{messages.connections.criterion}</th>
-          <th scope="col">{messages.connections.claimedAmount}</th>
-          <th scope="col">{messages.connections.countsTitle}</th>
-          <th scope="col">{messages.connections.distributionDelta}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {result.byEvaluationCriterion.map((row) => (
-          <tr key={row.evaluationCriterionId}>
-            <td>{criterionNames.get(row.evaluationCriterionId) ?? row.evaluationCriterionId}</td>
-            <td>{formatDeltaAmount(row.claimAmount)}</td>
-            <td>
-              {formatMessage(messages.connections.counts, {
-                positive: row.positiveCount,
-                negative: row.negativeCount,
-                total: row.totalCount,
-              })}
-            </td>
-            <td>{formatDeltaAmount(row.distributionDeltaAmount)}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <DataTable
+      label={messages.connections.claimResultTitle}
+      columns={[
+        { label: messages.connections.criterion },
+        { label: messages.connections.claimedAmount, isNumber: true },
+        { label: messages.connections.countsTitle, isWideOnly: true },
+        { label: messages.connections.distributionDelta, isNumber: true, isWideOnly: true },
+      ]}
+      rows={result.byEvaluationCriterion.map((row) => ({
+        key: row.evaluationCriterionId,
+        cells: [
+          <CriterionLink
+            key="criterion"
+            id={row.evaluationCriterionId}
+            name={criterionNames.get(row.evaluationCriterionId) ?? row.evaluationCriterionId}
+            hasId={false}
+          />,
+          <DeltaAmount key="claimAmount" value={row.claimAmount} />,
+          countsText(row, messages),
+          <DeltaAmount key="distributionDelta" value={row.distributionDeltaAmount} />,
+        ],
+        narrowDetail: (
+          <div className="mt-0.5 text-[13px] text-muted">
+            <p>{countsText(row, messages)}</p>
+            <p>
+              {messages.connections.distributionDelta}{" "}
+              <DeltaAmount value={row.distributionDeltaAmount} />
+            </p>
+          </div>
+        ),
+      }))}
+    />
   );
 }
 
@@ -651,7 +754,7 @@ function ClaimConfirmation({
     <ConfirmationPanel
       actions={
         <>
-          <Button variant="secondary" isDisabled={commit.isPending} onPress={operation.cancel}>
+          <Button variant="outline" isDisabled={commit.isPending} onPress={operation.cancel}>
             {messages.form.edit}
           </Button>
           <Button
@@ -669,67 +772,83 @@ function ClaimConfirmation({
       {preview.isError && <ClaimFailure error={preview.error} />}
       {preview.data !== undefined &&
         (preview.data.items.length === 0 ? (
-          <p className="text-sm">{messages.connections.claimEmpty}</p>
+          <p className="text-muted">{messages.connections.claimEmpty}</p>
         ) : (
-          <div className="flex flex-col gap-2 overflow-x-auto">
-            <table
-              aria-label={messages.connections.claimItemsTitle}
-              className="w-full text-left text-sm"
-            >
-              <thead>
-                <tr>
-                  <th scope="col">{messages.connections.criterion}</th>
-                  <th scope="col">{messages.connections.evaluationMonth}</th>
-                  <th scope="col">{messages.history.kind}</th>
-                  <th scope="col">{messages.connections.amount}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {preview.data.items.map((item) => (
-                  <tr key={item.firstLedgerEntryId}>
-                    <td>{names.get(item.evaluationCriterionId) ?? item.evaluationCriterionId}</td>
-                    <td>{item.evaluationMonth}</td>
-                    <td>{messages.connections.kinds[item.kind]}</td>
-                    <td>{formatDeltaAmount(item.currentAmount)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <table
-              aria-label={messages.connections.claimSummaryTitle}
-              className="w-full text-left text-sm"
-            >
-              <thead>
-                <tr>
-                  <th scope="col">{messages.connections.criterion}</th>
-                  <th scope="col">{messages.connections.claimAmount}</th>
-                  <th scope="col">{messages.connections.countsTitle}</th>
-                  <th scope="col">{messages.connections.balanceBefore}</th>
-                  <th scope="col">{messages.connections.balanceAfter}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {preview.data.byEvaluationCriterion.map((row) => (
-                  <tr key={row.evaluationCriterionId}>
-                    <td>{row.evaluationCriterionName}</td>
-                    <td>{formatDeltaAmount(row.claimAmount)}</td>
-                    <td>
-                      {formatMessage(messages.connections.counts, {
-                        positive: row.positiveCount,
-                        negative: row.negativeCount,
-                        total: row.totalCount,
-                      })}
-                    </td>
-                    <td>{formatAmountForDisplay(row.balanceBefore)}</td>
-                    <td>{formatAmountForDisplay(row.balanceAfter)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <p className="text-sm">{messages.connections.distributionNote}</p>
-          </div>
+          <>
+            <div className="flex flex-col gap-2">
+              <h3 className="font-semibold">{messages.connections.claimItemsTitle}</h3>
+              <DataTable
+                label={messages.connections.claimItemsTitle}
+                columns={[
+                  { label: messages.connections.criterion },
+                  { label: messages.connections.evaluationMonth, isWideOnly: true },
+                  { label: messages.history.kind, isWideOnly: true },
+                  { label: messages.connections.amount, isNumber: true },
+                ]}
+                rows={preview.data.items.map((item) => ({
+                  key: item.firstLedgerEntryId,
+                  cells: [
+                    <CriterionLink
+                      key="criterion"
+                      id={item.evaluationCriterionId}
+                      name={names.get(item.evaluationCriterionId) ?? item.evaluationCriterionId}
+                      hasId={false}
+                    />,
+                    item.evaluationMonth,
+                    messages.connections.kinds[item.kind],
+                    <DeltaAmount key="amount" value={item.currentAmount} />,
+                  ],
+                  narrowDetail: (
+                    <p className="mt-0.5 text-[13px] text-muted">
+                      {item.evaluationMonth}・{messages.connections.kinds[item.kind]}
+                    </p>
+                  ),
+                }))}
+              />
+            </div>
+            <div className="flex flex-col gap-2">
+              <h3 className="font-semibold">{messages.connections.claimSummaryTitle}</h3>
+              <DataTable
+                label={messages.connections.claimSummaryTitle}
+                columns={[
+                  { label: messages.connections.criterion },
+                  { label: messages.connections.claimAmount, isNumber: true },
+                  { label: messages.connections.countsTitle, isWideOnly: true },
+                  { label: messages.connections.balanceBefore, isNumber: true, isWideOnly: true },
+                  { label: messages.connections.balanceAfter, isNumber: true, isWideOnly: true },
+                ]}
+                rows={preview.data.byEvaluationCriterion.map((row) => ({
+                  key: row.evaluationCriterionId,
+                  cells: [
+                    <CriterionLink
+                      key="criterion"
+                      id={row.evaluationCriterionId}
+                      name={row.evaluationCriterionName}
+                      hasId={false}
+                    />,
+                    <DeltaAmount key="claimAmount" value={row.claimAmount} />,
+                    countsText(row, messages),
+                    <Amount key="balanceBefore" value={row.balanceBefore} />,
+                    <Amount key="balanceAfter" value={row.balanceAfter} />,
+                  ],
+                  narrowDetail: (
+                    <div className="mt-0.5 text-[13px] text-muted">
+                      <p>{countsText(row, messages)}</p>
+                      <p>
+                        {messages.connections.balanceBefore} <Amount value={row.balanceBefore} />
+                      </p>
+                      <p>
+                        {messages.connections.balanceAfter} <Amount value={row.balanceAfter} />
+                      </p>
+                    </div>
+                  ),
+                }))}
+              />
+              <p className="text-[13px] text-muted">{messages.connections.distributionNote}</p>
+            </div>
+          </>
         ))}
-      <p className="text-sm">{messages.connections.claimDescription}</p>
+      <p className="text-[13px] text-muted">{messages.connections.claimDescription}</p>
       {operation.commitError !== null && <ClaimFailure error={operation.commitError} />}
     </ConfirmationPanel>
   );

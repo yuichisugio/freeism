@@ -1,7 +1,7 @@
 import { valibotResolver } from "@hookform/resolvers/valibot";
-import { Alert, Button, Link } from "@heroui/react";
+import { Alert, Button, buttonVariants, Card } from "@heroui/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useForm } from "react-hook-form";
 import type * as v from "valibot";
 
@@ -9,10 +9,12 @@ import type { SuccessBody } from "../../../shared/contracts/success-body";
 import type { UserProfile } from "../../../shared/contracts/user-profile";
 import { userProfilePatchSchema } from "../../../shared/schemas/user-profile";
 import { requestApi } from "../../api/api-client";
+import { FormActions } from "../../components/confirmation-panel";
 import { CopyButton } from "../../components/copy-button";
 import { SwitchFormField, TextFormField } from "../../components/form-fields";
 import { LoadState } from "../../components/load-state";
 import { ProblemMessage } from "../../components/problem-message";
+import { SwitchList } from "../../components/row-list";
 import { SettingsLayout } from "../../components/settings-layout";
 import { ProfileSection } from "../../components/target-display";
 import { useUnsavedChanges } from "../../components/unsaved-changes";
@@ -65,7 +67,7 @@ function SettingsPage() {
   const messages = useMessages();
   const { welcome } = Route.useSearch();
   return (
-    <SettingsLayout title={messages.pageTitles.settings}>
+    <SettingsLayout title={messages.settings.profileTab}>
       {(user) => (
         <>
           {welcome === 1 && (
@@ -85,33 +87,13 @@ function SettingsPage() {
 }
 
 /**
- * プロフィールのURLと、プロフィールの設定のフォーム。
+ * 本人の設定を取得し、プロフィールの設定のフォームを描く。
  */
 function ProfileSettings({ userId }: Readonly<{ userId: string }>) {
-  const messages = useMessages();
   const profile = useQuery(ownProfileQueryOptions(userId));
-  const profileUrl = `${window.location.origin}/user-profile/${encodeURIComponent(userId)}`;
   return (
     <LoadState query={profile}>
-      {({ data }) => (
-        <>
-          <ProfileSection title={messages.settings.profileUrl}>
-            <p className="break-all font-mono text-sm">{profileUrl}</p>
-            <div className="flex flex-wrap items-center gap-2">
-              <CopyButton value={profileUrl} label={messages.copy.url} />
-              <Link href={{ to: "/user-profile/$userId", params: { userId } }} className="text-sm">
-                {messages.settings.viewPublicProfile}
-              </Link>
-            </div>
-            <p className="text-sm">
-              {data.isPublic
-                ? messages.settings.publicProfileNotice
-                : messages.settings.privateProfileNotice}
-            </p>
-          </ProfileSection>
-          <ProfileForm key={data.id} userId={userId} profile={data} />
-        </>
-      )}
+      {({ data }) => <ProfileForm key={data.id} userId={userId} profile={data} />}
     </LoadState>
   );
 }
@@ -143,10 +125,10 @@ function ProfileForm({ userId, profile }: Readonly<{ userId: string; profile: Us
   return (
     <form
       noValidate
-      className="flex flex-col gap-6"
+      className="flex flex-col gap-7"
       onSubmit={(event) => void form.handleSubmit((body) => save.mutate(body))(event)}
     >
-      <ProfileSection title={messages.userProfile.basicInfo}>
+      <Card>
         <TextFormField
           control={form.control}
           name="basicInfo.name"
@@ -160,40 +142,43 @@ function ProfileForm({ userId, profile }: Readonly<{ userId: string; profile: Us
           description={messages.settings.descriptionDescription}
           multiline
         />
-      </ProfileSection>
+      </Card>
       <ProfileSection title={messages.settings.visibility}>
-        <SwitchFormField
-          control={form.control}
-          name="isPublic"
-          label={messages.settings.profilePublic}
-        />
-        <p className="text-sm text-muted">{messages.settings.sectionVisibilityNote}</p>
-        <SwitchFormField
-          control={form.control}
-          name="basicInfo.isPublic"
-          label={messages.settings.basicInfoPublic}
-        />
-        <SwitchFormField
-          control={form.control}
-          name="points.isPublic"
-          label={messages.settings.pointsPublic}
-        />
-        <SwitchFormField
-          control={form.control}
-          name="pointPackages.isPublic"
-          label={messages.settings.pointPackagesPublic}
-        />
-        <SwitchFormField
-          control={form.control}
-          name="connections.isPublic"
-          label={messages.settings.connectionsPublic}
-        />
-        <SwitchFormField
-          control={form.control}
-          name="history.isPublic"
-          label={messages.settings.historyPublic}
-        />
+        <SwitchList>
+          <SwitchFormField
+            control={form.control}
+            name="isPublic"
+            label={messages.settings.profilePublic}
+          />
+          <SwitchFormField
+            control={form.control}
+            name="basicInfo.isPublic"
+            label={messages.settings.basicInfoPublic}
+          />
+          <SwitchFormField
+            control={form.control}
+            name="points.isPublic"
+            label={messages.settings.pointsPublic}
+          />
+          <SwitchFormField
+            control={form.control}
+            name="pointPackages.isPublic"
+            label={messages.settings.pointPackagesPublic}
+          />
+          <SwitchFormField
+            control={form.control}
+            name="connections.isPublic"
+            label={messages.settings.connectionsPublic}
+          />
+          <SwitchFormField
+            control={form.control}
+            name="history.isPublic"
+            label={messages.settings.historyPublic}
+          />
+        </SwitchList>
+        <p className="text-[13px] text-muted">{messages.settings.sectionVisibilityNote}</p>
       </ProfileSection>
+      <ProfileUrlSection userId={userId} isPublic={profile.isPublic} />
       {save.isError && (
         <ProblemMessage
           error={save.error}
@@ -204,13 +189,46 @@ function ProfileForm({ userId, profile }: Readonly<{ userId: string; profile: Us
         />
       )}
       {save.isSuccess && !form.formState.isDirty && (
-        <output className="block text-sm">{messages.form.saved}</output>
+        <output className="block">{messages.form.saved}</output>
       )}
-      <div>
+      <FormActions>
         <Button type="submit" isDisabled={save.isPending}>
           {messages.form.save}
         </Button>
-      </div>
+      </FormActions>
     </form>
+  );
+}
+
+/**
+ * 自分のプロフィールのURLと、公開プロフィールの確認の導線。
+ * `isPublic`は保存した公開設定とし、公開プロフィールの表示のされ方を案内する。
+ */
+function ProfileUrlSection({ userId, isPublic }: Readonly<{ userId: string; isPublic: boolean }>) {
+  const messages = useMessages();
+  const profileUrl = `${window.location.origin}/user-profile/${encodeURIComponent(userId)}`;
+  return (
+    <ProfileSection title={messages.settings.profileUrl}>
+      <Card>
+        <div>
+          <p className="font-mono text-[13px] break-all">{profileUrl}</p>
+          <p className="mt-1 text-[13px] text-muted">
+            {isPublic
+              ? messages.settings.publicProfileNotice
+              : messages.settings.privateProfileNotice}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <CopyButton value={profileUrl} label={messages.copy.url} />
+          <Link
+            to="/user-profile/$userId"
+            params={{ userId }}
+            className={buttonVariants({ variant: "ghost", size: "sm" })}
+          >
+            {messages.settings.viewPublicProfile}
+          </Link>
+        </div>
+      </Card>
+    </ProfileSection>
   );
 }

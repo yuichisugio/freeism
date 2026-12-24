@@ -95,19 +95,19 @@ describe("通知の詳細", () => {
     expect(changes).toEqual([{ read: false }]);
   });
 
-  it("未読に戻した後に取得し直しても、同じ画面では既読にし直さず、ヘッダーの未読の総数を取得し直す", async () => {
+  it("未読に戻した後に取得し直しても、同じ画面では既読にし直さず、サイドバーの未読の総数を取得し直す", async () => {
     const user = userEvent.setup();
     mockSignedIn({ id: "user_1", name: "山田" });
     const changes = mockNotification(announcementNotification());
     renderRoute("/notifications/notification_1");
 
-    const header = await screen.findByRole("banner");
     await waitFor(() => expect(changes).toEqual([{ read: true }]));
-    expect(await within(header).findByRole("link", { name: "通知" })).toBeTruthy();
+    const sidebar = screen.getByRole("navigation", { name: "サイト内の移動" });
+    expect(await within(sidebar).findByRole("link", { name: "通知" })).toBeTruthy();
     await user.click(await screen.findByRole("button", { name: "未読に戻す" }));
 
     expect(await screen.findByText("未読に戻しました。")).toBeTruthy();
-    expect(await within(header).findByRole("link", { name: "通知（未読1件）" })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "通知（未読1件）" })).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole("button", { name: "未読に戻す" })).toBeNull());
     expect(changes).toEqual([{ read: true }, { read: false }]);
   });
@@ -147,7 +147,7 @@ describe("通知の詳細", () => {
     ).toBeTruthy();
     expect(relatedLinks()).toEqual([
       ["開発", "/criteria/criterion_1/manage"],
-      ["管理対象", "/settings/managed"],
+      ["管理", "/settings/managed"],
     ]);
   });
 
@@ -165,7 +165,7 @@ describe("通知の詳細", () => {
     ).toBeTruthy();
     expect(relatedLinks()).toEqual([
       ["Markets", "/settings/developer"],
-      ["管理対象", "/settings/managed"],
+      ["管理", "/settings/managed"],
     ]);
   });
 
@@ -213,10 +213,10 @@ describe("通知の詳細", () => {
       within(amounts)
         .getAllByRole("listitem")
         .map((item) => item.textContent),
-    ).toEqual(["開発+100", "非公開の評価軸-2.5"]);
-    expect(screen.getByRole("link", { name: "ポイントと履歴" }).getAttribute("href")).toBe(
-      "/settings/points?tab=history",
-    );
+    ).toEqual(["開開発+100", "非非公開の評価軸-2.5"]);
+    expect(
+      within(screen.getByRole("main")).getByRole("link", { name: "履歴" }).getAttribute("href"),
+    ).toBe("/settings/points?tab=history");
   });
 
   it("削除を確認してから削除し、一覧へ戻って完了を伝える", async () => {

@@ -1,23 +1,22 @@
-import { Card, Chip } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, linkOptions } from "@tanstack/react-router";
 
 import {
   EXCHANGE_RATE_DIRECTIONS,
-  type ExchangeRate,
   type ExchangeRateDirection,
-  type ExchangeRatesBody,
 } from "../../../../shared/contracts/exchange-rates";
-import { formatAmountForDisplay } from "../../../../shared/utils/amount-display";
 import { isResourceNotFound } from "../../../api/api-client";
-import { FilterSelect } from "../../../components/filter-select";
+import { ChoiceButtons } from "../../../components/choice-buttons";
+import {
+  ExchangeRateList,
+  exchangeRatesQueryOptions,
+} from "../../../components/exchange-rate-list";
 import { LoadState } from "../../../components/load-state";
 import { NotFoundPage } from "../../../components/not-found-page";
 import { PageLayout } from "../../../components/page-layout";
 import { PageNavigation } from "../../../components/page-navigation";
-import { CriterionLink } from "../../../components/target-display";
+import { EmptyNotice } from "../../../components/row-list";
 import { formatMessage, useMessages } from "../../../i18n/messages";
-import { apiQueryOptions } from "../../../query/api-query";
 import { evaluationCriterionQueryOptions } from "../../../query/public-queries";
 import { searchChoiceOf, searchPageOf } from "../../../search-params";
 
@@ -49,13 +48,7 @@ function ExchangeRatesPage() {
   const navigate = Route.useNavigate();
   // 評価軸のプロフィールの1ページ目と同じ取得とし、プロフィールから移った場合は取得し直さない。
   const criterion = useQuery(evaluationCriterionQueryOptions(evaluationCriterionId));
-  const rates = useQuery(
-    apiQueryOptions<ExchangeRatesBody>({
-      path: `/evaluation-criteria/${encodeURIComponent(evaluationCriterionId)}/exchange-rates`,
-      body: { page: page ?? 1, direction },
-      access: "public",
-    }),
-  );
+  const rates = useQuery(exchangeRatesQueryOptions(evaluationCriterionId, { page, direction }));
   if (isResourceNotFound(criterion.error) || isResourceNotFound(rates.error)) {
     return <NotFoundPage />;
   }
@@ -67,17 +60,18 @@ function ExchangeRatesPage() {
           ? messages.exchangeRates.title
           : formatMessage(messages.exchangeRates.titleOf, { name: criterionName })
       }
+      width="narrow"
+      back={{
+        link: linkOptions({
+          to: "/criteria/$evaluationCriterionId",
+          params: { evaluationCriterionId },
+        }),
+        label: criterionName ?? messages.criterion.title,
+      }}
     >
-      <div className="mt-4 flex flex-col gap-4">
-        <Link
-          to="/criteria/$evaluationCriterionId"
-          params={{ evaluationCriterionId }}
-          className="text-sm underline"
-        >
-          {messages.exchangeRates.backToCriterion}
-        </Link>
-        <FilterSelect
-          label={messages.exchangeRates.direction}
+      <div className="flex flex-col gap-3.5">
+        <ChoiceButtons
+          aria-label={messages.exchangeRates.direction}
           value={direction ?? BOTH}
           options={[
             { value: BOTH, label: messages.exchangeRates.bothDirections },
@@ -93,19 +87,11 @@ function ExchangeRatesPage() {
         <LoadState
           query={rates}
           isEmpty={({ data }) => data.length === 0}
-          empty={<p className="text-sm">{messages.exchangeRates.empty}</p>}
+          empty={<EmptyNotice>{messages.exchangeRates.empty}</EmptyNotice>}
         >
           {({ data, meta }) => (
             <>
-              <ul aria-label={messages.exchangeRates.title} className="flex flex-col gap-2">
-                {data.map((rate) => (
-                  <li
-                    key={`${rate.source.evaluationCriterionId} ${rate.target.evaluationCriterionId}`}
-                  >
-                    <ExchangeRateCard rate={rate} evaluationCriterionId={evaluationCriterionId} />
-                  </li>
-                ))}
-              </ul>
+              <ExchangeRateList rates={data} evaluationCriterionId={evaluationCriterionId} />
               <PageNavigation
                 meta={meta}
                 onChange={(nextPage) =>
@@ -122,47 +108,5 @@ function ExchangeRatesPage() {
         </LoadState>
       </div>
     </PageLayout>
-  );
-}
-
-/**
- * 交換倍率の1件。
- * 指定した軸から見た方向と、交換元・交換先の名前・ID・倍率・状態・交換できない理由を表示する。
- */
-function ExchangeRateCard({
-  rate,
-  evaluationCriterionId,
-}: Readonly<{ rate: ExchangeRate; evaluationCriterionId: string }>) {
-  const messages = useMessages();
-  const direction: ExchangeRateDirection =
-    rate.source.evaluationCriterionId === evaluationCriterionId ? "SOURCE" : "TARGET";
-  return (
-    <Card>
-      <Card.Content className="flex flex-col gap-2 text-sm">
-        <div className="flex flex-wrap items-center gap-2">
-          <Chip size="sm">{messages.exchangeRates.directions[direction]}</Chip>
-          <CriterionLink id={rate.source.evaluationCriterionId} name={rate.source.name} />
-          <span aria-hidden="true">→</span>
-          <span className="sr-only">{messages.exchangeRates.to}</span>
-          <CriterionLink id={rate.target.evaluationCriterionId} name={rate.target.name} />
-        </div>
-        <p>
-          {formatMessage(messages.exchangeRates.multiplier, {
-            multiplier: formatAmountForDisplay(rate.multiplier),
-          })}
-          {" / "}
-          {messages.exchangeRates.statuses[rate.status]}
-        </p>
-        {rate.exchangeAvailable ? (
-          <p>{messages.exchangeRates.available}</p>
-        ) : (
-          <ul className="list-disc pl-5">
-            {rate.unavailableReasons.map((reason) => (
-              <li key={reason}>{messages.exchangeRates.unavailableReasons[reason]}</li>
-            ))}
-          </ul>
-        )}
-      </Card.Content>
-    </Card>
   );
 }

@@ -1,4 +1,4 @@
-import { Button, Tabs } from "@heroui/react";
+import { Alert, Button } from "@heroui/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import type { ReactNode } from "react";
@@ -6,18 +6,22 @@ import { useForm } from "react-hook-form";
 
 import type { SuccessBody } from "../../../shared/contracts/success-body";
 import type { UserProfile } from "../../../shared/contracts/user-profile";
-import { formatAmountForDisplay } from "../../../shared/utils/amount-display";
 import { requestApi } from "../../api/api-client";
+import { FormActions } from "../../components/confirmation-panel";
+import { DataTable } from "../../components/data-table";
 import { SwitchFormField } from "../../components/form-fields";
 import { LoadState } from "../../components/load-state";
+import { PageLayout } from "../../components/page-layout";
 import {
   PointHistoryPanel,
   type PointHistorySearch,
   pointHistorySearchOf,
 } from "../../components/point-history";
 import { ProblemMessage } from "../../components/problem-message";
+import { EmptyNotice } from "../../components/row-list";
 import { SettingsLayout } from "../../components/settings-layout";
-import { CriterionLink, FieldList, TargetBadges } from "../../components/target-display";
+import { SignInGate } from "../../components/sign-in-gate";
+import { CriterionLink, TargetBadges } from "../../components/target-display";
 import { useUnsavedChanges } from "../../components/unsaved-changes";
 import { formatMessage, useMessages } from "../../i18n/messages";
 import { API_QUERY_KEY_ROOT } from "../../query/api-query";
@@ -25,8 +29,8 @@ import { type OwnPointItem, ownProfileQueryOptions } from "../../query/viewer-qu
 import { searchChoiceOf } from "../../search-params";
 
 /**
- * 本人のポイントと履歴の画面のクエリ。
- * `tab=history`で履歴のタブを開き、履歴の種類・評価軸・ページ・初回履歴IDの絞り込みを持つ。
+ * ポイントの公開の画面と、本人の履歴の画面のクエリ。
+ * `tab=history`で履歴の画面を開き、履歴の種類・評価軸・ページ・初回履歴IDの絞り込みを持つ。
  */
 interface SettingsPointsSearch extends PointHistorySearch {
   tab?: "history";
@@ -41,87 +45,97 @@ export const Route = createFileRoute("/settings/points")({
 });
 
 /**
- * 本人のポイントと履歴の画面。
- * 評価軸自体が非公開・停止中でも、本人がポイントを持つ全評価軸の残高・累計評価額と、評価軸ごとの金額の公開設定を表示する。
- * 履歴のタブは、公開設定によらず本人の全履歴を、公開画面と同じ絞り込みとページで表示する。
+ * ポイントの公開の画面と、本人の履歴の画面。
+ * `tab=history`では、設定の画面の一覧を置かず、サイドバーから開く独立した画面として履歴を表示する。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#公開プロフィールと本人の設定画面
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#ポイント増減履歴
  * @see ./points.test.tsx
  */
 function SettingsPointsPage() {
   const messages = useMessages();
-  const search = Route.useSearch();
-  const navigate = Route.useNavigate();
+  const { tab } = Route.useSearch();
+  if (tab === "history") {
+    return (
+      <SignInGate title={messages.pageTitles.history}>
+        {(user) => (
+          <PageLayout title={messages.pageTitles.history}>
+            <OwnHistory userId={user.id} />
+          </PageLayout>
+        )}
+      </SignInGate>
+    );
+  }
   return (
     <SettingsLayout title={messages.settings.pointsTab}>
       {(user) => (
-        <OwnProfileLoader userId={user.id}>
-          {(profile) => {
-            const items = "items" in profile.points ? profile.points.items : [];
-            return (
-              <Tabs
-                selectedKey={search.tab ?? "points"}
-                onSelectionChange={(key) =>
-                  void navigate({ search: key === "history" ? { tab: "history" } : {} })
-                }
-              >
-                <Tabs.ListContainer>
-                  <Tabs.List aria-label={messages.settings.pointsTab}>
-                    <Tabs.Tab id="points">
-                      {messages.userProfile.points}
-                      <Tabs.Indicator />
-                    </Tabs.Tab>
-                    <Tabs.Tab id="history">
-                      {messages.userProfile.historyTab}
-                      <Tabs.Indicator />
-                    </Tabs.Tab>
-                  </Tabs.List>
-                </Tabs.ListContainer>
-                <Tabs.Panel id="points">
-                  {!profile.points.isPublic && (
-                    <p className="mt-4 text-sm text-muted">
-                      {messages.settingsPoints.pointsHiddenNotice}
-                    </p>
-                  )}
-                  <PointVisibilityForm
-                    // 評価軸が増えたら、フォームの行と表示の行がずれないよう作り直す。
-                    key={items.map((item) => item.evaluationCriterionId).join()}
-                    userId={user.id}
-                    items={items}
-                  />
-                </Tabs.Panel>
-                <Tabs.Panel id="history">
-                  <PointHistoryPanel
-                    userId={user.id}
-                    access="session"
-                    criteria={items}
-                    search={search}
-                    onSearchChange={(change) =>
-                      void navigate({
-                        search: (previous) => ({ ...previous, ...change }),
-                        resetScroll: false,
-                      })
-                    }
-                  />
-                </Tabs.Panel>
-              </Tabs>
-            );
-          }}
-        </OwnProfileLoader>
+        <OwnPointsLoader userId={user.id}>
+          {(items, isPublic) => (
+            <>
+              {!isPublic && (
+                <Alert>
+                  <Alert.Indicator />
+                  <Alert.Content>
+                    <Alert.Title>{messages.settingsPoints.pointsHiddenNotice}</Alert.Title>
+                  </Alert.Content>
+                </Alert>
+              )}
+              <PointVisibilityForm
+                // 評価軸が増えたら、フォームの行と表示の行がずれないよう作り直す。
+                key={items.map((item) => item.evaluationCriterionId).join()}
+                userId={user.id}
+                items={items}
+              />
+            </>
+          )}
+        </OwnPointsLoader>
       )}
     </SettingsLayout>
   );
 }
 
 /**
- * 本人のプロフィールを取得し、取得した内容で描く。
+ * 本人の全履歴。
+ * 公開設定によらず、公開プロフィールと同じ絞り込みとページで表示する。
  */
-function OwnProfileLoader({
+function OwnHistory({ userId }: Readonly<{ userId: string }>) {
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  return (
+    <OwnPointsLoader userId={userId}>
+      {(items) => (
+        <PointHistoryPanel
+          userId={userId}
+          access="session"
+          criteria={items}
+          search={search}
+          onSearchChange={(change) =>
+            void navigate({
+              search: (previous) => ({ ...previous, ...change }),
+              resetScroll: false,
+            })
+          }
+        />
+      )}
+    </OwnPointsLoader>
+  );
+}
+
+/**
+ * 本人のポイント一覧を取得し、評価軸の一覧と、区画を公開しているかで描く。
+ */
+function OwnPointsLoader({
   userId,
   children,
-}: Readonly<{ userId: string; children: (profile: UserProfile) => ReactNode }>) {
+}: Readonly<{
+  userId: string;
+  children: (items: readonly OwnPointItem[], isPublic: boolean) => ReactNode;
+}>) {
   const profile = useQuery(ownProfileQueryOptions(userId));
-  return <LoadState query={profile}>{({ data }) => children(data)}</LoadState>;
+  return (
+    <LoadState query={profile}>
+      {({ data: { points } }) => children("items" in points ? points.items : [], points.isPublic)}
+    </LoadState>
+  );
 }
 
 /**
@@ -136,7 +150,8 @@ interface PointVisibilityValues {
 }
 
 /**
- * ポイント一覧と、評価軸ごとの残高・累計評価額の公開設定のフォーム。
+ * 評価軸ごとの残高・累計評価額の公開設定のフォーム。
+ * 評価軸自体が非公開・停止中でも、本人がポイントを持つ全評価軸を並べる。
  * 保存では、公開設定を変えた評価軸だけを送る。
  * 本人のプロフィールの設定APIは1回に100件までのため、変えていない評価軸を送らずに済ませる。
  */
@@ -173,7 +188,7 @@ function PointVisibilityForm({
       void queryClient.invalidateQueries({ queryKey: API_QUERY_KEY_ROOT });
     },
   });
-  if (items.length === 0) return <p className="mt-4 text-sm">{messages.settingsPoints.empty}</p>;
+  if (items.length === 0) return <EmptyNotice>{messages.settingsPoints.empty}</EmptyNotice>;
   /**
    * 公開設定を変えた評価軸を、最後に保存した値（フォームの初期値）と比べて取り出す。
    */
@@ -188,7 +203,7 @@ function PointVisibilityForm({
   return (
     <form
       noValidate
-      className="mt-4 flex flex-col gap-4"
+      className="flex flex-col gap-4"
       onSubmit={(event) =>
         void form.handleSubmit((values) => {
           const changed = changedItems(values);
@@ -196,53 +211,48 @@ function PointVisibilityForm({
         })(event)
       }
     >
-      <ul className="divide-y divide-separator">
-        {items.map((item, index) => (
-          <li key={item.evaluationCriterionId} className="flex flex-col gap-2 py-3">
-            <div className="flex flex-wrap items-center gap-2">
+      <DataTable
+        label={messages.settings.pointsTab}
+        columns={[
+          { label: messages.history.criterion },
+          { label: messages.settingsPoints.balanceColumn, isNumber: true },
+          { label: messages.settingsPoints.evaluationTotalColumn, isNumber: true },
+        ]}
+        rows={items.map((item, index) => ({
+          key: item.evaluationCriterionId,
+          cells: [
+            <div key="criterion" className="flex flex-wrap items-center gap-2">
               <CriterionLink id={item.evaluationCriterionId} name={item.name} />
               <TargetBadges status={item.status} />
-            </div>
-            <FieldList
-              fields={[
-                [messages.userProfile.balance, amountText(item.balance)],
-                [messages.settingsPoints.spendableBalance, amountText(item.spendableBalance)],
-                [messages.userProfile.evaluationTotal, amountText(item.evaluationTotal)],
-              ]}
-            />
-            <div className="flex flex-wrap gap-4">
-              <SwitchFormField
-                control={form.control}
-                name={`items.${index}.isBalancePublic`}
-                label={formatMessage(messages.settingsPoints.balancePublic, { name: item.name })}
-              />
-              <SwitchFormField
-                control={form.control}
-                name={`items.${index}.isEvaluationTotalPublic`}
-                label={formatMessage(messages.settingsPoints.evaluationTotalPublic, {
-                  name: item.name,
-                })}
-              />
-            </div>
-          </li>
-        ))}
-      </ul>
+            </div>,
+            <SwitchFormField
+              key="balance"
+              isLabelHidden
+              control={form.control}
+              name={`items.${index}.isBalancePublic`}
+              label={formatMessage(messages.settingsPoints.balancePublic, { name: item.name })}
+            />,
+            <SwitchFormField
+              key="evaluationTotal"
+              isLabelHidden
+              control={form.control}
+              name={`items.${index}.isEvaluationTotalPublic`}
+              label={formatMessage(messages.settingsPoints.evaluationTotalPublic, {
+                name: item.name,
+              })}
+            />,
+          ],
+        }))}
+      />
       {save.isError && <ProblemMessage error={save.error} />}
       {save.isSuccess && !form.formState.isDirty && (
-        <output className="block text-sm">{messages.form.saved}</output>
+        <output className="block">{messages.form.saved}</output>
       )}
-      <div>
+      <FormActions>
         <Button type="submit" isDisabled={save.isPending}>
           {messages.form.save}
         </Button>
-      </div>
+      </FormActions>
     </form>
   );
-}
-
-/**
- * 本人の取得で返る金額を、表示する形にする。
- */
-function amountText(amount: string | undefined): string | null {
-  return amount === undefined ? null : formatAmountForDisplay(amount);
 }

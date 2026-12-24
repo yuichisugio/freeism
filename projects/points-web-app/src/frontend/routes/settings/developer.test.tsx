@@ -61,7 +61,7 @@ async function openManagement(user: ReturnType<typeof userEvent.setup>, name = "
  * @see ./developer.tsx
  */
 describe("開発者向け", () => {
-  it("管理しているクライアントを、接続情報と状態で表示し、設定のタブで選ぶ", async () => {
+  it("管理しているクライアントを、接続情報と状態で表示し、設定の一覧で現在のページを示す", async () => {
     const requests = mockClients([clientOf({ status: "INACTIVE" })]);
     renderRoute("/settings/developer");
 
@@ -71,8 +71,8 @@ describe("開発者向け", () => {
     expect(within(article).getByText("https://markets.example.com/callback")).toBeTruthy();
     expect(within(article).getByText("key-1")).toBeTruthy();
     expect(
-      within(screen.getByRole("tablist", { name: "設定の画面" })).getByRole("tab", {
-        selected: true,
+      within(screen.getByRole("navigation", { name: "設定の画面" })).getByRole("link", {
+        current: "page",
       }).textContent,
     ).toBe("開発者向け");
     expect(requests[0]).toEqual({});

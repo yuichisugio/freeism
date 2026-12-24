@@ -1,15 +1,17 @@
 import { Chip } from "@heroui/react";
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
+import { AppWindow } from "lucide-react";
 
 import { oauthAuthClient } from "../../auth/auth-client";
 import { authRequest } from "../../auth/auth-request";
 import { ConfirmActionButton } from "../../components/confirm-action-button";
 import { CompletionNotice } from "../../components/confirmation-panel";
+import { IconMark } from "../../components/icon-mark";
 import { LoadState } from "../../components/load-state";
 import { ProblemMessage } from "../../components/problem-message";
+import { EmptyNotice, Row, RowList } from "../../components/row-list";
 import { SettingsLayout } from "../../components/settings-layout";
-import { FieldList } from "../../components/target-display";
 import { formatDateTime } from "../../i18n/format";
 import { formatMessage, useMessages } from "../../i18n/messages";
 
@@ -49,7 +51,7 @@ function OAuthConsentsPage() {
     <SettingsLayout title={messages.pageTitles.oauthConsents}>
       {() => (
         <>
-          <p className="text-sm">{messages.oauthConsents.description}</p>
+          <p className="text-muted">{messages.oauthConsents.description}</p>
           {revoke.isSuccess && (
             // 取り消すたびに案内を表示し直し、消えたボタンの代わりに案内へフォーカスを移す。
             <CompletionNotice key={revoke.submittedAt} title={messages.oauthConsents.revoked} />
@@ -58,47 +60,53 @@ function OAuthConsentsPage() {
           <LoadState
             query={consents}
             isEmpty={(items) => items.length === 0}
-            empty={<p className="text-sm">{messages.oauthConsents.empty}</p>}
+            empty={<EmptyNotice>{messages.oauthConsents.empty}</EmptyNotice>}
           >
             {(items) => (
-              <ul
-                aria-label={messages.pageTitles.oauthConsents}
-                className="divide-y divide-separator"
-              >
+              <RowList label={messages.pageTitles.oauthConsents}>
                 {items.map((consent) => (
-                  <li key={consent.id} className="flex flex-col items-start gap-2 py-3">
-                    <FieldList
-                      fields={[
-                        [messages.oauthConsents.clientId, consent.clientId],
-                        [
-                          messages.oauthConsents.scopes,
-                          <span key="scopes" className="flex flex-wrap gap-1">
-                            {consent.scopes.map((scope) => (
-                              <Chip key={scope} size="sm">
-                                {scope}
-                              </Chip>
-                            ))}
-                          </span>,
-                        ],
-                        [
-                          messages.oauthConsents.grantedAt,
-                          formatDateTime(consent.createdAt.toISOString()),
-                        ],
-                      ]}
-                    />
-                    <ConfirmActionButton
-                      label={messages.oauthConsents.revoke}
-                      title={messages.oauthConsents.revokeTitle}
-                      description={formatMessage(messages.oauthConsents.revokeDescription, {
-                        clientId: consent.clientId,
-                      })}
-                      isPending={revoke.isPending && revoke.variables === consent.id}
-                      isDisabled={revoke.isPending}
-                      onConfirm={() => revoke.mutate(consent.id)}
-                    />
-                  </li>
+                  <Row
+                    key={consent.id}
+                    mark={
+                      <IconMark>
+                        <AppWindow />
+                      </IconMark>
+                    }
+                    detail={
+                      <>
+                        <span className="my-1 flex flex-wrap gap-1">
+                          {consent.scopes.map((scope) => (
+                            <Chip key={scope} size="sm">
+                              {scope}
+                            </Chip>
+                          ))}
+                        </span>
+                        {formatMessage(messages.oauthConsents.grantedAt, {
+                          grantedAt: formatDateTime(consent.createdAt.toISOString()),
+                        })}
+                      </>
+                    }
+                    end={
+                      <ConfirmActionButton
+                        label={messages.oauthConsents.revoke}
+                        triggerLabel={messages.oauthConsents.revoke}
+                        title={messages.oauthConsents.revokeTitle}
+                        description={formatMessage(messages.oauthConsents.revokeDescription, {
+                          clientId: consent.clientId,
+                        })}
+                        isPending={revoke.isPending && revoke.variables === consent.id}
+                        isDisabled={revoke.isPending}
+                        onConfirm={() => revoke.mutate(consent.id)}
+                      />
+                    }
+                  >
+                    <span className="text-[13px] text-muted">
+                      {messages.oauthConsents.clientId}
+                    </span>
+                    <code className="font-mono text-[13px] break-all">{consent.clientId}</code>
+                  </Row>
                 ))}
-              </ul>
+              </RowList>
             )}
           </LoadState>
         </>

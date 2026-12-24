@@ -115,7 +115,7 @@ describe("通知の一覧", () => {
     ).toBe(true);
   });
 
-  it("既読の通知を一覧から未読に戻すと、完了を伝え、ヘッダーの未読の総数を取得し直す", async () => {
+  it("既読の通知を一覧から未読に戻すと、完了を伝え、サイドバーの未読の総数を取得し直す", async () => {
     const user = userEvent.setup();
     mockSignedIn({ id: "user_1", name: "山田" });
     let notification = pointResultNotification();
@@ -139,9 +139,7 @@ describe("通知の一覧", () => {
     const notice = await screen.findByText("未読に戻しました。");
     await waitFor(() => expectFocusOn(notice));
     expect(changes).toEqual([{ read: false }]);
-    expect(
-      await within(screen.getByRole("banner")).findByRole("link", { name: "通知（未読1件）" }),
-    ).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "通知（未読1件）" })).toBeTruthy();
   });
 
   it("未ログインでは、ログインを案内する", async () => {

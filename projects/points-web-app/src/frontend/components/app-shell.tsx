@@ -1,31 +1,27 @@
-import { Badge, buttonVariants, Button, Kbd } from "@heroui/react";
-import { useQueryClient } from "@tanstack/react-query";
+import { buttonVariants, Button } from "@heroui/react";
 import { Link, useHydrated, useLocation } from "@tanstack/react-router";
-import { Bell, BookOpen, Languages, LogIn, Search } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { BookOpen, Languages, Search } from "lucide-react";
+import { type ReactNode, useState } from "react";
 
 import { useReloadOnUserChange } from "../auth/accounts";
 import { useSessionUser } from "../auth/session-user";
-import { changeLanguage, useLanguage } from "../i18n/language";
-import { formatMessage, useMessages } from "../i18n/messages";
-import {
-  notificationsQueryOptions,
-  useUnreadNotificationCount,
-} from "../query/notification-queries";
-import { AccountMenu } from "./account-menu";
+import { changeLanguage, useOtherLanguage } from "../i18n/language";
+import { useMessages } from "../i18n/messages";
 import { CommandDialog, useCommandShortcut, useOpenOnCommandShortcut } from "./command-dialog";
 import { LoginDialogProvider, useOpenLogin } from "./login-dialog";
 import { MAIN_CONTENT_ID } from "./page-layout";
+import { Sidebar } from "./sidebar";
 import { UnsavedChangesProvider } from "./unsaved-changes";
 
 /**
- * ヘッダーのリンクの見た目。
+ * ログインや認可の手続きの画面。
+ * 手続きに集中できるよう、ログイン中もサイドバーの代わりにヘッダーを置く。
  */
-const HEADER_LINK_CLASS = buttonVariants({ variant: "ghost", size: "sm" });
+const PROCEDURE_PATH = /^\/(account|auth|login|oauth)(\/|$)/;
 
 /**
  * 全画面に共通する枠。
- * 未保存の入力の確認とログインの画面を全画面で1つ持ち、ヘッダー・本文・フッターを縦に並べる。
+ * 未保存の入力の確認とログインの画面を全画面で1つ持つ。
  * ほかのタブで本人が変わったら、画面全体を読み込み直す。
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#複数のpointsアカウントの切り替え
  * @see ./app-shell.test.tsx
@@ -35,143 +31,123 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <UnsavedChangesProvider>
       <LoginDialogProvider>
-        <div className="flex min-h-dvh flex-col">
-          <AppHeader />
-          <div className="flex-1">{children}</div>
-          <AppFooter />
-        </div>
+        <AppFrame>{children}</AppFrame>
       </LoginDialogProvider>
     </UnsavedChangesProvider>
   );
 }
 
 /**
- * 共通のヘッダー。
- * ホーム・検索・ドキュメント・言語の切替と、ログインまたは通知（未読の総数）とアカウントのメニューを置く。
- * 検索は、ボタンかCommand+K（Mac）・Ctrl+Kで、検索と移動のダイアログを開く。
- * スマートフォンの幅では折り返して表示する。
- * 本文へ移るリンクは、URLのハッシュを変えずに本文へフォーカスを移し、画面の移動として未保存の入力の確認を出さない。
+ * 画面を移る枠と、本文と、フッター。
+ * ログイン中はサイドバーを、未ログインと手続きの画面ではヘッダーを置く。
+ * ログインの有無が確定するまでは、静的生成したHTMLと同じヘッダーを置く。
+ * 枠が変わっても本文を作り直さないよう、本文は同じ位置に置く。
+ * 検索と移動のダイアログは、枠のボタンのほか、Command+K（Mac）・Ctrl+Kで開く。
+ */
+function AppFrame({ children }: Readonly<{ children: ReactNode }>) {
+  const user = useSessionUser();
+  const isProcedure = useLocation({ select: ({ pathname }) => PROCEDURE_PATH.test(pathname) });
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  useOpenOnCommandShortcut(setIsSearchOpen);
+  const openSearch = () => setIsSearchOpen(true);
+  const sidebarUser = isProcedure ? null : user;
+  return (
+    <div
+      data-frame={sidebarUser ? "sidebar" : "header"}
+      className="flex min-h-dvh flex-col md:data-[frame=sidebar]:grid md:data-[frame=sidebar]:grid-cols-[15rem_minmax(0,1fr)]"
+    >
+      <SkipLink />
+      {sidebarUser ? (
+        <Sidebar user={sidebarUser} onSearch={openSearch} />
+      ) : (
+        <AppHeader canLogIn={user === null} onSearch={openSearch} />
+      )}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex-1">{children}</div>
+        <AppFooter />
+      </div>
+      <CommandDialog isOpen={isSearchOpen} onOpenChange={setIsSearchOpen} />
+    </div>
+  );
+}
+
+/**
+ * 本文へ移るリンク。
+ * URLのハッシュを変えずに本文へフォーカスを移し、画面の移動として未保存の入力の確認を出さない。
+ */
+function SkipLink() {
+  return (
+    <a
+      href={`#${MAIN_CONTENT_ID}`}
+      className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-20 focus:rounded-3xl focus:bg-accent focus:px-3 focus:py-2 focus:text-accent-foreground"
+      onClick={(event) => {
+        event.preventDefault();
+        // セッションの確定を待つ間は、本文の要素がない。
+        document.getElementById(MAIN_CONTENT_ID)?.focus();
+      }}
+    >
+      {useMessages().header.skipToContent}
+    </a>
+  );
+}
+
+/**
+ * 未ログインと、手続きの画面のヘッダー。
+ * ホーム・検索・ドキュメント・言語の切替と、ログインのボタンを置く。
  * SPAのシェルは`/`の画面として作り、ほかのURLにも同じHTMLを返す。
  * hydrationは属性の違いを直さないため、ホームのリンクはhydrationの後に作り直し、今のURLで現在のページかを示す。
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#多言語に対応
  * @see ../../shared/test/e2e/public-pages.test.ts
  */
-function AppHeader() {
+function AppHeader({ canLogIn, onSearch }: Readonly<{ canLogIn: boolean; onSearch: () => void }>) {
   const messages = useMessages();
   const isHydrated = useHydrated();
-  const language = useLanguage();
   const openLogin = useOpenLogin();
-  const user = useSessionUser();
-  const otherLanguage = language === "ja" ? "en" : "ja";
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
-  useOpenOnCommandShortcut(setIsSearchOpen);
+  const otherLanguage = useOtherLanguage();
   const shortcut = useCommandShortcut();
-
   return (
-    <header className="border-b border-separator">
-      <a
-        href={`#${MAIN_CONTENT_ID}`}
-        className="sr-only focus:not-sr-only focus:absolute focus:p-2"
-        onClick={(event) => {
-          event.preventDefault();
-          // セッションの確定を待つ間は、本文の要素がない。
-          document.getElementById(MAIN_CONTENT_ID)?.focus();
-        }}
+    <header className="sticky top-0 z-10 flex h-13 items-center gap-1 border-b border-separator bg-background px-4 md:h-14 md:px-8">
+      <Link
+        key={isHydrated ? "hydrated" : "shell"}
+        to="/"
+        aria-label={messages.header.home}
+        className="mr-auto text-[15px] font-bold whitespace-nowrap"
       >
-        {messages.header.skipToContent}
-      </a>
-      <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-2 p-2">
-        <Link
-          key={isHydrated ? "hydrated" : "shell"}
-          to="/"
-          aria-label={messages.header.home}
-          className="mr-auto font-bold"
+        Freeism Points
+      </Link>
+      <nav aria-label={messages.header.navigation} className="flex items-center gap-1">
+        <Button
+          isIconOnly
+          variant="ghost"
+          aria-label={messages.header.search}
+          aria-keyshortcuts={shortcut.ariaKeyShortcuts}
+          onPress={onSearch}
         >
-          Freeism Points
+          <Search aria-hidden="true" />
+        </Button>
+        <Link
+          to="/docs"
+          aria-label={messages.staticPages.docs}
+          className={buttonVariants({ variant: "ghost", isIconOnly: true })}
+        >
+          <BookOpen aria-hidden="true" />
         </Link>
-        <nav aria-label={messages.header.navigation} className="flex flex-wrap items-center gap-1">
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-keyshortcuts={shortcut.ariaKeyShortcuts}
-            onPress={() => setIsSearchOpen(true)}
-          >
-            <Search aria-hidden="true" size={16} />
-            {messages.header.search}
-            {/* 読み上げには`aria-keyshortcuts`で伝えるため、表示だけにする。 */}
-            <Kbd aria-hidden="true" className="hidden sm:inline-flex">
-              {shortcut.label}
-            </Kbd>
+        <Button
+          isIconOnly
+          variant="ghost"
+          aria-label={messages.header.otherLanguage}
+          lang={otherLanguage}
+          onPress={() => changeLanguage(otherLanguage)}
+        >
+          <Languages aria-hidden="true" />
+        </Button>
+        {canLogIn && (
+          <Button className="ml-2" onPress={() => openLogin("signIn")}>
+            {messages.header.login}
           </Button>
-          <Link to="/docs" className={HEADER_LINK_CLASS}>
-            <BookOpen aria-hidden="true" size={16} />
-            {messages.staticPages.docs}
-          </Link>
-          <Button variant="ghost" size="sm" onPress={() => changeLanguage(otherLanguage)}>
-            <Languages aria-hidden="true" size={16} />
-            <span lang={otherLanguage}>{messages.header.otherLanguage}</span>
-          </Button>
-          {user ? (
-            <>
-              <NotificationBell />
-              <AccountMenu user={user} />
-            </>
-          ) : (
-            user === null && (
-              <Button size="sm" onPress={() => openLogin("signIn")}>
-                <LogIn aria-hidden="true" size={16} />
-                {messages.header.login}
-              </Button>
-            )
-          )}
-        </nav>
-      </div>
-      <CommandDialog isOpen={isSearchOpen} onOpenChange={setIsSearchOpen} />
-    </header>
-  );
-}
-
-/**
- * 未読の総数の表示の上限。
- * 上限を超える数は、上限に`+`を付けて示す。
- */
-const UNREAD_DISPLAY_LIMIT = 99;
-
-/**
- * ヘッダーの通知の入口（ベル）。
- * ログイン中の本人の未読の総数を、ベルに重ねて表示し、入口の名前にも含めて読み上げさせる。
- * 未読の総数は、画面を移るたびに、30秒の`staleTime`を過ぎていれば取得し直す。
- * タブへ戻ったときと確定の後は、TanStack Queryの標準の再取得に任せる。
- * @see ../../../docs/specification/v0.2.1/details/all.ja.md#通知の閲覧と保存
- * @see ./app-shell.test.tsx
- */
-function NotificationBell() {
-  const messages = useMessages();
-  const queryClient = useQueryClient();
-  const pathname = useLocation({ select: (location) => location.pathname });
-  const unreadCount = useUnreadNotificationCount() ?? 0;
-  useEffect(() => {
-    void queryClient.prefetchQuery(notificationsQueryOptions({}));
-  }, [pathname, queryClient]);
-  return (
-    <Link
-      to="/notifications"
-      aria-label={
-        unreadCount === 0
-          ? messages.header.notifications
-          : formatMessage(messages.header.notificationsWithUnread, { count: unreadCount })
-      }
-      className={buttonVariants({ variant: "ghost", size: "sm", isIconOnly: true })}
-    >
-      <Badge.Anchor>
-        <Bell aria-hidden="true" size={16} />
-        {unreadCount > 0 && (
-          <Badge aria-hidden="true" color="danger" size="sm">
-            {unreadCount > UNREAD_DISPLAY_LIMIT ? `${UNREAD_DISPLAY_LIMIT}+` : unreadCount}
-          </Badge>
         )}
-      </Badge.Anchor>
-    </Link>
+      </nav>
+    </header>
   );
 }
 
@@ -185,15 +161,15 @@ function AppFooter() {
     <footer className="border-t border-separator">
       <nav
         aria-label={messages.footer.navigation}
-        className="mx-auto flex max-w-5xl flex-wrap gap-4 p-4 text-sm"
+        className="flex flex-wrap gap-x-5 gap-y-1.5 p-4 text-[13px] text-muted md:px-8"
       >
-        <Link to="/terms" className="underline">
+        <Link to="/terms" className="hover:text-foreground hover:underline">
           {messages.staticPages.terms}
         </Link>
-        <Link to="/privacy" className="underline">
+        <Link to="/privacy" className="hover:text-foreground hover:underline">
           {messages.staticPages.privacy}
         </Link>
-        <Link to="/licenses" className="underline">
+        <Link to="/licenses" className="hover:text-foreground hover:underline">
           {messages.staticPages.licenses}
         </Link>
       </nav>

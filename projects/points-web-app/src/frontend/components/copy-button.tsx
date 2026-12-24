@@ -22,7 +22,7 @@ export function CopyButton({ value, label }: Readonly<{ value: string; label: st
     }
   };
   return (
-    <Button variant="tertiary" size="sm" onPress={() => void copy()}>
+    <Button variant="ghost" size="sm" onPress={() => void copy()}>
       {result === "copied" ? (
         <Check aria-hidden="true" size={14} />
       ) : (

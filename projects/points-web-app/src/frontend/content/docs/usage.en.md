@@ -4,7 +4,7 @@ This page explains the operations and mechanisms of Points for general users and
 
 ### Registering and signing in
 
-1. Choose "Sign in" at the top of the screen, then choose Google or GitHub. The provider shows an account chooser every time.
+1. Choose "Sign in" at the top right of the screen, then choose Google or GitHub. The provider shows an account chooser every time.
 2. If it is your first time, you are registered right away. By registering with the button, you agree to the [Terms of Service](/terms) and the [Privacy Policy](/privacy).
 3. Right after registration, your display name is "Provisional user" and your profile is private. Set your display name and visibility on the settings screen. You can start using Points without setting them.
 
@@ -16,7 +16,7 @@ From "Sign-in methods" in the settings, you can add Google or GitHub accounts to
 
 ### Switching accounts
 
-You can have separate accounts for each identity, such as a personal one and one for software. You can sign in to up to 10 accounts in the same browser and switch between them from the account menu at the top of the screen. Switching reloads the whole screen and shows the home of the account you switched to. "Sign out of this account" and "Sign out of all accounts in this browser" are also in this menu.
+You can have separate accounts for each identity, such as a personal one and one for software. You can sign in to up to 10 accounts in the same browser and switch between them from the account menu with your display name at the bottom of the sidebar. On a phone, open the menu with the button at the top left of the screen. Switching reloads the whole screen and shows the home of the account you switched to. "Sign out of this account" and "Sign out of all accounts in this browser" are also in this menu.
 
 ## Connecting to Accounts and receiving evaluations
 
@@ -40,17 +40,17 @@ You can disconnect connections one by one. Even after disconnecting, the evaluat
 
 ## Profile and visibility
 
-The URL of your public profile is `/user-profile/{user ID}`, and it does not change when you change your display name. Under "Profile" in the settings, choose whether to publish the whole profile and each section: basic information, point list, official packages, connection information, and history. Everything is private by default. Choose whether to publish the balance and evaluation total for each evaluation criterion under "Points and history".
+The URL of your public profile is `/user-profile/{user ID}`, and it does not change when you change your display name. Under "Profile" in the settings, choose whether to publish the whole profile and each section: basic information, point list, official packages, connection information, and history. Everything is private by default. Choose whether to publish the balance and evaluation total for each evaluation criterion under "Point visibility".
 
-The URL of a private profile shows "Page not found" even when you open it yourself. You can check all your points and history under "Points and history" regardless of the visibility settings.
+The URL of a private profile shows "Page not found" even when you open it yourself. You can check all your points under "Home" and all your history under "History" regardless of the visibility settings.
 
 ## Search
 
-From the search box at the top of the screen (Command+K on Mac, Ctrl+K elsewhere), you can find users, evaluation criteria, and packages by name and ID. You can use it without signing in. On the search screen, you can filter by kind, status, visibility, and edit permission, and sort by name or by creation date. Private evaluation criteria and packages appear in the results only if you can manage them.
+From "Search" in the sidebar (before signing in or on a phone, the magnifying glass button at the top of the screen; on a keyboard, Command+K on Mac and Ctrl+K elsewhere), you can find users, evaluation criteria, and packages by name and ID. You can use it without signing in. On the search screen, you can filter by kind, status, visibility, and edit permission, and sort by name or by creation date. Private evaluation criteria and packages appear in the results only if you can manage them.
 
 ## Notifications
 
-The bell at the top of the screen shows the number of unread notifications. You receive results of evaluations and distributions, changes to your administrator roles, suspensions, reactivations, and deletions of items you manage, and announcements from administrators. Opening a notification marks it as read, and you can also mark it as unread, mark all as read, or delete it.
+"Notifications" in the sidebar shows the number of unread notifications. On a phone, the bell at the top of the screen shows a mark when you have unread notifications. You receive results of evaluations and distributions, changes to your administrator roles, suspensions, reactivations, and deletions of items you manage, and announcements from administrators. Opening a notification marks it as read, and you can also mark it as unread, mark all as read, or delete it.
 
 ## Official packages and auto distribution
 
@@ -62,11 +62,11 @@ Even if you change the settings, distributions of transactions that started befo
 
 ### Transfers
 
-Under "Transfer points" in the settings, specify an evaluation criterion, an amount, and the recipient's user ID, then send. You can send if the evaluation criterion allows transfers, the amount is a multiple of the criterion's minimum unit, and it is within your balance. A transfer changes only balances and does not change evaluation totals. The points may be distributed further according to the recipient's auto distribution settings.
+Under "Transfer" in the sidebar, specify an evaluation criterion, an amount, and the recipient's user ID, then send. You can send if the evaluation criterion allows transfers, the amount is a multiple of the criterion's minimum unit, and it is within your balance. A transfer changes only balances and does not change evaluation totals. The points may be distributed further according to the recipient's auto distribution settings.
 
 ### Exchanges
 
-Under "Exchange points" in the settings, specify the source and target evaluation criteria and either "the most you are willing to spend" or "the least you want to receive". You can exchange when both evaluation criteria allow exchanges and the exchange rate in that direction is active. Only an amount that fits both minimum units and the rate is exchanged, and the rest stays in the source. An exchange changes only balances and does not start auto distribution. To reverse a confirmed exchange, make a new exchange at the rate in the opposite direction at that time.
+Under "Exchange" in the sidebar, specify the source and target evaluation criteria and either the "Spending limit" or the "Minimum amount to receive". You can exchange when both evaluation criteria allow exchanges and the exchange rate in that direction is active. Only an amount that fits both minimum units and the rate is exchanged, and the rest stays in the source. An exchange changes only balances and does not start auto distribution. To reverse a confirmed exchange, make a new exchange at the rate in the opposite direction at that time.
 
 ## Managing evaluation criteria and packages
 

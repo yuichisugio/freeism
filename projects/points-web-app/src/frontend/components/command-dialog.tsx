@@ -2,7 +2,8 @@ import { Header, ListBox, Modal, SearchField, Spinner } from "@heroui/react";
 import { isMac } from "@react-aria/utils";
 import { useQuery } from "@tanstack/react-query";
 import { type LinkOptions, type LinkProps, linkOptions, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { ArrowLeftRight, ChevronRight, type LucideIcon, Search } from "lucide-react";
+import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 import { Autocomplete } from "react-aria-components/Autocomplete";
 
 import type { SearchBody, SearchResultItem } from "../../shared/contracts/search";
@@ -14,6 +15,7 @@ import {
   exchangeRatesLinkOptions,
   SearchResultDetails,
   searchResultLinkOptions,
+  SearchResultMark,
   useSearchResultName,
 } from "./search-result";
 
@@ -24,7 +26,7 @@ import {
 const SEARCH_DEBOUNCE_MS = 300;
 
 /**
- * ヘッダーの検索で表示する検索結果の件数。
+ * ダイアログに表示する検索結果の件数。
  */
 const DIALOG_RESULT_LIMIT = 5;
 
@@ -118,11 +120,11 @@ function useDebouncedValue<TValue>(value: TValue, delayMs: number): TValue {
 // --------------------------------------------------
 
 /**
- * ヘッダーの検索と移動のダイアログ。
+ * 検索と移動のダイアログ。
  * 入力前は検索の案内と移動の候補を、入力後は利用者・評価軸・パッケージを混ぜた検索結果5件と、語に合う移動の候補を表示する。
  * 入力欄にフォーカスを置いたまま、上下のキーで項目を選び、Enterで移動する。
  * 閉じると入力と結果を消す。
- * @see ../../../docs/specification/v0.2.1/details/all.ja.md#ヘッダーからの検索
+ * @see ../../../docs/specification/v0.2.1/details/all.ja.md#検索のダイアログ
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#入力フォーム表示補助
  * @see ./command-dialog.test.tsx
  */
@@ -135,9 +137,8 @@ export function CommandDialog({
     <Modal>
       <Modal.Backdrop isOpen={isOpen} onOpenChange={onOpenChange}>
         <Modal.Container size="lg" placement="top">
-          <Modal.Dialog aria-label={messages.commandDialog.title}>
-            <Modal.CloseTrigger aria-label={messages.common.close} />
-            <Modal.Body className="flex flex-col gap-2">
+          <Modal.Dialog aria-label={messages.commandDialog.title} className="p-0">
+            <Modal.Body className="m-0 flex flex-col gap-1.5 p-2.5">
               {isOpen && <CommandSearch onClose={() => onOpenChange(false)} />}
             </Modal.Body>
           </Modal.Dialog>
@@ -201,16 +202,23 @@ function CommandSearch({ onClose }: Readonly<{ onClose: () => void }>) {
 
   return (
     <Autocomplete inputValue={input} onInputChange={setInput}>
-      {/* 検索のためにだけ開くダイアログのため、開いたらすぐ入力できるよう入力欄へフォーカスを移す。 */}
-      {/* oxlint-disable-next-line jsx-a11y/no-autofocus */}
-      <SearchField autoFocus aria-label={messages.commandDialog.input}>
-        <SearchField.Group>
-          <SearchField.SearchIcon />
-          <SearchField.Input placeholder={messages.commandDialog.placeholder} />
-          <SearchField.ClearButton />
-        </SearchField.Group>
-      </SearchField>
-      <output className="block text-sm">
+      <div className="flex items-center gap-2">
+        {/* 検索のためにだけ開くダイアログのため、開いたらすぐ入力できるよう入力欄へフォーカスを移す。 */}
+        <SearchField
+          // oxlint-disable-next-line jsx-a11y/no-autofocus
+          autoFocus
+          aria-label={messages.commandDialog.input}
+          className="flex-1"
+        >
+          <SearchField.Group>
+            <SearchField.SearchIcon />
+            <SearchField.Input placeholder={messages.commandDialog.placeholder} />
+            <SearchField.ClearButton />
+          </SearchField.Group>
+        </SearchField>
+        <Modal.CloseTrigger aria-label={messages.common.close} className="static size-9" />
+      </div>
+      <output className="block px-2.5 text-[13px] text-muted empty:hidden">
         {!hasKeyword ? (
           messages.commandDialog.guide
         ) : results.isError ? null : !isCurrentResult || results.isFetching ? (
@@ -225,61 +233,87 @@ function CommandSearch({ onClose }: Readonly<{ onClose: () => void }>) {
         className="max-h-[60dvh] overflow-y-auto"
         onAction={(key) => select(String(key))}
       >
-        {items.length > 0 && (
+        {hasKeyword && (
           <ListBox.Section>
             <Header>{messages.commandDialog.results}</Header>
             {items.flatMap((item) => [
-              <ListBox.Item key={resultKeyOf(item)} id={resultKeyOf(item)} textValue={nameOf(item)}>
-                <span className="flex flex-col">
-                  <span>{nameOf(item)}</span>
-                  <SearchResultDetails item={item} />
-                </span>
-              </ListBox.Item>,
+              <CommandItem
+                key={resultKeyOf(item)}
+                id={resultKeyOf(item)}
+                label={nameOf(item)}
+                mark={<SearchResultMark item={item} size="sm" />}
+                detail={<SearchResultDetails item={item} />}
+                end={messages.targets.types[item.type]}
+              />,
               ...(item.type === "EVALUATION_CRITERION"
                 ? [
-                    <ListBox.Item
+                    <CommandItem
                       key={ratesKeyOf(item)}
                       id={ratesKeyOf(item)}
-                      textValue={formatMessage(messages.commandDialog.exchangeRatesOf, {
+                      label={formatMessage(messages.commandDialog.exchangeRatesOf, {
                         name: item.name,
                       })}
-                    >
-                      <span className="pl-4 text-sm">
-                        {formatMessage(messages.commandDialog.exchangeRatesOf, { name: item.name })}
-                      </span>
-                    </ListBox.Item>,
+                      mark={<CommandIcon icon={ArrowLeftRight} />}
+                    />,
                   ]
                 : []),
             ])}
-          </ListBox.Section>
-        )}
-        {hasKeyword && (
-          <ListBox.Section>
-            <Header>{messages.commandDialog.searchSection}</Header>
-            <ListBox.Item
+            <CommandItem
               id={ALL_RESULTS_KEY}
-              textValue={formatMessage(messages.commandDialog.allResults, { q: input.trim() })}
-            >
-              {formatMessage(messages.commandDialog.allResults, { q: input.trim() })}
-            </ListBox.Item>
+              label={formatMessage(messages.commandDialog.allResults, { q: input.trim() })}
+              mark={<CommandIcon icon={Search} />}
+            />
           </ListBox.Section>
         )}
         {destinations.length > 0 && (
           <ListBox.Section>
             <Header>{messages.commandDialog.destinations}</Header>
             {destinations.map((destination) => (
-              <ListBox.Item
+              <CommandItem
                 key={destination.to}
                 id={destination.to}
-                textValue={destination.label(messages)}
-              >
-                {destination.label(messages)}
-              </ListBox.Item>
+                label={destination.label(messages)}
+                mark={<CommandIcon icon={ChevronRight} />}
+              />
             ))}
           </ListBox.Section>
         )}
       </ListBox>
     </Autocomplete>
+  );
+}
+
+/**
+ * 一覧の1つの項目。
+ * 左から、印・名前と補足・右端の種類の順に並べる。
+ */
+function CommandItem({
+  id,
+  label,
+  mark,
+  detail,
+  end,
+}: Readonly<{ id: string; label: string; mark: ReactNode; detail?: ReactNode; end?: string }>) {
+  return (
+    <ListBox.Item id={id} textValue={label}>
+      {mark}
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
+        <span className="wrap-anywhere">{label}</span>
+        {detail}
+      </span>
+      {end !== undefined && <span className="shrink-0 text-[13px] text-muted">{end}</span>}
+    </ListBox.Item>
+  );
+}
+
+/**
+ * 検索結果の対象ではない項目の、印の位置に置くアイコン。
+ */
+function CommandIcon({ icon: Icon }: Readonly<{ icon: LucideIcon }>) {
+  return (
+    <span aria-hidden="true" className="grid w-5.5 shrink-0 place-items-center text-muted">
+      <Icon size={16} />
+    </span>
   );
 }
 

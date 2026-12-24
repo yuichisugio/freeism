@@ -11,6 +11,8 @@ import { API_QUERY_KEY_ROOT } from "../../query/api-query";
 import { ConfirmActionButton } from "../confirm-action-button";
 import { ConfirmationPanel } from "../confirmation-panel";
 import { ProblemMessage } from "../problem-message";
+import { Row, RowList } from "../row-list";
+import { ProfileSection } from "../target-display";
 
 /**
  * 評価軸・パッケージの管理画面の、設定の更新と完全削除で共通に使う部品。
@@ -91,7 +93,7 @@ export function TargetUpdateConfirmation({
     <ConfirmationPanel
       actions={
         <>
-          <Button variant="secondary" isDisabled={mutation.isPending} onPress={cancel}>
+          <Button variant="outline" isDisabled={mutation.isPending} onPress={cancel}>
             {messages.form.edit}
           </Button>
           <Button isPending={mutation.isPending} onPress={confirm}>
@@ -109,7 +111,7 @@ export function TargetUpdateConfirmation({
 }
 
 /**
- * 使われていない評価軸・パッケージの完全削除。
+ * 使われていない評価軸・パッケージの完全削除の区画。
  * 取り消せないため確認してから今の`version`を付けて送り、削除したら管理対象の一覧へ移って完了を示す。
  * 使われている対象の削除の失敗（`*_IN_USE`）では、代わりに利用を停止するよう案内する。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#利用停止再開完全削除
@@ -146,22 +148,28 @@ export function TargetDeletion({
     (deletion.error.code === "EVALUATION_CRITERION_IN_USE" ||
       deletion.error.code === "POINT_PACKAGE_IN_USE");
   return (
-    <div className="flex flex-col gap-2">
-      <p className="text-sm">{messages.targetDeletion.descriptions[type]}</p>
-      <div>
-        <ConfirmActionButton
-          label={messages.targetDeletion.delete}
-          title={messages.targetDeletion.titles[type]}
-          description={messages.targetDeletion.confirm}
-          isPending={deletion.isPending}
-          onConfirm={() => deletion.mutate()}
-        />
-      </div>
+    <ProfileSection title={messages.targetDeletion.title}>
+      <RowList>
+        <Row
+          end={
+            <ConfirmActionButton
+              label={messages.targetDeletion.delete}
+              triggerLabel={messages.targetDeletion.delete}
+              title={messages.targetDeletion.titles[type]}
+              description={messages.targetDeletion.confirm}
+              isPending={deletion.isPending}
+              onConfirm={() => deletion.mutate()}
+            />
+          }
+        >
+          {messages.targetDeletion.descriptions[type]}
+        </Row>
+      </RowList>
       {deletion.isError && (
         <ProblemMessage error={deletion.error}>
           {isInUse && <p>{messages.targetDeletion.inUseHint}</p>}
         </ProblemMessage>
       )}
-    </div>
+    </ProfileSection>
   );
 }

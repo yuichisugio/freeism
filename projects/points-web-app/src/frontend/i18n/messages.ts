@@ -40,12 +40,16 @@ export interface Messages {
     close: string;
     /** 名前とIDの表示。`{name}`は名前、`{id}`はIDか、IDの表示。 */
     nameWithId: string;
-    /** 値と括弧の補足の表示。`{text}`は値、`{note}`は補足。 */
-    withNote: string;
     /** 見出しと値の表示。`{label}`は見出し、`{value}`は値。 */
     labeledValue: string;
     /** 1行に並べる項目の区切り。 */
     listSeparator: string;
+  };
+  inputTabs: {
+    /** 入力の方法（フォームとCSV）の切り替えの名前。 */
+    label: string;
+    form: string;
+    csv: string;
   };
   notFound: {
     title: string;
@@ -64,10 +68,8 @@ export interface Messages {
   /** OSSライセンスの画面。 */
   licenses: {
     pointsTitle: string;
-    pointsDescription: string;
     sourceCode: string;
     dependenciesTitle: string;
-    dependenciesDescription: string;
     /** ライセンス名が不明な依存の表示。 */
     unknownLicense: string;
     /** `{package}`はパッケージ名とバージョン。 */
@@ -85,7 +87,6 @@ export interface Messages {
     backToHome: string;
     searchLabel: string;
     searchPlaceholder: string;
-    searchSubmit: string;
     searchResults: string;
     /** 検索結果の見出し。`{page}`はページ名、`{section}`は章名。 */
     searchResultTitle: string;
@@ -153,6 +154,11 @@ export interface Messages {
     otherLanguage: string;
     login: string;
     accountMenu: string;
+    /** スマートフォンの幅で開くメニューの名前。 */
+    menu: string;
+    openMenu: string;
+    /** サイドバーの評価軸の見出し。 */
+    criteria: string;
   };
   footer: {
     navigation: string;
@@ -162,7 +168,7 @@ export interface Messages {
     addAccountTitle: string;
     /** `{provider}`は認証元の名前。 */
     continueWith: string;
-    /** 初回登録で規約に同意したことになる旨。 */
+    /** 初回登録で規約に同意したことになる旨。`{terms}`・`{privacy}`は規約とプライバシーポリシーへのリンク。 */
     consent: string;
     discardNotice: string;
     startFailed: string;
@@ -184,7 +190,6 @@ export interface Messages {
     /** 通信の失敗などで、切替・ログアウトができなかった案内。 */
     failed: string;
     selectTitle: string;
-    selectDescription: string;
     continueAs: string;
     none: string;
   };
@@ -195,26 +200,24 @@ export interface Messages {
     cancel: string;
   };
   home: {
-    /** `{count}`は未読の通知の総数。 */
-    unreadNotifications: string;
     introTitle: string;
     /** 未ログインのホームの紹介の段落。 */
     intro: string[];
     search: string;
     docs: string;
     title: string;
-    balances: string;
     balancesEmpty: string;
-    inactive: string;
-    notifications: string;
-    notificationsDescription: string;
-    notificationsLink: string;
-    receipt: string;
+    balanceDetail: string;
     receiptDescription: string;
     receiptLink: string;
-    managed: string;
-    managedDescription: string;
-    managedLink: string;
+    /** 交換と譲渡の導線の列の名前。 */
+    actions: string;
+    /** `{name}`は評価軸の名前。 */
+    exchangeOf: string;
+    /** `{name}`は評価軸の名前。 */
+    transferOf: string;
+    recentHistory: string;
+    allHistory: string;
   };
   reopen: {
     title: string;
@@ -261,23 +264,23 @@ export interface Messages {
     title: string;
     /** `{name}`はアプリ名。 */
     request: string;
-    /** `{name}`はログイン中の本人の表示名、`{userId}`はユーザーID。 */
-    signedInAs: string;
     appUri: string;
-    /** `{clientId}`はClient ID。 */
     clientId: string;
-    /** `{origin}`は承認・拒否の後に戻る先のorigin。 */
+    /** 許可・拒否の後に戻る先のoriginの項目名。 */
     redirectOrigin: string;
     scopesTitle: string;
     /** scopeごとに委任する内容。`profile`は`displayName`で説明する。 */
-    scopes: Record<Exclude<OAuthScope, "profile">, string>;
+    scopes: Record<Exclude<OAuthScope, "profile">, { title: string; description: string }>;
     displayName: string;
+    revocation: string;
     revocable: string;
     approve: string;
     deny: string;
     decisionFailed: string;
   };
   pageTitles: {
+    home: string;
+    history: string;
     search: string;
     notifications: string;
     settings: string;
@@ -347,6 +350,7 @@ export interface Messages {
   };
   userProfile: {
     title: string;
+    edit: string;
     tabs: string;
     profileTab: string;
     historyTab: string;
@@ -359,6 +363,7 @@ export interface Messages {
     pointPackages: string;
     pointPackagesEmpty: string;
     autoDistribution: string;
+    autoDistributionState: string;
     autoDistributionUnset: string;
     enabled: string;
     disabled: string;
@@ -369,7 +374,6 @@ export interface Messages {
     effectiveAt: string;
     connections: string;
     connectionsEmpty: string;
-    accountsService: string;
     accountsProfile: string;
     unknownService: string;
     verificationStatus: Record<"verified" | "unverified", string>;
@@ -380,6 +384,10 @@ export interface Messages {
     linkedAt: string;
   };
   history: {
+    occurredAt: string;
+    detail: string;
+    /** 増減額の列の名前。 */
+    delta: string;
     kind: string;
     allKinds: string;
     kinds: Record<PointHistoryKind, string>;
@@ -419,17 +427,12 @@ export interface Messages {
     autoDistributionModes: Record<"OWN_SHARE" | "ADDITIONAL_ISSUANCE", string>;
     minimumUnit: string;
     minimumUnitDescription: string;
-    actions: string;
-    transfer: string;
     transferDisabled: string;
     exchangeFrom: string;
     exchangeTo: string;
     exchangeDisabled: string;
-    exchangeRates: string;
-    exchangeRatesFrom: string;
-    exchangeRatesTo: string;
+    allExchangeRates: string;
     manage: string;
-    people: string;
     statusChangedBy: string;
     noStatusChange: string;
     monthlySettings: string;
@@ -447,7 +450,6 @@ export interface Messages {
     title: string;
     /** `{name}`は評価軸の名前。 */
     titleOf: string;
-    backToCriterion: string;
     direction: string;
     bothDirections: string;
     directions: Record<ExchangeRateDirection, string>;
@@ -463,7 +465,6 @@ export interface Messages {
     title: string;
     basicInfo: string;
     inactiveNotice: string;
-    actions: string;
     addToOfficial: string;
     alreadyRegistered: string;
     /** `{limit}`は登録できる最大件数。 */
@@ -472,7 +473,6 @@ export interface Messages {
     components: string;
     componentTypes: Record<"AXIS" | "PACKAGE", string>;
     calculation: string;
-    calculationDescription: string;
   };
   search: {
     query: string;
@@ -502,7 +502,6 @@ export interface Messages {
     results: string;
     /** `{name}`は評価軸の名前。 */
     exchangeRatesOf: string;
-    searchSection: string;
     /** `{q}`は検索語。 */
     allResults: string;
     destinations: string;
@@ -524,6 +523,11 @@ export interface Messages {
   };
   settings: {
     navigation: string;
+    /** 設定の画面の分類の名前。 */
+    accountGroup: string;
+    receiptGroup: string;
+    externalAppGroup: string;
+    dataGroup: string;
     profileTab: string;
     pointsTab: string;
     profileUrl: string;
@@ -542,6 +546,10 @@ export interface Messages {
     descriptionDescription: string;
   };
   settingsPoints: {
+    /** 残高の公開のスイッチの列の名前。 */
+    balanceColumn: string;
+    /** 累計評価額の公開のスイッチの列の名前。 */
+    evaluationTotalColumn: string;
     empty: string;
     /** `{name}`は評価軸の名前。 */
     balancePublic: string;
@@ -572,18 +580,18 @@ export interface Messages {
     addNotFound: string;
     /** `{limit}`は登録できる最大件数。 */
     limitReached: string;
+    findPackages: string;
     normalizationNote: string;
   };
   exchange: {
-    formTitle: string;
     source: string;
     target: string;
-    basis: string;
-    bases: Record<"SOURCE_AMOUNT" | "TARGET_AMOUNT", string>;
     sourceAmount: string;
     targetAmount: string;
     /** `{balance}`は残高、`{spendable}`は使える額、`{unit}`は最小単位。 */
     balanceHint: string;
+    spendAll: string;
+    swap: string;
     consumedAmount: string;
     receivedAmount: string;
     multiplier: string;
@@ -591,7 +599,6 @@ export interface Messages {
     unusedSourceAmount: string;
     balanceAfter: string;
     completed: string;
-    csvTitle: string;
     csvColumns: Record<
       | "sourceEvaluationCriterionId"
       | "sourceAmount"
@@ -601,12 +608,12 @@ export interface Messages {
     >;
   };
   transfer: {
-    formTitle: string;
     criterion: string;
     amount: string;
     recipient: string;
     recipientDescription: string;
     recipientSearch: string;
+    choose: string;
     /** `{name}`は利用者の名前。 */
     chooseRecipient: string;
     recipientSearchEmpty: string;
@@ -614,7 +621,6 @@ export interface Messages {
     minimumUnit: string;
     balanceAfter: string;
     completed: string;
-    csvTitle: string;
     csvColumns: Record<"evaluationCriterionId" | "amount" | "recipientUserId", string>;
   };
   connections: {
@@ -631,10 +637,8 @@ export interface Messages {
     empty: string;
     origin: string;
     accountsUserId: string;
-    status: string;
     statuses: Record<"PROVIDED" | "NOT_PROVIDED" | "NOT_FETCHED", string>;
     fetchedAt: string;
-    externalAccounts: string;
     externalAccountsEmpty: string;
     accountLinks: string;
     profile: string;
@@ -676,8 +680,6 @@ export interface Messages {
   };
   loginMethods: {
     listTitle: string;
-    provider: string;
-    addedAt: string;
     noRemoval: string;
     addTitle: string;
     addDescription: string;
@@ -690,9 +692,8 @@ export interface Messages {
     description: string;
     empty: string;
     clientId: string;
-    scopes: string;
+    /** `{grantedAt}`は許可した日時。 */
     grantedAt: string;
-    updatedAt: string;
     revoke: string;
     revokeTitle: string;
     /** `{clientId}`はClient ID。 */
@@ -731,7 +732,6 @@ export interface Messages {
     registration: string;
     registrationTargets: string;
     newPackage: string;
-    weight: string;
     skipped: string;
     skipCodes: Record<"POINT_ACCOUNT_NOT_FOUND", string>;
     restored: string;
@@ -756,24 +756,18 @@ export interface Messages {
   };
   /** 管理対象の一覧。 */
   managed: {
-    types: Record<
-      "EVALUATION_CRITERION" | "POINT_PACKAGE",
-      { title: string; create: string; empty: string }
-    >;
-    profile: string;
+    types: Record<"EVALUATION_CRITERION" | "POINT_PACKAGE", { create: string; empty: string }>;
     deleted: Record<"EVALUATION_CRITERION" | "POINT_PACKAGE", string>;
-    oauthClients: { title: string; empty: string; manage: string };
-    appAdmin: { title: string; announcements: string; accountsConnections: string };
+    oauthClients: { title: string; empty: string };
+    appAdmin: string;
   };
   /** 評価軸の作成と管理画面の設定のフォーム。 */
   criterionForm: {
-    formTitle: string;
-    csvTitle: string;
     name: string;
+    nameDescription: string;
     descriptionDescription: string;
     relatedUrlDescription: string;
     statuses: Record<"ACTIVE" | "INACTIVE", string>;
-    isPublic: string;
     visibility: string;
     public: string;
     private: string;
@@ -801,15 +795,16 @@ export interface Messages {
   };
   /** 評価軸・パッケージの管理画面に共通する表示。 */
   manage: {
+    item: string;
     before: string;
     after: string;
+    changes: string;
     action: string;
     actions: Record<"CREATE" | "UPDATE" | "DELETE", string>;
     /** `{name}`は評価軸・パッケージの名前。 */
     titleOf: string;
     tabs: string;
     record: string;
-    settings: string;
     viewProfile: string;
     saved: string;
     noChanges: string;
@@ -890,6 +885,7 @@ export interface Messages {
     lastAdminNotice: string;
     /** `{name}`は解除する管理者の名前。 */
     remove: string;
+    removeShort: string;
     removeTitle: string;
     /** `{name}`は解除する管理者の名前。 */
     removeDescription: string;
@@ -899,8 +895,6 @@ export interface Messages {
   /** 評価軸の管理画面の直接評価の登録。 */
   directEvaluations: {
     description: string;
-    formTitle: string;
-    csvTitle: string;
     /** `{index}`は何件目か。 */
     fields: Record<
       | "recipientType"
@@ -967,8 +961,6 @@ export interface Messages {
     kind: string;
     initialAmount: string;
     currentAmount: string;
-    recipientUserId: string;
-    receivedAt: string;
     memo: string;
     actorUserId: string;
     requestId: string;
@@ -979,9 +971,10 @@ export interface Messages {
     description: string;
     currentTitle: string;
     formTitle: string;
-    csvTitle: string;
+    formEmpty: string;
     /** `{month}`は評価対象月。 */
     edit: string;
+    editShort: string;
     /** `{index}`は何件目か。 */
     item: string;
     /** `{index}`は何件目か。 */
@@ -1027,7 +1020,6 @@ export interface Messages {
   exchangeRateSettings: {
     description: string;
     formTitle: string;
-    csvTitle: string;
     /** `{pair}`は交換元と交換先の名前。 */
     multiplierOf: string;
     /** `{pair}`は交換元と交換先の名前。 */
@@ -1036,6 +1028,7 @@ export interface Messages {
     removeOf: string;
     deleteOnly: string;
     add: string;
+    addShort: string;
     directions: Record<"TO_THIS" | "FROM_THIS", string>;
     /** `{index}`は何件目の追加か。 */
     /** 確認の何件目かで示す、まとめて送った要素の項目。`{index}`は1から数えた番号。 */
@@ -1095,8 +1088,6 @@ export interface Messages {
     receivedAt: string;
     related: string;
     amounts: string;
-    managedTargets: string;
-    backToList: string;
     /** `{operation}`は元の操作の名前。 */
     pointResultTitle: string;
     operations: Record<PointResultOperation, string>;
@@ -1110,7 +1101,6 @@ export interface Messages {
   };
   /** 管理者のお知らせの送信と送信済みの一覧。 */
   announcements: {
-    formTitle: string;
     description: string;
     audience: string;
     audiences: Record<AnnouncementAudience, string>;
@@ -1131,8 +1121,8 @@ export interface Messages {
     sent: string;
     sentTitle: string;
     sentEmpty: string;
-    sentAt: string;
-    sender: string;
+    /** `{people}`は送信先の人数、`{sender}`は送信者のユーザーID。 */
+    sentDetail: string;
   };
   /** 開発者向けのOAuthクライアントの管理。 */
   developer: {
@@ -1164,12 +1154,17 @@ export interface Messages {
     settingsOf: string;
     tabs: Record<"settings" | "admins" | "announcements", string>;
     jwksNotice: string;
+    usageTitle: string;
+    pauseShort: string;
+    pauseSummary: string;
     pause: string;
     pauseTitle: string;
     pauseDescription: string;
     resume: string;
     paused: string;
     resumed: string;
+    deleteShort: string;
+    deleteSummary: string;
     delete: string;
     deleteTitle: string;
     deleteDescription: string;
@@ -1179,7 +1174,6 @@ export interface Messages {
   };
   /** 全体管理者の接続先Accountsの管理。 */
   accountsConnectionsAdmin: {
-    description: string;
     createTitle: string;
     origin: string;
     originDescription: string;
@@ -1187,7 +1181,6 @@ export interface Messages {
     displayNameDescription: string;
     create: string;
     created: string;
-    listTitle: string;
     empty: string;
     statuses: Record<"PENDING_CLIENT_REGISTRATION" | "ACTIVE" | "WITHDRAWN", string>;
     clientId: string;
@@ -1205,10 +1198,6 @@ export interface Messages {
     withdrawTitle: string;
     withdrawDescription: string;
     withdrawn: string;
-  };
-  /** 全体管理者のお知らせの画面。 */
-  adminAnnouncements: {
-    description: string;
   };
   /** 取り消し・解除・退会のように、取り消せない操作の前の確認。 */
   confirmDialog: {

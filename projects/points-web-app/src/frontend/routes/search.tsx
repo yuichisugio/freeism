@@ -1,4 +1,3 @@
-import { Checkbox, CheckboxGroup, Label } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 
@@ -13,12 +12,15 @@ import { FilterSelect } from "../components/filter-select";
 import { LoadState } from "../components/load-state";
 import { PageLayout } from "../components/page-layout";
 import { PageNavigation } from "../components/page-navigation";
+import { EmptyNotice, Row, RowList } from "../components/row-list";
 import { SearchInput } from "../components/search-input";
 import {
   SearchResultActions,
   SearchResultDetails,
   SearchResultLink,
+  SearchResultMark,
 } from "../components/search-result";
+import { TypeFilter } from "../components/type-filter";
 import { useMessages } from "../i18n/messages";
 import { apiQueryOptions } from "../query/api-query";
 import { searchChoiceOf, searchChoicesOf, searchPageOf, searchTextOf } from "../search-params";
@@ -121,7 +123,7 @@ function SearchPage() {
     void navigate({ search: (previous) => ({ ...previous, ...conditions, page: undefined }) });
   return (
     <PageLayout title={messages.pageTitles.search}>
-      <div className="mt-4 flex flex-col gap-4">
+      <div className="flex flex-col gap-3.5">
         <SearchInput
           q={search.q}
           label={messages.search.query}
@@ -129,26 +131,16 @@ function SearchPage() {
           submitLabel={messages.search.submit}
           onSubmit={(q) => changeConditions({ q })}
         />
-        <CheckboxGroup
-          value={search.types ?? []}
+        <TypeFilter
+          label={messages.search.types}
+          types={SEARCH_ITEM_TYPES}
+          labels={messages.targets.types}
+          value={search.types}
           onChange={(values) =>
             changeConditions({ types: searchChoicesOf(values, SEARCH_ITEM_TYPES) })
           }
-          className="flex flex-wrap gap-4"
-        >
-          <Label>{messages.search.types}</Label>
-          {SEARCH_ITEM_TYPES.map((type) => (
-            <Checkbox key={type} value={type}>
-              <Checkbox.Content>
-                <Checkbox.Control>
-                  <Checkbox.Indicator />
-                </Checkbox.Control>
-                {messages.targets.types[type]}
-              </Checkbox.Content>
-            </Checkbox>
-          ))}
-        </CheckboxGroup>
-        <div className="flex flex-wrap gap-4">
+        />
+        <div className="mb-1 grid grid-cols-2 gap-3 lg:grid-cols-4">
           <ConditionSelect
             label={messages.search.status}
             choices={SEARCH_STATUS_FILTERS}
@@ -181,22 +173,34 @@ function SearchPage() {
         <LoadState
           query={results}
           isEmpty={({ data }) => data.length === 0}
-          empty={<p>{messages.search.empty}</p>}
+          empty={<EmptyNotice>{messages.search.empty}</EmptyNotice>}
         >
           {({ data, meta }) => (
             <>
-              <ul className="divide-y divide-separator">
+              <RowList>
                 {data.map((item) => (
-                  <li key={`${item.type} ${item.id}`} className="flex flex-col gap-1 py-2">
+                  <Row
+                    key={`${item.type} ${item.id}`}
+                    mark={<SearchResultMark item={item} />}
+                    detail={
+                      item.description ? (
+                        <p className="line-clamp-2">{item.description}</p>
+                      ) : undefined
+                    }
+                    end={
+                      <>
+                        <SearchResultActions item={item} />
+                        <span className="text-[13px] text-muted">
+                          {messages.targets.types[item.type]}
+                        </span>
+                      </>
+                    }
+                  >
                     <SearchResultLink item={item} />
                     <SearchResultDetails item={item} />
-                    {item.description !== null && item.description !== "" && (
-                      <p className="line-clamp-2 text-sm">{item.description}</p>
-                    )}
-                    <SearchResultActions item={item} />
-                  </li>
+                  </Row>
                 ))}
-              </ul>
+              </RowList>
               <PageNavigation
                 meta={meta}
                 onChange={(page) =>
@@ -215,6 +219,8 @@ function SearchPage() {
 
 /**
  * 1つの検索条件の選択欄。
+ * 既定の選択肢の「すべて」だけでは何の条件か分からないため、名前を上に示す。
+ * 読み上げの名前は選択欄が持つため、上の名前は読み上げに含めない。
  * 選択肢の先頭を既定値とし、既定値を選んだら条件を`undefined`にしてURLから外す。
  */
 function ConditionSelect<const TChoices extends ConditionChoices>({
@@ -231,14 +237,19 @@ function ConditionSelect<const TChoices extends ConditionChoices>({
   onChange: (value: NonDefaultCondition<TChoices> | undefined) => void;
 }>) {
   return (
-    <FilterSelect
-      label={label}
-      value={value ?? choices[0]}
-      options={choices.map((choice: TChoices[number]) => ({
-        value: choice,
-        label: labels[choice],
-      }))}
-      onChange={(choice) => onChange(conditionOf(choice, choices))}
-    />
+    <div className="flex min-w-0 flex-col gap-1">
+      <span aria-hidden="true" className="text-[13px] text-muted">
+        {label}
+      </span>
+      <FilterSelect
+        label={label}
+        value={value ?? choices[0]}
+        options={choices.map((choice: TChoices[number]) => ({
+          value: choice,
+          label: labels[choice],
+        }))}
+        onChange={(choice) => onChange(conditionOf(choice, choices))}
+      />
+    </div>
   );
 }

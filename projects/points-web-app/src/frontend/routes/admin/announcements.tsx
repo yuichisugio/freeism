@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, linkOptions } from "@tanstack/react-router";
 
 import { isAppAdmin } from "../../auth/session-user";
 import { AnnouncementsPanel } from "../../components/announcements";
@@ -27,27 +27,28 @@ function AdminAnnouncementsPage() {
   return (
     <SignInGate title={messages.pageTitles.adminAnnouncements}>
       {(user) => (
-        <PageLayout title={messages.pageTitles.adminAnnouncements}>
-          <div className="mt-4 flex flex-col gap-4">
-            {isAppAdmin(user) ? (
-              <>
-                <p>{messages.adminAnnouncements.description}</p>
-                <AnnouncementsPanel
-                  userId={user.id}
-                  target={{ targetType: "APP" }}
-                  page={page}
-                  onPageChange={(next) =>
-                    void navigate({
-                      search: { page: next === 1 ? undefined : next },
-                      resetScroll: false,
-                    })
-                  }
-                />
-              </>
-            ) : (
-              <PermissionDenied />
-            )}
-          </div>
+        <PageLayout
+          title={messages.pageTitles.adminAnnouncements}
+          back={{
+            link: linkOptions({ to: "/settings/managed" }),
+            label: messages.pageTitles.managed,
+          }}
+        >
+          {isAppAdmin(user) ? (
+            <AnnouncementsPanel
+              userId={user.id}
+              target={{ targetType: "APP" }}
+              page={page}
+              onPageChange={(next) =>
+                void navigate({
+                  search: { page: next === 1 ? undefined : next },
+                  resetScroll: false,
+                })
+              }
+            />
+          ) : (
+            <PermissionDenied />
+          )}
         </PageLayout>
       )}
     </SignInGate>

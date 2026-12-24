@@ -8,7 +8,10 @@ import { oauthAuthClient } from "../../auth/auth-client";
 import type { SessionUser } from "../../auth/session-user";
 import { LoadState } from "../../components/load-state";
 import { PageLayout } from "../../components/page-layout";
+import { Row, RowList } from "../../components/row-list";
 import { SignInGate } from "../../components/sign-in-gate";
+import { ExternalLink, FieldList, ProfileSection } from "../../components/target-display";
+import { TargetMark } from "../../components/target-mark";
 import { displayUserName } from "../../i18n/display-names";
 import { formatMessage, useMessages } from "../../i18n/messages";
 import { apiQueryOptions } from "../../query/api-query";
@@ -60,83 +63,99 @@ function ConsentRequest({ user }: Readonly<{ user: SessionUser }>) {
 
   // 確定に成功した後は、外部アプリへ画面が移るまで操作させない。
   const isDeciding = decide.isPending || decide.isSuccess;
+  const client = preview.data?.data.client;
+  const userName = displayUserName(user.name, messages);
 
   return (
-    <PageLayout title={messages.oauthConsent.title}>
-      <div className="mt-4">
-        <LoadState query={preview}>
-          {({ data }) => (
-            <>
-              <h2 className="text-xl font-bold">
-                {formatMessage(messages.oauthConsent.request, { name: data.client.name })}
-              </h2>
-              {data.client.description !== null && (
-                <p className="mt-2 whitespace-pre-wrap">{data.client.description}</p>
-              )}
-              <ul className="mt-2 text-sm">
-                {data.client.uri !== null && (
-                  <li>
-                    <a
-                      href={data.client.uri}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="underline"
-                    >
-                      {messages.oauthConsent.appUri}
-                    </a>
-                  </li>
-                )}
-                <li>
-                  {formatMessage(messages.oauthConsent.clientId, {
-                    clientId: data.client.clientId,
-                  })}
-                </li>
-                <li>
-                  {formatMessage(messages.oauthConsent.redirectOrigin, {
-                    origin: data.redirectOrigin,
-                  })}
-                </li>
-              </ul>
-              <p className="mt-4 text-sm">
-                {formatMessage(messages.oauthConsent.signedInAs, {
-                  name: displayUserName(user.name, messages),
-                  userId: user.id,
-                })}
-              </p>
-              <h3 className="mt-4 font-bold">{messages.oauthConsent.scopesTitle}</h3>
-              <ul className="mt-2 list-disc pl-5">
+    <PageLayout
+      title={
+        client === undefined
+          ? messages.oauthConsent.title
+          : formatMessage(messages.oauthConsent.request, { name: client.name })
+      }
+      width="centered"
+      mark={
+        client !== undefined && (
+          <TargetMark type="criterion" id={client.clientId} name={client.name} size="lg" />
+        )
+      }
+      subtitle={
+        client?.description != null && (
+          <p className="mt-1 whitespace-pre-wrap text-muted">{client.description}</p>
+        )
+      }
+    >
+      <LoadState query={preview}>
+        {({ data }) => (
+          <>
+            <RowList label={messages.accounts.signedIn}>
+              <Row
+                mark={<TargetMark type="user" id={user.id} name={userName} />}
+                detail={formatMessage(messages.accounts.userId, { userId: user.id })}
+              >
+                <span className="font-semibold">{userName}</span>
+              </Row>
+            </RowList>
+            <ProfileSection title={messages.oauthConsent.scopesTitle}>
+              <RowList label={messages.oauthConsent.scopesTitle}>
                 {data.scopes
                   .filter((scope) => scope !== "profile")
                   .map((scope) => (
-                    <li key={scope}>{messages.oauthConsent.scopes[scope]}</li>
+                    <Row key={scope} detail={messages.oauthConsent.scopes[scope].description}>
+                      <span className="font-semibold">
+                        {messages.oauthConsent.scopes[scope].title}
+                      </span>
+                      <code className="font-mono text-xs text-muted">{scope}</code>
+                    </Row>
                   ))}
-                {data.providesDisplayName && <li>{messages.oauthConsent.displayName}</li>}
-              </ul>
-              <p className="mt-4 text-sm">{messages.oauthConsent.revocable}</p>
-              {decide.isError && (
-                <Alert status="danger" role="alert" className="mt-4">
-                  <Alert.Indicator />
-                  <Alert.Content>
-                    <Alert.Title>{messages.oauthConsent.decisionFailed}</Alert.Title>
-                  </Alert.Content>
-                </Alert>
-              )}
-              <div className="mt-4 flex flex-wrap gap-4">
-                <Button isDisabled={isDeciding} onPress={() => decide.mutate(true)}>
-                  {messages.oauthConsent.approve}
-                </Button>
-                <Button
-                  variant="secondary"
-                  isDisabled={isDeciding}
-                  onPress={() => decide.mutate(false)}
-                >
-                  {messages.oauthConsent.deny}
-                </Button>
-              </div>
-            </>
-          )}
-        </LoadState>
-      </div>
+              </RowList>
+              {data.providesDisplayName && <p>{messages.oauthConsent.displayName}</p>}
+            </ProfileSection>
+            {decide.isError && (
+              <Alert status="danger" role="alert">
+                <Alert.Indicator />
+                <Alert.Content>
+                  <Alert.Title>{messages.oauthConsent.decisionFailed}</Alert.Title>
+                </Alert.Content>
+              </Alert>
+            )}
+            <div className="grid grid-cols-[1fr_2fr] gap-2">
+              <Button
+                fullWidth
+                size="lg"
+                variant="outline"
+                isDisabled={isDeciding}
+                onPress={() => decide.mutate(false)}
+              >
+                {messages.oauthConsent.deny}
+              </Button>
+              <Button
+                fullWidth
+                size="lg"
+                isDisabled={isDeciding}
+                onPress={() => decide.mutate(true)}
+              >
+                {messages.oauthConsent.approve}
+              </Button>
+            </div>
+            <div className="text-[13px] text-muted">
+              <FieldList
+                fields={[
+                  [messages.oauthConsent.clientId, data.client.clientId],
+                  [
+                    messages.oauthConsent.appUri,
+                    data.client.uri === null ? null : (
+                      <ExternalLink key="uri" href={data.client.uri} />
+                    ),
+                  ],
+                  [messages.oauthConsent.redirectOrigin, data.redirectOrigin],
+                  [messages.oauthConsent.revocation, messages.oauthConsent.revocable],
+                ]}
+              />
+            </div>
+          </>
+        )}
+      </LoadState>
     </PageLayout>
   );
 }

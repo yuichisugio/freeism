@@ -64,19 +64,22 @@ describe("管理対象の一覧", () => {
     );
     renderRoute("/settings/managed");
 
-    const criteria = await screen.findByRole("region", { name: "管理している評価軸" });
+    const criteria = await screen.findByRole("region", { name: "評価軸" });
     const criterionItem = (await within(criteria).findByText("開発")).closest("li")!;
     expect(within(criterionItem).getByText("非公開")).toBeTruthy();
-    expect(
-      within(criterionItem).getByRole("link", { name: "管理画面を開く" }).getAttribute("href"),
-    ).toBe("/criteria/criterion_1/manage");
-    expect(within(criterionItem).queryByRole("link", { name: "プロフィール" })).toBeNull();
-    const packages = screen.getByRole("region", { name: "管理しているパッケージ" });
+    expect(within(criterionItem).getByRole("link", { name: "開発" }).getAttribute("href")).toBe(
+      "/criteria/criterion_1/manage",
+    );
+    expect(within(criterionItem).queryByRole("link", { name: "公開プロフィール" })).toBeNull();
+    const packages = screen.getByRole("region", { name: "パッケージ" });
     const packageItem = (await within(packages).findByText("公開パッケージ")).closest("li")!;
     expect(within(packageItem).getByText("停止中")).toBeTruthy();
     expect(
-      within(packageItem).getByRole("link", { name: "プロフィール" }).getAttribute("href"),
+      within(packageItem).getByRole("link", { name: "公開プロフィール" }).getAttribute("href"),
     ).toBe("/package/package_1");
+    expect(
+      within(packageItem).getByRole("link", { name: "公開パッケージ" }).getAttribute("href"),
+    ).toBe("/package/package_1/manage");
     expect(screen.getByRole("link", { name: "評価軸を作成" }).getAttribute("href")).toBe(
       "/criteria/new",
     );
@@ -114,7 +117,7 @@ describe("管理対象の一覧", () => {
     );
     renderRoute("/settings/managed");
 
-    const criteria = await screen.findByRole("region", { name: "管理している評価軸" });
+    const criteria = await screen.findByRole("region", { name: "評価軸" });
     await user.click(await within(criteria).findByRole("button", { name: "次のページ" }));
 
     await waitFor(() =>
@@ -148,15 +151,15 @@ describe("管理対象の一覧", () => {
     const requests = mockApi("/oauth-clients", () => HttpResponse.json(bodyOf([oauthClient])));
     renderRoute("/settings/managed");
 
-    const clients = await screen.findByRole("region", { name: "管理しているOAuthクライアント" });
+    const clients = await screen.findByRole("region", { name: "OAuthクライアント" });
     const item = (await within(clients).findByText("Markets")).closest("li")!;
     expect(within(item).getByText("client_1")).toBeTruthy();
     expect(within(item).getByText("一時停止中")).toBeTruthy();
-    expect(
-      within(item).getByRole("link", { name: "開発者向けの画面で管理" }).getAttribute("href"),
-    ).toBe("/settings/developer");
+    expect(within(item).getByRole("link", { name: "Markets" }).getAttribute("href")).toBe(
+      "/settings/developer",
+    );
     expect(requests).toEqual([{}]);
-    expect(screen.queryByRole("region", { name: "アプリ全体の管理" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "アプリ全体" })).toBeNull();
   });
 
   it("OAuthクライアントの2ページ目からは、開発者向けの画面の同じページへ移る", async () => {
@@ -167,11 +170,9 @@ describe("管理対象の一覧", () => {
     );
     renderRoute("/settings/managed?clientsPage=2");
 
-    const clients = await screen.findByRole("region", { name: "管理しているOAuthクライアント" });
+    const clients = await screen.findByRole("region", { name: "OAuthクライアント" });
     expect(
-      (await within(clients).findByRole("link", { name: "開発者向けの画面で管理" })).getAttribute(
-        "href",
-      ),
+      (await within(clients).findByRole("link", { name: "Markets" })).getAttribute("href"),
     ).toBe("/settings/developer?page=2");
     expect(requests).toEqual([{ page: 2 }]);
   });
@@ -181,9 +182,9 @@ describe("管理対象の一覧", () => {
     mockApi("/search", () => HttpResponse.json(bodyOf([])));
     renderRoute("/settings/managed");
 
-    const appAdmin = await screen.findByRole("region", { name: "アプリ全体の管理" });
+    const appAdmin = await screen.findByRole("region", { name: "アプリ全体" });
     expect(
-      ["全体のお知らせを送る", "接続先Accountsを管理"].map((name) =>
+      ["全体のお知らせ", "接続先Accounts"].map((name) =>
         within(appAdmin).getByRole("link", { name }).getAttribute("href"),
       ),
     ).toEqual(["/admin/announcements", "/admin/accounts-connections"]);

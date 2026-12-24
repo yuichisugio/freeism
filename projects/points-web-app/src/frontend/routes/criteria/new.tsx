@@ -1,13 +1,19 @@
 import { valibotResolver } from "@hookform/resolvers/valibot";
 import { Button, Spinner } from "@heroui/react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, linkOptions } from "@tanstack/react-router";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 
 import type { EvaluationCriterionCsvPreview } from "../../../shared/contracts/csv-import";
 import type { TargetRevision } from "../../../shared/contracts/managed-target";
-import { CompletionNotice, ConfirmationPanel } from "../../components/confirmation-panel";
+import {
+  CompletionNotice,
+  ConfirmationPanel,
+  FormActions,
+} from "../../components/confirmation-panel";
 import { CsvChangeSummary, CsvImport } from "../../components/csv-import";
+import { DataTable } from "../../components/data-table";
+import { InputTabs } from "../../components/input-tabs";
 import {
   CRITERION_FORM_DEFAULTS,
   CriterionFields,
@@ -20,7 +26,7 @@ import {
 import { PageLayout } from "../../components/page-layout";
 import { ProblemMessage } from "../../components/problem-message";
 import { SignInGate } from "../../components/sign-in-gate";
-import { ProfileSection, TargetBadges } from "../../components/target-display";
+import { TargetBadges } from "../../components/target-display";
 import { useUnsavedChanges } from "../../components/unsaved-changes";
 import { useMessages } from "../../i18n/messages";
 import { useCreateCommit } from "../../query/use-create-commit";
@@ -84,22 +90,33 @@ function CriterionCreatePage() {
   return (
     <SignInGate title={messages.pageTitles.criterionCreate}>
       {(user) => (
-        <PageLayout title={messages.pageTitles.criterionCreate}>
-          <CriterionCreateForm userId={user.id} />
-          <ProfileSection title={messages.criterionForm.csvTitle}>
-            <CsvImport<EvaluationCriterionCsvPreview>
-              userId={user.id}
-              operation="evaluation-criteria"
-              columns={CSV_COLUMNS.map((name) => ({
-                name,
-                description: messages.criterionForm.csvColumns[name],
-              }))}
-              example={CSV_EXAMPLE}
-              templateRows={[CSV_TEMPLATE_ROW]}
-              renderSummary={(preview) => <CsvChangeSummary summary={preview.summary} />}
-              renderRows={(preview) => <CriterionCsvRows preview={preview} />}
-            />
-          </ProfileSection>
+        <PageLayout
+          width="narrow"
+          title={messages.pageTitles.criterionCreate}
+          back={{
+            link: linkOptions({ to: "/settings/managed" }),
+            label: messages.pageTitles.managed,
+          }}
+        >
+          <InputTabs
+            userId={user.id}
+            csvOperation="evaluation-criteria"
+            form={<CriterionCreateForm userId={user.id} />}
+            csv={
+              <CsvImport<EvaluationCriterionCsvPreview>
+                userId={user.id}
+                operation="evaluation-criteria"
+                columns={CSV_COLUMNS.map((name) => ({
+                  name,
+                  description: messages.criterionForm.csvColumns[name],
+                }))}
+                example={CSV_EXAMPLE}
+                templateRows={[CSV_TEMPLATE_ROW]}
+                renderSummary={(preview) => <CsvChangeSummary summary={preview.summary} />}
+                renderRows={(preview) => <CriterionCsvRows preview={preview} />}
+              />
+            }
+          />
         </PageLayout>
       )}
     </SignInGate>
@@ -131,68 +148,67 @@ function CriterionCreateForm({ userId }: Readonly<{ userId: string }>) {
     operation.cancel();
   });
 
-  return (
-    <ProfileSection title={messages.criterionForm.formTitle}>
-      {operation.request !== null ? (
-        <ConfirmationPanel
-          actions={
-            <>
-              <Button
-                variant="secondary"
-                isDisabled={operation.commit.isPending}
-                onPress={operation.cancel}
-              >
-                {messages.form.edit}
-              </Button>
-              <Button isPending={operation.commit.isPending} onPress={operation.confirm}>
-                {messages.form.commit}
-              </Button>
-            </>
-          }
-        >
-          <CriterionSettingsView settings={operation.request} />
-          {operation.commit.error !== null && (
-            <ProblemMessage
-              error={operation.commit.error}
-              fieldLabels={criterionFieldLabels(messages)}
-            />
-          )}
-        </ConfirmationPanel>
-      ) : (
-        <form
-          noValidate
-          className="flex flex-col gap-4"
-          onSubmit={(event) =>
-            void form.handleSubmit((values) => {
-              setCreated(null);
-              operation.start(values);
-            })(event)
-          }
-        >
-          {created !== null && (
-            <CompletionNotice title={messages.criterionForm.created}>
-              <Link
-                to="/criteria/$evaluationCriterionId/manage"
-                params={{ evaluationCriterionId: created.id }}
-                className="underline"
-              >
-                {messages.criterion.manage}
-              </Link>
-            </CompletionNotice>
-          )}
-          {operation.commit.isPending && <Spinner aria-label={messages.loadState.loading} />}
-          {/* 開き直して自動で再開した作成の失敗は、確認を開いていないため入力の上に示す。 */}
-          {operation.commit.error !== null && <ProblemMessage error={operation.commit.error} />}
-          <CriterionFields control={form.control} />
-          <div>
-            {/* 再開した作成が終わるまでは、新しい作成を始めさせない。 */}
-            <Button type="submit" isDisabled={operation.commit.isPending}>
-              {messages.form.confirm}
+  if (operation.request !== null) {
+    return (
+      <ConfirmationPanel
+        actions={
+          <>
+            <Button
+              variant="outline"
+              isDisabled={operation.commit.isPending}
+              onPress={operation.cancel}
+            >
+              {messages.form.edit}
             </Button>
-          </div>
-        </form>
+            <Button isPending={operation.commit.isPending} onPress={operation.confirm}>
+              {messages.form.commit}
+            </Button>
+          </>
+        }
+      >
+        <CriterionSettingsView settings={operation.request} />
+        {operation.commit.error !== null && (
+          <ProblemMessage
+            error={operation.commit.error}
+            fieldLabels={criterionFieldLabels(messages)}
+          />
+        )}
+      </ConfirmationPanel>
+    );
+  }
+  return (
+    <form
+      noValidate
+      className="flex flex-col gap-4"
+      onSubmit={(event) =>
+        void form.handleSubmit((values) => {
+          setCreated(null);
+          operation.start(values);
+        })(event)
+      }
+    >
+      {created !== null && (
+        <CompletionNotice title={messages.criterionForm.created}>
+          <Link
+            to="/criteria/$evaluationCriterionId/manage"
+            params={{ evaluationCriterionId: created.id }}
+            className="underline"
+          >
+            {messages.criterion.manage}
+          </Link>
+        </CompletionNotice>
       )}
-    </ProfileSection>
+      {operation.commit.isPending && <Spinner aria-label={messages.loadState.loading} />}
+      {/* 開き直して自動で再開した作成の失敗は、確認を開いていないため入力の上に示す。 */}
+      {operation.commit.error !== null && <ProblemMessage error={operation.commit.error} />}
+      <CriterionFields control={form.control} />
+      <FormActions>
+        {/* 再開した作成が終わるまでは、新しい作成を始めさせない。 */}
+        <Button type="submit" isDisabled={operation.commit.isPending}>
+          {messages.form.confirm}
+        </Button>
+      </FormActions>
+    </form>
   );
 }
 
@@ -203,31 +219,30 @@ function CriterionCreateForm({ userId }: Readonly<{ userId: string }>) {
 function CriterionCsvRows({ preview }: Readonly<{ preview: EvaluationCriterionCsvPreview }>) {
   const messages = useMessages();
   return (
-    <table aria-label={messages.csv.rows} className="w-full text-left text-sm">
-      <thead>
-        <tr>
-          <th scope="col">{messages.csv.row}</th>
-          <th scope="col">{messages.manage.action}</th>
-          <th scope="col">{messages.targets.criterionId}</th>
-          <th scope="col">{messages.criterionForm.name}</th>
-          <th scope="col">{messages.targets.status}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {preview.rows.map((row) => (
-          <tr key={row.row}>
-            <td>{row.row}</td>
-            <td>{messages.manage.actions[row.action]}</td>
-            <td>{row.evaluationCriterionId ?? ""}</td>
-            <td>{row.name}</td>
-            <td>
-              {row.action !== "DELETE" && (
-                <TargetBadges isPublic={row.isPublic} status={row.status} />
-              )}
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <DataTable
+      label={messages.csv.rows}
+      columns={[
+        { label: messages.csv.row, isNumber: true },
+        { label: messages.manage.action },
+        { label: messages.targets.criterionId },
+        { label: messages.criterionForm.name },
+        { label: messages.targets.status },
+      ]}
+      rows={preview.rows.map((row) => ({
+        key: row.row,
+        cells: [
+          row.row,
+          messages.manage.actions[row.action],
+          row.evaluationCriterionId,
+          row.name,
+          row.action !== "DELETE" && (
+            <span key="status" className="flex gap-1">
+              <TargetBadges isPublic={row.isPublic} status={row.status} />
+            </span>
+          ),
+        ],
+      }))}
+      isOneLine
+    />
   );
 }

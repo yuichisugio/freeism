@@ -1,8 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { type ReactNode, useId } from "react";
+import type { ReactNode } from "react";
 
 import pointsLicenseText from "../../../../../LICENSE?raw";
 import { PageLayout } from "../components/page-layout";
+import { EmptyNotice, RowList } from "../components/row-list";
+import { ProfileSection } from "../components/target-display";
 import { formatMessage, useMessages } from "../i18n/messages";
 import type { LicenseEntry } from "../scripts/document-assets";
 
@@ -58,7 +60,7 @@ function LicensesPage() {
   return (
     <LicensesLayout>
       {licenses.length === 0 ? (
-        <p className="mt-2">{messages.licenses.empty}</p>
+        <EmptyNotice>{messages.licenses.empty}</EmptyNotice>
       ) : (
         <DependencyLicenseList licenses={licenses} />
       )}
@@ -74,7 +76,7 @@ function LicensesLoadFailedPage() {
   const messages = useMessages();
   return (
     <LicensesLayout>
-      <p role="alert" className="mt-2 text-danger">
+      <p role="alert" className="text-danger">
         {messages.licenses.loadFailed}
       </p>
     </LicensesLayout>
@@ -86,27 +88,23 @@ function LicensesLoadFailedPage() {
  */
 function LicensesLayout({ children }: Readonly<{ children: ReactNode }>) {
   const messages = useMessages();
-  const pointsHeadingId = useId();
-  const dependenciesHeadingId = useId();
   return (
-    <PageLayout title={messages.staticPages.licenses}>
-      <section aria-labelledby={pointsHeadingId} className="mt-6">
-        <h2 id={pointsHeadingId} className="text-xl font-bold">
-          {messages.licenses.pointsTitle}
-        </h2>
-        <p className="mt-2">{messages.licenses.pointsDescription}</p>
-        <a href={SOURCE_CODE_URL} className="mt-2 inline-block underline">
-          {messages.licenses.sourceCode}
-        </a>
-        <LicenseText summary={messages.licenses.licenseText} text={pointsLicenseText} />
-      </section>
-      <section aria-labelledby={dependenciesHeadingId} className="mt-8">
-        <h2 id={dependenciesHeadingId} className="text-xl font-bold">
-          {messages.licenses.dependenciesTitle}
-        </h2>
-        <p className="mt-2">{messages.licenses.dependenciesDescription}</p>
-        {children}
-      </section>
+    <PageLayout title={messages.staticPages.licenses} width="narrow">
+      <ProfileSection title={messages.licenses.pointsTitle}>
+        <RowList>
+          <LicenseRow
+            name="Freeism Points"
+            license="Apache-2.0"
+            link={
+              <a href={SOURCE_CODE_URL} className="underline">
+                {messages.licenses.sourceCode}
+              </a>
+            }
+            text={pointsLicenseText}
+          />
+        </RowList>
+      </ProfileSection>
+      <ProfileSection title={messages.licenses.dependenciesTitle}>{children}</ProfileSection>
     </PageLayout>
   );
 }
@@ -118,36 +116,67 @@ function LicensesLayout({ children }: Readonly<{ children: ReactNode }>) {
 function DependencyLicenseList({ licenses }: Readonly<{ licenses: ListedLicense[] }>) {
   const messages = useMessages();
   return (
-    <ul aria-label={messages.licenses.dependenciesTitle} className="mt-4 divide-y divide-separator">
-      {licenses.map(({ name, version, identifier, text }) => {
-        const packageName = `${name} ${version}`;
-        return (
-          <li key={`${name}@${version}`} className="py-3">
-            <h3 className="font-bold break-all">{packageName}</h3>
-            <p>{identifier ?? messages.licenses.unknownLicense}</p>
+    <RowList label={messages.licenses.dependenciesTitle}>
+      {licenses.map(({ name, version, identifier, text }) => (
+        <LicenseRow
+          key={`${name}@${version}`}
+          name={name}
+          version={version}
+          license={identifier ?? messages.licenses.unknownLicense}
+          link={
             <a
               href={`https://www.npmjs.com/package/${name}/v/${version}`}
-              aria-label={formatMessage(messages.licenses.npmPage, { package: packageName })}
+              aria-label={formatMessage(messages.licenses.npmPage, {
+                package: `${name} ${version}`,
+              })}
               className="underline"
             >
               npm
             </a>
-            <LicenseText summary={messages.licenses.licenseText} text={text} />
-          </li>
-        );
-      })}
-    </ul>
+          }
+          text={text}
+        />
+      ))}
+    </RowList>
   );
 }
 
 /**
- * HTML標準の`details`で開閉する、ライセンスの原文。
+ * ライセンスの1件。
+ * 名前の右にリンクを、下にライセンス名と、HTML標準の`details`で開閉する原文を置く。
  */
-function LicenseText({ summary, text }: Readonly<{ summary: string; text: string }>) {
+function LicenseRow({
+  name,
+  version,
+  license,
+  link,
+  text,
+}: Readonly<{
+  name: string;
+  version?: string;
+  license: string;
+  link: ReactNode;
+  text: string;
+}>) {
+  const messages = useMessages();
   return (
-    <details className="mt-2">
-      <summary className="cursor-pointer">{summary}</summary>
-      <pre className="mt-2 overflow-x-auto text-sm whitespace-pre-wrap">{text}</pre>
-    </details>
+    <li className="px-4 py-2.5">
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="min-w-0 font-semibold break-all">
+          {name}
+          {version !== undefined && (
+            <span className="font-normal text-muted tabular-nums"> {version}</span>
+          )}
+        </h3>
+        {link}
+      </div>
+      <p className="text-[13px] text-muted">{license}</p>
+      <details className="mt-1">
+        <summary className="cursor-pointer text-[13px]">{messages.licenses.licenseText}</summary>
+        <pre className="mt-2 overflow-x-auto rounded-3xl bg-surface-secondary p-3.5 text-xs whitespace-pre-wrap">
+          {text}
+        </pre>
+      </details>
+    </li>
   );
 }

@@ -63,7 +63,7 @@ describe("公式パッケージと自動分配の設定", () => {
       within(list)
         .getAllByRole("listitem")
         .map((item) => item.textContent?.split("ID")[0]),
-    ).toEqual(["パッケージA ", "パッケージB "]);
+    ).toEqual(["パッケージA", "パッケージB"]);
     expect(within(list).getByText("1/4・25%")).toBeTruthy();
     expect(screen.getByText("自動分配を設定中")).toBeTruthy();
   });
@@ -93,7 +93,7 @@ describe("公式パッケージと自動分配の設定", () => {
       within(confirmation)
         .getAllByRole("listitem")
         .map((item) => item.textContent),
-    ).toEqual(["パッケージA 1/5・20%", "パッケージB 3/5・60%", "パッケージC 1/5・20%"]);
+    ).toEqual(["パッケージA1/5・20%", "パッケージB3/5・60%", "パッケージC1/5・20%"]);
     await user.click(within(confirmation).getByRole("button", { name: "保存" }));
 
     expectFocusOn(await screen.findByText("保存しました。"));

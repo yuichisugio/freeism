@@ -12,8 +12,10 @@ import {
 import { formatAmountForDisplay } from "../../../shared/utils/amount-display";
 import { type Messages, useMessages } from "../../i18n/messages";
 import { RadioFormField, SwitchFormField, TextFormField } from "../form-fields";
+import { SwitchList } from "../row-list";
 import { ExternalLink, FieldList } from "../target-display";
 import { relatedUrlTextOf, relatedUrlTextSchema } from "./related-urls";
+import { FieldPair, FieldPanel, SettingChangesTable, VisibilityFormField } from "./target-fields";
 
 /**
  * 評価軸の作成と管理画面の設定で共通に使う、評価軸の設定のフォーム。
@@ -148,64 +150,80 @@ export function CriterionFields({
 }: Readonly<{ control: Control<CriterionFormInput, unknown, CriterionSettings> }>) {
   const messages = useMessages();
   return (
-    <>
-      <TextFormField control={control} name="name" label={messages.criterionForm.name} />
-      <TextFormField
-        control={control}
-        name="description"
-        label={messages.targets.description}
-        description={messages.criterionForm.descriptionDescription}
-        multiline
-      />
-      <TextFormField
-        control={control}
-        name="relatedUrl"
-        label={messages.targets.relatedUrl}
-        description={messages.criterionForm.relatedUrlDescription}
-        multiline
-      />
-      <RadioFormField
-        control={control}
-        name="status"
-        label={messages.targets.status}
-        options={TARGET_STATUSES.map((value) => ({
-          value,
-          label: messages.criterionForm.statuses[value],
-        }))}
-      />
-      <SwitchFormField control={control} name="isPublic" label={messages.criterionForm.isPublic} />
-      <SwitchFormField
-        control={control}
-        name="transferEnabled"
-        label={messages.criterionForm.transferEnabled}
-      />
-      <SwitchFormField
-        control={control}
-        name="exchangeEnabled"
-        label={messages.criterionForm.exchangeEnabled}
-      />
-      <SwitchFormField
-        control={control}
-        name="buyNowEnabled"
-        label={messages.criterionForm.buyNowEnabled}
-      />
-      <RadioFormField
-        control={control}
-        name="autoDistributionMode"
-        label={messages.criterion.autoDistributionMode}
-        options={AUTO_DISTRIBUTION_MODES.map((value) => ({
-          value,
-          label: messages.criterion.autoDistributionModes[value],
-        }))}
-      />
-      <TextFormField
-        control={control}
-        name="minimumUnit"
-        label={messages.criterion.minimumUnit}
-        description={messages.criterion.minimumUnitDescription}
-        inputMode="decimal"
-      />
-    </>
+    <div className="flex flex-col gap-3">
+      <FieldPanel>
+        <TextFormField
+          control={control}
+          name="name"
+          label={messages.criterionForm.name}
+          description={messages.criterionForm.nameDescription}
+        />
+        <TextFormField
+          control={control}
+          name="description"
+          label={messages.targets.description}
+          description={messages.criterionForm.descriptionDescription}
+          multiline
+        />
+        <TextFormField
+          control={control}
+          name="relatedUrl"
+          label={messages.targets.relatedUrl}
+          description={messages.criterionForm.relatedUrlDescription}
+          multiline
+        />
+        <FieldPair>
+          <RadioFormField
+            control={control}
+            name="status"
+            label={messages.targets.status}
+            options={TARGET_STATUSES.map((value) => ({
+              value,
+              label: messages.criterionForm.statuses[value],
+            }))}
+          />
+          <VisibilityFormField control={control} name="isPublic" />
+        </FieldPair>
+      </FieldPanel>
+      <SwitchList>
+        <SwitchFormField
+          control={control}
+          name="transferEnabled"
+          label={messages.criterionForm.transferEnabled}
+        />
+        <SwitchFormField
+          control={control}
+          name="exchangeEnabled"
+          label={messages.criterionForm.exchangeEnabled}
+        />
+        <SwitchFormField
+          control={control}
+          name="buyNowEnabled"
+          label={messages.criterionForm.buyNowEnabled}
+        />
+      </SwitchList>
+      <FieldPanel>
+        {/* 自動分配方式の選択肢は長いため、入り切る幅を割り当てる。 */}
+        <div className="grid gap-4 lg:grid-cols-[fit-content(60%)_minmax(0,1fr)]">
+          <RadioFormField
+            control={control}
+            name="autoDistributionMode"
+            label={messages.criterion.autoDistributionMode}
+            options={AUTO_DISTRIBUTION_MODES.map((value) => ({
+              value,
+              label: messages.criterion.autoDistributionModes[value],
+            }))}
+          />
+          <TextFormField
+            control={control}
+            name="minimumUnit"
+            label={messages.criterion.minimumUnit}
+            description={messages.criterion.minimumUnitDescription}
+            inputMode="decimal"
+          />
+        </div>
+      </FieldPanel>
+    </div>
   );
 }
 
@@ -281,6 +299,7 @@ export function CriterionSettingsView({ settings }: Readonly<{ settings: Criteri
   const labels = criterionFieldLabels(messages);
   return (
     <FieldList
+      layout="summary"
       fields={CRITERION_SETTING_KEYS.map((key) => [
         labels[key],
         settingValueOf(key, settings[key], messages),
@@ -299,20 +318,12 @@ export function CriterionChangesView({
   const messages = useMessages();
   const labels = criterionFieldLabels(messages);
   return (
-    <FieldList
-      fields={CRITERION_SETTING_KEYS.filter((key) => key in changes).map((key) => [
-        labels[key],
-        <span key={key} className="flex flex-col gap-1">
-          <span>
-            <span className="text-xs text-muted">{messages.manage.before}</span>
-            {settingValueOf(key, current[key], messages)}
-          </span>
-          <span>
-            <span className="text-xs text-muted">{messages.manage.after}</span>
-            {settingValueOf(key, changes[key]!, messages)}
-          </span>
-        </span>,
-      ])}
+    <SettingChangesTable
+      changes={CRITERION_SETTING_KEYS.filter((key) => key in changes).map((key) => ({
+        label: labels[key],
+        before: settingValueOf(key, current[key], messages),
+        after: settingValueOf(key, changes[key]!, messages),
+      }))}
     />
   );
 }

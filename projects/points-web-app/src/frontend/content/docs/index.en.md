@@ -1,4 +1,4 @@
-This is the documentation of Freeism Points. You can read every page without signing in. Use the search box above to search the headings and text in the selected language.
+This is the documentation of Freeism Points. You can read every page without signing in. Use the search box to search the headings and text in the selected language.
 
 ## Pages
 

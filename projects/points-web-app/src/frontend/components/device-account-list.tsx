@@ -4,6 +4,8 @@ import { type ReactNode, useId } from "react";
 import type { DeviceAccount } from "../auth/accounts";
 import { displayUserName } from "../i18n/display-names";
 import { formatMessage, useMessages } from "../i18n/messages";
+import { Row, RowList } from "./row-list";
+import { TargetMark } from "./target-mark";
 
 /**
  * このブラウザでログイン中のアカウントの一覧。
@@ -25,26 +27,30 @@ export function DeviceAccountList({
   const messages = useMessages();
   const rowIdPrefix = useId();
   return (
-    <ul className="divide-y divide-separator">
+    <RowList>
       {accounts.map((account) => {
         const labelId = `${rowIdPrefix}-${account.userId}`;
+        const name = displayUserName(account.name, messages);
         return (
-          <li key={account.sessionToken} className="flex flex-wrap items-center gap-2 py-3">
-            <div id={labelId} className="mr-auto flex flex-col">
-              <span className="font-bold">{displayUserName(account.name, messages)}</span>
-              <span className="text-sm">
+          <Row
+            key={account.sessionToken}
+            mark={<TargetMark type="user" id={account.userId} name={name} />}
+            end={actions(account, labelId)}
+          >
+            <span id={labelId} className="min-w-0">
+              <span className="font-semibold">{name}</span>
+              <span className="block text-[13px] wrap-anywhere text-muted">
                 {formatMessage(messages.accounts.userId, { userId: account.userId })}
               </span>
-            </div>
+            </span>
             {account.userId === currentUserId && (
               <Chip color="accent" size="sm">
                 {messages.accounts.current}
               </Chip>
             )}
-            {actions(account, labelId)}
-          </li>
+          </Row>
         );
       })}
-    </ul>
+    </RowList>
   );
 }

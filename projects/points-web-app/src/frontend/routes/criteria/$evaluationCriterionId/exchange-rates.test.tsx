@@ -41,8 +41,11 @@ describe("交換倍率の一覧", () => {
     const items = within(await screen.findByRole("list", { name: "交換倍率" })).getAllByRole(
       "listitem",
     );
-    expect(within(items[0]!).getByText("今は交換できます。")).toBeTruthy();
-    expect(within(items[0]!).getByText("倍率：1.5 / 有効", { exact: false })).toBeTruthy();
+    expect(
+      within(items[0]!).getByText("この評価軸から交換・有効・今は交換できます。"),
+    ).toBeTruthy();
+    expect(items[0]!.textContent).toContain("× 1.5");
+    expect(within(items[1]!).getByText("この評価軸から交換・無効")).toBeTruthy();
     expect(within(items[1]!).getByText("この倍率の設定が無効です。")).toBeTruthy();
     expect(within(items[1]!).getByText("交換先の評価軸が交換を許可していません。")).toBeTruthy();
     expect(bodies[0]).toEqual({ page: 2, direction: "SOURCE" });

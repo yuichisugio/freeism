@@ -1,7 +1,8 @@
 import { valibotResolver } from "@hookform/resolvers/valibot";
-import { Button } from "@heroui/react";
+import { Button, Chip } from "@heroui/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
+import { Shield } from "lucide-react";
 import { useId, useState } from "react";
 import { useForm } from "react-hook-form";
 import type * as v from "valibot";
@@ -11,10 +12,12 @@ import type { SuccessBody } from "../../../shared/contracts/success-body";
 import { OAUTH_CLIENT_LIMIT_PER_USER } from "../../../shared/schemas/oauth-client";
 import { requestApi } from "../../api/api-client";
 import type { SessionUser } from "../../auth/session-user";
-import { CompletionNotice } from "../../components/confirmation-panel";
+import { CompletionNotice, FormActions } from "../../components/confirmation-panel";
 import { CopyButton } from "../../components/copy-button";
 import { TextFormField } from "../../components/form-fields";
+import { IconMark } from "../../components/icon-mark";
 import { LoadState } from "../../components/load-state";
+import { FieldPanel } from "../../components/manage/target-fields";
 import {
   REGISTRATION_DEFAULTS,
   registrationFormSchema,
@@ -22,6 +25,7 @@ import {
 import { OAuthClientManagement } from "../../components/oauth-client-management";
 import { PageNavigation } from "../../components/page-navigation";
 import { ProblemMessage } from "../../components/problem-message";
+import { EmptyNotice } from "../../components/row-list";
 import { SettingsLayout } from "../../components/settings-layout";
 import { ExternalLink, FieldList, ProfileSection } from "../../components/target-display";
 import { useUnsavedChanges } from "../../components/unsaved-changes";
@@ -38,7 +42,7 @@ export const Route = createFileRoute("/settings/developer")({
 
 /**
  * 開発者向けの画面。
- * Pointsと連携するアプリを、OAuthクライアントとして登録し、管理しているクライアントの更新・一時停止・再開・削除・管理者・お知らせを扱う。
+ * 管理しているOAuthクライアントの更新・一時停止・再開・削除・管理者・お知らせと、連携するアプリの登録を扱う。
  * OAuthクライアントの管理はCookieセッションだけで受け付けるため、画面からだけ操作する。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#開発者向けoauthクライアント管理
  * @see ./developer.test.tsx
@@ -49,9 +53,8 @@ function DeveloperPage() {
     <SettingsLayout title={messages.pageTitles.developer}>
       {(user) => (
         <>
-          <p>{messages.developer.description}</p>
-          <Registration />
           <ManagedClients user={user} />
+          <Registration />
         </>
       )}
     </SettingsLayout>
@@ -83,6 +86,12 @@ function Registration() {
   useUnsavedChanges(form.formState.isDirty, () => form.reset());
   return (
     <ProfileSection title={messages.developer.registerTitle}>
+      <div className="text-[13px] text-muted">
+        <p>{messages.developer.description}</p>
+        <p>
+          {formatMessage(messages.developer.limitNotice, { limit: OAUTH_CLIENT_LIMIT_PER_USER })}
+        </p>
+      </div>
       <form
         noValidate
         className="flex flex-col gap-4"
@@ -104,37 +113,36 @@ function Registration() {
             </span>
           </CompletionNotice>
         )}
-        <p className="text-sm">
-          {formatMessage(messages.developer.limitNotice, { limit: OAUTH_CLIENT_LIMIT_PER_USER })}
-        </p>
-        <TextFormField control={form.control} name="name" label={messages.developer.name} />
-        <TextFormField
-          control={form.control}
-          name="uri"
-          label={messages.developer.uri}
-          description={messages.developer.uriDescription}
-        />
-        <TextFormField
-          control={form.control}
-          name="description"
-          label={messages.developer.appDescription}
-          description={messages.developer.descriptionDescription}
-          multiline
-        />
-        <TextFormField
-          control={form.control}
-          name="redirectUris"
-          label={messages.developer.redirectUris}
-          description={messages.developer.redirectUrisDescription}
-          multiline
-        />
-        <TextFormField
-          control={form.control}
-          name="jwks"
-          label={messages.developer.jwks}
-          description={messages.developer.jwksDescription}
-          multiline
-        />
+        <FieldPanel>
+          <TextFormField control={form.control} name="name" label={messages.developer.name} />
+          <TextFormField
+            control={form.control}
+            name="uri"
+            label={messages.developer.uri}
+            description={messages.developer.uriDescription}
+          />
+          <TextFormField
+            control={form.control}
+            name="description"
+            label={messages.developer.appDescription}
+            description={messages.developer.descriptionDescription}
+            multiline
+          />
+          <TextFormField
+            control={form.control}
+            name="redirectUris"
+            label={messages.developer.redirectUris}
+            description={messages.developer.redirectUrisDescription}
+            multiline
+          />
+          <TextFormField
+            control={form.control}
+            name="jwks"
+            label={messages.developer.jwks}
+            description={messages.developer.jwksDescription}
+            multiline
+          />
+        </FieldPanel>
         {register.isError && (
           <ProblemMessage
             error={register.error}
@@ -147,11 +155,11 @@ function Registration() {
             }}
           />
         )}
-        <div>
+        <FormActions>
           <Button type="submit" isPending={register.isPending}>
             {messages.developer.register}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </ProfileSection>
   );
@@ -185,11 +193,11 @@ function ManagedClients({ user }: Readonly<{ user: SessionUser }>) {
       <LoadState
         query={clients}
         isEmpty={({ data }) => data.length === 0}
-        empty={<p className="text-sm">{messages.developer.empty}</p>}
+        empty={<EmptyNotice>{messages.developer.empty}</EmptyNotice>}
       >
         {({ data, meta }) => (
           <>
-            <ul className="flex flex-col gap-4">
+            <ul className="flex flex-col gap-3">
               {data.map((client) => (
                 <li key={client.clientId}>
                   <ClientCard
@@ -219,7 +227,7 @@ function ManagedClients({ user }: Readonly<{ user: SessionUser }>) {
 
 /**
  * 1件のOAuthクライアントの表示と管理。
- * アプリ情報（名前・紹介URL・説明文）と接続情報（Client ID・リダイレクトURL・公開鍵の`kid`）を表示する。
+ * アプリ情報（名前・紹介URL・説明文）と接続情報（Client ID・リダイレクトURL・公開鍵の`kid`）と利用状態を表示する。
  */
 function ClientCard({
   client,
@@ -238,41 +246,58 @@ function ClientCard({
   return (
     <article
       aria-labelledby={headingId}
-      className="flex flex-col gap-2 rounded-lg border border-separator p-3"
+      className="divide-y divide-separator rounded-3xl border border-border bg-surface"
     >
-      <h3 id={headingId} className="font-bold">
-        {client.name}
-      </h3>
-      <FieldList
-        fields={[
-          [
-            messages.developer.clientId,
-            <span key="clientId" className="flex flex-wrap items-center gap-2">
-              <code>{client.clientId}</code>
-              <CopyButton value={client.clientId} label={messages.developer.copyClientId} />
-            </span>,
-          ],
-          [messages.targets.status, messages.developer.statuses[client.status]],
-          [
-            messages.developer.uri,
-            client.uri === null ? null : <ExternalLink key="uri" href={client.uri} />,
-          ],
-          [messages.developer.appDescription, client.description],
-          [
-            messages.developer.redirectUris,
-            <ul key="redirectUris">
-              {client.redirectUris.map((uri) => (
-                <li key={uri} className="break-all">
-                  {uri}
-                </li>
-              ))}
-            </ul>,
-          ],
-          [messages.developer.keyIds, keyIds.join(messages.common.listSeparator)],
-          [messages.targets.createdAt, formatDateTime(client.createdAt)],
-          [messages.targets.updatedAt, formatDateTime(client.updatedAt)],
-        ]}
-      />
+      <div className="flex flex-col gap-4 p-4.5">
+        <div className="flex items-center gap-3">
+          <IconMark>
+            <Shield />
+          </IconMark>
+          <h3 id={headingId} className="mr-auto min-w-0 font-semibold wrap-anywhere">
+            {client.name}
+          </h3>
+          <Chip size="sm" color={client.status === "ACTIVE" ? "default" : "warning"}>
+            {messages.developer.statuses[client.status]}
+          </Chip>
+        </div>
+        <FieldList
+          fields={[
+            [
+              messages.developer.clientId,
+              <span key="clientId" className="flex flex-wrap items-center gap-x-2 md:-my-1.25">
+                <span className="wrap-anywhere">{client.clientId}</span>
+                <CopyButton value={client.clientId} label={messages.developer.copyClientId} />
+              </span>,
+            ],
+            [
+              messages.developer.uri,
+              client.uri === null ? null : <ExternalLink key="uri" href={client.uri} />,
+            ],
+            [messages.developer.appDescription, client.description],
+            [
+              messages.developer.redirectUris,
+              <ul key="redirectUris">
+                {client.redirectUris.map((uri) => (
+                  <li key={uri} className="break-all">
+                    {uri}
+                  </li>
+                ))}
+              </ul>,
+            ],
+            [
+              messages.developer.keyIds,
+              <span key="keyIds">
+                <span className="wrap-anywhere">{keyIds.join(messages.common.listSeparator)}</span>
+                <span className="block text-[13px] text-muted">
+                  {messages.developer.jwksNotice}
+                </span>
+              </span>,
+            ],
+            [messages.targets.createdAt, formatDateTime(client.createdAt)],
+            [messages.targets.updatedAt, formatDateTime(client.updatedAt)],
+          ]}
+        />
+      </div>
       <OAuthClientManagement client={client} user={user} onDeleted={onDeleted} onLeft={onLeft} />
     </article>
   );

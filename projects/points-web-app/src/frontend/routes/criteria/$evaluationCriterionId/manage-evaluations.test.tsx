@@ -43,7 +43,7 @@ describe("評価結果の一覧", () => {
     );
     renderRoute("/criteria/criterion_1/manage?tab=evaluations&month=2026-11&actor=user_1");
 
-    const item = (await screen.findByText("ledger_1")).closest("li")!;
+    const item = (await screen.findByText("ledger_1")).closest("tr")!;
     expect(within(item).getByText("直接評価")).toBeTruthy();
     expect(within(item).getByText("https://github.com/octocat")).toBeTruthy();
     expect(within(item).getByText("該当する人が見つかりません")).toBeTruthy();

@@ -1,4 +1,4 @@
-import { Button } from "@heroui/react";
+import { Button, buttonVariants } from "@heroui/react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { authErrorKindOf } from "../../auth/auth-error";
@@ -31,16 +31,24 @@ function AuthErrorPage() {
       title={
         kind === "oauthClient" ? messages.authError.oauthClientTitle : messages.authError.title
       }
+      width="centered"
+      subtitle={<p className="text-muted">{messages.authError[kind]}</p>}
     >
-      <p className="mt-2">{messages.authError[kind]}</p>
       {error !== undefined && (
-        <p className="mt-2 text-sm">{formatMessage(messages.authError.code, { code: error })}</p>
+        <p className="text-[13px] wrap-anywhere text-muted">
+          {formatMessage(messages.authError.code, { code: error })}
+        </p>
       )}
-      <div className="mt-4 flex flex-wrap items-center gap-4">
+      <div className="flex flex-col gap-2.5">
         {kind !== "oauthClient" && kind !== "banned" && (
-          <Button onPress={() => openLogin("signIn")}>{messages.authError.retry}</Button>
+          <Button fullWidth size="lg" onPress={() => openLogin("signIn")}>
+            {messages.authError.retry}
+          </Button>
         )}
-        <Link to="/" className="underline">
+        <Link
+          to="/"
+          className={buttonVariants({ variant: "outline", size: "lg", fullWidth: true })}
+        >
           {messages.notFound.backToHome}
         </Link>
       </div>

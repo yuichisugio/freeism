@@ -9,7 +9,9 @@ test.describe("未ログインの画面", () => {
     await page.goto("/");
 
     const main = page.getByRole("main");
-    await expect(main.getByRole("heading", { level: 1, name: "Freeism Points" })).toBeVisible();
+    await expect(
+      main.getByRole("heading", { level: 1, name: "貢献への評価を、ポイントとして記録する。" }),
+    ).toBeVisible();
     await expect(main.getByRole("button", { name: "ログイン" })).toBeVisible();
     await expect(main.getByRole("link", { name: "ドキュメントを読む" })).toBeVisible();
   });

@@ -1,6 +1,5 @@
 import { valibotResolver } from "@hookform/resolvers/valibot";
 import { Button } from "@heroui/react";
-import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 
@@ -8,7 +7,7 @@ import type { EvaluationCriterionDetail } from "../../../shared/contracts/evalua
 import { formatDateTime } from "../../i18n/format";
 import { useMessages } from "../../i18n/messages";
 import { CopyButton } from "../copy-button";
-import { CompletionNotice } from "../confirmation-panel";
+import { CompletionNotice, FormActions } from "../confirmation-panel";
 import { FieldList, PersonName, ProfileSection } from "../target-display";
 import { useUnsavedChanges } from "../unsaved-changes";
 import {
@@ -22,11 +21,12 @@ import {
   type CriterionSettings,
   criterionSettingsOf,
 } from "./criterion-form";
+import { CautionNotice, FieldPanel } from "./target-fields";
 import { TargetDeletion, TargetUpdateConfirmation, useTargetUpdate } from "./target-update";
 
 /**
  * 評価軸の管理画面の設定のタブ。
- * 作成・更新の記録と、設定のフォーム・完全削除を置く。
+ * 設定のフォーム・作成と更新の記録・完全削除を置く。
  * 設定は変えた項目だけを、変更前と変更後で確認してから、今の`version`を付けて部分更新する。
  * 停止・非公開・最小単位の変更は、影響を確認の中で示す。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#評価軸の作成更新削除
@@ -39,54 +39,39 @@ export function CriterionSettingsPanel({
   const path = `/evaluation-criteria/${encodeURIComponent(criterion.id)}`;
   return (
     <>
+      <CriterionSettingsForm path={path} criterion={criterion} />
       <ProfileSection title={messages.manage.record}>
-        <div className="flex flex-wrap items-center gap-2">
-          <CopyButton value={criterion.id} label={messages.copy.criterionId} />
-          {criterion.isPublic && (
-            <Link
-              to="/criteria/$evaluationCriterionId"
-              params={{ evaluationCriterionId: criterion.id }}
-              className="text-sm underline"
-            >
-              {messages.manage.viewProfile}
-            </Link>
-          )}
-        </div>
-        <FieldList
-          fields={[
-            [messages.targets.criterionId, criterion.id],
-            [messages.targets.createdAt, formatDateTime(criterion.createdAt)],
-            [messages.targets.updatedAt, formatDateTime(criterion.updatedAt)],
-            [messages.targets.version, String(criterion.version)],
-            [
-              messages.targets.updatedBy,
-              <PersonName key="updatedBy" person={criterion.updatedBy} />,
-            ],
-            [
-              messages.criterion.statusChangedBy,
-              criterion.statusChangedBy === null ? (
-                messages.criterion.noStatusChange
-              ) : (
-                <span key="statusChangedBy">
-                  <PersonName person={criterion.statusChangedBy} />
-                  {criterion.statusChangedAt !== null &&
-                    ` ${formatDateTime(criterion.statusChangedAt)}`}
-                </span>
-              ),
-            ],
-          ]}
-        />
+        <FieldPanel>
+          <FieldList
+            fields={[
+              [messages.targets.criterionId, criterion.id],
+              [messages.targets.createdAt, formatDateTime(criterion.createdAt)],
+              [messages.targets.updatedAt, formatDateTime(criterion.updatedAt)],
+              [messages.targets.version, String(criterion.version)],
+              [
+                messages.targets.updatedBy,
+                <PersonName key="updatedBy" person={criterion.updatedBy} />,
+              ],
+              [
+                messages.criterion.statusChangedBy,
+                criterion.statusChangedBy === null ? (
+                  messages.criterion.noStatusChange
+                ) : (
+                  <span key="statusChangedBy">
+                    <PersonName person={criterion.statusChangedBy} />
+                    {criterion.statusChangedAt !== null &&
+                      ` ${formatDateTime(criterion.statusChangedAt)}`}
+                  </span>
+                ),
+              ],
+            ]}
+          />
+          <div>
+            <CopyButton value={criterion.id} label={messages.copy.criterionId} />
+          </div>
+        </FieldPanel>
       </ProfileSection>
-      <ProfileSection title={messages.manage.settings}>
-        <CriterionSettingsForm path={path} criterion={criterion} />
-      </ProfileSection>
-      <ProfileSection title={messages.targetDeletion.title}>
-        <TargetDeletion
-          path={path}
-          expectedVersion={criterion.version}
-          type="EVALUATION_CRITERION"
-        />
-      </ProfileSection>
+      <TargetDeletion path={path} expectedVersion={criterion.version} type="EVALUATION_CRITERION" />
     </>
   );
 }
@@ -122,13 +107,13 @@ function CriterionSettingsForm({
       <TargetUpdateConfirmation operation={operation} fieldLabels={criterionFieldLabels(messages)}>
         <CriterionChangesView current={current} changes={changes} />
         {changes.status === "INACTIVE" && (
-          <p className="text-sm">{messages.criterionSettings.inactiveNotice}</p>
+          <CautionNotice title={messages.criterionSettings.inactiveNotice} />
         )}
         {changes.isPublic === false && (
-          <p className="text-sm">{messages.criterionSettings.privateNotice}</p>
+          <CautionNotice title={messages.criterionSettings.privateNotice} />
         )}
         {changes.minimumUnit !== undefined && (
-          <p className="text-sm">{messages.criterionSettings.minimumUnitNotice}</p>
+          <CautionNotice title={messages.criterionSettings.minimumUnitNotice} />
         )}
       </TargetUpdateConfirmation>
     );
@@ -146,11 +131,11 @@ function CriterionSettingsForm({
       }
     >
       {operation.mutation.isSuccess && <CompletionNotice title={messages.manage.saved} />}
-      {hasNoChanges && <output className="block text-sm">{messages.manage.noChanges}</output>}
+      {hasNoChanges && <output className="block">{messages.manage.noChanges}</output>}
       <CriterionFields control={form.control} />
-      <div>
+      <FormActions>
         <Button type="submit">{messages.form.confirm}</Button>
-      </div>
+      </FormActions>
     </form>
   );
 }

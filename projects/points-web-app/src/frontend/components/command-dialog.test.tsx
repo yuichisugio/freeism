@@ -10,7 +10,7 @@ import { renderRoute } from "../test/support/render-route";
 
 /**
  * ヘッダーの検索と移動のダイアログの、開き方・検索・移動・キーボードの操作を確かめる。
- * @see ../../../docs/specification/v0.2.1/details/all.ja.md#ヘッダーからの検索
+ * @see ../../../docs/specification/v0.2.1/details/all.ja.md#検索のダイアログ
  * @see ./command-dialog.tsx
  */
 describe("検索と移動のダイアログ", () => {
@@ -55,7 +55,8 @@ describe("検索と移動のダイアログ", () => {
     const credentialsOf = spyApiCredentials();
     const { router } = renderRoute("/terms");
 
-    await user.click(await screen.findByRole("button", { name: "検索" }));
+    await screen.findByRole("button", { name: "アカウントのメニュー: 山田" });
+    await user.click(screen.getByRole("button", { name: "検索" }));
     const dialog = await screen.findByRole("dialog", { name: "検索と移動" });
     await user.type(within(dialog).getByRole("searchbox", { name: "検索語" }), "開発");
     expect(await within(dialog).findByRole("option", { name: /開発者/ })).toBeTruthy();

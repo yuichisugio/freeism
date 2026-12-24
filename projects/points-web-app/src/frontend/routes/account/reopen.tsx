@@ -7,13 +7,16 @@ import type {
   ReopenedAccount,
 } from "../../../shared/contracts/account-reopening";
 import type { SuccessBody } from "../../../shared/contracts/success-body";
-import { formatAmountForDisplay } from "../../../shared/utils/amount-display";
 import { requestApi } from "../../api/api-client";
 import { reloadDocument } from "../../auth/accounts";
+import { Amount } from "../../components/amount";
+import { DataTable } from "../../components/data-table";
 import { LoadState } from "../../components/load-state";
 import { PageLayout } from "../../components/page-layout";
 import { ProblemMessage } from "../../components/problem-message";
+import { EmptyNotice } from "../../components/row-list";
 import { SignInGate } from "../../components/sign-in-gate";
+import { TargetMark } from "../../components/target-mark";
 import { useMessages } from "../../i18n/messages";
 import { apiQueryOptions } from "../../query/api-query";
 
@@ -55,55 +58,53 @@ function ReopenConfirmation() {
   });
 
   return (
-    <PageLayout title={messages.reopen.title}>
-      <p className="mt-2">{messages.reopen.description}</p>
-      <div className="mt-4">
-        <LoadState
-          query={preview}
-          isEmpty={({ data }) => data.points.length === 0}
-          empty={<p>{messages.reopen.empty}</p>}
-        >
-          {({ data }) => (
-            <table className="w-full text-left">
-              <thead>
-                <tr>
-                  <th scope="col">{messages.reopen.criterion}</th>
-                  <th scope="col" className="text-right">
-                    {messages.reopen.balance}
-                  </th>
-                  <th scope="col" className="text-right">
-                    {messages.reopen.evaluationTotal}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.points.map((point) => (
-                  <tr key={point.evaluationCriterionId}>
-                    <td>{point.name}</td>
-                    <td className="text-right font-mono">
-                      {formatAmountForDisplay(point.balance)}
-                    </td>
-                    <td className="text-right font-mono">
-                      {formatAmountForDisplay(point.evaluationTotal)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </LoadState>
-      </div>
-      <ul className="mt-4 list-disc pl-5">
+    <PageLayout
+      title={messages.reopen.title}
+      width="centered"
+      subtitle={<p className="text-muted">{messages.reopen.description}</p>}
+    >
+      <LoadState
+        query={preview}
+        isEmpty={({ data }) => data.points.length === 0}
+        empty={<EmptyNotice>{messages.reopen.empty}</EmptyNotice>}
+      >
+        {({ data }) => (
+          <DataTable
+            label={messages.reopen.title}
+            columns={[
+              { label: messages.reopen.criterion },
+              { label: messages.reopen.balance, isNumber: true },
+              { label: messages.reopen.evaluationTotal, isNumber: true },
+            ]}
+            rows={data.points.map((point) => ({
+              key: point.evaluationCriterionId,
+              cells: [
+                <span key="criterion" className="flex items-center gap-2.25">
+                  <TargetMark
+                    type="criterion"
+                    id={point.evaluationCriterionId}
+                    name={point.name}
+                    size="sm"
+                  />
+                  <span className="wrap-anywhere">{point.name}</span>
+                </span>,
+                <span key="balance" className="font-semibold">
+                  <Amount value={point.balance} />
+                </span>,
+                <Amount key="evaluationTotal" value={point.evaluationTotal} />,
+              ],
+            }))}
+          />
+        )}
+      </LoadState>
+      <ul className="flex list-disc flex-col gap-1 pl-5">
         <li>{messages.reopen.profileReset}</li>
         <li>{messages.reopen.receiptAfterReopen}</li>
       </ul>
-      {reopen.isError && (
-        <div className="mt-4">
-          <ProblemMessage error={reopen.error} />
-        </div>
-      )}
+      {reopen.isError && <ProblemMessage error={reopen.error} />}
       <Button
-        className="mt-4"
+        fullWidth
+        size="lg"
         isDisabled={preview.data === undefined}
         isPending={reopen.isPending}
         onPress={() => reopen.mutate()}

@@ -5,13 +5,15 @@ import { useState } from "react";
 
 import type { EvaluationResult } from "../../../shared/contracts/direct-evaluation";
 import type { EvaluationCriterionDetail } from "../../../shared/contracts/evaluation-criterion";
-import { formatAmountForDisplay } from "../../../shared/utils/amount-display";
 import { formatDateTime } from "../../i18n/format";
-import { useMessages } from "../../i18n/messages";
+import { type Messages, useMessages } from "../../i18n/messages";
 import { apiQueryOptions } from "../../query/api-query";
+import { Amount } from "../amount";
+import { DataTable, type DataTableRow } from "../data-table";
 import { LoadState } from "../load-state";
 import { PageNavigation } from "../page-navigation";
-import { FieldList } from "../target-display";
+import { EmptyNotice } from "../row-list";
+import { UnclaimedChip } from "./receipt-status";
 import { recipientTextOf, resolutionTextOf } from "./recipient-text";
 
 /**
@@ -73,15 +75,29 @@ export function EvaluationResultsPanel({
       <LoadState
         query={results}
         isEmpty={({ data }) => data.length === 0}
-        empty={<p className="text-sm">{messages.evaluationResults.empty}</p>}
+        empty={<EmptyNotice>{messages.evaluationResults.empty}</EmptyNotice>}
       >
         {({ data, meta }) => (
           <>
-            <ul className="divide-y divide-separator">
-              {data.map((item) => (
-                <EvaluationResultItem key={item.firstLedgerEntryId} item={item} />
-              ))}
-            </ul>
+            <DataTable
+              label={messages.criterionManage.tabs.evaluations}
+              columns={[
+                { label: messages.directEvaluations.evaluationMonth },
+                { label: messages.directEvaluations.recipient },
+                { label: messages.evaluationResults.kind },
+                { label: messages.evaluationResults.initialAmount, isNumber: true },
+                { label: messages.evaluationResults.currentAmount, isNumber: true },
+                { label: messages.directEvaluations.receipt },
+                { label: messages.evaluationResults.memo },
+                { label: messages.directEvaluations.evaluationAt },
+                { label: messages.evaluationResults.createdAt },
+                { label: messages.evaluationResults.actorUserId },
+                { label: messages.evaluationResults.firstLedgerEntryId },
+                { label: messages.evaluationResults.requestId },
+              ]}
+              rows={data.map((item) => resultRowOf(item, messages))}
+              isOneLine
+            />
             <PageNavigation
               meta={meta}
               onChange={(page) =>
@@ -114,7 +130,7 @@ function EvaluationFilters() {
   }));
   return (
     <form
-      className="flex flex-wrap items-end gap-2"
+      className="grid items-end gap-3 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto]"
       onSubmit={(event) => {
         event.preventDefault();
         void navigate({
@@ -136,13 +152,12 @@ function EvaluationFilters() {
           key={param}
           value={inputs[param]}
           onChange={(value) => setInputs((previous) => ({ ...previous, [param]: value }))}
-          className="w-48"
         >
           <Label>{messages.evaluationResults.filters[param]}</Label>
           <Input placeholder={param === "month" ? "2026-11" : undefined} />
         </TextField>
       ))}
-      <Button type="submit" variant="secondary">
+      <Button type="submit" variant="outline">
         {messages.criterion.filter}
       </Button>
     </form>
@@ -150,56 +165,59 @@ function EvaluationFilters() {
 }
 
 /**
- * 評価結果の1件。
- * 本人が受領した評価は、受領した本人のプロフィールへのリンクを置く。
+ * 長い文を置くセル。
+ * 1行にそろえる表の中でも折り返し、ほかの列を遠くへ押し出さない。
  */
-function EvaluationResultItem({ item }: Readonly<{ item: EvaluationResult }>) {
-  const messages = useMessages();
-  const labels = messages.evaluationResults;
-  return (
-    <li className="py-3">
-      <FieldList
-        fields={[
-          [labels.firstLedgerEntryId, item.firstLedgerEntryId],
-          [labels.kind, messages.history.kinds[item.kind]],
-          [messages.directEvaluations.evaluationMonth, item.evaluationMonth],
-          [messages.directEvaluations.evaluationAt, item.evaluationAt],
-          [labels.initialAmount, formatAmountForDisplay(item.initialAmount)],
-          [labels.currentAmount, formatAmountForDisplay(item.currentAmount)],
-          [
-            messages.directEvaluations.recipient,
-            item.recipient === null ? null : recipientTextOf(item.recipient),
-          ],
-          [
-            messages.directEvaluations.resolution,
-            item.recipientResolution === null
-              ? null
-              : resolutionTextOf(item.recipientResolution, messages),
-          ],
-          [
-            labels.recipientUserId,
-            item.recipientUserId === null ? null : (
-              <Link
-                key="recipientUserId"
-                to="/user-profile/$userId"
-                params={{ userId: item.recipientUserId }}
-                className="underline"
-              >
-                {item.recipientUserId}
-              </Link>
-            ),
-          ],
-          [
-            messages.directEvaluations.receipt,
-            messages.directEvaluations.receiptStatuses[item.receiptStatus],
-          ],
-          [labels.receivedAt, item.receivedAt === null ? null : formatDateTime(item.receivedAt)],
-          [labels.memo, item.memo],
-          [labels.actorUserId, item.actorUserId],
-          [labels.requestId, item.requestId],
-          [labels.createdAt, formatDateTime(item.createdAt)],
-        ]}
-      />
-    </li>
-  );
+const LONG_CELL_CLASS = "w-max max-w-80 whitespace-normal wrap-anywhere";
+
+/**
+ * 評価結果の1行。
+ * 本人が受領した評価は、受領した本人のプロフィールへのリンクを、入力した宛先の上に置く。
+ */
+function resultRowOf(item: EvaluationResult, messages: Messages): DataTableRow {
+  return {
+    key: item.firstLedgerEntryId,
+    cells: [
+      item.evaluationMonth,
+      <div key="recipient" className={`flex flex-col ${LONG_CELL_CLASS}`}>
+        {item.recipientUserId !== null && (
+          <Link
+            to="/user-profile/$userId"
+            params={{ userId: item.recipientUserId }}
+            className="font-semibold hover:underline"
+          >
+            {item.recipientUserId}
+          </Link>
+        )}
+        {item.recipient !== null && <span>{recipientTextOf(item.recipient)}</span>}
+        {item.recipientResolution !== null && (
+          <span className="text-[13px] text-muted">
+            {resolutionTextOf(item.recipientResolution, messages)}
+          </span>
+        )}
+      </div>,
+      messages.history.kinds[item.kind],
+      <Amount key="initialAmount" value={item.initialAmount} />,
+      <strong key="currentAmount">
+        <Amount value={item.currentAmount} />
+      </strong>,
+      item.receiptStatus === "UNCLAIMED" ? (
+        <UnclaimedChip key="receipt" />
+      ) : item.receivedAt === null ? (
+        messages.directEvaluations.receiptStatuses.RECEIVED
+      ) : (
+        formatDateTime(item.receivedAt)
+      ),
+      item.memo !== null && (
+        <div key="memo" className={LONG_CELL_CLASS}>
+          {item.memo}
+        </div>
+      ),
+      item.evaluationAt,
+      formatDateTime(item.createdAt),
+      item.actorUserId,
+      item.firstLedgerEntryId,
+      item.requestId,
+    ],
+  };
 }

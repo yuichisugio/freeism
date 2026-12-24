@@ -1,4 +1,4 @@
-import { Button, Spinner } from "@heroui/react";
+import { Alert, Button, Card, Chip, Spinner } from "@heroui/react";
 import { useMutation } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { Download, FileUp } from "lucide-react";
@@ -14,16 +14,21 @@ import type {
   SettingsRestoreResult,
 } from "../../../shared/contracts/settings-restore";
 import { requestApi } from "../../api/api-client";
+import { Amount } from "../../components/amount";
 import {
   CompletionNotice,
   ConfirmationPanel,
   WarningNotice,
 } from "../../components/confirmation-panel";
+import { DataTable } from "../../components/data-table";
 import { downloadFile } from "../../components/download-file";
 import { ProblemMessage } from "../../components/problem-message";
+import { Row, RowList } from "../../components/row-list";
 import { SettingsLayout } from "../../components/settings-layout";
 import { FieldList, ProfileSection } from "../../components/target-display";
 import { useUnsavedChanges } from "../../components/unsaved-changes";
+import { formatShare } from "../../i18n/format";
+import { useLanguage } from "../../i18n/language";
 import { formatMessage, useMessages } from "../../i18n/messages";
 import { type PreviewCommit, usePreviewCommit } from "../../query/use-preview-commit";
 
@@ -83,6 +88,21 @@ function nameAtPath(request: RestoreRequest, sourcePath: string): string | null 
   return typeof name === "string" ? name : null;
 }
 
+/**
+ * 復元するファイルの項目の、対象の名前と位置。
+ */
+function SourceItem({
+  request,
+  sourcePath,
+}: Readonly<{ request: RestoreRequest; sourcePath: string }>) {
+  return (
+    <>
+      {nameAtPath(request, sourcePath)}
+      <span className="block font-mono text-xs break-all text-muted">{sourcePath}</span>
+    </>
+  );
+}
+
 // --------------------------------------------------
 
 /**
@@ -123,22 +143,20 @@ function ExportSection({ userId }: Readonly<{ userId: string }>) {
   });
   return (
     <ProfileSection title={messages.dataSettings.exportTitle}>
-      <p className="text-sm">{messages.dataSettings.exportDescription}</p>
       {exportData.isSuccess && (
         // 出力するたびに案内を表示し直し、フォーカスを移す。
         <CompletionNotice key={exportData.submittedAt} title={messages.dataSettings.exported} />
       )}
       {exportData.isError && <ProblemMessage error={exportData.error} />}
-      <div>
-        <Button
-          variant="secondary"
-          isPending={exportData.isPending}
-          onPress={() => exportData.mutate()}
-        >
-          <Download aria-hidden="true" size={16} />
-          {messages.dataSettings.export}
-        </Button>
-      </div>
+      <Card>
+        <p>{messages.dataSettings.exportDescription}</p>
+        <div>
+          <Button isPending={exportData.isPending} onPress={() => exportData.mutate()}>
+            <Download aria-hidden="true" size={16} />
+            {messages.dataSettings.export}
+          </Button>
+        </div>
+      </Card>
     </ProfileSection>
   );
 }
@@ -184,7 +202,6 @@ function RestoreSection({ userId }: Readonly<{ userId: string }>) {
 
   return (
     <ProfileSection title={messages.dataSettings.restoreTitle}>
-      <p className="text-sm">{messages.dataSettings.restoreDescription}</p>
       {restored !== null && (
         <CompletionNotice title={messages.dataSettings.restored}>
           <RestoreResults result={restored} />
@@ -194,20 +211,23 @@ function RestoreSection({ userId }: Readonly<{ userId: string }>) {
         <ProblemMessage error={operation.commitError} />
       )}
       {operation.request === null ? (
-        <div className="flex flex-col items-start gap-2">
-          <FileTrigger acceptedFileTypes={[".json", "application/json"]} onSelect={select}>
-            <Button variant="secondary" isDisabled={operation.commit.isPending}>
-              <FileUp aria-hidden="true" size={16} />
-              {messages.dataSettings.chooseFile}
-            </Button>
-          </FileTrigger>
-          {fileName !== null && (
-            <p className="text-sm">
-              {formatMessage(messages.dataSettings.selectedFile, { name: fileName })}
-            </p>
-          )}
+        <>
+          <p>{messages.dataSettings.restoreDescription}</p>
+          <div className="grid justify-items-center gap-2.5 rounded-3xl border border-dashed border-border px-4 py-8 text-center">
+            <FileTrigger acceptedFileTypes={[".json", "application/json"]} onSelect={select}>
+              <Button variant="outline" isDisabled={operation.commit.isPending}>
+                <FileUp aria-hidden="true" size={16} />
+                {messages.dataSettings.chooseFile}
+              </Button>
+            </FileTrigger>
+            {fileName !== null && (
+              <p className="text-[13px] wrap-anywhere text-muted">
+                {formatMessage(messages.dataSettings.selectedFile, { name: fileName })}
+              </p>
+            )}
+          </div>
           {fileError !== null && <WarningNotice title={messages.dataSettings[fileError]} />}
-        </div>
+        </>
       ) : (
         <RestoreConfirmation operation={operation} request={operation.request} />
       )}
@@ -231,7 +251,7 @@ function RestoreConfirmation({
     <ConfirmationPanel
       actions={
         <>
-          <Button variant="secondary" isDisabled={commit.isPending} onPress={operation.cancel}>
+          <Button variant="outline" isDisabled={commit.isPending} onPress={operation.cancel}>
             {messages.form.edit}
           </Button>
           <Button
@@ -265,98 +285,117 @@ function RestorePreviewView({
   request,
 }: Readonly<{ preview: SettingsRestorePreview; request: RestoreRequest }>) {
   const messages = useMessages();
+  const language = useLanguage();
   const registration = preview.pointPackageRegistration;
+  const totalWeight = registration?.targets.reduce((sum, target) => sum + target.weight, 0) ?? 0;
   return (
     <>
       {preview.plan.length === 0 ? (
-        <p className="text-sm">{messages.dataSettings.planEmpty}</p>
+        <p className="text-muted">{messages.dataSettings.planEmpty}</p>
       ) : (
-        <div className="overflow-x-auto">
-          <table aria-label={messages.dataSettings.plan} className="w-full text-left text-sm">
-            <thead>
-              <tr>
-                <th scope="col">{messages.dataSettings.order}</th>
-                <th scope="col">{messages.dataSettings.target}</th>
-                <th scope="col">{messages.dataSettings.action}</th>
-                <th scope="col">{messages.dataSettings.sourcePath}</th>
-                <th scope="col">{messages.dataSettings.currentVersion}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {preview.plan.map((item) => (
-                <tr key={item.order}>
-                  <td>{item.order}</td>
-                  <td>{messages.dataSettings.targetTypes[item.targetType]}</td>
-                  <td>{messages.dataSettings.actions[item.action]}</td>
-                  <td>
-                    {nameAtPath(request, item.sourcePath)}
-                    <span className="block font-mono text-xs">{item.sourcePath}</span>
-                  </td>
-                  <td>{item.currentVersion ?? "-"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          label={messages.dataSettings.plan}
+          columns={[
+            { label: messages.dataSettings.order, isWideOnly: true },
+            { label: messages.dataSettings.target },
+            { label: messages.dataSettings.action },
+            { label: messages.dataSettings.sourcePath, isWideOnly: true },
+            { label: messages.dataSettings.currentVersion, isNumber: true, isWideOnly: true },
+          ]}
+          rows={preview.plan.map((item) => ({
+            key: item.order,
+            cells: [
+              item.order,
+              messages.dataSettings.targetTypes[item.targetType],
+              <Chip key="action" size="sm">
+                {messages.dataSettings.actions[item.action]}
+              </Chip>,
+              <SourceItem key="sourcePath" request={request} sourcePath={item.sourcePath} />,
+              item.currentVersion ?? "—",
+            ],
+            narrowDetail: (
+              <div className="mt-0.5 text-[13px]">
+                <SourceItem request={request} sourcePath={item.sourcePath} />
+                {item.currentVersion !== null && (
+                  <p className="text-muted">
+                    {formatMessage(messages.common.labeledValue, {
+                      label: messages.dataSettings.currentVersion,
+                      value: item.currentVersion,
+                    })}
+                  </p>
+                )}
+              </div>
+            ),
+          }))}
+        />
       )}
       {registration !== null && (
-        <section className="flex flex-col gap-1">
-          <h4 className="font-bold">{messages.dataSettings.registration}</h4>
+        <section className="flex flex-col gap-2.5">
+          <h3 className="font-semibold">{messages.dataSettings.registration}</h3>
           <FieldList
+            layout="summary"
             fields={[
               [
-                messages.autoDistributionSettings.status,
+                messages.userProfile.autoDistribution,
                 registration.enabled ? messages.userProfile.enabled : messages.userProfile.disabled,
               ],
               [
-                messages.autoDistributionSettings.basis,
-                registration.distributionBasis === null
-                  ? null
-                  : formatMessage(messages.common.labeledValue, {
-                      label:
-                        messages.autoDistributionSettings.bases[registration.distributionBasis],
-                      value: registration.distributionValue ?? "",
-                    }),
+                registration.distributionBasis === "FIXED_AMOUNT"
+                  ? messages.autoDistributionSettings.valueFixedAmount
+                  : messages.autoDistributionSettings.valuePercent,
+                registration.distributionValue === null ? null : (
+                  <Amount key="value" value={registration.distributionValue} />
+                ),
               ],
             ]}
           />
-          <ul aria-label={messages.dataSettings.registrationTargets} className="text-sm">
-            {registration.targets.map((target) => (
-              <li key={target.pointPackageId ?? target.sourcePath}>
-                {formatMessage(messages.common.withNote, {
-                  text:
-                    target.pointPackageId ??
-                    formatMessage(messages.common.labeledValue, {
-                      label: messages.dataSettings.newPackage,
-                      value:
-                        target.sourcePath === null
-                          ? ""
-                          : (nameAtPath(request, target.sourcePath) ?? target.sourcePath),
-                    }),
-                  note: formatMessage(messages.common.labeledValue, {
-                    label: messages.dataSettings.weight,
-                    value: target.weight,
-                  }),
-                })}
-              </li>
-            ))}
-          </ul>
+          {registration.targets.length > 0 && (
+            <RowList label={messages.dataSettings.registrationTargets}>
+              {registration.targets.map((target) => (
+                <Row
+                  key={target.pointPackageId ?? target.sourcePath}
+                  end={
+                    <span className="tabular-nums">
+                      {formatShare(target.weight, totalWeight, language)}
+                    </span>
+                  }
+                >
+                  <span className="wrap-anywhere">
+                    {target.pointPackageId === null
+                      ? formatMessage(messages.common.labeledValue, {
+                          label: messages.dataSettings.newPackage,
+                          value:
+                            target.sourcePath === null
+                              ? ""
+                              : (nameAtPath(request, target.sourcePath) ?? target.sourcePath),
+                        })
+                      : formatMessage(messages.targets.id, { id: target.pointPackageId })}
+                  </span>
+                </Row>
+              ))}
+            </RowList>
+          )}
         </section>
       )}
       {preview.skipped.length > 0 && (
-        <section className="flex flex-col gap-1">
-          <h4 className="font-bold">{messages.dataSettings.skipped}</h4>
-          <ul className="text-sm">
-            {preview.skipped.map((item) => (
-              <li key={item.sourcePath}>
-                {formatMessage(messages.common.labeledValue, {
-                  label: item.sourcePath,
-                  value: messages.dataSettings.skipCodes[item.code],
-                })}
-              </li>
-            ))}
-          </ul>
-        </section>
+        <Alert status="warning">
+          <Alert.Indicator />
+          <Alert.Content>
+            <Alert.Title>{messages.dataSettings.skipped}</Alert.Title>
+            <Alert.Description>
+              <ul>
+                {preview.skipped.map((item) => (
+                  <li key={item.sourcePath} className="wrap-anywhere">
+                    {formatMessage(messages.common.labeledValue, {
+                      label: item.sourcePath,
+                      value: messages.dataSettings.skipCodes[item.code],
+                    })}
+                  </li>
+                ))}
+              </ul>
+            </Alert.Description>
+          </Alert.Content>
+        </Alert>
       )}
     </>
   );
@@ -369,7 +408,7 @@ function RestorePreviewView({
 function RestoreResults({ result }: Readonly<{ result: SettingsRestoreResult }>) {
   const messages = useMessages();
   return (
-    <ul className="text-sm">
+    <ul>
       {result.results.map((item) => (
         <li key={item.sourcePath}>
           {formatMessage(messages.common.labeledValue, {

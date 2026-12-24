@@ -71,9 +71,11 @@ describe("ドキュメント", () => {
       within(main).getByText(`最終更新日：${DOCUMENT_LAST_UPDATED.docsUsage}（UTC）`),
     ).toBeTruthy();
     const toc = screen.getByRole("navigation", { name: "ドキュメントの目次" });
+    const sections = screen.getByRole("navigation", { name: "このページの章" });
     expect(
       within(toc)
         .getAllByRole("link")
+        .filter((link) => !sections.contains(link))
         .map((link) => [link.textContent, link.getAttribute("href")]),
     ).toEqual([
       ["ドキュメント", "/docs"],
@@ -83,7 +85,6 @@ describe("ドキュメント", () => {
       ["OSSライセンス", "/licenses"],
       ["ホームへ戻る", "/"],
     ]);
-    const sections = screen.getByRole("navigation", { name: "このページの章" });
     const firstSection = within(sections).getAllByRole("link")[0]!;
     expect(firstSection.getAttribute("href")).toBe("#section-1");
     expect(

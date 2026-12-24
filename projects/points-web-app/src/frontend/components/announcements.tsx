@@ -22,12 +22,19 @@ import { useLanguage } from "../i18n/language";
 import { formatMessage, type Messages, useMessages } from "../i18n/messages";
 import { apiQueryOptions } from "../query/api-query";
 import { type PreviewCommit, usePreviewCommit } from "../query/use-preview-commit";
-import { CompletionNotice, ConfirmationPanel, WarningNotice } from "./confirmation-panel";
+import {
+  CompletionNotice,
+  ConfirmationPanel,
+  FormActions,
+  WarningNotice,
+} from "./confirmation-panel";
 import { RadioFormField, TextFormField } from "./form-fields";
 import { LoadState } from "./load-state";
+import { CautionNotice, FieldPair, FieldPanel } from "./manage/target-fields";
 import { AnnouncementBody, pickLanguage } from "./notification-display";
 import { PageNavigation } from "./page-navigation";
 import { ProblemMessage } from "./problem-message";
+import { EmptyNotice, RowList } from "./row-list";
 import { FieldList, ProfileSection } from "./target-display";
 import { useUnsavedChanges } from "./unsaved-changes";
 
@@ -180,7 +187,7 @@ export function AnnouncementsPanel({
   onPageChange: (page: number) => void;
 }>) {
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-7">
       <AnnouncementForm userId={userId} target={target} />
       <SentAnnouncements target={target} page={page} onPageChange={onPageChange} />
     </div>
@@ -224,24 +231,23 @@ function AnnouncementForm({
     return <AnnouncementConfirmation target={target} operation={operation} />;
   }
   return (
-    <ProfileSection title={messages.announcements.formTitle}>
-      <form
-        noValidate
-        className="flex flex-col gap-4"
-        onSubmit={(event) =>
-          void form.handleSubmit((values) => {
-            setSent(null);
-            operation.start({ ...target, ...values });
-          })(event)
-        }
-      >
-        {sent !== null && (
-          <CompletionNotice
-            title={formatMessage(messages.announcements.sent, { count: sent.recipientCount })}
-          />
-        )}
-        {operation.commitError !== null && <ProblemMessage error={operation.commitError} />}
-        <p className="text-sm">{messages.announcements.description}</p>
+    <form
+      noValidate
+      className="flex flex-col gap-4"
+      onSubmit={(event) =>
+        void form.handleSubmit((values) => {
+          setSent(null);
+          operation.start({ ...target, ...values });
+        })(event)
+      }
+    >
+      {sent !== null && (
+        <CompletionNotice
+          title={formatMessage(messages.announcements.sent, { count: sent.recipientCount })}
+        />
+      )}
+      {operation.commitError !== null && <ProblemMessage error={operation.commitError} />}
+      <FieldPanel>
         <RadioFormField
           control={form.control}
           name="audience"
@@ -251,33 +257,35 @@ function AnnouncementForm({
             label: audienceLabels[audience],
           }))}
         />
-        {LANGUAGES.map((language) => {
-          const languageName = messages.announcements.languages[language];
-          return (
-            <fieldset key={language} className="flex flex-col gap-3">
-              <legend className="font-bold">{languageName}</legend>
-              <TextFormField
-                control={form.control}
-                name={`${language}.title`}
-                label={formatMessage(messages.announcements.title, { language: languageName })}
-              />
-              <TextFormField
-                control={form.control}
-                name={`${language}.body`}
-                label={formatMessage(messages.announcements.body, { language: languageName })}
-                description={messages.announcements.bodyDescription}
-                multiline
-              />
-            </fieldset>
-          );
-        })}
-        <div>
-          <Button type="submit" isDisabled={operation.commit.isPending}>
-            {messages.form.confirm}
-          </Button>
-        </div>
-      </form>
-    </ProfileSection>
+        <p className="text-[13px] text-muted">{messages.announcements.description}</p>
+        <FieldPair>
+          {LANGUAGES.map((language) => {
+            const languageName = messages.announcements.languages[language];
+            return (
+              <div key={language} className="flex min-w-0 flex-col gap-4">
+                <TextFormField
+                  control={form.control}
+                  name={`${language}.title`}
+                  label={formatMessage(messages.announcements.title, { language: languageName })}
+                />
+                <TextFormField
+                  control={form.control}
+                  name={`${language}.body`}
+                  label={formatMessage(messages.announcements.body, { language: languageName })}
+                  description={messages.announcements.bodyDescription}
+                  multiline
+                />
+              </div>
+            );
+          })}
+        </FieldPair>
+      </FieldPanel>
+      <FormActions>
+        <Button type="submit" isDisabled={operation.commit.isPending}>
+          {messages.form.confirm}
+        </Button>
+      </FormActions>
+    </form>
   );
 }
 
@@ -297,7 +305,7 @@ function AnnouncementConfirmation({
     <ConfirmationPanel
       actions={
         <>
-          <Button variant="secondary" isDisabled={commit.isPending} onPress={operation.cancel}>
+          <Button variant="outline" isDisabled={commit.isPending} onPress={operation.cancel}>
             {messages.form.edit}
           </Button>
           <Button
@@ -315,6 +323,7 @@ function AnnouncementConfirmation({
       {preview.isError && <ProblemMessage error={preview.error} />}
       {preview.data !== undefined && (
         <FieldList
+          layout="summary"
           fields={[
             [messages.announcements.target, preview.data.targetName ?? messages.notifications.app],
             [messages.announcements.audience, audienceLabelsOf(target, messages)[request.audience]],
@@ -332,14 +341,16 @@ function AnnouncementConfirmation({
         return (
           content !== undefined && (
             <section key={language} className="flex flex-col gap-1">
-              <h4 className="font-bold">{messages.announcements.languages[language]}</h4>
-              <p className="font-bold">{content.title}</p>
+              <h3 className="text-[13px] text-muted">
+                {messages.announcements.languages[language]}
+              </h3>
+              <p className="font-semibold">{content.title}</p>
               <AnnouncementBody text={content.body} />
             </section>
           )
         );
       })}
-      <p className="text-sm">{messages.announcements.shareNotice}</p>
+      <CautionNotice title={messages.announcements.shareNotice} />
       {operation.commitError !== null && <ProblemMessage error={operation.commitError} />}
     </ConfirmationPanel>
   );
@@ -370,36 +381,38 @@ function SentAnnouncements({
       <LoadState
         query={announcements}
         isEmpty={({ data }) => data.length === 0}
-        empty={<p className="text-sm">{messages.announcements.sentEmpty}</p>}
+        empty={<EmptyNotice>{messages.announcements.sentEmpty}</EmptyNotice>}
       >
         {({ data, meta }) => (
           <>
-            <ul className="divide-y divide-separator text-sm">
+            <RowList>
               {data.map((announcement) => {
                 const content = pickLanguage(announcement.content, language);
                 return (
-                  <li key={announcement.announcementId} className="flex flex-col gap-1 py-2">
+                  <li
+                    key={announcement.announcementId}
+                    className="flex flex-col gap-1 px-4.5 py-3.5"
+                  >
                     <details>
-                      <summary className="cursor-pointer font-bold">{content?.title}</summary>
+                      <summary className="cursor-pointer font-semibold wrap-anywhere">
+                        {content?.title}
+                      </summary>
                       {content !== undefined && <AnnouncementBody text={content.body} />}
                     </details>
-                    <FieldList
-                      fields={[
-                        [messages.announcements.audience, audienceLabels[announcement.audience]],
-                        [
-                          messages.announcements.recipientCount,
-                          formatMessage(messages.announcements.people, {
-                            count: announcement.recipientCount,
-                          }),
-                        ],
-                        [messages.announcements.sentAt, formatDateTime(announcement.createdAt)],
-                        [messages.announcements.sender, announcement.senderUserId],
-                      ]}
-                    />
+                    <p className="text-[13px] wrap-anywhere text-muted">
+                      {formatMessage(messages.announcements.sentDetail, {
+                        sentAt: formatDateTime(announcement.createdAt),
+                        audience: audienceLabels[announcement.audience],
+                        people: formatMessage(messages.announcements.people, {
+                          count: announcement.recipientCount,
+                        }),
+                        sender: announcement.senderUserId,
+                      })}
+                    </p>
                   </li>
                 );
               })}
-            </ul>
+            </RowList>
             <PageNavigation meta={meta} onChange={onPageChange} />
           </>
         )}

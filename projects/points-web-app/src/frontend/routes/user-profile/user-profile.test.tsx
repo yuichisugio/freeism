@@ -20,7 +20,7 @@ import { renderRoute } from "../../test/support/render-route";
  * @see ./$userId.tsx
  */
 describe("利用者の公開プロフィール", () => {
-  it("ログイン中も、Cookieを送らない公開の取得だけで4区画を表示する", async () => {
+  it("ログイン中も、Cookieを送らない公開の取得だけで各区画を表示し、本人には編集の画面への導線を加える", async () => {
     mockSignedIn({ id: "user_1", name: "山田" });
     const profile = userProfileFactory.build({ id: "user_1" });
     mockApi("/users/user_1", () => HttpResponse.json(bodyOf(profile)));
@@ -34,8 +34,15 @@ describe("利用者の公開プロフィール", () => {
     );
     expect(within(points).getByText("1,234.5")).toBeTruthy();
     const packages = await screen.findByRole("region", { name: "公式パッケージ" });
-    expect(within(packages).getByText("有効（分配する割合：10%）")).toBeTruthy();
     expect(within(packages).getByRole("link", { name: "公開パッケージ" })).toBeTruthy();
+    expect(
+      within(screen.getByRole("region", { name: "自動分配" })).getByText(
+        "有効（分配する割合：10%）",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByRole("link", { name: "プロフィールを編集" }).getAttribute("href")).toBe(
+      "/settings",
+    );
     expect(
       within(await screen.findByRole("region", { name: "連携情報" })).getByText("Freeism Accounts"),
     ).toBeTruthy();
@@ -57,6 +64,8 @@ describe("利用者の公開プロフィール", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "ユーザーのプロフィール" }),
     ).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "自動分配" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "プロフィールを編集" })).toBeNull();
     for (const name of ["基本情報", "ポイント", "公式パッケージ", "連携情報"]) {
       expect(
         within(await screen.findByRole("region", { name })).getByText("この情報は非表示です。"),
@@ -128,7 +137,7 @@ describe("利用者の公開プロフィール", () => {
     );
 
     const panel = await screen.findByRole("tabpanel");
-    expect(await within(panel).findByText("（訂正前 100 → 訂正後 50）")).toBeTruthy();
+    expect(await within(panel).findByText("訂正前 100 → 訂正後 50")).toBeTruthy();
     expect(within(panel).getByText("-50")).toBeTruthy();
     await user.click(within(panel).getByRole("link", { name: "元の履歴を見る" }));
 

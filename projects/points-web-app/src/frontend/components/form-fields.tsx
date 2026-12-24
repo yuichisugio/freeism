@@ -4,13 +4,12 @@ import {
   Input,
   Label,
   ListBox,
-  Radio,
-  RadioGroup,
   Select,
   Switch,
   TextArea,
   TextField,
 } from "@heroui/react";
+import { useId } from "react";
 import {
   type Control,
   Controller,
@@ -21,6 +20,7 @@ import {
 
 import { formErrorText } from "../i18n/field-errors";
 import { useMessages } from "../i18n/messages";
+import { ChoiceButtons } from "./choice-buttons";
 
 /**
  * React Hook Formの入力状態を、HeroUIの入力欄と誤りの表示につなぐ部品。
@@ -93,6 +93,8 @@ export function TextFormField<
 
 /**
  * 真偽値の項目のスイッチ。
+ * 名前を左、スイッチを右端に置く。
+ * 表の中のように、列の見出しで何の設定か分かる場合は、`isLabelHidden`で名前を読み上げだけにする。
  */
 export function SwitchFormField<
   TValues extends FieldValues,
@@ -102,11 +104,13 @@ export function SwitchFormField<
   control,
   name,
   label,
+  isLabelHidden = false,
   isDisabled = false,
 }: Readonly<{
   control: Control<TValues, unknown, TOutput>;
   name: TName;
   label: string;
+  isLabelHidden?: boolean;
   isDisabled?: boolean;
 }>) {
   return (
@@ -119,12 +123,13 @@ export function SwitchFormField<
           isSelected={field.value === true}
           onChange={field.onChange}
           isDisabled={isDisabled}
+          className="w-full"
         >
-          <Switch.Control>
-            <Switch.Thumb />
-          </Switch.Control>
-          <Switch.Content>
-            <Label>{label}</Label>
+          <Switch.Content className={`w-full ${isLabelHidden ? "justify-end" : "justify-between"}`}>
+            <Label className={isLabelHidden ? "sr-only" : "font-normal"}>{label}</Label>
+            <Switch.Control>
+              <Switch.Thumb />
+            </Switch.Control>
           </Switch.Content>
         </Switch>
       )}
@@ -151,24 +156,23 @@ export function RadioFormField<
   label: string;
   options: readonly { value: TChoice; label: string }[];
 }>) {
+  const labelId = useId();
   return (
     <Controller
       control={control}
       name={name}
       render={({ field }) => (
-        <RadioGroup name={field.name} value={field.value as string} onChange={field.onChange}>
-          <Label>{label}</Label>
-          {options.map((option) => (
-            <Radio key={option.value} value={option.value}>
-              <Radio.Content>
-                <Radio.Control>
-                  <Radio.Indicator />
-                </Radio.Control>
-                {option.label}
-              </Radio.Content>
-            </Radio>
-          ))}
-        </RadioGroup>
+        <div className="flex min-w-0 flex-col gap-1">
+          <span id={labelId} className="text-[13px] text-muted">
+            {label}
+          </span>
+          <ChoiceButtons
+            aria-labelledby={labelId}
+            value={field.value as TChoice}
+            options={options}
+            onChange={field.onChange}
+          />
+        </div>
       )}
     />
   );

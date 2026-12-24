@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { AppWindow } from "lucide-react";
 
 import type {
   AccountClosurePreview,
@@ -10,11 +11,14 @@ import { ApiError, requestApi } from "../../api/api-client";
 import { deviceAccountsQueryOptions, reloadDocument } from "../../auth/accounts";
 import { notifySessionChange } from "../../auth/auth-client";
 import { ConfirmActionButton } from "../../components/confirm-action-button";
-import { WarningNotice } from "../../components/confirmation-panel";
+import { FormActions, WarningNotice } from "../../components/confirmation-panel";
+import { IconMark } from "../../components/icon-mark";
 import { LoadState } from "../../components/load-state";
 import { ProblemMessage } from "../../components/problem-message";
+import { Row, RowList } from "../../components/row-list";
 import { SettingsLayout } from "../../components/settings-layout";
 import { ProfileSection } from "../../components/target-display";
+import { TargetMark } from "../../components/target-mark";
 import { formatMessage, useMessages } from "../../i18n/messages";
 import { apiQueryOptions } from "../../query/api-query";
 
@@ -79,7 +83,7 @@ function ClosureView({ userId }: Readonly<{ userId: string }>) {
   });
   return (
     <>
-      <p className="text-sm">{messages.closure.description}</p>
+      <p className="text-muted">{messages.closure.description}</p>
       <FixedList title={messages.closure.deletedTitle} items={messages.closure.deletedItems} />
       <FixedList title={messages.closure.keptTitle} items={messages.closure.keptItems} />
       <FixedList title={messages.closure.effectsTitle} items={messages.closure.effectItems} />
@@ -88,30 +92,21 @@ function ClosureView({ userId }: Readonly<{ userId: string }>) {
           <>
             <ProfileSection title={messages.closure.adminTitle}>
               {data.adminMemberships.length === 0 ? (
-                <p className="text-sm">{messages.closure.adminEmpty}</p>
+                <p className="text-muted">{messages.closure.adminEmpty}</p>
               ) : (
-                <ul aria-label={messages.closure.adminTitle} className="list-disc pl-5 text-sm">
+                <RowList label={messages.closure.adminTitle}>
                   {data.adminMemberships.map((membership) => (
-                    <li key={`${membership.targetType} ${membership.targetId}`}>
-                      {membership.targetType === "APP"
-                        ? messages.closure.adminTypes.APP
-                        : formatMessage(messages.common.labeledValue, {
-                            label: messages.closure.adminTypes[membership.targetType],
-                            value: formatMessage(messages.common.nameWithId, {
-                              name: membership.name ?? "",
-                              id: formatMessage(messages.targets.id, {
-                                id: membership.targetId ?? "",
-                              }),
-                            }),
-                          })}
-                    </li>
+                    <AdminMembershipRow
+                      key={`${membership.targetType} ${membership.targetId}`}
+                      membership={membership}
+                    />
                   ))}
-                </ul>
+                </RowList>
               )}
             </ProfileSection>
             {close.isError && <ProblemMessage error={close.error} />}
             {data.closable ? (
-              <div>
+              <FormActions>
                 <ConfirmActionButton
                   label={messages.closure.close}
                   title={messages.closure.confirmTitle}
@@ -119,7 +114,7 @@ function ClosureView({ userId }: Readonly<{ userId: string }>) {
                   isPending={close.isPending || close.isSuccess}
                   onConfirm={() => close.mutate()}
                 />
-              </div>
+              </FormActions>
             ) : (
               <WarningNotice title={messages.closure.lastAdmin}>
                 {messages.closure.lastAdminDescription}
@@ -138,11 +133,45 @@ function ClosureView({ userId }: Readonly<{ userId: string }>) {
 function FixedList({ title, items }: Readonly<{ title: string; items: readonly string[] }>) {
   return (
     <ProfileSection title={title}>
-      <ul className="list-disc pl-5 text-sm">
+      <ul className="flex list-disc flex-col gap-1 pl-5">
         {items.map((item) => (
           <li key={item}>{item}</li>
         ))}
       </ul>
     </ProfileSection>
+  );
+}
+
+/**
+ * 解除する管理者の所属の1行。
+ * 全体管理者は対象を持たないため、所属の種類だけを示す。
+ */
+function AdminMembershipRow({
+  membership: { targetType, targetId, name },
+}: Readonly<{ membership: AccountClosurePreview["adminMemberships"][number] }>) {
+  const messages = useMessages();
+  if (targetType === "APP") return <Row>{messages.closure.adminTypes.APP}</Row>;
+  return (
+    <Row
+      mark={
+        targetType === "OAUTH_CLIENT" ? (
+          <IconMark>
+            <AppWindow />
+          </IconMark>
+        ) : (
+          <TargetMark
+            type={targetType === "POINT_PACKAGE" ? "package" : "criterion"}
+            id={targetId ?? ""}
+            name={name ?? ""}
+          />
+        )
+      }
+      detail={formatMessage(messages.targets.id, { id: targetId ?? "" })}
+    >
+      {formatMessage(messages.common.labeledValue, {
+        label: messages.closure.adminTypes[targetType],
+        value: name ?? "",
+      })}
+    </Row>
   );
 }

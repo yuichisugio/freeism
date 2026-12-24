@@ -63,9 +63,18 @@ describe("交換倍率の設定", () => {
     const confirmation = await screen.findByRole("region", { name: "内容の確認" });
     expect(
       within(confirmation)
-        .getAllByRole("listitem")
-        .map((item) => item.textContent?.slice(0, 6)),
-    ).toEqual(["1. 無効化", "2. 削除：", "3. 作成："]);
+        .getAllByRole("row")
+        .slice(1)
+        .map((row) =>
+          within(row)
+            .getAllByRole("cell")
+            .map((cell) => cell.textContent),
+        ),
+    ).toEqual([
+      ["1", "無効化", "翻訳（criterion_2） → 開発（criterion_1）", "2・有効", "2.5・無効"],
+      ["2", "削除", "開発（criterion_1） → デザイン（criterion_3）", "1.5・有効", "—"],
+      ["3", "作成", "criterion_4 → 開発（criterion_1）", "—", "0.5・有効"],
+    ]);
     await user.click(within(confirmation).getByRole("button", { name: "確定する" }));
 
     expect(await screen.findByText("交換倍率を保存しました。")).toBeTruthy();
@@ -148,10 +157,10 @@ describe("交換倍率の設定", () => {
     await user.type(screen.getByLabelText("追加1件目の倍率"), "0.5");
     await user.click(screen.getByRole("button", { name: "確認する" }));
 
-    const [deletion, creation] = within(
+    const [, deletion, creation] = within(
       await screen.findByRole("region", { name: "内容の確認" }),
-    ).getAllByRole("listitem");
-    expect(deletion!.textContent).toContain("変更前：");
+    ).getAllByRole("row");
+    expect(within(deletion!).getAllByRole("cell")[3]!.textContent).toBe("1.5・有効");
     expect(creation!.textContent).toContain("criterion_4 → 開発（criterion_1）");
   });
 

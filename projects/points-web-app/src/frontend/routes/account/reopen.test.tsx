@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vite-plus/test";
@@ -42,8 +42,9 @@ describe("アカウントの再開", () => {
     mockReopeningPreview();
     renderRoute("/account/reopen");
 
-    const row = (await screen.findByRole("cell", { name: "開発" })).closest("tr");
-    expect(row?.textContent).toBe("開発1,0002,500.25");
+    const row = (await screen.findByRole("cell", { name: "開発" })).closest("tr")!;
+    expect(within(row).getByRole("cell", { name: "1,000" })).toBeTruthy();
+    expect(within(row).getByRole("cell", { name: "2,500.25" })).toBeTruthy();
     expect(screen.getByText(/プロフィールと設定は登録し直してください/)).toBeTruthy();
     expect(screen.getByText(/Accountsへ再び連携すると受け取れます/)).toBeTruthy();
   });

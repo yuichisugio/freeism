@@ -192,14 +192,14 @@ describe("ポイントの譲渡", () => {
     mockApi("/csv-imports/transfers/preview", () => HttpResponse.json(bodyOf(preview)));
     renderRoute("/settings/transfer");
 
-    await screen.findByRole("button", { name: "CSVファイルを選ぶ" });
+    await user.click(await screen.findByRole("tab", { name: "CSV" }));
     await user.upload(
       document.querySelector<HTMLInputElement>('input[type="file"]')!,
       new File(["evaluationCriterionId,amount,recipientUserId\n"], "t.csv", { type: "text/csv" }),
     );
 
     const confirmation = await screen.findByRole("region", { name: "内容の確認" });
-    const table = within(confirmation).getByRole("table");
+    const table = within(confirmation).getByRole("table", { name: "行ごとの内容" });
     expect(
       within(table)
         .getAllByRole("row")
@@ -208,6 +208,7 @@ describe("ポイントの譲渡", () => {
       "行譲渡先のユーザーID表示名譲渡する評価軸譲渡額譲渡後の残高",
       "2user_2佐藤開発1090.5",
     ]);
-    expect(screen.getByText("開発: 増加 0 / 減少 -10")).toBeTruthy();
+    const totals = within(confirmation).getByRole("table", { name: "評価軸ごとの増減の合計" });
+    expect(within(totals).getByRole("cell", { name: "-10" })).toBeTruthy();
   });
 });

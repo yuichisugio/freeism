@@ -1,4 +1,4 @@
-import { Spinner } from "@heroui/react";
+import { SearchField, Spinner } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -10,10 +10,10 @@ import {
 } from "../content/document-search";
 import { useLanguage } from "../i18n/language";
 import { formatMessage, useMessages } from "../i18n/messages";
-import { SearchInput } from "./search-input";
 
 /**
  * ドキュメントの全文検索。
+ * Enterで検索を始め、入力を消すと結果も消す。
  * 検索を始めたときに選択中の言語の本文を遅延読み込みし、ブラウザで見出しと本文を探す。
  * 結果はページ名・章名・本文の抜粋で表示し、選ぶと該当する章へ移る。
  * 結果0件と、本文の遅延読み込みの失敗を区別して表示する。
@@ -36,15 +36,19 @@ export function DocsSearch() {
       ? undefined
       : searchDocuments(documents.data, query);
   return (
-    <search className="mt-4">
-      <SearchInput
-        q={query}
-        label={messages.documents.searchLabel}
-        placeholder={messages.documents.searchPlaceholder}
-        submitLabel={messages.documents.searchSubmit}
-        onSubmit={setQuery}
-      />
-      <output className="mt-2 block">
+    <search className="flex flex-col gap-2">
+      <SearchField
+        aria-label={messages.documents.searchLabel}
+        onSubmit={(text) => setQuery(text.trim() === "" ? undefined : text.trim())}
+        onClear={() => setQuery(undefined)}
+      >
+        <SearchField.Group className="h-10 md:h-9">
+          <SearchField.SearchIcon />
+          <SearchField.Input placeholder={messages.documents.searchPlaceholder} />
+          <SearchField.ClearButton />
+        </SearchField.Group>
+      </SearchField>
+      <output className="block text-[13px] text-muted empty:hidden">
         {results !== undefined &&
           (results.length === 0
             ? messages.documents.searchEmpty
@@ -80,7 +84,7 @@ function SearchResults({ results }: Readonly<{ results: SearchResult[] }>) {
               to={page.path}
               hash={sectionId}
               activeOptions={{ exact: true, includeHash: true }}
-              className="font-bold underline"
+              className="text-[13px] font-semibold hover:underline"
             >
               {title === undefined
                 ? pageTitle
@@ -89,7 +93,7 @@ function SearchResults({ results }: Readonly<{ results: SearchResult[] }>) {
                     section: title,
                   })}
             </Link>
-            <p className="text-sm text-muted">{excerpt}</p>
+            <p className="text-xs wrap-anywhere text-muted">{excerpt}</p>
           </li>
         );
       })}

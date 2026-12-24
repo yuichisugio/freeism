@@ -1,10 +1,20 @@
 import { valibotResolver } from "@hookform/resolvers/valibot";
-import { Alert, Button, Chip, Description } from "@heroui/react";
+import {
+  Alert,
+  Button,
+  buttonVariants,
+  Card,
+  Chip,
+  Description,
+  FieldError,
+  Input,
+  TextField,
+} from "@heroui/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { useFieldArray, useForm, useWatch } from "react-hook-form";
+import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import * as v from "valibot";
 
 import type { AutoDistributionSetting } from "../../../shared/contracts/auto-distribution";
@@ -13,16 +23,24 @@ import type { SuccessBody } from "../../../shared/contracts/success-body";
 import type { UserProfile } from "../../../shared/contracts/user-profile";
 import { AUTO_DISTRIBUTION_TARGET_LIMIT } from "../../../shared/schemas/auto-distribution";
 import { amountTextSchema } from "../../../shared/schemas/common";
-import { formatAmountForDisplay } from "../../../shared/utils/amount-display";
 import { isResourceNotFound, requestApi } from "../../api/api-client";
-import { CompletionNotice, ConfirmationPanel } from "../../components/confirmation-panel";
+import { Amount } from "../../components/amount";
+import {
+  CompletionNotice,
+  ConfirmationPanel,
+  FormActions,
+} from "../../components/confirmation-panel";
 import { RadioFormField, SwitchFormField, TextFormField } from "../../components/form-fields";
 import { LoadState } from "../../components/load-state";
 import { ProblemMessage } from "../../components/problem-message";
+import { EmptyNotice, Row, RowList } from "../../components/row-list";
 import { SettingsLayout } from "../../components/settings-layout";
+import { ShareBar } from "../../components/share-bar";
 import { FieldList, PackageLink, ProfileSection } from "../../components/target-display";
+import { TargetDot } from "../../components/target-mark";
 import { useUnsavedChanges } from "../../components/unsaved-changes";
 import { displayTargetName } from "../../i18n/display-names";
+import { formErrorText } from "../../i18n/field-errors";
 import { formatShare } from "../../i18n/format";
 import { useLanguage } from "../../i18n/language";
 import { formatMessage, useMessages } from "../../i18n/messages";
@@ -248,7 +266,7 @@ function SettingFormView({
   return (
     <form
       noValidate
-      className="flex flex-col gap-6"
+      className="flex flex-col gap-7"
       onSubmit={(event) =>
         void form.handleSubmit((values) => {
           save.reset();
@@ -257,11 +275,6 @@ function SettingFormView({
       }
     >
       {save.isSuccess && <CompletionNotice title={messages.form.saved} />}
-      {"items" in section && section.autoDistributionEnabled === true && (
-        <div>
-          <Chip color="success">{messages.autoDistributionSettings.status}</Chip>
-        </div>
-      )}
       {addNotice !== null && !saved && (
         <Alert status={addNotice.status}>
           <Alert.Indicator />
@@ -270,6 +283,10 @@ function SettingFormView({
           </Alert.Content>
         </Alert>
       )}
+      <DistributionFields
+        form={form}
+        isActive={"items" in section && section.autoDistributionEnabled === true}
+      />
       <TargetList
         form={form}
         fields={targets.fields}
@@ -280,10 +297,9 @@ function SettingFormView({
           if (form.getValues("targets").length === 0) form.setValue("enabled", false);
         }}
       />
-      <DistributionFields form={form} />
-      <div>
+      <FormActions>
         <Button type="submit">{messages.form.confirm}</Button>
-      </div>
+      </FormActions>
     </form>
   );
 }
@@ -375,120 +391,201 @@ function TargetList({
   );
   const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
   return (
-    <ProfileSection title={messages.autoDistributionSettings.targets}>
+    <ProfileSection
+      title={messages.autoDistributionSettings.targets}
+      action={
+        <Link to="/search" className={buttonVariants({ variant: "ghost", size: "sm" })}>
+          {messages.autoDistributionSettings.findPackages}
+        </Link>
+      }
+    >
       {fields.length === 0 ? (
-        <p className="text-sm">{messages.autoDistributionSettings.targetsEmpty}</p>
+        <EmptyNotice>{messages.autoDistributionSettings.targetsEmpty}</EmptyNotice>
       ) : (
-        <ul className="divide-y divide-separator">
-          {fields.map((field, index) => {
-            const name = displayTargetName(field, messages);
-            return (
-              <li key={field.id} className="flex flex-col gap-2 py-3">
-                <div className="flex flex-wrap items-center gap-2">
+        <>
+          <ShareBar
+            items={fields.map((field, index) => ({
+              id: field.pointPackageId,
+              weight: weights[index] ?? 0,
+            }))}
+          />
+          <RowList>
+            {fields.map((field, index) => {
+              const name = displayTargetName(field, messages);
+              return (
+                <Row
+                  key={field.id}
+                  mark={<TargetDot id={field.pointPackageId} />}
+                  end={
+                    <>
+                      <WeightField
+                        control={form.control}
+                        name={`targets.${index}.weight`}
+                        label={formatMessage(messages.autoDistributionSettings.weight, { name })}
+                      />
+                      {(weights[index] ?? 0) > 0 && (
+                        <span className="min-w-30 text-right tabular-nums">
+                          {formatShare(weights[index]!, totalWeight, language)}
+                        </span>
+                      )}
+                      <span className="flex">
+                        <Button
+                          isIconOnly
+                          size="sm"
+                          variant="ghost"
+                          aria-label={formatMessage(messages.autoDistributionSettings.moveUp, {
+                            name,
+                          })}
+                          isDisabled={index === 0}
+                          onPress={() => onMove(index, index - 1)}
+                        >
+                          <ChevronUp aria-hidden="true" size={16} />
+                        </Button>
+                        <Button
+                          isIconOnly
+                          size="sm"
+                          variant="ghost"
+                          aria-label={formatMessage(messages.autoDistributionSettings.moveDown, {
+                            name,
+                          })}
+                          isDisabled={index === fields.length - 1}
+                          onPress={() => onMove(index, index + 1)}
+                        >
+                          <ChevronDown aria-hidden="true" size={16} />
+                        </Button>
+                        <Button
+                          isIconOnly
+                          size="sm"
+                          variant="ghost"
+                          aria-label={formatMessage(messages.autoDistributionSettings.remove, {
+                            name,
+                          })}
+                          onPress={() => onRemove(index)}
+                        >
+                          <X aria-hidden="true" size={16} />
+                        </Button>
+                      </span>
+                    </>
+                  }
+                >
                   {field.anonymized ? (
                     // 本人には、閲覧できなくなった非公開のパッケージも見分けられるようIDを示す。
                     <span>
-                      {name}{" "}
-                      <span className="text-xs text-muted">
+                      {name}
+                      <span className="block text-xs wrap-anywhere text-muted">
                         {formatMessage(messages.targets.id, { id: field.pointPackageId })}
                       </span>
                     </span>
                   ) : (
                     <PackageLink id={field.pointPackageId} name={name} />
                   )}
-                  {(weights[index] ?? 0) > 0 && (
-                    <span className="ml-auto text-sm">
-                      {formatShare(weights[index]!, totalWeight, language)}
-                    </span>
-                  )}
-                </div>
-                <div className="flex flex-wrap items-end gap-2">
-                  <div className="w-40">
-                    <TextFormField
-                      control={form.control}
-                      name={`targets.${index}.weight`}
-                      label={formatMessage(messages.autoDistributionSettings.weight, { name })}
-                      inputMode="numeric"
-                    />
-                  </div>
-                  <Button
-                    isIconOnly
-                    variant="tertiary"
-                    aria-label={formatMessage(messages.autoDistributionSettings.moveUp, { name })}
-                    isDisabled={index === 0}
-                    onPress={() => onMove(index, index - 1)}
-                  >
-                    <ArrowUp aria-hidden="true" size={16} />
-                  </Button>
-                  <Button
-                    isIconOnly
-                    variant="tertiary"
-                    aria-label={formatMessage(messages.autoDistributionSettings.moveDown, { name })}
-                    isDisabled={index === fields.length - 1}
-                    onPress={() => onMove(index, index + 1)}
-                  >
-                    <ArrowDown aria-hidden="true" size={16} />
-                  </Button>
-                  <Button
-                    isIconOnly
-                    variant="danger-soft"
-                    aria-label={formatMessage(messages.autoDistributionSettings.remove, { name })}
-                    onPress={() => onRemove(index)}
-                  >
-                    <Trash2 aria-hidden="true" size={16} />
-                  </Button>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+                </Row>
+              );
+            })}
+          </RowList>
+          <p className="text-[13px] text-muted">
+            {messages.autoDistributionSettings.normalizationNote}
+          </p>
+        </>
       )}
-      <p className="text-sm text-muted">{messages.autoDistributionSettings.normalizationNote}</p>
     </ProfileSection>
+  );
+}
+
+/**
+ * 一覧の行に置く、配分割合の短い入力欄。
+ * 名前は隣に示すため、入力欄の名前は読み上げだけにし、誤りは入力欄の左に表示する。
+ */
+function WeightField({
+  control,
+  name,
+  label,
+}: Readonly<{
+  control: SettingFormApi["control"];
+  name: `targets.${number}.weight`;
+  label: string;
+}>) {
+  const messages = useMessages();
+  return (
+    <Controller
+      control={control}
+      name={name}
+      render={({ field, fieldState }) => {
+        const error = formErrorText(fieldState.error, messages);
+        return (
+          <TextField
+            aria-label={label}
+            name={field.name}
+            value={field.value}
+            onChange={field.onChange}
+            onBlur={field.onBlur}
+            isInvalid={error !== undefined}
+            validationBehavior="aria"
+            className="flex-row items-center gap-2"
+          >
+            {error !== undefined && <FieldError>{error}</FieldError>}
+            <Input ref={field.ref} inputMode="numeric" className="w-20 text-right tabular-nums" />
+          </TextField>
+        );
+      }}
+    />
   );
 }
 
 /**
  * 自動分配の有効・無効と、分配する額の決め方と値の入力。
  * 登録が0件の間は、有効にできない。
+ * `isActive`は、保存した設定で自動分配が有効かとする。
  */
-function DistributionFields({ form }: Readonly<{ form: SettingFormApi }>) {
+function DistributionFields({
+  form,
+  isActive,
+}: Readonly<{ form: SettingFormApi; isActive: boolean }>) {
   const messages = useMessages();
   const [basis, targets] = useWatch({
     control: form.control,
     name: ["distributionBasis", "targets"],
   });
   return (
-    <ProfileSection title={messages.userProfile.autoDistribution}>
-      <SwitchFormField
-        control={form.control}
-        name="enabled"
-        label={messages.autoDistributionSettings.enabled}
-        isDisabled={targets.length === 0}
-      />
-      {targets.length === 0 && (
-        <Description>{messages.autoDistributionSettings.enabledRequiresTarget}</Description>
-      )}
-      <RadioFormField
-        control={form.control}
-        name="distributionBasis"
-        label={messages.autoDistributionSettings.basis}
-        options={(["PERCENT", "FIXED_AMOUNT"] as const).map((value) => ({
-          value,
-          label: messages.autoDistributionSettings.bases[value],
-        }))}
-      />
-      <TextFormField
-        control={form.control}
-        name="distributionValue"
-        label={
-          basis === "PERCENT"
-            ? messages.autoDistributionSettings.valuePercent
-            : messages.autoDistributionSettings.valueFixedAmount
-        }
-        inputMode="decimal"
-      />
-    </ProfileSection>
+    <Card>
+      <div className="flex flex-col items-start gap-1">
+        <SwitchFormField
+          control={form.control}
+          name="enabled"
+          label={messages.autoDistributionSettings.enabled}
+          isDisabled={targets.length === 0}
+        />
+        {targets.length === 0 && (
+          <Description>{messages.autoDistributionSettings.enabledRequiresTarget}</Description>
+        )}
+        {isActive && (
+          <Chip size="sm" color="success">
+            {messages.autoDistributionSettings.status}
+          </Chip>
+        )}
+      </div>
+      <div className="grid gap-4 md:grid-cols-2">
+        <RadioFormField
+          control={form.control}
+          name="distributionBasis"
+          label={messages.autoDistributionSettings.basis}
+          options={(["PERCENT", "FIXED_AMOUNT"] as const).map((value) => ({
+            value,
+            label: messages.autoDistributionSettings.bases[value],
+          }))}
+        />
+        <TextFormField
+          control={form.control}
+          name="distributionValue"
+          label={
+            basis === "PERCENT"
+              ? messages.autoDistributionSettings.valuePercent
+              : messages.autoDistributionSettings.valueFixedAmount
+          }
+          inputMode="decimal"
+        />
+      </div>
+    </Card>
   );
 }
 
@@ -517,7 +614,7 @@ function SettingConfirmation({
     <ConfirmationPanel
       actions={
         <>
-          <Button variant="secondary" isDisabled={isSaving} onPress={onBack}>
+          <Button variant="outline" isDisabled={isSaving} onPress={onBack}>
             {messages.form.edit}
           </Button>
           <Button isPending={isSaving} onPress={onSave}>
@@ -527,6 +624,7 @@ function SettingConfirmation({
       }
     >
       <FieldList
+        layout="summary"
         fields={[
           [
             messages.userProfile.autoDistribution,
@@ -542,23 +640,29 @@ function SettingConfirmation({
             body.distributionBasis === "PERCENT"
               ? messages.autoDistributionSettings.valuePercent
               : messages.autoDistributionSettings.valueFixedAmount,
-            body.distributionValue === undefined
-              ? null
-              : formatAmountForDisplay(body.distributionValue),
+            body.distributionValue === undefined ? null : (
+              <Amount key="value" value={body.distributionValue} />
+            ),
           ],
         ]}
       />
       {values.targets.length === 0 ? (
-        <p className="text-sm">{messages.autoDistributionSettings.targetsEmpty}</p>
+        <p className="text-muted">{messages.autoDistributionSettings.targetsEmpty}</p>
       ) : (
-        <ol className="list-decimal pl-5 text-sm">
+        <RowList label={messages.autoDistributionSettings.targets}>
           {values.targets.map((target, index) => (
-            <li key={target.pointPackageId}>
-              {displayTargetName(target, messages)}{" "}
-              {formatShare(body.targets[index]!.weight, totalWeight, language)}
-            </li>
+            <Row
+              key={target.pointPackageId}
+              end={
+                <span className="tabular-nums">
+                  {formatShare(body.targets[index]!.weight, totalWeight, language)}
+                </span>
+              }
+            >
+              {displayTargetName(target, messages)}
+            </Row>
           ))}
-        </ol>
+        </RowList>
       )}
       {error !== null && (
         <ProblemMessage

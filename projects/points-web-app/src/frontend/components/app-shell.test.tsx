@@ -1,11 +1,12 @@
-import { act, screen, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { spyDocumentReload } from "../test/support/document-reload";
 import { mockSignedIn, server } from "../test/support/msw-server";
 import { renderRoute } from "../test/support/render-route";
+import { resetViewport, setPhoneViewport } from "../test/support/viewport";
 
 /**
  * ほかのタブがセッションを変えたときの、Better Authの標準の知らせを送る。
@@ -22,11 +23,62 @@ function notifyFromOtherTab() {
 }
 
 /**
- * 全画面に共通するヘッダーとフッターを、表示と言語の切替で確かめる。
+ * 本人の残高の応答を、指定した評価軸の一覧にする。
+ */
+function mockPointBalances(criteria: { id: string; name: string }[]) {
+  server.use(
+    http.all("/api/v1/me/point-balances", () =>
+      HttpResponse.json({
+        data: criteria.map(({ id, name }) => ({
+          evaluationCriterionId: id,
+          name,
+          status: "ACTIVE",
+          minimumUnit: "1",
+          balance: "10",
+        })),
+        meta: { requestId: "req_1" },
+      }),
+    ),
+  );
+}
+
+/**
+ * 本人の未読の通知の総数を返す。
+ */
+function mockUnreadCount(unreadCount: number) {
+  server.use(
+    http.all("/api/v1/me/notifications", () =>
+      HttpResponse.json({
+        data: [],
+        meta: {
+          requestId: "req_1",
+          page: 1,
+          pageSize: 20,
+          hasPrevious: false,
+          hasNext: false,
+          unreadCount,
+        },
+      }),
+    ),
+  );
+}
+
+/**
+ * ログイン中のサイドバーを返す。
+ */
+const findSidebar = async () => {
+  await screen.findByRole("button", { name: "アカウントのメニュー: 山田" });
+  return screen.getByRole("navigation", { name: "サイト内の移動" });
+};
+
+afterEach(resetViewport);
+
+/**
+ * 全画面に共通するサイドバー・ヘッダー・フッターを、表示と言語の切替で確かめる。
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#多言語に対応
  * @see ./app-shell.tsx
  */
-describe("共通のヘッダーとフッター", () => {
+describe("共通の枠", () => {
   it("未ログインでは、検索・ドキュメント・言語の切替・ログインと、規約・ポリシー・ライセンスへのリンクを表示する", async () => {
     renderRoute("/terms");
 
@@ -44,41 +96,130 @@ describe("共通のヘッダーとフッター", () => {
     ).toEqual(["/terms", "/privacy", "/licenses"]);
   });
 
-  it("ログイン中は、通知への入口と、表示名のアカウントのメニューを表示する", async () => {
+  it("ログイン中は、ヘッダーの代わりにサイドバーへ、各画面・評価軸・設定・アカウントのメニューを並べる", async () => {
     mockSignedIn({ id: "user_1", name: "山田" });
+    mockPointBalances([{ id: "ec_1", name: "開発" }]);
     renderRoute("/terms");
 
-    const header = await screen.findByRole("banner");
+    const sidebar = await findSidebar();
+    await within(sidebar).findByRole("link", { name: "開発" });
     expect(
-      await within(header).findByRole("button", { name: "アカウントのメニュー: 山田" }),
-    ).toBeTruthy();
-    expect(within(header).getByRole("link", { name: "通知" })).toBeTruthy();
-    expect(within(header).queryByRole("button", { name: "ログイン" })).toBeNull();
+      within(sidebar)
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("href")),
+    ).toEqual([
+      "/",
+      "/notifications",
+      "/",
+      "/settings/points?tab=history",
+      "/settings/exchange",
+      "/settings/transfer",
+      "/settings/managed",
+      "/criteria/ec_1",
+      "/settings",
+      "/docs",
+    ]);
+    expect(within(sidebar).getByRole("button", { name: "検索" })).toBeTruthy();
+    expect(within(sidebar).getByRole("button", { name: "English" })).toBeTruthy();
+    expect(screen.queryByRole("banner")).toBeNull();
   });
 
-  it("未読の通知があれば、通知の入口に未読の総数を示す", async () => {
+  it.each([
+    ["/settings/points?tab=history", "履歴"],
+    ["/settings/points?tab=history&kind=TRANSFER", "履歴"],
+    ["/settings/points", "設定"],
+    ["/settings/exchange", "交換"],
+    ["/criteria/new", "管理"],
+    ["/criteria/ec_1/manage", "管理"],
+    ["/criteria/ec_1/exchange-rates", "開発"],
+    ["/docs/usage", "ドキュメント"],
+  ])("%sでは、サイドバーの「%s」だけを表示中の項目として示す", async (path, name) => {
     mockSignedIn({ id: "user_1", name: "山田" });
-    server.use(
-      http.all("/api/v1/me/notifications", () =>
-        HttpResponse.json({
-          data: [],
-          meta: {
-            requestId: "req_1",
-            page: 1,
-            pageSize: 20,
-            hasPrevious: false,
-            hasNext: false,
-            unreadCount: 3,
-          },
-        }),
-      ),
+    mockPointBalances([{ id: "ec_1", name: "開発" }]);
+    renderRoute(path);
+
+    const sidebar = await findSidebar();
+    await waitFor(() =>
+      expect(
+        within(sidebar)
+          .getAllByRole("link")
+          .filter((link) => link.getAttribute("aria-current") === "page")
+          .map((link) => link.textContent),
+      ).toEqual([name]),
     );
+  });
+
+  it("未読の通知があれば、サイドバーの通知の項目に未読の総数を示す", async () => {
+    mockSignedIn({ id: "user_1", name: "山田" });
+    mockUnreadCount(120);
     renderRoute("/terms");
 
-    const header = await screen.findByRole("banner");
-    const bell = await within(header).findByRole("link", { name: "通知（未読3件）" });
-    expect(bell.getAttribute("href")).toBe("/notifications");
-    expect(bell.textContent).toBe("3");
+    const link = await within(await findSidebar()).findByRole("link", {
+      name: "通知（未読120件）",
+    });
+    expect(link.getAttribute("href")).toBe("/notifications");
+    expect(link.textContent).toBe("通知99+");
+  });
+
+  it("スマートフォンの幅では、ヘッダーのボタンでメニューを開き、項目を選ぶと閉じて画面を移る", async () => {
+    setPhoneViewport();
+    const user = userEvent.setup();
+    mockSignedIn({ id: "user_1", name: "山田" });
+    mockUnreadCount(2);
+    const { router } = renderRoute("/terms");
+
+    expect(await screen.findByRole("link", { name: "通知（未読2件）" })).toBeTruthy();
+    const header = screen.getByRole("banner");
+    expect(within(header).getByRole("button", { name: "検索" })).toBeTruthy();
+    expect(screen.queryByRole("navigation", { name: "サイト内の移動" })).toBeNull();
+
+    await user.click(within(header).getByRole("button", { name: "メニューを開く" }));
+    const menu = await screen.findByRole("dialog", { name: "メニュー" });
+    await user.click(within(menu).getByRole("link", { name: "ドキュメント" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(router.state.location.pathname).toBe("/docs");
+  });
+
+  it("スマートフォンの幅のメニューは、表示中のホームのロゴを押しても閉じる", async () => {
+    setPhoneViewport();
+    const user = userEvent.setup();
+    mockSignedIn({ id: "user_1", name: "山田" });
+    renderRoute("/");
+
+    await user.click(await screen.findByRole("button", { name: "メニューを開く" }));
+    const menu = await screen.findByRole("dialog", { name: "メニュー" });
+    await user.click(within(menu).getByRole("link", { name: "Freeism Points ホーム" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("スマートフォンの幅のメニューは、閉じるボタンとEscapeで閉じる", async () => {
+    setPhoneViewport();
+    const user = userEvent.setup();
+    mockSignedIn({ id: "user_1", name: "山田" });
+    renderRoute("/terms");
+
+    const openButton = await screen.findByRole("button", { name: "メニューを開く" });
+    await user.click(openButton);
+    const menu = await screen.findByRole("dialog", { name: "メニュー" });
+    await user.click(within(menu).getByRole("button", { name: "閉じる" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    await user.click(openButton);
+    await screen.findByRole("dialog", { name: "メニュー" });
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("アカウントの選択のような手続きの画面では、ログイン中もヘッダーを表示する", async () => {
+    mockSignedIn({ id: "user_1", name: "山田" });
+    renderRoute("/account/select");
+
+    await screen.findByText("山田");
+    expect(screen.getByRole("banner")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "ログイン" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "アカウントのメニュー: 山田" })).toBeNull();
   });
 
   it("言語を切り替えると、ヘッダーと本文を切り替えた言語で表示する", async () => {
@@ -121,8 +262,7 @@ describe("共通のヘッダーとフッター", () => {
     mockSignedIn({ id: "user_1", name: "山田" });
     notifyFromOtherTab();
 
-    const header = await screen.findByRole("banner");
-    await within(header).findByRole("button", { name: "アカウントのメニュー: 山田" });
+    await findSidebar();
     // 本人が分かった後の読み込み直しは非同期のため、移動の処理が終わるまで待つ。
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
     expect(reload).not.toHaveBeenCalled();

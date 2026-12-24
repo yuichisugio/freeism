@@ -19,9 +19,9 @@ export type DocumentName =
 export const DOCUMENT_LAST_UPDATED: Record<DocumentName, string> = {
   terms: "2026-11-07",
   privacy: "2026-11-07",
-  docsIndex: "2026-11-07",
+  docsIndex: "2026-12-24",
   docsConcept: "2026-11-07",
-  docsUsage: "2026-11-07",
+  docsUsage: "2026-12-24",
   docsApi: "2026-11-07",
 };
 

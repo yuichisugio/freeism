@@ -1,3 +1,4 @@
+import { buttonVariants } from "@heroui/react";
 import { Link } from "@tanstack/react-router";
 
 import { useMessages } from "../i18n/messages";
@@ -11,11 +12,13 @@ import { PageLayout } from "./page-layout";
 export function NotFoundPage() {
   const messages = useMessages();
   return (
-    <PageLayout title={messages.notFound.title}>
-      <p className="mt-2">{messages.notFound.description}</p>
-      <Link to="/" className="mt-4 inline-block underline">
-        {messages.notFound.backToHome}
-      </Link>
+    <PageLayout title={messages.notFound.title} width="reading">
+      <div className="flex flex-col items-start gap-4">
+        <p>{messages.notFound.description}</p>
+        <Link to="/" className={buttonVariants({ variant: "outline" })}>
+          {messages.notFound.backToHome}
+        </Link>
+      </div>
     </PageLayout>
   );
 }

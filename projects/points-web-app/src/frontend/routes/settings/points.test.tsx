@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 import { describe, expect, it } from "vite-plus/test";
@@ -10,23 +10,22 @@ import { renderRoute } from "../../test/support/render-route";
 import { ownProfileFactory } from "../../test/support/settings-factories";
 
 /**
- * 本人のポイント一覧・評価軸ごとの金額の公開設定・本人の履歴の画面を確かめる。
+ * 評価軸ごとの金額の公開設定と、本人の履歴の画面を確かめる。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#公開プロフィールと本人の設定画面
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#ポイント増減履歴
  * @see ./points.tsx
  */
-describe("本人のポイントと履歴", () => {
-  it("停止中の軸も含め、残高・累計評価額・使える額と、金額の公開設定を表示する", async () => {
+describe("ポイントの公開と本人の履歴", () => {
+  it("停止中の軸も含め、評価軸ごとの金額の公開設定を表示する", async () => {
     mockSignedIn({ id: "user_1", name: "山田" });
     mockApi("/users/user_1", () => HttpResponse.json(bodyOf(ownProfileFactory.build())));
     renderRoute("/settings/points");
 
-    const panel = await screen.findByRole("tabpanel", { name: "ポイント" });
-    const items = await within(panel).findAllByRole("listitem");
+    const table = await screen.findByRole("table", { name: "ポイントの公開" });
+    const [, ...items] = within(table).getAllByRole("row");
     expect(items).toHaveLength(2);
     expect(items[1]!.textContent).toContain("翻訳");
     expect(items[1]!.textContent).toContain("停止中");
-    expect(items[1]!.textContent).toContain("-3");
     expect(
       (within(items[1]!).getByRole("switch", { name: "翻訳の残高を公開" }) as HTMLInputElement)
         .checked,
@@ -64,7 +63,7 @@ describe("本人のポイントと履歴", () => {
     ]);
   });
 
-  it("履歴のタブは本人の取得で表示し、受領日時・適用倍率・譲渡の相手も示す", async () => {
+  it("履歴の画面は本人の取得で表示し、受領日時・適用倍率・譲渡の相手も示す", async () => {
     mockSignedIn({ id: "user_1", name: "山田" });
     mockApi("/users/user_1", () => HttpResponse.json(bodyOf(ownProfileFactory.build())));
     const historyBodies = mockApi("/users/user_1/history", () =>
@@ -101,15 +100,13 @@ describe("本人のポイントと履歴", () => {
   });
 
   it("本人の履歴が0件なら、その旨を示す", async () => {
-    const user = userEvent.setup();
     mockSignedIn({ id: "user_1", name: "山田" });
     mockApi("/users/user_1", () => HttpResponse.json(bodyOf(ownProfileFactory.build())));
     mockApi("/users/user_1/history", () => HttpResponse.json(bodyOf([])));
-    const { router } = renderRoute("/settings/points");
+    renderRoute("/settings/points?tab=history");
 
-    await user.click(await screen.findByRole("tab", { name: "履歴" }));
-
+    expect(await screen.findByRole("heading", { level: 1, name: "履歴" })).toBeTruthy();
     expect(await screen.findByText("履歴はありません。")).toBeTruthy();
-    await waitFor(() => expect(router.state.location.search).toEqual({ tab: "history" }));
+    expect(screen.queryByRole("navigation", { name: "設定の画面" })).toBeNull();
   });
 });

@@ -1,7 +1,8 @@
 import { valibotResolver } from "@hookform/resolvers/valibot";
-import { Button } from "@heroui/react";
+import { Button, Chip } from "@heroui/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, linkOptions } from "@tanstack/react-router";
+import { Link2 } from "lucide-react";
 import { useId, useState } from "react";
 import { useForm } from "react-hook-form";
 import * as v from "valibot";
@@ -15,14 +16,17 @@ import {
 import { requestApi } from "../../api/api-client";
 import { isAppAdmin } from "../../auth/session-user";
 import { ConfirmActionButton } from "../../components/confirm-action-button";
-import { CompletionNotice } from "../../components/confirmation-panel";
+import { CompletionNotice, FormActions } from "../../components/confirmation-panel";
 import { CopyButton } from "../../components/copy-button";
 import { TextFormField } from "../../components/form-fields";
+import { IconMark } from "../../components/icon-mark";
 import { LoadState } from "../../components/load-state";
+import { FieldPair, FieldPanel } from "../../components/manage/target-fields";
 import { PageLayout } from "../../components/page-layout";
 import { PageNavigation } from "../../components/page-navigation";
 import { PermissionDenied } from "../../components/permission-denied";
 import { ProblemMessage } from "../../components/problem-message";
+import { EmptyNotice } from "../../components/row-list";
 import { SignInGate } from "../../components/sign-in-gate";
 import { FieldList, ProfileSection } from "../../components/target-display";
 import { useUnsavedChanges } from "../../components/unsaved-changes";
@@ -57,7 +61,8 @@ type ConnectionNotice = "activated" | "withdrawn";
 
 /**
  * 全体管理者の、接続先Accountsの管理の画面。
- * 接続先を追加し、Accountsへ登録する情報を示して、発行されたClient IDで有効にする。
+ * 接続先の一覧でAccountsへ登録する情報を示し、発行されたClient IDで有効にする。
+ * 接続先の追加は、一覧の下に置く。
  * 利用可能・登録待ちの接続先は、確認してから取り下げる。
  * 全体管理者でなければ、APIを呼ばずに権限がないことを示す。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#接続先accountsの管理
@@ -68,18 +73,22 @@ function AccountsConnectionsPage() {
   return (
     <SignInGate title={messages.pageTitles.adminAccountsConnections}>
       {(user) => (
-        <PageLayout title={messages.pageTitles.adminAccountsConnections}>
-          <div className="mt-4 flex flex-col gap-4">
-            {isAppAdmin(user) ? (
-              <>
-                <p>{messages.accountsConnectionsAdmin.description}</p>
-                <CreateConnection />
-                <Connections />
-              </>
-            ) : (
-              <PermissionDenied />
-            )}
-          </div>
+        <PageLayout
+          width="narrow"
+          title={messages.pageTitles.adminAccountsConnections}
+          back={{
+            link: linkOptions({ to: "/settings/managed" }),
+            label: messages.pageTitles.managed,
+          }}
+        >
+          {isAppAdmin(user) ? (
+            <>
+              <Connections />
+              <CreateConnection />
+            </>
+          ) : (
+            <PermissionDenied />
+          )}
         </PageLayout>
       )}
     </SignInGate>
@@ -125,29 +134,33 @@ function CreateConnection() {
         }
       >
         {created && <CompletionNotice title={labels.created} />}
-        <TextFormField
-          control={form.control}
-          name="origin"
-          label={labels.origin}
-          description={labels.originDescription}
-        />
-        <TextFormField
-          control={form.control}
-          name="displayName"
-          label={labels.displayName}
-          description={labels.displayNameDescription}
-        />
-        {create.isError && (
-          <ProblemMessage
-            error={create.error}
-            fieldLabels={{ origin: labels.origin, displayName: labels.displayName }}
-          />
-        )}
-        <div>
-          <Button type="submit" isPending={create.isPending}>
-            {labels.create}
-          </Button>
-        </div>
+        <FieldPanel>
+          <FieldPair>
+            <TextFormField
+              control={form.control}
+              name="origin"
+              label={labels.origin}
+              description={labels.originDescription}
+            />
+            <TextFormField
+              control={form.control}
+              name="displayName"
+              label={labels.displayName}
+              description={labels.displayNameDescription}
+            />
+          </FieldPair>
+          {create.isError && (
+            <ProblemMessage
+              error={create.error}
+              fieldLabels={{ origin: labels.origin, displayName: labels.displayName }}
+            />
+          )}
+          <FormActions>
+            <Button type="submit" isPending={create.isPending}>
+              {labels.create}
+            </Button>
+          </FormActions>
+        </FieldPanel>
       </form>
     </ProfileSection>
   );
@@ -170,34 +183,32 @@ function Connections() {
     }),
   );
   return (
-    <ProfileSection title={messages.accountsConnectionsAdmin.listTitle}>
-      <LoadState
-        query={connections}
-        isEmpty={({ data }) => data.length === 0}
-        empty={<p className="text-sm">{messages.accountsConnectionsAdmin.empty}</p>}
-      >
-        {({ data, meta }) => (
-          <>
-            <ul className="flex flex-col gap-4">
-              {data.map((connection) => (
-                <li key={connection.id}>
-                  <ConnectionCard connection={connection} />
-                </li>
-              ))}
-            </ul>
-            <PageNavigation
-              meta={meta}
-              onChange={(next) =>
-                void navigate({
-                  search: { page: next === 1 ? undefined : next },
-                  resetScroll: false,
-                })
-              }
-            />
-          </>
-        )}
-      </LoadState>
-    </ProfileSection>
+    <LoadState
+      query={connections}
+      isEmpty={({ data }) => data.length === 0}
+      empty={<EmptyNotice>{messages.accountsConnectionsAdmin.empty}</EmptyNotice>}
+    >
+      {({ data, meta }) => (
+        <div className="flex flex-col gap-2.5">
+          <ul className="flex flex-col gap-3">
+            {data.map((connection) => (
+              <li key={connection.id}>
+                <ConnectionCard connection={connection} />
+              </li>
+            ))}
+          </ul>
+          <PageNavigation
+            meta={meta}
+            onChange={(next) =>
+              void navigate({
+                search: { page: next === 1 ? undefined : next },
+                resetScroll: false,
+              })
+            }
+          />
+        </div>
+      )}
+    </LoadState>
   );
 }
 
@@ -226,77 +237,91 @@ function ConnectionCard({ connection }: Readonly<{ connection: AdminAccountsConn
     },
   });
   const { registration } = connection;
+  const isPendingRegistration = connection.status === "PENDING_CLIENT_REGISTRATION";
+  const jwks = JSON.stringify(registration?.jwks);
   return (
     <article
       aria-labelledby={headingId}
-      className="flex flex-col gap-3 rounded-lg border border-separator p-3"
+      className="divide-y divide-separator rounded-3xl border border-border bg-surface *:p-4.5"
     >
-      <h3 id={headingId} className="font-bold">
-        {connection.displayName}
-      </h3>
-      {notice !== null && <CompletionNotice title={labels[notice]} />}
-      <FieldList
-        fields={[
-          [labels.origin, connection.origin],
-          [messages.targets.status, labels.statuses[connection.status]],
-          [labels.clientId, connection.clientId],
-          [messages.targets.createdAt, formatDateTime(connection.createdAt)],
-          [messages.targets.updatedAt, formatDateTime(connection.updatedAt)],
-        ]}
-      />
+      <div className="flex flex-col gap-3">
+        <div className="flex items-center gap-3">
+          <IconMark>
+            <Link2 />
+          </IconMark>
+          <div className="mr-auto min-w-0 wrap-anywhere">
+            <h2 id={headingId} className="font-semibold">
+              {connection.displayName}
+            </h2>
+            <p className="text-[13px] text-muted">{connection.origin}</p>
+          </div>
+          <Chip size="sm" color={isPendingRegistration ? "warning" : "default"}>
+            {labels.statuses[connection.status]}
+          </Chip>
+        </div>
+        {notice !== null && <CompletionNotice title={labels[notice]} />}
+        <FieldList
+          fields={[
+            [labels.clientId, connection.clientId],
+            [messages.targets.createdAt, formatDateTime(connection.createdAt)],
+            [messages.targets.updatedAt, formatDateTime(connection.updatedAt)],
+          ]}
+        />
+      </div>
       {registration !== null && (
-        <section className="flex flex-col gap-2">
-          <h4 className="font-bold">{labels.registration}</h4>
-          <p className="text-sm">{labels.registrationDescription}</p>
+        <section className="flex flex-col gap-3">
+          <h3 className="font-semibold">{labels.registration}</h3>
+          <p className="text-[13px] text-muted">{labels.registrationDescription}</p>
           <FieldList
             fields={[
               [labels.applicationName, registration.applicationName],
               [labels.applicationUrl, registration.applicationUrl],
               [
                 labels.redirectUri,
-                <span key="redirectUri" className="flex flex-wrap items-center gap-2">
-                  <span>{registration.redirectUri}</span>
+                <span key="redirectUri" className="flex flex-wrap items-center gap-x-2 md:-my-1.25">
+                  <span className="wrap-anywhere">{registration.redirectUri}</span>
                   <CopyButton value={registration.redirectUri} label={messages.copy.url} />
+                </span>,
+              ],
+              [
+                labels.jwks,
+                <span key="jwks" className="flex flex-wrap items-center gap-x-2">
+                  <code className="text-xs break-all">{jwks}</code>
+                  <CopyButton value={jwks} label={labels.copyJwks} />
                 </span>,
               ],
             ]}
           />
-          <div className="flex flex-col gap-1 text-sm">
-            <span className="font-bold">{labels.jwks}</span>
-            <pre className="overflow-x-auto rounded bg-surface p-2 text-xs">
-              {JSON.stringify(registration.jwks, null, 2)}
-            </pre>
-            <div>
-              <CopyButton value={JSON.stringify(registration.jwks)} label={labels.copyJwks} />
-            </div>
-          </div>
         </section>
       )}
-      {connection.status === "PENDING_CLIENT_REGISTRATION" && (
-        <ActivationForm
-          isPending={update.isPending}
-          onActivate={(clientId) => {
-            setNotice(null);
-            update.mutate({ status: "ACTIVE", expectedVersion: connection.version, clientId });
-          }}
-        />
-      )}
-      {connection.status !== "WITHDRAWN" && (
-        <div>
-          <ConfirmActionButton
-            label={labels.withdraw}
-            title={labels.withdrawTitle}
-            description={labels.withdrawDescription}
-            isPending={update.isPending}
-            onConfirm={() => {
-              setNotice(null);
-              update.mutate({ status: "WITHDRAWN", expectedVersion: connection.version });
-            }}
-          />
+      {(connection.status !== "WITHDRAWN" || update.isError) && (
+        <div className="flex flex-col items-start gap-3">
+          {isPendingRegistration && (
+            <ActivationForm
+              isPending={update.isPending}
+              onActivate={(clientId) => {
+                setNotice(null);
+                update.mutate({ status: "ACTIVE", expectedVersion: connection.version, clientId });
+              }}
+            />
+          )}
+          {connection.status !== "WITHDRAWN" && (
+            <ConfirmActionButton
+              label={labels.withdraw}
+              triggerLabel={labels.withdraw}
+              title={labels.withdrawTitle}
+              description={labels.withdrawDescription}
+              isPending={update.isPending}
+              onConfirm={() => {
+                setNotice(null);
+                update.mutate({ status: "WITHDRAWN", expectedVersion: connection.version });
+              }}
+            />
+          )}
+          {update.isError && (
+            <ProblemMessage error={update.error} fieldLabels={{ clientId: labels.clientId }} />
+          )}
         </div>
-      )}
-      {update.isError && (
-        <ProblemMessage error={update.error} fieldLabels={{ clientId: labels.clientId }} />
       )}
     </article>
   );
@@ -318,7 +343,7 @@ function ActivationForm({
   return (
     <form
       noValidate
-      className="flex flex-col gap-3"
+      className="flex w-full items-start gap-2"
       onSubmit={(event) => void form.handleSubmit(({ clientId }) => onActivate(clientId))(event)}
     >
       <TextFormField
@@ -327,11 +352,10 @@ function ActivationForm({
         label={messages.accountsConnectionsAdmin.clientId}
         description={messages.accountsConnectionsAdmin.clientIdDescription}
       />
-      <div>
-        <Button type="submit" isPending={isPending}>
-          {messages.accountsConnectionsAdmin.activate}
-        </Button>
-      </div>
+      {/* 入力欄の名前の高さだけ下げ、入力欄と横にそろえる。 */}
+      <Button type="submit" isPending={isPending} className="mt-6 shrink-0">
+        {messages.accountsConnectionsAdmin.activate}
+      </Button>
     </form>
   );
 }

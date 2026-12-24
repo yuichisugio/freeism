@@ -8,7 +8,7 @@ import { mockSignedIn, server } from "../test/support/msw-server";
 import { renderRoute } from "../test/support/render-route";
 
 /**
- * ヘッダーのアカウントのメニューを開き、メニューを返す。
+ * アカウントのメニューを開き、メニューを返す。
  */
 async function openAccountMenu(user: ReturnType<typeof userEvent.setup>, name: string) {
   await user.click(await screen.findByRole("button", { name: `アカウントのメニュー: ${name}` }));
@@ -16,7 +16,7 @@ async function openAccountMenu(user: ReturnType<typeof userEvent.setup>, name: s
 }
 
 /**
- * ヘッダーのアカウントのメニューの一覧・切替・追加の上限・ログアウトを確かめる。
+ * アカウントのメニューの一覧・切替・追加の上限・ログアウトを確かめる。
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#複数のpointsアカウントの切り替え
  * @see ./account-menu.tsx
  */

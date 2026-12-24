@@ -1,4 +1,4 @@
-import { Alert } from "@heroui/react";
+import { Alert, cardVariants } from "@heroui/react";
 import { type ReactNode, useEffect, useId, useRef } from "react";
 
 import { useMessages } from "../i18n/messages";
@@ -6,7 +6,8 @@ import { useMessages } from "../i18n/messages";
 /**
  * 確定・保存の前の、画面の中の確認の枠。
  * 表示したときに見出しへフォーカスを移し、確認が開いたことをキーボードとスクリーンリーダーに伝える。
- * 枠には見出しで名前を付け、`actions`（修正・確定のボタン）を末尾に並べる。
+ * 見出しは、画面の上に固定したヘッダーに隠れない位置までスクロールする。
+ * 枠には見出しで名前を付け、`actions`（修正・確定のボタン）を末尾の右に並べる。
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#入力フォーム表示補助
  * @see ../routes/settings/exchange.test.tsx
  */
@@ -19,14 +20,27 @@ export function ConfirmationPanel({
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => headingRef.current?.focus(), []);
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-4">
-      <h3 id={headingId} ref={headingRef} tabIndex={-1} className="font-bold outline-none">
+    <section aria-labelledby={headingId} className={cardVariants().base()}>
+      <h2
+        id={headingId}
+        ref={headingRef}
+        tabIndex={-1}
+        className="scroll-mt-20 font-semibold outline-none"
+      >
         {messages.form.confirmTitle}
-      </h3>
+      </h2>
       {children}
-      <div className="flex flex-wrap gap-2">{actions}</div>
+      <FormActions>{actions}</FormActions>
     </section>
   );
+}
+
+/**
+ * フォームと確認の末尾の操作。
+ * 右に寄せ、スマートフォンの幅では横幅いっぱいに並べる。
+ */
+export function FormActions({ children }: Readonly<{ children: ReactNode }>) {
+  return <div className="flex flex-wrap justify-end gap-2 max-md:*:flex-1">{children}</div>;
 }
 
 /**

@@ -46,14 +46,6 @@ function renderLoginPage(query = SIGNED_QUERY, options?: Parameters<typeof rende
 }
 
 /**
- * ヘッダーのアカウントのメニューを開き、メニューを返す。
- */
-async function openAccountMenu(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(await screen.findByRole("button", { name: "アカウントのメニュー: 山田" }));
-  return screen.findByRole("menu");
-}
-
-/**
  * 標準のBetter Authの要求の本文を記録する。
  * 画面を移さないよう、`redirect: false`で応答する。
  */
@@ -82,7 +74,9 @@ describe("OAuthのログイン画面", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "ログインして連携を続ける" }),
     ).toBeTruthy();
-    expect(screen.getByText(/利用規約とプライバシーポリシーに同意したことになります/)).toBeTruthy();
+    expect(screen.getByRole("main").textContent).toContain(
+      "利用規約とプライバシーポリシーに同意したことになります",
+    );
     await user.click(screen.getByRole("button", { name: "Googleで続ける" }));
 
     await expect.poll(() => bodies).toHaveLength(1);
@@ -182,7 +176,7 @@ describe("OAuthのログイン画面", () => {
     expect(screen.getByRole("heading", { name: "別のアカウントでログイン" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Googleで続ける" })).toBeTruthy();
     const row = (await screen.findByText("佐藤")).closest("li")!;
-    await user.click(within(row).getByRole("button", { name: "このアカウントで続ける" }));
+    await user.click(within(row).getByRole("button", { name: "続ける" }));
 
     await expect
       .poll(() => requests)
@@ -214,7 +208,7 @@ describe("OAuthのログイン画面", () => {
     renderLoginPage(`${SIGNED_QUERY}&prompt=select_account`);
 
     const row = (await screen.findByText("山田", { selector: "li *" })).closest("li")!;
-    await user.click(within(row).getByRole("button", { name: "このアカウントで続ける" }));
+    await user.click(within(row).getByRole("button", { name: "続ける" }));
 
     await expect
       .poll(() => requests)
@@ -239,55 +233,13 @@ describe("OAuthのログイン画面", () => {
     renderLoginPage(`${SIGNED_QUERY}&prompt=select_account`);
 
     const row = (await screen.findByText("佐藤")).closest("li")!;
-    await user.click(within(row).getByRole("button", { name: "このアカウントで続ける" }));
+    await user.click(within(row).getByRole("button", { name: "続ける" }));
 
     expect((await screen.findByRole("alert")).textContent).toContain(
       "このアカウントのログインは期限切れか無効になったため、一覧から外しました。",
     );
     await expect.poll(() => screen.queryByText("佐藤")).toBeNull();
     expect(bodies).toEqual([]);
-  });
-
-  it("ヘッダーの切替・ログアウト・アカウントの追加には、画面の署名付きのクエリを付けない", async () => {
-    const user = userEvent.setup();
-    spyDocumentReload();
-    const requests: Record<string, unknown> = {};
-    for (const [path, body] of [
-      ["/api/auth/multi-session/set-active", { session: {}, user: {} }],
-      ["/api/auth/multi-session/revoke", { status: true }],
-      ["/api/auth/sign-in/social", { url: "/", redirect: false }],
-    ] as const) {
-      server.use(
-        http.post(path, async ({ request }) => {
-          requests[path] = await request.json();
-          return HttpResponse.json(body);
-        }),
-      );
-    }
-    const current = { id: "user_1", name: "山田" };
-    mockSignedIn(current, [current, { id: "user_2", name: "佐藤" }]);
-    renderLoginPage(`${SIGNED_QUERY}&prompt=login`);
-
-    await user.click(
-      within(await openAccountMenu(user)).getByRole("menuitemradio", { name: /佐藤/ }),
-    );
-    await user.click(
-      within(await openAccountMenu(user)).getByRole("menuitem", {
-        name: "このアカウントをログアウト",
-      }),
-    );
-    await user.click(
-      within(await openAccountMenu(user)).getByRole("menuitem", { name: "アカウントを追加" }),
-    );
-    const dialog = await screen.findByRole("dialog", { name: "アカウントを追加" });
-    await user.click(within(dialog).getByRole("button", { name: "Googleで続ける" }));
-
-    await expect.poll(() => Object.keys(requests)).toHaveLength(3);
-    expect(requests).toEqual({
-      "/api/auth/multi-session/set-active": { sessionToken: "token-user_2" },
-      "/api/auth/multi-session/revoke": { sessionToken: "token-user_1" },
-      "/api/auth/sign-in/social": expect.not.objectContaining({ oauth_query: expect.anything() }),
-    });
   });
 
   it("アプリがもう一度のログインを求めたときは、ログイン済みでもログインを案内し、再開しない", async () => {

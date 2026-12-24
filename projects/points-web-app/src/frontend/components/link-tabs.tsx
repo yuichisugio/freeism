@@ -28,24 +28,21 @@ function scrollTabIntoView(element: HTMLElement | null) {
  * 矢印キーを押すたびに画面を移って、フォーカスを失ったり未保存の確認を開いたりしないためである。
  * 表示したときに、選んでいるタブを見える位置までスクロールする。
  * @see https://react-aria.adobe.com/Tabs
- * @see ./settings-layout.tsx
  * @see ./manage/manage-layout.tsx
  */
 export function LinkTabs<TId extends string>({
   label,
   tabs,
   selectedKey,
-  className,
   children,
 }: Readonly<{
   label: string;
   tabs: readonly LinkTab<TId>[];
   selectedKey: TId;
-  className?: string;
   children: ReactNode;
 }>) {
   return (
-    <Tabs selectedKey={selectedKey} keyboardActivation="manual" className={className}>
+    <Tabs variant="secondary" selectedKey={selectedKey} keyboardActivation="manual">
       <Tabs.ListContainer>
         <Tabs.List aria-label={label}>
           {tabs.map((tab) => (
