@@ -2,7 +2,9 @@
 !.env.example
 .dev.vars*
 node_modules/
-dist/
+coverage/
+.cloudflare/
 .tanstack/
 .wrangler/
-.tanstack/
+test-results/
+playwright-report/

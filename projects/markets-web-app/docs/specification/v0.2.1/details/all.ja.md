@@ -644,10 +644,10 @@
 
 ```json
 {
-	"pointsConnectionId": "Zk3vQ9_xT7mB-2LrWcYpN",
-	"quantity": 2,
-	"priceTickCount": "15",
-	"autoBidMaxTickCount": "30"
+  "pointsConnectionId": "Zk3vQ9_xT7mB-2LrWcYpN",
+  "quantity": 2,
+  "priceTickCount": "15",
+  "autoBidMaxTickCount": "30"
 }
 ```
 
@@ -669,14 +669,14 @@
 
 ```json
 {
-	"data": {
-		"version": 43,
-		"acceptedPriceTickCount": "16",
-		"quantity": 2
-	},
-	"meta": {
-		"requestId": "req_0190a1b2-c3d4-4e5f-8a6b-7c8d9e0f1a2b"
-	}
+  "data": {
+    "version": 43,
+    "acceptedPriceTickCount": "16",
+    "quantity": 2
+  },
+  "meta": {
+    "requestId": "req_0190a1b2-c3d4-4e5f-8a6b-7c8d9e0f1a2b"
+  }
 }
 ```
 
@@ -1093,19 +1093,19 @@ flowchart TD
 
 ```json
 {
-	"type": "AUCTION_UPDATED",
-	"auctionId": "V1StGXR8_Z5jdHi6B-myT",
-	"version": 43,
-	"occurredAt": "2026-07-11T12:00:00.000Z",
-	"data": {
-		"eventType": "BID",
-		"userId": "Uakgb_J5m9g-0JDMbcJqL",
-		"name": "Example Bidder",
-		"reachedSequence": 12,
-		"priceTickCount": "16",
-		"quantity": 2,
-		"bidType": "AUTO"
-	}
+  "type": "AUCTION_UPDATED",
+  "auctionId": "V1StGXR8_Z5jdHi6B-myT",
+  "version": 43,
+  "occurredAt": "2026-07-11T12:00:00.000Z",
+  "data": {
+    "eventType": "BID",
+    "userId": "Uakgb_J5m9g-0JDMbcJqL",
+    "name": "Example Bidder",
+    "reachedSequence": 12,
+    "priceTickCount": "16",
+    "quantity": 2,
+    "bidType": "AUTO"
+  }
 }
 ```
 
@@ -1305,7 +1305,7 @@ flowchart TD
   - `GET /api/v1/auctions/{auctionId}/winners/{winnerUserId}/badge`（`getBadge`）で、[Shields.ioのエンドポイントバッジ](https://shields.io/badges/endpoint-badge)の形式のJSONを返す。
   - 認証は求めない。
   - `schemaVersion`は1、`label`は「Freeism Markets 落札」とし、`message`に返す項目を並べる。
-    - 返す項目の順に、` / `で区切って並べる。複数のGitHubアカウント名は`、`で区切る。
+    - 返す項目の順に、`/`で区切って並べる。複数のGitHubアカウント名は`、`で区切る。
     - 落札日時は、UTCの`YYYY-MM-DD HH:mm UTC`とする。
     - 例は「example-user / Example Item / 2026-07-11 12:00 UTC / V1StGXR8_Z5jdHi6B-myT / 出品者 Example Seller / 落札者 Example Winner」とする。
   - 落札していない利用者や存在しないオークションでは、`isError`を`true`、`message`を「落札の記録なし」とする。
@@ -2479,26 +2479,26 @@ flowchart TD
 
 ```ts
 betterAuth({
-	secrets: versionedBetterAuthSecrets,
-	disabledPaths: ['/update-user', '/get-access-token', '/refresh-token'],
-	session: {
-		freshAge: 0
-	},
-	account: {
-		storeStateStrategy: 'database',
-		storeAccountCookie: false,
-		accountLinking: {
-			enabled: true,
-			disableImplicitLinking: true,
-			trustedProviders: ['google', 'github'],
-			allowDifferentEmails: true,
-			updateUserInfoOnLink: false
-		}
-	},
-	plugins: [
-		// ほかのプラグインは省略する。
-		oAuthProxy({ productionURL: env.OAUTH_PROXY_PRODUCTION_URL })
-	]
+  secrets: versionedBetterAuthSecrets,
+  disabledPaths: ["/update-user", "/get-access-token", "/refresh-token"],
+  session: {
+    freshAge: 0,
+  },
+  account: {
+    storeStateStrategy: "database",
+    storeAccountCookie: false,
+    accountLinking: {
+      enabled: true,
+      disableImplicitLinking: true,
+      trustedProviders: ["google", "github"],
+      allowDifferentEmails: true,
+      updateUserInfoOnLink: false,
+    },
+  },
+  plugins: [
+    // ほかのプラグインは省略する。
+    oAuthProxy({ productionURL: env.OAUTH_PROXY_PRODUCTION_URL }),
+  ],
 });
 ```
 
@@ -3088,10 +3088,10 @@ flowchart TD
 
 ```json
 {
-	"data": {},
-	"meta": {
-		"requestId": "req_550e8400-e29b-41d4-a716-446655440000"
-	}
+  "data": {},
+  "meta": {
+    "requestId": "req_550e8400-e29b-41d4-a716-446655440000"
+  }
 }
 ```
 
@@ -3143,19 +3143,19 @@ flowchart TD
 
 ```json
 {
-	"type": "https://markets.freeism.app/problems/validation-failed",
-	"title": "Validation failed",
-	"status": 422,
-	"code": "VALIDATION_FAILED",
-	"requestId": "req_550e8400-e29b-41d4-a716-446655440000",
-	"errors": [
-		{
-			"row": 2,
-			"field": "buyNowPrice",
-			"code": "INVALID_AMOUNT",
-			"message": "Enter a value in the documented format."
-		}
-	]
+  "type": "https://markets.freeism.app/problems/validation-failed",
+  "title": "Validation failed",
+  "status": 422,
+  "code": "VALIDATION_FAILED",
+  "requestId": "req_550e8400-e29b-41d4-a716-446655440000",
+  "errors": [
+    {
+      "row": 2,
+      "field": "buyNowPrice",
+      "code": "INVALID_AMOUNT",
+      "message": "Enter a value in the documented format."
+    }
+  ]
 }
 ```
 
@@ -4937,7 +4937,8 @@ markets-web-app/
 | `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET`       | secret | GoogleログインのOAuthクライアント                                         | すべて                |
 | `GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET`       | secret | GitHubログインのOAuthクライアント                                         | すべて                |
 | `BASIC_AUTH_USERNAME`、`BASIC_AUTH_PASSWORD`     | secret | BASIC認証の資格情報                                                       | staging・PRプレビュー |
-  - [設定ファイルの公式資料](https://developers.cloudflare.com/cf/projects/cloudflare-config/)を参照する。
+
+- [設定ファイルの公式資料](https://developers.cloudflare.com/cf/projects/cloudflare-config/)を参照する。
 
 - 共有テスト環境とPRプレビューは、同じテスト用D1を使う。
   - 本番のD1、認証鍵、外部サービスの認証情報はテスト環境と分離する。

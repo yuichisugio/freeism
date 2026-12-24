@@ -6,6 +6,7 @@ export default defineConfig({
       "**/worker-configuration.d.ts",
       "projects/accounts-web-app/dist/**",
       "projects/accounts-web-app/src/frontend/routeTree.gen.ts",
+      "projects/markets-web-app/.cloudflare/**",
     ],
     options: {
       typeAware: true,
@@ -14,7 +15,7 @@ export default defineConfig({
     overrides: [
       {
         // 画面のアクセシビリティを、HeroUIの標準の対応に加えて静的解析でも確かめる。
-        files: ["projects/points-web-app/**"],
+        files: ["projects/points-web-app/**", "projects/markets-web-app/**"],
         plugins: ["react", "jsx-a11y"],
       },
       {
