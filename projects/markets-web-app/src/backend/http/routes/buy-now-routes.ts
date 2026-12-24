@@ -26,7 +26,7 @@ export const buyNowRoutes = new Hono<AppEnv>().post(
     operationId: "buyAuction",
     summary: "Buy items immediately at the buy-now price",
     description:
-      "Reserves the whole quantity and debits points in the background. Poll the settlement for the result. Send pointsConnectionId only until the points account that pays for this auction is fixed by the first bid or buy-now.",
+      "Reserves the whole quantity and debits points in the background. Poll the settlement for the result. pointsConnectionId is required until the first bid or buy-now fixes the points account that pays for this auction, and optional after that. When you retry, send the same body with the same Idempotency-Key.",
     responses: {
       ...documentSuccess(
         202,

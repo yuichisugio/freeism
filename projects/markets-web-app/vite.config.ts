@@ -7,6 +7,7 @@ import { configDefaults, defineConfig } from "vite-plus";
 
 import { TEST_SECRETS } from "./src/backend/test/support/test-secrets.ts";
 import { openApiAsset } from "./src/shared/scripts/openapi-asset.ts";
+import { placeholderCheck } from "./src/shared/scripts/placeholder-check.ts";
 
 /**
  * D1のマイグレーションの置き場所。
@@ -53,6 +54,7 @@ export default defineConfig({
         react(),
         tailwindcss(),
         openApiAsset(),
+        placeholderCheck(),
       ],
   // Google・GitHubのcallbackに登録したローカルのoriginに合わせる。
   server: { port: 3001, strictPort: true },
@@ -86,6 +88,9 @@ export default defineConfig({
           name: "frontend",
           include: ["src/frontend/**/*.test.{ts,tsx}"],
           environment: "happy-dom",
+          environmentOptions: { happyDOM: { url: "http://localhost:3001/" } },
+          setupFiles: ["./src/frontend/test/support/setup.ts"],
+          testTimeout: 20_000,
         },
       },
       {

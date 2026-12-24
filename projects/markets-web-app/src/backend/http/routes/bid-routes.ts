@@ -28,7 +28,7 @@ export const bidRoutes = new Hono<AppEnv>()
       operationId: "placeBid",
       summary: "Place a bid or set an automatic bidding limit",
       description:
-        "Send priceTickCount, autoBidMaxTickCount, or both. Send pointsConnectionId only until the points account that pays for this auction is fixed by the first bid or buy-now. Bids cannot be withdrawn, and later bids cannot lower the price or the quantity.",
+        "Send priceTickCount, autoBidMaxTickCount, or both. pointsConnectionId is required until the first bid or buy-now fixes the points account that pays for this auction, and optional after that. When you retry, send the same body with the same Idempotency-Key. Bids cannot be withdrawn, and later bids cannot lower the price or the quantity.",
       responses: {
         ...documentSuccess(
           200,

@@ -1,0 +1,46 @@
+/** オークションの一覧の文言。 */
+const ja = {
+  title: "オークション",
+  word: "検索語",
+  wordPlaceholder: "商品名・説明・ID・出品者",
+  search: "検索",
+  filter: "絞り込み",
+  startsFrom: "開始（から）",
+  startsTo: "開始（まで）",
+  endsFrom: "終了（から）",
+  endsTo: "終了（まで）",
+  priceMin: "現在価格（以上）",
+  priceMax: "現在価格（以下）",
+  criterion: "評価軸のID（複数はカンマ区切り）",
+  watched: "ウォッチリストだけ",
+  apply: "絞り込む",
+  clear: "条件を消す",
+  status: "状態",
+  allStatuses: "すべて",
+  empty: "該当するオークションはありません。",
+  watchlistLogin: "ウォッチリストを見るには、ログインしてください。",
+};
+
+const en = {
+  title: "Auctions",
+  word: "Search words",
+  wordPlaceholder: "Title, description, ID, or seller",
+  search: "Search",
+  filter: "Filters",
+  startsFrom: "Starts from",
+  startsTo: "Starts by",
+  endsFrom: "Ends from",
+  endsTo: "Ends by",
+  priceMin: "Current price (min)",
+  priceMax: "Current price (max)",
+  criterion: "Evaluation criterion IDs (comma-separated)",
+  watched: "Watchlist only",
+  apply: "Apply",
+  clear: "Clear filters",
+  status: "Status",
+  allStatuses: "All",
+  empty: "No auctions match.",
+  watchlistLogin: "Log in to see your watchlist.",
+} satisfies typeof ja;
+
+export const auctionListMessages = { ja, en };
