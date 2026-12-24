@@ -3971,11 +3971,13 @@
           ["即決価格（1個）", lot.buyNow === undefined ? "なし" : price(lot.buyNow, "is-medium")],
         ])}</dl>`;
       };
-      /** 作成者だけが、開始前に編集と取消をできる。 */
+      /** 作成者は開始前に編集と取消を、運営は開始前と開催中に取消をできる。 */
       const ownerActions = (lot) =>
         isLoggedIn() && lot.seller === ME && lot.status === "SCHEDULED"
           ? `<div class="actions">${button("編集", go("edit", lot.key), "is-outline is-small")}${button("出品を取り消す", act("dialog", `cancel-lot:${lot.key}`), "is-ghost is-danger is-small")}</div>`
-          : "";
+          : isLoggedIn() && ADMINS.includes(ME) && ["SCHEDULED", "OPEN"].includes(lot.status)
+            ? `<div class="actions">${button("運営として取り消す", act("dialog", `cancel-lot:${lot.key}`), "is-ghost is-danger is-small")}</div>`
+            : "";
       const lotIntro = (lot) =>
         `<div class="lot-intro stack-small"><div class="head" style="margin:0"><div class="title">${statusChip(lot)}<span class="small">${personMark(lot.seller, "is-small")}</span>${personLink(lot.seller)}</div>${starButton(lot)}</div><h1>${lot.title}</h1>${lot.description ? `<p class="lot-description">${lot.description}</p>` : '<p class="muted">説明はありません。</p>'}${lot.urls.length ? `<ul class="small">${lot.urls.map((url) => `<li><a class="code" href="${url}" target="_blank" rel="noreferrer">${url}</a></li>`).join("")}</ul>` : ""}${ownerActions(lot)}</div>`;
       const rankingTable = (lot) => {
@@ -4063,7 +4065,7 @@
       }
       DIALOGS["cancel-lot"] = (key) => ({
         title: `「${lotOf(key).title}」の出品を取り消しますか？`,
-        body: "<p>取り消した出品は、元に戻せません。</p>",
+        body: `${lotOf(key).status === "OPEN" ? "<p>入札があっても、精算しません。</p>" : ""}<p>取り消した出品は、元に戻せません。</p>`,
         confirm: "出品を取り消す",
         run() {
           lotOf(key).status = "CANCELLED";
@@ -4452,7 +4454,7 @@
     ${itemControl(index, "description", "説明（任意）", { rows: 4, help: "受け渡しの方法や、使うサービスを書いてください", attributes: 'maxlength="4000"' })}
     ${itemControl(index, "urls", "参考URL（任意）", { rows: 2, help: "1行に1つ・5件まで・https" })}
     ${keepsComponents() ? savedItems(lotOf(state.argument)) : `${state.page === "edit" ? connectionField() : ""}${itemPicker(index)}`}
-    <div class="fields-3">${itemControl(index, "quantity", "販売数量", { help: "1〜50", attributes: 'inputmode="numeric"' })}${itemControl(index, "starts", "開始", { type: "datetime-local", attributes: "data-redraw" })}${itemControl(index, "ends", "終了", { type: "datetime-local", attributes: "data-redraw", help: periodHelp(lot) })}</div>
+    <div class="fields-3">${itemControl(index, "quantity", "販売数量", { help: "1〜500", attributes: 'inputmode="numeric"' })}${itemControl(index, "starts", "開始", { type: "datetime-local", attributes: "data-redraw" })}${itemControl(index, "ends", "終了", { type: "datetime-local", attributes: "data-redraw", help: periodHelp(lot) })}</div>
     ${itemControl(index, "buyNow", "即決価格（任意）", { help: buyNowHelp, attributes: `inputmode="decimal" ${denied.length && !lot.buyNow ? "disabled" : ""}` })}
     <fieldset class="plain-fieldset"><legend>終了延長（任意）</legend><div class="fields-3">${itemControl(index, "threshold", "残り秒数", { help: "1〜3,600", attributes: 'inputmode="numeric"' })}${itemControl(index, "duration", "延長する秒数", { help: "1〜3,600", attributes: 'inputmode="numeric"' })}${itemControl(index, "max", "延長の回数", { help: "1〜100", attributes: 'inputmode="numeric"' })}</div></fieldset></section>`;
       }
@@ -4907,7 +4909,7 @@
           SETTLEMENT_FAILED: alertBox(
             isSeller
               ? "精算できなかったため、落札は成立していません。"
-              : "<p>精算できなかったため、落札は成立していません。</p><p>次の額が引き落とされていないか、Pointsのポイント増減履歴で確かめてください。</p>",
+              : "<p>精算できなかったため、落札は成立していません。</p><p>次の額が引き落とされていないか、Pointsのポイント増減履歴で確かめてください。</p><p>引き落とされていた場合は、精算IDを添えて、プライバシーポリシーのメール窓口へ連絡してください。</p>",
             "is-danger",
           ),
           FAILED_RESTORED: alertBox(
@@ -5445,7 +5447,7 @@
             ],
             [
               "精算できなかった",
-              "<p>Pointsのポイント増減履歴で、引き落とされていないかを確かめてください。</p>",
+              "<p>Pointsのポイント増減履歴で、引き落とされていないかを確かめてください。引き落とされていた場合は、精算IDを添えて、プライバシーポリシーのメール窓口へ連絡してください。</p>",
             ],
             [
               "問い合わせ",

@@ -282,7 +282,7 @@
 | タイトル       | 必須。NFC正規化・前後空白除去後に1〜120コードポイント、UTF-8で最大480バイト。改行と制御文字を許可しない                                                                                                                                                                                                                                                                                      |
 | 説明           | 任意。NFC正規化・CRLFをLFへ統一した後に1〜4,000コードポイント、UTF-8で最大16,000バイト。LFとタブ以外の制御文字を許可しない                                                                                                                                                                                                                                                                   |
 | 外部参照URL    | 任意。オークションごとに最大5件。1件につきUTF-8で最大2,048バイト。`https`だけを許可し、userinfo・フラグメント・制御文字を拒否する。標準のURLパーサーで正規化して保存する。スキームとIDNA変換後のホストは小文字にし、既定のポートを除く。パスのドットセグメントとパーセントエンコーディングを正規化する。URLの表示ラベルへ生のHTMLを使わず、遷移時も保存済みの正規化したHTTPS URLだけを使う。 |
-| 販売数量       | 必須。1以上で、サーバー側の定数（初期値50）以下の安全整数。展開後の評価軸の数を掛けた値にも、サーバー側の定数の上限を設ける。どちらの上限も、[精算](#精算)を1回の要求で処理できる値とする                                                                                                                                                                                                    |
+| 販売数量       | 必須。1以上で、サーバー側の定数（500）以下の安全整数。展開後の評価軸の数を掛けた値にも、サーバー側の定数の上限を設ける。どちらの上限も、[精算](#精算)を1回の要求で処理できる値とする                                                                                                                                                                                                         |
 | 開始・終了時刻 | 必須。`startsAt`は`endsAt`より前、`endsAt`はサーバー時刻より後とする                                                                                                                                                                                                                                                                                                                         |
 | 即決価格       | 任意。保存した全構成軸の`buyNowEnabled`が`true`の場合だけ設定できる。1個当たりのポイント額で入力し、`packageTick`の倍数とする                                                                                                                                                                                                                                                                |
 | 終了延長ルール | 任意。`extensionThresholdSeconds`・`extensionDurationSeconds`・`maxExtensions`を開始前に固定する。延長する場合は3つすべて必須。終了間際に受理され、自動入札の計算後に、現在価格・暫定の落札者・割当数量のどれかを変えた入札が延長のきっかけになる。                                                                                                                                          |
@@ -324,9 +324,14 @@
   - 精算時には保存済みの軸IDと必要額を使う。
   - オークション開始以降は、価格・数量など結果に影響する項目を変更できない。
 
-- オークションの作成者だけが開始前に編集・取消できる。
+- 開始前の編集・取消は、オークションの作成者ができる。
   - 対象は、`SCHEDULED`で、サーバー時刻が`startsAt`より前のオークションである。
-  - 自分の出品画面はこの条件を満たす場合だけ編集を表示する。
+  - 編集と取消の入口はオークションの詳細画面に置き、作成者が開いていて、この条件を満たす場合だけ表示する。
+
+- `appAdmin`は、規約に反する出品を、開始前と開催中に取り消せる。
+  - 対象は、`SCHEDULED`か`OPEN`で、サーバー時刻が`endsAt`より前のオークションである。
+  - 取消の入口は、`appAdmin`が開いたオークションの詳細画面に、この条件を満たす場合だけ表示する。
+  - 確認では、入札があっても精算しないことと、元に戻せないことを表示する。
 
 - 出品フォームとCSVで作成した後は出品履歴を、編集と取消の後はオークションの詳細画面を開く。
 
@@ -392,6 +397,7 @@
 - 成功時は`201`で、作成したオークションの`auctionId`と`version`を、送った順の配列で返す。
 - 失敗時は次を返す。
   - 入力が[設定項目](#設定項目)の条件に合わなければ、`422 VALIDATION_FAILED`とし、`errors`に該当する項目を並べる。
+    - Pointsが、展開の上限を超えたパッケージに`409 POINT_PACKAGE_LIMIT_EXCEEDED`を返した場合も含む。
   - 選んだ名義が本人の有効な連携でなければ、`403 POINTS_LINK_REQUIRED`とする。
   - Pointsから情報を取得できなければ、`503 DEPENDENCY_UNAVAILABLE`とする。
 
@@ -399,10 +405,26 @@
 
 `POST /api/v1/auctions/{auctionId}/cancellations`（`cancelAuction`）
 
-- 本文に`expectedVersion`を持ち、オークションを`CANCELLED`にする。
-  - 認証・権限と対象の条件は、編集と同じとする。
-  - 失敗時の応答も、編集と同じとする。
+- オークションを`CANCELLED`にする。
+  - 本文は`{}`（項目なし）とする。
+  - 作成者は開始前、`appAdmin`は開始前と開催中のオークションを取り消せる。
   - 成功時は`200`で、`auctionId`と更新後の`version`を返す。
+
+- `OPEN`のオークションの取消は、入札と同じくAuctionRoomの待ち行列で処理する。
+  - 入札は残し、終了時の精算を作らない。
+  - 確定済みの即時購入の精算と落札証明は、そのまま有効とする。
+  - 自動入札の行は、終了したオークションと同じく残す。
+  - 確定した後に、購読者へ`STATUS_CHANGED`を配信する。
+
+- 失敗時は次を返す。
+
+| 状況                                       | 応答                          |
+| ------------------------------------------ | ----------------------------- |
+| 作成者でも`appAdmin`でもない               | `403 PERMISSION_DENIED`       |
+| 取消済み                                   | `409 AUCTION_CANCELLED`       |
+| `appAdmin`でない作成者が開始後に取り消した | `409 AUCTION_ALREADY_STARTED` |
+| `appAdmin`が終了時刻以後に取り消した       | `409 AUCTION_NOT_OPEN`        |
+| 即時購入の結果を待っている                 | `409 BUY_NOW_PENDING`         |
 
 ### CSV出品
 
@@ -726,11 +748,12 @@
 - 状態の流れ
   - SCHEDULED -> OPEN -> CLOSING
   - SCHEDULED -> CANCELLED
+  - OPEN -> CANCELLED（`appAdmin`の取消だけ）
 
 - オークションの状態は`SCHEDULED`、`OPEN`、`CLOSING`、`CANCELLED`とする。
   - 作成確定で`SCHEDULED`、開始で`OPEN`、終了で`CLOSING`となる。
   - `CLOSING`後の精算の進行と失敗は精算の状態で表し、オークションの状態を過去へ戻さない。
-  - `CANCELLED`は精算を開始しない終端状態であり、開始前の取消の条件を満たす`SCHEDULED`からだけ進める。
+  - `CANCELLED`は精算を開始しない終端状態であり、[取消](#出品の取消api)の条件を満たす`SCHEDULED`と`OPEN`からだけ進める。
 
 ### 落札
 
@@ -809,7 +832,7 @@ flowchart TD
 - 結果が不明な間は、確保を保持してオークション全体の販売と落札確定を待つ。
   - 未確定の数量を他へ割り当てない。
   - 精算が`SETTLEMENT_FAILED`で終わった場合は、確保した数量を戻さず、残りの数量で再開する。
-  - 待つ間の入札・自動入札の設定と取消・即時購入は、`409 BUY_NOW_PENDING`で拒否する。
+  - 待つ間の入札・自動入札の設定と取消・即時購入・出品の取消は、`409 BUY_NOW_PENDING`で拒否する。
   - 再送保証期間内に、同じ要求・同じキーで結果を確認する。
   - 終了時刻前なら、残数量0で終了し、残数量があれば再開する。
   - 即時購入の精算が終端に達したら、その精算を進めたAuctionRoomが残数量と元の終了時点から再開する。
@@ -941,7 +964,7 @@ flowchart TD
 
 - 一つの計算ラウンドの落札者は販売数量の上限までとし、全員分を一つのPoints要求にまとめる。
   - 人数と、人数に評価軸の数を掛けた値の上限は、Pointsの精算の要求本文の上限（1MiB）、PointsのWorkers FreeのCPU時間、トークンの有効期間内に全員分を更新できる時間に収める。
-  - 上限は、[実環境での確認](#実環境での確認)の測定で決め、出品のときに検証する。
+  - 人数の上限は500とし、人数に評価軸の数を掛けた値の上限は[実環境での確認](#実環境での確認)の測定で決め、出品のときに検証する。
 
 - 同じ計画の通信の再試行では、計画とPointsへの冪等キーを変えない。
   - 認可無効・残高不足の人の除外で内容が変わる場合だけ、新しい要求・キーを作る。
@@ -986,6 +1009,8 @@ flowchart TD
   - 状態が`DEBITING`の間は、ブラウザが次のAPIを5秒ごとに呼ぶ。
   - 状態が`SETTLEMENT_FAILED`なら、落札者・購入者に本人の必要額を表示し、引き落とされていないかをPointsのポイント増減履歴で確かめるように案内する。
     - 結果が分からないまま期限に達した精算では、引き落としが済んでいる場合があるためである。
+    - 引き落とされていた場合の連絡先として、精算IDとプライバシーポリシーのメール窓口を表示する。
+    - 連絡を受けた運営者は、[失敗した精算の訂正](#db更新と失敗時の対応)を行う。
   - 状態が`FAILED_RESTORED`なら、購入者に購入が成立しなかったことを表示し、残高不足か認可無効で除かれた場合は、その理由も表示する。
 
 - 出品者が落札者を確かめられるように、落札者の表示名から[プロフィール](#プロフィール)を開けるようにする。
@@ -1321,6 +1346,7 @@ flowchart TD
 | 終了時の精算が確定し、落札した                                            | `AUCTION_WON`            | 落札者へ、落札数量・1個当たりの落札価格・落札証明を知らせる                                                                        |
 | 終了時の精算が確定し、落札できなかった                                    | `AUCTION_LOST`           | 落札者にならなかった入札者へ、落札できなかったことを知らせる                                                                       |
 | 終了時の精算が確定した                                                    | `AUCTION_SETTLED`        | 出品者へ、精算の画面を知らせる                                                                                                     |
+| 運営がオークションを取り消した                                            | `AUCTION_CANCELLED`      | 出品者と入札者へ、運営が取り消したことと、精算しないことを知らせる                                                                 |
 | 精算が失敗で終わった（`SETTLEMENT_FAILED`）                               | `SETTLEMENT_FAILED`      | 出品者と、対象の落札者・購入者へ、精算の状態の画面を知らせる。終了時の精算では、ほかの入札者全員へも、精算が失敗したことを知らせる |
 | 即時購入の精算が確定した                                                  | `BUY_NOW_SETTLED`        | 購入者と出品者へ、購入数量・即決価格・落札証明を知らせる                                                                           |
 | 即時購入が不成立になった（`FAILED_RESTORED`）                             | `BUY_NOW_FAILED`         | 購入者へ、購入が成立しなかったことを知らせる                                                                                       |
@@ -1328,7 +1354,7 @@ flowchart TD
 | 評価を受けた                                                              | `REVIEW_RECEIVED`        | 評価された人へ、評価と落札証明を知らせる                                                                                           |
 
 - 自動通知は、出来事を確定した業務変更と同じD1の確定単位で保存する。
-  - 入札の通知はAuctionRoomの入札の確定、精算の通知は精算の状態の更新と一緒に保存する。
+  - 入札の通知はAuctionRoomの入札の確定、精算の通知は精算の状態の更新、取消の通知は`appAdmin`の取消の確定と一緒に保存する。
 
 - `BID_OUTBID`は、入札・自動入札の取消・即時購入の結果の確定で、自動入札の計算後の配分を直前の配分と比べて決める。
   - 即時購入の結果の確定では、数量を確保する前の配分と比べる。
@@ -1453,39 +1479,39 @@ flowchart TD
   - ヘッダー：なし
   - ボディー
 
-    | 項目                | 型                                                                                                                                                                                                                                    | 必須 | 説明                                                              |
-    | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- | ----------------------------------------------------------------- |
-    | `page`              | `integer`                                                                                                                                                                                                                             | 任意 | ページ番号。1以上とし、既定は1とする。1ページは20件とする。       |
-    | `readFilter`        | `ALL \| UNREAD \| READ`                                                                                                                                                                                                               | 任意 | 既読状態の絞り込み。既定は`ALL`とする。                           |
-    | `notificationTypes` | `(ANNOUNCEMENT \| BID_OUTBID \| AUTO_BID_LIMIT_REACHED \| AUCTION_CLOSED \| AUCTION_WON \| AUCTION_LOST \| AUCTION_SETTLED \| SETTLEMENT_FAILED \| BUY_NOW_SETTLED \| BUY_NOW_FAILED \| POINTS_REAUTH_REQUIRED \| REVIEW_RECEIVED)[]` | 任意 | 絞り込む通知の種類。1件以上で重複なしとし、省略時は全種類とする。 |
-    | `q`                 | `string`                                                                                                                                                                                                                              | 任意 | 検索語。前後の空白を除いて1〜100文字とし、省略時は検索しない。    |
+    | 項目                | 型                                                                                                                                                                                                                                                         | 必須 | 説明                                                              |
+    | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- | ----------------------------------------------------------------- |
+    | `page`              | `integer`                                                                                                                                                                                                                                                  | 任意 | ページ番号。1以上とし、既定は1とする。1ページは20件とする。       |
+    | `readFilter`        | `ALL \| UNREAD \| READ`                                                                                                                                                                                                                                    | 任意 | 既読状態の絞り込み。既定は`ALL`とする。                           |
+    | `notificationTypes` | `(ANNOUNCEMENT \| BID_OUTBID \| AUTO_BID_LIMIT_REACHED \| AUCTION_CLOSED \| AUCTION_WON \| AUCTION_LOST \| AUCTION_SETTLED \| AUCTION_CANCELLED \| SETTLEMENT_FAILED \| BUY_NOW_SETTLED \| BUY_NOW_FAILED \| POINTS_REAUTH_REQUIRED \| REVIEW_RECEIVED)[]` | 任意 | 絞り込む通知の種類。1件以上で重複なしとし、省略時は全種類とする。 |
+    | `q`                 | `string`                                                                                                                                                                                                                                                   | 任意 | 検索語。前後の空白を除いて1〜100文字とし、省略時は検索しない。    |
 
 - レスポンス
   - 成功時（200）
 
     `data`は新しい順の通知の配列とし、各要素は次の項目を持つ。
 
-    | 項目               | 型                                                                                                                                                                                                                                | 説明                                                                                           |
-    | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-    | `notificationId`   | `string`                                                                                                                                                                                                                          | 通知ID                                                                                         |
-    | `notificationType` | `ANNOUNCEMENT \| BID_OUTBID \| AUTO_BID_LIMIT_REACHED \| AUCTION_CLOSED \| AUCTION_WON \| AUCTION_LOST \| AUCTION_SETTLED \| SETTLEMENT_FAILED \| BUY_NOW_SETTLED \| BUY_NOW_FAILED \| POINTS_REAUTH_REQUIRED \| REVIEW_RECEIVED` | 通知の種類                                                                                     |
-    | `title`            | `{ ja?: string, en?: string } \| null`                                                                                                                                                                                            | お知らせの言語ごとのタイトルとし、自動通知では`null`とする。自動通知の文言は画面で組み立てる。 |
-    | `target`           | `object \| null`                                                                                                                                                                                                                  | 通知の対象のID。種類ごとの項目は次の表のとおりとし、お知らせでは`null`とする。                 |
-    | `detail`           | `object \| null`                                                                                                                                                                                                                  | 種類ごとの表示する内容。`target`のIDから取得のたびに求め、お知らせでは`null`とする。           |
-    | `readAt`           | `string \| null`（RFC 3339）                                                                                                                                                                                                      | 既読日時。未読では`null`                                                                       |
-    | `createdAt`        | `string`（RFC 3339）                                                                                                                                                                                                              | 受信日時。受信日時を更新した`BID_OUTBID`では、最後に更新した日時とする。                       |
+    | 項目               | 型                                                                                                                                                                                                                                                     | 説明                                                                                           |
+    | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+    | `notificationId`   | `string`                                                                                                                                                                                                                                               | 通知ID                                                                                         |
+    | `notificationType` | `ANNOUNCEMENT \| BID_OUTBID \| AUTO_BID_LIMIT_REACHED \| AUCTION_CLOSED \| AUCTION_WON \| AUCTION_LOST \| AUCTION_SETTLED \| AUCTION_CANCELLED \| SETTLEMENT_FAILED \| BUY_NOW_SETTLED \| BUY_NOW_FAILED \| POINTS_REAUTH_REQUIRED \| REVIEW_RECEIVED` | 通知の種類                                                                                     |
+    | `title`            | `{ ja?: string, en?: string } \| null`                                                                                                                                                                                                                 | お知らせの言語ごとのタイトルとし、自動通知では`null`とする。自動通知の文言は画面で組み立てる。 |
+    | `target`           | `object \| null`                                                                                                                                                                                                                                       | 通知の対象のID。種類ごとの項目は次の表のとおりとし、お知らせでは`null`とする。                 |
+    | `detail`           | `object \| null`                                                                                                                                                                                                                                       | 種類ごとの表示する内容。`target`のIDから取得のたびに求め、お知らせでは`null`とする。           |
+    | `readAt`           | `string \| null`（RFC 3339）                                                                                                                                                                                                                           | 既読日時。未読では`null`                                                                       |
+    | `createdAt`        | `string`（RFC 3339）                                                                                                                                                                                                                                   | 受信日時。受信日時を更新した`BID_OUTBID`では、最後に更新した日時とする。                       |
 
     `target`と`detail`の項目は、`notificationType`ごとに次のとおりとする。
 
-    | `notificationType`                                         | `target`                                                        | `detail`                                                                         |
-    | ---------------------------------------------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-    | `BID_OUTBID`                                               | `auctionId`                                                     | `auctionTitle`、`currentPrice`（現在価格）                                       |
-    | `AUTO_BID_LIMIT_REACHED`、`AUCTION_CLOSED`、`AUCTION_LOST` | `auctionId`                                                     | `auctionTitle`                                                                   |
-    | `AUCTION_WON`、`BUY_NOW_SETTLED`                           | `settlementId`                                                  | `auctionTitle`、`quantity`（落札数量・購入数量）、`unitPrice`（1個当たりの価格） |
-    | `AUCTION_SETTLED`、`BUY_NOW_FAILED`                        | `settlementId`                                                  | `auctionTitle`                                                                   |
-    | `SETTLEMENT_FAILED`                                        | 精算の画面を開ける人は`settlementId`、ほかの入札者は`auctionId` | `auctionTitle`                                                                   |
-    | `POINTS_REAUTH_REQUIRED`                                   | `pointsConnectionId`                                            | `providerDisplayName`                                                            |
-    | `REVIEW_RECEIVED`                                          | `settlementId`、`winnerUserId`                                  | `auctionTitle`                                                                   |
+    | `notificationType`                                                              | `target`                                                        | `detail`                                                                         |
+    | ------------------------------------------------------------------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+    | `BID_OUTBID`                                                                    | `auctionId`                                                     | `auctionTitle`、`currentPrice`（現在価格）                                       |
+    | `AUTO_BID_LIMIT_REACHED`、`AUCTION_CLOSED`、`AUCTION_LOST`、`AUCTION_CANCELLED` | `auctionId`                                                     | `auctionTitle`                                                                   |
+    | `AUCTION_WON`、`BUY_NOW_SETTLED`                                                | `settlementId`                                                  | `auctionTitle`、`quantity`（落札数量・購入数量）、`unitPrice`（1個当たりの価格） |
+    | `AUCTION_SETTLED`、`BUY_NOW_FAILED`                                             | `settlementId`                                                  | `auctionTitle`                                                                   |
+    | `SETTLEMENT_FAILED`                                                             | 精算の画面を開ける人は`settlementId`、ほかの入札者は`auctionId` | `auctionTitle`                                                                   |
+    | `POINTS_REAUTH_REQUIRED`                                                        | `pointsConnectionId`                                            | `providerDisplayName`                                                            |
+    | `REVIEW_RECEIVED`                                                               | `settlementId`、`winnerUserId`                                  | `auctionTitle`                                                                   |
 
     一覧の`detail`には`auctionTitle`と`providerDisplayName`だけを入れ、価格と数量は通知の詳細で返す。
 
@@ -1798,7 +1824,7 @@ flowchart TD
   3. 落札者にのみ検証用URLを表示する。
   4. 落札者が外部ECの注文メモに検証用URLを貼り付ける。
   5. 出品者が外部ECの注文メモからURLを開き、Marketsの検証画面へ移る。
-  6. ログインしていなければログイン画面へ移る。
+  6. ログインしていなければ、検証画面の案内からログインする。
   7. ログイン後、トークンで検証する。
   8. 検証画面に「有効」「存在しない」などと、出品者本人の出品かを表示する。
   9. 自分の出品の有効な落札証明であれば、出品者が受け渡し・発送をする。
@@ -2070,11 +2096,17 @@ flowchart TD
   - Marketsは評価軸ポイントで取引する場を提供し、運営はポイントの現金販売・換金を行わず、ポイントの金銭的価値を保証しない。
   - ポイントの残高と引き落としの扱いは、Pointsの利用規約に従う。
   - 落札時に保有ポイントが足りない入札者は落札者から除き、ブラックカウントを記録して公開プロフィールに表示する。
-  - 引き落としの結果を確かめられないまま精算が終わった場合は、引き落としが済んでいても落札が成立しないことがあり、Marketsは自動返金しない。
+  - 引き落としの結果を確かめられないまま精算が終わった場合は、引き落としが済んでいても、精算の失敗と表示されることがある。
+    - 運営は、申し出を受けて引き落としを確認できたら、落札を成立させる。
+    - Marketsは自動返金しない。
   - 商品の発送や受け渡しはMarketsの外で当事者が行い、Marketsは発送や住所を扱わない。
   - 未成年者は法定代理人の同意を得て利用する。
   - 年齢や法定代理人の同意を確認する専用の収集機能は設けない。
   - なりすまし、機能の悪用、サービスの妨害、他者の権利侵害などを禁止する。
+  - 法令に反するもの、他者の権利を侵害するもの、盗品、引き渡せないものの出品を禁止する。
+  - 運営は、規約に反する出品を開始前と開催中に取り消せる。
+    - 取り消したオークションは、終了時の精算をしない。
+  - サービスの停止中に終了時刻を過ぎたオークションも、終了を延ばさず、停止前に受理した入札で精算する。
   - 登録した情報の権利は、登録者または正当な権利者に帰属する。
   - 運営は、各機能で定めた閲覧の範囲を守り、サービスの表示と精算に必要な範囲で登録情報を利用する。
   - 利用制限、サービスの中断・終了、責任、規約変更の条件を定める。
@@ -2307,7 +2339,8 @@ flowchart TD
 
 - 画面と認証後の動作
   - 共通ヘッダーからログインモーダルを開き、Google・GitHubのボタンを表示する。
-  - 背景には閲覧中の公開画面を表示する。本人用画面へ直接来た場合は、公開の案内画面を背景にする。
+  - 背景には閲覧中の画面を表示する。
+  - 未ログインで本人用の画面を開いた場合は、ログインが必要なことの案内とログインのボタンを表示し、ボタンを押したときにモーダルを開く。
   - Google・GitHubのボタン付近に、利用規約・プライバシーポリシーへのリンクを表示する。
   - 初回登録では、そのボタンから登録することで利用規約に同意する旨を表示する。
   - 認証は同じタブで認証元の画面へ移動する。通常ログイン・別アカウント追加・ログイン手段の連携では、両認証元へ`prompt=select_account`を送り、毎回アカウント選択を要求する。
@@ -2425,6 +2458,9 @@ flowchart TD
 
 - ログインの停止には期限を設けず、停止すると本人の全セッションを失効させる。
   - 停止した人の出品・入札・精算は、そのまま進める。
+  - 出品も止める場合は、`appAdmin`が[出品の取消](#出品の取消api)を行う。
+
+- 規約に反する評価のコメント・表示名は、運営者がD1の値を直接直す。
 
 ### Better Auth共通設定
 
@@ -2792,7 +2828,7 @@ flowchart TD
   - Pointsは落札者の人数に上限を置かず、本文全体のこの上限だけで抑える。
 
 - 成功は`data`と`meta.requestId`、失敗はRFC 9457 Problem Detailsと機械判定用の`code`で受け取る。
-  - 認証済みの応答は`Cache-Control: private, no-store`である。
+  - 認証済みの応答は`Cache-Control: no-store`である。
 
 - `Idempotency-Key`は精算の確定に必須である。
   - 欠落は`400 IDEMPOTENCY_KEY_REQUIRED`、同じキーで内容が異なる場合は`409 IDEMPOTENCY_KEY_REUSED`となる。
@@ -3208,7 +3244,7 @@ flowchart TD
 
 - 再送で結果が増える操作は、二重処理を防ぐために`Idempotency-Key`を要求する。
   - オークションの作成、CSV確定、入札、即時購入、お知らせ送信が該当する。
-  - オークションの編集と取消は、`version`の競合検査で二重反映を防ぐ。
+  - オークションの編集は`version`の競合検査で、取消は`status`の条件で、二重反映を防ぐ。
   - 必須となる操作の種別名と、本人・対象の条件は、各操作の契約に記載する。
   - 必須の操作でヘッダーが欠落した場合は、`400 IDEMPOTENCY_KEY_REQUIRED`を返し、業務処理を実行しない。
   - QUERYと標準のGET・HEADでは要求しない。
@@ -3527,7 +3563,7 @@ flowchart TD
 - 各レコードは最新の状態を保存する。
 
 - 最新レコードの更新競合を検査する値は`version`とする。
-  - オークションの編集と取消では、要求に`expectedVersion`を指定する。
+  - オークションの編集では、要求に`expectedVersion`を指定する。
 
 - 業務上の状態は`status`を基本とする。
   - 複数対象の状態を扱う場合は、各対象のオブジェクト内へ`status`を記載して区別する。
@@ -4006,7 +4042,7 @@ Better Authの回数制限のカウンターを保存する。
 | `quantity`           | Integer（NULL可）                                                     | 即時購入で確保した数量。終了時の精算では`NULL`                                     |
 | `idempotencyKey`     | String                                                                | 現在のPoints要求の`Idempotency-Key`。一意                                          |
 | `sentAt`             | DateTime（NULL可）                                                    | 現在の要求の送信開始時刻                                                           |
-| `debitedAt`          | DateTime（NULL可）                                                    | Pointsの成功応答の`debitedAt`。成功まで`NULL`                                      |
+| `debitedAt`          | DateTime（NULL可）                                                    | Pointsの引き落としの日時。成功まで`NULL`                                           |
 | `rejectedUsers`      | JSON                                                                  | 除外した人の`{userId, reason}`の配列。既定は空配列                                 |
 | `status`             | Enum（`DEBITING`、`SETTLED`、`SETTLEMENT_FAILED`、`FAILED_RESTORED`） | 精算の状態。`FAILED_RESTORED`は即時購入だけで使う                                  |
 | `nextAttemptAt`      | DateTime（NULL可）                                                    | 次の試行時刻                                                                       |
@@ -4055,7 +4091,7 @@ Better Authの回数制限のカウンターを保存する。
 - 現在のPoints要求は`idempotencyKey`・`sentAt`・`debitedAt`に保存し、その結果は`status`で表す。
   - `idempotencyKey`は精算の作成時に生成する。
   - `DEBITING`は送信前・通信の失敗・結果不明を含み、結果が判明していない。
-  - `SETTLED`は、成功の引き落としを受けたか、落札者がいないため引き落としなしで終わった。
+  - `SETTLED`は、成功の引き落としを受けたか、運営者が引き落としを確かめて訂正したか、落札者がいないため引き落としなしで終わった。
   - `SETTLEMENT_FAILED`は、終了時の精算での評価軸の停止・不存在、手順の失敗、または期限切れで終わった。
   - `FAILED_RESTORED`は、即時購入が認可無効・残高不足・評価軸の停止・不存在で確定的に拒否されたか、送信する前に期限が切れ、確保を戻した。
   - `debitedAt`は、引き落としが成功した`SETTLED`のときだけ持ち、記録した後は更新しない。
@@ -4518,7 +4554,7 @@ markets-web-app/
 - HeroUI v3とTailwind CSS v4を導入する。
   - HeroUIは入力欄・ボタン・一覧・モーダルなどの表示を担当する。見た目が好きなため採用する。
   - Tailwind CSSは画面のスタイルを担当する。
-  - 両方とも導入済みとする。ReactとTailwind CSSのバージョンは、[HeroUIの公式要件](https://heroui.com/docs/react/getting-started/quick-start)に合わせる。
+  - 両方とも導入予定とする。ReactとTailwind CSSのバージョンは、[HeroUIの公式要件](https://heroui.com/docs/react/getting-started/quick-start)に合わせる。
     - HeroUIのpeer dependencyのReact Aria（`react-aria`・`react-aria-components`・`@react-aria/ssr`・`@react-aria/utils`）と`@internationalized/date`も、要求するバージョンを直接の依存に入れる。
     - Tailwind CSSは`@tailwindcss/vite`で読み込み、画面のCSSで`tailwindcss`、`@heroui/styles`の順に読み込む。
   - 全画面の見本と、色・文字・余白・部品の使い方は、[デザインシステム](./design-system.ja.html)の「カード」にまとめる。
@@ -4602,7 +4638,7 @@ markets-web-app/
 ### 入力フォーム・表示補助
 
 - 登録・編集の入力状態はReact Hook Form、値の形と制約はValibotで管理する。
-  - React Hook Form・[公式のValibot resolver](https://github.com/react-hook-form/resolvers#valibot)・Valibotは導入済みである。
+  - React Hook Form・[公式のValibot resolver](https://github.com/react-hook-form/resolvers#valibot)は導入予定、Valibotは導入済みである。
   - Valibotは、バンドルの小ささを重視して採用する。
   - HeroUIで入力欄とエラーを表示し、React Hook FormからValibotの検証を呼び出す。
   - 通常の入力欄は`defaultValues`を設定し、`formState.isDirty`で未保存の変更を判定する。[公式資料](https://react-hook-form.com/docs/useform/formstate)
@@ -4629,7 +4665,7 @@ markets-web-app/
   - 検証で見つかった問題は、共通の入力エラー形式へ変換する。
   - CSVでは行番号と列名も付ける。
 
-- 金額の検証後の計算・集計には導入済みの`bignumber.js`、画面の表示には標準の`Intl.NumberFormat`を使う。
+- 金額の検証後の計算・集計には導入予定の`bignumber.js`、画面の表示には標準の`Intl.NumberFormat`を使う。
   - 金額の共通処理で十進数文字列を受け渡し、業務上の丸めと表示を分ける。[公式API](https://mikemcl.github.io/bignumber.js/)
 
 - Markdownの表示には、導入済みのreact-markdownを使う。
@@ -4637,7 +4673,7 @@ markets-web-app/
   - 文書の経路のチャンクだけで読み込み、ほかの画面の読み込みに含めない。
   - Markdown内のHTMLは描画せず、[react-markdownの公式機能](https://github.com/remarkjs/react-markdown)で扱う。
 
-- アイコンには導入済みのlucide-reactを使う。
+- アイコンには導入予定のlucide-reactを使う。
 
 ### CSV・ファイル・日時
 
@@ -4665,7 +4701,7 @@ markets-web-app/
   - APIはREST形式とし、HTTPのメソッドとURLでリソースの取得・更新を扱う。
   - GraphQLとの比較では、実装の単純さを重視してRESTを採用する。
 
-- OpenAPIの生成には導入済みのhono-openapiを使う。[公式資料](https://github.com/rhinobase/hono-openapi)
+- OpenAPIの生成には導入予定のhono-openapiを使う。[公式資料](https://github.com/rhinobase/hono-openapi)
   - Valibotの定義は`@valibot/to-json-schema`でJSON Schemaへ変換する。
   - 要求の検証には、hono-openapiの`validator()`へ変換の設定を渡す共通の`requestValidator()`を使う。
   - QUERYの経路とOpenAPI 3.2を出力できる、hono-openapi 1.6.0以降を使う。
@@ -4679,9 +4715,9 @@ markets-web-app/
   - Better Auth本体・公式adapter・`auth` CLI・導入するi18nは、同じリリースへまとめて更新する。
   - Drizzle ORMとKitも、adapterと相互に互換性がある最新の安定バージョンへそろえる。
   - [公式の`better-auth/minimal`](https://better-auth.com/docs/installation)を使い、adapterをDrizzleに絞って未使用のKysely adapterを除いたWorkerのバンドルを構成する。
-  - OAuth Proxyは導入済みである。
-  - Admin・Multi Sessionは導入済みとし、管理権限と複数アカウントの切替を標準プラグインで扱う。
-  - 公式の`@better-auth/i18n`は導入済みとし、認証エラーの翻訳を[多言語の共通仕様](#多言語に対応)に従って扱う。
+  - OAuth Proxyは導入予定である。
+  - Adminは導入済み、Multi Sessionは導入予定とし、管理権限と複数アカウントの切替を標準プラグインで扱う。
+  - 公式の`@better-auth/i18n`は導入予定とし、認証エラーの翻訳を[多言語の共通仕様](#多言語に対応)に従って扱う。
   - CLIで認証スキーマを生成するため、`src/backend/infrastructure/auth/auth-cli.ts`で認証インスタンスをエクスポートする。
     - 実行時と同じ認証インスタンス生成処理と共通設定を使う。
     - Marketsのプロジェクト直下で、`pnpm exec auth generate --config src/backend/infrastructure/auth/auth-cli.ts --adapter drizzle --dialect sqlite --output src/backend/infrastructure/db/schema/auth.ts --yes`を実行する。
@@ -4744,7 +4780,7 @@ markets-web-app/
   - Node.jsのバージョンは`.node-version`、pnpmのバージョンは`package.json`の`packageManager`へ記載する。
   - 開発端末とCIは、採用するVite+に対応する同じバージョンを使う。[環境管理の公式資料](https://viteplus.dev/guide/env)
 
-- 未使用のexport・ファイル・依存の検出には、導入済みのKnipを使う。
+- 未使用のexport・ファイル・依存の検出には、導入予定のKnipを使う。
   - 設定はMarketsの`knip.config.ts`に置き、`pnpm knip`で実行する。入口はKnip標準のプラグインが各ツールの設定から読み取る。
   - 同じファイル内で使う型は未使用のexportとして扱わない。
   - 導入済みで画面からまだ使っていない依存は、使い始めるまで検出の対象から外す。
@@ -4761,7 +4797,7 @@ markets-web-app/
 
 - Workerに依存しない計算ロジックは、Node.js上の単体テストで検証する。
   - 画面の部品はTesting Libraryで検証し、テスト用のDOM環境のhappy-domで実行する。
-  - Testing Libraryは導入済みとする。
+  - Testing Libraryは導入予定とする。
   - 画面のテストは、実際の経路の一覧とRouterの設定をメモリ上の履歴で描画し、APIへの要求はNode.js側のMSWで置き換える。
 
 - Workerの関数・モジュール・接続先は、Cloudflare公式の`@cloudflare/vitest-plugin`で検証する。
@@ -4792,7 +4828,7 @@ markets-web-app/
   - E2Eの実行系は、APIの安定性を重視してPlaywrightを採用する。
   - Playwrightの更新時は対応するブラウザもインストールする。
 
-- テストデータはfisheryと`@faker-js/faker`を組み合わせて作る。両方とも導入済みである。
+- テストデータはfisheryと`@faker-js/faker`を組み合わせて作る。両方とも導入予定である。
 
 - テストは、仕様の入出力を確かめるブラックボックスの検査に絞る。
   - 外から呼ぶHTTPのAPIとユースケースへ入力を渡し、応答と保存結果を確かめる。
@@ -4946,6 +4982,13 @@ markets-web-app/
 - Static Assetsの配信設定を明示する。
   - `cloudflare.config.ts`の`worker.assets`で、`notFoundHandling: "single-page-application"`、`htmlHandling: "auto-trailing-slash"`とする。[公式資料](https://developers.cloudflare.com/workers/static-assets/routing/single-page-application/)
   - 静的HTMLの末尾スラッシュはStatic Assets、画面のURLはTanStack Routerの標準機能で扱う。
+
+- URLを共有したときに表示するタイトル・説明・OGPは、全画面でサービス共通の内容とする。
+  - `index.html`に書き、オークションや利用者ごとの内容は入れない。
+  - 静的生成するページは、ページごとのタイトルと説明にする。
+
+- 公開プロフィールは、検索エンジンの検索結果に載せない。
+  - `_headers`の`/users/*`の規則で、`X-Robots-Tag: noindex`を付ける。[公式資料](https://developers.cloudflare.com/workers/static-assets/headers/)
 
 - 本番では静的ファイルを先に配信する。
   - `assets.runWorkerFirst: ["/api/*"]`とし、APIの要求はWorkerを先に実行する。
@@ -5134,6 +5177,8 @@ flowchart TD
 
 - 本番・共有テストとも、後方互換にできないDBの構造変更で稼働中のコードが動かなくなる場合は、運営者が影響する機能・環境を一時停止する。
   - 運営者は変更前に影響範囲を確認する。共有テストD1ではstaging・既存PRプレビューを含める。
+  - 停止は、終了時刻を迎えるオークションがない時間帯に行い、事前に[お知らせ](#管理者のお知らせの送信)で知らせる。
+  - 停止中に終了時刻を過ぎたオークションは、終了を延ばさず、再開後に、停止前に受理した入札で精算する。
   - 停止後にDBとコードを更新し、画面・APIの疎通を確認してから再開する。
   - 更新・配信・疎通確認に失敗した場合は停止を維持し、運営者が修正または復旧を完了してから再開する。
 
@@ -5173,6 +5218,13 @@ flowchart TD
     - 戻した時点に`auction`の行がないか、状態が`SCHEDULED`なら、先に、控えた行の内容を`OPEN`の状態で書く。
   - 引き落とし済みの精算が`SETTLED`であることを確かめてから再開する。
 
+- 失敗した精算で引き落としが済んでいた場合は、運営者が落札を成立させる。
+  - 対象は、結果が分からないまま期限に達して`SETTLEMENT_FAILED`になった精算とする。
+  - 接続先のPointsの記録で、その精算の引き落としが済んでいることと、その日時を確かめる。
+  - 確かめられたら、D1の`settlement`の`status`を`SETTLED`、`debitedAt`を引き落としの日時に直す。
+    - Pointsは全員分を一括で引き落とすため、最後に計算した落札者の全員が落札者になる。
+  - 連絡した人へ、精算の画面で落札証明を使えることを返信する。
+
 ### 基盤のセキュリティと運用監視
 
 - staging・productionは、Cloudflare Workers FreeとD1の無料枠で運用する。
@@ -5182,6 +5234,7 @@ flowchart TD
   - Durable Objectsは1日10万回の要求・13,000GB秒・10万行の書き込みの範囲に収める。[料金](https://developers.cloudflare.com/durable-objects/platform/pricing/)
   - Analytics Engineは1日10万件の書き込み・1万回の読み取りの範囲に収める。[料金](https://developers.cloudflare.com/analytics/analytics-engine/pricing/)
   - 1日の上限はCloudflareのアカウント単位で数えるため、本番・staging・PRプレビューで分け合う。
+  - 利用量が1日の上限に近づいたら、Workers Paidへ移る。
 
 - CloudflareのDDoS対策、WAF、回数制限、TLSを使い、WorkerとD1で必要な業務条件を検証する。
   - WAFはzoneのFreeプランで既定のFree Managed Rulesetだけを使う。
@@ -5242,6 +5295,7 @@ flowchart TD
   - `maxRedirects: 0`を設定し、転送先を自動取得せず、最初の応答の状態コード・ヘッダー・本文を確認する。
   - BASIC認証付きの環境では、未認証のHTML・静的ファイルが401と認証要求ヘッダーを返すことを確認する。認証後に取得できることは、Workerのテストで確認する。
   - 公開JSON APIの200と、認証必須APIの401・403を確認する。
+  - 公開プロフィールの画面の応答に、`X-Robots-Tag: noindex`が付くことを確認する。
   - 期待値の検査と結果の報告には、Playwright標準の`expect`とレポーターを使う。
 
 - 本番の配信後の画面は、Playwrightのブラウザ操作で自動確認し、失敗したら前のバージョンへ戻す。BASIC認証付きの環境の画面は、運営者が確認する。
@@ -5261,7 +5315,8 @@ flowchart TD
 - stagingで、重い処理のCPU時間を測り、無料枠の1回10msに収まるかを確かめる。
   - 対象は、CSVの最大入力の検証と確定、Pointsの一括精算とする。
   - 一括精算は、落札者の人数と評価軸の数を変えて測り、Access Tokenを全員分更新する時間も測る。
-  - 測定の結果から、CSVの行数と容量、販売数量、販売数量に評価軸の数を掛けた値の上限を決める。
+  - 販売数量の上限の500人分を、1回の精算で処理できることを確かめる。
+  - 測定の結果から、CSVの行数と容量、販売数量に評価軸の数を掛けた値の上限を決める。
 
 - 文書の検査と、実機での受入結果を区別する。
   - 文書では環境・認証・DB・手順の整合性と、参照リンクを確認する。
@@ -5359,7 +5414,7 @@ flowchart TD
 - アプリ全体の結合テストは、`vp build`の成果物を`@cloudflare/test-server`で動かして検証する。回数制限の枠とStatic Assetsの配信も`cloudflare.config.ts`で宣言する。
 - 精算の要求を初めて送る前に落札者の利用者認可を確かめ、無効な人を`settlement.rejectedUsers`に記録する。落札者の計算には`bid`と`rejectedUsers`を使う。
 - 入札APIの本文に`pointsConnectionId`を加え、支払名義が固定されていない場合に必須とする。
-- 入札の取り消し、オークションの取消の自動通知`AUCTION_CANCELLED`、取消のエラー`AUCTION_CANCELLATION_BLOCKED`を除く。
+- 入札の取り消しと、取消のエラー`AUCTION_CANCELLATION_BLOCKED`を除く。
 - `Idempotency-Key`を必須とする操作に、オークションの作成・入札・即時購入を加える。
 - 入札と即時購入は、サーバー時刻が`endsAt`より前の場合だけ受理する。
 - 落札者がいない終了時の精算は、Pointsへ送らずに`SETTLED`にし、`debitedAt`は`NULL`のままとする。
@@ -5409,7 +5464,7 @@ flowchart TD
 - 即決価格は1個当たりのポイント額`buyNowPrice`で入力し、サーバーが`packageTick`の個数に直して保存する。
 - 終了延長は、現在価格・暫定の落札者・割当数量のどれかを変えた入札をきっかけにする。
 - 精算で`AUTHORIZATION_UNAVAILABLE`を受けた落札者は、Access Tokenを更新してから除外するかを決める。
-- 販売数量と、販売数量に評価軸の数を掛けた値の上限は、stagingの測定で決め、出品のときに検証する。
+- 販売数量の上限は500とし、販売数量に評価軸の数を掛けた値の上限はstagingの測定で決め、出品のときに検証する。
 - `getAuction`の応答に、入札者全員の現在の入札と残数量を含める。
 - リアルタイム配信は、ログインしている画面だけが接続する。
 - 精算の画面に、受けた評価とバッジのコピーボタンを加え、対面での受け渡しでもこの画面を見せる。
@@ -5468,3 +5523,9 @@ flowchart TD
 - 静的生成の描画を、静的ファイルがない場合だけTanStack Startに渡す。
 - 共通の枠に、出品・履歴・設定・落札証明の検証への入口を加え、スマートフォンの幅ではメニューを画面いっぱいに開く。
 - 全画面の見本と、色・文字・余白・部品の使い方を、デザインシステムにまとめる。一覧のカードの地の色は状態によらず同じにする。
+- 未ログインで本人用の画面を開いた場合は、案内とログインのボタンを表示する。編集と取消の入口は、オークションの詳細画面に置く。
+- `appAdmin`が、規約に反する出品を開始前と開催中に取り消せるようにし、出品者と入札者へ`AUCTION_CANCELLED`で知らせる。取消の要求の`expectedVersion`を除く。
+- 失敗した精算で引き落としが済んでいた場合は、連絡を受けた運営者が`SETTLED`に訂正する。
+- 販売数量の上限を500にする。
+- 共有したURLのタイトル・説明・OGPはサービス共通とし、公開プロフィールは検索結果に載せない。
+- 停止中に終了時刻を過ぎたオークションは、終了を延ばさず精算する。
