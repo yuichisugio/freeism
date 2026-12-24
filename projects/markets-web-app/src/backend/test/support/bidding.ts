@@ -11,7 +11,7 @@ import { account } from "../../infrastructure/db/schema/auth.ts";
 import { autoBid, bid } from "../../infrastructure/db/schema/bid.ts";
 import { notification } from "../../infrastructure/db/schema/notification.ts";
 import { createLogger } from "../../infrastructure/observability/logger.ts";
-import type { BidRequest } from "../../usecases/ports/auction-rooms.ts";
+import type { BidRequest, BuyNowRequest } from "../../usecases/ports/auction-rooms.ts";
 import { createUser } from "./auth.ts";
 import { auctionFactory, pointsConnectionFactory } from "./factories.ts";
 
@@ -28,15 +28,31 @@ export async function createAuction(
   return auctionFactory.create({ sellerUserId, ...overrides });
 }
 
-/** 有効なPoints連携を持つ利用者を作り、本人として入札する関数を返す。 */
-export async function createBidder(name?: string) {
+/** 有効なPoints連携を持つ利用者を作り、本人として入札・即時購入する関数を返す。 */
+export async function createBidder(
+  name?: string,
+  /** 実際に精算する場合は、偽のPointsが発行したトークンを持つ連携を作る。 */
+  createConnection: (user: { userId: string }) => Promise<typeof account.$inferSelect> = (user) =>
+    pointsConnectionFactory.create(user),
+) {
   const { id: userId } = await createUser(name === undefined ? {} : { name });
-  const { id: pointsConnectionId } = await pointsConnectionFactory.create({ userId });
+  const { id: pointsConnectionId, accountId } = await createConnection({ userId });
   return {
     userId,
     pointsConnectionId,
+    /** 接続先での本人の`sub`。 */
+    pointsSubject: accountId,
     placeBid: (auctionId: string, order: Partial<BidRequest>) =>
       auctionRooms.placeBid({
+        auctionId,
+        userId,
+        pointsConnectionId,
+        idempotencyKey: nanoid(),
+        quantity: 1,
+        ...order,
+      }),
+    buyNow: (auctionId: string, order: Partial<BuyNowRequest> = {}) =>
+      auctionRooms.buyAuction({
         auctionId,
         userId,
         pointsConnectionId,

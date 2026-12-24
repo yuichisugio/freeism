@@ -1,4 +1,4 @@
-import type { SettlementStatus } from "../domain/buy-now.ts";
+import type { SettlementStatus } from "../domain/settlement-plan.ts";
 
 /**
  * 本人がオークションで固定した支払名義を返す。

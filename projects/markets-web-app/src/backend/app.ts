@@ -16,8 +16,10 @@ import { auctionImportRoutes } from "./http/routes/auction-import-routes.ts";
 import { auctionRoutes } from "./http/routes/auction-routes.ts";
 import { auctionViewRoutes } from "./http/routes/auction-view-routes.ts";
 import { bidRoutes } from "./http/routes/bid-routes.ts";
+import { buyNowRoutes } from "./http/routes/buy-now-routes.ts";
 import { pointsConnectionRoutes } from "./http/routes/points-connection-routes.ts";
 import { pointsProviderRoutes } from "./http/routes/points-provider-routes.ts";
+import { settlementRoutes } from "./http/routes/settlement-routes.ts";
 import { watchlistRoutes } from "./http/routes/watchlist-routes.ts";
 import { AccountsApi } from "./infrastructure/accounts/accounts-api.ts";
 import { AuctionRoomClient } from "./infrastructure/auction-room/auction-room-client.ts";
@@ -36,10 +38,12 @@ import { D1DueAuctionRepository } from "./infrastructure/db/repositories/due-auc
 import { D1ExpiredRecordRepository } from "./infrastructure/db/repositories/expired-record-repository.ts";
 import { D1IdempotencyResultRepository } from "./infrastructure/db/repositories/idempotency-result-repository.ts";
 import { D1PointsConnectionRepository } from "./infrastructure/db/repositories/points-connection-repository.ts";
+import { D1SettlementViewRepository } from "./infrastructure/db/repositories/settlement-view-repository.ts";
 import { D1WatchlistRepository } from "./infrastructure/db/repositories/watchlist-repository.ts";
 import { createAuditLog, createLogger } from "./infrastructure/observability/logger.ts";
 import { createMetrics } from "./infrastructure/observability/metrics.ts";
 import { PointsApi } from "./infrastructure/points/points-api.ts";
+import { PointsSettlements } from "./infrastructure/points/points-settlements.ts";
 import { PointsTokens } from "./infrastructure/points/points-tokens.ts";
 import { createRateLimiter } from "./infrastructure/ratelimit/rate-limiter.ts";
 
@@ -81,6 +85,7 @@ export function createDependencies(env: Env): Dependencies {
     auctions: new D1AuctionRepository(db),
     auctionViews: new D1AuctionViewRepository(db),
     auctionRooms: new AuctionRoomClient(env.AUCTION_ROOMS, createLogger(env.APP_ENV)),
+    settlementViews: new D1SettlementViewRepository(db),
     watchlist: new D1WatchlistRepository(db),
   };
 }
@@ -88,9 +93,11 @@ export function createDependencies(env: Env): Dependencies {
 /** AuctionRoomの中で使う、外側の実装を作る。 */
 export function createAuctionRoomDependencies(env: Env): AuctionRoomDependencies {
   const db = drizzle(env.DB);
+  const cipher = createTokenCipher(createAuth(env));
   return {
     rooms: new D1AuctionRoomRepository(db),
     idempotencyResults: new D1IdempotencyResultRepository(db),
+    settlements: new PointsSettlements(new PointsTokens(db, readPointsClients(env), cipher)),
     logger: createLogger(env.APP_ENV),
     metrics: createMetrics(env.OPS_METRICS, env.APP_ENV),
   };
@@ -150,5 +157,7 @@ function createMarketsApi() {
     .route("/", auctionViewRoutes)
     .route("/", auctionEventRoutes)
     .route("/", bidRoutes)
+    .route("/", buyNowRoutes)
+    .route("/", settlementRoutes)
     .route("/", watchlistRoutes);
 }

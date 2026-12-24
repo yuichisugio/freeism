@@ -30,6 +30,9 @@ async function advanceAt(
     startsAt: STARTS_AT,
     endsAt: ENDS_AT,
     buyNowPending: false,
+    pointPackageComponents: [
+      { evaluationCriterionId: "criterion", weight: 1, minimumUnit: "1" },
+    ] as RoomAuction["pointPackageComponents"],
     ...initial,
   } as RoomAuction;
   const points: MetricPoint[] = [];
@@ -38,6 +41,7 @@ async function advanceAt(
       rooms: {
         get: async () => auction,
         getStandings: async () => ({ bidders: [], bids: [], autoBids: [] }),
+        listBids: async () => [],
         findPayerName: async () => undefined,
         commit: async (_, { nextVersion, status }) => {
           auction = { ...auction, version: nextVersion, status: status! };

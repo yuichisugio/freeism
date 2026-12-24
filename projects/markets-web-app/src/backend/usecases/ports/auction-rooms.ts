@@ -15,6 +15,16 @@ export interface BidRequest {
   autoBidMaxTickCount?: string;
 }
 
+/** 本人が送った即時購入。 */
+export interface BuyNowRequest {
+  auctionId: string;
+  userId: string;
+  idempotencyKey: string;
+  /** 条件は`BidRequest`と同じとする。 */
+  pointsConnectionId?: string;
+  quantity: number;
+}
+
 /** 受理した入札の結果。 */
 export interface AcceptedBid {
   version: number;
@@ -31,6 +41,8 @@ export interface AcceptedBid {
  */
 export interface AuctionRooms {
   placeBid(request: BidRequest): Promise<AcceptedBid>;
+  /** 即時購入の全数量を確保し、結果を確かめる精算のIDを返す。 */
+  buyAuction(request: BuyNowRequest): Promise<{ settlementId: string }>;
   /**
    * 本人の自動入札の上限を消す。
    * 設定がなければ何もしない。

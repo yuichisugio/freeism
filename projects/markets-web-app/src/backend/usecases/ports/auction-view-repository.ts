@@ -2,7 +2,7 @@ import type BigNumber from "bignumber.js";
 
 import type { AuctionStatus } from "../../domain/auction-status.ts";
 import type { Bid } from "../../domain/bid-standings.ts";
-import type { SettlementStatus } from "../../domain/buy-now.ts";
+import type { SettlementStatus } from "../../domain/settlement-plan.ts";
 import type { Page } from "./page.ts";
 
 /** 出品者と入札者の、公開する項目。 */

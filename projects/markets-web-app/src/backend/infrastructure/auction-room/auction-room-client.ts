@@ -1,4 +1,8 @@
-import type { AuctionRooms, BidRequest } from "../../usecases/ports/auction-rooms.ts";
+import type {
+  AuctionRooms,
+  BidRequest,
+  BuyNowRequest,
+} from "../../usecases/ports/auction-rooms.ts";
 import type { Logger } from "../../usecases/ports/logger.ts";
 import { UseCaseError } from "../../usecases/use-case-error.ts";
 import type { AuctionRoom, CommandResult } from "./auction-room.ts";
@@ -16,6 +20,10 @@ export class AuctionRoomClient implements AuctionRooms {
 
   async placeBid(request: BidRequest) {
     return unwrap(await this.#namespace.getByName(request.auctionId).placeBid(request));
+  }
+
+  async buyAuction(request: BuyNowRequest) {
+    return unwrap(await this.#namespace.getByName(request.auctionId).buyAuction(request));
   }
 
   async deleteAutoBid(request: { auctionId: string; userId: string }) {

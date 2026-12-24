@@ -1,4 +1,4 @@
-import { and, eq, exists, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, eq, exists, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 
@@ -8,6 +8,7 @@ import type {
   AuctionRoomRepository,
   BidStandings,
   Payer,
+  Purchase,
   RoomAuction,
 } from "../../../usecases/ports/auction-room-repository.ts";
 import { auction } from "../schema/auction.ts";
@@ -27,25 +28,31 @@ export class D1AuctionRoomRepository implements AuctionRoomRepository {
   }
 
   async get(auctionId: string): Promise<RoomAuction> {
-    const [auctions, buyNowSettlements] = await this.#db.batch([
+    const [auctions, settlements] = await this.#db.batch([
       this.#db.select().from(auction).where(eq(auction.id, auctionId)),
       this.#db
-        .select({
-          buyerUserId: account.userId,
-          pointsConnectionId: account.id,
-          quantity: sql<number>`${settlement.quantity}`,
-          status: settlement.status,
-        })
+        .select({ row: settlement, buyerUserId: account.userId })
         .from(settlement)
-        .innerJoin(account, eq(account.id, settlement.pointsConnectionId))
+        .leftJoin(account, eq(account.id, settlement.pointsConnectionId))
         .where(eq(settlement.auctionId, auctionId)),
     ]);
     const current = auctions[0]!;
+    const buyNowSettlements = settlements.flatMap(({ row, buyerUserId }) =>
+      buyerUserId === null ? [] : [{ ...toPurchase(row, buyerUserId), status: row.status }],
+    );
+    const pending = settlements.find(({ row }) => row.status === "DEBITING");
     return {
       ...current,
       buyNowSettlements,
       remainingQuantity: calculateRemainingQuantity(current.quantity, buyNowSettlements),
       buyNowPending: buyNowSettlements.some(({ status }) => status === "DEBITING"),
+      pendingSettlement: pending
+        ? {
+            ...pending.row,
+            purchase:
+              pending.buyerUserId === null ? null : toPurchase(pending.row, pending.buyerUserId),
+          }
+        : null,
     };
   }
 
@@ -83,6 +90,21 @@ export class D1AuctionRoomRepository implements AuctionRoomRepository {
     };
   }
 
+  async listBids(auctionId: string) {
+    return this.#db
+      .select({
+        userId: account.userId,
+        pointsConnectionId: bid.pointsConnectionId,
+        priceTickCount: bid.priceTickCount,
+        quantity: bid.quantity,
+        reachedSequence: bid.reachedSequence,
+      })
+      .from(bid)
+      .innerJoin(account, eq(account.id, bid.pointsConnectionId))
+      .where(eq(bid.auctionId, auctionId))
+      .orderBy(bid.reachedSequence);
+  }
+
   async findPayerName(payer: Payer) {
     const row = await this.#db
       .select({ name: user.name })
@@ -101,7 +123,7 @@ export class D1AuctionRoomRepository implements AuctionRoomRepository {
       ]);
       return true;
     } catch (error) {
-      if (isStaleVersionError(error)) return false;
+      if (isStaleStateError(error)) return false;
       if (await this.#isCommitted(current, change)) return true;
       throw error;
     }
@@ -139,6 +161,8 @@ export class D1AuctionRoomRepository implements AuctionRoomRepository {
       newBids,
       autoBid: setting,
       notifications,
+      newSettlement,
+      settlement: progress,
       idempotencyRecord,
     }: AuctionChange,
   ): BatchItem<"sqlite">[] {
@@ -147,8 +171,9 @@ export class D1AuctionRoomRepository implements AuctionRoomRepository {
       ...(setting ? [this.#saveAutoBid(auctionId, setting, decidedAt)] : []),
       ...(notifications ?? [])
         .filter(({ recipientUserIds }) => recipientUserIds.length > 0)
-        .flatMap((notification) => {
-          const row = { ...notification, target: { auctionId }, receivedAt: decidedAt };
+        .flatMap(({ settlementId, ...notification }) => {
+          const target = settlementId ? { settlementId } : { auctionId };
+          const row = { ...notification, target, receivedAt: decidedAt };
           return row.notificationType === "BID_OUTBID"
             ? insertOrRefreshNotifications(this.#db, row)
             : [insertNotifications(this.#db, row)];
@@ -157,6 +182,8 @@ export class D1AuctionRoomRepository implements AuctionRoomRepository {
       ...(status
         ? [this.#db.update(auction).set({ status }).where(eq(auction.id, auctionId))]
         : []),
+      ...(newSettlement ? [this.#insertSettlement(auctionId, newSettlement, decidedAt)] : []),
+      ...(progress ? [this.#updateSettlement(progress, decidedAt)] : []),
       ...(idempotencyRecord ? saveIdempotencyResult(this.#db, idempotencyRecord) : []),
     ];
   }
@@ -198,6 +225,39 @@ export class D1AuctionRoomRepository implements AuctionRoomRepository {
       });
   }
 
+  #insertSettlement(
+    auctionId: string,
+    { purchase, ...row }: NonNullable<AuctionChange["newSettlement"]>,
+    createdAt: Date,
+  ) {
+    return this.#db.insert(settlement).values({
+      ...row,
+      auctionId,
+      pointsConnectionId: purchase?.pointsConnectionId,
+      quantity: purchase?.quantity,
+      createdAt,
+      updatedAt: createdAt,
+    });
+  }
+
+  /**
+   * 精算の行を更新する文を作る。
+   * 読んだときから要求か次の試行時刻が変わっていれば、`status`を`NULL`にして全体を失敗させる。
+   */
+  #updateSettlement({ current, next }: NonNullable<AuctionChange["settlement"]>, updatedAt: Date) {
+    const { status, ...progress } = next;
+    const isUnchanged = and(
+      eq(settlement.status, "DEBITING"),
+      eq(settlement.idempotencyKey, current.idempotencyKey),
+      isSameDate(settlement.sentAt, current.sentAt),
+      isSameDate(settlement.nextAttemptAt, current.nextAttemptAt),
+    );
+    return this.#db
+      .update(settlement)
+      .set({ ...progress, status: sql`CASE WHEN ${isUnchanged} THEN ${status} END`, updatedAt })
+      .where(eq(settlement.id, current.id));
+  }
+
   /**
    * 失敗した確定が、応答だけを失い、D1には保存されているかを確かめる。
    * `version`を進めない変更は区別できないため、保存されていないものとして扱う。
@@ -235,7 +295,23 @@ function isActiveConnection({ userId, pointsConnectionId, providerId }: Payer) {
   );
 }
 
-/** 確定の条件を満たさず、`version`が`NULL`になって取り消されたことによる失敗かを判定する。 */
-function isStaleVersionError(error: unknown): boolean {
-  return String(error).includes("NOT NULL constraint failed: auction.version");
+/** 日時の列が、`NULL`も含めて同じ値であることを表す条件。 */
+function isSameDate(
+  column: typeof settlement.sentAt | typeof settlement.nextAttemptAt,
+  at: Date | null,
+) {
+  return at ? eq(column, at) : isNull(column);
+}
+
+/** 即時購入の精算の行から、購入の内容を取り出す。 */
+function toPurchase(
+  { pointsConnectionId, quantity }: typeof settlement.$inferSelect,
+  buyerUserId: string,
+): Purchase {
+  return { buyerUserId, pointsConnectionId: pointsConnectionId!, quantity: quantity! };
+}
+
+/** 確定の条件を満たさず、必須の列が`NULL`になって取り消されたことによる失敗かを判定する。 */
+function isStaleStateError(error: unknown): boolean {
+  return /NOT NULL constraint failed: (?:auction\.version|settlement\.status)/.test(String(error));
 }

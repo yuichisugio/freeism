@@ -2,14 +2,17 @@ import { DurableObject } from "cloudflare:workers";
 
 import { findNextTransitionTime } from "../../domain/auction-status.ts";
 import { advanceAuction } from "../../usecases/auction-room/advance-auction.ts";
+import { advanceSettlement } from "../../usecases/auction-room/advance-settlement.ts";
+import { buyAuction } from "../../usecases/auction-room/buy-auction.ts";
 import { cancelOpenAuction } from "../../usecases/auction-room/cancel-open-auction.ts";
 import { deleteAutoBid } from "../../usecases/auction-room/delete-auto-bid.ts";
 import { placeBid } from "../../usecases/auction-room/place-bid.ts";
 import type { AuctionRoomRepository } from "../../usecases/ports/auction-room-repository.ts";
-import type { BidRequest } from "../../usecases/ports/auction-rooms.ts";
+import type { BidRequest, BuyNowRequest } from "../../usecases/ports/auction-rooms.ts";
 import type { IdempotencyResultRepository } from "../../usecases/ports/idempotency-result-repository.ts";
 import type { Logger } from "../../usecases/ports/logger.ts";
 import type { Metrics } from "../../usecases/ports/metrics.ts";
+import type { SettlementGateway } from "../../usecases/ports/settlement-gateway.ts";
 import { UseCaseError } from "../../usecases/use-case-error.ts";
 import { AuctionSubscribers } from "./auction-subscribers.ts";
 
@@ -20,6 +23,7 @@ const NORMAL_CLOSURE = 1000;
 export interface AuctionRoomDependencies {
   rooms: AuctionRoomRepository;
   idempotencyResults: IdempotencyResultRepository;
+  settlements: SettlementGateway;
   logger: Logger;
   metrics: Metrics;
 }
@@ -33,7 +37,7 @@ export type CommandResult<Data> =
   | { outcome: "REJECTED"; code: UseCaseError["code"]; details: UseCaseError["details"] };
 
 /**
- * 1つのオークションの入札・取消・開始・終了を、1件ずつ順番に処理するDurable Object。
+ * 1つのオークションの入札・即時購入・取消・開始・終了・精算を、1件ずつ順番に処理するDurable Object。
  * 名前はオークションIDとする。
  * オークションの状態はメモリに持たず、コマンドごとにD1から読むため、確定に失敗しても、次のコマンドはD1の現在の状態から判定する。
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#リアルタイム配信
@@ -54,6 +58,10 @@ export class AuctionRoom extends DurableObject<Env> {
     return this.#execute("placeBid", () => placeBid(this.#dependencies, request));
   }
 
+  buyAuction(request: BuyNowRequest) {
+    return this.#execute("buyAuction", () => buyAuction(this.#dependencies, request));
+  }
+
   deleteAutoBid(request: { auctionId: string; userId: string }) {
     return this.#execute("deleteAutoBid", () => deleteAutoBid(this.#dependencies, request));
   }
@@ -64,7 +72,10 @@ export class AuctionRoom extends DurableObject<Env> {
     );
   }
 
-  /** 期限の来た状態の変更を進め、D1の現在の状態からアラームを設定し直す。 */
+  /**
+   * 期限の来た状態の変更を進め、D1の現在の状態からアラームを設定し直す。
+   * 試行時刻の来た精算は、すぐに呼ばれるアラームが進める。
+   */
   wake(): Promise<void> {
     return this.#enqueue("wakeAuctionRoom", async () => {
       await advanceAuction(this.#dependencies, this.#auctionId);
@@ -87,11 +98,16 @@ export class AuctionRoom extends DurableObject<Env> {
   }
 
   /**
-   * 予定の時刻に、状態の変更を進める。
+   * 予定の時刻に、状態の変更と、精算の1段を進める。
+   * アラームは同時に1つしか動かないため、同じオークションの精算は重ならない。
    * 失敗したら例外を投げて標準の再試行に任せ、再試行も尽きたら、5分ごとのCronが起こす。
    */
-  override async alarm() {
-    await this.wake();
+  override alarm(): Promise<void> {
+    return this.#report("alarm", async () => {
+      const runExclusively = <Result>(task: () => Promise<Result>) => this.#queue(task);
+      await advanceSettlement({ ...this.#dependencies, runExclusively }, this.#auctionId);
+      await runExclusively(() => this.#resetAlarm());
+    });
   }
 
   /**
@@ -125,29 +141,38 @@ export class AuctionRoom extends DurableObject<Env> {
         await this.#resetAlarm();
       } catch (error) {
         // コマンドの結果は確定しているため、失敗にしない。
-        // 終了時刻は延びることしかないため、古いアラームが残っていれば、その時刻に設定し直す。
+        // 設定できなかったアラームは、5分ごとのCronが設定し直す。
         this.#logFailure("resetAlarm", error);
       }
       return result;
     });
   }
 
-  /**
-   * 前の処理が終わってから、次の処理を始める。
-   * 想定外の例外は、`message`に入力値が入るため、ここでログに残し、内容を除いた例外に替えて投げる。
-   */
   #enqueue<Result>(operation: string, task: () => Promise<Result>): Promise<Result> {
-    const result = this.#lastTask.then(task).catch((error: unknown) => {
-      this.#logFailure(operation, error);
-      throw new Error("AuctionRoom failed");
-    });
+    return this.#report(operation, () => this.#queue(task));
+  }
+
+  /** 前の処理が終わってから、次の処理を始める。 */
+  #queue<Result>(task: () => Promise<Result>): Promise<Result> {
+    const result = this.#lastTask.then(task);
     this.#lastTask = result.catch(() => undefined);
     return result;
   }
 
+  /** 想定外の例外は、`message`に入力値が入るため、ログに残し、内容を除いた例外に替えて投げる。 */
+  async #report<Result>(operation: string, task: () => Promise<Result>): Promise<Result> {
+    try {
+      return await task();
+    } catch (error) {
+      this.#logFailure(operation, error);
+      throw new Error("AuctionRoom failed");
+    }
+  }
+
   async #resetAlarm() {
     const auction = await this.#dependencies.rooms.get(this.#auctionId);
-    const wakeAt = findNextTransitionTime(auction, new Date());
+    const nextAttemptAt = auction.pendingSettlement?.nextAttemptAt ?? null;
+    const wakeAt = findNextTransitionTime({ ...auction, nextAttemptAt }, new Date());
     await (wakeAt ? this.ctx.storage.setAlarm(wakeAt) : this.ctx.storage.deleteAlarm());
   }
 

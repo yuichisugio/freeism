@@ -9,15 +9,10 @@ import {
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
+import type { RejectedUser } from "../../../domain/settlement-plan.ts";
 import { isEnumValue, isJson } from "../column-checks.ts";
 import { auction } from "./auction.ts";
 import { account, user } from "./auth.ts";
-
-/** 落札者・購入者から除外した人と、その理由。 */
-export interface RejectedUser {
-  userId: string;
-  reason: "INSUFFICIENT_BALANCE" | "AUTHORIZATION_UNAVAILABLE";
-}
 
 /**
  * 精算の状態と、現在のPoints要求。

@@ -9,6 +9,7 @@ import type {
   PointsResult,
 } from "../../usecases/ports/points-gateway.ts";
 import { requestResource } from "../auth/oauth-client.ts";
+import { type PointsResponse, readPointsResponse } from "./points-response.ts";
 import type { PointsToken, PointsTokenResult, PointsTokens } from "./points-tokens.ts";
 
 /** 検索の1ページの件数。Pointsが受け付ける値から選ぶ。 */
@@ -30,17 +31,6 @@ const ITEM_REJECTIONS: Partial<Record<string, "ITEM_NOT_FOUND" | "PACKAGE_LIMIT_
 };
 
 type TokenSource = Pick<PointsTokens, "get" | "renew" | "expire">;
-
-/** Pointsの応答のうち、結果の判定に使う部分。 */
-interface PointsResponse {
-  status: number;
-  body: unknown;
-  /** 失敗の応答の、Problem Detailsの`code`。 */
-  code: string | undefined;
-  /** 失敗の応答の、PointsのリクエストID。 */
-  requestId: string | undefined;
-  retryAfter: string | undefined;
-}
 
 /**
  * Pointsの資源APIから、連携した名義で情報を取得する。
@@ -192,17 +182,7 @@ async function sendQuery(
       accessToken,
       body,
     });
-    const responseBody: unknown = response.ok
-      ? await response.json()
-      : await response.json().catch(() => undefined);
-    const problem = v.is(problemSchema, responseBody) ? responseBody : undefined;
-    return {
-      status: response.status,
-      body: responseBody,
-      code: problem?.code,
-      requestId: problem?.requestId,
-      retryAfter: response.headers.get("Retry-After") ?? undefined,
-    };
+    return await readPointsResponse(response);
   } catch (cause) {
     return { outcome: "UNAVAILABLE", cause };
   }
@@ -215,8 +195,6 @@ function isAccessTokenRejected(response: PointsResponse | PointsFailure): boolea
 }
 
 // --------------------------------------------------
-
-const problemSchema = v.object({ code: v.string(), requestId: v.optional(v.string()) });
 
 const statusSchema = v.picklist(["ACTIVE", "INACTIVE"]);
 

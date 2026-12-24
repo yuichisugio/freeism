@@ -32,17 +32,27 @@ export function findNextAuctionStatus(
 }
 
 /**
- * 時刻の到来でオークションの状態を進める、次の時刻を求める。
+ * 時刻の到来で、オークションの状態か精算を進める次の時刻を求める。
  * 時刻では進まない場合は`null`を返す。
- * 終了時刻を過ぎて即時購入の結果を待つ間は、精算の結果で進むため、時刻を持たない。
+ * 終了時刻を過ぎて即時購入の結果を待つ間は、精算の次の試行時刻だけで決まる。
  */
 export function findNextTransitionTime(
-  { status, startsAt, endsAt, buyNowPending }: Omit<AuctionState, "remainingQuantity">,
+  {
+    status,
+    startsAt,
+    endsAt,
+    buyNowPending,
+    nextAttemptAt,
+  }: Omit<AuctionState, "remainingQuantity"> & {
+    /** 結果が確定していない精算の、次の試行時刻。 */
+    nextAttemptAt: Date | null;
+  },
   now: Date,
 ): Date | null {
   if (status === "SCHEDULED") return startsAt;
-  if (status === "OPEN" && (!buyNowPending || now < endsAt)) return endsAt;
-  return null;
+  const isClosable = status === "OPEN" && (!buyNowPending || now < endsAt);
+  if (!isClosable) return nextAttemptAt;
+  return nextAttemptAt && nextAttemptAt < endsAt ? nextAttemptAt : endsAt;
 }
 
 /**

@@ -13,6 +13,7 @@ import type { Metrics } from "../usecases/ports/metrics.ts";
 import type { PointsConnectionRepository } from "../usecases/ports/points-connection-repository.ts";
 import type { PointsGateway } from "../usecases/ports/points-gateway.ts";
 import type { PointsProvider } from "../usecases/ports/points-provider.ts";
+import type { SettlementViewRepository } from "../usecases/ports/settlement-view-repository.ts";
 import type { WatchlistRepository } from "../usecases/ports/watchlist-repository.ts";
 import type { Auth } from "../infrastructure/auth/auth.ts";
 import type { ConsumeRateLimit } from "../infrastructure/ratelimit/rate-limiter.ts";
@@ -38,6 +39,7 @@ export interface Dependencies {
   auctions: AuctionRepository;
   auctionViews: AuctionViewRepository;
   auctionRooms: AuctionRooms;
+  settlementViews: SettlementViewRepository;
   watchlist: WatchlistRepository;
 }
 

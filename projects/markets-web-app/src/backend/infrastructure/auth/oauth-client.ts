@@ -5,7 +5,7 @@ import {
   type OAuth2Tokens,
   signPrivateKeyJwtClientAssertion,
 } from "better-auth/oauth2";
-import { importJWK, SignJWT } from "jose";
+import { SignJWT } from "jose";
 import * as v from "valibot";
 
 import { ExternalServiceError } from "../../usecases/ports/external-service-error.ts";
@@ -17,7 +17,7 @@ import type { OAuthClient, OAuthPrivateKey } from "./oauth-client-config.ts";
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#oauthクライアントと鍵
  */
 
-/** 外部への要求1回の待機時間の上限。 */
+/** 外部への要求1回の、既定の待機時間の上限。 */
 const REQUEST_TIMEOUT_MS = 8_000;
 
 const CLIENT_ASSERTION_LIFETIME_SECONDS = 60;
@@ -103,8 +103,19 @@ export async function requestTokens(
   return getOAuth2Tokens(v.parse(tokenResponseSchema, await response.json()));
 }
 
+/** 資源APIへの要求。 */
+interface ResourceRequest {
+  method: "QUERY" | "POST";
+  url: string;
+  /** 省くと、認証のヘッダーを付けない。本文にトークンとproofを入れる一括精算で使う。 */
+  accessToken?: string;
+  body: object;
+  idempotencyKey?: string;
+  timeoutMs?: number;
+}
+
 /**
- * Access Tokenを付けて、接続先の資源APIへJSONの本文を送る。
+ * 接続先の資源APIへJSONの本文を送る。
  * 応答の状態コードと本文は、呼び出し側が確かめる。
  */
 export async function requestResource(
@@ -114,18 +125,23 @@ export async function requestResource(
     url,
     accessToken,
     body,
-  }: { method: "QUERY" | "POST"; url: string; accessToken: string; body: object },
+    idempotencyKey,
+    timeoutMs = REQUEST_TIMEOUT_MS,
+  }: ResourceRequest,
 ): Promise<Response> {
   return fetch(url, {
     method,
     redirect: "manual",
     headers: {
-      Authorization: `DPoP ${accessToken}`,
-      DPoP: await createDpopProof(dpopPrivateKeyJwk, { method, url, accessToken }),
+      ...(accessToken !== undefined && {
+        Authorization: `DPoP ${accessToken}`,
+        DPoP: await createDpopProof(dpopPrivateKeyJwk, { method, url, accessToken }),
+      }),
+      ...(idempotencyKey !== undefined && { "Idempotency-Key": idempotencyKey }),
       "Content-Type": "application/json",
     },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
   });
 }
 
@@ -147,7 +163,7 @@ export async function createDpopProof(
     .setProtectedHeader({ typ: "dpop+jwt", alg, jwk: { kty, crv, x } })
     .setJti(crypto.randomUUID())
     .setIssuedAt()
-    .sign(await importJWK(privateKeyJwk));
+    .sign(privateKeyJwk);
 }
 
 // --------------------------------------------------

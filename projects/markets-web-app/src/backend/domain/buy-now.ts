@@ -1,7 +1,6 @@
 import type BigNumber from "bignumber.js";
 
-/** 精算の状態。`FAILED_RESTORED`は即時購入だけで使う。 */
-export type SettlementStatus = "DEBITING" | "SETTLED" | "SETTLEMENT_FAILED" | "FAILED_RESTORED";
+import type { SettlementStatus } from "./settlement-plan.ts";
 
 export type BuyNowRejection =
   | "BUY_NOW_UNAVAILABLE"

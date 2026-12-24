@@ -15,7 +15,7 @@ import {
   readAuction,
   subscribe,
 } from "../../test/support/bidding.ts";
-import { pointsConnectionFactory, settlementFactory } from "../../test/support/factories.ts";
+import { pointsConnectionFactory } from "../../test/support/factories.ts";
 import { account, user } from "../db/schema/auth.ts";
 import { bid } from "../db/schema/bid.ts";
 import { notification } from "../db/schema/notification.ts";
@@ -229,23 +229,6 @@ describe("placeBid", () => {
     await expect(rival.placeBid(id, { priceTickCount: "5" })).rejects.toMatchObject({
       code: "BID_TOO_LOW",
     });
-  });
-
-  it("即時購入の結果を待つ間は、入札と自動入札の取消を拒否する", async () => {
-    const { id } = await createAuction({ quantity: 2 });
-    const [buyer, bidder] = [await createBidder(), await createBidder()];
-    await settlementFactory.create({
-      auctionId: id,
-      pointsConnectionId: buyer.pointsConnectionId,
-      quantity: 1,
-    });
-
-    await expect(bidder.placeBid(id, { priceTickCount: "1" })).rejects.toMatchObject({
-      code: "BUY_NOW_PENDING",
-    });
-    await expect(
-      auctionRooms.deleteAutoBid({ auctionId: id, userId: bidder.userId }),
-    ).rejects.toMatchObject({ code: "BUY_NOW_PENDING" });
   });
 
   // --------------------------------------------------

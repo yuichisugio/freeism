@@ -1,10 +1,12 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
+import BigNumber from "bignumber.js";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import type { PointsOAuthClient } from "../../infrastructure/auth/oauth-client-config.ts";
 import { PointsApi } from "../../infrastructure/points/points-api.ts";
+import { PointsSettlements } from "../../infrastructure/points/points-settlements.ts";
 import { TEST_SECRETS } from "../support/test-secrets.ts";
 
 /**
@@ -17,6 +19,8 @@ import { TEST_SECRETS } from "../support/test-secrets.ts";
 interface Schema {
   $ref?: string;
   type?: string;
+  format?: string;
+  pattern?: string;
   const?: unknown;
   enum?: unknown[];
   anyOf?: Schema[];
@@ -31,6 +35,7 @@ interface Schema {
 }
 
 interface Operation {
+  parameters?: { in: string; name: string; required?: boolean }[];
   requestBody: { content: Record<string, { schema: Schema }> };
   responses: Record<string, { content: Record<string, { schema: Schema }> }>;
 }
@@ -39,7 +44,7 @@ const DOCUMENT_PATH = fileURLToPath(
   new URL("../../../../../points-web-app/dist/openapi.json", import.meta.url),
 );
 const document = JSON.parse(readFileSync(DOCUMENT_PATH, "utf8")) as {
-  paths: Record<string, { query?: Operation }>;
+  paths: Record<string, Record<string, Operation>>;
   components: { schemas: Record<string, Schema> };
 };
 
@@ -62,15 +67,17 @@ const token = {
 };
 const available = async () => ({ outcome: "AVAILABLE" as const, token });
 const api = new PointsApi({ get: available, renew: available, expire: async () => {} });
+const settlements = new PointsSettlements({
+  getAll: async (ids) => ({ outcome: "AVAILABLE", tokens: ids.map(() => token) }),
+  reject: async () => {},
+});
 
 /** 失敗の応答を返すときの、状態コードとコード。`undefined`なら成功の応答を返す。 */
 let failure: { status: number; code: string } | undefined;
 
 beforeEach(() => {
   failure = undefined;
-  vi.stubGlobal("fetch", async (url: string, init: { method: string; body: string }) =>
-    respondAsDocumented(url, init),
-  );
+  vi.stubGlobal("fetch", async (url: string, init: ReceivedInit) => respondAsDocumented(url, init));
 });
 
 afterEach(() => vi.unstubAllGlobals());
@@ -115,17 +122,72 @@ it.each([
   );
 });
 
+/** 2人分の一括精算を送る。 */
+async function debit() {
+  const component = { evaluationCriterionId: "criterion", requiredAmount: new BigNumber("1e29") };
+  const winner = { pointsConnectionId: CONNECTION_ID, components: [component] };
+  const preparation = await settlements.prepare({
+    idempotencyKey: "key",
+    winners: [winner, winner],
+  });
+  return preparation.outcome === "READY" ? preparation.debit.send() : preparation;
+}
+
+it("一括精算の要求が受け付けられ、引き落としの日時を受け取れる", async () => {
+  expect(await debit()).toEqual({ outcome: "DEBITED", debitedAt: expect.any(Date) });
+});
+
+it.each(["AUTHORIZATION_UNAVAILABLE", "INSUFFICIENT_BALANCE"])(
+  "一括精算の409 %sから、拒否された人の位置と理由を受け取れる",
+  async (code) => {
+    failure = { status: 409, code };
+
+    expect(await debit()).toEqual({
+      outcome: "REJECTED",
+      rejectedWinners: expect.arrayContaining([
+        { index: 1, reason: "AUTHORIZATION_UNAVAILABLE" },
+        { index: 1, reason: "INSUFFICIENT_BALANCE" },
+      ]),
+    });
+  },
+);
+
+it.each([
+  [404, "RESOURCE_NOT_FOUND", "CRITERION_UNAVAILABLE"],
+  [409, "EVALUATION_CRITERION_INACTIVE", "CRITERION_UNAVAILABLE"],
+  [403, "ACCESS_TOKEN_CLIENT_MISMATCH", "PROCEDURE_FAILED"],
+  [409, "IDEMPOTENCY_KEY_REUSED", "PROCEDURE_FAILED"],
+  [413, "REQUEST_BODY_TOO_LARGE", "PROCEDURE_FAILED"],
+  [422, "VALIDATION_FAILED", "PROCEDURE_FAILED"],
+  [429, "RATE_LIMITED", "RATE_LIMITED"],
+])("一括精算の、文書にある失敗の%i %sを区別できる", async (status, code, outcome) => {
+  failure = { status, code };
+
+  expect(await debit()).toMatchObject({ outcome });
+});
+
 // --------------------------------------------------
 
+interface ReceivedInit {
+  method: string;
+  headers: Record<string, string>;
+  body: string;
+}
+
 /** 要求を文書の定義と照らし、文書の定義に沿う応答を返す。 */
-function respondAsDocumented(url: string, { method, body }: { method: string; body: string }) {
+function respondAsDocumented(url: string, { method, headers, body }: ReceivedInit) {
   const { pathname } = new URL(url);
   const [, operation] =
     Object.entries(document.paths).find(([template]) =>
       new RegExp(`^${template.replaceAll(/\{\w+\}/g, "[^/]+")}$`).test(pathname),
     ) ?? [];
-  expect(method).toBe("QUERY");
-  const { requestBody, responses } = operation!.query!;
+  const { parameters = [], requestBody, responses } = operation![method.toLowerCase()]!;
+  const requiredHeaders = parameters.filter(
+    (parameter) => parameter.in === "header" && parameter.required,
+  );
+  expect(Object.keys(headers)).toEqual(
+    expect.arrayContaining(requiredHeaders.map(({ name }) => name)),
+  );
   const request: unknown = JSON.parse(body);
   expect(findViolations(getSchema(requestBody, "application/json"), request)).toEqual([]);
 
@@ -133,7 +195,13 @@ function respondAsDocumented(url: string, { method, body }: { method: string; bo
     const { status, code } = failure;
     const schema = getSchema(responses[status]!, "application/problem+json");
     expect(schema.properties!.code!.enum).toContain(code);
-    return Response.json({ status, code }, { status });
+    // 拒否された落札者は、Pointsと同じく、人ごとの理由がある失敗にだけ付ける。
+    const { rejectedWinners } = schema.properties!;
+    const [rejections] =
+      rejectedWinners && ["AUTHORIZATION_UNAVAILABLE", "INSUFFICIENT_BALANCE"].includes(code)
+        ? createSamples(rejectedWinners)
+        : [];
+    return Response.json({ status, code, rejectedWinners: rejections }, { status });
   }
   const bodies = createSamples(getSchema(responses["200"]!, "application/json")) as {
     data: unknown;
@@ -169,7 +237,7 @@ function createSamples(reference: Schema): unknown[] {
   if (alternatives) return alternatives.flatMap(createSamples);
   switch (schema.type) {
     case "string":
-      return ["1"];
+      return [schema.format === "date-time" ? "2026-12-24T00:00:00.000Z" : "1"];
     case "integer":
     case "number":
       return [1];
@@ -225,7 +293,8 @@ function findViolations(reference: Schema, value: unknown, path = "body"): strin
       ? []
       : [path];
   }
-  return typeof value === schema.type ? [] : [path];
+  if (typeof value !== schema.type) return [path];
+  return schema.pattern && !new RegExp(schema.pattern).test(value as string) ? [path] : [];
 }
 
 function isWithin(value: number, minimum = -Infinity, maximum = Infinity): boolean {

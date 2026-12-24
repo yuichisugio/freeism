@@ -17,11 +17,7 @@ import {
   readAuction,
   subscribe,
 } from "../../test/support/bidding.ts";
-import {
-  bidFactory,
-  pointsConnectionFactory,
-  settlementFactory,
-} from "../../test/support/factories.ts";
+import { bidFactory, pointsConnectionFactory } from "../../test/support/factories.ts";
 import type { AuctionRoomRepository } from "../../usecases/ports/auction-room-repository.ts";
 import { D1AuctionRoomRepository } from "../db/repositories/auction-room-repository.ts";
 import { auction } from "../db/schema/auction.ts";
@@ -68,7 +64,7 @@ function createScheduled() {
 }
 
 describe("開始と終了", () => {
-  it("アラームで開始し、終了時刻のアラームを設定して、終了する", async () => {
+  it("アラームで開始し、終了時刻に終了して、精算を進めるアラームを設定する", async () => {
     const { id, sellerUserId, startsAt, endsAt } = await createScheduled();
     const bidder = await createBidder();
     await auctionRooms.wake(id);
@@ -82,9 +78,9 @@ describe("開始と終了", () => {
     await bidder.placeBid(id, { priceTickCount: "1" });
 
     setNow(endsAt);
-    await runAlarm(id);
+    await auctionRooms.wake(id);
     expect(await readAuction(id)).toMatchObject({ status: "CLOSING", version: 4 });
-    expect(await getAlarm(id)).toBeNull();
+    expect(await getAlarm(id)).toBe(endsAt.getTime());
     expect(await listNotificationTypes(sellerUserId)).toEqual(["AUCTION_CLOSED"]);
     expect(await listNotificationTypes(bidder.userId)).toEqual(["AUCTION_CLOSED"]);
     await expect
@@ -133,18 +129,6 @@ describe("開始と終了", () => {
     setNow(endsAt);
     await runAlarm(id);
     expect(await readAuction(id)).toMatchObject({ status: "CLOSING" });
-  });
-
-  it("即時購入の結果を待つ間は終了時刻を過ぎても終了せず、アラームも設定しない", async () => {
-    const { id, endsAt } = await createAuction({ quantity: 2 });
-    const { pointsConnectionId } = await createBidder();
-    await settlementFactory.create({ auctionId: id, pointsConnectionId, quantity: 1 });
-
-    setNow(endsAt);
-    await auctionRooms.wake(id);
-
-    expect(await readAuction(id)).toMatchObject({ status: "OPEN", version: 1 });
-    expect(await getAlarm(id)).toBeNull();
   });
 
   it("延長した入札の後は、延びた終了時刻のアラームに変える", async () => {
@@ -230,6 +214,7 @@ describe("確定の失敗", () => {
       const original: AuctionRoomRepository = {
         get: (...args) => rooms.get(...args),
         getStandings: (...args) => rooms.getStandings(...args),
+        listBids: (...args) => rooms.listBids(...args),
         findPayerName: (...args) => rooms.findPayerName(...args),
         commit: (...args) => rooms.commit(...args),
       };
