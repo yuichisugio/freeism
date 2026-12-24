@@ -4338,9 +4338,10 @@ markets-web-app/
 │     ├─ scripts/             全体のビルド・配信・稼働確認
 │     └─ test/
 │        ├─ e2e/              ブラウザ・API・DBを通した検証
+│        ├─ smoke/            配信後の疎通確認
 │        ├─ fixtures/         複数領域で使う検証用データ
 │        └─ support/          複数領域で使うテスト補助
-└─ docs/                     開発者向け仕様書
+└─ docs/                     開発者向け仕様書・運用の手順書
 ```
 
 ### 各領域の役割と依存関係
@@ -4554,6 +4555,7 @@ markets-web-app/
   - 領域専用の検証用データはその領域の`test/fixtures/`、テスト補助は`test/support/`へ置く。
 
 - ブラウザからAPI・DBまで確認するE2Eは、`src/shared/test/e2e/`へ置く。
+- 配信後の疎通確認は、`src/shared/test/smoke/`へ置く。
 - 複数領域で使う検証用データは`src/shared/test/fixtures/`、テスト補助は`src/shared/test/support/`へ置く。
 - 補助スクリプトは、その用途が属する領域の`scripts/`へ置く。
   - 表示用データの生成はfrontend、DB更新はbackend、全体のビルド・配信・稼働確認はsharedへ置く。
@@ -4572,7 +4574,7 @@ markets-web-app/
   - テーブル定義は`src/backend/infrastructure/db/schema/`で管理する。
 
 - 認証スキーマ生成用の入口は`src/backend/infrastructure/auth/auth-cli.ts`とし、ライブラリの節に記載した生成コマンドの参照先と出力先をそろえる。
-- Playwrightのテスト探索先は、`src/shared/test/e2e/`を指定する。
+- Playwrightのテスト探索先は、E2Eを`src/shared/test/e2e/`、配信後の疎通確認を`src/shared/test/smoke/`とし、設定ファイルを分ける。
 - 単体・結合テストの探索先は、各領域の配置に合わせて指定する。
 
 ### フォルダ構成の移行時に確認すること
@@ -5119,6 +5121,8 @@ flowchart TD
       - PRで変えた`AuctionRoom`のコードはプレビューでは動かないため、入札・即時購入・精算はstagingで確認する。
   - 静的ファイルの設定と互換性設定は、staging用のWorker設定と同じにする。
   - `OPS_METRICS`は、stagingと同じデータセットへ接続する。
+  - Cron Triggersは設定せず、共有D1の補完はstagingのCronに任せる。
+    - `cf previews deploy`は、Cron Triggersのあるプレビューを受け付けないためである。
   - プレビューの作成・更新・削除とWorkerのsecretの操作は、同じstagingのWorkerを対象にする。
   - stagingでは`previewUrls: true`を明示する。
 
@@ -5266,11 +5270,16 @@ flowchart TD
 - D1を過去の時点へ戻す場合は、戻す時点より後の精算の記録を引き継ぐ。
   - 記録が失われると、引き落としが済んだオークションを、新しいキーでもう一度精算するためである。
   - 戻す前に、APIの要求、Cron、AuctionRoomのアラームの処理を止める。
+    - 空のD1につないだバージョンを一時的に配信して止め、元のバージョンへ戻して再開する。
+    - 動作中のAuctionRoomもすぐに切り替わるように、配信では`--durable-objects-code-update-mode immediate`を指定する。
+    - 停止は、Pointsの再送保証の1日より十分短くする。
   - 戻す前に、次の行を控える。
     - 戻す時点より後に作成・更新された`settlement`の行と、その精算に使う`auction`・`bid`の行
     - `user`と`account`のすべての行
       - 古いRefresh Tokenに戻ると、開催中のオークションの入札者が認可無効で除かれるためである。
-  - 戻した後に、控えにない`account`の行と、`session`のすべての行を削除する。
+  - 戻した後に、戻した時点より後のマイグレーションを適用し直す。
+    - 表の構造も、戻した時点のものに戻るためである。
+  - 続けて、控えにない`account`の行と、`session`のすべての行を削除する。
     - 解除したAccounts連携と、退会やログイン停止で失効させたセッションが、復活しないようにするためである。
     - 同じAccountsユーザーをつなぎ直していると、古い行が残ったままでは、一意制約により控えた行を書き戻せないためでもある。
     - 利用者には、もう一度ログインしてもらう。
@@ -5614,3 +5623,5 @@ flowchart TD
 - 入札と即時購入の画面は、支払名義の固定後も`pointsConnectionId`を送り、再試行を二重に受け付けないようにする。
 - 元の画面へ戻るために保存したパスを、アカウントの切り替え・ログアウト・退会のときにも消す。
 - 確定の応答を受け取れなかった場合の案内を加える。
+- PRプレビューにはCron Triggersを設定しない。
+- D1を過去の時点へ戻すときの処理の止め方と、マイグレーションの適用し直しを加える。

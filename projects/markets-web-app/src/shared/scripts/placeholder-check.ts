@@ -1,7 +1,6 @@
-import { readdir, readFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
-
 import type { Plugin } from "vite-plus";
+
+import { readBuiltWorker, readStaticFiles, type StaticFile } from "./built-worker.ts";
 
 /** 運営者が公開の前に確定する、仮の窓口メール。 */
 const EMAIL = "privacy@example.invalid";
@@ -29,30 +28,19 @@ export function placeholderCheck(): Plugin {
     buildApp: {
       order: "post",
       async handler(builder) {
-        const { mode, logger, root } = builder.config;
-        const directory = resolve(root, builder.environments.client!.config.build.outDir);
-        const paths = (await readdir(directory, { recursive: true })).filter((path) =>
-          /\.(html|js)$/.test(path),
-        );
-        const placeholders = findPlaceholders(
-          await Promise.all(
-            paths.sort().map(async (path) => ({
-              path,
-              content: await readFile(join(directory, path), "utf8"),
-            })),
-          ),
-        );
+        const { directory, appEnv } = await readBuiltWorker(builder);
+        const placeholders = findPlaceholders(await readStaticFiles(directory, /\.(html|js)$/));
         if (placeholders.length === 0) return;
         const message = `仮の値が残っています。公開の前に、src/frontend/content/の本文で確定してください。\n${placeholders.join("\n")}`;
-        if (mode === "production") throw new Error(message);
-        logger.warn(message);
+        if (appEnv === "production") throw new Error(message);
+        builder.config.logger.warn(message);
       },
     },
   };
 }
 
 /** 仮の値を、`ファイル: 値`の形で並べる。 */
-export function findPlaceholders(files: readonly { path: string; content: string }[]): string[] {
+export function findPlaceholders(files: readonly StaticFile[]): string[] {
   return files.flatMap(({ path, content }) =>
     [EMAIL, ...(LEGAL_FILE_PATTERN.test(path) ? [EFFECTIVE_DATE] : [])]
       .filter((placeholder) => content.includes(placeholder))

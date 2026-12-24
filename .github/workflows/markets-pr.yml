@@ -1,0 +1,171 @@
+# MarketsのPRの検査と、stagingのWorker配下のPRプレビュー（Worker Previews）の配信・削除。
+# 仕様：projects/markets-web-app/docs/specification/v0.2.1/details/all.ja.md#テスト環境の認証とprプレビュー
+name: Markets PR
+
+# `paths`で絞ると、Marketsに関係しないPRで必須検査が報告されず、取り込めなくなる。
+# そのため、すべてのPRで動かし、`changes`で対象を決める。
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+
+permissions:
+  contents: read
+
+# 同じPRの新しい実行が来たら、古い検査と配信を止める。
+# PRを閉じたときも、途中の配信を止めてから削除する。
+concurrency:
+  group: markets-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: Find Markets changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      markets: ${{ steps.files.outputs.markets }}
+    steps:
+      - name: Look for files that affect Markets
+        id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          files="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)')"
+          # markets-deploy.ymlの`paths`と同じ範囲にする。
+          pattern='^(projects/markets-web-app/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|\.node-version$|vite\.config\.ts$|\.github/workflows/markets-)'
+          if grep -E "$pattern" <<< "$files"; then
+            echo "markets=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "markets=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  validate:
+    name: Validate
+    needs: changes
+    if: github.event.action != 'closed' && needs.changes.outputs.markets == 'true'
+    uses: ./.github/workflows/markets-validate.yml
+
+  # ブランチ保護の必須検査には、このジョブの名前を登録する。
+  required:
+    name: Markets required
+    needs: [changes, validate]
+    if: always() && github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require a successful validation when Markets is affected
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          MARKETS: ${{ needs.changes.outputs.markets }}
+          VALIDATE_RESULT: ${{ needs.validate.result }}
+        run: |
+          echo "changes: ${CHANGES_RESULT}, markets: ${MARKETS}, validate: ${VALIDATE_RESULT}"
+          [[ "$CHANGES_RESULT" == "success" ]]
+          [[ "$MARKETS" == "false" || "$VALIDATE_RESULT" == "success" ]]
+
+  deploy:
+    name: Deploy Markets PR preview
+    needs: validate
+    # forkのPRには配信用の資格情報を渡さない。
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment:
+      name: web-app-staging
+      url: ${{ steps.preview.outputs.origin }}
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      CF_SEND_TELEMETRY: "false"
+      # `cloudflare.config.ts`が、プレビューの画面のURLを組み立てる。
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: projects/markets-web-app
+    steps:
+      - name: Check out the validated commit
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Vite+
+        uses: voidzero-dev/setup-vp@v1.23.1
+        with:
+          working-directory: projects/markets-web-app
+          node-version-file: ../../.node-version
+          cache: true
+          cache-dependency-path: ../../pnpm-lock.yaml
+
+      - name: Generate the OpenAPI document
+        run: pnpm run openapi:generate
+
+      # 共有テストD1のマイグレーションは、test/*の配信で適用する。
+      - name: Deploy Markets PR preview
+        id: preview
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          pnpm exec cf previews deploy --preview-name "markets-pr-${PR_NUMBER}"
+          origin="$(jq -er '.env.APP_ORIGIN.value' .cloudflare/output/v1/workers/default/worker.config.json)"
+          echo "origin=${origin}" >> "$GITHUB_OUTPUT"
+
+      - name: Smoke test Markets PR preview
+        env:
+          SMOKE_BASE_URL: ${{ steps.preview.outputs.origin }}
+        run: pnpm run test:smoke --project staging --retries=2
+
+      - name: Show the preview URL on the PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIEW_ORIGIN: ${{ steps.preview.outputs.origin }}
+        run: |
+          body="Markets Preview: ${PREVIEW_ORIGIN}"
+          echo "$body" >> "$GITHUB_STEP_SUMMARY"
+          comments="repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments"
+          comment_url="$(gh api "$comments" --paginate --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("Markets Preview: "))) | .url')"
+          # 同じPRではURLが変わらないため、コメントは1件だけにする。
+          if [[ -z "$comment_url" ]]; then
+            gh api "$comments" --raw-field body="$body" --silent
+          fi
+
+  delete:
+    name: Delete Markets PR preview
+    needs: changes
+    if: >-
+      github.event.action == 'closed'
+      && needs.changes.outputs.markets == 'true'
+      && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: web-app-staging
+    env:
+      CF_SEND_TELEMETRY: "false"
+    defaults:
+      run:
+        shell: bash
+        working-directory: projects/markets-web-app
+    steps:
+      - name: Check out the closed pull request
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Vite+
+        uses: voidzero-dev/setup-vp@v1.23.1
+        with:
+          working-directory: projects/markets-web-app
+          node-version-file: ../../.node-version
+          cache: true
+          cache-dependency-path: ../../pnpm-lock.yaml
+
+      # 対象のプレビューだけを消し、共有テストD1とstaging本体は残す。
+      - name: Delete Markets PR preview
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: pnpm exec cf previews delete "markets-pr-${PR_NUMBER}" --worker markets-worker-staging --force

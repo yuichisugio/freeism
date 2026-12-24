@@ -1,71 +1,69 @@
-# Markets Webアプリ
+# Freeism Markets
 
-`markets.freeism.app` のフロントエンドとバックエンドを管理するWebアプリです。
+Freeism Pointsの評価軸ポイントを使うオークションのWebアプリです。
+出品、入札、即時購入、精算、落札証明を扱い、残高と評価軸はPointsが管理します。
 
-## 責務
+## 構成
 
-- 商材情報を含むAuctionの作成、入札、落札、落札証明
-- Auction単位のDurable ObjectとHibernation WebSocket
-- Settlement WorkflowによるPoints予約、確定、解放の連携
-- Markets自身の独立アカウントとPointsアカウントの明示連携
+- 1つのCloudflare Workerで、画面の静的ファイルとAPIを配信します。
+- データはD1、オークションごとの進行と配信はDurable Objectの`AuctionRoom`、5分ごとの補完はCronが担います。
+- 画面はTanStack Start、APIはHono、認証はBetter Auth、DBの操作はDrizzleで作ります。
 
-出品はAuction作成を意味し、独立したListing resourceは持ちません。Marketsはポイント残高、評価軸、FIX、ポイント台帳を所有しません。Taskとグループ機能はv0.2では実装しません。
+| 場所                   | 内容                                    |
+| ---------------------- | --------------------------------------- |
+| `src/frontend/`        | 画面                                    |
+| `src/backend/`         | API、処理手順、計算ルール、外部との接続 |
+| `src/shared/`          | 共通の型と計算、配信の補助、E2E         |
+| `cloudflare.config.ts` | 環境ごとのWorkerの構成                  |
 
-## 技術方針
+詳しくは、仕様の[フォルダ構成](../specification/v0.2.1/details/all.ja.md#フォルダ構成)と[デプロイ設定](../specification/v0.2.1/details/all.ja.md#デプロイ設定)を参照してください。
 
-- Cloudflare Workers、Workers Static Assets、D1
-- Auction単位のDurable Objects、Hibernation WebSocket、Workflows
-- Hono、Drizzle、Better Auth
-- TanStack Start、Vite+
-- SPAとSSGを使用し、runtime SSRとServer Functionsは使用しない
+## 手元で動かす
 
-## ドキュメント
-
-- [Webアプリ横断仕様](../../../../docs/web-app/README.md)
-- [v0.1履歴](../specification/v0.1/index.ja.md)
-- [v0.2仕様](../specification/v0.2/index.ja.md)
-- [v0.3候補](../specification/v0.3/main.md)
-- [v0.2実装plan](../plan/v0.2-implementation.md)
-- [複数Points提供先の接続設計](../plan/multiple-points-providers.md)
-- [旧資料の移設manifest](../../../../docs/web-app/doc-migration-manifest.md)
-
-## 開発環境
-
-初期化、開発、テスト、デプロイのコマンドは、このプロジェクトの `package.json` にある scripts を参照してください。
-
-## Points 提供先の準備
-
-接続する環境の D1 migration を先に適用します。Markets は `0015_markets-admin-role.sql` と `0016_multi-points-providers.sql` を含む全未適用分を、Freeism Points は `0025_points_dpop.sql` を含む全未適用分を適用します。staging の例は次のとおりです。
+Node.jsは`.node-version`、pnpmはリポジトリ直下の`package.json`のバージョンを使います。
+コマンドは`projects/markets-web-app`で実行します。
 
 ```bash
-cd projects/markets-web-app
-pnpm exec wrangler d1 migrations apply DB --env staging --remote --config wrangler.jsonc
-cd ../points-web-app
-pnpm exec wrangler d1 migrations apply DB --env staging --remote --config wrangler.jsonc
+pnpm install
+pnpm run openapi:generate
+pnpm run types:worker
+pnpm run db:migrate:local
+pnpm run dev:sample
 ```
 
-production でも両アプリのコマンドを `--env production` に替えて適用します。対象環境を確認してから実行してください。
+`http://localhost:3001`で、見本データと偽のPoints・Accounts・ログイン先につないだアプリが動きます。
+見本データを入れ直すときは`pnpm run dev:sample --reset`を実行します。
 
-Markets に、環境ごとに生成したランダムな32 byte鍵をbase64化した `POINTS_KEY_ENCRYPTION_KEY` を secret として設定します。staging と production にはそれぞれ別の値を登録してください。リポジトリのルートから実行し、値は対話入力します。
+実際のPoints・Accountsにつなぐときは、次の準備をしてから`pnpm run dev`を実行します。
 
-```bash
-cd projects/markets-web-app
-pnpm exec wrangler secret put POINTS_KEY_ENCRYPTION_KEY --env staging --config wrangler.jsonc
-pnpm exec wrangler secret put POINTS_KEY_ENCRYPTION_KEY --env production --config wrangler.jsonc
-```
+1. [`.env.example`](../../.env.example)を`.env.local`へ複製し、値を設定します。
+2. 接続先へOAuthクライアントを登録し、Client IDを`cloudflare.config.ts`の`development`に書きます。
 
-## Markets ADMIN の初期付与
+## 検査
 
-Markets の Better Auth `user.role` に `admin` を含む利用者だけが提供先管理と精算の手動 retry を実行できます。migration 適用後、対象利用者が Markets にログインして `user.id` が確定したら、運用者がリポジトリのルートから次の SQL を実行します。`REPLACE_WITH_USER_ID` をその `user.id` に置き換えてください。DB 名は `wrangler.jsonc` の staging=`markets-staging`、production=`markets-production` に対応します。
+| コマンド                    | 内容                                                              |
+| --------------------------- | ----------------------------------------------------------------- |
+| `pnpm run check`            | 書式、静的解析、型                                                |
+| `pnpm run knip`             | 使っていないファイル、export、依存                                |
+| `pnpm run test`             | 計算、画面、Workers内の単体テスト                                 |
+| `pnpm run test:contract`    | PointsのOpenAPIとの契約テスト                                     |
+| `pnpm run test:integration` | ビルドした成果物の結合テスト                                      |
+| `pnpm run test:e2e`         | ビルドした成果物のE2E。インストール済みのGoogle Chromeを使う      |
+| `pnpm run test:smoke`       | 配信後の疎通確認。`SMOKE_BASE_URL`と`--project`で配信先を指定する |
 
-```bash
-cd projects/markets-web-app
-pnpm exec wrangler d1 execute markets-staging --env staging --remote --command "UPDATE \"user\" SET role = 'admin' WHERE id = 'REPLACE_WITH_USER_ID'"
-pnpm exec wrangler d1 execute markets-staging --env staging --remote --command "SELECT id, role FROM \"user\" WHERE id = 'REPLACE_WITH_USER_ID'"
-```
+E2Eは`localhost:3000`〜`3003`を使うため、開発サーバーを止めてから実行します。
 
-production に付与する場合は両コマンドの DB 名を `markets-production`、`--env` を `production` に置き換えます。対象 DB と利用者 ID を確認してから実行します。
+## 生成
 
-## Points 提供先の登録
+| コマンド                     | 使うとき                                            |
+| ---------------------------- | --------------------------------------------------- |
+| `pnpm run types:worker`      | `cloudflare.config.ts`を変えたとき                  |
+| `pnpm run db:generate`       | `src/backend/infrastructure/db/schema/`を変えたとき |
+| `pnpm run auth:generate`     | Better Authの設定を変えたとき                       |
+| `pnpm run licenses:generate` | 依存を変えたとき                                    |
 
-Markets ADMIN は `/admin/points-connections` で提供先 origin を登録し、表示された公開 JWK Set と2件の callback URL を提供先の OAuth Client に登録します。URL は各環境の `APP_ORIGIN` に `/api/points-connection/callback`（link）と `/api/points-connection/unlink/callback`（unlink）を付けたものです。提供先から発行された Client ID を Markets に入力し、有効化時の実トークン取得で接続を確認します。
+## 配信
+
+`test/*`へのpushで共有テスト環境へ、`main`へのpushで本番へ、検査の後に自動で配信します。
+PRには、検査の後にプレビューを配信し、URLをコメントします。
+最初の配信の準備と切り戻しは[配信の手順](../operations/deployment.ja.md)、復旧や監視は[保守の手順](../operations/maintenance.ja.md)を参照してください。

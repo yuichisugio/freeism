@@ -35,7 +35,8 @@ const vite = await createServer({
 });
 await vite.listen();
 const proxy = await startFrontProxy(VITE_PORT);
-const cron = setInterval(runCron, CRON_INTERVAL_MS);
+// 設定の変更でアプリを起動し直している間の失敗では、サーバーを止めない。
+const cron = setInterval(() => void runCron().catch(console.error), CRON_INTERVAL_MS);
 console.log(`${APP_ORIGIN} を起動しました。`);
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {

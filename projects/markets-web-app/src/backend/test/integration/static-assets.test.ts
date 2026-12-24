@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import { createTestServer } from "@cloudflare/test-server";
 import { bindings } from "cf/config";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
@@ -53,3 +55,58 @@ describe("画面と静的ファイルの配信", () => {
     });
   });
 });
+
+/** @see ../../../../docs/specification/v0.2.1/details/all.ja.md#セキュリティヘッダー */
+describe("静的配信のセキュリティヘッダー", () => {
+  it.each(["/", "/auctions/abc", "/terms", "/privacy", "/help", "/docs", "/licenses"])(
+    "%sのインラインスクリプトは、すべてCSPのハッシュと一致する",
+    async (path) => {
+      const response = await server.fetch(path);
+      const scripts = [
+        ...(await response.text()).matchAll(/<script(?![^>]* src=)[^>]*>(.*?)<\/script>/gs),
+      ];
+      expect(scripts.length).toBeGreaterThan(0);
+      const policy = response.headers.get("Content-Security-Policy");
+      for (const [, script] of scripts) {
+        expect(policy).toContain(
+          `'sha256-${createHash("sha256").update(script!).digest("base64")}'`,
+        );
+      }
+    },
+  );
+
+  it("CSPのハッシュを除き、画面とJavaScriptに、APIと同じセキュリティヘッダーを付ける", async () => {
+    const page = await server.fetch("/");
+    const scriptPath = /src="(\/assets\/[^"]+\.js)"/.exec(await page.text())![1]!;
+    const [script, api] = await Promise.all([
+      server.fetch(scriptPath),
+      server.fetch("/api/v1/unknown"),
+    ]);
+    const expected = securityHeadersOf(api);
+    expect(expected).toHaveProperty("strict-transport-security");
+    expect(securityHeadersOf(page)).toEqual(expected);
+    expect(securityHeadersOf(script)).toEqual(expected);
+  });
+
+  it("公開プロフィールの画面だけに、検索結果へ載せない指定を付ける", async () => {
+    const [profile, auction] = await Promise.all([
+      server.fetch("/users/abc"),
+      server.fetch("/auctions/abc"),
+    ]);
+    expect(profile.headers.get("X-Robots-Tag")).toBe("noindex");
+    expect(auction.headers.has("X-Robots-Tag")).toBe(false);
+  });
+});
+
+/** 応答ごとに変わるヘッダーとCSPのハッシュを除いた、セキュリティヘッダー。 */
+function securityHeadersOf({ headers }: { headers: Iterable<[string, string]> }) {
+  return Object.fromEntries(
+    [...headers]
+      .filter(([name]) =>
+        /^(content-security|cross-origin|origin-agent|permissions|referrer|strict-|x-(?!request-id))/.test(
+          name,
+        ),
+      )
+      .map(([name, value]) => [name, value.replaceAll(/ 'sha256-[^']+'/g, "")]),
+  );
+}

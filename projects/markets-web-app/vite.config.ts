@@ -8,6 +8,7 @@ import { configDefaults, defineConfig } from "vite-plus";
 import { TEST_SECRETS } from "./src/backend/test/support/test-secrets.ts";
 import { openApiAsset } from "./src/shared/scripts/openapi-asset.ts";
 import { placeholderCheck } from "./src/shared/scripts/placeholder-check.ts";
+import { staticHeaders } from "./src/shared/scripts/static-headers.ts";
 
 /**
  * D1のマイグレーションの置き場所。
@@ -54,6 +55,7 @@ export default defineConfig({
         react(),
         tailwindcss(),
         openApiAsset(),
+        staticHeaders(),
         placeholderCheck(),
       ],
   // Google・GitHubのcallbackに登録したローカルのoriginに合わせる。

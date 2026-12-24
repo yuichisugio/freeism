@@ -5,17 +5,23 @@
   "type": "module",
   "scripts": {
     "dev": "vp dev",
+    "dev:sample": "tsx src/shared/test/support/dev-server.ts",
     "build": "pnpm run openapi:generate && vp build --mode development",
+    "build:staging": "pnpm run openapi:generate && vp build --mode staging",
+    "build:production": "pnpm run openapi:generate && vp build --mode production",
     "check": "vp check --deny-warnings",
     "knip": "knip",
     "test": "vp test --project unit --project frontend --project worker",
     "test:contract": "pnpm --filter @freeism/points-web-app run openapi:generate && vp test --project contract",
     "test:integration": "pnpm run build && vp test --project integration --no-file-parallelism",
     "test:e2e": "pnpm run build && playwright test",
+    "test:smoke": "playwright test --config playwright.smoke.config.ts",
     "openapi:generate": "tsx src/backend/scripts/generate-openapi.ts",
     "licenses:generate": "tsx src/frontend/scripts/generate-licenses.ts",
     "auth:generate": "auth generate --config src/backend/infrastructure/auth/auth-cli.ts --adapter drizzle --dialect sqlite --output src/backend/infrastructure/db/schema/auth.ts --yes",
     "db:generate": "drizzle-kit generate",
+    "db:migrate:local": "cf d1 migrations apply 00000000-0000-4000-8000-000000000001 --local --dir src/backend/infrastructure/db/drizzle",
+    "keys:generate": "tsx src/backend/scripts/generate-client-keys.ts",
     "types:worker": "cf workers types"
   },
   "dependencies": {

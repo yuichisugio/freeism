@@ -36,6 +36,11 @@ export async function startFrontProxy(targetPort: number): Promise<Server> {
       response.destroy();
       return;
     }
+    // 応答を待つ間に、画面の移動で接続が閉じている。
+    if (response.destroyed) {
+      upstream.destroy();
+      return;
+    }
     const { headers } = upstream;
     if (headers.location) headers.location = headers.location.replace(APP_ORIGIN, browserOrigin);
     if (!isOAuthStart || !headers["content-type"]?.includes("json")) {

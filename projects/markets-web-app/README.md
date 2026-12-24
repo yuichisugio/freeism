@@ -1,11 +1,9 @@
 # markets-web-app
 
-`markets.freeism.app`のフロントエンドとバックエンドを管理するプロジェクトです。
+`markets.freeism.app`のフロントエンドとバックエンドです。
 
-- [日本語ドキュメント](./docs/readme/README.ja.md)
-- [v0.2仕様](./docs/specification/v0.2/index.ja.md)
-- [v0.2実装計画](./docs/plan/v0.2-implementation.md)
-- [複数Points提供先の接続設計](./docs/plan/multiple-points-providers.md)
-- [横断仕様](../../docs/web-app/README.md)
-
-現時点では仕様・計画の分割までを完了しています。実装は横断migration planとMarkets実装planに従ってgreenfieldで追加します。
+- [概要と開発の手順](./docs/readme/README.ja.md)
+- [仕様（v0.2.1）](./docs/specification/v0.2.1/index.ja.md)
+- [実装計画（v0.2.1）](./docs/plan/v0.2.1.md)
+- [配信の手順](./docs/operations/deployment.ja.md)
+- [保守の手順](./docs/operations/maintenance.ja.md)

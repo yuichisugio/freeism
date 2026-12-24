@@ -8,18 +8,19 @@ function generatePrivateKeyJwk(kid: string) {
   return { ...privateKey.export({ format: "jwk" }), kid, alg: "EdDSA", use: "sig" };
 }
 
+const POINTS_CLIENT_KEYS = {
+  clientPrivateKeyJwk: generatePrivateKeyJwk("points-client"),
+  dpopPrivateKeyJwk: generatePrivateKeyJwk("points-dpop"),
+};
+
 /**
  * テストで使うWorkerのsecret。
  * 実行のたびに鍵を作り、実際の資格情報は使わない。
+ * 配信用のビルドの結合テストでも使うため、Pointsの鍵は、ローカルと配信先の接続先の両方に用意する。
  */
 export const TEST_SECRETS = {
   BETTER_AUTH_SECRETS: "1:test-only-secret-that-is-longer-than-32-characters",
-  POINTS_PROVIDER_KEYS: JSON.stringify({
-    local: {
-      clientPrivateKeyJwk: generatePrivateKeyJwk("points-client"),
-      dpopPrivateKeyJwk: generatePrivateKeyJwk("points-dpop"),
-    },
-  }),
+  POINTS_PROVIDER_KEYS: JSON.stringify({ local: POINTS_CLIENT_KEYS, freeism: POINTS_CLIENT_KEYS }),
   ACCOUNTS_PROVIDER_KEYS: JSON.stringify({
     clientPrivateKeyJwk: generatePrivateKeyJwk("accounts-client"),
     dpopPrivateKeyJwk: generatePrivateKeyJwk("accounts-dpop"),

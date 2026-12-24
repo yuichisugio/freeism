@@ -4,7 +4,7 @@ import * as entrypoint from "./src/backend/server.ts" with { type: "cf-worker" }
 
 /**
  * 運営者がまだ決めていない値。
- * D1の作成と、PointsとAccountsへのOAuthクライアントの登録の後に、実際の値へ替える。
+ * CloudflareのアカウントとD1の用意と、PointsとAccountsへのOAuthクライアントの登録の後に、実際の値へ替える。
  */
 const UNSET = "UNSET";
 
@@ -15,7 +15,6 @@ const ENVIRONMENTS = {
   development: {
     workerName: "markets-worker",
     origin: "http://localhost:3001",
-    oauthProxyProductionUrl: "http://localhost:3001",
     databaseId: "00000000-0000-4000-8000-000000000001",
     rateLimitNamespace: "2101",
     opsMetricsDataset: "markets_ops_local",
@@ -36,7 +35,6 @@ const ENVIRONMENTS = {
   staging: {
     workerName: "markets-worker-staging",
     origin: "https://staging.markets.freeism.app",
-    oauthProxyProductionUrl: "https://staging.markets.freeism.app",
     databaseId: UNSET,
     rateLimitNamespace: "2102",
     opsMetricsDataset: "markets_ops_staging",
@@ -57,7 +55,6 @@ const ENVIRONMENTS = {
   production: {
     workerName: "markets-worker-production",
     origin: "https://markets.freeism.app",
-    oauthProxyProductionUrl: "https://markets.freeism.app",
     databaseId: UNSET,
     rateLimitNamespace: "2103",
     opsMetricsDataset: "markets_ops_production",
@@ -77,15 +74,26 @@ const ENVIRONMENTS = {
   },
 };
 
+/** PRプレビューのURLに使う、`workers.dev`のサブドメイン。 */
+const PREVIEW_WORKERS_SUBDOMAIN = "kyogoku";
+
 /**
  * Cloudflareの構成。
  * テストの`mode`（`test`）は、ローカルと同じ値を使う。
+ * PRプレビューは、`mode`にかかわらず、画面のURLとCronのほかはstagingと同じ値を使う。
  * @see ./docs/specification/v0.2.1/details/all.ja.md#環境と配信先
+ * @see ./docs/specification/v0.2.1/details/all.ja.md#テスト環境の認証とprプレビュー
  */
-export default defineConfig(({ mode }) => {
-  const appEnv = mode === "staging" || mode === "production" ? mode : "development";
+export default defineConfig(({ mode, isPreview }) => {
+  const deployMode = isPreview ? "staging" : mode;
+  const appEnv =
+    deployMode === "staging" || deployMode === "production" ? deployMode : "development";
   const environment = ENVIRONMENTS[appEnv];
+  const appOrigin = isPreview
+    ? `https://markets-pr-${process.env.PR_NUMBER}-${environment.workerName}.${PREVIEW_WORKERS_SUBDOMAIN}.workers.dev`
+    : environment.origin;
   return {
+    accountId: UNSET,
     worker: {
       name: environment.workerName,
       entrypoint,
@@ -108,6 +116,7 @@ export default defineConfig(({ mode }) => {
       env: {
         ASSETS: bindings.assets(),
         DB: bindings.d1({ id: environment.databaseId }),
+        // `worker`で名指しするため、PRプレビューからも、stagingの`AuctionRoom`につながる。
         AUCTION_ROOMS: bindings.durableObject({
           worker: environment.workerName,
           exportName: "AuctionRoom",
@@ -118,14 +127,18 @@ export default defineConfig(({ mode }) => {
         }),
         OPS_METRICS: bindings.analyticsEngineDataset({ name: environment.opsMetricsDataset }),
         APP_ENV: bindings.text(appEnv),
-        APP_ORIGIN: bindings.text(environment.origin),
-        APP_HOST: bindings.text(new URL(environment.origin).host),
-        OAUTH_PROXY_PRODUCTION_URL: bindings.text(environment.oauthProxyProductionUrl),
+        APP_ORIGIN: bindings.text(appOrigin),
+        APP_HOST: bindings.text(new URL(appOrigin).host),
+        OAUTH_PROXY_PRODUCTION_URL: bindings.text(environment.origin),
         POINTS_PROVIDERS: bindings.json(environment.pointsProviders),
         ACCOUNTS_ORIGIN: bindings.text(environment.accountsOrigin),
         ACCOUNTS_CLIENT_ID: bindings.text(environment.accountsClientId),
-        // stagingとPRプレビューだけが、PRプレビューのoriginを許可する。
-        ...(appEnv === "staging" && { PREVIEW_WORKERS_SUBDOMAIN: bindings.text("kyogoku") }),
+        // stagingとPRプレビューだけが、PRプレビューのoriginを許可し、画面にBASIC認証を求める。
+        ...(appEnv === "staging" && {
+          PREVIEW_WORKERS_SUBDOMAIN: bindings.text(PREVIEW_WORKERS_SUBDOMAIN),
+          BASIC_AUTH_USERNAME: bindings.secret(),
+          BASIC_AUTH_PASSWORD: bindings.secret(),
+        }),
         BETTER_AUTH_SECRETS: bindings.secret(),
         POINTS_PROVIDER_KEYS: bindings.secret(),
         ACCOUNTS_PROVIDER_KEYS: bindings.secret(),
@@ -137,7 +150,8 @@ export default defineConfig(({ mode }) => {
       },
       exports: { AuctionRoom: exports.durableObject({ storage: "sqlite" }) },
       // 通知を取りこぼしたAuctionRoomを起こし、期限の切れた記録を消す。
-      triggers: [triggers.scheduled({ schedule: "*/5 * * * *" })],
+      // `cf previews deploy`は、Cronのあるプレビューを受け付けない。
+      triggers: isPreview ? [] : [triggers.scheduled({ schedule: "*/5 * * * *" })],
     },
   };
 });
