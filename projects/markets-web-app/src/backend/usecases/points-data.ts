@@ -22,7 +22,7 @@ export async function fetchOwnPointsData<Data>(
 // --------------------------------------------------
 
 /** Pointsから取得できなかった理由を、業務の失敗に変える。 */
-function toUseCaseError(failure: PointsFailure): UseCaseError {
+export function toUseCaseError(failure: PointsFailure): UseCaseError {
   if (failure.outcome === "LINK_REQUIRED") return new UseCaseError("POINTS_LINK_REQUIRED");
   const { retryAfter, cause } = failure;
   return new UseCaseError("DEPENDENCY_UNAVAILABLE", { retryAfter }, { cause });

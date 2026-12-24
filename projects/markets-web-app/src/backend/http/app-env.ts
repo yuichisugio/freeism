@@ -3,6 +3,8 @@ import type { RequestIdVariables } from "hono/request-id";
 import type { ApiErrorCode } from "../../shared/contracts/error-codes.ts";
 import type { AccountsConnectionRepository } from "../usecases/ports/accounts-connection-repository.ts";
 import type { AccountsGateway } from "../usecases/ports/accounts-gateway.ts";
+import type { AuctionRepository } from "../usecases/ports/auction-repository.ts";
+import type { AuctionViewRepository } from "../usecases/ports/auction-view-repository.ts";
 import type { AuditLog } from "../usecases/ports/audit-log.ts";
 import type { IdempotencyResultRepository } from "../usecases/ports/idempotency-result-repository.ts";
 import type { Logger } from "../usecases/ports/logger.ts";
@@ -10,6 +12,7 @@ import type { Metrics } from "../usecases/ports/metrics.ts";
 import type { PointsConnectionRepository } from "../usecases/ports/points-connection-repository.ts";
 import type { PointsGateway } from "../usecases/ports/points-gateway.ts";
 import type { PointsProvider } from "../usecases/ports/points-provider.ts";
+import type { WatchlistRepository } from "../usecases/ports/watchlist-repository.ts";
 import type { Auth } from "../infrastructure/auth/auth.ts";
 import type { ConsumeRateLimit } from "../infrastructure/ratelimit/rate-limiter.ts";
 import type { Viewer } from "./auth/viewer-middleware.ts";
@@ -31,6 +34,9 @@ export interface Dependencies {
   pointsGateway: PointsGateway;
   accountsConnections: AccountsConnectionRepository;
   accountsGateway: AccountsGateway;
+  auctions: AuctionRepository;
+  auctionViews: AuctionViewRepository;
+  watchlist: WatchlistRepository;
 }
 
 /** `/api/*`の全経路で使うHonoの環境型。 */

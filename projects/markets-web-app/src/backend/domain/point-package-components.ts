@@ -2,6 +2,22 @@ import BigNumber from "bignumber.js";
 
 import { AMOUNT_UNIT } from "../../shared/utils/amount.ts";
 
+/**
+ * オークションに保存する計算条件を構成する、評価軸1件分の割合と表示名。
+ * 配列の順を表示順とする。
+ */
+export interface PointPackageComponent {
+  evaluationCriterionId: string;
+  /** パッケージを展開した後の割合。 */
+  weight: number;
+  /** 取得時の最小単位。 */
+  minimumUnit: string;
+  /** 取得時の即決の許可。 */
+  buyNowEnabled: boolean;
+  /** 公開表示名。非公開の評価軸では`null`とする。 */
+  publicName: string | null;
+}
+
 interface WeightedCriterion {
   evaluationCriterionId: string;
   weight: number;
@@ -11,7 +27,7 @@ interface WeightedCriterion {
  * 出品者が重みを付けて指定した、パッケージか評価軸。
  * 評価軸を直接指定した場合は、その評価軸だけを`components`に入れる。
  */
-interface PointsItemSelection<T extends WeightedCriterion> {
+export interface PointsItemSelection<T extends WeightedCriterion> {
   weight: number;
   components: readonly T[];
 }

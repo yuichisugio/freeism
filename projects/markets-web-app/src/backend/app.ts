@@ -11,8 +11,12 @@ import { auditAdminOperation } from "./http/middleware/audit-middleware.ts";
 import { betterAuthRetryAfter, commonRateLimit } from "./http/middleware/rate-limit-middleware.ts";
 import { problemResponse } from "./http/problem-details.ts";
 import { accountsConnectionRoutes } from "./http/routes/accounts-connection-routes.ts";
+import { auctionImportRoutes } from "./http/routes/auction-import-routes.ts";
+import { auctionRoutes } from "./http/routes/auction-routes.ts";
+import { auctionViewRoutes } from "./http/routes/auction-view-routes.ts";
 import { pointsConnectionRoutes } from "./http/routes/points-connection-routes.ts";
 import { pointsProviderRoutes } from "./http/routes/points-provider-routes.ts";
+import { watchlistRoutes } from "./http/routes/watchlist-routes.ts";
 import { AccountsApi } from "./infrastructure/accounts/accounts-api.ts";
 import { createAuth } from "./infrastructure/auth/auth.ts";
 import {
@@ -21,8 +25,11 @@ import {
 } from "./infrastructure/auth/oauth-client-config.ts";
 import { createTokenCipher } from "./infrastructure/auth/token-cipher.ts";
 import { D1AccountsConnectionRepository } from "./infrastructure/db/repositories/accounts-connection-repository.ts";
+import { D1AuctionRepository } from "./infrastructure/db/repositories/auction-repository.ts";
+import { D1AuctionViewRepository } from "./infrastructure/db/repositories/auction-view-repository.ts";
 import { D1IdempotencyResultRepository } from "./infrastructure/db/repositories/idempotency-result-repository.ts";
 import { D1PointsConnectionRepository } from "./infrastructure/db/repositories/points-connection-repository.ts";
+import { D1WatchlistRepository } from "./infrastructure/db/repositories/watchlist-repository.ts";
 import { createAuditLog, createLogger } from "./infrastructure/observability/logger.ts";
 import { createMetrics } from "./infrastructure/observability/metrics.ts";
 import { PointsApi } from "./infrastructure/points/points-api.ts";
@@ -64,6 +71,9 @@ export function createDependencies(env: Env): Dependencies {
     pointsGateway: new PointsApi(pointsTokens),
     accountsConnections: new D1AccountsConnectionRepository(db),
     accountsGateway: new AccountsApi(readAccountsClient(env)),
+    auctions: new D1AuctionRepository(db),
+    auctionViews: new D1AuctionViewRepository(db),
+    watchlist: new D1WatchlistRepository(db),
   };
 }
 
@@ -104,5 +114,9 @@ function createMarketsApi() {
   return app
     .route("/", pointsProviderRoutes)
     .route("/", pointsConnectionRoutes)
-    .route("/", accountsConnectionRoutes);
+    .route("/", accountsConnectionRoutes)
+    .route("/", auctionRoutes)
+    .route("/", auctionImportRoutes)
+    .route("/", auctionViewRoutes)
+    .route("/", watchlistRoutes);
 }

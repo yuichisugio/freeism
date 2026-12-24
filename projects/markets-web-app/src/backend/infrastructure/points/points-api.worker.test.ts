@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { drizzle } from "drizzle-orm/d1";
 import { HttpResponse } from "msw";
-import { describe, expect, it } from "vite-plus/test";
+import { expect, it } from "vite-plus/test";
 
 import { createUser } from "../../test/support/auth.ts";
 import { pointsConnectionFactory } from "../../test/support/factories.ts";
@@ -54,42 +54,78 @@ const ITEM = {
   ],
 };
 
-describe.each([
-  ["getPointPackage", "/api/v1/point-packages/item-1"],
-  ["getEvaluationCriterion", "/api/v1/evaluation-criteria/item-1"],
-] as const)("%s", (operation, path) => {
-  it("現在の詳細と計算情報を返す", async () => {
-    const { points, connectionId } = await setUp();
-    network.use(
-      points.resource("QUERY", path, ({ body }) => {
-        expect(body).toEqual({});
-        return HttpResponse.json({ data: { ...ITEM, version: 1 }, meta: {} });
-      }),
-    );
+/** パッケージ`item-1`と評価軸`item-1`を、この順に取得する。 */
+const KEYS = [
+  { type: "POINT_PACKAGE", id: "item-1" },
+  { type: "EVALUATION_CRITERION", id: "item-1" },
+] as const;
+const PACKAGE_PATH = "/api/v1/point-packages/item-1";
+const CRITERION_PATH = "/api/v1/evaluation-criteria/item-1";
 
-    expect(await api[operation](connectionId, "item-1")).toEqual({
-      outcome: "SUCCEEDED",
-      data: ITEM,
-    });
-  });
+/** 成功の応答を作る。 */
+function success(name: string) {
+  return HttpResponse.json({ data: { ...ITEM, name, version: 1 }, meta: {} });
+}
 
-  it("名義から見つからなければ、障害と区別して返す", async () => {
-    const { points, connectionId } = await setUp();
-    network.use(points.resource("QUERY", path, () => problem(404, "RESOURCE_NOT_FOUND")));
+it("パッケージと評価軸の現在の詳細と計算情報を、指定した順に返す", async () => {
+  const { points, connectionId } = await setUp();
+  network.use(
+    points.resource("QUERY", PACKAGE_PATH, ({ body }) => {
+      expect(body).toEqual({});
+      return success("パッケージ");
+    }),
+    points.resource("QUERY", CRITERION_PATH, () => success("評価軸")),
+  );
 
-    expect(await api[operation](connectionId, "item-1")).toEqual({ outcome: "ITEM_NOT_FOUND" });
+  expect(await api.getItems(connectionId, KEYS)).toEqual({
+    outcome: "SUCCEEDED",
+    data: [
+      { outcome: "SUCCEEDED", data: { ...ITEM, name: "パッケージ" } },
+      { outcome: "SUCCEEDED", data: { ...ITEM, name: "評価軸" } },
+    ],
   });
 });
 
-it("展開の上限を超えたパッケージを、障害と区別して返す", async () => {
+it("見つからない項目と展開の上限を超えたパッケージを、項目ごとに区別して返す", async () => {
   const { points, connectionId } = await setUp();
   network.use(
-    points.resource("QUERY", "/api/v1/point-packages/item-1", () =>
-      problem(409, "POINT_PACKAGE_LIMIT_EXCEEDED"),
-    ),
+    points.resource("QUERY", PACKAGE_PATH, () => problem(409, "POINT_PACKAGE_LIMIT_EXCEEDED")),
+    points.resource("QUERY", CRITERION_PATH, () => problem(404, "RESOURCE_NOT_FOUND")),
   );
 
-  expect(await api.getPointPackage(connectionId, "item-1")).toEqual({
-    outcome: "PACKAGE_LIMIT_EXCEEDED",
+  expect(await api.getItems(connectionId, KEYS)).toEqual({
+    outcome: "SUCCEEDED",
+    data: [{ outcome: "PACKAGE_LIMIT_EXCEEDED" }, { outcome: "ITEM_NOT_FOUND" }],
   });
+});
+
+it("並列の要求がどれも古いAccess Tokenで拒否されても、トークンを1回だけ更新して送り直す", async () => {
+  const { points, connectionId } = await setUp();
+  const respond = ({ accessToken }: { accessToken: string }) =>
+    accessToken === points.issued[0]?.accessToken
+      ? success("更新後")
+      : problem(401, "INVALID_ACCESS_TOKEN");
+  network.use(
+    points.resource("QUERY", PACKAGE_PATH, respond),
+    points.resource("QUERY", CRITERION_PATH, respond),
+  );
+
+  expect(await api.getItems(connectionId, KEYS)).toMatchObject({
+    outcome: "SUCCEEDED",
+    data: [{ data: { name: "更新後" } }, { data: { name: "更新後" } }],
+  });
+  expect(points.tokenRequests).toHaveLength(1);
+});
+
+it.each([
+  ["認可の確定失効", () => problem(403, "ACCOUNT_CLOSED"), { outcome: "LINK_REQUIRED" }],
+  ["一時的な障害", () => problem(500, "INTERNAL_ERROR"), { outcome: "UNAVAILABLE" }],
+])("1件でも%sになれば、全体をその失敗とする", async (_name, respond, expected) => {
+  const { points, connectionId } = await setUp();
+  network.use(
+    points.resource("QUERY", PACKAGE_PATH, () => success("パッケージ")),
+    points.resource("QUERY", CRITERION_PATH, respond),
+  );
+
+  expect(await api.getItems(connectionId, KEYS)).toMatchObject(expected);
 });

@@ -4,16 +4,32 @@ import { ExternalServiceError } from "../../usecases/ports/external-service-erro
 import type {
   PointsFailure,
   PointsGateway,
+  PointsItemKey,
+  PointsItemLookup,
   PointsResult,
 } from "../../usecases/ports/points-gateway.ts";
 import { requestResource } from "../auth/oauth-client.ts";
-import type { PointsToken, PointsTokens } from "./points-tokens.ts";
+import type { PointsToken, PointsTokenResult, PointsTokens } from "./points-tokens.ts";
 
 /** 検索の1ページの件数。Pointsが受け付ける値から選ぶ。 */
 const SEARCH_PAGE_SIZE = 20;
 
 /** 本人の認可の確定失効を示す、`403`のコード。 */
 const EXPIRED_AUTHORIZATION_CODES = ["ACCOUNT_CLOSED", "INSUFFICIENT_SCOPE"];
+
+/** パッケージと評価軸の詳細を取得する経路。 */
+const ITEM_PATHS = {
+  POINT_PACKAGE: "/point-packages",
+  EVALUATION_CRITERION: "/evaluation-criteria",
+};
+
+/** 項目ごとの結果として返す、Pointsの拒否のコード。 */
+const ITEM_REJECTIONS: Partial<Record<string, "ITEM_NOT_FOUND" | "PACKAGE_LIMIT_EXCEEDED">> = {
+  RESOURCE_NOT_FOUND: "ITEM_NOT_FOUND",
+  POINT_PACKAGE_LIMIT_EXCEEDED: "PACKAGE_LIMIT_EXCEEDED",
+};
+
+type TokenSource = Pick<PointsTokens, "get" | "renew" | "expire">;
 
 /** Pointsの応答のうち、結果の判定に使う部分。 */
 interface PointsResponse {
@@ -31,9 +47,9 @@ interface PointsResponse {
  * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#pointsmarkets連携
  */
 export class PointsApi implements PointsGateway {
-  readonly #tokens: Pick<PointsTokens, "get" | "renew" | "expire">;
+  readonly #tokens: TokenSource;
 
-  constructor(tokens: Pick<PointsTokens, "get" | "renew" | "expire">) {
+  constructor(tokens: TokenSource) {
     this.#tokens = tokens;
   }
 
@@ -66,74 +82,103 @@ export class PointsApi implements PointsGateway {
     return { ...result, data: { items, ...meta } };
   }
 
-  async getPointPackage(pointsConnectionId: string, pointPackageId: string) {
-    const result = await this.#query(
-      pointsConnectionId,
-      { path: `/point-packages/${encodeURIComponent(pointPackageId)}`, body: {} },
-      itemSchema,
-      {
-        RESOURCE_NOT_FOUND: "ITEM_NOT_FOUND",
-        POINT_PACKAGE_LIMIT_EXCEEDED: "PACKAGE_LIMIT_EXCEEDED",
-      },
+  async getItems(
+    pointsConnectionId: string,
+    keys: readonly PointsItemKey[],
+  ): Promise<PointsResult<PointsItemLookup[]>> {
+    const tokens = shareTokens(this.#tokens);
+    const results = await Promise.all(
+      keys.map(({ type, id }) => {
+        const path = `${ITEM_PATHS[type]}/${encodeURIComponent(id)}`;
+        return this.#send(pointsConnectionId, { path, body: {} }, tokens);
+      }),
     );
-    return result.outcome === "SUCCEEDED" ? { ...result, data: result.data.data } : result;
+
+    const lookups: PointsItemLookup[] = [];
+    for (const result of results) {
+      if (result.outcome !== "RESPONDED") return result;
+      const { response } = result;
+      const rejection = response.code && ITEM_REJECTIONS[response.code];
+      if (rejection) {
+        lookups.push({ outcome: rejection });
+        continue;
+      }
+      const parsed = parseSuccess(response, itemSchema);
+      if (parsed.outcome !== "SUCCEEDED") return parsed;
+      lookups.push({ ...parsed, data: parsed.data.data });
+    }
+    return { outcome: "SUCCEEDED", data: lookups };
   }
 
-  async getEvaluationCriterion(pointsConnectionId: string, evaluationCriterionId: string) {
-    const result = await this.#query(
-      pointsConnectionId,
-      { path: `/evaluation-criteria/${encodeURIComponent(evaluationCriterionId)}`, body: {} },
-      itemSchema,
-      { RESOURCE_NOT_FOUND: "ITEM_NOT_FOUND" },
-    );
-    return result.outcome === "SUCCEEDED" ? { ...result, data: result.data.data } : result;
-  }
-
-  /**
-   * 資源APIを呼び、成功の本文を検証して返す。
-   * Access Tokenが拒否されたら、トークンを1回だけ更新して送り直す。
-   * `rejections`には、操作ごとに区別する拒否を、Pointsのコードをキーにして渡す。
-   */
-  async #query<Schema extends v.GenericSchema, const Rejection extends string = never>(
+  /** 資源APIを呼び、成功の本文を検証して返す。 */
+  async #query<Schema extends v.GenericSchema>(
     pointsConnectionId: string,
     request: { path: string; body: object },
     schema: Schema,
-    rejections: Record<string, Rejection> = {},
-  ): Promise<PointsResult<v.InferOutput<Schema>, Rejection>> {
-    let current = await this.#tokens.get(pointsConnectionId);
+  ): Promise<PointsResult<v.InferOutput<Schema>>> {
+    const result = await this.#send(pointsConnectionId, request, this.#tokens);
+    return result.outcome === "RESPONDED" ? parseSuccess(result.response, schema) : result;
+  }
+
+  /**
+   * 資源APIを呼び、受け取った応答を返す。
+   * Access Tokenが拒否されたら、トークンを1回だけ更新して送り直す。
+   */
+  async #send(
+    pointsConnectionId: string,
+    request: { path: string; body: object },
+    tokens: TokenSource,
+  ): Promise<{ outcome: "RESPONDED"; response: PointsResponse } | PointsFailure> {
+    let current = await tokens.get(pointsConnectionId);
     if (current.outcome !== "AVAILABLE") return current;
     let response = await sendQuery(current.token, request);
     if (isAccessTokenRejected(response)) {
-      current = await this.#tokens.renew(current.token);
+      current = await tokens.renew(current.token);
       if (current.outcome !== "AVAILABLE") return current;
       response = await sendQuery(current.token, request);
     }
     if ("outcome" in response) return response;
 
-    const { status, code, requestId, body, retryAfter } = response;
+    const { status, code } = response;
     if (
       isAccessTokenRejected(response) ||
       (status === 403 && code && EXPIRED_AUTHORIZATION_CODES.includes(code))
     ) {
-      await this.#tokens.expire(current.token);
+      await tokens.expire(current.token);
       return { outcome: "LINK_REQUIRED" };
     }
-    const rejection = code && rejections[code];
-    if (rejection) {
-      return { outcome: rejection } as PointsResult<v.InferOutput<Schema>, Rejection>;
-    }
-    if (status !== 200) {
-      const cause = new ExternalServiceError({ status, code, requestId });
-      return { outcome: "UNAVAILABLE", retryAfter, cause };
-    }
-    const parsed = v.safeParse(schema, body);
-    return parsed.success
-      ? { outcome: "SUCCEEDED", data: parsed.output }
-      : { outcome: "UNAVAILABLE", cause: new v.ValiError(parsed.issues) };
+    return { outcome: "RESPONDED", response };
   }
 }
 
 // --------------------------------------------------
+
+/** 同じ連携への並列の要求で、トークンの読み取り・更新・確定失効を1回ずつにまとめる。 */
+function shareTokens(tokens: TokenSource): TokenSource {
+  let current: Promise<PointsTokenResult> | undefined;
+  let renewed: Promise<PointsTokenResult> | undefined;
+  let expired: Promise<void> | undefined;
+  return {
+    get: (pointsConnectionId) => (current ??= tokens.get(pointsConnectionId)),
+    renew: (rejected) => (renewed ??= tokens.renew(rejected)),
+    expire: (token) => (expired ??= tokens.expire(token)),
+  };
+}
+
+/** 成功の応答の本文を検証する。成功以外の応答と、定義に合わない本文は、一時的な障害とする。 */
+function parseSuccess<Schema extends v.GenericSchema>(
+  { status, code, requestId, retryAfter, body }: PointsResponse,
+  schema: Schema,
+): PointsResult<v.InferOutput<Schema>> {
+  if (status !== 200) {
+    const cause = new ExternalServiceError({ status, code, requestId });
+    return { outcome: "UNAVAILABLE", retryAfter, cause };
+  }
+  const parsed = v.safeParse(schema, body);
+  return parsed.success
+    ? { outcome: "SUCCEEDED", data: parsed.output }
+    : { outcome: "UNAVAILABLE", cause: new v.ValiError(parsed.issues) };
+}
 
 /** 資源APIを呼ぶ。応答を受け取れないか、成功の本文がJSONでなければ、一時的な障害とする。 */
 async function sendQuery(

@@ -13,14 +13,8 @@ export type PointsFailure =
       cause?: unknown;
     };
 
-/**
- * Pointsから取得した結果。
- * `Rejection`には、操作ごとに区別する拒否を並べる。
- */
-export type PointsResult<Data, Rejection extends string = never> =
-  | { outcome: "SUCCEEDED"; data: Data }
-  | PointsFailure
-  | (Rejection extends string ? { outcome: Rejection } : never);
+/** Pointsから取得した結果。 */
+export type PointsResult<Data> = { outcome: "SUCCEEDED"; data: Data } | PointsFailure;
 
 type PointsItemStatus = "ACTIVE" | "INACTIVE";
 
@@ -74,6 +68,20 @@ export interface PointsItem {
   calculation: PointsCalculationComponent[];
 }
 
+/** 取得するパッケージか評価軸。 */
+export interface PointsItemKey {
+  type: PointsSearchItem["type"];
+  id: string;
+}
+
+/** パッケージか評価軸を1件取得した結果。 */
+export type PointsItemLookup =
+  | { outcome: "SUCCEEDED"; data: PointsItem }
+  /** 存在しないか、連携した名義では閲覧できない。 */
+  | { outcome: "ITEM_NOT_FOUND" }
+  /** パッケージの展開が、Pointsの上限を超えた。 */
+  | { outcome: "PACKAGE_LIMIT_EXCEEDED" };
+
 /**
  * 連携したPoints名義で、Pointsの情報を取得する。
  * 連携が本人のものかは、呼び出し側が先に確かめる。
@@ -86,12 +94,12 @@ export interface PointsGateway {
     pointsConnectionId: string,
     condition: { q?: string; page: number },
   ): Promise<PointsResult<Page<PointsSearchItem>>>;
-  getPointPackage(
+  /**
+   * パッケージと評価軸の現在の詳細を並列に取得し、`keys`の順に返す。
+   * トークンの読み取りと更新は、件数によらず1回だけ行う。
+   */
+  getItems(
     pointsConnectionId: string,
-    pointPackageId: string,
-  ): Promise<PointsResult<PointsItem, "ITEM_NOT_FOUND" | "PACKAGE_LIMIT_EXCEEDED">>;
-  getEvaluationCriterion(
-    pointsConnectionId: string,
-    evaluationCriterionId: string,
-  ): Promise<PointsResult<PointsItem, "ITEM_NOT_FOUND">>;
+    keys: readonly PointsItemKey[],
+  ): Promise<PointsResult<PointsItemLookup[]>>;
 }

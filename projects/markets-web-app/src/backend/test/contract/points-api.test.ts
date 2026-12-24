@@ -87,28 +87,32 @@ it("検索の条件が受け付けられ、結果とページ情報を受け取�
   expect(result).toMatchObject({ outcome: "SUCCEEDED", data: { items: expect.any(Array) } });
 });
 
-it.each(["getPointPackage", "getEvaluationCriterion"] as const)(
-  "%sで、詳細と計算情報を受け取れる",
-  async (operation) => {
-    const result = await api[operation](CONNECTION_ID, "item");
+it("パッケージと評価軸の、詳細と計算情報を受け取れる", async () => {
+  const result = await api.getItems(CONNECTION_ID, [
+    { type: "POINT_PACKAGE", id: "package" },
+    { type: "EVALUATION_CRITERION", id: "criterion" },
+  ]);
 
-    expect(result).toMatchObject({
-      outcome: "SUCCEEDED",
-      data: { calculation: expect.any(Array) },
-    });
-  },
-);
+  const item = { outcome: "SUCCEEDED", data: { calculation: expect.any(Array) } };
+  expect(result).toMatchObject({ outcome: "SUCCEEDED", data: [item, item] });
+});
 
 it.each([
-  [401, "INVALID_ACCESS_TOKEN", "LINK_REQUIRED"],
-  [403, "ACCOUNT_CLOSED", "LINK_REQUIRED"],
-  [403, "INSUFFICIENT_SCOPE", "LINK_REQUIRED"],
-  [404, "RESOURCE_NOT_FOUND", "ITEM_NOT_FOUND"],
-  [409, "POINT_PACKAGE_LIMIT_EXCEEDED", "PACKAGE_LIMIT_EXCEEDED"],
-])("文書にある失敗の%i %sを区別できる", async (status, code, outcome) => {
+  [401, "INVALID_ACCESS_TOKEN", { outcome: "LINK_REQUIRED" }],
+  [403, "ACCOUNT_CLOSED", { outcome: "LINK_REQUIRED" }],
+  [403, "INSUFFICIENT_SCOPE", { outcome: "LINK_REQUIRED" }],
+  [404, "RESOURCE_NOT_FOUND", { outcome: "SUCCEEDED", data: [{ outcome: "ITEM_NOT_FOUND" }] }],
+  [
+    409,
+    "POINT_PACKAGE_LIMIT_EXCEEDED",
+    { outcome: "SUCCEEDED", data: [{ outcome: "PACKAGE_LIMIT_EXCEEDED" }] },
+  ],
+])("文書にある失敗の%i %sを区別できる", async (status, code, expected) => {
   failure = { status, code };
 
-  expect(await api.getPointPackage(CONNECTION_ID, "package")).toEqual({ outcome });
+  expect(await api.getItems(CONNECTION_ID, [{ type: "POINT_PACKAGE", id: "package" }])).toEqual(
+    expected,
+  );
 });
 
 // --------------------------------------------------

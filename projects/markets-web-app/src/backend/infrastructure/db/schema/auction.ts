@@ -1,25 +1,12 @@
 import { sql } from "drizzle-orm";
 import { check, index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
+import type { PointPackageComponent } from "../../../domain/point-package-components.ts";
 import { isEnumValue, isJson } from "../column-checks.ts";
 import { amount, tickCount } from "../decimal-columns.ts";
 import { user } from "./auth.ts";
 
-/**
- * 計算条件を構成する、評価軸1件分の割合と表示名。
- * 配列の順を表示順とする。
- */
-export interface PointPackageComponent {
-  evaluationCriterionId: string;
-  /** パッケージを展開した後の割合。 */
-  weight: number;
-  /** 取得時の最小単位。 */
-  minimumUnit: string;
-  /** 取得時の即決の許可。 */
-  buyNowEnabled: boolean;
-  /** 公開表示名。非公開の評価軸では`null`とする。 */
-  publicName: string | null;
-}
+export type { PointPackageComponent };
 
 /**
  * 商材の情報と計算条件を含むオークション。
