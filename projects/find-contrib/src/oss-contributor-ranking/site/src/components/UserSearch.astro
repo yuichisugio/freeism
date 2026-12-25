@@ -1,0 +1,38 @@
+---
+import { pagePath } from "../lib/links.ts";
+import { messages, type Locale } from "../lib/messages.ts";
+
+type Props = { locale: Locale };
+
+const { locale } = Astro.props;
+const text = messages[locale].search;
+---
+
+{/* 入力欄にnameを付けない。スクリプトの読み込み前に送信しても、名前がURLに入らないようにする。 */}
+<form class="search" action={pagePath(locale, "user")} role="search" data-user-search>
+  <label for="github-name">{text.label}</label>
+  <div class="search__row">
+    <input
+      id="github-name"
+      type="text"
+      required
+      autocomplete="off"
+      autocapitalize="none"
+      spellcheck="false"
+      aria-describedby="github-name-note"
+    />
+    <button type="submit">{text.button}</button>
+  </div>
+  <p id="github-name-note" class="search__note">{text.note}</p>
+</form>
+
+<script>
+  import { normalizeLogin } from "../lib/user-shard.ts";
+
+  const form = document.querySelector<HTMLFormElement>("[data-user-search]")!;
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const input = form.querySelector("input")!;
+    location.href = `${form.action}#${encodeURIComponent(normalizeLogin(input.value))}`;
+  });
+</script>

@@ -1,0 +1,24 @@
+---
+import type { Summary } from "../lib/data.ts";
+import { pagePath } from "../lib/links.ts";
+import { messages, type Locale } from "../lib/messages.ts";
+
+type Props = { locale: Locale; summary: Summary; current: "all" | Summary["languages"][number]["id"] };
+
+const { locale, summary, current } = Astro.props;
+const text = messages[locale].language;
+const links = [
+  { id: "all", label: text.all, href: pagePath(locale) },
+  ...summary.languages.map(({ id, label }) => ({ id, label, href: pagePath(locale, `languages/${id}`) })),
+];
+---
+
+<nav class="language-nav" aria-label={text.navigation}>
+  {
+    links.map(({ id, label, href }) => (
+      <a href={href} aria-current={id === current ? "page" : undefined}>
+        {label}
+      </a>
+    ))
+  }
+</nav>

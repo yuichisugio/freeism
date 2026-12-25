@@ -1,0 +1,42 @@
+---
+import Caveat from "../../components/Caveat.astro";
+import ResultFacts from "../../components/ResultFacts.astro";
+import UserResult from "../../components/UserResult.astro";
+import UserSearch from "../../components/UserSearch.astro";
+import Layout from "../../layouts/Layout.astro";
+import { CORRECTION_ISSUE_URL, localePaths, pagePath } from "../../lib/links.ts";
+import { messages } from "../../lib/messages.ts";
+import { readSummary } from "../../lib/site-data.ts";
+
+export const getStaticPaths = localePaths;
+
+const { locale } = Astro.props;
+const text = messages[locale].user;
+const summary = await readSummary();
+---
+
+<Layout locale={locale} path="user" title={text.title} noindex>
+  <div class="shell page-title">
+    <h1>{text.title}</h1>
+    <UserSearch locale={locale} />
+    <noscript><p>{text.noscript}</p></noscript>
+  </div>
+
+  <div class="shell with-aside">
+    <aside class="aside">
+      <Caveat locale={locale} />
+      <ResultFacts locale={locale} id={summary.id} />
+      <dl class="actions">
+        <div>
+          <dt><a href={CORRECTION_ISSUE_URL}>{text.report}</a></dt>
+          <dd>{text.reportNote}</dd>
+        </div>
+        <div>
+          <dt><a href={`${pagePath(locale, "privacy")}#hide`}>{text.hide}</a></dt>
+          <dd>{text.hideNote}</dd>
+        </div>
+      </dl>
+    </aside>
+    <UserResult locale={locale} summary={summary} />
+  </div>
+</Layout>

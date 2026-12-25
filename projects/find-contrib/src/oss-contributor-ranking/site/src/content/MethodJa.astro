@@ -1,0 +1,139 @@
+---
+/**
+ * 計算方法の日本語の本文。
+ * 計算の数値は、表示している結果の計算式から入れる。
+ * @see ./MethodEn.astro
+ * @see ../../../../../docs/specification/v0.2/main.ja.md
+ */
+import BudgetTable from "../components/BudgetTable.astro";
+import ListDetails from "../components/ListDetails.astro";
+import Weaknesses from "../components/Weaknesses.astro";
+import type { Summary } from "../lib/data.ts";
+import { formatCount, formatPercent } from "../lib/format.ts";
+import {
+  CORRECTION_ISSUE_URL,
+  ECOSYSTEMS_URL,
+  FORMULA_ISSUE_URL,
+  LICENSE_URL,
+  RELEASES_URL,
+  REPOSITORY_URL,
+} from "../lib/links.ts";
+import { messages } from "../lib/messages.ts";
+
+type Props = { summary: Summary };
+
+const { summary } = Astro.props;
+const { weights, exponents, selection, inflation, splitCopies, totalPoints, accounts } = summary.formula;
+const { sections } = messages.ja.method;
+---
+
+<section>
+  <h2 id="formula">{sections.formula}</h2>
+  <div class="formula">
+    <p>活動量 = コミット数 × {weights.commit} + PRの作成数 × {weights.pullRequest} + Issueの作成数 × {weights.issue}</p>
+    <p>OSSの重み = <span class="nowrap">直接利用数<sup>{exponents.directDependents}</sup></span> × <span class="nowrap">総活動量<sup>{exponents.activity}</sup></span></p>
+    <p>OSSの点 = 言語の配分 × OSSの重み ÷ その言語の全OSSの重みの合計</p>
+    <p>個人の点 = （OSSの点 × 本人の活動量 ÷ OSSの総活動量）の、全OSSの合計</p>
+  </div>
+  <ul>
+    <li>直接利用数は、そのパッケージを依存に宣言しているパッケージの数です。広く使われるOSSほど重くしながら、少数の巨大なOSSだけで順位が決まらないように、そのままの比例より弱くしています。</li>
+    <li>総活動量は、大人数で作るOSSほど1人の点が薄まることを和らげるために入れています。活動の水増しで得をしにくいように、効果を小さくしています。</li>
+    <li>言語ごとの総額は決まっているので、活動や利用数が増えても、点の総額は増えません。</li>
+    <li>全体の順位は全言語の点の合計で、言語別の順位はその言語のOSSだけの点で決めます。点が同じ人は、同じ順位にします。</li>
+  </ul>
+</section>
+
+<section>
+  <h2 id="budgets">{sections.budgets}</h2>
+  <p>
+    全体の{formatCount(totalPoints)}点を、GitHubでスター10以上の公開リポジトリ（forkを除く）の数の平方根に比例して、言語へ配ります。リポジトリ数は2026-12-25の値で、計算式の版ごとに固定します。
+  </p>
+  <BudgetTable locale="ja" summary={summary} />
+</section>
+
+<section>
+  <h2 id="targets">{sections.targets}</h2>
+  <p>
+    言語はパッケージのレジストリで決めます。JavaScriptにはTypeScriptを、JavaにはKotlinとScalaを含みます。1つのリポジトリが複数の言語に入る場合は、言語ごとに別のOSSとして計算します。
+  </p>
+  <ol>
+    <li>直接利用数の多いパッケージを集め、GitHubのリポジトリに対応付けます。</li>
+    <li>Goの利用数には間接的な利用が含まれるため、標本から直接利用の割合を推定して補正します。</li>
+    <li>
+      水増しとみなすパッケージを除きます。
+      <ul>
+        <li>利用リポジトリ数が{inflation.lowUsage.repositoriesBelow}未満で、スター数が{inflation.lowUsage.starsBelow}未満のもの</li>
+        <li>利用リポジトリ数が1以上{inflation.implausible.repositoriesBelow}未満で、スター数が{formatCount(inflation.implausible.starsBelow)}未満で、直接利用数が利用リポジトリ数の{formatCount(inflation.implausible.directPerRepositoryAbove)}倍を超えるもの</li>
+      </ul>
+    </li>
+    <li>同じリポジトリのパッケージを、1つのOSSにまとめます。直接利用数は、パッケージごとの値の最大値です。</li>
+    <li>部品ごとに分けて配布しているリポジトリを、本体に統合します。部品のコミット作者が{splitCopies.minAuthors}人以上いて、作者とコミットの{formatPercent(splitCopies.minContainment)}以上が本体と重なるものが対象です。</li>
+    <li>直接利用数が{selection.minDirectDependents}以上のOSSから、言語ごとに多い順で最大{formatCount(selection.maxPerLanguage)}件を選びます。</li>
+  </ol>
+</section>
+
+<section>
+  <h2 id="people">{sections.people}</h2>
+  <ul>
+    <li>GitHub名ごとに、全期間のコミットと、作成したPRとIssueの件数を数えます。PRは、マージされたかを問いません。</li>
+    <li>GitHub名のないコミットと、削除されたアカウントの活動は、誰にも配らず「未割当」にします。この版では、点の{formatPercent(summary.unassignedRatio)}が未割当です。</li>
+    <li>本人の依頼で非表示にした人の活動は、総活動量に含めたまま、誰の点にもしません。この版では、点の{formatPercent(summary.hiddenRatio)}が非表示です。</li>
+    <li>自動化アカウントの活動は、総活動量にも含めません。名前に<code>[bot]</code>を含むものは除き、自動化のような名前のアカウントと、仮計算の上位{formatCount(accounts.topProfileCount)}人は、GitHubのプロフィールで判定します。</li>
+    <li>自動化アカウントの判定と、OSSの除外と統合の誤りは、理由を付けた上書きの一覧に手で加えて直します。</li>
+  </ul>
+</section>
+
+<section>
+  <h2 id="sources">{sections.sources}</h2>
+  <dl class="sources">
+    <div><dt><a href="https://packages.ecosyste.ms/">packages.ecosyste.ms</a></dt><dd>パッケージの利用数、リポジトリ、スター数</dd></div>
+    <div><dt><a href="https://commits.ecosyste.ms/">commits.ecosyste.ms</a></dt><dd>作者ごとのコミットの件数</dd></div>
+    <div><dt><a href="https://issues.ecosyste.ms/">issues.ecosyste.ms</a></dt><dd>作成者ごとのPRとIssueの件数</dd></div>
+    <div><dt><a href="https://index.golang.org/">index.golang.org</a>、<a href="https://proxy.golang.org/">proxy.golang.org</a></dt><dd>Goの利用数の補正に使う標本</dd></div>
+    <div><dt><a href="https://docs.github.com/graphql">GitHub API</a></dt><dd>自動化アカウントの判定に使うプロフィール、欠けているスター数、言語ごとのリポジトリ数</dd></div>
+  </dl>
+  <p>
+    集計元の更新日はOSSごとに違います。古いことを理由に、対象からは外しません。更新日は、OSSの一覧と個人の結果に示しています。
+  </p>
+</section>
+
+<section>
+  <h2 id="weaknesses">{sections.weaknesses}</h2>
+  <p>
+    数値は、2026-12-25に、各言語100件のOSSで行った試算のものです。このサイトに載せている順位の数値とは異なります。
+  </p>
+  <Weaknesses locale="ja" />
+</section>
+
+<section>
+  <h2 id="lists">{sections.lists}</h2>
+  <ListDetails locale="ja" />
+</section>
+
+<section>
+  <h2 id="download">{sections.download}</h2>
+  <p>
+    このページの結果は、版<strong>{summary.id}</strong>です。版の名前は、データの取得を始めた日と、計算式の版をつないだものです。計算し直した場合は、末尾に改訂番号が付きます。
+  </p>
+  <p>
+    計算の入力、全員の順位、OSSごとの点、除外などの一覧は、GitHubの<a href={RELEASES_URL}>Releases</a>で配布します。この版が見当たらない場合は、まだ公開していません。
+  </p>
+  <p>
+    同じ入力と計算式からは、同じ順位を計算できます。計算のプログラムは、<a href={REPOSITORY_URL}>公開リポジトリ</a>の<code>projects/find-contrib</code>に置きます。
+  </p>
+  <p>
+    データは<a href={ECOSYSTEMS_URL}>ecosyste.ms</a>のデータを加工したもので、<a href={LICENSE_URL}>CC BY-SA 4.0</a>で公開します。プログラムのライセンスはApache License 2.0です。
+  </p>
+</section>
+
+<section>
+  <h2 id="proposals">{sections.proposals}</h2>
+  <p>批判と改善案を、公開リポジトリのIssueとPRで受け付けます。</p>
+  <ul>
+    <li><a href={CORRECTION_ISSUE_URL}>点や判定の間違いを報告する</a></li>
+    <li><a href={FORMULA_ISSUE_URL}>計算式の改善案を出す</a></li>
+  </ul>
+  <p>
+    計算式の改善案には、同じ入力で計算した、今の版との順位の比較を付けてください。採用するかは運営者が決め、理由をIssueに書きます。採用した改善は、次の計算式の版に入れます。
+  </p>
+</section>

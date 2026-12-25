@@ -1,0 +1,88 @@
+---
+import favicon from "../assets/favicon.svg";
+import { ECOSYSTEMS_URL, LICENSE_URL, pagePath, REPOSITORY_URL } from "../lib/links.ts";
+import { messages, type Locale } from "../lib/messages.ts";
+import { readSummary } from "../lib/site-data.ts";
+import "../styles/global.css";
+
+type Props = {
+  locale: Locale;
+  /** 言語の接頭辞を除いた、ページのパス。 */
+  path: string;
+  /** トップでは省略する。 */
+  title?: string;
+  noindex?: boolean;
+};
+
+const { locale, path, title, noindex = false } = Astro.props;
+const text = messages[locale];
+const otherLocale: Locale = locale === "ja" ? "en" : "ja";
+const { id } = await readSummary();
+
+/** 検索エンジンへ示す、言語ごとの絶対URL。 */
+const absoluteUrl = (target: Locale) => new URL(pagePath(target, path), Astro.site).href;
+const navigation = (["", "method", "about"] as const).map((target) => ({
+  href: pagePath(locale, target),
+  label: text.nav[target || "home"],
+  current: path === target,
+}));
+---
+
+<!doctype html>
+<html lang={locale}>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width" />
+    <meta name="description" content={text.description} />
+    {noindex && <meta name="robots" content="noindex" />}
+    <link rel="canonical" href={absoluteUrl(locale)} />
+    <link rel="alternate" hreflang="ja" href={absoluteUrl("ja")} />
+    <link rel="alternate" hreflang="en" href={absoluteUrl("en")} />
+    <link rel="icon" type="image/svg+xml" href={favicon.src} />
+    <title>{title ? `${title} | ${text.siteName}` : text.siteName}</title>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">{text.skipLink}</a>
+
+    <header class="site-header">
+      <div class="site-header__inner shell">
+        <a class="brand" href={pagePath(locale)}>
+          <span class="brand__mark" aria-hidden="true">F</span>
+          <span>{text.siteName}</span>
+        </a>
+        <nav class="site-nav" aria-label={text.mainNavigation}>
+          {
+            navigation.map(({ href, label, current }) => (
+              <a href={href} aria-current={current ? "page" : undefined}>
+                {label}
+              </a>
+            ))
+          }
+          <a href={pagePath(otherLocale, path)} lang={otherLocale} hreflang={otherLocale} data-other-language>
+            {text.otherLanguage}
+          </a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main-content" tabindex="-1">
+      <slot />
+    </main>
+
+    <footer class="site-footer">
+      <div class="site-footer__inner shell">
+        <p>
+          {text.result.id} {id}<br />
+          {text.source.before}<a href={ECOSYSTEMS_URL}>ecosyste.ms</a> (<a href={LICENSE_URL}
+            >{text.source.license}</a
+          >){text.source.after}
+        </p>
+        <nav class="footer-nav" aria-label={text.footerNavigation}>
+          <a href={pagePath(locale, "privacy")}>{text.nav.privacy}</a>
+          <a href={REPOSITORY_URL}>GitHub</a>
+          <a href="https://freeism.app/">Freeism</a>
+        </nav>
+      </div>
+    </footer>
+  </body>
+</html>

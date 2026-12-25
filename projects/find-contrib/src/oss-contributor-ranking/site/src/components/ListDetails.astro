@@ -1,0 +1,124 @@
+---
+import type { Lists } from "../lib/data.ts";
+import { formatCount } from "../lib/format.ts";
+import { LIST_ROW_COUNT } from "../lib/list-view.ts";
+import { messages, type Locale } from "../lib/messages.ts";
+import { readLists, readSummary } from "../lib/site-data.ts";
+
+type Props = { locale: Locale };
+type Column = keyof (typeof messages)[Locale]["lists"]["columns"];
+
+const { locale } = Astro.props;
+const text = messages[locale].lists;
+const lists = await readLists();
+const { languages } = await readSummary();
+
+/** 一覧ごとに見せる項目。 */
+const columns: Record<keyof Lists, Column[]> = {
+  excluded: ["package", "language", "repository", "directDependents", "reason"],
+  merged: ["repository", "language", "into", "containment"],
+  unmapped: ["package", "language", "directDependents"],
+  unavailable: ["repository", "language", "directDependents"],
+  partial: ["repository", "language", "directDependents"],
+  automation: ["login", "activity"],
+};
+const numeric: Column[] = ["directDependents", "containment", "activity"];
+const wrapped: Column[] = ["package", "repository", "into", "login"];
+
+/** スクリプトが、JSONの値を文にするための対応。 */
+const settings = {
+  language: Object.fromEntries(languages.map(({ id, label }) => [id, label])),
+  reason: text.reasons,
+  byOverride: text.byOverride,
+};
+const names = Object.keys(columns) as (keyof Lists)[];
+---
+
+<div data-lists data-settings={JSON.stringify(settings)}>
+  {
+    names.map((name) => (
+      <details class="list" data-list={name}>
+        <summary>
+          <span>{text.names[name]}</span>
+          <span class="list__count">{formatCount(lists[name].length)}</span>
+        </summary>
+        {lists[name].length > 0 && (
+          <>
+            <p>
+              {lists[name].length > LIST_ROW_COUNT && text.open} <a href="/data/lists.json">{text.all}</a>
+            </p>
+            <p role="status" data-error hidden>
+              {text.error}
+            </p>
+            <table class="stack" aria-label={text.names[name]}>
+              <thead>
+                <tr>
+                  {columns[name].map((column) => (
+                    <th scope="col" data-column={column} class:list={{ number: numeric.includes(column), wrap: wrapped.includes(column) }}>
+                      {text.columns[column]}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody />
+            </table>
+          </>
+        )}
+      </details>
+    ))
+  }
+</div>
+
+<script>
+  import { LIST_ROW_COUNT, listCell, type ListRow, type ListSettings } from "../lib/list-view.ts";
+
+  const container = document.querySelector<HTMLElement>("[data-lists]")!;
+  const settings = JSON.parse(container.dataset.settings!) as ListSettings;
+
+  /**
+   * 一覧のファイルの取得。
+   * どれかを開いたときに、1回だけ始める。
+   */
+  let request: Promise<Record<string, ListRow[]>> | undefined;
+  const fetchLists = async (): Promise<Record<string, ListRow[]>> => {
+    const response = await fetch("/data/lists.json");
+    if (!response.ok) throw new Error(`一覧を取得できません：${response.status}`);
+    return response.json();
+  };
+
+  /** 表の見出しの項目に合わせて、先頭の行を作る。 */
+  const renderRows = (details: HTMLElement, rows: ListRow[]) => {
+    const headers = [...details.querySelectorAll<HTMLElement>("th")];
+    const elements = rows.slice(0, LIST_ROW_COUNT).map((row) => {
+      const element = document.createElement("tr");
+      for (const header of headers) {
+        const cell = element.insertCell();
+        cell.className = header.className;
+        // 狭い画面では、先頭の名前を見出しにし、ほかの値の前に項目名を出す。
+        if (header === headers[0]) cell.classList.add("name");
+        else cell.dataset.label = header.textContent!.trim();
+        cell.textContent = listCell(header.dataset.column!, row, settings);
+      }
+      return element;
+    });
+    details.querySelector("tbody")!.replaceChildren(...elements);
+  };
+
+  for (const details of container.querySelectorAll<HTMLDetailsElement>("details")) {
+    details.addEventListener("toggle", async () => {
+      const body = details.querySelector("tbody");
+      if (!details.open || !body || body.rows.length > 0) return;
+
+      const error = details.querySelector<HTMLElement>("[data-error]")!;
+      try {
+        request ??= fetchLists();
+        renderRows(details, (await request)[details.dataset.list!]!);
+        error.hidden = true;
+      } catch {
+        // 開き直したときに、もう一度取得する。
+        request = undefined;
+        error.hidden = false;
+      }
+    });
+  }
+</script>

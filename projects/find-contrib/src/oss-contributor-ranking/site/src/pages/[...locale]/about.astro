@@ -1,0 +1,20 @@
+---
+import { Content as AboutEn } from "../../content/about.en.md";
+import { Content as AboutJa } from "../../content/about.ja.md";
+import Layout from "../../layouts/Layout.astro";
+import { localePaths } from "../../lib/links.ts";
+import { messages, type Locale } from "../../lib/messages.ts";
+
+export const getStaticPaths = localePaths;
+
+const { locale } = Astro.props;
+const { title } = messages[locale].about;
+const Body = ({ ja: AboutJa, en: AboutEn } satisfies Record<Locale, typeof AboutJa>)[locale];
+---
+
+<Layout locale={locale} path="about" title={title}>
+  <div class="shell prose">
+    <h1>{title}</h1>
+    <Body />
+  </div>
+</Layout>

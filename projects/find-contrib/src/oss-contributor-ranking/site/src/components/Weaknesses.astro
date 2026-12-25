@@ -1,0 +1,19 @@
+---
+import { weaknesses } from "../content/weaknesses.ts";
+import type { Locale } from "../lib/messages.ts";
+
+type Props = { locale: Locale };
+
+const { locale } = Astro.props;
+---
+
+<dl class="weaknesses">
+  {
+    Object.values(weaknesses).map(({ [locale]: { title, body } }) => (
+      <div>
+        <dt>{title}</dt>
+        <dd>{body}</dd>
+      </div>
+    ))
+  }
+</dl>

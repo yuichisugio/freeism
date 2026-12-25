@@ -1,0 +1,20 @@
+---
+import { Content as PrivacyEn } from "../../content/privacy.en.md";
+import { Content as PrivacyJa } from "../../content/privacy.ja.md";
+import Layout from "../../layouts/Layout.astro";
+import { localePaths } from "../../lib/links.ts";
+import { messages, type Locale } from "../../lib/messages.ts";
+
+export const getStaticPaths = localePaths;
+
+const { locale } = Astro.props;
+const { title } = messages[locale].privacy;
+const Body = ({ ja: PrivacyJa, en: PrivacyEn } satisfies Record<Locale, typeof PrivacyJa>)[locale];
+---
+
+<Layout locale={locale} path="privacy" title={title}>
+  <div class="shell prose">
+    <h1>{title}</h1>
+    <Body />
+  </div>
+</Layout>

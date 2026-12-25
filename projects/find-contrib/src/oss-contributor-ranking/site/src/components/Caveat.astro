@@ -1,0 +1,18 @@
+---
+import { pagePath } from "../lib/links.ts";
+import { messages, type Locale } from "../lib/messages.ts";
+
+type Props = { locale: Locale };
+
+const { locale } = Astro.props;
+const text = messages[locale].caveat;
+const methodPath = pagePath(locale, "method");
+---
+
+<div class="caveat">
+  <p>{text.text}</p>
+  <p class="caveat__links">
+    <a href={methodPath}>{text.method}</a>
+    <a href={`${methodPath}#weaknesses`}>{text.weaknesses}</a>
+  </p>
+</div>

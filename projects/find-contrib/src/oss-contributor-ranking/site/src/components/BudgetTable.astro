@@ -1,0 +1,41 @@
+---
+import type { Summary } from "../lib/data.ts";
+import { formatCount } from "../lib/format.ts";
+import { messages, type Locale } from "../lib/messages.ts";
+
+type Props = { locale: Locale; summary: Summary };
+
+const { locale, summary } = Astro.props;
+const text = messages[locale].method.budgets;
+const rows = summary.formula.languages.map((language) => ({
+  ...language,
+  ...summary.languages.find(({ id }) => id === language.id)!,
+}));
+---
+
+<table class="stack" aria-labelledby="budgets">
+  <thead>
+    <tr>
+      <th scope="col">{text.language}</th>
+      <th scope="col">{text.registry}</th>
+      <th scope="col" class="number">{text.repositories}</th>
+      <th scope="col" class="number">{text.budget}</th>
+      <th scope="col" class="number">{text.ossCount}</th>
+      <th scope="col" class="number">{text.peopleCount}</th>
+    </tr>
+  </thead>
+  <tbody>
+    {
+      rows.map(({ label, registry, repositories, budget, ossCount, peopleCount }) => (
+        <tr>
+          <td class="name">{label}</td>
+          <td data-label={text.registry}>{registry}</td>
+          <td class="number" data-label={text.repositories}>{formatCount(repositories)}</td>
+          <td class="number" data-label={text.budget}>{formatCount(Math.round(budget))}</td>
+          <td class="number" data-label={text.ossCount}>{formatCount(ossCount)}</td>
+          <td class="number" data-label={text.peopleCount}>{formatCount(peopleCount)}</td>
+        </tr>
+      ))
+    }
+  </tbody>
+</table>

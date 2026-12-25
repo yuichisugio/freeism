@@ -1,0 +1,25 @@
+---
+import MethodEn from "../../content/MethodEn.astro";
+import MethodJa from "../../content/MethodJa.astro";
+import Layout from "../../layouts/Layout.astro";
+import { localePaths } from "../../lib/links.ts";
+import { messages, type Locale } from "../../lib/messages.ts";
+import { readSummary } from "../../lib/site-data.ts";
+
+export const getStaticPaths = localePaths;
+
+const { locale } = Astro.props;
+const text = messages[locale].method;
+const summary = await readSummary();
+const Body = ({ ja: MethodJa, en: MethodEn } satisfies Record<Locale, typeof MethodJa>)[locale];
+---
+
+<Layout locale={locale} path="method" title={text.title}>
+  <div class="shell prose">
+    <h1>{text.title}</h1>
+    <nav class="contents" aria-label={text.contents}>
+      {Object.entries(text.sections).map(([id, title]) => <a href={`#${id}`}>{title}</a>)}
+    </nav>
+    <Body summary={summary} />
+  </div>
+</Layout>

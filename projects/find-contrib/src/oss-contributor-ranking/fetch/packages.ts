@@ -1,9 +1,12 @@
 import { resolveRepository } from "../core/repository-name.ts";
-import type { Language, PackageRecord } from "../core/types.ts";
+import type { Language, Overrides, PackageRecord } from "../core/types.ts";
 import { requireBody, type Client } from "./client.ts";
 
 /** Rubyで、利用リポジトリ数の多い順の取得を続ける最小の値。 */
 const MIN_DEPENDENT_REPOSITORIES = 100;
+
+/** リポジトリごとのスター数を引く関数。 */
+type ResolveStars = (repositories: string[]) => Promise<Map<string, number | null>>;
 
 type Sort = "dependent_packages_count" | "dependent_repos_count";
 
@@ -29,7 +32,7 @@ export async function fetchPackages(
   language: Language,
   registry: string,
   needsMore: (packages: PackageRecord[], lastDirect: number) => boolean,
-  resolveStars: (repositories: string[]) => Promise<Map<string, number | null>>,
+  resolveStars: ResolveStars,
   requiredRepositories: string[] = [],
 ): Promise<PackageRecord[]> {
   const registryUrl = `https://packages.ecosyste.ms/api/v1/registries/${registry}/packages`;
@@ -80,6 +83,33 @@ export async function fetchPackages(
   }
 
   return [...packages.values()];
+}
+
+/**
+ * 上書きの一覧にあるパッケージのリポジトリを、一覧のものに替える。
+ * 保存ファイルを使い回すときも一覧の変更が反映されるように、保存する前ではなく、読んだ後のパッケージに使う。
+ * スター数は元のリポジトリのものなので、引き直す。
+ * @see ../../../docs/specification/v0.2/main.ja.md 候補の取得
+ * @see ./packages.test.ts
+ */
+export async function applyRepositoryOverrides(
+  packages: PackageRecord[],
+  overrides: Overrides["repositories"],
+  resolveStars: ResolveStars,
+): Promise<PackageRecord[]> {
+  /** 替えるリポジトリを返す。 */
+  const replacementOf = ({ language, name, repository }: PackageRecord) => {
+    const entry = overrides.find((override) => override.language === language && override.package === name);
+    return entry?.repository === repository ? undefined : entry?.repository;
+  };
+  const replacements = packages.flatMap((record) => replacementOf(record) ?? []);
+  if (replacements.length === 0) return packages;
+
+  const stars = await resolveStars([...new Set(replacements)]);
+  return packages.map((record) => {
+    const repository = replacementOf(record);
+    return repository === undefined ? record : { ...record, repository, stars: stars.get(repository) ?? null };
+  });
 }
 
 /** 応答から、使う項目だけを取り出す。 */

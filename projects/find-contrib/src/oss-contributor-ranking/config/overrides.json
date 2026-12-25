@@ -6,11 +6,92 @@
     { "login": "cursoragent", "reason": "名前から分からない既知の自動化アカウント" },
     { "login": "actions-user", "reason": "名前から分からない既知の自動化アカウント" },
     { "login": "bors", "reason": "名前から分からない既知の自動化アカウント" },
-    { "login": "rust-highfive", "reason": "名前から分からない既知の自動化アカウント" }
+    { "login": "rust-highfive", "reason": "名前から分からない既知の自動化アカウント" },
+    { "login": "gopherbot", "reason": "プロフィールの表示名が「GopherBot」" },
+    { "login": "prombot", "reason": "プロフィールの表示名が「PrometheusBot」" },
+    { "login": "k8s-publish-robot", "reason": "プロフィールの自己紹介が、k8s.ioのほかのリポジトリへの公開用と説明している" },
+    { "login": "protobuf-github-bot", "reason": "プロフィールの表示名が「Protobuf GitHub」" },
+    { "login": "spring-builds", "reason": "プロフィールの表示名が「Spring Builds」" },
+    { "login": "junit-builds", "reason": "プロフィールの表示名が「JUnit Builds」" }
   ],
   "human": [],
+  "repositories": [
+    {
+      "language": "dart",
+      "package": "flutter",
+      "repository": "flutter/flutter",
+      "reason": "取得元のURLが空か、親プロジェクトを指すため"
+    },
+    {
+      "language": "php",
+      "package": "phpstan/phpstan",
+      "repository": "phpstan/phpstan",
+      "reason": "取得元のURLが空か、親プロジェクトを指すため"
+    },
+    {
+      "language": "python",
+      "package": "protobuf",
+      "repository": "protocolbuffers/protobuf",
+      "reason": "取得元のURLが空か、親プロジェクトを指すため"
+    },
+    {
+      "language": "python",
+      "package": "numba",
+      "repository": "numba/numba",
+      "reason": "取得元のURLが空か、親プロジェクトを指すため"
+    },
+    {
+      "language": "python",
+      "package": "odoo",
+      "repository": "odoo/odoo",
+      "reason": "取得元のURLが空か、親プロジェクトを指すため"
+    },
+    {
+      "language": "dotnet",
+      "package": "skiasharp",
+      "repository": "dotnet/skiasharp",
+      "reason": "取得元のURLが空か、親プロジェクトを指すため"
+    },
+    {
+      "language": "java",
+      "package": "commons-io:commons-io",
+      "repository": "apache/commons-io",
+      "reason": "取得元のURLが空か、親プロジェクトを指すため"
+    },
+    {
+      "language": "java",
+      "package": "commons-lang:commons-lang",
+      "repository": "apache/commons-lang",
+      "reason": "取得元のURLが空か、親プロジェクトを指すため"
+    },
+    {
+      "language": "java",
+      "package": "commons-logging:commons-logging",
+      "repository": "apache/commons-logging",
+      "reason": "取得元のURLが空か、親プロジェクトを指すため"
+    },
+    {
+      "language": "java",
+      "package": "log4j:log4j",
+      "repository": "apache/logging-log4j1",
+      "reason": "取得元のURLが空か、親プロジェクトを指すため"
+    },
+    {
+      "language": "java",
+      "package": "mysql:mysql-connector-java",
+      "repository": "mysql/mysql-connector-j",
+      "reason": "取得元のURLが空か、親プロジェクトを指すため"
+    }
+  ],
   "excludeRepositories": [],
   "includeRepositories": [],
-  "merge": [],
+  "merge": [
+    {
+      "language": "dotnet",
+      "repository": "dotnet/corefx",
+      "into": "dotnet/runtime",
+      "reason": "開発が移り、集計元に昔の活動が残っていないため"
+    }
+  ],
   "separate": []
 }

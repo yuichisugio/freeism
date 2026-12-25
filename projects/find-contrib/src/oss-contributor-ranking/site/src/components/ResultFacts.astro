@@ -1,0 +1,33 @@
+---
+import { formatCount } from "../lib/format.ts";
+import { messages, type Locale } from "../lib/messages.ts";
+
+type Props = {
+  locale: Locale;
+  id: string;
+  ossCount?: number;
+  peopleCount?: number;
+  /** 言語の配分の点。 */
+  budget?: number;
+};
+
+const { locale, id, ossCount, peopleCount, budget } = Astro.props;
+const text = messages[locale].result;
+const facts = [
+  [text.id, id],
+  ...(ossCount === undefined ? [] : [[text.ossCount, text.oss(formatCount(ossCount))]]),
+  ...(peopleCount === undefined ? [] : [[text.peopleCount, text.people(formatCount(peopleCount))]]),
+  ...(budget === undefined ? [] : [[text.budget, text.points(formatCount(Math.round(budget)))]]),
+];
+---
+
+<dl class="facts">
+  {
+    facts.map(([term, value]) => (
+      <div>
+        <dt>{term}</dt>
+        <dd>{value}</dd>
+      </div>
+    ))
+  }
+</dl>
