@@ -21,10 +21,11 @@
 | `pnpm lint` | Vite Plusのlintを実行する |
 | `pnpm test` | 単体テスト（Node.js）とWorkers結合テストを実行する。`test:unit`・`test:worker`で個別に実行できる |
 | `pnpm db:generate` | Drizzleのschemaからmigrationを生成する |
+| `pnpm db:migrate:local`・`db:migrate:staging`・`db:migrate:production` | 環境ごとのD1へ、未適用のmigrationを適用する |
 | `pnpm auth:generate` | Better AuthのCLIで認証の標準schemaを`src/backend/db/schema/auth.ts`へ生成する。認証の設定・プラグインを変更したら実行し、続けて`pnpm db:generate`でmigrationを作る |
 
 ローカルの秘密値は`.env.example`を`.env.local`へ複製して設定する。
-ローカルのD1は`pnpm exec wrangler d1 migrations apply DB --local`でmigrationを適用する。
+ローカルのD1は`pnpm db:migrate:local`でmigrationを適用する。
 
 ## 環境変数
 
@@ -47,7 +48,7 @@
 
 1. `pnpm exec wrangler d1 create accounts-staging`でDBを作成し、`wrangler.jsonc`の`env.staging`の`database_id`をそのIDにする。`PREVIEW_HOST_PATTERN`はアカウントのworkers.devサブドメインに合わせる。
 2. [環境変数](#環境変数)の秘密値を`--env staging`で登録する。
-3. `pnpm exec wrangler d1 migrations apply DB --env staging --remote`でmigrationを適用する。
+3. `pnpm db:migrate:staging`でmigrationを適用する。
 4. `CLOUDFLARE_ENV=staging pnpm build`でstagingの設定でビルドし、`pnpm exec wrangler deploy`でデプロイする。Cloudflare Vite Pluginはビルド時に環境を確定するため、`wrangler deploy`には`--env`を付けない。
 5. `https://staging.accounts.freeism.app`でBasic認証を通して画面を開き、Google・GitHub・ORCIDのログイン、URLの検証、公開プロフィール（Basic認証なし）、OAuthクライアントの登録と`/api/v1/*`の呼出しを確認する。
 6. PRのPreviewは、同じビルドの後に`pnpm exec wrangler versions upload --preview-alias accounts-pr-{PR番号}`で更新する。staging WorkerのVersion URLでPRごとのコード・画面を確認し、D1と実行時のSecretはstagingと共有する。Previewではログインを確認し、追加連携はstagingで確認する。
@@ -68,10 +69,11 @@
 | `test/*`へのpush | staging | `web-app-staging` |
 | `main`へのpush | production | `web-app-production` |
 
-各GitHub Environmentに`CLOUDFLARE_ACCOUNT_ID`と`CLOUDFLARE_API_TOKEN`を登録する。
+各GitHub Environmentに`CLOUDFLARE_ACCOUNT_ID`と`CLOUDFLARE_API_TOKEN`を登録する。`CLOUDFLARE_API_TOKEN`には、Workerの配信に加えてD1の編集権限を付ける。
 実行時のSecretは環境ごとのWorkerへ登録する。PRのversion uploadではstagingに登録済みのSecretを引き継ぐ。
 PRの配信後はVersion URLの`/healthz`が200、画面がBasic認証の401を返すことを検証し、URLをGitHub Actionsの実行サマリーに表示する。
-D1のmigrationは、配信前に対象環境の`wrangler d1 migrations apply`で適用する。
+D1の未適用のmigrationは、stagingとproductionへのpushでWorkerを配信する直前に、CIが適用する。適用に失敗した場合は配信しない。
+PRのPreviewはstagingのD1を共有し、PRではmigrationを適用しない。migrationを含むPRをPreviewで確認する場合は、先に`pnpm db:migrate:staging`で適用する。
 
 ## 認証の秘密値の切り替え
 

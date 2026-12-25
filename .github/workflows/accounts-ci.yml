@@ -140,6 +140,15 @@ jobs:
           fi
           printf 'Accounts Preview: %s\n' "$preview_origin" >> "$GITHUB_STEP_SUMMARY"
 
+      # stagingのD1はPRのPreviewと共有するため、マイグレーションはpushによる配信だけで適用する。
+      - name: Apply Accounts D1 migrations
+        if: github.event_name == 'push'
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          DEPLOY_ENV: ${{ github.ref == 'refs/heads/main' && 'production' || 'staging' }}
+        run: pnpm --filter accounts-web-app run "db:migrate:${DEPLOY_ENV}"
+
       - name: Deploy Accounts environment
         if: github.event_name == 'push'
         working-directory: projects/accounts-web-app

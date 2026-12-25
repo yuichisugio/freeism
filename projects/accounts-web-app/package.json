@@ -14,6 +14,9 @@
     "test:worker": "vitest run --project worker",
     "lint": "vp lint",
     "db:generate": "drizzle-kit generate",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local --config wrangler.jsonc",
+    "db:migrate:staging": "wrangler d1 migrations apply DB --remote --env staging --config wrangler.jsonc",
+    "db:migrate:production": "wrangler d1 migrations apply DB --remote --env production --config wrangler.jsonc",
     "auth:generate": "auth generate --config src/backend/auth/auth-cli-config.ts --output src/backend/db/schema/auth.ts --yes"
   },
   "dependencies": {
