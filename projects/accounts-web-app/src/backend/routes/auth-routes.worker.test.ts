@@ -1,6 +1,13 @@
 import { exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 
+import {
+  generateTestKeyPair,
+  loginAsNewUser,
+  requestClientAccessToken,
+} from "../../../test/oauth-client-test-helpers";
+import { registerTestClient } from "../../../test/resource-api-test-helpers";
+
 const origin = "http://localhost:5173";
 
 describe("/api/auth/*", () => {
@@ -39,5 +46,19 @@ describe("/api/auth/*", () => {
     });
 
     expect(response.status).toBe(404);
+  });
+
+  it("同じ接続元からのToken発行を、60秒に21回続けても受け付ける", async () => {
+    const { headers } = await loginAsNewUser();
+    const { clientId, clientKey } = await registerTestClient(headers);
+    const dpopKey = await generateTestKeyPair("dpop-key");
+
+    const statuses: number[] = [];
+    for (let count = 0; count < 21; count += 1) {
+      const response = await requestClientAccessToken({ clientId, clientKey, dpopKey });
+      statuses.push(response.status);
+    }
+
+    expect(statuses).toEqual(Array.from({ length: 21 }, () => 200));
   });
 });

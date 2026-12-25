@@ -1072,6 +1072,7 @@ OAuth Provider・JWTプラグインの設定は次の表に従う。`jwt.`・`oa
 | `jwt.jwks.keyPairConfig.alg: "EdDSA"` | Accountsが発行するJWTの署名方式 |
 | `oauthProvider.accessTokenExpiresIn: 900` | Authorization CodeのAccess Tokenの有効期間（15分） |
 | `oauthProvider.m2mAccessTokenExpiresIn: 900` | Client CredentialsのAccess Tokenの有効期間（15分） |
+| `oauthProvider.rateLimit.token: { window: 60, max: 600 }` | `/oauth2/token`の要求を、接続元IPごとに60秒600回までとする。外部サービスのサーバーは、大勢の利用者のTokenを同じ接続元IPから続けて要求するため、標準の20回から引き上げる。回数は、受け付けた要求の間隔が60秒以上空くまで累積する |
 | `oauthProvider.scopes: ["openid", "identities:read"]` | OAuth Providerが受け付けるscopeを限定する。Client Credentials用に付与する`identities:read`もこの一覧に含める |
 | `oauthProvider.resources: ["{accountsOrigin}/api/v1"]` | Accounts資源APIのresource |
 | `oauthProvider.clientRegistrationDefaultResources: ["{accountsOrigin}/api/v1"]` | 登録したクライアントを、登録と同じ処理で標準の`oauthClientResource`によりAccounts資源APIのresourceへ関連付ける |

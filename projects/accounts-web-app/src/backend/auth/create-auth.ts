@@ -281,6 +281,8 @@ export function createAuth(
         grantTypes: ["authorization_code", "client_credentials"],
         accessTokenExpiresIn: 900,
         m2mAccessTokenExpiresIn: 900,
+        // 外部サービスのサーバーは、大勢の利用者のTokenを同じ接続元IPから続けて要求するため、標準の60秒20回から引き上げる。
+        rateLimit: { token: { window: 60, max: 600 } },
         resources: [
           {
             identifier: resourceApiIdentifier,
