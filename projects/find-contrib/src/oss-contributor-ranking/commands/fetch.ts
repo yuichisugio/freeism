@@ -100,28 +100,38 @@ export async function fetchSnapshot(
     return lastDirect >= Math.max(minDirectDependents, limitValue);
   }
 
-  const packages = (
-    await Promise.all(
-      formula.languages
-        .filter((language) => languages.includes(language.id))
-        .map(async ({ id: language, registry }) => {
-          const path = join(cacheDirectory, `packages-${language}-${formula.version}.json`);
-          const required = alwaysCandidates.filter((candidate) => candidate.language === language);
-          const found = await cached(path, () =>
-            fetchPackages(
-              client,
-              language,
-              registry,
-              needsMore,
-              (repositories) => fetchStars(client, token, repositories),
-              required.map(({ repository }) => repository),
-            ),
-          );
-          report(`パッケージ ${language} ${found.length}件`);
-          return found;
-        }),
-    )
-  ).flat();
+  /** 1つの言語のパッケージを取る。 */
+  async function fetchLanguage({ id: language, registry }: Formula["languages"][number]) {
+    const repositoriesOf = (entries: { language: Language; repository: string }[]) =>
+      entries.filter((entry) => entry.language === language).map(({ repository }) => repository);
+    // 上書きで扱いが決まるリポジトリは、GitHubがスターを返さなくても進めるように、引かない。
+    const overridden = new Set(
+      repositoriesOf([...overrides.includeRepositories, ...overrides.excludeRepositories]),
+    );
+
+    const path = join(cacheDirectory, `packages-${language}-${formula.version}.json`);
+    const found = await cached(path, () =>
+      fetchPackages(
+        client,
+        language,
+        registry,
+        needsMore,
+        (repositories) =>
+          fetchStars(client, token, repositories.filter((repository) => !overridden.has(repository))),
+        repositoriesOf(alwaysCandidates),
+      ),
+    );
+    report(`パッケージ ${language} ${found.length}件`);
+    return found;
+  }
+
+  // 1つの言語が失敗しても、ほかの言語は最後まで取って保存する。
+  const results = await Promise.allSettled(
+    formula.languages.filter(({ id: language }) => languages.includes(language)).map(fetchLanguage),
+  );
+  const failure = results.find((result) => result.status === "rejected");
+  if (failure) throw failure.reason;
+  const packages = results.flatMap((result) => (result.status === "fulfilled" ? result.value : []));
 
   // --------------------------------------------------
   // 貢献者データ
@@ -227,6 +237,13 @@ export async function fetchSnapshot(
 
     await judgeAll(unchecked, judgeTop);
     report(`上位の判定 ${unchecked.length}件`);
+  }
+
+  if (failed.size > 0) {
+    report(
+      `貢献者データを取得できなかったOSSが${failed.size}件あります。` +
+        "同じコマンドをもう一度実行すると、失敗した分だけを取り直します",
+    );
   }
 
   return snapshot;

@@ -54,6 +54,17 @@ describe("fetchStars", () => {
     expect(urls).toHaveLength(5);
   });
 
+  it("例外に、失敗したリポジトリの名前とGitHubの理由を入れる", async () => {
+    const { client } = fakeClient(() => ({
+      data: { n0: { stargazerCount: 1 }, n1: null },
+      errors: [{ type: "FORBIDDEN", path: ["n1"], message: "Repository access blocked" }],
+    }));
+
+    await expect(fetchStars(client, "test-token", ["o/ok", "o/blocked"])).rejects.toThrow(
+      "FORBIDDEN o/blocked Repository access blocked",
+    );
+  });
+
   it("対象がなければ通信しない", async () => {
     const { client, urls } = fakeClient(() => undefined);
 
@@ -90,6 +101,6 @@ describe("fetchProfiles", () => {
   it("エラーのあるnullは、見つからないとみなさない", async () => {
     const { client } = fakeClient(() => ({ data: { n0: null }, errors: [missing(0)] }));
 
-    await expect(fetchProfiles(client, "test-token", ["a"])).rejects.toThrow("NOT_FOUND");
+    await expect(fetchProfiles(client, "test-token", ["a"])).rejects.toThrow("NOT_FOUND a Could not resolve");
   });
 });

@@ -82,6 +82,17 @@ describe("sampleGoModules", () => {
     });
   });
 
+  it("新しいモジュールのgo.modを1件も読めなければ、集め続けずに投げる", async () => {
+    const { client } = fakeClient((url) => {
+      if (url.host === "index.golang.org") return moduleAt(url);
+      return new Response("SECURITY ERROR", { status: 403 });
+    });
+
+    await expect(sampleGoModules(client, { seed: 1, until, count: 1 })).rejects.toThrow(
+      "go.modを1件も読めませんでした",
+    );
+  });
+
   it("通信の失敗は、go.modがないとみなさずに投げる", async () => {
     const { client } = fakeClient((url) =>
       url.host === "index.golang.org" ? moduleAt(url) : new Response("", { status: 500 }),

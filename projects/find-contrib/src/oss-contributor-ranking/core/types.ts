@@ -21,7 +21,7 @@ export type Language =
 /**
  * レジストリのパッケージ。
  * repositoryがnullならGitHubに対応付けられない。
- * starsがnullならGitHubにない。
+ * starsがnullならGitHubにないか、上書きにあるので引いていない。
  */
 export type PackageRecord = {
   language: Language;

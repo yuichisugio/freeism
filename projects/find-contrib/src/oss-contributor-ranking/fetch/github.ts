@@ -5,13 +5,19 @@ const GRAPHQL_URL = "https://api.github.com/graphql";
 /** 1回の問い合わせにまとめる件数。 */
 const BATCH_SIZE = 75;
 
-type GraphqlResponse<T> = {
-  data?: Record<string, T | null>;
-  errors?: { type?: string; path?: (string | number)[]; message: string }[];
-};
+type GraphqlError = { type?: string; path?: (string | number)[]; message: string };
+
+type GraphqlResponse<T> = { data?: Record<string, T | null>; errors?: GraphqlError[] };
 
 /** GraphQLの変数の名前と値。 */
 type Variables = Record<string, string>;
+
+/** エラーを、失敗した対象の名前が分かる文にする。 */
+function describeError({ type = "ERROR", path, message }: GraphqlError, keys: string[]): string {
+  // pathの先頭は、問い合わせに付けた「n番号」の別名になる。
+  const key = keys[Number(String(path?.[0]).slice(1))];
+  return [type, key, message].filter(Boolean).join(" ");
+}
 
 /**
  * 1件ごとの問い合わせを75件ずつまとめて送り、keysの順に結果を返す。
@@ -28,7 +34,8 @@ async function queryEach<T>(
   const results: (T | null)[] = [];
 
   for (let start = 0; start < keys.length; start += BATCH_SIZE) {
-    const batch = keys.slice(start, start + BATCH_SIZE).map(select);
+    const batchKeys = keys.slice(start, start + BATCH_SIZE);
+    const batch = batchKeys.map(select);
     const variables: Variables = Object.assign({}, ...batch.map((item) => item.variables));
     const parameters = Object.keys(variables).map((name) => `$${name}: String!`);
     const selections = batch.map(({ selection }, index) => `n${index}: ${selection}`);
@@ -45,7 +52,7 @@ async function queryEach<T>(
       ({ data, errors = [] }) => {
         const failures = errors.filter(({ type }) => !(allowsMissing && type === "NOT_FOUND"));
         if (failures.length > 0) {
-          throw new Error(failures.map(({ type, message }) => `${type ?? "ERROR"} ${message}`).join(" / "));
+          throw new Error(failures.map((failure) => describeError(failure, batchKeys)).join(" / "));
         }
         if (!data) throw new Error("dataがありません");
       },

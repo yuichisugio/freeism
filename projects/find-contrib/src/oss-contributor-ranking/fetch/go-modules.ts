@@ -84,6 +84,10 @@ export async function sampleGoModules(
     });
 
     const goMods = await Promise.all(fresh.map((module) => fetchGoMod(client, module)));
+    // すべて拒まれたまま集め続けないように、1件も読めなければ止める。
+    if (fresh.length > 0 && goMods.every((goMod) => goMod === null)) {
+      throw new Error(`proxy.golang.orgから、${fresh.length}件のうちgo.modを1件も読めませんでした`);
+    }
     for (const [index, goMod] of goMods.entries()) {
       if (goMod === null) {
         missing++;

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { activity, formula, noOverrides } from "../core/testing.ts";
-import type { Overrides } from "../core/types.ts";
+import type { Language, Overrides } from "../core/types.ts";
 import { fakeClient, graphqlRequest } from "../fetch/testing.ts";
 import { calculate, limitFormula } from "./calculate.ts";
 import { fetchSnapshot } from "./fetch.ts";
@@ -71,19 +71,31 @@ function services(commits: Record<string, Record<string, number> | "error">, pro
   return { client, urls, urlsOf, profileRequests };
 }
 
-/** Elixirだけのスナップショットを作る。 */
+/** 既定ではElixirだけのスナップショットを作る。 */
 function run(
   { client }: Pick<ReturnType<typeof services>, "client">,
-  options: { overrides?: Overrides; limit?: number; topProfileCount?: number; log?: (line: string) => void } = {},
+  options: {
+    overrides?: Overrides;
+    languages?: Language[];
+    limit?: number;
+    topProfileCount?: number;
+    log?: (line: string) => void;
+  } = {},
 ) {
-  const { overrides = noOverrides, limit, topProfileCount = 5000, log = () => {} } = options;
+  const {
+    overrides = noOverrides,
+    languages = ["elixir"],
+    limit,
+    topProfileCount = 5000,
+    log = () => {},
+  } = options;
   return fetchSnapshot(
     {
       id: "test",
       formula: { ...formula, accounts: { ...formula.accounts, topProfileCount } },
       overrides,
       token: "test-token",
-      languages: ["elixir"],
+      languages,
       limit,
     },
     { client, cacheDirectory: cache, log },
@@ -111,16 +123,21 @@ describe("貢献者データの保存と再開", () => {
 
   it("取得に失敗したOSSを記録して残りを続け、再実行では失敗したものだけを取り直す", async () => {
     const failed = services({ a: "error", b: { alice: 1 } });
+    const lines: string[] = [];
 
-    const first = await run(failed);
+    const first = await run(failed, { log: (line) => lines.push(line) });
 
     expect(first.manifest.failures).toEqual([
       { repository: "o/a", reason: expect.stringContaining("状態コード 500") },
     ]);
     expect([...first.activities.keys()]).toEqual(["o/b"]);
+    expect(lines.at(-1)).toMatch(/1件.*同じコマンドをもう一度実行すると、失敗した分だけを取り直します/);
 
     const recovered = services({ a: { alice: 2 }, b: { alice: 1 } });
-    const second = await run(recovered);
+    lines.length = 0;
+    const second = await run(recovered, { log: (line) => lines.push(line) });
+
+    expect(lines.join()).not.toContain("もう一度");
 
     expect(second.manifest.failures).toEqual([]);
     expect([...second.activities.keys()]).toEqual(["o/a", "o/b"]);
@@ -141,6 +158,64 @@ describe("貢献者データの保存と再開", () => {
     expect(saved).toHaveLength(2);
     const text = [...saved, ...lines, JSON.stringify({ ...snapshot, activities: [...snapshot.activities] })].join();
     expect(text).not.toMatch(/@example\.com|Alice|secret bio|test-token/);
+  });
+});
+
+// --------------------------------------------------
+// パッケージの取得の失敗
+// --------------------------------------------------
+
+/** ecosyste.msのパッケージの応答を作る。 */
+const rawPackage = (name: string, direct: number, metadata: object | null) => ({
+  name,
+  repository_url: `https://github.com/o/${name}`,
+  dependent_packages_count: direct,
+  dependent_repos_count: 500,
+  repo_metadata: metadata,
+});
+
+describe("パッケージの取得の失敗", () => {
+  it("スターを引けないリポジトリを、その言語の上書きに足すと先へ進む", async () => {
+    const setup = () =>
+      fakeClient(({ host, searchParams }, init) => {
+        if (host === "packages.ecosyste.ms") {
+          return searchParams.get("page") === "1" ? [rawPackage("blocked", 900, null)] : [];
+        }
+        if (host !== "api.github.com") return undefined;
+        if (!graphqlRequest(init).query.includes("stargazerCount")) return { data: {} };
+        return { data: { n0: null }, errors: [{ type: "FORBIDDEN", path: ["n0"], message: "blocked" }] };
+      });
+    const entry = (language: Language) => ({ language, repository: "o/blocked", reason: "引けない" });
+
+    await expect(run(setup())).rejects.toThrow("o/blocked");
+    await expect(
+      run(setup(), { overrides: { ...noOverrides, excludeRepositories: [entry("rust")] } }),
+    ).rejects.toThrow("o/blocked");
+
+    const excluded = await run(setup(), {
+      overrides: { ...noOverrides, excludeRepositories: [entry("elixir")] },
+    });
+    expect([...excluded.activities.keys()]).toEqual([]);
+
+    await rm(join(cache, "packages-elixir-f1.json"));
+    const included = await run(setup(), {
+      overrides: { ...noOverrides, includeRepositories: [entry("elixir")] },
+    });
+    expect([...included.activities.keys()]).toEqual(["o/blocked"]);
+  });
+
+  it("1つの言語が失敗しても、ほかの言語を最後まで取って保存してから投げる", async () => {
+    const { client } = fakeClient(async ({ pathname, searchParams }) => {
+      if (pathname.includes("crates.io")) return new Response("", { status: 500 });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return searchParams.get("page") === "1"
+        ? [rawPackage("a", 900, { full_name: "o/a", stargazers_count: 50 })]
+        : [];
+    });
+
+    await expect(run({ client }, { languages: ["rust", "elixir"] })).rejects.toThrow("状態コード 500");
+
+    expect((await readdir(cache)).sort()).toEqual(["activities", "packages-elixir-f1.json"]);
   });
 });
 
@@ -185,6 +260,31 @@ describe("対象の範囲", () => {
     await run({ client }, { limit: 3 });
 
     expect(urls.filter((url) => url.includes("packages.ecosyste.ms"))).toHaveLength(3);
+  });
+});
+
+describe("Goの標本と補正", () => {
+  it("保存済みの標本を使い、補正後の上限の順位の値を下回るまでページを取る", async () => {
+    const goModules = [{ path: "example.com/o/m", version: "v1.0.0" }];
+    // 直接の割合は、どのパッケージでも0.5になる。
+    const usage = { "example.com/x": { direct: 1, indirect: 1 } };
+    await writeFile(join(cache, "go-sample.json"), JSON.stringify({ modules: goModules, usage, missing: 0 }));
+    const pages = [[1000, 900], [800, 700], [600, 500], [400, 300], [200, 100]];
+    const { client, urls } = fakeClient(({ host, searchParams }) => {
+      if (host === "api.github.com") return { data: {} };
+      if (host !== "packages.ecosyste.ms") return undefined;
+      return (pages[Number(searchParams.get("page")) - 1] ?? []).map((count) =>
+        rawPackage(`p${count}`, count, { full_name: `o/p${count}`, stargazers_count: 50 }),
+      );
+    });
+
+    // 2位の値は補正前なら900で2ページ目、補正後なら450で4ページ目で止まる。
+    const { manifest, goUsage } = await run({ client }, { languages: ["go"], limit: 2 });
+
+    expect(urls.filter((url) => url.includes("packages.ecosyste.ms"))).toHaveLength(4);
+    expect(urls.filter((url) => url.includes("golang.org/") && !url.includes("ecosyste.ms"))).toEqual([]);
+    expect(manifest.goModules).toEqual(goModules);
+    expect(goUsage).toEqual(usage);
   });
 });
 
