@@ -20,6 +20,7 @@
 | `src/designated-oss-growth/` | 評価軸「指定OSSの発展」への貢献度を算出する            | 開発者・依存OSS・記事に対応                                              |
 | `src/oss-industry-growth/`   | 評価軸「OSS業界全体の発展」への貢献度を算出する        | OSS単位に対応。開発者単位は未実装                                        |
 | `src/support-user-work/`     | 貢献するために使ったソフトウェアなどを評価する         | 未実装                                                                   |
+| `src/oss-contributor-ranking/` | 主要なOSSの貢献者のランキングを作る                  | 取得、計算、確認、サイトに対応                                           |
 
 貢献度を算出するフォルダは「評価軸 → 評価対象ごとの評価ロジック → データ取得 / データ加工 / 貢献度の算出」の順に分ける。
 
@@ -27,6 +28,8 @@
 
 - bashが動く環境（macOS / Linux）
 - `curl`、`jq`、`gh`（`gh auth login`で認証しておく）
+
+OSS貢献ランキングは、Node.js 26.13.0とpnpm 10.33.3を使う。
 
 ツールごとの追加の条件は、各フォルダの`document.md`または`document/`に書く。
 
@@ -48,6 +51,18 @@
 
 結果は、その評価ロジックのフォルダの`results/`に入る。
 ほかの評価ロジックも、各フォルダの`main.sh`を実行する。
+
+### OSS貢献ランキング
+
+公開した入力のスナップショットから、順位を計算する。
+
+```shell
+pnpm install --frozen-lockfile
+cd projects/find-contrib
+pnpm ranking calculate --snapshot 2027-01-15 --formula f1
+```
+
+スナップショットの入手、順位の照合、取得から公開まで、非表示の依頼への対応は、[OSS貢献ランキングの手順](src/oss-contributor-ranking/document.md)に書く。
 
 ### 依存するOSSの出力形式
 
