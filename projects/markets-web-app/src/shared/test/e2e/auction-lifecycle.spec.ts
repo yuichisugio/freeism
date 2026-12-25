@@ -101,11 +101,14 @@ test("初回登録と出品から、入札・精算・落札証明・相互評�
     await bidder.getByRole("link", { name: "落札証明を見る" }).click();
   });
 
-  await test.step("落札証明の検証用URLを発行し、出品者が確かめる", async () => {
+  await test.step("落札証明の検証用URLを発行すると、出品者の本人にだけ自分の出品だと示す", async () => {
     await bidder.getByRole("button", { name: "検証用URLを発行" }).click();
     const verificationUrl = bidder.getByText(/\/claims\/verify\?token=/);
     await expect(verificationUrl).toBeVisible();
-    await page.goto((await verificationUrl.textContent())!);
+    const url = (await verificationUrl.textContent())!;
+    await rival.goto(url);
+    await expect(rival.getByText("あなたの出品ではありません")).toBeVisible();
+    await page.goto(url);
     await expect(page.getByText("この証明コードは有効です。")).toBeVisible();
     await expect(page.getByText("あなたの出品です。")).toBeVisible();
   });

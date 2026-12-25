@@ -975,8 +975,8 @@ flowchart TD
 ```
 
 - 一つの計算ラウンドの落札者は販売数量の上限までとし、全員分を一つのPoints要求にまとめる。
-  - 人数と、人数に評価軸の数を掛けた値の上限は、Pointsの精算の要求本文の上限（1MiB）、PointsのWorkers FreeのCPU時間、トークンの有効期間内に全員分を更新できる時間に収める。
-  - 人数の上限は500とし、人数に評価軸の数を掛けた値の上限は[実環境での確認](#実環境での確認)の測定で決め、出品のときに検証する。
+  - 人数の上限は500、人数に評価軸の数を掛けた値の上限は2,500とし、出品のときに検証する。
+  - どちらも、Pointsの精算の要求本文の上限（1MiB）に収めるための値とする。
 
 - 同じ計画の通信の再試行では、計画とPointsへの冪等キーを変えない。
   - 認可無効・残高不足の人の除外で内容が変わる場合だけ、新しい要求・キーを作る。
@@ -5285,13 +5285,13 @@ flowchart TD
 ### 基盤のセキュリティと運用監視
 
 - staging・productionは、Cloudflare Workers FreeとD1の無料枠で運用する。
-  - APIとCronを合わせて1日10万回のWorker実行、1回10msのCPU時間の範囲に収める。[Workers公式資料](https://developers.cloudflare.com/workers/platform/limits/)
+  - APIとCronを合わせて1日10万回のWorker実行の範囲に収める。[Workers公式資料](https://developers.cloudflare.com/workers/platform/limits/)
   - D1は1日500万行の読み取り・10万行の書き込み、1DBあたり500MB・アカウント全体5GBの範囲に収める。[料金](https://developers.cloudflare.com/d1/platform/pricing/)、[上限](https://developers.cloudflare.com/d1/platform/limits/)
   - D1の削除とインデックス更新も書き込み量に含め、通常操作・Cronの利用量を合わせて管理する。
   - Durable Objectsは1日10万回の要求・13,000GB秒・10万行の書き込みの範囲に収める。[料金](https://developers.cloudflare.com/durable-objects/platform/pricing/)
   - Analytics Engineは1日10万件の書き込み・1万回の読み取りの範囲に収める。[料金](https://developers.cloudflare.com/analytics/analytics-engine/pricing/)
   - 1日の上限はCloudflareのアカウント単位で数えるため、本番・staging・PRプレビューで分け合う。
-  - 利用量が1日の上限に近づいたら、Workers Paidへ移る。
+  - 利用量が1日の上限に近づいたか、1回のCPU時間の超過で処理が止められたら、Workers Paidへ移る。
 
 - CloudflareのDDoS対策、WAF、回数制限、TLSを使い、WorkerとD1で必要な業務条件を検証する。
   - WAFはzoneのFreeプランで既定のFree Managed Rulesetだけを使う。
@@ -5369,12 +5369,11 @@ flowchart TD
   - PR終了後に対象プレビューが削除されることを確認する。
   - 本番DBの分離、共有DBのデータ保持、秘密情報の更新、DB更新、配信失敗時の手順を確認する。
 
-- stagingで、重い処理のCPU時間を測り、無料枠の1回10msに収まるかを確かめる。
+- stagingで、重い処理のCPU時間を測り、途中で止められずに終わるかを確かめる。
   - 対象は、評価軸が1件と50件のパッケージでのCSVの最大入力の検証と確定、Pointsの一括精算、入札が5,000件あるオークションへの入札、決済履歴の1ページ、Cronで上限件数のAuctionRoomを起こす処理とする。
   - 終了直前に入札が集中したときに、1つのオークションで1秒間に処理できる入札の件数も測る。
   - 一括精算は、落札者の人数と評価軸の数を変えて測り、Access Tokenを全員分更新する時間も測る。
   - 販売数量の上限の500人分を、1回の精算で処理できることを確かめる。
-  - 測定の結果から、CSVの行数と容量、販売数量に評価軸の数を掛けた値の上限を決める。
 
 - 文書の検査と、実機での受入結果を区別する。
   - 文書では環境・認証・DB・手順の整合性と、参照リンクを確認する。
@@ -5520,7 +5519,7 @@ flowchart TD
 - 即決価格は1個当たりのポイント額`buyNowPrice`で入力し、サーバーが`packageTick`の個数に直して保存する。
 - 終了延長は、現在価格・暫定の落札者・割当数量のどれかを変えた入札をきっかけにする。
 - 精算で`AUTHORIZATION_UNAVAILABLE`を受けた落札者は、Access Tokenを更新してから除外するかを決める。
-- 販売数量の上限は500とし、販売数量に評価軸の数を掛けた値の上限はstagingの測定で決め、出品のときに検証する。
+- 販売数量の上限は500、販売数量に評価軸の数を掛けた値の上限は2,500とし、出品のときに検証する。
 - `getAuction`の応答に、入札者全員の現在の入札と残数量を含める。
 - リアルタイム配信は、ログインしている画面だけが接続する。
 - 精算の画面に、受けた評価とバッジのコピーボタンを加え、対面での受け渡しでもこの画面を見せる。
@@ -5613,3 +5612,4 @@ flowchart TD
 - プライバシーポリシーの説明に、オークションの画面で公開する利用者ID、集計用の記録の保存期間、DBの復旧用の履歴を加える。
 - コミット前検査を除き、書式の検査・静的解析・型検査はCIで行う。
 - 即時購入で売り切れたオークションの詳細では、終了日時を「終了予定」と表示する。
+- CPU時間の超過で処理が止められたら、Workers Paidへ移る。

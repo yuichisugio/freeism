@@ -191,13 +191,16 @@ pnpm exec cf deploy --prebuilt --mode "$MODE" --no-provision --secrets-file "$SE
 
 PRプレビューは、staging本体のsecretを引き継ぎません。
 stagingと同じ値を、プレビュー共通の設定へ登録します。
-`wrangler`は`cf`とログイン情報を共有しないため、先にログインします。
+`wrangler`は`cf`とログイン情報を共有しないため、先に`freeism`という名前でログインします。
 
 ```bash
-pnpm exec wrangler login
-pnpm exec wrangler preview base-config secret bulk "$SECRETS_DIR/secrets.json" --worker-name markets-worker-staging
-pnpm exec wrangler preview base-config secret list --worker-name markets-worker-staging
+pnpm exec wrangler auth create freeism
+pnpm exec wrangler preview base-config secret bulk "$SECRETS_DIR/secrets.json" --worker-name markets-worker-staging --profile freeism
+pnpm exec wrangler preview base-config secret list --worker-name markets-worker-staging --profile freeism
 ```
+
+- 登録済みのsecretの値は、Cloudflareから読み出せません。`secrets.json`に[secretのファイル](#4-secretのファイル)の10項目がそろっていることを、先に確かめます。
+- プレビューは、作成したときの共通の設定を受け取ります。登録の前に作ったプレビューは、[削除](#ふだんの配信)してから、PRのワークフローをもう一度実行します。
 
 ### 4. 疎通確認
 

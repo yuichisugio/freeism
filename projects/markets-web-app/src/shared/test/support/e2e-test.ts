@@ -11,6 +11,8 @@ interface TestFixtures {
   signInAs: (userId: SampleUser) => Promise<void>;
   /** `page`とは別のブラウザを、見本の利用者としてログイン済みにして開く。 */
   openPageAs: (userId: SampleUser) => Promise<Page>;
+  /** 開催中のオークションの終了時刻を、現在から`offset`ミリ秒後にする。 */
+  moveEnd: (auctionId: string, offset: number) => Promise<void>;
   /** 開催中のオークションの終了時刻を今にして終了させ、一括精算が確定するまで待つ。 */
   endAuction: (auctionId: string) => Promise<void>;
   sampleData: void;
@@ -66,14 +68,19 @@ export const test = base.extend<TestFixtures, { app: App }>({
     await Promise.all(contexts.map((context) => context.close()));
     expect(problems.flat()).toEqual([]);
   },
-  // AuctionRoomは状態をD1から読むため、終了時刻を変えてからCronで起こすと、実際の時刻を待たずに終了する。
-  // 予定の時刻のアラームで終了することは、`auction-room.worker.test.ts`で確かめる。
-  endAuction: async ({ app }, use) => {
-    await use(async (auctionId) => {
+  moveEnd: async ({ app }, use) => {
+    await use(async (auctionId, offset) => {
       await app.database
         .prepare("UPDATE auction SET ends_at = ? WHERE id = ?")
-        .bind(Date.now(), auctionId)
+        .bind(Date.now() + offset, auctionId)
         .run();
+    });
+  },
+  // AuctionRoomは状態をD1から読むため、終了時刻を変えてからCronで起こすと、実際の時刻を待たずに終了する。
+  // 予定の時刻のアラームで終了することは、`auction-room.worker.test.ts`で確かめる。
+  endAuction: async ({ app, moveEnd }, use) => {
+    await use(async (auctionId) => {
+      await moveEnd(auctionId, 0);
       await app.runCron();
       // 引き落としは、Cronの後にAuctionRoomのアラームで進む。
       await expect
