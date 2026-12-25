@@ -3,7 +3,6 @@
  * @see ../../../../../docs/specification/v0.2/main.ja.md ページ
  * @see ./user-view.test.ts
  */
-import { weights as f1Weights } from "../../../config/formulas/f1.json";
 import type { Formula } from "../../../core/formula.ts";
 import type { UserContribution, UserResult } from "./data.ts";
 import { formatCount, formatPoints } from "./format.ts";
@@ -22,7 +21,7 @@ export function describeCalculation(
     activity,
     points,
   }: Pick<UserContribution, "ossPoints" | "commits" | "pullRequests" | "issues" | "activity" | "points">,
-  weights: Formula["weights"] = f1Weights,
+  weights: Formula["weights"],
 ): string {
   const own = [
     `${formatCount(commits)}×${weights.commit}`,

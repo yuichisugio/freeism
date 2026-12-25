@@ -4,10 +4,11 @@ import type { UserResult } from "./data.ts";
 import { describeCalculation, fetchUser, loginFromHash } from "./user-view.ts";
 
 const contribution = { ossPoints: 571.43, commits: 8, pullRequests: 1, issues: 2, activity: 16, points: 357.14 };
+const weights = { commit: 1, pullRequest: 1, issue: 0.5 };
 
 describe("describeCalculation", () => {
   it("計算式への当てはめを、数値で示す", () => {
-    expect(describeCalculation(contribution)).toBe("571.43 × (8×1 + 1×1 + 2×0.5) ÷ 16 = 357.14");
+    expect(describeCalculation(contribution, weights)).toBe("571.43 × (8×1 + 1×1 + 2×0.5) ÷ 16 = 357.14");
   });
 
   it("計算式の版の重みを使う", () => {
@@ -18,14 +19,10 @@ describe("describeCalculation", () => {
 
   it("大きな数は桁を区切り、0.01未満の点は0にせずに示す", () => {
     expect(
-      describeCalculation({
-        ossPoints: 1234.5,
-        commits: 0,
-        pullRequests: 0,
-        issues: 1,
-        activity: 181234.5,
-        points: 0.003406,
-      }),
+      describeCalculation(
+        { ossPoints: 1234.5, commits: 0, pullRequests: 0, issues: 1, activity: 181234.5, points: 0.003406 },
+        weights,
+      ),
     ).toBe("1,234.50 × (0×1 + 0×1 + 1×0.5) ÷ 181,234.5 = 0.0034");
   });
 });

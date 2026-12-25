@@ -75,7 +75,10 @@ const names = Object.keys(columns) as (keyof Lists)[];
   const container = document.querySelector<HTMLElement>("[data-lists]")!;
   const settings = JSON.parse(container.dataset.settings!) as ListSettings;
 
-  /** 一覧のファイルの取得。どれかを開いたときに、1回だけ始める。 */
+  /**
+   * 一覧のファイルの取得。
+   * どれかを開いたときに、1回だけ始める。
+   */
   let request: Promise<Record<string, ListRow[]>> | undefined;
   const fetchLists = async (): Promise<Record<string, ListRow[]>> => {
     const response = await fetch("/data/lists.json");

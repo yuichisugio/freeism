@@ -114,7 +114,8 @@ function findSplitCopies(
     }
 
     for (const [whole, overlap] of overlaps) {
-      // 合計が多い側へだけまとめるので、循環しない。自分自身もここで外れる。
+      // 合計が多い側へだけまとめるので、循環しない。
+      // 自分自身もここで外れる。
       if (totals.get(whole)! <= partTotal) continue;
 
       const containment = Math.min(overlap.authors / authors.size, overlap.commits / partTotal);

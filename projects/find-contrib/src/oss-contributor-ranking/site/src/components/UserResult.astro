@@ -13,7 +13,10 @@ const settings = {
   weights: summary.formula.weights,
   labels: Object.fromEntries(summary.languages.map(({ id, label }) => [id, label])),
 };
-/** 順位の表の行。スクリプトが、順位と点を入れ、結果のある行だけを見せる。 */
+/**
+ * 順位の表の行。
+ * スクリプトが、順位と点を入れ、結果のある行だけを見せる。
+ */
 const rows = [
   { id: "all", label: language.all, href: pagePath(locale), peopleCount: summary.peopleCount },
   ...summary.languages.map(({ id, label, peopleCount }) => ({
