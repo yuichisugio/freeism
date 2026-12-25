@@ -1,4 +1,6 @@
 import { defineConfig } from "blume";
+import { pagefind } from "blume/search";
+import { custom } from "blume/sources";
 
 import { canonicalContentSource } from "./src/canonical-content-source";
 
@@ -7,8 +9,7 @@ export default defineConfig({
   description: "無料主義 v3 の日本語・英語ドキュメント",
   content: {
     pages: "pages",
-    root: "src",
-    sources: [{ type: "custom", source: canonicalContentSource }],
+    sources: [custom(canonicalContentSource)],
   },
   i18n: {
     defaultLocale: "ja",
@@ -28,11 +29,8 @@ export default defineConfig({
       { label: "Accounts", href: "https://accounts.freeism.app/" },
     ],
   },
-  search: {
-    provider: "pagefind",
-  },
+  search: pagefind(),
   deployment: {
-    output: "static",
     site: "https://docs.freeism.app",
   },
 });

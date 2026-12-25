@@ -2,32 +2,9 @@ packages:
   - projects/*
   - tools/*
 minimumReleaseAge: 4320
-minimumReleaseAgeExclude:
-  - "vite-plus@1.0.0"
-  - "@voidzero-dev/vite-plus-core@1.0.0"
-  - "@voidzero-dev/vite-plus-darwin-x64@1.0.0"
-  - "@voidzero-dev/vite-plus-darwin-arm64@1.0.0"
-  - "@voidzero-dev/vite-plus-linux-x64-gnu@1.0.0"
-  - "@voidzero-dev/vite-plus-linux-x64-musl@1.0.0"
-  - "@voidzero-dev/vite-plus-linux-arm64-gnu@1.0.0"
-  - "@voidzero-dev/vite-plus-linux-arm64-musl@1.0.0"
-  - "@voidzero-dev/vite-plus-win32-x64-msvc@1.0.0"
-  - "@voidzero-dev/vite-plus-win32-arm64-msvc@1.0.0"
 blockExoticSubdeps: true
 overrides:
-  "@cloudflare/vitest-plugin@1.8.2>vitest": 5.1.0
-  "@cloudflare/vitest-plugin@1.13.0>vitest": 5.1.2
-  "@better-auth/drizzle-adapter@1.7.6>@better-auth/core": 1.7.6
-  "@better-auth/i18n@1.7.6>@better-auth/core": 1.7.6
-  "@better-auth/oauth-provider@1.7.6>@better-auth/core": 1.7.6
-  "@better-auth/drizzle-adapter@1.7.25>@better-auth/core": 1.7.25
-  "@better-auth/drizzle-adapter@1.7.25>@better-auth/utils": 0.5.1
-  "@better-auth/i18n@1.7.25>@better-auth/core": 1.7.25
-  "@better-auth/oauth-provider@1.7.25>@better-auth/core": 1.7.25
-  "@better-auth/oauth-provider@1.7.25>@better-auth/utils": 0.5.1
-  "@better-auth/core@1.7.25>better-call": 1.4.5
-  "@better-auth/oauth-provider@1.7.25>better-call": 1.4.5
-  "@better-auth/core@1.7.6>jose": 6.2.3
+  "@cloudflare/vitest-plugin@1.13.2>vitest": 5.1.2
 resolvePeersFromWorkspaceRoot: false
 onlyBuiltDependencies:
   - esbuild

@@ -25,7 +25,6 @@
 | [`docs/`](./docs/)                                         | Markdown for the repository root (this README in Japanese, the Japanese code of conduct, etc.). |
 | [`projects/points-web-app/`](./projects/points-web-app/)   | `points.freeism.app` frontend/backend specs and implementation plan                             |
 | [`projects/markets-web-app/`](./projects/markets-web-app/) | `markets.freeism.app` frontend/backend specs and implementation plan                            |
-| [`projects/web-app/`](./projects/web-app/)                 | Legacy Next.js implementation retained until the v0.2 cutover                                   |
 | [`docs/web-app/`](./docs/web-app/)                         | Cross-app architecture, authentication, API, security, and migration manifest                   |
 | [`projects/find-contrib/`](./projects/find-contrib/)       | Software that finds contributions and calculates contribution scores                           |
 
@@ -40,7 +39,6 @@ freeism/
     ├── main-web-app/         # freeism.app portal
     ├── points-web-app/       # points.freeism.app
     ├── markets-web-app/      # markets.freeism.app
-    ├── web-app/              # Legacy app until v0.2 cutover
     └── find-contrib/         # Finding and scoring contributions
 ```
 

@@ -651,9 +651,11 @@ describe("落札精算の引き落とし", () => {
     const axis = await insertCriterion(winner.userId);
     await insertPointAccount({ userId: winner.userId, evaluationCriterionId: axis, balance: "10" });
 
+    const firstBody = await winnerBodyOf(market, winner, { [axis]: "7" });
+    const secondBody = await winnerBodyOf(market, winner, { [axis]: "6" });
     const responses = await Promise.all([
-      settle(market, [await winnerBodyOf(market, winner, { [axis]: "7" })]),
-      settle(market, [await winnerBodyOf(market, winner, { [axis]: "6" })]),
+      settle(market, [firstBody]),
+      settle(market, [secondBody]),
     ]);
 
     expect(responses.map(({ status }) => status).toSorted((a, b) => a - b)).toEqual([200, 409]);
@@ -670,9 +672,11 @@ describe("落札精算の引き落とし", () => {
     await insertPointAccount({ userId: winner.userId, evaluationCriterionId: axis, balance: "10" });
     const key = crypto.randomUUID();
 
+    const firstBody = await winnerBodyOf(market, winner, { [axis]: "7" });
+    const secondBody = await winnerBodyOf(market, winner, { [axis]: "7" });
     const responses = await Promise.all([
-      settle(market, [await winnerBodyOf(market, winner, { [axis]: "7" })], key),
-      settle(market, [await winnerBodyOf(market, winner, { [axis]: "7" })], key),
+      settle(market, [firstBody], key),
+      settle(market, [secondBody], key),
     ]);
 
     expect(responses.map(({ status }) => status)).toEqual([200, 200]);
