@@ -85,6 +85,7 @@ export async function readOverrides(path: string): Promise<Overrides> {
 
   return {
     ...overrides,
+    repositories: overrides.repositories.map(lower),
     excludeRepositories: overrides.excludeRepositories.map(lower),
     includeRepositories: overrides.includeRepositories.map(lower),
     merge: overrides.merge.map((entry) => ({ ...lower(entry), into: entry.into.toLowerCase() })),

@@ -205,6 +205,15 @@ const reviewSnapshot: Snapshot = {
     php("o/whole"),
     php("real/lib", { directDependents: 100, stars: 5000 }),
     php("copy/lib", { stars: 20 }),
+    // スター数と総活動量の境目。
+    php("o/moved", { stars: 1000 }),
+    php("o/active", { stars: 1000 }),
+    php("o/modest", { stars: 999 }),
+    // GitHubに対応付けられない51件。
+    ...Array.from({ length: 51 }, (_, i) =>
+      php("", { name: `unmapped-${i}`, repository: null, directDependents: 1000 - i }),
+    ),
+    pkg({ language: "dart", name: "unmapped-dart", repository: null }),
   ],
   activities: new Map([
     ...sampleSnapshot.activities,
@@ -213,6 +222,9 @@ const reviewSnapshot: Snapshot = {
     ["o/part", activity("o/part", authors)],
     ["o/whole", activity("o/whole", { ...authors, extra: 1 })],
     ["real/lib", activity("real/lib", { r1: 1, r2: 1, r3: 1, r4: 1, r5: 1, r6: 1, r7: 1, r8: 1 })],
+    ["o/moved", activity("o/moved", { A: 199 })],
+    ["o/active", activity("o/active", { A: 200 })],
+    ["o/modest", activity("o/modest", { A: 1 })],
     ["copy/lib", activity("copy/lib", { r1: 2, r2: 1, r3: 1, r4: 1, r5: 1, r6: 1, r7: 1, r8: 1 })],
   ]),
 };
@@ -249,6 +261,26 @@ describe("review.md", () => {
     expect(small).not.toContain("[o/x]");
     expect(popular).toContain("[o/popular]");
     expect(popular).not.toContain("[o/small]");
+  });
+
+  it("スター数が1,000以上で、総活動量が200未満の対象を出す", () => {
+    const quiet = section(reviewMarkdown, "#### スター数が1,000以上で、総活動量が200未満の対象");
+
+    expect(quiet).toContain("| [o/moved](https://github.com/o/moved) | 500 | 1000 | 199 |");
+    expect(quiet).not.toContain("[o/active]");
+    expect(quiet).not.toContain("[o/modest]");
+  });
+
+  it("言語ごとに、GitHubに対応付けられなかった上位50件を出す", () => {
+    const heading = "#### GitHubに対応付けられなかった上位50件";
+    const phpPart = reviewMarkdown.split("\n### PHP\n")[1]!;
+    const dartPart = reviewMarkdown.split("\n### Dart\n")[1]!;
+
+    expect(section(phpPart, heading)).toContain("| unmapped-0 | 1000 |");
+    expect(section(phpPart, heading)).toContain("| unmapped-49 | 951 |");
+    expect(section(phpPart, heading)).not.toContain("unmapped-50");
+    // 対象も除外もない言語でも出す。
+    expect(section(dartPart, heading)).toContain("| unmapped-dart | 500 |");
   });
 
   it("所有者が違い、本体のスター数が少ない組を先頭に置く", () => {

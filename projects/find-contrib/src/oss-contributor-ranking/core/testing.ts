@@ -7,6 +7,7 @@ import type { Overrides, PackageRecord, RepositoryActivity } from "./types.ts";
 export const noOverrides: Overrides = {
   automation: [],
   human: [],
+  repositories: [],
   excludeRepositories: [],
   includeRepositories: [],
   merge: [],
