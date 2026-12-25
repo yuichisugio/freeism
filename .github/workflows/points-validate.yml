@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 60
     env:
       CI: "true"
-      WRANGLER_SEND_METRICS: "false"
+      CF_SEND_TELEMETRY: "false"
     defaults:
       run:
         working-directory: projects/points-web-app
@@ -43,6 +43,9 @@ jobs:
       - name: Install dependencies
         working-directory: .
         run: pnpm install --frozen-lockfile
+
+      - name: Generate the Worker types
+        run: pnpm run types:worker
 
       - name: Check Points
         run: pnpm run check

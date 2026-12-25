@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vp dev",
-    "build": "pnpm run openapi:generate && vp build",
+    "build": "pnpm run openapi:generate && vp build --mode development",
+    "build:staging": "pnpm run openapi:generate && vp build --mode staging",
+    "build:production": "pnpm run openapi:generate && vp build --mode production",
     "check": "vp check --deny-warnings",
     "knip": "knip",
     "test": "vp test --project unit --project frontend --project worker",
@@ -14,10 +16,8 @@
     "test:e2e": "pnpm run build && playwright test",
     "test:smoke": "playwright test --config playwright.smoke.config.ts",
     "db:generate": "drizzle-kit generate",
-    "db:migrate:local": "wrangler d1 migrations apply DB --local --config wrangler.jsonc",
-    "db:migrate:staging": "wrangler d1 migrations apply DB --remote --env staging --config wrangler.jsonc",
-    "db:migrate:production": "wrangler d1 migrations apply DB --remote --env production --config wrangler.jsonc",
-    "types:worker": "wrangler types --config wrangler.jsonc",
+    "db:migrate:local": "cf d1 migrations apply 00000000-0000-4000-8000-000000000001 --local --dir src/backend/infrastructure/db/drizzle",
+    "types:worker": "cf workers types",
     "openapi:generate": "tsx src/backend/scripts/generate-openapi.ts"
   },
   "dependencies": {
@@ -51,7 +51,8 @@
     "valibot": "1.6.0"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "1.72.3",
+    "@cloudflare/test-server": "0.3.2",
+    "@cloudflare/vite-plugin": "2.2.2",
     "@cloudflare/vitest-plugin": "1.13.2",
     "@faker-js/faker": "10.6.0",
     "@msw/cloudflare": "0.2.0",
@@ -67,6 +68,7 @@
     "@vitejs/plugin-react": "6.3.1",
     "@vitest/coverage-istanbul": "5.1.2",
     "auth": "1.7.31",
+    "cf": "1.3.0",
     "drizzle-kit": "0.31.11",
     "fishery": "2.4.0",
     "happy-dom": "21.0.4",

@@ -39,13 +39,14 @@ jobs:
     timeout-minutes: 30
     environment:
       name: web-app-staging
-      url: ${{ steps.preview-url.outputs.origin }}
+      url: ${{ steps.preview.outputs.origin }}
     permissions:
       contents: read
       pull-requests: write
     env:
       CI: "true"
-      WRANGLER_SEND_METRICS: "false"
+      CF_SEND_TELEMETRY: "false"
+      # `cloudflare.config.ts`が、プレビューの画面のURLを組み立てる。
       PR_NUMBER: ${{ github.event.pull_request.number }}
     defaults:
       run:
@@ -73,36 +74,30 @@ jobs:
         working-directory: .
         run: pnpm install --frozen-lockfile
 
-      - name: Build Points for staging
-        env:
-          CLOUDFLARE_ENV: staging
-        run: pnpm run build
-
-      # Worker Previewsの安定したURLの形（<プレビュー名>-<Worker名>.<subdomain>.workers.dev）から組み立てる。
-      - name: Set the Preview URL
-        id: preview-url
-        run: |
-          origin="$(jq -er '"https://points-pr-\(env.PR_NUMBER)-\(.name).\(.vars.PREVIEW_WORKERS_SUBDOMAIN).workers.dev"' dist/server/wrangler.json)"
-          echo "origin=${origin}" >> "$GITHUB_OUTPUT"
+      - name: Generate the OpenAPI document
+        run: pnpm run openapi:generate
 
       # 共有テストD1のマイグレーションは、test/*の配信で適用する。
       - name: Deploy Points PR preview
+        id: preview
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          PREVIEW_ORIGIN: ${{ steps.preview-url.outputs.origin }}
-        run: pnpm exec wrangler preview --name "points-pr-${PR_NUMBER}" --var "APP_ORIGIN:${PREVIEW_ORIGIN}"
+        run: |
+          pnpm exec cf previews deploy --preview-name "points-pr-${PR_NUMBER}"
+          origin="$(jq -er '.env.APP_ORIGIN.value' .cloudflare/output/v1/workers/default/worker.config.json)"
+          echo "origin=${origin}" >> "$GITHUB_OUTPUT"
 
       - name: Smoke test Points PR preview
         env:
-          POINTS_SMOKE_BASE_URL: ${{ steps.preview-url.outputs.origin }}
+          POINTS_SMOKE_BASE_URL: ${{ steps.preview.outputs.origin }}
           POINTS_SMOKE_ENVIRONMENT: preview
         run: pnpm run test:smoke --retries=2
 
       - name: Show Preview URL on the PR
         env:
           GH_TOKEN: ${{ github.token }}
-          PREVIEW_ORIGIN: ${{ steps.preview-url.outputs.origin }}
+          PREVIEW_ORIGIN: ${{ steps.preview.outputs.origin }}
         run: |
           body="Points Preview: ${PREVIEW_ORIGIN}"
           echo "$body" >> "$GITHUB_STEP_SUMMARY"
@@ -122,7 +117,7 @@ jobs:
     environment: web-app-staging
     env:
       CI: "true"
-      WRANGLER_SEND_METRICS: "false"
+      CF_SEND_TELEMETRY: "false"
     steps:
       - name: Check out the closed pull request
         uses: actions/checkout@v7.0.1
@@ -152,4 +147,4 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: pnpm exec wrangler preview delete --name "points-pr-${PR_NUMBER}" --worker-name points-worker-staging -y
+        run: pnpm exec cf previews delete "points-pr-${PR_NUMBER}" --worker points-worker-staging --force

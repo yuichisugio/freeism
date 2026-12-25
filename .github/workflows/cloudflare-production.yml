@@ -42,7 +42,7 @@ jobs:
       url: https://points.freeism.app
     env:
       CI: "true"
-      WRANGLER_SEND_METRICS: "false"
+      CF_SEND_TELEMETRY: "false"
     defaults:
       run:
         working-directory: projects/points-web-app
@@ -74,12 +74,15 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
 
       - name: Build Points for production
-        env:
-          CLOUDFLARE_ENV: production
-        run: pnpm run build
+        run: pnpm run build:production
+
+      - name: Read the target from the build
+        id: target
+        run: |
+          jq -er '"worker=\(.name)", "database-id=\(.env.DB.id)"' \
+            .cloudflare/output/v1/workers/default/worker.config.json >> "$GITHUB_OUTPUT"
 
       # 疎通確認が失敗したときに戻す版として、配信前に100%で動いている版を記録する。
-      # このコマンドはビルドしたWorker設定を読まないため、`--env production`で本番のWorkerを指定する。
       # 本番のWorkerが無い（code 10007）か、配信が一度も無い初回だけは、記録せずに進める。
       # それ以外の理由で記録できなければ、切り戻せない配信をしないよう止める。
       - name: Record the current Points version
@@ -87,17 +90,19 @@ jobs:
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WORKER: ${{ steps.target.outputs.worker }}
         run: |
-          status_log="${RUNNER_TEMP}/points-deployments-status.log"
-          if status="$(pnpm exec wrangler deployments status --json --env production 2> "$status_log")"; then
-            version_id="$(jq -er '.versions | max_by(.percentage) | .version_id' <<< "$status")"
+          error_log="${RUNNER_TEMP}/points-deployments-error.log"
+          if deployments="$(pnpm exec cf workers deployments list --worker "$WORKER" 2> "$error_log")"; then
+            version_id="$(jq -r '.deployments[0].versions // [] | max_by(.percentage).version_id // empty' <<< "$deployments")"
+          else
+            cat "$error_log" >&2
+            grep -qE '"code": ?10007\b' "$error_log"
+          fi
+          if [[ -n "${version_id:-}" ]]; then
             echo "version-id=${version_id}" >> "$GITHUB_OUTPUT"
             echo "Points version before this deployment: ${version_id}" >> "$GITHUB_STEP_SUMMARY"
           else
-            cat "$status_log" >&2
-            if ! grep -qE 'has no deployments|\[code: 10007\]' "$status_log"; then
-              exit 1
-            fi
             echo "::warning::Points production has no deployment yet, so a failed smoke test cannot roll back."
           fi
 
@@ -107,13 +112,14 @@ jobs:
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: pnpm run db:migrate:production
+          DATABASE_ID: ${{ steps.target.outputs.database-id }}
+        run: pnpm exec cf d1 migrations apply "$DATABASE_ID" --dir src/backend/infrastructure/db/drizzle
 
       - name: Deploy Points Worker
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: pnpm exec wrangler deploy
+        run: pnpm exec cf deploy --prebuilt --mode production --no-provision
 
       - name: Smoke test Points production
         id: smoke
@@ -128,6 +134,8 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           PREVIOUS_VERSION_ID: ${{ steps.previous-version.outputs.version-id }}
+          WORKER: ${{ steps.target.outputs.worker }}
         run: |
-          pnpm exec wrangler rollback "$PREVIOUS_VERSION_ID" --env production --message "Points smoke test failed in run ${GITHUB_RUN_ID}" --yes
+          versions="$(jq -cn '[{version_id: env.PREVIOUS_VERSION_ID, percentage: 100}]')"
+          pnpm exec cf workers deployments create --worker "$WORKER" --strategy percentage --versions "$versions"
           echo "Rolled back Points to ${PREVIOUS_VERSION_ID}. D1 migrations were not rolled back." >> "$GITHUB_STEP_SUMMARY"

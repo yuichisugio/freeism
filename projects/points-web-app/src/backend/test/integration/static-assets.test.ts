@@ -1,17 +1,25 @@
 import { createHash } from "node:crypto";
 
+import { createTestServer } from "@cloudflare/test-server";
+import { bindings } from "cf/config";
 import { Window } from "happy-dom";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
-import { createTestHarness } from "wrangler";
 
 import { TEST_SECRETS } from "../support/test-secrets";
 
 /**
- * `vp build`の出力を、Wranglerの`createTestHarness()`で起動する。
- * `dist/server/.dev.vars`の値を使わないよう、secretsを明示する。
+ * `vp build`の出力を、`@cloudflare/test-server`の`createTestServer()`で起動する。
  */
-const server = createTestHarness({
-  workers: [{ configPath: "./dist/server/wrangler.json", secrets: TEST_SECRETS }],
+const server = createTestServer({
+  remoteBindings: false,
+  workers: [
+    {
+      projectDir: ".",
+      envOverrides: Object.fromEntries(
+        Object.entries(TEST_SECRETS).map(([name, value]) => [name, bindings.text(value)]),
+      ),
+    },
+  ],
 });
 
 beforeAll(async () => {

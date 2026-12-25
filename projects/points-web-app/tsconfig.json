@@ -13,14 +13,11 @@
     "skipLibCheck": true,
     "strict": true,
     "target": "ES2024",
-    "types": [
-      "node",
-      "vite/client",
-      "@cloudflare/vitest-plugin/types",
-      "./worker-configuration.d.ts"
-    ]
+    "types": ["node", "vite/client", "@cloudflare/vitest-plugin/types"]
   },
   "include": [
+    ".cloudflare/types",
+    "cloudflare.config.ts",
     "drizzle.config.ts",
     "knip.config.ts",
     "playwright.config.ts",

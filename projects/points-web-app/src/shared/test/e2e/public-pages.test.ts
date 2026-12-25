@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../support/e2e-fixtures";
 
 /**
  * ログインしていない利用者が、ホーム・文書・規約を読めることを確かめる。
