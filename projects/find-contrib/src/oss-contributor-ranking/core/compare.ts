@@ -14,7 +14,7 @@ const movedCount = 50;
 const nameOf = ({ login }: PersonScore) => login.toLowerCase();
 
 /** Markdownの表を作る。 */
-function table(header: string[], rows: (string | number)[][]): string {
+export function table(header: string[], rows: (string | number)[][]): string {
   return [header, header.map(() => "---"), ...rows].map((cells) => `| ${cells.join(" | ")} |`).join("\n");
 }
 

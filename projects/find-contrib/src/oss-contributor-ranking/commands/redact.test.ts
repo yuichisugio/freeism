@@ -1,0 +1,107 @@
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
+
+import { activity, formula, noOverrides, pkg } from "../core/testing.ts";
+import { sampleSnapshot } from "../snapshot/sample.ts";
+import { readSnapshot, writeSnapshot, type Snapshot } from "../snapshot/snapshot.ts";
+import { readHiddenList, redactDirectory } from "./redact.ts";
+
+let directory: string;
+beforeEach(async () => {
+  directory = await mkdtemp(join(tmpdir(), "redact-"));
+});
+afterEach(async () => {
+  await rm(directory, { recursive: true });
+});
+
+/** 一覧のファイルを書いて、パスを返す。 */
+async function writeList(text: string): Promise<string> {
+  const path = join(directory, "hidden.txt");
+  await writeFile(path, text);
+  return path;
+}
+
+describe("readHiddenList", () => {
+  it("前後の空白を除き、空行と#の行を飛ばす", async () => {
+    const path = await writeList("# 依頼\r\n  Alice \r\n\r\n  # メモ\r\nbob-2\r\n");
+
+    expect(await readHiddenList(path)).toEqual(["Alice", "bob-2"]);
+  });
+
+  it.each(["@alice", "https://github.com/alice", "alice # 依頼"])(
+    "GitHub名でない行「%s」は、行番号だけを出して止める",
+    async (line) => {
+      const path = await writeList(`bob\n${line}\n`);
+
+      const error = await readHiddenList(path).then(
+        () => undefined,
+        (reason: Error) => reason,
+      );
+
+      expect(error!.message).toContain("2行目");
+      expect(error!.message).not.toContain("alice");
+    },
+  );
+
+  it("リポジトリの中の一覧は、止める", async () => {
+    await mkdir(join(directory, "repository"));
+    // 名前の先頭が同じだけの隣のフォルダは、中とみなさない。
+    await mkdir(join(directory, "repo"));
+    const path = join(directory, "repository/hidden.txt");
+    await writeFile(path, "alice\n");
+
+    await expect(readHiddenList(path, join(directory, "repository"))).rejects.toThrow("リポジトリの外");
+    await expect(readHiddenList(path, join(directory, "repo"))).resolves.toEqual(["alice"]);
+  });
+
+  it("このリポジトリのファイルは、止める", async () => {
+    await expect(readHiddenList(join(import.meta.dirname, "redact.test.ts"))).rejects.toThrow("リポジトリの外");
+  });
+});
+
+// --------------------------------------------------
+// スナップショットの置き換え
+// --------------------------------------------------
+
+/** 8人の作者がいる部品。 */
+const authors = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`author${i}`, 1]));
+
+/** 部品のo/partが、本体のo/wholeに統合される入力。 */
+const splitSnapshot: Snapshot = {
+  ...sampleSnapshot,
+  packages: ["o/part", "o/whole"].map((name) => pkg({ language: "php", name, repository: name })),
+  activities: new Map([
+    ["o/part", activity("o/part", authors)],
+    ["o/whole", activity("o/whole", { ...authors, other: 5 })],
+  ]),
+};
+
+/** スナップショットを書いて置き換え、出力した行と読み直した内容を返す。 */
+async function redact(snapshot: Snapshot, logins: string[]) {
+  await writeSnapshot(directory, snapshot);
+  const lines: string[] = [];
+
+  await redactDirectory(directory, logins, formula, noOverrides, (line) => lines.push(line));
+
+  return { output: lines.join("\n"), saved: await readSnapshot(directory) };
+}
+
+describe("redactDirectory", () => {
+  it("スナップショットを置き換え、名前を出さずに件数を出す", async () => {
+    const { output, saved } = await redact(sampleSnapshot, ["a", "nobody"]);
+
+    expect(saved.activities.get("o/x")!.contributors.map((c) => c.login)).toEqual(["B", "release-bot"]);
+    expect(output).toBe("非表示：一覧2件のうち、活動があったのは1件");
+  });
+
+  it("統合の組が変わったら、変わった組を出して上書きを案内し、置き換える", async () => {
+    const { output, saved } = await redact(splitSnapshot, ["author0"]);
+
+    expect(saved.activities.get("o/part")!.contributors).toHaveLength(7);
+    expect(output).toContain("統合しなくなった組：php o/part → o/whole");
+    expect(output).toContain("merge");
+    expect(output).not.toContain("author0");
+  });
+});
