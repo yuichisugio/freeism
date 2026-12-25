@@ -433,7 +433,7 @@ GitHub Releasesに、圧縮したファイルとして公開する。
 - 依頼を受けた人は、順位、検索、公開データから除き、活動をOSSごとに「非表示」の件数としてまとめる。
   - 「非表示」の件数は総活動量に含め、他の人の点を変えない。
   - 公開済みのReleasesのデータも、除いたものに差し替える。
-- OSSの名前（`{owner}/{repo}`）に含まれるGitHub名は、OSSを示すために残す。
+- OSSの名前（`{owner}/{repo}`、パッケージ名、Goのモジュール名）に含まれるGitHub名は、OSSを示すために残す。
 - 非表示にした人の一覧は公開リポジトリに置かず、以後の計算にも適用する。
 - サイトにプライバシーポリシーを載せる。
 - [GitHubの利用規約](https://docs.github.com/en/site-policy/acceptable-use-policies/github-acceptable-use-policies)に従い、集めた情報を宣伝の送信や個人情報の販売に使わない。
