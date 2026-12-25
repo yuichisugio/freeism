@@ -4813,9 +4813,8 @@ markets-web-app/
   - `blockExoticSubdeps: true`で、間接依存の特殊な取得元を制限する。
   - 適用する例外は、リポジトリのpnpm設定で管理する。[pnpm公式資料](https://pnpm.io/settings)
 
-- 開発・ビルド・整形・静的解析・型検査・テスト・コミット前検査は、Vite+へまとめる。
+- 開発・ビルド・整形・静的解析・型検査・テストは、Vite+へまとめる。
   - 整形はOxfmt、静的解析はOxlintをVite+から実行する。
-  - コミット前検査は、Vite+標準のフック管理と`vp staged`で行う。[公式資料](https://viteplus.dev/guide/commit-hooks)を参照する。
   - 公式の`vp migrate`はモノレポ全体を移すため、Marketsの依存だけを更新するときは実行しない。[公式移行手順](https://viteplus.dev/guide/migrate)
   - Vite+の更新時は、`vite`のaliasを、そのVite+が`dependencies`で指定する`@voidzero-dev/vite-plus-core`のバージョンへそろえる。
 
@@ -4900,9 +4899,6 @@ markets-web-app/
 - 利用規約とプライバシーポリシーのテンプレートには、[kiyaku.jp](https://kiyaku.jp/index.html)を使う。
 
 ### 標準機能へまとめる項目
-
-- Huskyとlint-stagedの直接管理は、Vite+標準のフック管理と`vp staged`へまとめる。
-  - Vite+が内部で使うlint-stagedは、直接設定するツールと区別する。
 
 - nuqsの役割は、TanStack Router標準の検索パラメータへまとめる。
 - micromarkの直接採用は、react-markdownへまとめる。
@@ -5611,3 +5607,4 @@ flowchart TD
 - 外部参照URLの長さは、正規化した後の値で検査する。
 - 運用のメトリクスからWebSocketの欠落の再同期を、メトリクスと構造化ログから試行の回数を除く。
 - プライバシーポリシーの説明に、オークションの画面で公開する利用者ID、集計用の記録の保存期間、DBの復旧用の履歴を加える。
+- コミット前検査を除き、書式の検査・静的解析・型検査はCIで行う。
