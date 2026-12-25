@@ -48,6 +48,17 @@ describe("応答の扱い", () => {
     expect(events).toEqual([url, 1000, url]);
   });
 
+  it("本文の確認で例外を投げたら取り直す", async () => {
+    const { client, events } = setup([reply('{"errors":[]}'), ok]);
+
+    const result = await client.json<{ a?: number }>(url, {}, ({ a }) => {
+      if (a === undefined) throw new Error("aがない");
+    });
+
+    expect(result).toEqual({ status: 200, body: { a: 1 } });
+    expect(events).toEqual([url, 1000, url]);
+  });
+
   it("本文の読み取りに失敗したら取り直す", async () => {
     const broken = () =>
       new Response(
@@ -149,6 +160,18 @@ describe("上限の待ち", () => {
     ["retry-afterの秒数", 429, { "retry-after": "5", "x-ratelimit-reset": "1060" }, 5000],
     ["retry-afterがなければ解除の時刻まで", 429, { "x-ratelimit-reset": "1060" }, 60_000],
     ["どちらもなければ通常の間隔", 429, {}, 1000],
+    [
+      "retry-afterが日付なら解除の時刻まで",
+      429,
+      { "retry-after": "Fri, 25 Dec 2026 00:00:00 GMT", "x-ratelimit-reset": "1060" },
+      60_000,
+    ],
+    [
+      "retry-afterが日付で解除の時刻もなければ通常の間隔",
+      429,
+      { "retry-after": "Fri, 25 Dec 2026 00:00:00 GMT" },
+      1000,
+    ],
     ["retry-after付きの403", 403, { "retry-after": "5" }, 5000],
     ["残りが0の403", 403, { "x-ratelimit-remaining": "0", "x-ratelimit-reset": "1060" }, 60_000],
   ])("%s待って取り直す", async (_name, status, headers, wait) => {

@@ -16,9 +16,33 @@ const LOW_REMAINING = 20;
 export type Result<T> = { status: 200; body: T } | { status: 404 };
 
 export type Client = {
-  json<T>(url: string, init?: RequestInit): Promise<Result<T>>;
+  /**
+   * verifyには、200でも使えない本文のときに例外を投げる関数を渡す。
+   * 投げると、壊れたJSONと同じように取り直す。
+   */
+  json<T>(url: string, init?: RequestInit, verify?: (body: T) => void): Promise<Result<T>>;
   text(url: string): Promise<Result<string>>;
 };
+
+/**
+ * 成功でも404でもない状態コードで、取得できなかった理由。
+ * 投げる例外のcauseに入る。
+ */
+export class StatusError extends Error {
+  readonly status: number;
+
+  constructor(status: number) {
+    super(`状態コード ${status}`);
+    this.name = "StatusError";
+    this.status = status;
+  }
+}
+
+/** 404が起きないはずの取得から、本文を取り出す。 */
+export function requireBody<T>(url: string, result: Result<T>): T {
+  if (result.status === 404) throw new Error(`${url} を取得できませんでした: 状態コード 404`);
+  return result.body;
+}
 
 /**
  * クライアントを作る。
@@ -91,7 +115,9 @@ export function createClient({
     const exhausted = headers.get("x-ratelimit-remaining") === "0";
     if (status !== 429 && !(status === 403 && (retryAfter !== null || exhausted))) return;
 
-    if (retryAfter !== null) return now() + Number(retryAfter) * 1000;
+    // 日付の形式は読まず、解除の時刻か通常の間隔を使う。
+    const seconds = Number.parseInt(retryAfter ?? "", 10);
+    if (!Number.isNaN(seconds)) return now() + seconds * 1000;
     const reset = Number(headers.get("x-ratelimit-reset")) * 1000;
     return reset > now() ? reset : now() + interval;
   }
@@ -140,7 +166,7 @@ export function createClient({
         await response.body?.cancel();
         if (response.status === 404 || response.status === 410) return { status: 404 };
 
-        reason = new Error(`状態コード ${response.status}`);
+        reason = new StatusError(response.status);
         retryable = limitedUntil !== undefined || response.status >= 500;
         // 上限の待ちは、次の試行で枠を取る前に行う。
         if (limitedUntil !== undefined) delay = 0;
@@ -158,8 +184,12 @@ export function createClient({
   }
 
   return {
-    json: <T>(url: string, init: RequestInit = {}) =>
-      request(url, init, (response) => response.json() as Promise<T>),
+    json: <T>(url: string, init: RequestInit = {}, verify?: (body: T) => void) =>
+      request(url, init, async (response) => {
+        const body = (await response.json()) as T;
+        verify?.(body);
+        return body;
+      }),
     text: (url) => request(url, {}, (response) => response.text()),
   };
 }
