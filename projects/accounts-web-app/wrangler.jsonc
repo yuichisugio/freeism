@@ -48,7 +48,7 @@
   // 上限は運用設定値で、Workers Rate Limitingの期間は10秒か60秒から選ぶ。namespace_idはbindingと環境ごとに分ける。
   "ratelimits": [
     { "name": "URL_VERIFICATION_RATE_LIMITER", "namespace_id": "1000", "simple": { "limit": 10, "period": 60 } },
-    { "name": "RESOURCE_API_RATE_LIMITER", "namespace_id": "1010", "simple": { "limit": 60, "period": 60 } }
+    { "name": "RESOURCE_API_RATE_LIMITER", "namespace_id": "1010", "simple": { "limit": 600, "period": 60 } }
   ],
   "env": {
     "staging": {
@@ -79,7 +79,7 @@
       ],
       "ratelimits": [
         { "name": "URL_VERIFICATION_RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } },
-        { "name": "RESOURCE_API_RATE_LIMITER", "namespace_id": "1011", "simple": { "limit": 60, "period": 60 } }
+        { "name": "RESOURCE_API_RATE_LIMITER", "namespace_id": "1011", "simple": { "limit": 600, "period": 60 } }
       ]
     },
     "production": {
@@ -104,7 +104,7 @@
       ],
       "ratelimits": [
         { "name": "URL_VERIFICATION_RATE_LIMITER", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } },
-        { "name": "RESOURCE_API_RATE_LIMITER", "namespace_id": "1012", "simple": { "limit": 60, "period": 60 } }
+        { "name": "RESOURCE_API_RATE_LIMITER", "namespace_id": "1012", "simple": { "limit": 600, "period": 60 } }
       ]
     }
   }

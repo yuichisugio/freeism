@@ -2820,7 +2820,7 @@ flowchart TD
   - Access Tokenの要求では、`resource`に`{ACCOUNTS_ORIGIN}/api/v1`、scopeに`identities:read`を指定する。
   - 取得したAccess Tokenで`QUERY {ACCOUNTS_ORIGIN}/api/v1/external-accounts`を呼び、本文の`accountsUserId`に連携したAccountsユーザーのIDを入れ、応答の`externalAccounts`で外部アカウントを全件受け取る。
   - Access Tokenは、その処理の中だけで使う。
-  - Accountsは、この取得をMarketsのクライアント全体で60秒60回までに制限する。
+  - Accountsは、この取得をMarketsのクライアント全体で60秒600回までに制限する。
 
 | Accountsの応答             | 扱い                                                               |
 | -------------------------- | ------------------------------------------------------------------ |
