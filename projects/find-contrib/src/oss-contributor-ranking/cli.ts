@@ -1,9 +1,14 @@
 import { parseArgs } from "node:util";
 
 import { calculateCommand } from "./commands/calculate.ts";
+import { fetchCommand } from "./commands/fetch.ts";
 import { MissingActivityError } from "./core/targets.ts";
 
-const usage = "使い方：ranking calculate --snapshot {識別子} --formula {版} [--revision {番号}] [--limit {件数}]";
+const usage = [
+  "使い方：",
+  "ranking fetch --id {識別子} [--formula {版}] [--languages {言語,言語}] [--limit {件数}]",
+  "ranking calculate --snapshot {識別子} --formula {版} [--revision {番号}] [--limit {件数}]",
+].join("\n");
 
 /** 指定された数値の引数を、1以上の整数にする。 */
 function positiveInteger(name: string, value: string | undefined): number | undefined {
@@ -17,6 +22,8 @@ function positiveInteger(name: string, value: string | undefined): number | unde
 const { positionals, values } = parseArgs({
   allowPositionals: true,
   options: {
+    id: { type: "string" },
+    languages: { type: "string" },
     snapshot: { type: "string" },
     formula: { type: "string" },
     revision: { type: "string" },
@@ -25,15 +32,16 @@ const { positionals, values } = parseArgs({
 });
 
 try {
-  const { snapshot, formula, revision, limit } = values;
-  if (positionals[0] !== "calculate" || !snapshot || !formula) throw new Error(usage);
+  const { id, snapshot, formula, revision, languages } = values;
+  const limit = positiveInteger("limit", values.limit);
 
-  await calculateCommand({
-    snapshot,
-    formula,
-    revision: positiveInteger("revision", revision),
-    limit: positiveInteger("limit", limit),
-  });
+  if (positionals[0] === "fetch" && id) {
+    await fetchCommand({ id, formula: formula ?? "f1", languages: languages?.split(","), limit });
+  } else if (positionals[0] === "calculate" && snapshot && formula) {
+    await calculateCommand({ snapshot, formula, revision: positiveInteger("revision", revision), limit });
+  } else {
+    throw new Error(usage);
+  }
 } catch (error) {
   if (!(error instanceof MissingActivityError)) throw error;
 

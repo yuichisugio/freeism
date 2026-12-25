@@ -231,7 +231,16 @@ export async function readResult(directory: string): Promise<RankingResult> {
 // コマンド
 // --------------------------------------------------
 
-const rootDirectory = join(import.meta.dirname, "..");
+export const rootDirectory = join(import.meta.dirname, "..");
+
+/** 指定した版の計算式と、上書きの一覧を読む。 */
+export async function readConfig(version: string): Promise<{ formula: Formula; overrides: Overrides }> {
+  const config = join(rootDirectory, "config");
+  return {
+    formula: await readJson<Formula>(join(config, "formulas", `${version}.json`)),
+    overrides: await readOverrides(join(config, "overrides.json")),
+  };
+}
 
 /**
  * 保存済みのスナップショットを計算して、results/rankings/へ書く。
@@ -243,10 +252,8 @@ export async function calculateCommand(options: {
   revision?: number;
   limit?: number;
 }): Promise<void> {
-  const config = join(rootDirectory, "config");
-  const published = await readJson<Formula>(join(config, "formulas", `${options.formula}.json`));
+  const { formula: published, overrides } = await readConfig(options.formula);
   const formula = options.limit ? limitFormula(published, options.limit) : published;
-  const overrides = await readOverrides(join(config, "overrides.json"));
   const snapshot = await readSnapshot(join(rootDirectory, "results/snapshots", options.snapshot));
 
   const result = calculate(snapshot, formula, overrides, options.revision);
