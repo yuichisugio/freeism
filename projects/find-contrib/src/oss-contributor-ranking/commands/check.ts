@@ -8,8 +8,14 @@ import { languageBudgets } from "../core/formula.ts";
 import type { OssScore, PersonScore } from "../core/score.ts";
 import { candidatesToFetch, type Merge } from "../core/targets.ts";
 import type { Language, Overrides } from "../core/types.ts";
-import { readSnapshot, type Snapshot } from "../snapshot/snapshot.ts";
-import { calculate, readOverrides, readResult, rootDirectory, type RankingResult } from "./calculate.ts";
+import type { Snapshot } from "../snapshot/snapshot.ts";
+import {
+  calculate,
+  readOverrides,
+  readResultAndSnapshot,
+  rootDirectory,
+  type RankingResult,
+} from "./calculate.ts";
 
 /** 不合格の理由と、目で確かめる一覧。 */
 export type CheckReport = { failures: string[]; reviewMarkdown: string };
@@ -304,16 +310,12 @@ export async function checkCommand(
     overridesPath = join(rootDirectory, "config/overrides.json"),
   }: { resultsDirectory?: string; overridesPath?: string } = {},
 ): Promise<void> {
-  const directory = join(resultsDirectory, "rankings", id);
-  const result = await readResult(directory);
-  // 結果の識別子は「スナップショット-版」か「スナップショット-版-改訂」の形。
-  const snapshotId = result.id.slice(0, result.id.lastIndexOf(`-${result.formula.version}`));
-  const snapshot = await readSnapshot(join(resultsDirectory, "snapshots", snapshotId));
+  const { result, snapshot } = await readResultAndSnapshot(resultsDirectory, id);
 
   const report = checkResult(snapshot, result);
   const failures = [...checkOverrides(result, await readOverrides(overridesPath)), ...report.failures];
   const { reviewMarkdown } = report;
-  const path = join(directory, "review.md");
+  const path = join(resultsDirectory, "rankings", id, "review.md");
   await writeFile(path, reviewMarkdown);
   console.log(path);
 

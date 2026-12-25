@@ -3,6 +3,7 @@ import { parseArgs } from "node:util";
 import { calculateCommand } from "./commands/calculate.ts";
 import { checkCommand } from "./commands/check.ts";
 import { compareCommand } from "./commands/compare.ts";
+import { exportSiteCommand } from "./commands/export-site.ts";
 import { fetchCommand } from "./commands/fetch.ts";
 import { redactCommand } from "./commands/redact.ts";
 import { MissingActivityError } from "./core/targets.ts";
@@ -14,6 +15,7 @@ const usage = [
   "ranking compare {前の識別子} {後の識別子}",
   "ranking redact --snapshot {識別子} --list {パス} [--formula {版}] [--limit {件数}]",
   "ranking check {結果の識別子}",
+  "ranking export-site {結果の識別子}",
 ].join("\n");
 
 /** 指定された数値の引数を、1以上の整数にする。 */
@@ -52,6 +54,8 @@ try {
     await redactCommand({ snapshot, list, formula: formula ?? "f1", limit });
   } else if (positionals[0] === "check" && positionals[1]) {
     await checkCommand(positionals[1]);
+  } else if (positionals[0] === "export-site" && positionals[1]) {
+    await exportSiteCommand(positionals[1]);
   } else {
     throw new Error(usage);
   }

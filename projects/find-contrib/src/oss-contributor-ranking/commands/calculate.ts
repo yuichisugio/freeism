@@ -229,6 +229,19 @@ export async function readResult(directory: string): Promise<RankingResult> {
   return { ...summary!, ...(lists as Pick<RankingResult, ListName>) };
 }
 
+/** results/の下の結果と、その計算の入力のスナップショットを読む。 */
+export async function readResultAndSnapshot(
+  resultsDirectory: string,
+  id: string,
+): Promise<{ result: RankingResult; snapshot: Snapshot }> {
+  const result = await readResult(join(resultsDirectory, "rankings", id));
+  // 結果の識別子は「スナップショット-版」か「スナップショット-版-改訂」の形。
+  const snapshotId = result.id.slice(0, result.id.lastIndexOf(`-${result.formula.version}`));
+  const snapshot = await readSnapshot(join(resultsDirectory, "snapshots", snapshotId));
+
+  return { result, snapshot };
+}
+
 // --------------------------------------------------
 // コマンド
 // --------------------------------------------------

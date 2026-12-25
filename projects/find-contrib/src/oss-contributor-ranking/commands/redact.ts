@@ -63,8 +63,8 @@ function hiddenSummary({ activities }: Snapshot, logins: string[]): string {
 /**
  * スナップショットから一覧の人を除き、件数を知らせる。
  * 上書きの一覧は結果と公開リポジトリに入るので、一覧の人があれば消すように案内する。
- * @throws 一覧に、自動化かを判定できない人がいるとき。
  * 出力には名前を含めない。
+ * @throws 一覧に、自動化かを判定できない人がいるとき。
  * @see ../../../docs/specification/v0.2/main.ja.md 個人情報と非表示の依頼
  * @see ./redact.test.ts
  */
