@@ -7,11 +7,25 @@ import type { GoUsage } from "./types.ts";
 export function parseGoMod(text: string): Map<string, "direct" | "indirect"> {
   const requirements = new Map<string, "direct" | "indirect">();
 
-  // 1行のrequireと、括弧で囲んだrequireの中身を取り出す。
-  for (const [, block, single] of text.matchAll(/^require\s*(?:\(([\s\S]*?)^\s*\)|(.*))/gm)) {
-    for (const line of (block ?? single ?? "").split("\n")) {
-      const [, name, comment] = line.match(/^\s*([^\s/]\S*)\s+v\S+(.*)/) ?? [];
-      if (name) requirements.set(name, /\/\/\s*indirect\b/.test(comment ?? "") ? "indirect" : "direct");
+  /** 「名前 版 // コメント」の形なら、結果に加える。 */
+  function addRequirement(line: string): void {
+    const [, name, comment] = line.match(/^"?([^\s/"][^\s"]*)"?\s+v\S+(.*)/) ?? [];
+    if (name) requirements.set(name, /\/\/\s*indirect\b/.test(comment ?? "") ? "indirect" : "direct");
+  }
+
+  // 第三者が書いたファイルを読むので、処理時間が行数に比例するように1行ずつ読む。
+  let inBlock = false;
+  for (const rawLine of text.split("\n")) {
+    const line = rawLine.trim();
+    if (inBlock && line.startsWith(")")) {
+      inBlock = false;
+    } else if (inBlock) {
+      addRequirement(line);
+    } else if (/^require\s*\(/.test(line)) {
+      inBlock = true;
+    } else {
+      const single = line.match(/^require\s+(.*)/)?.[1];
+      if (single) addRequirement(single);
     }
   }
 

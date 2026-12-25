@@ -38,6 +38,23 @@ describe("selectCandidates", () => {
     ]);
   });
 
+  it("まとめる前に水増しパッケージを除外し、正規のパッケージを残す", () => {
+    const { candidates, excluded } = selectCandidates(
+      [
+        pkg({ name: "spam", repository: "a/b", directDependents: 5000, dependentRepositories: 1 }),
+        pkg({ name: "real", repository: "a/b", directDependents: 300, dependentRepositories: 800 }),
+      ],
+      {},
+      formula,
+      noOverrides,
+    );
+
+    expect(candidates).toEqual([expect.objectContaining({ topPackage: "real", directDependents: 300 })]);
+    expect(excluded).toEqual([
+      { language: "rust", repository: "a/b", package: "spam", directDependents: 5000, reason: "implausible-usage" },
+    ]);
+  });
+
   it("Goだけ直接利用数を補正する", () => {
     const usage = { "github.com/a/one": { direct: 1, indirect: 1 } };
     const { candidates } = selectCandidates(

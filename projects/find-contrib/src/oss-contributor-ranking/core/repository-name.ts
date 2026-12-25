@@ -19,6 +19,9 @@ export function resolveRepository(input: {
   repositoryUrl: string | null;
   fullName: string | null;
 }): string | null {
+  // このパッケージのrepository_urlは親プロジェクトを指すので、名前で決める。
+  if (input.name === "commons-io:commons-io") return "apache/commons-io";
+
   // full_nameはGitHub以外のリポジトリにも付くので、URLがgithub.comのときだけ使う。
   const github = input.repositoryUrl?.match(githubUrl);
   if (github && input.fullName) return input.fullName.toLowerCase();

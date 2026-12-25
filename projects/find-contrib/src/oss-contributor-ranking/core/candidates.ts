@@ -83,7 +83,7 @@ export function selectCandidates(
     .sort((a, b) => compareUsage(a, b, a.name, b.name));
 
   // --------------------------------------------------
-  // パッケージごとの除外と、リポジトリへのまとめ
+  // 水増しの除外と、リポジトリへのまとめ
   // --------------------------------------------------
 
   // 直接利用数の多い順に処理するので、各リポジトリの最初のパッケージが最大になる。
@@ -108,6 +108,16 @@ export function selectCandidates(
         exclude("low-usage");
         continue;
       }
+      if (
+        // 利用リポジトリ数の0は欠けを含むので、判定しない。
+        dependentRepositories >= 1 &&
+        dependentRepositories < implausible.repositoriesBelow &&
+        stars < implausible.starsBelow &&
+        directDependents > dependentRepositories * implausible.directPerRepositoryAbove
+      ) {
+        exclude("implausible-usage");
+        continue;
+      }
     }
 
     if (!repositories.has(key)) {
@@ -123,25 +133,13 @@ export function selectCandidates(
   }
 
   // --------------------------------------------------
-  // リポジトリごとの除外
+  // 上書きによるリポジトリの除外
   // --------------------------------------------------
 
   for (const [key, candidate] of repositories) {
-    const { language, repository, directDependents, dependentRepositories, stars } = candidate;
-    const exclude = (reason: Exclusion["reason"]) =>
-      excluded.push({ language, repository, package: null, directDependents, reason });
-
+    const { language, repository, directDependents } = candidate;
     if (overridden.has(key)) {
-      exclude("override");
-    } else if (
-      !included.has(key) &&
-      // 利用リポジトリ数の0は欠けを含むので、判定しない。
-      dependentRepositories >= 1 &&
-      dependentRepositories < implausible.repositoriesBelow &&
-      stars < implausible.starsBelow &&
-      directDependents > dependentRepositories * implausible.directPerRepositoryAbove
-    ) {
-      exclude("implausible-usage");
+      excluded.push({ language, repository, package: null, directDependents, reason: "override" });
     } else {
       candidates.push(candidate);
     }

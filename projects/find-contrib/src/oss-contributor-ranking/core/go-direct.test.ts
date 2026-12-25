@@ -12,6 +12,18 @@ describe("parseGoMod", () => {
       ["github.com/c/three", "indirect"],
     ]);
   });
+
+  it("引用符を除いた名前を返す", () => {
+    expect([...parseGoMod(`require "example.com/x" v1.0.0`)]).toEqual([["example.com/x", "direct"]]);
+  });
+
+  it("空行が続くブロックも1秒以内に読み終える", () => {
+    const text = `require (${"\n".repeat(100_000)}`;
+    const startedAt = performance.now();
+
+    expect([...parseGoMod(text)]).toEqual([]);
+    expect(performance.now() - startedAt).toBeLessThan(1000);
+  });
 });
 
 describe("correctGoDirect", () => {

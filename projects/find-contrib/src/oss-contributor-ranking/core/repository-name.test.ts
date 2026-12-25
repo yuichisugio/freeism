@@ -16,7 +16,7 @@ describe("resolveRepository", () => {
     [
       {
         name: "commons-io:commons-io",
-        repositoryUrl: "https://gitbox.apache.org/repos/asf?p=commons-io.git",
+        repositoryUrl: "https://gitbox.apache.org/repos/asf/commons-parent.git",
         fullName: null,
       },
       "apache/commons-io",
