@@ -1,0 +1,39 @@
+---
+import type { TopEntry } from "../lib/data.ts";
+import { formatPoints } from "../lib/format.ts";
+import { userPath } from "../lib/links.ts";
+import { messages, type Locale } from "../lib/messages.ts";
+
+type Props = {
+  locale: Locale;
+  entries: TopEntry[];
+  /** 見出しのid。 */
+  labelledby: string;
+};
+
+const { locale, entries, labelledby } = Astro.props;
+const text = messages[locale].ranking;
+---
+
+<table class="ranking" aria-labelledby={labelledby}>
+  <thead>
+    <tr>
+      <th scope="col" class="number">{text.rank}</th>
+      <th scope="col">{text.login}</th>
+      <th scope="col" class="number">{text.points}</th>
+    </tr>
+  </thead>
+  <tbody>
+    {
+      entries.map(({ rank, login, points }) => (
+        <tr>
+          <td class="number">{rank}</td>
+          <td class="name">
+            <a href={userPath(locale, login)}>{login}</a>
+          </td>
+          <td class="number">{formatPoints(points)}</td>
+        </tr>
+      ))
+    }
+  </tbody>
+</table>

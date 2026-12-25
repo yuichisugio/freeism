@@ -1,0 +1,137 @@
+---
+/**
+ * 計算方法の英語の本文。
+ * 計算の数値は、表示している結果の計算式から入れる。
+ * @see ./MethodJa.astro
+ */
+import BudgetTable from "../components/BudgetTable.astro";
+import ListDetails from "../components/ListDetails.astro";
+import Weaknesses from "../components/Weaknesses.astro";
+import type { Summary } from "../lib/data.ts";
+import { formatCount, formatPercent } from "../lib/format.ts";
+import {
+  CORRECTION_ISSUE_URL,
+  ECOSYSTEMS_URL,
+  FORMULA_ISSUE_URL,
+  LICENSE_URL,
+  RELEASES_URL,
+  REPOSITORY_URL,
+} from "../lib/links.ts";
+import { messages } from "../lib/messages.ts";
+
+type Props = { summary: Summary };
+
+const { summary } = Astro.props;
+const { weights, exponents, selection, inflation, splitCopies, totalPoints, accounts } = summary.formula;
+const { sections } = messages.en.method;
+---
+
+<section>
+  <h2 id="formula">{sections.formula}</h2>
+  <div class="formula">
+    <p>Activity = commits × {weights.commit} + pull requests opened × {weights.pullRequest} + issues opened × {weights.issue}</p>
+    <p>Project weight = <span class="nowrap">direct dependents<sup>{exponents.directDependents}</sup></span> × <span class="nowrap">total activity<sup>{exponents.activity}</sup></span></p>
+    <p>Project points = language budget × project weight ÷ sum of project weights in the language</p>
+    <p>Personal points = sum over all projects of (project points × own activity ÷ total project activity)</p>
+  </div>
+  <ul>
+    <li>Direct dependents are the packages that declare the package as a dependency. Widely used projects weigh more, but less than proportionally, so that a few huge projects do not decide the ranking.</li>
+    <li>Total activity softens the way points per person thin out in projects with many contributors. Its effect is kept small so that inflating activity gains little.</li>
+    <li>The total for each language is fixed, so more activity or usage does not increase the total number of points.</li>
+    <li>The overall ranking uses the sum of points across all languages, and each language ranking uses only the projects in that language. People with the same points share the same rank.</li>
+  </ul>
+</section>
+
+<section>
+  <h2 id="budgets">{sections.budgets}</h2>
+  <p>
+    A total of {formatCount(totalPoints)} points is divided among the languages in proportion to the square root of the number of public GitHub repositories with 10 or more stars, excluding forks. The repository counts are from 2026-12-25 and are fixed for each version of the formula.
+  </p>
+  <BudgetTable locale="en" summary={summary} />
+</section>
+
+<section>
+  <h2 id="targets">{sections.targets}</h2>
+  <p>
+    The language is decided by the package registry. JavaScript includes TypeScript, and Java includes Kotlin and Scala. A repository that appears in several languages is calculated as a separate project in each.
+  </p>
+  <ol>
+    <li>Packages with many direct dependents are collected and matched to GitHub repositories.</li>
+    <li>Go usage counts include indirect use, so they are corrected with the share of direct use estimated from a sample.</li>
+    <li>
+      Packages regarded as inflated are removed.
+      <ul>
+        <li>Fewer than {inflation.lowUsage.repositoriesBelow} dependent repositories and fewer than {inflation.lowUsage.starsBelow} stars</li>
+        <li>At least 1 but fewer than {inflation.implausible.repositoriesBelow} dependent repositories, fewer than {formatCount(inflation.implausible.starsBelow)} stars, and more than {formatCount(inflation.implausible.directPerRepositoryAbove)} direct dependents per dependent repository</li>
+      </ul>
+    </li>
+    <li>Packages in the same repository are combined into one project, which takes the largest number of direct dependents among them.</li>
+    <li>Repositories that distribute parts of a project separately are merged into the main one. This applies when the part has at least {splitCopies.minAuthors} commit authors and at least {formatPercent(splitCopies.minContainment)} of its authors and commits overlap with the main repository.</li>
+    <li>From projects with at least {selection.minDirectDependents} direct dependents, up to {formatCount(selection.maxPerLanguage)} per language are chosen in descending order.</li>
+  </ol>
+</section>
+
+<section>
+  <h2 id="people">{sections.people}</h2>
+  <ul>
+    <li>Commits, pull requests opened, and issues opened are counted over all time for each GitHub username. Pull requests count whether or not they were merged.</li>
+    <li>Commits without a GitHub username and activity from deleted accounts are given to no one and are recorded as “unassigned”. In this version, {formatPercent(summary.unassignedRatio)} of the points are unassigned.</li>
+    <li>Activity of people hidden at their own request stays in the total activity but is given to no one. In this version, {formatPercent(summary.hiddenRatio)} of the points are hidden.</li>
+    <li>Activity of automated accounts is left out of the total activity as well. Names containing <code>[bot]</code> are removed, and accounts with automation-like names and the top {formatCount(accounts.topProfileCount)} people in a preliminary calculation are judged by their GitHub profiles.</li>
+  </ul>
+</section>
+
+<section>
+  <h2 id="sources">{sections.sources}</h2>
+  <dl class="sources">
+    <div><dt><a href="https://packages.ecosyste.ms/">packages.ecosyste.ms</a></dt><dd>Package usage, repositories, and stars</dd></div>
+    <div><dt><a href="https://commits.ecosyste.ms/">commits.ecosyste.ms</a></dt><dd>Number of commits by author</dd></div>
+    <div><dt><a href="https://issues.ecosyste.ms/">issues.ecosyste.ms</a></dt><dd>Number of pull requests and issues by author</dd></div>
+    <div><dt><a href="https://index.golang.org/">index.golang.org</a>, <a href="https://proxy.golang.org/">proxy.golang.org</a></dt><dd>Sample used to correct Go usage counts</dd></div>
+    <div><dt><a href="https://docs.github.com/graphql">GitHub API</a></dt><dd>Profiles used to detect automated accounts, missing star counts, and repository counts by language</dd></div>
+  </dl>
+  <p>
+    The date on which the source was updated differs by project. Projects are not removed for having old data. The dates are shown in the project lists and in individual results.
+  </p>
+</section>
+
+<section>
+  <h2 id="weaknesses">{sections.weaknesses}</h2>
+  <p>
+    The figures come from a trial calculation on 2026-12-25 with 100 projects per language. They differ from the figures in the rankings on this site.
+  </p>
+  <Weaknesses locale="en" />
+</section>
+
+<section>
+  <h2 id="lists">{sections.lists}</h2>
+  <ListDetails locale="en" />
+</section>
+
+<section>
+  <h2 id="download">{sections.download}</h2>
+  <p>
+    The results on this page are version <strong>{summary.id}</strong>. The name joins the date on which data collection started and the version of the formula. Recalculated results have a revision number at the end.
+  </p>
+  <p>
+    The input data, the ranks of everyone, the points of each project, and the lists of exclusions are distributed on GitHub <a href={RELEASES_URL}>Releases</a>. If this version is not there, it has not been published yet.
+  </p>
+  <p>
+    The same input and formula give the same ranking. The program is kept in <code>projects/find-contrib</code> in the <a href={REPOSITORY_URL}>public repository</a>.
+  </p>
+  <p>
+    The data is adapted from <a href={ECOSYSTEMS_URL}>ecosyste.ms</a> and is available under <a href={LICENSE_URL}>CC BY-SA 4.0</a>. The program is licensed under the Apache License 2.0.
+  </p>
+</section>
+
+<section>
+  <h2 id="proposals">{sections.proposals}</h2>
+  <p>Criticism and proposals are accepted as issues and pull requests in the public repository.</p>
+  <ul>
+    <li><a href={CORRECTION_ISSUE_URL}>Report a mistake in points or judgments</a></li>
+    <li><a href={FORMULA_ISSUE_URL}>Propose a change to the formula</a></li>
+  </ul>
+  <p>
+    With a proposal for the formula, include a comparison of the ranks with the current version, calculated from the same input. The operator decides whether to adopt it and writes the reason in the issue. Adopted changes go into the next version of the formula.
+  </p>
+</section>

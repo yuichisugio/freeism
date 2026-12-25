@@ -1,0 +1,212 @@
+---
+import type { Summary } from "../lib/data.ts";
+import { formatCount } from "../lib/format.ts";
+import { pagePath } from "../lib/links.ts";
+import { messages, type Locale } from "../lib/messages.ts";
+
+type Props = { locale: Locale; summary: Summary };
+
+const { locale, summary } = Astro.props;
+const { language, ranking, result, user: text } = messages[locale];
+/** スクリプトが使う値。 */
+const settings = {
+  weights: summary.formula.weights,
+  labels: Object.fromEntries(summary.languages.map(({ id, label }) => [id, label])),
+};
+/** 順位の表の行。スクリプトが、順位と点を入れ、結果のある行だけを見せる。 */
+const rows = [
+  { id: "all", label: language.all, href: pagePath(locale), peopleCount: summary.peopleCount },
+  ...summary.languages.map(({ id, label, peopleCount }) => ({
+    id,
+    label,
+    href: pagePath(locale, `languages/${id}`),
+    peopleCount,
+  })),
+];
+---
+
+<div id="user-view" data-settings={JSON.stringify(settings)}>
+  <div role="status">
+    <p data-state="loading" hidden>{text.loading}</p>
+    <p data-state="error" hidden>{text.error}</p>
+    <div data-state="missing" hidden>
+      <h2 data-slot="login"></h2>
+      <p>{text.missing}</p>
+      <ul>
+        {text.missingReasons.map((reason) => <li>{reason}</li>)}
+      </ul>
+    </div>
+  </div>
+
+  <div data-state="found" hidden>
+    <h2 id="login" tabindex="-1"><a data-slot="login"></a></h2>
+    <table class="ranking scores" aria-labelledby="login">
+      <thead>
+        <tr>
+          <th scope="col">{ranking.language}</th>
+          <th scope="col" class="number">{ranking.rank}</th>
+          <th scope="col" class="number">{result.peopleCount}</th>
+          <th scope="col" class="number">{ranking.points}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {
+          rows.map(({ id, label, href, peopleCount }) => (
+            <tr data-scope={id}>
+              <th scope="row">
+                <a href={href}>{label}</a>
+              </th>
+              <td class="number" data-slot="rank" />
+              <td class="number">{formatCount(peopleCount)}</td>
+              <td class="number" data-slot="points" />
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+
+    <h3>{text.contributions}</h3>
+    <p class="formula">{text.formula}</p>
+    <ol class="contributions" data-slot="contributions"></ol>
+  </div>
+
+  <template>
+    <li>
+      <p class="contribution__title">
+        <a data-slot="repository"></a>
+        <span data-slot="language"></span>
+      </p>
+      <p class="contribution__points" data-slot="points"></p>
+      <p class="calculation" data-slot="calculation"></p>
+      <dl class="metrics">
+        <div><dt>{text.commits}</dt><dd data-slot="commits"></dd></div>
+        <div><dt>{text.pullRequests}</dt><dd data-slot="pullRequests"></dd></div>
+        <div><dt>{text.issues}</dt><dd data-slot="issues"></dd></div>
+        <div><dt>{text.share}</dt><dd data-slot="share"></dd></div>
+        <div><dt>{text.ossPoints}</dt><dd data-slot="ossPoints"></dd></div>
+        <div><dt>{text.activity}</dt><dd data-slot="activity"></dd></div>
+        <div><dt>{text.syncedAt}</dt><dd data-slot="syncedAt"></dd></div>
+      </dl>
+    </li>
+  </template>
+</div>
+
+<script>
+  import type { Formula } from "../../../core/formula.ts";
+  import type { Language } from "../../../core/types.ts";
+  import type { UserContribution, UserResult } from "../lib/data.ts";
+  import { formatCount, formatDate, formatPercent, formatPoints } from "../lib/format.ts";
+  import { normalizeLogin } from "../lib/user-shard.ts";
+  import { describeCalculation, fetchUser } from "../lib/user-view.ts";
+
+  type State = "loading" | "error" | "missing" | "found";
+
+  const view = document.querySelector<HTMLElement>("#user-view")!;
+  const { weights, labels } = JSON.parse(view.dataset.settings!) as {
+    weights: Formula["weights"];
+    labels: Record<Language, string>;
+  };
+
+  // --------------------------------------------------
+  // 表示
+  // --------------------------------------------------
+
+  /** 名前の付いた欄を取り出す。 */
+  const slot = <T extends HTMLElement>(parent: ParentNode, name: string) =>
+    parent.querySelector<T>(`[data-slot="${name}"]`)!;
+
+  /**
+   * 状態に合う部分だけを見せる。
+   * 名前がなければ、すべて隠す。
+   */
+  const showState = (state: State | null) => {
+    for (const element of view.querySelectorAll<HTMLElement>("[data-state]")) {
+      element.hidden = element.dataset.state !== state;
+    }
+  };
+
+  /** 1つのOSSの内訳の項目を作る。 */
+  const contributionItem = (contribution: UserContribution) => {
+    const item = view.querySelector("template")!.content.cloneNode(true) as DocumentFragment;
+    const repository = slot<HTMLAnchorElement>(item, "repository");
+    repository.href = `https://github.com/${contribution.repository}`;
+
+    const values = {
+      repository: contribution.repository,
+      language: labels[contribution.language],
+      points: formatPoints(contribution.points),
+      calculation: describeCalculation(contribution, weights),
+      commits: formatCount(contribution.commits),
+      pullRequests: formatCount(contribution.pullRequests),
+      issues: formatCount(contribution.issues),
+      share: formatPercent(contribution.share),
+      ossPoints: formatPoints(contribution.ossPoints),
+      activity: formatCount(contribution.activity),
+      syncedAt: formatDate(contribution.syncedAt),
+    };
+    for (const [name, value] of Object.entries(values)) slot(item, name).textContent = value;
+    return item;
+  };
+
+  /** 本人の順位、点、内訳を入れる。 */
+  const renderUser = ({ login, rank, points, byLanguage, contributions }: UserResult) => {
+    const found = view.querySelector<HTMLElement>('[data-state="found"]')!;
+    const profile = slot<HTMLAnchorElement>(found, "login");
+    profile.textContent = login;
+    profile.href = `https://github.com/${encodeURIComponent(login)}`;
+
+    const scores: Record<string, { rank: number; points: number }> = { all: { rank, points }, ...byLanguage };
+    for (const row of found.querySelectorAll<HTMLElement>("[data-scope]")) {
+      const score = scores[row.dataset.scope!];
+      row.hidden = !score;
+      if (!score) continue;
+
+      slot(row, "rank").textContent = formatCount(score.rank);
+      slot(row, "points").textContent = formatPoints(score.points);
+    }
+    slot(found, "contributions").replaceChildren(...contributions.map(contributionItem));
+  };
+
+  // --------------------------------------------------
+  // URLの#の後ろの名前に合わせた切り替え
+  // --------------------------------------------------
+
+  const loginInHash = () => normalizeLogin(decodeURIComponent(location.hash.slice(1)));
+
+  /** URLの名前の結果を取得し、状態に合わせて見せる。 */
+  const showUser = async (): Promise<void> => {
+    const login = loginInHash();
+    document.querySelector<HTMLInputElement>("#github-name")!.value = login;
+    document.querySelector<HTMLAnchorElement>("[data-other-language]")!.hash = location.hash;
+    showState(login ? "loading" : null);
+    if (!login) return;
+
+    let state: State;
+    let user: UserResult | null = null;
+    try {
+      user = await fetchUser(login);
+      state = user ? "found" : "missing";
+    } catch {
+      state = "error";
+    }
+    // 取得を待つ間に、別の名前に切り替わった場合は、後の方だけを見せる。
+    if (login !== loginInHash()) return;
+
+    if (user) renderUser(user);
+    else slot(view, "login").textContent = login;
+    showState(state);
+  };
+
+  // このページでは#の後ろを名前に使うので、「本文へ移動」でURLを変えずに移る。
+  document.querySelector(".skip-link")!.addEventListener("click", (event) => {
+    event.preventDefault();
+    document.querySelector("main")!.focus();
+  });
+
+  void showUser();
+  window.addEventListener("hashchange", async () => {
+    await showUser();
+    // 検索した後に、キーボードと読み上げの位置を結果へ移す。
+    view.querySelector<HTMLElement>("#login")!.focus();
+  });
+</script>

@@ -6,7 +6,12 @@
   "scripts": {
     "test": "vp test run",
     "check": "tsc --noEmit",
-    "ranking": "NODE_OPTIONS=--max-old-space-size=8192 tsx src/oss-contributor-ranking/cli.ts"
+    "ranking": "NODE_OPTIONS=--max-old-space-size=8192 tsx src/oss-contributor-ranking/cli.ts",
+    "site:dev": "astro dev --root src/oss-contributor-ranking/site",
+    "site:check": "astro check --root src/oss-contributor-ranking/site",
+    "site:build": "astro build --root src/oss-contributor-ranking/site",
+    "site:deploy:staging": "RANKING_SITE_DEPLOY=staging pnpm run site:build && wrangler deploy --env staging --config src/oss-contributor-ranking/site/wrangler.jsonc",
+    "site:deploy:production": "RANKING_SITE_DEPLOY=production pnpm run site:build && wrangler deploy --env production --config src/oss-contributor-ranking/site/wrangler.jsonc"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.9",

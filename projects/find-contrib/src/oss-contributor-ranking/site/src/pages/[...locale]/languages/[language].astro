@@ -1,0 +1,68 @@
+---
+import Caveat from "../../../components/Caveat.astro";
+import LanguageNav from "../../../components/LanguageNav.astro";
+import OssTable from "../../../components/OssTable.astro";
+import RankingTable from "../../../components/RankingTable.astro";
+import ResultFacts from "../../../components/ResultFacts.astro";
+import Layout from "../../../layouts/Layout.astro";
+import { localePaths } from "../../../lib/links.ts";
+import { messages } from "../../../lib/messages.ts";
+import { readOss, readSummary, readTop } from "../../../lib/site-data.ts";
+
+/** 日英と言語の組ごとに、1ページを作る。 */
+export async function getStaticPaths() {
+  const { languages } = await readSummary();
+  return localePaths().flatMap(({ params, props }) =>
+    languages.map((language) => ({
+      params: { ...params, language: language.id },
+      props: { ...props, language },
+    })),
+  );
+}
+
+const { locale, language } = Astro.props;
+const text = messages[locale].language;
+const summary = await readSummary();
+const top = await readTop(language.id);
+const oss = await readOss(language.id);
+const title = text.title(language.label);
+---
+
+<Layout locale={locale} path={`languages/${language.id}`} title={title}>
+  <div class="shell page-title">
+    <h1>{title}</h1>
+    <LanguageNav locale={locale} summary={summary} current={language.id} />
+  </div>
+
+  <div class="shell with-aside">
+    <aside class="aside">
+      <Caveat locale={locale} />
+      <ResultFacts
+        locale={locale}
+        id={summary.id}
+        ossCount={language.ossCount}
+        peopleCount={language.peopleCount}
+        budget={language.budget}
+      />
+    </aside>
+    {
+      oss.length === 0 ? (
+        <p>{text.empty}</p>
+      ) : (
+        <div>
+          <p>
+            <a href="#oss">{text.oss}</a> <span aria-hidden="true">↓</span>
+          </p>
+          <section aria-labelledby="ranking">
+            <h2 id="ranking">{text.ranking}</h2>
+            <RankingTable locale={locale} entries={top} labelledby="ranking" />
+          </section>
+          <section aria-labelledby="oss">
+            <h2 id="oss">{text.oss}</h2>
+            <OssTable locale={locale} entries={oss} labelledby="oss" />
+          </section>
+        </div>
+      )
+    }
+  </div>
+</Layout>

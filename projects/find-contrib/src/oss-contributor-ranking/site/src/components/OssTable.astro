@@ -1,0 +1,47 @@
+---
+import type { OssEntry } from "../lib/data.ts";
+import { formatCount, formatDate, formatPercent, formatPoints } from "../lib/format.ts";
+import { messages, type Locale } from "../lib/messages.ts";
+
+type Props = {
+  locale: Locale;
+  entries: OssEntry[];
+  /** 見出しのid。 */
+  labelledby: string;
+};
+
+const { locale, entries, labelledby } = Astro.props;
+const text = messages[locale].oss;
+---
+
+<table class="stack" aria-labelledby={labelledby}>
+  <thead>
+    <tr>
+      <th scope="col">{text.repository}</th>
+      <th scope="col" class="number">{text.points}</th>
+      <th scope="col" class="number">{text.directDependents}</th>
+      <th scope="col" class="number">{text.activity}</th>
+      <th scope="col" class="number">{text.stars}</th>
+      <th scope="col" class="number">{text.unassigned}</th>
+      <th scope="col" class="number">{text.syncedAt}</th>
+    </tr>
+  </thead>
+  <tbody>
+    {
+      entries.map((oss) => (
+        <tr>
+          <td class="name">
+            <a href={`https://github.com/${oss.repository}`}>{oss.repository}</a>
+            {oss.partial && <small>{text.partial}</small>}
+          </td>
+          <td class="number" data-label={text.points}>{formatPoints(oss.points)}</td>
+          <td class="number" data-label={text.directDependents}>{formatCount(oss.directDependents)}</td>
+          <td class="number" data-label={text.activity}>{formatCount(oss.activity)}</td>
+          <td class="number" data-label={text.stars}>{formatCount(oss.stars)}</td>
+          <td class="number" data-label={text.unassigned}>{formatPercent(oss.points > 0 ? oss.unassigned / oss.points : 0)}</td>
+          <td class="number" data-label={text.syncedAt}>{formatDate(oss.syncedAt)}</td>
+        </tr>
+      ))
+    }
+  </tbody>
+</table>

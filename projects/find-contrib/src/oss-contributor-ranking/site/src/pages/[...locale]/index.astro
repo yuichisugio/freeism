@@ -1,0 +1,45 @@
+---
+import Caveat from "../../components/Caveat.astro";
+import LanguageNav from "../../components/LanguageNav.astro";
+import RankingTable from "../../components/RankingTable.astro";
+import ResultFacts from "../../components/ResultFacts.astro";
+import UserSearch from "../../components/UserSearch.astro";
+import Layout from "../../layouts/Layout.astro";
+import { localePaths } from "../../lib/links.ts";
+import { messages } from "../../lib/messages.ts";
+import { readSummary, readTop } from "../../lib/site-data.ts";
+
+export const getStaticPaths = localePaths;
+
+const { locale } = Astro.props;
+const text = messages[locale].home;
+const summary = await readSummary();
+const top = await readTop("all");
+---
+
+<Layout locale={locale} path="">
+  <div class="hero">
+    <div class="shell">
+      <h1>{text.heading}</h1>
+      <p class="hero__lead">{text.lead}</p>
+      <UserSearch locale={locale} />
+    </div>
+  </div>
+
+  <div class="shell with-aside">
+    <aside class="aside">
+      <Caveat locale={locale} />
+      <ResultFacts
+        locale={locale}
+        id={summary.id}
+        ossCount={summary.ossCount}
+        peopleCount={summary.peopleCount}
+      />
+    </aside>
+    <section aria-labelledby="ranking">
+      <h2 id="ranking">{text.ranking}</h2>
+      <LanguageNav locale={locale} summary={summary} current="all" />
+      <RankingTable locale={locale} entries={top} labelledby="ranking" />
+    </section>
+  </div>
+</Layout>

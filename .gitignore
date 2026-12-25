@@ -17,6 +17,9 @@ projects/main-web-app/dist/
 projects/find-contrib/**/results/
 # サイトのデータと、入れ替え用の一時フォルダ
 projects/find-contrib/src/oss-contributor-ranking/site/public/data*/
+projects/find-contrib/src/oss-contributor-ranking/site/.astro/
+projects/find-contrib/src/oss-contributor-ranking/site/.wrangler/
+projects/find-contrib/src/oss-contributor-ranking/site/dist/
 
 # --- web-app ---
 projects/*-web-app/.wrangler/
