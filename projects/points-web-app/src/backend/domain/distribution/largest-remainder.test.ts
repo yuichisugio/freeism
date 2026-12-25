@@ -1,151 +1,76 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import {
-  allocateByLargestRemainder,
-  assertDistributionTargetLimit,
-  buildEligibleDistributionCandidates,
-  calculateEffectiveDistributionAmounts,
-  calculateRetentionAmounts,
-} from "./largest-remainder";
+import { allocateByLargestRemainder } from "./largest-remainder";
 
-describe("auto distribution", () => {
-  it("calculates PERCENT or FIXED retention in minimum units with BigInt intermediates", () => {
-    expect(
-      calculateRetentionAmounts({
-        minimumUnitScaled: 1_000,
-        retentionRatePpm: 10,
-        sourceAmountScaled: 12_000,
-      }),
-    ).toEqual({ distributionAmountScaled: 12_000, retainedAmountScaled: 0 });
-    expect(
-      calculateRetentionAmounts({
-        minimumUnitScaled: 1_000,
-        retentionRatePpm: 1_000_000,
-        sourceAmountScaled: 12_000,
-      }),
-    ).toEqual({ distributionAmountScaled: 0, retainedAmountScaled: 12_000 });
-    expect(
-      calculateRetentionAmounts({
-        minimumUnitScaled: 1_000,
-        retentionAmountScaled: 2_500,
-        sourceAmountScaled: 12_000,
-      }),
-    ).toEqual({ distributionAmountScaled: 10_000, retainedAmountScaled: 2_000 });
-    expect(
-      calculateRetentionAmounts({
-        minimumUnitScaled: 1,
-        retentionRatePpm: 1_000_000,
-        sourceAmountScaled: Number.MAX_SAFE_INTEGER,
-      }),
-    ).toEqual({
-      distributionAmountScaled: 0,
-      retainedAmountScaled: Number.MAX_SAFE_INTEGER,
-    });
-    expect(
-      calculateEffectiveDistributionAmounts({
-        minimumUnitScaled: 1_000,
-        retentionRatePpm: 500_000,
-        sourceAmountScaled: 12_000,
-        targetCount: 0,
-      }),
-    ).toEqual({ distributionAmountScaled: 0, retainedAmountScaled: 12_000 });
+/**
+ * 名前と重みを持つ、配分先の例。
+ */
+interface Share {
+  name: string;
+  weight: bigint;
+}
 
-    for (const input of [
-      { retentionRatePpm: 9 },
-      { retentionRatePpm: 1_000_001 },
-      { retentionAmountScaled: 0, retentionRatePpm: 10 },
-      {},
-    ]) {
-      expect(() =>
-        calculateRetentionAmounts({
-          minimumUnitScaled: 1_000,
-          sourceAmountScaled: 12_000,
-          ...input,
-        }),
-      ).toThrow("AUTO_DISTRIBUTION_RETENTION_INVALID");
-    }
+/**
+ * 名前の昇順で同順位を決める。
+ */
+const byName = (left: Share, right: Share) =>
+  left.name < right.name ? -1 : left.name > right.name ? 1 : 0;
+
+/**
+ * 最大剰余法による単位数の配分を確かめる。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#合算単位と端数
+ */
+describe("最大剰余法", () => {
+  it("割り切れる単位数は、重みの比で配る", () => {
+    const shares = [
+      { name: "B", weight: 60n },
+      { name: "C", weight: 40n },
+    ];
+
+    expect(allocateByLargestRemainder(30n, shares, byName)).toEqual([18n, 12n]);
   });
 
-  it("builds safe scores from positive component totals and excludes the source and zero scores", () => {
-    expect(
-      buildEligibleDistributionCandidates({
-        candidates: [
-          {
-            components: [{ evaluationTotalScaled: 100, weight: 10 }],
-            pointsUserId: "source-user",
-          },
-          {
-            components: [
-              { evaluationTotalScaled: 10, weight: 2 },
-              { evaluationTotalScaled: -50, weight: 9 },
-              { evaluationTotalScaled: 3, weight: 4 },
-            ],
-            pointsUserId: "positive-user",
-          },
-          {
-            components: [
-              { evaluationTotalScaled: 0, weight: 10 },
-              { evaluationTotalScaled: -1, weight: 10 },
-            ],
-            pointsUserId: "zero-user",
-          },
-        ],
-        sourcePointsUserId: "source-user",
-      }),
-    ).toEqual([{ pointsUserId: "positive-user", score: 32 }]);
+  it("切り捨てた残りを、剰余の大きい順に1単位ずつ配る", () => {
+    const shares = [
+      { name: "A", weight: 1n },
+      { name: "B", weight: 2n },
+    ];
 
-    expect(() =>
-      buildEligibleDistributionCandidates({
-        candidates: [
-          {
-            components: [{ evaluationTotalScaled: Number.MAX_SAFE_INTEGER, weight: 2 }],
-            pointsUserId: "overflow-user",
-          },
-        ],
-        sourcePointsUserId: "source-user",
-      }),
-    ).toThrow("AUTO_DISTRIBUTION_SCORE_SAFE_INTEGER_EXCEEDED");
+    expect(allocateByLargestRemainder(1n, shares, byName)).toEqual([0n, 1n]);
   });
 
-  it("allocates every unit deterministically by remainder and accepts 1,000 candidates", () => {
-    const candidates = [
-      { pointsUserId: "user-c", score: 1 },
-      { pointsUserId: "user-a", score: 1 },
-      { pointsUserId: "zero-user", score: 0 },
-      { pointsUserId: "user-b", score: 1 },
+  it("同じ剰余は、渡した順ではなく比較関数の順で配る", () => {
+    const shares = [
+      { name: "C", weight: 1n },
+      { name: "A", weight: 1n },
+      { name: "B", weight: 1n },
     ];
-    const input = {
-      candidates,
-      distributionAmountScaled: 500,
-      minimumUnitScaled: 100,
-    };
 
-    const expected = [
-      { amountScaled: 200, pointsUserId: "user-a" },
-      { amountScaled: 200, pointsUserId: "user-b" },
-      { amountScaled: 100, pointsUserId: "user-c" },
+    expect(allocateByLargestRemainder(4n, shares, byName)).toEqual([1n, 2n, 1n]);
+  });
+
+  it("重み0の配分先には配らない", () => {
+    const shares = [
+      { name: "A", weight: 0n },
+      { name: "B", weight: 3n },
+      { name: "C", weight: 1n },
     ];
-    expect(allocateByLargestRemainder(input)).toEqual(expected);
-    expect(allocateByLargestRemainder({ ...input, candidates: [...candidates].reverse() })).toEqual(
-      expected,
-    );
-    expect(expected.reduce((sum, allocation) => sum + allocation.amountScaled, 0)).toBe(500);
 
-    const thousandAllocations = allocateByLargestRemainder({
-      candidates: Array.from({ length: 1_000 }, (_, index) => ({
-        pointsUserId: `user-${index.toString().padStart(4, "0")}`,
-        score: 1,
-      })),
-      distributionAmountScaled: 100_000,
-      minimumUnitScaled: 100,
-    });
-    expect(thousandAllocations).toHaveLength(1_000);
-    expect(thousandAllocations.reduce((sum, allocation) => sum + allocation.amountScaled, 0)).toBe(
-      100_000,
-    );
-    expect(() => assertDistributionTargetLimit(thousandAllocations.length)).not.toThrow();
-    expect(() => assertDistributionTargetLimit(1_001)).toThrow(
-      "AUTO_DISTRIBUTION_TARGET_LIMIT_EXCEEDED",
-    );
+    expect(allocateByLargestRemainder(3n, shares, byName)).toEqual([0n, 2n, 1n]);
+  });
+
+  it("Numberの精度を超える単位数も、整数のまま配る", () => {
+    const shares = [
+      { name: "A", weight: 1n },
+      { name: "B", weight: 1n },
+      { name: "C", weight: 1n },
+    ];
+    const quotient = BigInt("3".repeat(30));
+
+    expect(allocateByLargestRemainder(10n ** 30n, shares, byName)).toEqual([
+      quotient + 1n,
+      quotient,
+      quotient,
+    ]);
   });
 });

@@ -1,0 +1,58 @@
+/** 落札証明の表示・発行・検証の文言。 */
+const ja = {
+  title: "落札証明",
+  terms: {
+    auctionTitle: "商品名",
+    quantity: "落札数量",
+    settledAt: "落札日時",
+    seller: "出品者",
+    winner: "落札者",
+    auctionId: "オークションID",
+  },
+  quantity: (quantity: string) => `${quantity}個`,
+  issue: "検証用URLを発行",
+  reissueNotice: "発行し直すと、前のURLは使えなくなります。",
+  paste: "外部ECサイトの注文メモに、以下のURLを貼り付けてください",
+  shortMemo: "メモが短いときは、証明コードだけを貼り付けてもかまいません。",
+  shownOnce: "この表示を閉じると、もう一度は表示できません。",
+  codeText: (token: string) => `落札証明コード: ${token}`,
+  copyUrl: "URLをコピー",
+  copyCode: "証明コードをコピー",
+  token: "証明コード",
+  verify: "検証",
+  loginRequired: "落札証明を検証するには、ログインしてください。",
+  invalid: "この証明コードは無効です",
+  valid: "この証明コードは有効です。",
+  isSeller: "あなたの出品です。",
+  isNotSeller: "あなたの出品ではありません",
+};
+
+const en = {
+  title: "Winning claim",
+  terms: {
+    auctionTitle: "Item",
+    quantity: "Quantity won",
+    settledAt: "Won at",
+    seller: "Seller",
+    winner: "Winner",
+    auctionId: "Auction ID",
+  },
+  quantity: (quantity: string) => quantity,
+  issue: "Issue a verification URL",
+  reissueNotice: "Issuing a new URL makes the previous one stop working.",
+  paste: "Paste this URL into the order note on the external store",
+  shortMemo: "If the note is too short, you can paste only the claim code.",
+  shownOnce: "Once you leave this view, it cannot be shown again.",
+  codeText: (token: string) => `Winning claim code: ${token}`,
+  copyUrl: "Copy URL",
+  copyCode: "Copy claim code",
+  token: "Claim code",
+  verify: "Verify",
+  loginRequired: "Log in to verify a winning claim.",
+  invalid: "This claim code is not valid",
+  valid: "This claim code is valid.",
+  isSeller: "This is your auction.",
+  isNotSeller: "This is not your auction",
+} satisfies typeof ja;
+
+export const claimMessages = { ja, en };

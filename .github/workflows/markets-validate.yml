@@ -1,0 +1,69 @@
+# Marketsの配信前の検査。
+# PR（markets-pr.yml）と、stagingと本番の配信（markets-deploy.yml）から呼び出す。
+# Cloudflareの資格情報を使わないため、forkのPRでも実行できる。
+# 仕様：projects/markets-web-app/docs/specification/v0.2.1/details/all.ja.md#自動配信と設定の管理
+name: Validate Markets
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate Markets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CF_SEND_TELEMETRY: "false"
+    defaults:
+      run:
+        shell: bash
+        working-directory: projects/markets-web-app
+    steps:
+      - name: Check out the triggering commit
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      # Vite+は`package.json`、pnpmは`packageManager`のバージョンを使い、依存関係もここでインストールする。
+      - name: Set up Vite+
+        uses: voidzero-dev/setup-vp@18364cd6654b7cbd8e66ce9e864c858e19681f28 # v1.23.1
+        with:
+          working-directory: projects/markets-web-app
+          node-version-file: ../../.node-version
+          cache: true
+          cache-dependency-path: ../../pnpm-lock.yaml
+
+      - name: Generate the Worker types
+        run: pnpm run types:worker
+
+      - name: Check Markets
+        run: pnpm run check
+
+      - name: Find unused files, exports, and dependencies
+        run: pnpm run knip
+
+      - name: Check that the D1 migrations match the schema
+        run: |
+          pnpm run db:generate
+          changes="$(git status --porcelain -- src/backend/infrastructure/db/drizzle)"
+          if [[ -n "$changes" ]]; then
+            echo "::error::drizzle-kit generate produced migrations that are not committed."
+            echo "$changes"
+            exit 1
+          fi
+
+      - name: Test Markets
+        run: pnpm run test
+
+      - name: Test the contract with the Points API
+        run: pnpm run test:contract
+
+      - name: Build Markets and run integration tests
+        run: pnpm run test:integration
+
+      # ubuntu-24.04のrunnerに入っているGoogle Chromeを使う。
+      - name: Run Markets E2E tests
+        run: pnpm run test:e2e

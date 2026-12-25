@@ -1,0 +1,73 @@
+# Pointsの配信前の検査。
+# PR（points-pr-preview.yml）、staging（cloudflare-test.yml）、本番（cloudflare-production.yml）から呼び出す。
+# Cloudflareの資格情報を使わないため、forkのPRでも実行できる。
+# 仕様：projects/points-web-app/docs/specification/v0.2.1/details/all.ja.md#自動配信と設定の管理
+name: Validate Points
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate Points
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CI: "true"
+      WRANGLER_SEND_METRICS: "false"
+    defaults:
+      run:
+        working-directory: projects/points-web-app
+    steps:
+      - name: Check out the triggering commit
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6.1.1
+        with:
+          version: 10.33.3
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies
+        working-directory: .
+        run: pnpm install --frozen-lockfile
+
+      - name: Check Points
+        run: pnpm run check
+
+      - name: Test Points
+        run: pnpm run test
+
+      - name: Find unused files, exports, and dependencies
+        run: pnpm run knip
+
+      - name: Check that the D1 migrations match the schema
+        run: |
+          pnpm run db:generate
+          changes="$(git status --porcelain -- src/backend/infrastructure/db/drizzle)"
+          if [[ -n "$changes" ]]; then
+            echo "::error::drizzle-kit generate produced migrations that are not committed."
+            echo "$changes"
+            exit 1
+          fi
+
+      - name: Build Points and run integration tests
+        run: pnpm run test:integration
+
+      - name: Install Chromium for Playwright
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Run Points E2E tests
+        run: pnpm run test:e2e

@@ -1,171 +1,40 @@
-const MAX_SAFE = BigInt(Number.MAX_SAFE_INTEGER);
-
-function positiveSafe(value: number): boolean {
-  return Number.isSafeInteger(value) && value > 0;
+/**
+ * 単位数を重みの比で分け、切り捨てた残りを最大剰余法で配る。
+ * 各配分先へ`単位数 × 重み ÷ 重みの合計`の切り捨てを配り、残りの単位を剰余の大きい順に1単位ずつ足す。
+ * 剰余は整数のまま比べ、同じ剰余は`compareTies`の昇順で先に配る。
+ * 重みは0以上、合計は正とする。
+ * 戻り値は、`shares`と同じ順の単位数とする。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#合算単位と端数
+ * @see ./largest-remainder.test.ts
+ */
+export function allocateByLargestRemainder<T extends { weight: bigint }>(
+  units: bigint,
+  shares: readonly T[],
+  compareTies: (left: T, right: T) => number,
+): bigint[] {
+  const totalWeight = shares.reduce((sum, { weight }) => sum + weight, 0n);
+  const allocated = shares.map(({ weight }) => (units * weight) / totalWeight);
+  const remainders = shares.map(({ weight }) => (units * weight) % totalWeight);
+  const leftover = units - allocated.reduce((sum, value) => sum + value, 0n);
+  if (leftover === 0n) return allocated;
+  const order = shares
+    .map((_, index) => index)
+    .toSorted(
+      (left, right) =>
+        compareBigInts(remainders[right]!, remainders[left]!) ||
+        compareTies(shares[left]!, shares[right]!),
+    );
+  for (const index of order.slice(0, Number(leftover))) {
+    allocated[index]! += 1n;
+  }
+  return allocated;
 }
 
-export function calculateRetentionAmounts(input: {
-  minimumUnitScaled: number;
-  retentionAmountScaled?: number;
-  retentionRatePpm?: number;
-  sourceAmountScaled: number;
-}) {
-  if (!positiveSafe(input.minimumUnitScaled) || !positiveSafe(input.sourceAmountScaled)) {
-    throw new RangeError("AUTO_DISTRIBUTION_RETENTION_INVALID");
-  }
-  const hasRate = input.retentionRatePpm !== undefined;
-  const hasFixed = input.retentionAmountScaled !== undefined;
-  if (hasRate === hasFixed) throw new RangeError("AUTO_DISTRIBUTION_RETENTION_INVALID");
+// --------------------------------------------------
 
-  const amount = BigInt(input.sourceAmountScaled);
-  const unit = BigInt(input.minimumUnitScaled);
-  let retained: bigint;
-  if (hasRate) {
-    if (
-      !Number.isSafeInteger(input.retentionRatePpm) ||
-      input.retentionRatePpm! < 10 ||
-      input.retentionRatePpm! > 1_000_000
-    ) {
-      throw new RangeError("AUTO_DISTRIBUTION_RETENTION_INVALID");
-    }
-    retained = ((amount * BigInt(input.retentionRatePpm!)) / 1_000_000n / unit) * unit;
-  } else {
-    if (!Number.isSafeInteger(input.retentionAmountScaled) || input.retentionAmountScaled! < 0) {
-      throw new RangeError("AUTO_DISTRIBUTION_RETENTION_INVALID");
-    }
-    const fixed = BigInt(input.retentionAmountScaled!);
-    retained = ((fixed < amount ? fixed : amount) / unit) * unit;
-  }
-  return {
-    distributionAmountScaled: Number(amount - retained),
-    retainedAmountScaled: Number(retained),
-  };
-}
-
-export function calculateEffectiveDistributionAmounts(input: {
-  minimumUnitScaled: number;
-  retentionAmountScaled?: number;
-  retentionRatePpm?: number;
-  sourceAmountScaled: number;
-  targetCount: number;
-}) {
-  assertDistributionTargetLimit(input.targetCount);
-  const amounts = calculateRetentionAmounts(input);
-  if (input.targetCount === 0) {
-    return {
-      distributionAmountScaled: 0,
-      retainedAmountScaled: input.sourceAmountScaled,
-    };
-  }
-  return amounts;
-}
-
-export interface DistributionCandidateInput {
-  components: Array<{
-    evaluationCriterionId?: string;
-    evaluationCriterionRevisionId?: string;
-    evaluationTotalScaled: number;
-    weight: number;
-  }>;
-  pointsUserId: string;
-}
-
-export function assertDistributionTargetLimit(targetCount: number): void {
-  if (!Number.isSafeInteger(targetCount) || targetCount < 0 || targetCount > 1_000) {
-    throw new RangeError("AUTO_DISTRIBUTION_TARGET_LIMIT_EXCEEDED");
-  }
-}
-
-export function buildEligibleDistributionCandidates(input: {
-  candidates: DistributionCandidateInput[];
-  sourcePointsUserId: string;
-}) {
-  const result: Array<{ pointsUserId: string; score: number }> = [];
-  for (const candidate of input.candidates) {
-    if (candidate.pointsUserId === input.sourcePointsUserId) continue;
-    let score = 0n;
-    for (const component of candidate.components) {
-      if (
-        !Number.isSafeInteger(component.evaluationTotalScaled) ||
-        !Number.isSafeInteger(component.weight)
-      ) {
-        throw new RangeError("AUTO_DISTRIBUTION_SCORE_SAFE_INTEGER_EXCEEDED");
-      }
-      if (component.evaluationTotalScaled > 0 && component.weight > 0) {
-        score += BigInt(component.evaluationTotalScaled) * BigInt(component.weight);
-      }
-    }
-    if (score > MAX_SAFE) {
-      throw new RangeError("AUTO_DISTRIBUTION_SCORE_SAFE_INTEGER_EXCEEDED");
-    }
-    if (score > 0n) result.push({ pointsUserId: candidate.pointsUserId, score: Number(score) });
-  }
-  return result.sort((left, right) => left.pointsUserId.localeCompare(right.pointsUserId));
-}
-
-export function allocateByLargestRemainder(input: {
-  candidates: Array<{ pointsUserId: string; score: number }>;
-  distributionAmountScaled: number;
-  minimumUnitScaled: number;
-}) {
-  return allocateByLargestRemainderDetailed(input)
-    .filter((row) => row.amountScaled > 0)
-    .map(({ amountScaled, pointsUserId }) => ({ amountScaled, pointsUserId }));
-}
-
-export function allocateByLargestRemainderDetailed(input: {
-  candidates: Array<{ pointsUserId: string; score: number }>;
-  distributionAmountScaled: number;
-  minimumUnitScaled: number;
-}) {
-  if (
-    !Number.isSafeInteger(input.distributionAmountScaled) ||
-    input.distributionAmountScaled < 0 ||
-    !positiveSafe(input.minimumUnitScaled) ||
-    input.distributionAmountScaled % input.minimumUnitScaled !== 0
-  ) {
-    throw new RangeError("AUTO_DISTRIBUTION_AMOUNT_INVALID");
-  }
-  const positive = input.candidates
-    .filter((candidate) => positiveSafe(candidate.score))
-    .sort((left, right) => left.pointsUserId.localeCompare(right.pointsUserId));
-  if (positive.length === 0 || input.distributionAmountScaled === 0) return [];
-  const totalScore = positive.reduce((sum, candidate) => sum + BigInt(candidate.score), 0n);
-  const unitCount = BigInt(input.distributionAmountScaled / input.minimumUnitScaled);
-  const rows = positive.map((candidate) => {
-    const product = unitCount * BigInt(candidate.score);
-    return {
-      baseQuotientUnits: product / totalScore,
-      pointsUserId: candidate.pointsUserId,
-      quotient: product / totalScore,
-      remainder: product % totalScore,
-      score: candidate.score,
-      tieBreakOrder: 0,
-    };
-  });
-  let remaining = unitCount - rows.reduce((sum, row) => sum + row.quotient, 0n);
-  for (const [tieBreakOrder, row] of [...rows]
-    .sort((left, right) => {
-      if (left.remainder === right.remainder)
-        return left.pointsUserId.localeCompare(right.pointsUserId);
-      return left.remainder > right.remainder ? -1 : 1;
-    })
-    .entries()) {
-    row.tieBreakOrder = tieBreakOrder;
-    if (remaining > 0n) {
-      row.quotient += 1n;
-      remaining -= 1n;
-    }
-  }
-  return rows
-    .sort((left, right) => left.pointsUserId.localeCompare(right.pointsUserId))
-    .map((row) => ({
-      amountScaled: Number(row.quotient * BigInt(input.minimumUnitScaled)),
-      baseQuotientUnits: row.baseQuotientUnits.toString(),
-      finalUnitCount: row.quotient.toString(),
-      pointsUserId: row.pointsUserId,
-      remainder: row.remainder.toString(),
-      score: row.score,
-      tieBreakOrder: row.tieBreakOrder,
-    }));
+/**
+ * 2つのBigIntを昇順で比べる。
+ */
+function compareBigInts(left: bigint, right: bigint): number {
+  return left < right ? -1 : left > right ? 1 : 0;
 }

@@ -1,45 +1,29 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const baseURL = process.env.MARKETS_E2E_BASE_URL ?? "http://127.0.0.1:3001";
-const parsedBaseURL = new URL(baseURL);
-const isLoopback = ["127.0.0.1", "localhost", "::1"].includes(parsedBaseURL.hostname);
-
-if (!isLoopback) {
-  throw new Error("MARKETS_E2E_BASE_URL must be loopback");
-}
-for (const name of ["MARKETS_E2E_FIXTURE_ORIGIN", "MARKETS_E2E_ISSUER_ORIGIN"]) {
-  const value = process.env[name];
-  if (value && !["127.0.0.1", "localhost", "::1"].includes(new URL(value).hostname)) {
-    throw new Error(`${name} must be loopback`);
-  }
-}
-
+/**
+ * ブラウザ・API・DBを通したE2Eの設定。
+ * アプリは`e2e-test.ts`が`localhost:3001`で起動し、1つのDBをテストごとに初めの状態へ戻すため、並列には実行しない。
+ * @see ./docs/specification/v0.2.1/details/all.ja.md#開発品質検査テスト
+ */
 export default defineConfig({
-  testDir: "./test/e2e",
-  outputDir: "./output/playwright/results",
-  fullyParallel: false,
-  forbidOnly: Boolean(process.env.CI),
-  retries: process.env.CI ? 1 : 0,
+  testDir: "src/shared/test/e2e",
   workers: 1,
-  reporter: process.env.CI
-    ? [["list"], ["html", { open: "never", outputFolder: "./output/playwright/report" }]]
-    : "list",
-  timeout: 60_000,
-  expect: { timeout: 10_000 },
+  forbidOnly: Boolean(process.env.CI),
+  reporter: "list",
+  // 複数の利用者の操作を続ける流れは、標準の30秒では足りない環境がある。
+  timeout: 90_000,
+  // 画面は精算の結果を5秒ごとに取り直すため、標準の5秒より長く待つ。
+  expect: { timeout: 15_000 },
   use: {
+    // 見つからない要素の操作を、テストの時間切れまで待たずに失敗にする。
+    actionTimeout: 15_000,
     ...devices["Desktop Chrome"],
-    baseURL,
-    screenshot: "only-on-failure",
+    // インストール済みのGoogle Chromeを、一時的なプロフィールで使う。
+    channel: "chrome",
+    baseURL: "http://localhost:3001",
+    locale: "ja-JP",
+    // 日時の入力欄は現地時刻で書くため、実行する場所によらず固定する。
+    timezoneId: "Asia/Tokyo",
     trace: "retain-on-failure",
   },
-  projects: [{ name: "chromium", use: { browserName: "chromium" } }],
-  webServer:
-    isLoopback && process.env.MARKETS_E2E_REUSE_SERVER !== "true"
-      ? {
-          command: "pnpm dev --host 127.0.0.1 --port 3001",
-          reuseExistingServer: !process.env.CI,
-          timeout: 120_000,
-          url: baseURL,
-        }
-      : undefined,
 });

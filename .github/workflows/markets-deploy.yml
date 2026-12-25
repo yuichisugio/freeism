@@ -1,0 +1,123 @@
+# Marketsの配信。
+# test/*へのpushは共有テスト環境へ、mainへのpushは本番へ配信する。
+# 仕様：projects/markets-web-app/docs/specification/v0.2.1/details/all.ja.md#自動配信と設定の管理
+name: Deploy Markets
+
+on:
+  push:
+    branches:
+      - "test/*"
+      - main
+    # markets-pr.ymlの`changes`と同じ範囲にする。
+    paths:
+      - projects/markets-web-app/**
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - .node-version
+      - vite.config.ts
+      - .github/workflows/markets-*.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: markets-deploy-${{ github.ref == 'refs/heads/main' && 'production' || 'staging' }}
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  validate:
+    name: Validate
+    uses: ./.github/workflows/markets-validate.yml
+
+  deploy:
+    name: Deploy Markets
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment:
+      name: ${{ github.ref == 'refs/heads/main' && 'web-app-production' || 'web-app-staging' }}
+      url: ${{ steps.output.outputs.origin }}
+    env:
+      CF_SEND_TELEMETRY: "false"
+      MODE: ${{ github.ref == 'refs/heads/main' && 'production' || 'staging' }}
+      OUTPUT_DIR: .cloudflare/output/v1
+    defaults:
+      run:
+        shell: bash
+        working-directory: projects/markets-web-app
+    steps:
+      - name: Check out the validated commit
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Vite+
+        uses: voidzero-dev/setup-vp@18364cd6654b7cbd8e66ce9e864c858e19681f28 # v1.23.1
+        with:
+          working-directory: projects/markets-web-app
+          node-version-file: ../../.node-version
+          cache: true
+          cache-dependency-path: ../../pnpm-lock.yaml
+
+      # 本番では、規約とプライバシーポリシーに仮の値が残っていると、ビルドが失敗して配信を止める。
+      - name: Build Markets for the target environment
+        run: pnpm run "build:${MODE}"
+
+      - name: Run integration tests against the build
+        run: pnpm exec vp test --project integration --no-file-parallelism
+
+      # `cloudflare.config.ts`に、運営者がまだ決めていない値が残っていれば、DBを更新する前に止める。
+      - name: Read the target from the build
+        id: output
+        run: |
+          if grep -oE '"[^"]+":"UNSET"' "$OUTPUT_DIR/config.json" "$OUTPUT_DIR/workers/default/worker.config.json"; then
+            echo "::error::Replace every UNSET value for ${MODE} in cloudflare.config.ts before deploying."
+            exit 1
+          fi
+          jq -er '"worker=\(.name)", "origin=\(.env.APP_ORIGIN.value)", "database-id=\(.env.DB.id)"' \
+            "$OUTPUT_DIR/workers/default/worker.config.json" | tee -a "$GITHUB_OUTPUT"
+
+      # 疎通確認に失敗したら戻す版として、配信前に動いている版を記録する。
+      # Workerがまだない環境の最初の配信は運営者が手元で行うため、記録できなければ止める。
+      - name: Record the current production version
+        if: env.MODE == 'production'
+        id: previous
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WORKER: ${{ steps.output.outputs.worker }}
+        run: |
+          deployments="$(pnpm exec cf workers deployments list --worker "$WORKER")"
+          version_id="$(jq -er '.deployments[0].versions | max_by(.percentage).version_id' <<< "$deployments")"
+          echo "version-id=${version_id}" | tee -a "$GITHUB_OUTPUT"
+
+      # D1の更新は、Workerの切り戻しでは戻らない。
+      # 稼働中の版でも動く、後方互換の変更だけを適用する。
+      - name: Apply the D1 migrations
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          DATABASE_ID: ${{ steps.output.outputs.database-id }}
+        run: pnpm exec cf d1 migrations apply "$DATABASE_ID" --dir src/backend/infrastructure/db/drizzle
+
+      - name: Deploy the Markets Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: pnpm exec cf deploy --prebuilt --mode "$MODE" --no-provision
+
+      - name: Smoke test Markets
+        id: smoke
+        env:
+          SMOKE_BASE_URL: ${{ steps.output.outputs.origin }}
+        run: pnpm run test:smoke --project "$MODE" --retries=2
+
+      - name: Roll back production to the recorded version
+        if: failure() && steps.smoke.outcome == 'failure' && env.MODE == 'production'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          VERSION_ID: ${{ steps.previous.outputs.version-id }}
+          WORKER: ${{ steps.output.outputs.worker }}
+        run: |
+          versions="$(jq -cn '[{version_id: env.VERSION_ID, percentage: 100}]')"
+          pnpm exec cf workers deployments create --worker "$WORKER" --strategy percentage --versions "$versions"
+          echo "Rolled back ${WORKER} to ${VERSION_ID}. The D1 migrations were not rolled back." >> "$GITHUB_STEP_SUMMARY"

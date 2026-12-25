@@ -1,0 +1,10 @@
+.env.*
+!.env.example
+.dev.vars*
+node_modules/
+coverage/
+.cloudflare/
+.tanstack/
+.wrangler/
+test-results/
+playwright-report/

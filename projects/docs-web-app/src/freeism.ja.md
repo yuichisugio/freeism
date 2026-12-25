@@ -10634,37 +10634,51 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 ### 全体像
 
 - 無料主義を実現するための全体像としては、以下の内容
-- `calc-contrib`で、貢献度の算出（貢献の発見も兼ねる場合がある）
-- `find-contrib`で、貢献している行為の発見
+- `find-contrib`で、貢献している行為の発見と、貢献度の算出
 - `points-web-app`で、付与する評価軸ポイントの管理
 - `markets-web-app`で、評価軸ポイントの使い道を作る
 - `accounts-web-app`で、あらゆるアカウントの ID を統合して管理する
 
 ### 分ける理由
 
-- `calc-contrib`と`find-contrib`は、「貢献の発見のための依存関係の調査」と「評価ロジック」を分けたいので、分けた
+- 貢献度の算出は貢献の発見も兼ねる場合があるため、どちらも`find-contrib`にまとめ、評価軸ごとにフォルダを分ける
 - `points-web-app`を独立サービスにするのは、このサービス以外からでもポイント管理サービス(`points-web-app`)のポイントを使用できるようにする設計を意識するために別サービスにした
 - `accounts-web-app`を独立サービスにするのは、`points-web-app`と責務の分離をしたいのと、アカウント統合するロジックだけを`points-web-app`以外のポイント管理サービスからでも、統合されたアカウントを取得できるようにしたいため
 
 ### 詳細
 
-1. `calc-contrib`
-   - `freeism`リポジトリの`projects/calc-contrib`
-   - 貢献度の算出
-   - `貢献報酬の仕組み`のプロトタイプ
-2. `find-contrib`
+1. `find-contrib`
    - `freeism`リポジトリの`projects/find-contrib`
-   - 貢献の発見
-   - `貢献検知の仕組み`のプロトタイプ
-3. `points-web-app`
-   - `freeism`リポジトリの`projects/points-web-app`
-   - ポイント付与・評価軸・残高管理を行う`points.freeism.app`
-4. `markets-web-app`
-   - `freeism`リポジトリの`projects/markets-web-app`
-   - 得たポイントを使用して商材の出品・獲得を行う`markets.freeism.app`
-5. `accounts-web-app`
-   - `freeism`リポジトリの`projects/accounts-web-app`
-   - あらゆるアカウントの ID を統合して管理する
-6. `web-app`（旧実装）
+   - 貢献の発見と、貢献度の算出
+   - `貢献検知の仕組み`と`貢献報酬の仕組み`のプロトタイプ
+4. トップページ
+  - ドメイン
+    - [https://freeism.app](https://freeism.app)
+  - 説明
+    - 無料主義の関連プロジェクトを紹介する
+5. 無料主義のドキュメント
+  - ドメイン
+    - [https://docs.freeism.app/](https://docs.freeism.app/)
+  - 説明
+    - 無料主義のドキュメント
+6. 無料主義のポイント管理
+  - ドメイン
+    - [https://points.freeism.app/](https://points.freeism.app/)
+  - 説明
+     - 無料主義のポイント管理
+     - ポイント付与・評価軸・残高管理を行う
+7.  無料主義の EC マーケットプレイス
+  - ドメイン
+    - [https://markets.freeism.app/](https://markets.freeism.app/)
+  - 説明
+    - 完全に`points.freeism.app`とは疎結合で、外部 EC と同じ扱いにしたい
+    - ポイントの使い道の例を示す
+    - 得たポイントを使用して商材の出品・獲得を行う
+8.  外部アカウントの統合サービス
+  - ドメイン
+    - [https://accounts.freeism.app/](https://accounts.freeism.app/)
+  - 説明
+    - 無料主義の外部アカウント統合サービス
+9. `web-app`（旧実装）
    - `freeism`リポジトリの`projects/web-app`
    - v0.2 切替まで保持する旧モノリスのプロトタイプ

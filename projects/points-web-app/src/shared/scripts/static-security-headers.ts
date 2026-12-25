@@ -1,0 +1,72 @@
+import { createHash } from "node:crypto";
+import { readdir, readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+
+import { Hono } from "hono";
+import { secureHeaders } from "hono/secure-headers";
+import type { Plugin } from "vite";
+
+import { createSecureHeadersOptions } from "../utils/security-headers";
+import { readBuiltWorkerVars } from "./built-worker-vars";
+
+/**
+ * 最終HTMLのうち、`src`を持たないインラインスクリプトの本文。
+ */
+const INLINE_SCRIPT = /<script\b(?![^>]*\bsrc\s*=)[^>]*>([\s\S]*?)<\/script>/gi;
+
+/**
+ * 静的配信の`_headers`を、ビルドの最後に静的ファイルの出力先へ書くViteのプラグイン。
+ * SPAの初期HTMLを含む全HTMLの出力が確定してから、インラインスクリプトのSHA-256をCSPの`script-src`へ集める。
+ * ヘッダーと値は、WorkerのHono標準の`secureHeaders()`に同じ設定を渡して作り、デフォルトのヘッダーも含める。
+ * @see ../../../docs/specification/v0.2.1/details/all.ja.md#セキュリティヘッダー
+ * @see ../../backend/test/integration/static-assets.test.ts
+ */
+export function staticSecurityHeaders(): Plugin {
+  return {
+    name: "points:static-security-headers",
+    enforce: "post",
+    buildApp: {
+      // TanStack StartがSPAの初期HTMLを生成する、同じ順序のbuildAppの後に動かす。
+      order: "post",
+      async handler(builder) {
+        const { clientDirectory } = await readBuiltWorkerVars(builder);
+        const headers = await renderSecureHeaders(
+          createSecureHeadersOptions(await collectInlineScriptHashes(clientDirectory)),
+        );
+        const lines = ["/*", ...headers.map(([name, value]) => `  ${name}: ${value}`), ""];
+        await writeFile(path.join(clientDirectory, "_headers"), lines.join("\n"));
+      },
+    },
+  };
+}
+
+// --------------------------------------------------
+
+/**
+ * 出力先の全HTMLから、インラインスクリプトのCSPのハッシュを重複なく集める。
+ */
+async function collectInlineScriptHashes(directory: string): Promise<string[]> {
+  const htmlFiles = (await readdir(directory, { recursive: true })).filter((file) =>
+    file.endsWith(".html"),
+  );
+  const hashes = new Set<string>();
+  for (const file of htmlFiles) {
+    const html = await readFile(path.join(directory, file), "utf8");
+    for (const [, script = ""] of html.matchAll(INLINE_SCRIPT)) {
+      if (script === "") continue;
+      hashes.add(`'sha256-${createHash("sha256").update(script).digest("base64")}'`);
+    }
+  }
+  return [...hashes].sort();
+}
+
+/**
+ * Hono標準の`secureHeaders()`が付けるヘッダーと値を返す。
+ */
+async function renderSecureHeaders(
+  options: ReturnType<typeof createSecureHeadersOptions>,
+): Promise<[string, string][]> {
+  const app = new Hono().use(secureHeaders(options)).get("/", (c) => c.body(null));
+  const response = await app.request("/");
+  return [...response.headers];
+}

@@ -1,0 +1,155 @@
+# PointsのPRの検査と、stagingのWorker配下のPRプレビュー（Worker Previews）の配信・削除。
+# 仕様：projects/points-web-app/docs/specification/v0.2.1/details/all.ja.md#テスト環境の認証とprプレビュー
+name: Points PR Preview
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    paths:
+      - projects/points-web-app/**
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - patches/**
+      - .node-version
+      - vite.config.ts
+      - .github/workflows/points-*.yml
+
+permissions:
+  contents: read
+
+# 同じPRの新しい実行が来たら、古い検査と配信を止める。
+# PRを閉じたときも、途中の配信を止めてから削除する。
+concurrency:
+  group: points-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate
+    if: github.event.action != 'closed'
+    uses: ./.github/workflows/points-validate.yml
+
+  deploy:
+    name: Deploy Points PR preview
+    needs: validate
+    # forkのPRには配信用の資格情報を渡さない。
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment:
+      name: web-app-staging
+      url: ${{ steps.preview-url.outputs.origin }}
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      CI: "true"
+      WRANGLER_SEND_METRICS: "false"
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+    defaults:
+      run:
+        working-directory: projects/points-web-app
+    steps:
+      - name: Check out the validated commit
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6.1.1
+        with:
+          version: 10.33.3
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies
+        working-directory: .
+        run: pnpm install --frozen-lockfile
+
+      - name: Build Points for staging
+        env:
+          CLOUDFLARE_ENV: staging
+        run: pnpm run build
+
+      # Worker Previewsの安定したURLの形（<プレビュー名>-<Worker名>.<subdomain>.workers.dev）から組み立てる。
+      - name: Set the Preview URL
+        id: preview-url
+        run: |
+          origin="$(jq -er '"https://points-pr-\(env.PR_NUMBER)-\(.name).\(.vars.PREVIEW_WORKERS_SUBDOMAIN).workers.dev"' dist/server/wrangler.json)"
+          echo "origin=${origin}" >> "$GITHUB_OUTPUT"
+
+      # 共有テストD1のマイグレーションは、test/*の配信で適用する。
+      - name: Deploy Points PR preview
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PREVIEW_ORIGIN: ${{ steps.preview-url.outputs.origin }}
+        run: pnpm exec wrangler preview --name "points-pr-${PR_NUMBER}" --var "APP_ORIGIN:${PREVIEW_ORIGIN}"
+
+      - name: Smoke test Points PR preview
+        env:
+          POINTS_SMOKE_BASE_URL: ${{ steps.preview-url.outputs.origin }}
+          POINTS_SMOKE_ENVIRONMENT: preview
+        run: pnpm run test:smoke --retries=2
+
+      - name: Show Preview URL on the PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIEW_ORIGIN: ${{ steps.preview-url.outputs.origin }}
+        run: |
+          body="Points Preview: ${PREVIEW_ORIGIN}"
+          echo "$body" >> "$GITHUB_STEP_SUMMARY"
+          endpoint="repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments"
+          comment_id="$(gh api "$endpoint" --paginate --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("Points Preview: "))) | .id' | head -1)"
+          if [[ -n "$comment_id" ]]; then
+            jq -n --arg body "$body" '{body: $body}' | gh api --method PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/${comment_id}" --input - > /dev/null
+          else
+            jq -n --arg body "$body" '{body: $body}' | gh api --method POST "$endpoint" --input - > /dev/null
+          fi
+
+  delete:
+    name: Delete Points PR preview
+    if: github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: web-app-staging
+    env:
+      CI: "true"
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - name: Check out the closed pull request
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6.1.1
+        with:
+          version: 10.33.3
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # 対象のプレビューだけを消し、共有テストD1とstaging本体は残す。
+      - name: Delete Points PR preview
+        working-directory: projects/points-web-app
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: pnpm exec wrangler preview delete --name "points-pr-${PR_NUMBER}" --worker-name points-worker-staging -y

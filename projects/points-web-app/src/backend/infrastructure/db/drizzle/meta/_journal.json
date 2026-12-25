@@ -1,0 +1,111 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1793765612088,
+      "tag": "0000_better-auth",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1793768445487,
+      "tag": "0001_idempotency-result",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1793787847226,
+      "tag": "0002_points-settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1793799533705,
+      "tag": "0003_point-ledger",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1793804825621,
+      "tag": "0004_distribution-weights",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1793807108609,
+      "tag": "0005_follow-up-indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1793841362499,
+      "tag": "0006_idempotency-input-pending",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1793842677472,
+      "tag": "0007_accounts-connection",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1793843699750,
+      "tag": "0008_evaluation-result-index",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1793848444205,
+      "tag": "0009_correction-engine",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1793860065361,
+      "tag": "0010_trigger-pending-group",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1793869461696,
+      "tag": "0011_receipt-trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1793874827998,
+      "tag": "0012_trigger-reference-index",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1793876726405,
+      "tag": "0013_notification",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1793899656195,
+      "tag": "0014_oauth-provider",
+      "breakpoints": true
+    }
+  ]
+}

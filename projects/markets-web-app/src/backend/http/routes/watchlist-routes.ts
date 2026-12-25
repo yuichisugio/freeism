@@ -1,73 +1,54 @@
-import type { Context, Hono } from "hono";
+import { Hono } from "hono";
+import { describeRoute } from "hono-openapi";
 
-import { requireMarketsSession, type GetSession } from "../../auth/require-markets-session";
-import { readWatchlist, updateWatchlist } from "../../history/update-watchlist";
-import type { BackendContext } from "../context";
-import { requireBindings } from "../context";
-import { problemDetails } from "../problem-details";
+import { emptyRequestSchema } from "../../../shared/contracts/requests.ts";
+import { addWatchlistItem } from "../../usecases/add-watchlist-item.ts";
+import { removeWatchlistItem } from "../../usecases/remove-watchlist-item.ts";
+import type { AppEnv } from "../app-env.ts";
+import { requireCookieSession } from "../auth/viewer-middleware.ts";
+import { jsonBody } from "../middleware/request-body-middleware.ts";
+import { requestValidator } from "../middleware/request-validator.ts";
+import { documentProblems } from "../openapi.ts";
 
-const PRIVATE_CACHE = "private, no-store";
-
-export function registerWatchlistRoutes(app: Hono<BackendContext>, getSession: GetSession) {
-  app.get("/api/watchlist", async (context) => {
-    const actor = await requireMarketsSession(context, getSession);
-    if (!actor) {
-      return problemDetails(context, 401, "AUTHENTICATION_REQUIRED", "Authentication required");
-    }
-    try {
-      const result = await readWatchlist(requireBindings(context.env).DB, {
-        cursor: context.req.query("cursor"),
-        limit: context.req.query("limit") === undefined ? 20 : Number(context.req.query("limit")),
-        marketsUserId: actor.marketsUserId,
+/**
+ * 本人のウォッチリストのAPI。
+ * @see ../../../../docs/specification/v0.2.1/details/all.ja.md#一覧と詳細のapi
+ */
+export const watchlistRoutes = new Hono<AppEnv>()
+  .put(
+    "/me/watchlist/:auctionId",
+    describeRoute({
+      operationId: "addWatchlistItem",
+      summary: "Add an auction to the user's watchlist",
+      responses: {
+        204: { description: "The auction is on the watchlist." },
+        ...documentProblems("RESOURCE_NOT_FOUND", "VALIDATION_FAILED"),
+      },
+    }),
+    requireCookieSession,
+    jsonBody(),
+    requestValidator("json", emptyRequestSchema),
+    async (c) => {
+      await addWatchlistItem(c.var.dependencies, {
+        userId: c.var.viewer.userId,
+        auctionId: c.req.param("auctionId"),
       });
-      return context.json(
-        {
-          data: result.data,
-          meta: {
-            cursor: result.cursor,
-            hasMore: result.hasMore,
-            requestId: `req_${crypto.randomUUID()}`,
-          },
-        },
-        200,
-        { "Cache-Control": PRIVATE_CACHE },
-      );
-    } catch (error) {
-      const code = error instanceof Error ? error.message : "WATCHLIST_READ_FAILED";
-      if (code === "WATCHLIST_CURSOR_INVALID" || code === "WATCHLIST_LIMIT_INVALID") {
-        return problemDetails(context, 400, code, "Watchlist query invalid");
-      }
-      throw error;
-    }
-  });
-
-  async function mutate(context: Context<BackendContext>, operation: "ADD" | "REMOVE") {
-    const actor = await requireMarketsSession(context, getSession);
-    if (!actor) {
-      return problemDetails(context, 401, "AUTHENTICATION_REQUIRED", "Authentication required");
-    }
-    try {
-      const env = requireBindings(context.env);
-      const auctionId = context.req.param("auctionId");
-      if (!auctionId) {
-        return problemDetails(context, 404, "AUCTION_NOT_FOUND", "Auction not found");
-      }
-      const data = await updateWatchlist(env.DB, {
-        auctionId,
-        environment: env.APP_ENV,
-        marketsUserId: actor.marketsUserId,
-        operation,
-        requestId: `req_${crypto.randomUUID()}`,
+      return c.body(null, 204);
+    },
+  )
+  .delete(
+    "/me/watchlist/:auctionId",
+    describeRoute({
+      operationId: "removeWatchlistItem",
+      summary: "Remove an auction from the user's watchlist",
+      responses: { 204: { description: "The auction is not on the watchlist." } },
+    }),
+    requireCookieSession,
+    async (c) => {
+      await removeWatchlistItem(c.var.dependencies, {
+        userId: c.var.viewer.userId,
+        auctionId: c.req.param("auctionId"),
       });
-      return context.json({ data }, 200, { "Cache-Control": PRIVATE_CACHE });
-    } catch (error) {
-      if (error instanceof Error && error.message === "AUCTION_NOT_FOUND") {
-        return problemDetails(context, 404, "AUCTION_NOT_FOUND", "Auction not found");
-      }
-      throw error;
-    }
-  }
-
-  app.put("/api/watchlist/:auctionId", (context) => mutate(context, "ADD"));
-  app.delete("/api/watchlist/:auctionId", (context) => mutate(context, "REMOVE"));
-}
+      return c.body(null, 204);
+    },
+  );

@@ -1,0 +1,1 @@
+ALTER TABLE `correction_trigger` ADD `pending_group_origin_ledger_entry_id` text;

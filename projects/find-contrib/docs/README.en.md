@@ -1,8 +1,5 @@
-# freeism-find-contrib
+# find-contrib
 
-- [freeism-find-contrib](#freeism-find-contrib)
-  - [Languages](#languages)
+English (This page) | [日本語](../README.md)
 
-## Languages
-
-English(This page) | [日本語](../README.md)
+Tools that find contributions and calculate contribution scores.

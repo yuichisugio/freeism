@@ -1,0 +1,1 @@
+CREATE INDEX `correction_trigger_reference_at_idx` ON `correction_trigger` (`reference_at`,`id`);

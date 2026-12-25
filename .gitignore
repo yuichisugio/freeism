@@ -5,23 +5,18 @@ node_modules/
 .DS_Store
 settings.local.json
 
-# Husky generated stub (see documentation toolchain)
-.husky/_
-projects/docs-web-app/.husky/_
+# Vite+ generated Git hook dispatcher
+.vite-hooks/_
 projects/docs-web-app/.astro/
 projects/docs-web-app/.blume/
 projects/docs-web-app/dist/
 projects/main-web-app/.astro/
 projects/main-web-app/dist/
 
-# --- calc-contrib, find-contrib ---
-projects/calc-contrib/results/
-projects/calc-contrib/*/results/*
-projects/calc-contrib/*/results/
-
-projects/find-contrib/results/
-projects/find-contrib/*/results/*
-projects/find-contrib/*/results/
+# --- find-contrib ---
+projects/find-contrib/**/results/
+# サイトのデータと、入れ替え用の一時フォルダ
+projects/find-contrib/src/oss-contributor-ranking/site/public/data*/
 
 # --- web-app ---
 projects/*-web-app/.wrangler/

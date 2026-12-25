@@ -1,0 +1,1 @@
+CREATE INDEX `point_ledger_entry_received_destination_idx` ON `point_ledger_entry` (`evaluation_criterion_id`,`received_at`) WHERE "point_ledger_entry"."received_at" IS NOT NULL AND "point_ledger_entry"."recipient_key" NOT LIKE 'USER:%' AND "point_ledger_entry"."affects_evaluation_total" = 1;

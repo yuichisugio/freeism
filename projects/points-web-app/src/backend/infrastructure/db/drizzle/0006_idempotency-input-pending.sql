@@ -1,0 +1,1 @@
+ALTER TABLE `idempotency_result` ADD `input_pending` integer DEFAULT false NOT NULL CONSTRAINT "idempotency_result_input_pending_check" CHECK("input_pending" IN (0, 1)) CONSTRAINT "idempotency_result_expires_at_check" CHECK(("follow_up_pending" = 0 AND "input_pending" = 0) = ("expires_at" IS NOT NULL));

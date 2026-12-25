@@ -1,43 +1,132 @@
 import { cloudflare } from "@cloudflare/vite-plugin";
+import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
+import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite-plus";
+import { configDefaults, defineConfig } from "vite-plus";
 
-import { fixedPagesPlugin } from "./build/fixed-pages-plugin";
+import { TEST_SECRETS } from "./src/backend/test/support/test-secrets.ts";
+import { openApiAsset } from "./src/shared/scripts/openapi-asset.ts";
+import { placeholderCheck } from "./src/shared/scripts/placeholder-check.ts";
+import { staticHeaders } from "./src/shared/scripts/static-headers.ts";
 
+/**
+ * D1のマイグレーションの置き場所。
+ * `drizzle.config.ts`の`out`も同じ場所にする。
+ */
+const D1_MIGRATIONS_DIR = "src/backend/infrastructure/db/drizzle";
+
+/**
+ * ビルド時に静的生成するページ。
+ * 経路の`ssr: true`と合わせて、本文を含むHTMLを出力する。
+ * @see ./docs/specification/v0.2.1/details/all.ja.md#画面静的ファイルビルド
+ */
+const STATIC_PAGES = ["/terms", "/privacy", "/help", "/docs", "/licenses"];
+
+/**
+ * 開発・ビルド・テストの設定。
+ * @see ./docs/specification/v0.2.1/details/all.ja.md#開発品質検査テスト
+ */
 export default defineConfig({
-  plugins: [
-    cloudflare({ viteEnvironment: { name: "ssr" } }),
-    fixedPagesPlugin(),
-    tanstackStart({
-      router: {
-        routeFileIgnorePattern: "\\.test\\.",
-      },
-      server: {
-        entry: "./src/server.ts",
-      },
-      spa: {
-        enabled: true,
-        prerender: {
-          outputPath: "/index.html",
-          crawlLinks: false,
-          retryCount: 0,
+  // テストは各projectで実行環境を用意するため、画面とWorkerのビルド用のプラグインを読み込まない。
+  plugins: process.env.VITEST
+    ? []
+    : [
+        cloudflare({ viteEnvironment: { name: "ssr" } }),
+        tanstackStart({
+          srcDirectory: "src/frontend",
+          router: { routeFileIgnorePattern: "\\.test\\." },
+          server: { entry: "../backend/server.ts" },
+          spa: {
+            enabled: true,
+            prerender: { outputPath: "/index.html", crawlLinks: false, retryCount: 0 },
+          },
+          prerender: {
+            enabled: true,
+            autoStaticPathsDiscovery: false,
+            crawlLinks: false,
+            failOnError: true,
+          },
+          pages: STATIC_PAGES.map((path) => ({
+            path,
+            prerender: { enabled: true, outputPath: `${path}.html` },
+          })),
+        }),
+        react(),
+        tailwindcss(),
+        openApiAsset(),
+        staticHeaders(),
+        placeholderCheck(),
+      ],
+  // Google・GitHubのcallbackに登録したローカルのoriginに合わせる。
+  server: { port: 3001, strictPort: true },
+  // 実装しない古い版の仕様書は、書かれた当時の書式のまま残す。
+  fmt: {
+    ignorePatterns: [
+      "docs/specification/v0.1/**",
+      "docs/specification/v0.2/**",
+      "src/frontend/routeTree.gen.ts",
+      ".cloudflare/**",
+    ],
+  },
+  test: {
+    coverage: { provider: "istanbul" },
+    projects: [
+      {
+        test: {
+          name: "unit",
+          include: ["src/{backend,shared}/**/*.test.ts"],
+          exclude: [
+            ...configDefaults.exclude,
+            "**/*.worker.test.ts",
+            "src/backend/test/{contract,integration}/**",
+            "src/shared/test/e2e/**",
+          ],
+          environment: "node",
         },
       },
-      prerender: {
-        enabled: true,
-        autoStaticPathsDiscovery: false,
-        autoSubfolderIndex: false,
-        crawlLinks: false,
-        failOnError: true,
+      {
+        test: {
+          name: "frontend",
+          include: ["src/frontend/**/*.test.{ts,tsx}"],
+          environment: "happy-dom",
+          environmentOptions: { happyDOM: { url: "http://localhost:3001/" } },
+          setupFiles: ["./src/frontend/test/support/setup.ts"],
+          testTimeout: 20_000,
+        },
       },
-      pages: [
-        { path: "/terms", prerender: { enabled: true, outputPath: "/terms.html" } },
-        { path: "/privacy", prerender: { enabled: true, outputPath: "/privacy.html" } },
-        { path: "/help", prerender: { enabled: true, outputPath: "/help.html" } },
-        { path: "/docs", prerender: { enabled: true, outputPath: "/docs.html" } },
-      ],
-    }),
-    react(),
-  ],
+      {
+        plugins: [
+          cloudflareTest(async () => ({
+            config: true,
+            miniflare: {
+              bindings: {
+                ...TEST_SECRETS,
+                TEST_MIGRATIONS: await readD1Migrations({ migrationsDir: D1_MIGRATIONS_DIR }),
+              },
+            },
+          })),
+        ],
+        test: {
+          name: "worker",
+          include: ["src/backend/**/*.worker.test.ts"],
+          setupFiles: ["./src/backend/test/support/apply-d1-migrations.ts"],
+        },
+      },
+      {
+        test: {
+          name: "contract",
+          include: ["src/backend/test/contract/**/*.test.ts"],
+          environment: "node",
+        },
+      },
+      {
+        test: {
+          name: "integration",
+          include: ["src/backend/test/integration/**/*.test.ts"],
+          environment: "node",
+        },
+      },
+    ],
+  },
 });

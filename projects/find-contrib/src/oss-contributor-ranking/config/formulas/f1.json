@@ -1,0 +1,46 @@
+{
+  "version": "f1",
+  "totalPoints": 100000,
+  "languages": [
+    { "id": "javascript", "label": "JavaScript", "registry": "npmjs.org", "repositories": 561505 },
+    { "id": "python", "label": "Python", "registry": "pypi.org", "repositories": 601306 },
+    { "id": "java", "label": "Java", "registry": "repo1.maven.org", "repositories": 202365 },
+    { "id": "dotnet", "label": ".NET", "registry": "nuget.org", "repositories": 100365 },
+    { "id": "php", "label": "PHP", "registry": "packagist.org", "repositories": 81282 },
+    { "id": "go", "label": "Go", "registry": "proxy.golang.org", "repositories": 100863 },
+    { "id": "rust", "label": "Rust", "registry": "crates.io", "repositories": 79479 },
+    { "id": "ruby", "label": "Ruby", "registry": "rubygems.org", "repositories": 44804 },
+    { "id": "dart", "label": "Dart", "registry": "pub.dev", "repositories": 25954 },
+    { "id": "elixir", "label": "Elixir", "registry": "hex.pm", "repositories": 6976 }
+  ],
+  "weights": { "commit": 1, "pullRequest": 1, "issue": 0.5 },
+  "exponents": { "directDependents": 0.5, "activity": 0.25 },
+  "selection": {
+    "maxPerLanguage": 1000,
+    "candidateRatio": 1.3,
+    "minDirectDependents": 10,
+    "alwaysCandidates": [
+      { "language": "php", "repository": "symfony/symfony" },
+      { "language": "php", "repository": "laravel/framework" }
+    ]
+  },
+  "goCorrection": { "priorSamples": 5 },
+  "inflation": {
+    "lowUsage": { "repositoriesBelow": 100, "starsBelow": 10 },
+    "implausible": { "repositoriesBelow": 100, "starsBelow": 1000, "directPerRepositoryAbove": 1000 }
+  },
+  "splitCopies": { "minAuthors": 8, "minContainment": 0.95 },
+  "accounts": {
+    "excludedNamePart": "[bot]",
+    "unassignedLogins": ["invalid-email-address", "ghost"],
+    "suspicious": {
+      "suffixes": ["bot", "-ci", "-machine"],
+      "prefixes": ["ci-"],
+      "words": ["bot", "bots"],
+      "parts": ["robot", "automation", "autoroll"]
+    },
+    "profileWords": ["bot", "machine user", "machine account", "service account", "automation account"],
+    "topProfileWords": ["machine account", "service account", "automation account", "I am a bot"],
+    "topProfileCount": 5000
+  }
+}
