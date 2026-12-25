@@ -133,7 +133,18 @@ pnpm exec cf zones settings edit always_use_https --zone freeism.app --body '{"v
 この設定は、stagingと本番だけでなく、zoneのすべてのサブドメインに効きます。
 HTTPのまま使うサブドメインがないことを、先に確かめます。
 
-### 6. GitHub
+### 6. アクセス解析
+
+CloudflareのWeb Analyticsは、zoneのすべてのサブドメインの画面へスクリプトを差し込みます。
+MarketsのCSPはこのスクリプトを止め、ブラウザのエラーになって本番の疎通確認が失敗するため、Configuration Rulesで本番のホストだけ`disable_rum`を有効にします。
+
+```bash
+pnpm exec cf rulesets entrypoint get http_config_settings --zone freeism.app
+```
+
+出力のルールの`expression`に`markets.freeism.app`があり、`disable_rum`が`true`であることを確かめます。
+
+### 7. GitHub
 
 1. SettingsのEnvironmentsに、`web-app-staging`と`web-app-production`があることを確かめます。
    - `web-app-production`から配信できるブランチは、`main`だけにします。
@@ -154,7 +165,7 @@ gh secret set CLOUDFLARE_API_TOKEN --env web-app-production
    - 必須検査に`Markets required`を登録し、最新の`main`との一致を求めます。この検査は、Marketsに関係しないPRでも成功を返します。
    - 強制pushと削除を禁止し、迂回できる人を置きません。
 
-### 7. 規約とプライバシーポリシー
+### 8. 規約とプライバシーポリシー
 
 `src/frontend/content/`の`terms.ja.md`・`terms.en.md`・`privacy.ja.md`・`privacy.en.md`にある仮の値を、正式公開の前に実際の値へ替えます。
 残っていると、ビルドで警告が出ます。

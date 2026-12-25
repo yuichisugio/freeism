@@ -55,7 +55,7 @@ const ENVIRONMENTS = {
   production: {
     workerName: "markets-worker-production",
     origin: "https://markets.freeism.app",
-    databaseId: UNSET,
+    databaseId: "591f3dcc-9723-43c5-8501-1aa97188ca2c",
     rateLimitNamespace: "2103",
     opsMetricsDataset: "markets_ops_production",
     traceSamplingRate: 0.05,
@@ -65,12 +65,12 @@ const ENVIRONMENTS = {
         displayName: "Freeism Points",
         origin: "https://points.freeism.app",
         resource: "https://points.freeism.app/api/v1",
-        clientId: UNSET,
+        clientId: "YgIOxuhgEcypOQteTKElQlZWdCLLSCfN",
         acceptsNewAuctions: true,
       },
     ],
     accountsOrigin: "https://accounts.freeism.app",
-    accountsClientId: UNSET,
+    accountsClientId: "auWgWGDhQUhwIOCeGveDXMYARzgBpzYI",
   },
 };
 
