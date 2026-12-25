@@ -5,18 +5,18 @@
   "type": "module",
   "scripts": {
     "dev": "vp dev",
-    "build": "vp build",
+    "build": "vp build --mode development",
+    "build:staging": "vp build --mode staging",
+    "build:production": "vp build --mode production",
     "preview": "vp preview",
     "check": "vp check",
-    "typecheck": "wrangler types --env-interface CloudflareBindings && tsc --noEmit",
+    "typecheck": "cf workers types && tsc --noEmit",
     "test": "vp test run --project unit && vitest run --project worker",
     "test:unit": "vp test --project unit",
     "test:worker": "vitest run --project worker",
     "lint": "vp lint",
     "db:generate": "drizzle-kit generate",
-    "db:migrate:local": "wrangler d1 migrations apply DB --local --config wrangler.jsonc",
-    "db:migrate:staging": "wrangler d1 migrations apply DB --remote --env staging --config wrangler.jsonc",
-    "db:migrate:production": "wrangler d1 migrations apply DB --remote --env production --config wrangler.jsonc",
+    "db:migrate:local": "cf d1 migrations apply 00000000-0000-4000-8000-000000000001 --local --dir migrations",
     "auth:generate": "auth generate --config src/backend/auth/auth-cli-config.ts --output src/backend/db/schema/auth.ts --yes"
   },
   "dependencies": {
@@ -38,7 +38,7 @@
     "valibot": "1.6.0"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "1.72.3",
+    "@cloudflare/vite-plugin": "2.2.2",
     "@cloudflare/vitest-plugin": "1.13.2",
     "@tailwindcss/vite": "4.3.5",
     "@testing-library/dom": "10.4.2",
@@ -52,12 +52,12 @@
     "@vitest/snapshot": "5.1.2",
     "@vitest/utils": "5.1.2",
     "auth": "1.7.31",
+    "cf": "1.3.0",
     "drizzle-kit": "0.31.11",
     "happy-dom": "21.0.4",
     "tailwindcss": "4.3.5",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4001",
     "vite-plus": "1.11.1",
-    "vitest": "5.1.2",
-    "wrangler": "4.176.2"
+    "vitest": "5.1.2"
   }
 }

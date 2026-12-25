@@ -15,13 +15,13 @@
 | script | 内容 |
 | --- | --- |
 | `pnpm dev` | Vite Plusで画面とWorkerを起動する |
-| `pnpm build` | 画面を事前生成し、Workerとassetsをビルドする。デプロイ先の設定でビルドする場合は`CLOUDFLARE_ENV=staging`などを指定する。生成した`dist/client/index.html`にトップページの内容（`<main>`）が入り、ほかの画面の`help.html`などは`<body>`に画面の中身が無いことを確認する |
+| `pnpm build`・`build:staging`・`build:production` | ローカル・staging・productionの設定で、画面を事前生成し、Workerとassetsを`.cloudflare/output`へビルドする。生成した`workers/default/assets/index.html`にトップページの内容（`<main>`）が入り、ほかの画面の`help.html`などは`<body>`に画面の中身が無いことを確認する |
 | `pnpm preview` | ビルド結果をローカルのWorkers環境で確認する |
 | `pnpm typecheck` | Bindings型を生成し、型検査を実行する |
 | `pnpm lint` | Vite Plusのlintを実行する |
 | `pnpm test` | 単体テスト（Node.js）とWorkers結合テストを実行する。`test:unit`・`test:worker`で個別に実行できる |
 | `pnpm db:generate` | Drizzleのschemaからmigrationを生成する |
-| `pnpm db:migrate:local`・`db:migrate:staging`・`db:migrate:production` | 環境ごとのD1へ、未適用のmigrationを適用する |
+| `pnpm db:migrate:local` | ローカルのD1へ、未適用のmigrationを適用する |
 | `pnpm auth:generate` | Better AuthのCLIで認証の標準schemaを`src/backend/db/schema/auth.ts`へ生成する。認証の設定・プラグインを変更したら実行し、続けて`pnpm db:generate`でmigrationを作る |
 
 ローカルの秘密値は`.env.example`を`.env.local`へ複製して設定する。
@@ -29,7 +29,9 @@
 
 ## 環境変数
 
-変数は`wrangler.jsonc`の環境ごとの`vars`、秘密値はローカルでは`.env.local`、デプロイ先では`pnpm exec wrangler secret put <NAME> --env <ENVIRONMENT>`で設定する。
+変数は`cloudflare.config.ts`、秘密値はローカルでは`.env.local`、デプロイ先では`pnpm exec cf workers secrets update <NAME> --worker <WORKER>`で設定する。
+`<WORKER>`は、stagingが`accounts-worker-staging`、productionが`accounts-worker-production`である。
+値は、コマンドの後に表示される入力欄へ入力する。
 
 | 名前 | 種類 | 内容 |
 | --- | --- | --- |
@@ -46,16 +48,16 @@
 
 ## stagingでの確認
 
-1. `pnpm exec wrangler d1 create accounts-staging`でDBを作成し、`wrangler.jsonc`の`env.staging`の`database_id`をそのIDにする。`PREVIEW_HOST_PATTERN`はアカウントのworkers.devサブドメインに合わせる。
-2. [環境変数](#環境変数)の秘密値を`--env staging`で登録する。
-3. `pnpm db:migrate:staging`でmigrationを適用する。
-4. `CLOUDFLARE_ENV=staging pnpm build`でstagingの設定でビルドし、`pnpm exec wrangler deploy`でデプロイする。Cloudflare Vite Pluginはビルド時に環境を確定するため、`wrangler deploy`には`--env`を付けない。
+1. `pnpm exec cf d1 create --name accounts-staging`でDBを作成し、`cloudflare.config.ts`の`staging`の`databaseId`をそのIDにする。`PREVIEW_HOST_PATTERN`はアカウントのworkers.devサブドメインに合わせる。
+2. [環境変数](#環境変数)の秘密値を`accounts-worker-staging`へ登録する。
+3. `pnpm exec cf d1 migrations apply <DATABASE_ID> --dir migrations`でmigrationを適用する。
+4. `pnpm build:staging`でビルドし、`pnpm exec cf deploy --prebuilt --mode staging --no-provision`でデプロイする。
 5. `https://staging.accounts.freeism.app`でBasic認証を通して画面を開き、Google・GitHub・ORCIDのログイン、URLの検証、公開プロフィール（Basic認証なし）、OAuthクライアントの登録と`/api/v1/*`の呼出しを確認する。
-6. PRのPreviewは、同じビルドの後に`pnpm exec wrangler versions upload --preview-alias accounts-pr-{PR番号}`で更新する。staging WorkerのVersion URLでPRごとのコード・画面を確認し、D1と実行時のSecretはstagingと共有する。Previewではログインを確認し、追加連携はstagingで確認する。
+6. PRのPreviewは、同じビルドの後に`pnpm exec cf workers versions create --prebuilt --mode staging --preview-alias accounts-pr-{PR番号}`で更新する。staging WorkerのVersion URLでPRごとのコード・画面を確認し、D1と実行時のSecretはstagingと共有する。Previewではログインを確認し、追加連携はstagingで確認する。
 
-既存staging WorkerでVersion URLを初めて有効にする場合は、stagingのビルド後に`pnpm exec wrangler triggers deploy`で`preview_urls`とrouteの設定を反映する。
+既存staging WorkerでVersion URLを初めて有効にする場合は、stagingのビルド後に`pnpm exec cf workers triggers deploy --prebuilt --mode staging`で`previewUrls`とcustom domainの設定を反映する。
 
-本番（`env.production`）は画面・JS・CSSをWorkerを通さずassetsから返すため、セキュリティヘッダーは`public/_headers`（ビルドで`dist/client/_headers`へ出力）で付ける。値は`src/backend/app.ts`の`secureHeaders()`と合わせる。
+本番は画面・JS・CSSをWorkerを通さずassetsから返すため、セキュリティヘッダーは`public/_headers`で付ける。値は`src/backend/app.ts`の`secureHeaders()`と合わせる。
 
 ## CI/CD
 
@@ -73,13 +75,13 @@
 実行時のSecretは環境ごとのWorkerへ登録する。PRのversion uploadではstagingに登録済みのSecretを引き継ぐ。
 PRの配信後はVersion URLの`/healthz`が200、画面がBasic認証の401を返すことを検証し、URLをGitHub Actionsの実行サマリーに表示する。
 D1の未適用のmigrationは、stagingとproductionへのpushでWorkerを配信する直前に、CIが適用する。適用に失敗した場合は配信しない。
-PRのPreviewはstagingのD1を共有し、PRではmigrationを適用しない。migrationを含むPRをPreviewで確認する場合は、先に`pnpm db:migrate:staging`で適用する。
+PRのPreviewはstagingのD1を共有し、PRではmigrationを適用しない。migrationを含むPRをPreviewで確認する場合は、先に[stagingでの確認](#stagingでの確認)の手順でstagingのD1へ適用する。
 
 ## 認証の秘密値の切り替え
 
 `BETTER_AUTH_SECRETS`は`<version>:<secret>`をカンマ区切りで並べ、先頭のcurrentで暗号化し、残りを復号に使う。
 
-1. 新しいversionを先頭に加えた値（例: `2:新しい値,1:古い値`）を`pnpm exec wrangler secret put BETTER_AUTH_SECRETS --env <ENVIRONMENT>`で登録する。
+1. 新しいversionを先頭に加えた値（例: `2:新しい値,1:古い値`）を`pnpm exec cf workers secrets update BETTER_AUTH_SECRETS --worker <WORKER>`で登録する。
 2. 旧versionで暗号化したOAuth tokenは、次回のログイン・token更新でcurrent versionへ保存し直される。
 3. 旧versionを値から外すと、そのversionのままのtokenは復号できなくなる。外した後にtokenが必要になった外部アカウントは再連携で保存し直す。
 
@@ -88,8 +90,8 @@ PRのPreviewはstagingのD1を共有し、PRではmigrationを適用しない。
 運営者画面は設けないため、最初の`appAdmin`はOAuthでログインして作成したユーザーの`user.role`をD1で設定して任命する。AccountsユーザーIDは「アカウント連携」画面の公開プロフィールURLの末尾で確認する。
 
 ```sh
-pnpm exec wrangler d1 execute DB --env production --remote \
-  --command "UPDATE \"user\" SET role = 'appAdmin' WHERE id = 'ausr_...';"
+pnpm exec cf d1 query e9a7937a-85fb-44ec-bc19-d746972522a8 \
+  --sql "UPDATE \"user\" SET role = 'appAdmin' WHERE id = 'ausr_...';"
 ```
 
 任命後に再ログインし、ログイン中のブラウザーからBetter AuthのAdmin API（`/api/auth/admin/list-users`・`get-user`・`ban-user`・`unban-user`）を呼ぶ。`appAdmin`はこの4つだけを実行できる。ban・unbanが成功すると、対象ユーザーが登録したOAuthクライアントは自動で無効化・再開され、公開プロフィールのキャッシュは自動でpurgeされる。ban・unbanの応答が失敗した場合は、同じ操作を再実行する。
@@ -101,8 +103,8 @@ pnpm exec wrangler d1 execute DB --env production --remote \
 退会は標準の`deleteUser`でセッション・`account`・`user`の順に削除し、D1のtransactionを使わない。途中で失敗すると、ログイン手段の無い`user`行が残り、本人は退会を再実行できない。監査ログに`"event":"user_withdrawn","outcome":"failure"`が残り、本人からの問い合わせなどで対象のAccountsユーザーIDを確認できた場合は、`user`行を削除する。独自表と登録OAuthクライアントはCASCADEで同時に削除され、公開プロフィールのキャッシュは最長1日で失効する。
 
 ```sh
-pnpm exec wrangler d1 execute DB --env production --remote \
-  --command "DELETE FROM \"user\" WHERE id = 'ausr_...';"
+pnpm exec cf d1 query e9a7937a-85fb-44ec-bc19-d746972522a8 \
+  --sql "DELETE FROM \"user\" WHERE id = 'ausr_...';"
 ```
 
 ### 資源APIのresource設定を変える場合

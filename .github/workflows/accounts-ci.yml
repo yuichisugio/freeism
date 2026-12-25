@@ -31,7 +31,8 @@ concurrency:
 
 env:
   CI: "true"
-  WRANGLER_SEND_METRICS: "false"
+  CF_SEND_TELEMETRY: "false"
+  DEPLOY_MODE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'production' || 'staging' }}
 
 jobs:
   validate:
@@ -70,9 +71,7 @@ jobs:
         run: pnpm --filter accounts-web-app test
 
       - name: Build Accounts
-        env:
-          CLOUDFLARE_ENV: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'production' || 'staging' }}
-        run: pnpm --filter accounts-web-app build
+        run: pnpm --filter accounts-web-app run "build:${DEPLOY_MODE}"
 
   deploy:
     name: Deploy Accounts
@@ -104,9 +103,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build Accounts
-        env:
-          CLOUDFLARE_ENV: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'production' || 'staging' }}
-        run: pnpm --filter accounts-web-app build
+        run: pnpm --filter accounts-web-app run "build:${DEPLOY_MODE}"
 
       - name: Upload Accounts PR version
         if: github.event_name == 'pull_request'
@@ -115,7 +112,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: pnpm exec wrangler versions upload --preview-alias "accounts-pr-${PR_NUMBER}"
+        run: pnpm exec cf workers versions create --prebuilt --mode "$DEPLOY_MODE" --preview-alias "accounts-pr-${PR_NUMBER}"
 
       - name: Smoke test Accounts Version URL
         if: github.event_name == 'pull_request'
@@ -124,7 +121,7 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         shell: bash
         run: |
-          preview_pattern="$(jq -er '.vars.PREVIEW_HOST_PATTERN' dist/server/wrangler.json)"
+          preview_pattern="$(jq -er '.env.PREVIEW_HOST_PATTERN.value' .cloudflare/output/v1/workers/default/worker.config.json)"
           preview_host="${preview_pattern/\*/accounts-pr-${PR_NUMBER}}"
           preview_origin="https://${preview_host}"
           health_body="$(mktemp)"
@@ -143,11 +140,14 @@ jobs:
       # stagingのD1はPRのPreviewと共有するため、マイグレーションはpushによる配信だけで適用する。
       - name: Apply Accounts D1 migrations
         if: github.event_name == 'push'
+        working-directory: projects/accounts-web-app
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          DEPLOY_ENV: ${{ github.ref == 'refs/heads/main' && 'production' || 'staging' }}
-        run: pnpm --filter accounts-web-app run "db:migrate:${DEPLOY_ENV}"
+        shell: bash
+        run: |
+          database_id="$(jq -er '.env.DB.id' .cloudflare/output/v1/workers/default/worker.config.json)"
+          pnpm exec cf d1 migrations apply "$database_id" --dir migrations
 
       - name: Deploy Accounts environment
         if: github.event_name == 'push'
@@ -155,4 +155,4 @@ jobs:
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: pnpm exec wrangler deploy
+        run: pnpm exec cf deploy --prebuilt --mode "$DEPLOY_MODE" --no-provision

@@ -10,7 +10,7 @@ import { getTestAuthContext } from "./auth-test-helpers";
  */
 
 /**
- * テストで使うAccountsのorigin（`wrangler.jsonc`のローカル設定）。
+ * テストで使うAccountsのorigin（`cloudflare.config.ts`のローカル設定）。
  */
 export const testOrigin = env.ACCOUNTS_ORIGIN;
 
