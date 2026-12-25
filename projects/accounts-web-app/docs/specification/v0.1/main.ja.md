@@ -607,7 +607,7 @@ URL登録、証拠からの抽出、照合APIで共通の[URL正規化規則](ve
 - Web検証への大量リクエストはCloudflare標準のWAF・Rate Limitingで制御する。認証エンドポイントはBetter Auth標準のレートリミッターを使い、`rateLimit.storage: "database"`で保存する
 - Web検証の集計期間と上限は、採用するCloudflareプランで設定できる期間の中から、短時間の集中を抑える値にする。1時間の集計が必要な場合は、その期間を提供するプランを選定する。具体値は実装時の運用設定で定める
 - Web検証の要求には、WAFのIP単位の制御と併用して、Workers Rate Limiting bindingでAccountsユーザーIDをキーとする緩い上限を設ける。上限を超えた要求は、外部ページの取得とDNS照会の前に拒否する。具体値は運用設定で定める（例: 1分あたり10回）
-- OAuthクライアントの読取照合には、クライアント認証・現在の提供許可と、[API契約](#apiの具体案)の入力件数・容量上限を適用する
+- OAuthクライアントの読取照合には、クライアント認証・現在の提供許可と、[API契約](#apiの具体案)の入力件数・容量上限・要求回数の上限を適用する
 
 [Cloudflare Rate Limitingのプラン別設定](https://developers.cloudflare.com/waf/rate-limiting-rules/parameters/)を確認して設定する。
 

@@ -6,6 +6,7 @@ import {
 } from "../../shared/schemas/resource-api-schema";
 import { createDatabase } from "../db/database";
 import type { Bindings } from "../hono-env";
+import { limitClientRequests } from "../middleware/client-rate-limit-middleware";
 import {
   requireClientAccessToken,
   type ClientTokenVariables,
@@ -22,13 +23,13 @@ import { resolveIdentities } from "../usecases/resource-api/resolve-identities";
 /**
  * Accounts資源API（`/api/v1`）。
  * 読取条件をJSON bodyで渡すHTTP `QUERY`で、一覧取得と照合を提供する。
- * 検査は、クライアント認証（401・403）→`Content-Type`→容量→JSONの構文→形式の順に行う。
+ * 検査は、クライアント認証（401・403）→回数制限（429）→`Content-Type`→容量→JSONの構文→形式の順に行う。
  * @see ../../../docs/specification/v0.1/main.ja.md
  * @see ./resource-api-routes.worker.test.ts
  */
 export const resourceApiRoutes = new Hono<{ Bindings: Bindings; Variables: ClientTokenVariables }>()
   .onError(handleResourceApiError)
-  .use(requireClientAccessToken, requireJsonBody)
+  .use(requireClientAccessToken, limitClientRequests, requireJsonBody)
   .query("/external-accounts", async (c) => {
     const { accountsUserId } = await parseResourceApiBody(c, externalAccountListRequestSchema);
     const list = await listExternalAccountsForClient(

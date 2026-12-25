@@ -43,10 +43,12 @@
       "migrations_dir": "migrations"
     }
   ],
-  // 「保存して検証する」の要求を、AccountsユーザーIDをキーに外部ページの取得とDNS照会の前で制限する。
-  // 上限は運用設定値で、Workers Rate Limitingの期間は10秒か60秒から選ぶ。namespace_idは環境ごとに分ける。
+  // URL_VERIFICATION_RATE_LIMITERは、「保存して検証する」の要求を、AccountsユーザーIDをキーに外部ページの取得とDNS照会の前で制限する。
+  // RESOURCE_API_RATE_LIMITERは、一覧取得・照合の資源APIの要求を、認証済みのClient IDをキーに制限する。
+  // 上限は運用設定値で、Workers Rate Limitingの期間は10秒か60秒から選ぶ。namespace_idはbindingと環境ごとに分ける。
   "ratelimits": [
-    { "name": "URL_VERIFICATION_RATE_LIMITER", "namespace_id": "1000", "simple": { "limit": 10, "period": 60 } }
+    { "name": "URL_VERIFICATION_RATE_LIMITER", "namespace_id": "1000", "simple": { "limit": 10, "period": 60 } },
+    { "name": "RESOURCE_API_RATE_LIMITER", "namespace_id": "1010", "simple": { "limit": 60, "period": 60 } }
   ],
   "env": {
     "staging": {
@@ -76,7 +78,8 @@
         }
       ],
       "ratelimits": [
-        { "name": "URL_VERIFICATION_RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }
+        { "name": "URL_VERIFICATION_RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } },
+        { "name": "RESOURCE_API_RATE_LIMITER", "namespace_id": "1011", "simple": { "limit": 60, "period": 60 } }
       ]
     },
     "production": {
@@ -100,7 +103,8 @@
         }
       ],
       "ratelimits": [
-        { "name": "URL_VERIFICATION_RATE_LIMITER", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } }
+        { "name": "URL_VERIFICATION_RATE_LIMITER", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } },
+        { "name": "RESOURCE_API_RATE_LIMITER", "namespace_id": "1012", "simple": { "limit": 60, "period": 60 } }
       ]
     }
   }

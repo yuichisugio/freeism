@@ -108,6 +108,10 @@ describe("createResourceApiOpenApiDocument", () => {
       "500",
     ]);
     expect(resolve.responses["401"].headers).toHaveProperty("WWW-Authenticate");
+    expect(resolve.responses["429"].headers).toHaveProperty("Retry-After");
+    expect(resolve.responses["429"].content["application/json"].schema).toEqual({
+      $ref: "#/components/schemas/ResourceApiErrorResponse",
+    });
   });
 
   it("文書内の参照はすべてcomponentsに定義がある", () => {

@@ -128,10 +128,12 @@ const commonErrorResponses = {
 const bodyErrorResponses = {
   "413": errorResponse("`REQUEST_TOO_LARGE`: the request body exceeds 5 MiB (5,242,880 bytes)."),
   "415": errorResponse("`UNSUPPORTED_MEDIA_TYPE`: `Content-Type` is not JSON."),
-  "429": {
-    description:
-      "Rate limited by the Cloudflare WAF. The body does not follow the error format of this API.",
-  },
+  "429": errorResponse("`RATE_LIMITED`: this client has sent too many requests.", {
+    "Retry-After": {
+      description: "The number of seconds to wait before the next request.",
+      schema: { type: "integer" },
+    },
+  }),
   "500": errorResponse("`INTERNAL_ERROR`: the server failed to process the request."),
 };
 

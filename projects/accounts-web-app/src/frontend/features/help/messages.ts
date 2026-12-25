@@ -625,7 +625,7 @@ export const helpMessages = defineMessages({
                   { status: "403", text: "`INSUFFICIENT_SCOPE`: Access Tokenに`identities:read`がありません。" },
                   { status: "413", text: "`REQUEST_TOO_LARGE`: 要求の本文が5MiB（5,242,880 bytes）を超えています。" },
                   { status: "415", text: "`UNSUPPORTED_MEDIA_TYPE`: `Content-Type`がJSONではありません。" },
-                  { status: "429", text: "Cloudflare WAFによる流量制限です。本文はこのAPIのエラー形式に従いません。" },
+                  { status: "429", text: "`RATE_LIMITED`: クライアントの要求回数が上限を超えました。`Retry-After`の秒数だけ待ってから再度要求してください。" },
                   { status: "500", text: "`INTERNAL_ERROR`: サーバーで処理に失敗しました。" },
                 ],
               },
@@ -1231,7 +1231,7 @@ export const helpMessages = defineMessages({
                   { status: "415", text: "`UNSUPPORTED_MEDIA_TYPE`: `Content-Type` is not JSON." },
                   {
                     status: "429",
-                    text: "Rate limited by Cloudflare WAF. The body does not follow this API's error format.",
+                    text: "`RATE_LIMITED`: this client has sent too many requests. Wait for the number of seconds in `Retry-After` before retrying.",
                   },
                   { status: "500", text: "`INTERNAL_ERROR`: the server failed to process the request." },
                 ],

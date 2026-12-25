@@ -1,4 +1,4 @@
-import { exports } from "cloudflare:workers";
+import { env, exports } from "cloudflare:workers";
 import { deriveDpopJkt } from "better-auth/oauth2";
 import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -659,5 +659,37 @@ describe("資源APIのクライアント認証", () => {
     expect(deleted.status).toBe(200);
     expect(response.status).toBe(401);
     expect(response.headers.get("www-authenticate")).toEqual(expect.any(String));
+  });
+});
+
+describe("資源APIの回数制限", () => {
+  it("上限を超えたクライアントの要求は、bodyを検査する前にRetry-After付きの429を返す", async () => {
+    const { clientId, caller } = await setUpClient();
+    // 同じbindingで上限まで数え、次の要求が拒否されることを確かめる。
+    while ((await env.RESOURCE_API_RATE_LIMITER.limit({ key: clientId })).success);
+
+    const responses = await Promise.all([
+      fetchResourceApi(caller, "/api/v1/external-accounts", { body: "{" }),
+      resolve(caller, []),
+    ]);
+
+    for (const response of responses) {
+      expect(response.status).toBe(429);
+      expect(response.headers.get("retry-after")).toBe("60");
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(await response.json()).toEqual({
+        errors: [{ code: "RATE_LIMITED", message: expect.any(String), path: null }],
+      });
+    }
+  });
+
+  it("回数はClient IDごとに数え、別のクライアントの要求は受け付ける", async () => {
+    const { clientId } = await setUpClient();
+    const { caller: otherCaller } = await getSharedClient();
+    while ((await env.RESOURCE_API_RATE_LIMITER.limit({ key: clientId })).success);
+
+    const response = await resolve(otherCaller, []);
+
+    expect(response.status).toBe(200);
   });
 });
