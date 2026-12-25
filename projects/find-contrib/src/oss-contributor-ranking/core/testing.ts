@@ -1,6 +1,7 @@
 import f1 from "../config/formulas/f1.json";
+import type { Candidate } from "./candidates.ts";
 import type { Formula } from "./formula.ts";
-import type { Overrides, PackageRecord } from "./types.ts";
+import type { Overrides, PackageRecord, RepositoryActivity } from "./types.ts";
 
 /** 上書きのない一覧。 */
 export const noOverrides: Overrides = {
@@ -25,5 +26,37 @@ export function pkg(values: Partial<PackageRecord> = {}): PackageRecord {
     dependentRepositories: 500,
     stars: 500,
     ...values,
+  };
+}
+
+/** PHPの候補を作る。 */
+export function candidate(repository: string, directDependents: number): Candidate {
+  return {
+    language: "php",
+    repository,
+    topPackage: repository,
+    directDependents,
+    dependentRepositories: 500,
+    stars: 500,
+  };
+}
+
+/** コミットだけを持つ貢献者データを作る。 */
+export function activity(repository: string, commitsByLogin: Record<string, number>): RepositoryActivity {
+  return {
+    repository,
+    commitStatus: 200,
+    issueStatus: 200,
+    commitsSyncedAt: null,
+    issuesSyncedAt: null,
+    contributors: Object.entries(commitsByLogin).map(([login, commits]) => ({
+      login,
+      commits,
+      pullRequests: 0,
+      issues: 0,
+    })),
+    anonymousCommits: 0,
+    automatedCommits: 0,
+    hidden: { commits: 0, pullRequests: 0, issues: 0 },
   };
 }

@@ -28,7 +28,7 @@ export type Exclusion = {
 };
 
 /** 文字列を、実行環境の言語設定によらない順で比べる。 */
-function compareText(a: string, b: string): number {
+export function compareText(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
