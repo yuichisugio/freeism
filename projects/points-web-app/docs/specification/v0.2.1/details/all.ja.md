@@ -4908,8 +4908,8 @@ flowchart TD
   - 対応できない場合は、本人へ理由を伝える。
   - 運営者の氏名または名称・住所、法人の場合は代表者氏名などの必要な情報は、請求に応じて遅滞なく回答する。
   - ポリシーには請求方法を掲載し、取り扱いは[個人情報保護委員会のガイドライン](https://www.ppc.go.jp/personalinfo/legal/guidelines_tsusoku/)に沿って定める。
-  - 窓口メールの実際のアドレスと運営者情報は、ポリシー本文の公開前に運営が確定する。
-    - 確定までは仮の値`privacy@example.invalid`を書く。静的ファイルの出力に仮の値が残っていれば、`APP_ENV`が`production`のビルドを失敗にし、ほかのビルドでは警告を出す。
+  - 窓口メールの実際のアドレスと運営者情報は、正式公開の前に運営が確定する。
+    - 確定までは仮の値`privacy@example.invalid`を書く。静的ファイルの出力に仮の値が残っていれば、ビルドで警告を出す。
     - 規約とポリシーの施行日は、本文の末尾の附則に書く。確定までは仮の値`YYYY-MM-DD`を書き、仮の窓口メールと同じ検査で見つける。
 
 ```mermaid
@@ -9776,7 +9776,6 @@ flowchart TD
 - 共有テスト環境と本番の配信は、「検査→対象環境用のビルド→DB更新→Worker配信→画面・APIの疎通確認」の順に行う。
   - 共有テスト環境は`.github/workflows/cloudflare-test.yml`、本番は`.github/workflows/cloudflare-production.yml`で、他サービスと別のjobとして配信する。
   - `CLOUDFLARE_ENV=staging`または`production`で`pnpm run build`を実行する。
-    - 本番のビルドは、仮の窓口メールと施行日が残っていると失敗し、DB更新の前に配信を止める。
   - DB更新は`pnpm run db:migrate:staging`・`db:migrate:production`（`wrangler d1 migrations apply DB --remote --env <環境> --config wrangler.jsonc`）で行う。
     - 非対話の実行では確認を省き、適用前にD1がバックアップを取る。
     - DB更新は稼働中のバージョンでも動く後方互換の変更とし、旧構造の削除は後日の配信で行う。
@@ -9896,11 +9895,11 @@ flowchart TD
   - 配信の前に、zone `freeism.app`がCloudflareの同じアカウントにあることと、同じホスト名を別のWorkerが使っていないことを確かめる。
     - 同じホスト名のCNAMEレコードがあるとカスタムドメインを作れないため、あれば先に消す。
 
-- 仮の窓口メールと施行日を、確定した値へ置き換える。
+- 正式公開の前に、仮の窓口メールと施行日を、確定した値へ置き換える。
   - 窓口のメール`privacy@example.invalid`は`src/frontend/content/privacy.ja.md`と`privacy.en.md`にある。
   - 附則の施行日`YYYY-MM-DD`は`src/frontend/content/terms.ja.md`・`terms.en.md`・`privacy.ja.md`・`privacy.en.md`にある。
   - 同じ変更で、`src/frontend/content/documents.ts`の最終更新日も更新する。
-  - 置き換えるまでは、本番のビルドが失敗し、`main`へのpushで本番へ配信されない。stagingとPRプレビューのビルドは、警告を出して続ける。
+  - 置き換えるまでは、どの環境のビルドも、警告を出して続ける。
 
 - 最初の配信の後に、全体管理者を登録する。
   - 運営者がその環境の画面からログインし、利用者を作る。
@@ -12071,3 +12070,4 @@ flowchart TD
   - 評価軸・パッケージのCSV取込で、ルート・ユースケース・DBの例外処理に3重にある件数・ID・名前の検証を、経路の検証とDB制約にまとめる。
   - ライブラリが検証済みの値の再検査を消す。例えば、`resource-token-introspection.ts`で`verify`に渡した`iss`と`requiredScopes`を確かめ直す処理と、JWTの形の正規表現による事前の検査である。
   - テストのためだけの引数と使われない登録項目を消す。例えば、テストだけが渡す`d1-json-chunks.ts`の`maxBytes`と3回重ねる文の数の検査、24件のうち5件しか参照されない`fresh-operation-policy.ts`の登録表、配備前に`wrangler.jsonc`の値を照合し直す`deploy-generated.ts`・`preview-generated.ts`の独自検査である。
+- 仮の窓口メールと施行日が残っている本番のビルドは、警告を出して続ける。

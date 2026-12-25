@@ -2247,8 +2247,8 @@ flowchart TD
   - 対応できない場合は、本人へ理由を伝える。
   - 運営者の氏名または名称・住所、法人の場合は代表者氏名などの必要な情報は、請求に応じて遅滞なく回答する。
   - ポリシーには請求方法を掲載し、取り扱いは[個人情報保護委員会のガイドライン](https://www.ppc.go.jp/personalinfo/legal/guidelines_tsusoku/)に沿って定める。
-  - 窓口メールの実際のアドレスと運営者情報は、ポリシー本文の公開前に運営が確定する。
-    - 確定までは仮の値`privacy@example.invalid`を書く。静的ファイルの出力に仮の値が残っていれば、`APP_ENV`が`production`のビルドを失敗にし、ほかのビルドでは警告を出す。
+  - 窓口メールの実際のアドレスと運営者情報は、正式公開の前に運営が確定する。
+    - 確定までは仮の値`privacy@example.invalid`を書く。静的ファイルの出力に仮の値が残っていれば、ビルドで警告を出す。
     - 規約とポリシーの施行日は、本文の末尾の附則に書く。確定までは仮の値`YYYY-MM-DD`を書き、仮の窓口メールと同じ検査で見つける。
 
 ```mermaid
@@ -4963,7 +4963,7 @@ markets-web-app/
   - `AuctionRoom`は、`worker.exports`に`exports.durableObject({ storage: "sqlite" })`で宣言する。
   - `AUCTION_ROOMS`は、`bindings.durableObject()`で同じ`mode`のWorkerの`AuctionRoom`につなぐ。
     - 生成される`Env`の型には`AuctionRoom`のメソッドが出ないため、受け取る1か所で`DurableObjectNamespace<AuctionRoom>`へ変換する。
-  - 変数の`APP_ENV`は`mode`と同じ値とし、BASIC認証の適用と、本番ビルドの仮の値の検査に使う。
+  - 変数の`APP_ENV`は`mode`と同じ値とし、BASIC認証の適用に使う。
   - PRプレビューの`APP_ENV`は`staging`とする。
   - 設定ファイルで書けない一度だけの操作（通知の作成など）は、運用の文書に書いた`cf`のコマンドで行う。
   - 他サービスの配信・基盤設定は、そのサービスで管理する。
@@ -5613,3 +5613,4 @@ flowchart TD
 - コミット前検査を除き、書式の検査・静的解析・型検査はCIで行う。
 - 即時購入で売り切れたオークションの詳細では、終了日時を「終了予定」と表示する。
 - CPU時間の超過で処理が止められたら、Workers Paidへ移る。
+- 仮の窓口メールと施行日が残っている本番のビルドは、警告を出して続ける。

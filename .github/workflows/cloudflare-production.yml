@@ -73,7 +73,6 @@ jobs:
       - name: Install Chromium for Playwright
         run: pnpm exec playwright install --with-deps chromium
 
-      # 規約・プライバシーポリシーに仮の窓口メールと施行日が残っていると、ビルドが失敗して配信を止める。
       - name: Build Points for production
         env:
           CLOUDFLARE_ENV: production

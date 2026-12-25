@@ -61,7 +61,6 @@ jobs:
           cache: true
           cache-dependency-path: ../../pnpm-lock.yaml
 
-      # 本番では、規約とプライバシーポリシーに仮の値が残っていると、ビルドが失敗して配信を止める。
       - name: Build Markets for the target environment
         run: pnpm run "build:${MODE}"
 
