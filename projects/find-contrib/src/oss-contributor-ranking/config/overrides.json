@@ -1,0 +1,16 @@
+{
+  "automation": [
+    { "login": "web-flow", "reason": "名前から分からない既知の自動化アカウント" },
+    { "login": "copilot", "reason": "名前から分からない既知の自動化アカウント" },
+    { "login": "claude", "reason": "名前から分からない既知の自動化アカウント" },
+    { "login": "cursoragent", "reason": "名前から分からない既知の自動化アカウント" },
+    { "login": "actions-user", "reason": "名前から分からない既知の自動化アカウント" },
+    { "login": "bors", "reason": "名前から分からない既知の自動化アカウント" },
+    { "login": "rust-highfive", "reason": "名前から分からない既知の自動化アカウント" }
+  ],
+  "human": [],
+  "excludeRepositories": [],
+  "includeRepositories": [],
+  "merge": [],
+  "separate": []
+}
