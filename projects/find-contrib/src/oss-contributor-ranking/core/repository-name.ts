@@ -19,13 +19,15 @@ export function resolveRepository(input: {
   repositoryUrl: string | null;
   fullName: string | null;
 }): string | null {
-  if (input.fullName) return input.fullName.toLowerCase();
+  // full_nameはGitHub以外のリポジトリにも付くので、URLがgithub.comのときだけ使う。
+  const github = input.repositoryUrl?.match(githubUrl);
+  if (github && input.fullName) return input.fullName.toLowerCase();
 
   for (const { field, pattern, owner } of mirrors) {
     const repository = input[field]?.match(pattern)?.[1];
     if (repository) return `${owner}/${repository}`.toLowerCase();
   }
 
-  const [, owner, repository] = input.repositoryUrl?.match(githubUrl) ?? [];
+  const [, owner, repository] = github ?? [];
   return owner && repository ? `${owner}/${repository}`.toLowerCase() : null;
 }

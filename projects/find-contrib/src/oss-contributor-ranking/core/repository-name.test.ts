@@ -25,5 +25,7 @@ describe("resolveRepository", () => {
     [{ name: "a", repositoryUrl: "https://github.com/Foo/bar.git#main", fullName: null }, "foo/bar"],
     [{ name: "b", repositoryUrl: "https://gitlab.com/foo/bar", fullName: null }, null],
     [{ name: "c", repositoryUrl: null, fullName: null }, null],
+    [{ name: "c", repositoryUrl: "https://gitlab.com/foo/bar", fullName: "foo/bar" }, null],
+    [{ name: "d", repositoryUrl: null, fullName: "foo/bar" }, null],
   ])("%o を対応付ける", (input, expected) => expect(resolveRepository(input)).toBe(expected));
 });

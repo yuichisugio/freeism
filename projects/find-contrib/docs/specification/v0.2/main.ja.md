@@ -182,7 +182,8 @@ ecosyste.msの次の値を使う。
 
 1. 言語ごとに、直接利用数の多い順にパッケージを取得する。
 2. パッケージをGitHubのリポジトリに対応付ける。
-   - `repo_metadata.full_name`があれば使い、なければ`repository_url`から取り出す。
+   - `repository_url`がgithub.comで`repo_metadata.full_name`があれば、`full_name`を使う。
+   - それ以外は`repository_url`から取り出す。
    - `golang.org/x/{name}`は`golang/{name}`とする。
    - `gitbox.apache.org/repos/asf/{name}.git`は`apache/{name}`とする。`commons-io:commons-io`は`apache/commons-io`とする。
    - リポジトリ名は小文字にそろえる。
