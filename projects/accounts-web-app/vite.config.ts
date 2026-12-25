@@ -52,7 +52,7 @@ export default defineConfig(({ mode }) => ({
         license: { fileName: "dependency-open-source-licenses.json" },
       },
     },
-    // Workerのコードを圧縮し、upload_source_mapsで送るソースマップを出力する。
+    // Workerのコードを圧縮し、配信時に送るソースマップを出力する。
     ssr: {
       build: {
         minify: true,
@@ -61,7 +61,7 @@ export default defineConfig(({ mode }) => ({
     },
   },
   lint: {
-    ignorePatterns: ["dist/**", "worker-configuration.d.ts", "src/frontend/routeTree.gen.ts"],
+    ignorePatterns: [".cloudflare/**", "src/frontend/routeTree.gen.ts"],
     plugins: ["typescript", "react", "vitest"],
     options: {
       typeAware: true,
@@ -87,11 +87,11 @@ export default defineConfig(({ mode }) => ({
         plugins: [
           cloudflareTest(async () => ({
             main: "./test/worker-main.ts",
-            wrangler: { configPath: "./wrangler.jsonc" },
+            config: true,
             miniflare: {
               outboundService: handleWorkerOutboundRequest,
               bindings: {
-                TEST_MIGRATIONS: await readD1Migrations("./migrations"),
+                TEST_MIGRATIONS: await readD1Migrations({ migrationsDir: "migrations" }),
                 BETTER_AUTH_SECRETS: "1:worker-test-secret-value-with-enough-entropy-0123456789",
                 GOOGLE_CLIENT_ID: "worker-test-google",
                 GOOGLE_CLIENT_SECRET: "worker-test-google",

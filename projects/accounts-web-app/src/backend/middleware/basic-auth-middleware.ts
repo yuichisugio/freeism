@@ -8,7 +8,7 @@ import type { AppEnv } from "../hono-env";
  * 資格情報は環境別のSecretから取得し、Secretを登録した環境だけに適用する。
  * stagingとPreviewは`secrets.required`で登録をデプロイ時に検証する。
  * ビルド時のSPA shell事前生成はSecretを持たないローカル実行のため、認証を通さずに描画できる。
- * @see ../../../wrangler.jsonc
+ * @see ../../../cloudflare.config.ts
  * @see ../../../docs/implementation-plan/v0.1.md
  */
 export const basicAuthMiddleware = createMiddleware<AppEnv>(async (c, next) => {
