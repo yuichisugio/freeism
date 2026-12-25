@@ -19,6 +19,7 @@ projects/find-contrib/**/results/
 projects/find-contrib/src/oss-contributor-ranking/site/public/data*/
 
 # --- web-app ---
+projects/*-web-app/.cloudflare/
 projects/*-web-app/.wrangler/
 projects/*-web-app/dist/
 

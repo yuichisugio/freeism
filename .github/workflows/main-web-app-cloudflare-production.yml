@@ -26,7 +26,7 @@ jobs:
     environment: web-app-production
     env:
       CI: "true"
-      WRANGLER_SEND_METRICS: "false"
+      CF_SEND_TELEMETRY: "false"
 
     steps:
       - name: Check out the main commit
