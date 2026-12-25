@@ -15,11 +15,13 @@ import type { Language } from "../../../core/types.ts";
 
 /**
  * 全体の情報。
+ * publishableは、公開前の自動の確認に合格したことを表す。
  * ossCountは言語ごとの対象の数の合計。
  * unassignedRatioとhiddenRatioは、OSSの点の合計に占める割合（0から1）。
  */
 export type Summary = {
   id: string;
+  publishable: boolean;
   formula: Formula;
   languages: { id: Language; label: string; budget: number; ossCount: number; peopleCount: number }[];
   peopleCount: number;

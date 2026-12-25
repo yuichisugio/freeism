@@ -1,7 +1,7 @@
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
 import { languageBudgets } from "../core/formula.ts";
 import { activity, formula, noOverrides, pkg } from "../core/testing.ts";
@@ -55,7 +55,7 @@ let directory: string;
 beforeAll(async () => {
   root = await mkdtemp(join(tmpdir(), "export-site-"));
   directory = join(root, "data");
-  await exportSite(result, snapshot.activities, directory);
+  await exportSite(result, snapshot.activities, directory, true);
 });
 afterAll(async () => {
   await rm(root, { recursive: true });
@@ -120,6 +120,7 @@ describe("exportSite", () => {
     const summary = await read<Summary>("summary.json");
 
     expect(summary.id).toBe("2027-01-15-f1");
+    expect(summary.publishable).toBe(true);
     expect(summary.formula).toEqual(formula);
     expect(summary.peopleCount).toBe(3);
     expect(summary.ossCount).toBe(3);
@@ -194,7 +195,7 @@ describe("exportSite", () => {
     };
     const target = join(root, "many");
 
-    await exportSite(calculate(many, formula, noOverrides), many.activities, target);
+    await exportSite(calculate(many, formula, noOverrides), many.activities, target, true);
 
     expect(await read("top/all.json", target)).toHaveLength(100);
     expect(await read("top/php.json", target)).toHaveLength(100);
@@ -202,10 +203,10 @@ describe("exportSite", () => {
 
   it("前の書き出しのファイルを残さない", async () => {
     const target = join(root, "replaced");
-    await exportSite(result, snapshot.activities, target);
+    await exportSite(result, snapshot.activities, target, true);
     await writeFile(join(target, "old.json"), "{}");
 
-    await exportSite({ ...result, people: [] }, snapshot.activities, target);
+    await exportSite({ ...result, people: [] }, snapshot.activities, target, true);
 
     expect(await readdir(target)).not.toContain("old.json");
     expect(await search("a", target)).toBeNull();
@@ -214,7 +215,7 @@ describe("exportSite", () => {
   it("25MiBを超えるファイルがあれば、前の書き出しを残して失敗にする", async () => {
     const huge = { ...result, unmapped: [pkg({ name: "x".repeat(25 * 1024 * 1024), repository: null })] };
 
-    await expect(exportSite(huge, snapshot.activities, directory)).rejects.toThrow("lists.json");
+    await expect(exportSite(huge, snapshot.activities, directory, true)).rejects.toThrow("lists.json");
 
     expect((await read<Lists>("lists.json")).unmapped).toEqual(result.unmapped);
     expect(await readdir(root)).not.toContain("data.tmp");
@@ -222,16 +223,44 @@ describe("exportSite", () => {
 });
 
 describe("exportSiteCommand", () => {
-  it("改訂番号の付いた結果を、元のスナップショットと合わせて書き出す", async () => {
-    const results = join(root, "results");
-    const revised = calculate(snapshot, formula, noOverrides, 2);
-    await writeSnapshot(join(results, "snapshots", snapshot.manifest.id), snapshot);
+  /** 改訂番号の付いた結果を保存して、コマンドで書き出す。 */
+  async function runCommand(name: string, input: Snapshot) {
+    const results = join(root, name);
+    const revised = calculate(input, formula, noOverrides, 2);
+    await writeSnapshot(join(results, "snapshots", input.manifest.id), input);
     await writeResult(join(results, "rankings", revised.id), revised);
-    const target = join(root, "command");
+    const overridesPath = join(results, "overrides.json");
+    await writeFile(overridesPath, JSON.stringify(noOverrides));
+    const target = join(results, "data");
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
 
-    await exportSiteCommand(revised.id, { resultsDirectory: results, directory: target });
+    await exportSiteCommand(revised.id, { resultsDirectory: results, overridesPath, directory: target });
 
-    expect((await read<Summary>("summary.json", target)).id).toBe("2027-01-15-f1-r2");
+    const errors = error.mock.calls.join("\n");
+    log.mockRestore();
+    error.mockRestore();
+    return { target, errors, summary: await read<Summary>("summary.json", target) };
+  }
+
+  it("改訂番号の付いた結果を、元のスナップショットと合わせて書き出す", async () => {
+    const { target, errors, summary } = await runCommand("passing", snapshot);
+
+    expect(summary.id).toBe("2027-01-15-f1-r2");
+    expect(summary.publishable).toBe(true);
+    expect(errors).toBe("");
     expect((await search("a", target))!.contributions[0]!.syncedAt).toBe("2026-11-10T00:00:00.000Z");
+  });
+
+  it("公開前の確認に不合格でも書き出し、配信できないことを知らせる", async () => {
+    const unapplied = { ...snapshot, manifest: { ...snapshot.manifest, hiddenListApplied: false } };
+
+    const { target, errors, summary } = await runCommand("failing", unapplied);
+
+    expect(summary.publishable).toBe(false);
+    expect(errors).toContain("非表示の一覧を適用していない");
+    expect(errors).toContain("このデータは配信できません");
+    expect(await search("a", target)).not.toBeNull();
+    expect(process.exitCode).toBeUndefined();
   });
 });

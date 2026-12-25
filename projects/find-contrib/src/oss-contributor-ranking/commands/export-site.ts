@@ -17,6 +17,7 @@ import type {
 import { shardOf } from "../site/src/lib/user-shard.ts";
 import { replaceDirectory } from "../snapshot/files.ts";
 import { readResultAndSnapshot, rootDirectory, type RankingResult } from "./calculate.ts";
+import { checkForPublication } from "./check.ts";
 
 // 以下の2つは、Cloudflare Workersの静的アセットの上限。
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
@@ -120,6 +121,7 @@ async function userShards(
 async function siteFiles(
   result: RankingResult,
   activities: Map<string, RepositoryActivity>,
+  publishable: boolean,
 ): Promise<Map<string, string>> {
   const { id, formula, people, oss, excluded, merged, unmapped, unavailable, partial, automation } = result;
   const files = new Map<string, string>();
@@ -150,6 +152,7 @@ async function siteFiles(
   const totalPoints = oss.reduce((sum, { points }) => sum + points, 0);
   const summary: Summary = {
     id,
+    publishable,
     formula,
     languages,
     peopleCount: people.length,
@@ -183,6 +186,7 @@ function assertWithinLimits(files: Map<string, string>): void {
  * 計算の結果を、静的なサイトが読むJSONにして書き出す。
  * 前の書き出しのファイルが残らないように、フォルダごと入れ替える。
  * 上限を超える場合は、何も書かずに失敗する。
+ * publishableは、summary.jsonにそのまま書く。
  * @see ../../../docs/specification/v0.2/main.ja.md Webサイト
  * @see ./export-site.test.ts
  */
@@ -190,8 +194,9 @@ export async function exportSite(
   result: RankingResult,
   activities: Map<string, RepositoryActivity>,
   directory: string,
+  publishable: boolean,
 ): Promise<void> {
-  const files = await siteFiles(result, activities);
+  const files = await siteFiles(result, activities, publishable);
   assertWithinLimits(files);
 
   await replaceDirectory(directory, async (temporary) => {
@@ -209,16 +214,23 @@ export async function exportSite(
 
 /**
  * results/rankings/の結果を、site/public/data/へ書き出す。
+ * 公開前の確認に不合格でも手元で試せるように書き出し、配信できないことを知らせる。
  * @see ../cli.ts
  */
 export async function exportSiteCommand(
   id: string,
   {
     resultsDirectory = join(rootDirectory, "results"),
+    overridesPath,
     directory = join(rootDirectory, "site/public/data"),
-  }: { resultsDirectory?: string; directory?: string } = {},
+  }: { resultsDirectory?: string; overridesPath?: string; directory?: string } = {},
 ): Promise<void> {
   const { result, snapshot } = await readResultAndSnapshot(resultsDirectory, id);
-  await exportSite(result, snapshot.activities, directory);
+  const { failures } = await checkForPublication(snapshot, result, overridesPath);
+  await exportSite(result, snapshot.activities, directory, failures.length === 0);
   console.log(directory);
+
+  if (failures.length > 0) {
+    console.error(["不合格：", ...failures, "このデータは配信できません"].join("\n"));
+  }
 }

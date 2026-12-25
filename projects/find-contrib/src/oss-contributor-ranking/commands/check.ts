@@ -284,10 +284,6 @@ export function checkResult(snapshot: Snapshot, result: RankingResult): CheckRep
   return { failures, reviewMarkdown: `${reviewMarkdown}\n` };
 }
 
-// --------------------------------------------------
-// コマンド
-// --------------------------------------------------
-
 /**
  * 結果に入っている上書きが、今の一覧と同じかを確かめる。
  * 一覧から名前を消して計算し直していない結果には、名前が残る。
@@ -298,6 +294,22 @@ function checkOverrides({ overrides }: RankingResult, current: Overrides): strin
     : ["結果の上書きの一覧が、今のconfig/overrides.jsonと違います。計算をやり直してください"];
 }
 
+/** 今の上書きの一覧との比較も含めて、公開してよいかを確かめる。 */
+export async function checkForPublication(
+  snapshot: Snapshot,
+  result: RankingResult,
+  overridesPath = join(rootDirectory, "config/overrides.json"),
+): Promise<CheckReport> {
+  const { failures, reviewMarkdown } = checkResult(snapshot, result);
+  const current = await readOverrides(overridesPath);
+
+  return { failures: [...checkOverrides(result, current), ...failures], reviewMarkdown };
+}
+
+// --------------------------------------------------
+// コマンド
+// --------------------------------------------------
+
 /**
  * results/rankings/の結果を確かめて、同じフォルダにreview.mdを書く。
  * 不合格があれば、終了コードを1にする。
@@ -307,14 +319,12 @@ export async function checkCommand(
   id: string,
   {
     resultsDirectory = join(rootDirectory, "results"),
-    overridesPath = join(rootDirectory, "config/overrides.json"),
+    overridesPath,
   }: { resultsDirectory?: string; overridesPath?: string } = {},
 ): Promise<void> {
   const { result, snapshot } = await readResultAndSnapshot(resultsDirectory, id);
 
-  const report = checkResult(snapshot, result);
-  const failures = [...checkOverrides(result, await readOverrides(overridesPath)), ...report.failures];
-  const { reviewMarkdown } = report;
+  const { failures, reviewMarkdown } = await checkForPublication(snapshot, result, overridesPath);
   const path = join(resultsDirectory, "rankings", id, "review.md");
   await writeFile(path, reviewMarkdown);
   console.log(path);
