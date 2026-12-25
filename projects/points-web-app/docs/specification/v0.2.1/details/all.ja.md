@@ -5507,7 +5507,7 @@ flowchart TD
   - HeroUIは入力欄・ボタン・一覧・モーダルなどの表示を担当する。見た目が好きなため採用する。
   - Tailwind CSSは画面のスタイルを担当する。
   - 両方とも導入済みとする。ReactとTailwind CSSのバージョンは、[HeroUIの公式要件](https://heroui.com/docs/react/getting-started/quick-start)に合わせる。
-    - HeroUIのpeer dependencyのReact Aria（`react-aria`・`react-aria-components`・`@react-aria/ssr`・`@react-aria/utils`）と`@internationalized/date`も、要求するバージョンを直接の依存に入れる。
+    - HeroUIのpeer dependencyのReact Aria（`react-aria`・`react-aria-components`）と`@internationalized/date`も、要求するバージョンを直接の依存に入れる。
     - Tailwind CSSは`@tailwindcss/vite`で読み込み、画面のCSSで`tailwindcss`、`@heroui/styles`の順に読み込む。
   - 全画面の見本と、色・文字・余白・部品の使い方は、[デザインシステム](./design-system.ja.html)にまとめる。
   - 配色と角の丸みは、HeroUIのテーマ変数の値をデザインシステムの値に替える。

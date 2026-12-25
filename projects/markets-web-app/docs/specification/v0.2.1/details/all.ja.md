@@ -4748,7 +4748,7 @@ markets-web-app/
   - 型で値の扱いを確認し、読める人が多い言語で実装するため採用する。
 
 - バックエンドのHTTP処理には、Honoを使う。
-  - `app.query()`と`methodNotAllowed()`に対応するHono 4.13系を使う。
+  - `app.query()`と`methodNotAllowed()`に対応するHono 5系を使う。
   - 軽さ・速さと、HTTP処理の読みやすさを重視して採用する。
   - HTTP処理を読みやすくまとめ、外部から呼ぶAPIもHTTPのエンドポイントとして提供する。
   - APIはREST形式とし、HTTPのメソッドとURLでリソースの取得・更新を扱う。
