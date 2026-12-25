@@ -8,14 +8,14 @@
     "check": "astro check",
     "test": "vp test run --passWithNoTests",
     "build": "astro build",
-    "deploy:staging": "wrangler deploy --env staging",
-    "deploy:production": "wrangler deploy --env production"
+    "deploy:staging": "cf deploy dist --mode staging --no-provision",
+    "deploy:production": "cf deploy dist --mode production --no-provision"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
     "astro": "^7.5.3",
+    "cf": "1.3.0",
     "typescript": "6.0.3",
-    "vite-plus": "1.11.1",
-    "wrangler": "4.176.2"
+    "vite-plus": "1.11.1"
   }
 }
