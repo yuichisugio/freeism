@@ -42,7 +42,7 @@ jobs:
       url: https://staging.points.freeism.app
     env:
       CI: "true"
-      WRANGLER_SEND_METRICS: "false"
+      CF_SEND_TELEMETRY: "false"
     defaults:
       run:
         working-directory: projects/points-web-app
@@ -71,22 +71,27 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build Points for staging
-        env:
-          CLOUDFLARE_ENV: staging
-        run: pnpm run build
+        run: pnpm run build:staging
+
+      - name: Read the target from the build
+        id: target
+        run: |
+          jq -er '"worker=\(.name)", "database-id=\(.env.DB.id)"' \
+            .cloudflare/output/v1/workers/default/worker.config.json >> "$GITHUB_OUTPUT"
 
       # 共有テストD1（stagingとPRプレビュー）のマイグレーションは、ここで一元的に適用する。
       - name: Apply Points D1 migrations
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: pnpm run db:migrate:staging
+          DATABASE_ID: ${{ steps.target.outputs.database-id }}
+        run: pnpm exec cf d1 migrations apply "$DATABASE_ID" --dir src/backend/infrastructure/db/drizzle
 
       - name: Deploy Points Worker
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: pnpm exec wrangler deploy
+        run: pnpm exec cf deploy --prebuilt --mode staging --no-provision
 
       - name: Smoke test Points staging
         env:

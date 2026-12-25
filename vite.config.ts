@@ -3,10 +3,8 @@ import { defineConfig } from "vite-plus";
 export default defineConfig({
   lint: {
     ignorePatterns: [
-      "**/worker-configuration.d.ts",
-      "projects/accounts-web-app/dist/**",
       "projects/accounts-web-app/src/frontend/routeTree.gen.ts",
-      "projects/markets-web-app/.cloudflare/**",
+      "projects/*-web-app/.cloudflare/**",
     ],
     options: {
       typeAware: true,
