@@ -1,6 +1,9 @@
 import type { Language } from "./types.ts";
 
-/** 計算式の版ごとの設定。config/formulas/の各ファイルの形。 */
+/**
+ * 計算式の版ごとの設定。
+ * config/formulas/の各ファイルの形。
+ */
 export type Formula = {
   version: string;
   totalPoints: number;

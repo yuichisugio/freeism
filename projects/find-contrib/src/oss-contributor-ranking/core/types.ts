@@ -1,4 +1,7 @@
-/** 言語。レジストリで決まる。 */
+/**
+ * 言語。
+ * レジストリで決まる。
+ */
 export type Language =
   | "javascript"
   | "python"
@@ -15,7 +18,11 @@ export type Language =
 // 入力データ
 // --------------------------------------------------
 
-/** レジストリのパッケージ。repositoryがnullならGitHubに対応付けられない。starsがnullならGitHubにない。 */
+/**
+ * レジストリのパッケージ。
+ * repositoryがnullならGitHubに対応付けられない。
+ * starsがnullならGitHubにない。
+ */
 export type PackageRecord = {
   language: Language;
   name: string;
@@ -28,7 +35,10 @@ export type PackageRecord = {
 /** 1人分の活動の件数。 */
 export type ContributorCount = { login: string; commits: number; pullRequests: number; issues: number };
 
-/** 1リポジトリの貢献者データ。どちらのstatusも404なら、貢献者は空になる。 */
+/**
+ * 1リポジトリの貢献者データ。
+ * どちらのstatusも404なら、貢献者は空になる。
+ */
 export type RepositoryActivity = {
   repository: string;
   commitStatus: 200 | 404;
@@ -36,7 +46,10 @@ export type RepositoryActivity = {
   commitsSyncedAt: string | null;
   issuesSyncedAt: string | null;
   contributors: ContributorCount[];
-  /** GitHub名のないコミット。表示名に[bot]を含むものはautomatedCommitsへ入れる。 */
+  /**
+   * GitHub名のないコミット。
+   * 表示名に[bot]を含むものはautomatedCommitsへ入れる。
+   */
   anonymousCommits: number;
   automatedCommits: number;
   hidden: { commits: number; pullRequests: number; issues: number };
@@ -52,7 +65,10 @@ export type AccountVerdict = { login: string; id: number | null; verdict: "autom
 // 上書き
 // --------------------------------------------------
 
-/** 理由を付けた上書き。repositoryとintoは小文字の owner/repo。 */
+/**
+ * 理由を付けた上書き。
+ * repositoryとintoは小文字の owner/repo。
+ */
 export type Overrides = {
   automation: { login: string; reason: string }[];
   human: { login: string; reason: string }[];
