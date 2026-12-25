@@ -7,7 +7,7 @@ import { secureHeaders } from "hono/secure-headers";
 import type { Plugin } from "vite";
 
 import { createSecureHeadersOptions } from "../utils/security-headers";
-import { readBuiltWorkerVars } from "./built-worker-vars";
+import { resolveClientDirectory } from "./client-directory";
 
 /**
  * 最終HTMLのうち、`src`を持たないインラインスクリプトの本文。
@@ -29,7 +29,7 @@ export function staticSecurityHeaders(): Plugin {
       // TanStack StartがSPAの初期HTMLを生成する、同じ順序のbuildAppの後に動かす。
       order: "post",
       async handler(builder) {
-        const { clientDirectory } = await readBuiltWorkerVars(builder);
+        const clientDirectory = resolveClientDirectory(builder);
         const headers = await renderSecureHeaders(
           createSecureHeadersOptions(await collectInlineScriptHashes(clientDirectory)),
         );

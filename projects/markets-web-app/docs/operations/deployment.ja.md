@@ -156,8 +156,8 @@ gh secret set CLOUDFLARE_API_TOKEN --env web-app-production
 
 ### 7. 規約とプライバシーポリシー
 
-`src/frontend/content/`の`terms.ja.md`・`terms.en.md`・`privacy.ja.md`・`privacy.en.md`にある仮の値を、実際の値へ替えます。
-残っていると、本番のビルドが失敗します。
+`src/frontend/content/`の`terms.ja.md`・`terms.en.md`・`privacy.ja.md`・`privacy.en.md`にある仮の値を、正式公開の前に実際の値へ替えます。
+残っていると、ビルドで警告が出ます。
 
 - `privacy@example.invalid`：問い合わせ先のメールアドレス
 - `YYYY-MM-DD`：日付
@@ -239,8 +239,8 @@ pnpm exec cf d1 query "$DATABASE_ID" --sql "UPDATE user SET role = 'appAdmin' WH
 
 ### 7. 変更のコミット
 
-`cloudflare.config.ts`と、規約とプライバシーポリシーの変更をコミットします。
-コミットしないと、次の自動配信が`UNSET`か仮の値の検査で止まります。
+`cloudflare.config.ts`の変更をコミットします。
+コミットしないと、次の自動配信が`UNSET`の検査で止まります。
 
 ## ふだんの配信
 

@@ -12,26 +12,19 @@ describe("checkPlaceholders", () => {
     "assets/app.js": "console.log(1)",
   };
 
-  it("本番のビルドで仮のメールが残っていれば、ファイル名を挙げて失敗にする", () => {
-    expect(() => checkPlaceholders("production", files)).toThrow(/privacy\.html/);
+  it("仮のメールが残っていれば、ファイル名を挙げた警告を返す", () => {
+    expect(checkPlaceholders(files)).toMatch(/privacy@example\.invalid.*privacy\.html/);
   });
 
-  it("本番のビルドで仮の施行日が残っていれば、ファイル名を挙げて失敗にする", () => {
-    expect(() =>
-      checkPlaceholders("production", {
-        "terms.html": "<p>本規約は、YYYY-MM-DDから施行する。</p>",
-      }),
-    ).toThrow(/YYYY-MM-DD.*terms\.html/);
-  });
-
-  it("本番以外のビルドでは失敗にせず、残っているファイルの警告を返す", () => {
-    expect(checkPlaceholders("local", files)).toMatch(/privacy\.html/);
-    expect(checkPlaceholders("staging", files)).toMatch(/privacy\.html/);
+  it("仮の施行日が残っていれば、ファイル名を挙げた警告を返す", () => {
+    expect(
+      checkPlaceholders({ "terms.html": "<p>本規約は、YYYY-MM-DDから施行する。</p>" }),
+    ).toMatch(/YYYY-MM-DD.*terms\.html/);
   });
 
   it("仮の値が残っていなければ、何も返さない", () => {
     expect(
-      checkPlaceholders("production", {
+      checkPlaceholders({
         "privacy.html": "privacy@freeism.app",
         "terms.html": "本規約は、2026-12-01から施行する。",
       }),
