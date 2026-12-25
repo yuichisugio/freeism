@@ -181,6 +181,8 @@ export async function fetchSnapshot(
         const reason = failed.get(repository);
         return reason === undefined ? [] : [{ repository, reason }];
       }),
+      // 一覧は、fetchCommandが保存の前に適用する。
+      hiddenListApplied: false,
     },
     packages,
     activities: new Map(

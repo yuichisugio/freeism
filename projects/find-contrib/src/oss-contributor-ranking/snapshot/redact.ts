@@ -6,6 +6,7 @@ import type { Snapshot } from "./snapshot.ts";
  * 件数はOSSごとの非表示へ足すので、総活動量は変わらない。
  * 自動化とみなされる人の件数は、もともと総活動量に入らないので、足さずに消す。
  * GitHub名は小文字で照合し、元のスナップショットは変えない。
+ * 一覧が空でも、適用した印をmanifestに付ける。
  * @see ../../../docs/specification/v0.2/main.ja.md 個人情報と非表示の依頼
  * @see ./redact.test.ts
  */
@@ -35,6 +36,7 @@ export function redactSnapshot(
 
   return {
     ...snapshot,
+    manifest: { ...snapshot.manifest, hiddenListApplied: true },
     activities: new Map(
       [...snapshot.activities].map(([repository, activity]) => [repository, redactActivity(activity)]),
     ),

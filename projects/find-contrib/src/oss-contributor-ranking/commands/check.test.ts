@@ -1,9 +1,14 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 
 import { activity, formula, noOverrides, pkg } from "../core/testing.ts";
+import { createAutomationFilter } from "../core/accounts.ts";
+import { redactSnapshot } from "../snapshot/redact.ts";
 import { sampleSnapshot } from "../snapshot/sample.ts";
 import type { Snapshot } from "../snapshot/snapshot.ts";
-import { calculate } from "./calculate.ts";
+import { calculate, readResult, writeResult } from "./calculate.ts";
 import { checkResult } from "./check.ts";
 
 /** 計算してから確認する。 */
@@ -39,9 +44,43 @@ describe("配分との一致", () => {
     const result = calculate(sampleSnapshot, formula, noOverrides);
     result.people[0]!.byLanguage.php!.points += 0.01;
 
-    expect(checkResult(sampleSnapshot, result).failures).toEqual([
+    expect(checkResult(sampleSnapshot, result).failures).toContainEqual(
       expect.stringContaining("PHPの点の合計が配分と一致しません"),
-    ]);
+    );
+  });
+});
+
+describe("非表示の一覧の適用", () => {
+  it("適用していないスナップショットは不合格にし、空の一覧を案内する", () => {
+    const snapshot = { ...sampleSnapshot, manifest: { ...sampleSnapshot.manifest, hiddenListApplied: false } };
+
+    expect(check(snapshot).failures).toEqual([expect.stringContaining("空の一覧を指定する")]);
+  });
+});
+
+describe("計算し直した結果との一致", () => {
+  const stale = "スナップショットから計算し直した結果と違う。計算をやり直す";
+
+  it("書いて読み戻した改訂の結果は合格にする", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "check-"));
+    const target = join(directory, "result");
+    await writeResult(target, calculate(sampleSnapshot, formula, noOverrides, 2));
+
+    const { failures } = checkResult(sampleSnapshot, await readResult(target));
+    await rm(directory, { recursive: true });
+
+    expect(failures).toEqual([]);
+  });
+
+  it("非表示を適用した後の古い結果は、名前を出さずに不合格にする", () => {
+    const result = calculate(sampleSnapshot, formula, noOverrides);
+    const redacted = redactSnapshot(
+      sampleSnapshot,
+      ["b"],
+      createAutomationFilter(sampleSnapshot.accounts, noOverrides, formula),
+    );
+
+    expect(checkResult(redacted, result).failures).toEqual([stale]);
   });
 });
 

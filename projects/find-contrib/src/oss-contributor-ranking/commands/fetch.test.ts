@@ -356,7 +356,8 @@ describe("fetch --list", () => {
       { client, cacheDirectory: cache, snapshotsDirectory: cache, log: (line) => lines.push(line) },
     );
 
-    const { activities, accounts } = await readSnapshot(join(cache, "test"));
+    const { manifest, activities, accounts } = await readSnapshot(join(cache, "test"));
+    expect(manifest.hiddenListApplied).toBe(true);
     const saved = JSON.stringify([...activities.values(), accounts]).toLowerCase();
     expect(saved).not.toContain('"bob"');
     expect(saved).not.toContain('"claude"');
@@ -368,5 +369,23 @@ describe("fetch --list", () => {
     expect(output).toContain("一覧の人が1件あります");
     expect(output.toLowerCase()).not.toContain("bob");
     expect(output).not.toContain("claude");
+  });
+
+  it.each([
+    ["--listなしは、適用していないと記録する", false],
+    ["空の一覧は、適用したと記録する", true],
+  ])("%s", async (_name, withList) => {
+    vi.stubEnv("GITHUB_TOKEN", "test-token");
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const list = join(cache, "hidden.txt");
+    await writeFile(list, "# 依頼なし\n");
+    const { client } = services({ a: { alice: 1 } });
+
+    await fetchCommand(
+      { id: "test", formula: "f1", languages: ["elixir"], list: withList ? list : undefined },
+      { client, cacheDirectory: cache, snapshotsDirectory: cache, log: () => {} },
+    );
+
+    expect((await readSnapshot(join(cache, "test"))).manifest.hiddenListApplied).toBe(withList);
   });
 });

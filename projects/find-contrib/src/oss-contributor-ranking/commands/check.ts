@@ -1,5 +1,6 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 
 import { compareText, selectCandidates, type Exclusion } from "../core/candidates.ts";
 import { table } from "../core/compare.ts";
@@ -8,7 +9,7 @@ import type { OssScore, PersonScore } from "../core/score.ts";
 import { candidatesToFetch, type Merge } from "../core/targets.ts";
 import type { Language } from "../core/types.ts";
 import { readSnapshot, type Snapshot } from "../snapshot/snapshot.ts";
-import { readResult, rootDirectory, type RankingResult } from "./calculate.ts";
+import { calculate, readResult, rootDirectory, type RankingResult } from "./calculate.ts";
 
 /** 不合格の理由と、目で確かめる一覧。 */
 export type CheckReport = { failures: string[]; reviewMarkdown: string };
@@ -94,6 +95,31 @@ function checkUnavailable(
     const percent = ((count / total) * 100).toFixed(2);
     return [`${label}の取得できなかったOSSが1%を超えています：${total}件中${count}件（${percent}%）`];
   });
+}
+
+/**
+ * 非表示の一覧を適用し忘れたスナップショットを、公開させない。
+ * 忘れると、非表示にした人が次の回のデータに戻る。
+ */
+function checkHiddenList({ manifest }: Snapshot): string[] {
+  return manifest.hiddenListApplied === true
+    ? []
+    : [
+        "非表示の一覧を適用していないスナップショットです。" +
+          "redactかfetch --listで適用してください（非表示の依頼がなければ、空の一覧を指定する）",
+      ];
+}
+
+/**
+ * 保存された結果が、今のスナップショットから作ったものかを確かめる。
+ * redactの後に計算し直していない結果には、名前が残る。
+ */
+function checkRecalculation(snapshot: Snapshot, result: RankingResult): string[] {
+  const recalculated = calculate(snapshot, result.formula, result.overrides);
+
+  return isDeepStrictEqual({ ...recalculated, id: result.id }, result)
+    ? []
+    : ["スナップショットから計算し直した結果と違う。計算をやり直す"];
 }
 
 // --------------------------------------------------
@@ -237,6 +263,8 @@ export function checkResult(snapshot: Snapshot, result: RankingResult): CheckRep
   const { candidates } = selectCandidates(snapshot.packages, snapshot.goUsage, formula, overrides);
 
   const failures = [
+    ...checkHiddenList(snapshot),
+    ...checkRecalculation(snapshot, result),
     ...checkBudgets(result),
     ...checkEmails(snapshot, result),
     ...checkUnavailable(result, candidatesToFetch(candidates, formula)),

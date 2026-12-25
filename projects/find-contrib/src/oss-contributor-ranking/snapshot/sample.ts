@@ -11,6 +11,7 @@ export const sampleSnapshot: Snapshot = {
     goSeed: 1,
     goModules: [{ path: "github.com/o/module", version: "v1.0.0" }],
     failures: [],
+    hiddenListApplied: true,
   },
   packages: [
     pkg({ language: "php", name: "o/x", repository: "o/x", directDependents: 10_000 }),

@@ -49,6 +49,13 @@ describe("redactSnapshot", () => {
     expect(sampleSnapshot).toEqual(original);
   });
 
+  it("一覧を適用した印を、空の一覧でも付ける", () => {
+    const unapplied = { ...sampleSnapshot, manifest: { ...sampleSnapshot.manifest, hiddenListApplied: false } };
+
+    expect(redact(unapplied, []).manifest.hiddenListApplied).toBe(true);
+    expect(unapplied.manifest.hiddenListApplied).toBe(false);
+  });
+
   it("自動化と判定された人は非表示の件数へ足さずに消し、ほかの人の点を変えない", () => {
     const misjudged = {
       ...sampleSnapshot,

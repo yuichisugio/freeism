@@ -15,6 +15,11 @@ export type Snapshot = {
     goSeed: number;
     goModules: { path: string; version: string }[];
     failures: { repository: string; reason: string }[];
+    /**
+     * 非表示にする人の一覧を適用したか。
+     * 人数と名前は持たない。
+     */
+    hiddenListApplied: boolean;
   };
   packages: PackageRecord[];
   activities: Map<string, RepositoryActivity>;
