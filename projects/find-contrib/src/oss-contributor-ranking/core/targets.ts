@@ -183,11 +183,12 @@ export function selectTargets(
     for (const { language, repository } of overrides.separate) {
       if (language === id) splitCopies.delete(repository);
     }
-    for (const { language, repository, into } of overrides.merge) {
-      if (language === id && group.some((candidate) => candidate.repository === into)) {
-        splitCopies.set(repository, { into, containment: null });
-      }
-    }
+    const merges = overrides.merge.filter(
+      ({ language, into }) => language === id && group.some((candidate) => candidate.repository === into),
+    );
+    // 上書きの統合先は自動では他へまとめず、指定した向きを優先する。
+    for (const { into } of merges) splitCopies.delete(into);
+    for (const { repository, into } of merges) splitCopies.set(repository, { into, containment: null });
 
     // --------------------------------------------------
     // 本体へのまとめ

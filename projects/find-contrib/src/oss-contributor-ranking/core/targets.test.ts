@@ -147,6 +147,18 @@ describe("selectTargets", () => {
     expect(result.targets).toEqual([expect.objectContaining({ repository: "a/whole", directDependents: 900 })]);
   });
 
+  it("自動の統合と逆向きのmergeを指定すると、指定した向きにまとめる", () => {
+    // 自動の判定では、a/newがa/oldにまとまる。
+    const result = run(
+      [candidate("a/old", 100), candidate("a/new", 900)],
+      [activity("a/old", eight(100)), activity("a/new", eight(10))],
+      { merge: [{ language: "php", repository: "a/old", into: "a/new", reason: "引っ越し" }] },
+    );
+
+    expect(result.merged).toEqual([{ language: "php", repository: "a/old", into: "a/new", containment: null }]);
+    expect(names(result.targets)).toEqual(["a/new"]);
+  });
+
   it("上限までの候補に貢献者データがなければ、一覧を付けて止める", () => {
     const execute = () => run([candidate("a/none", 50), candidate("a/failed", 40)], [], {}, ["a/failed"]);
 
