@@ -130,7 +130,7 @@ describe("静的なサイトのビルド", () => {
   });
 
   it("計算方法のページは、日英で同じ節と、既知の弱点の全件を持つ", () => {
-    expect(Object.keys(weaknesses)).toHaveLength(12);
+    expect(Object.keys(weaknesses)).toHaveLength(13);
     for (const { ja, en } of Object.values(weaknesses)) {
       expect(html.get("method/index.html")).toContain(ja.title);
       expect(html.get("en/method/index.html")).toContain(en.title);

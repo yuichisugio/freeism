@@ -69,11 +69,11 @@ export const weaknesses = {
   coverage: {
     ja: {
       title: "対象に入らないOSSがある",
-      body: "C、C++、Swiftなどの言語、Linuxのようにパッケージとして配布されないOSS、GitHub以外で開発されるOSSは入らない。",
+      body: "C、C++、Swiftなどの言語、Linuxのようにパッケージとして配布されないOSS、GitHub以外で開発されるOSSは入らない。取得元にGitHubのURLがなく、上書きの一覧でも補っていないOSSも入らない。",
     },
     en: {
       title: "Some open source is not covered",
-      body: "Languages such as C, C++, and Swift, projects that are not distributed as packages such as Linux, and projects developed outside GitHub are not included.",
+      body: "Languages such as C, C++, and Swift, projects that are not distributed as packages such as Linux, and projects developed outside GitHub are not included. Projects whose source data has no GitHub URL are also missing unless they were added through the list of overrides.",
     },
   },
   smallTeams: {
@@ -84,6 +84,16 @@ export const weaknesses = {
     en: {
       title: "Small teams with widely used projects are favored",
       body: "Even with the adjustment for total activity, a person who built a small project alone tends to score high.",
+    },
+  },
+  movedProjects: {
+    ja: {
+      title: "開発を引っ越したOSSの点が偏る",
+      body: "引っ越す前のリポジトリに集計元の活動が少ししか残っていないと、残った少数の人に点が集中する。見つけたものは、引っ越し先に統合する。",
+    },
+    en: {
+      title: "Points are skewed for projects that moved",
+      body: "When the source data keeps only a little activity for the repository a project moved from, the points concentrate on the few people who remain. Cases we find are merged into the new repository.",
     },
   },
   unlinked: {

@@ -598,6 +598,16 @@ td.number {
     background-size: 2.5rem 2.5rem;
   }
 
+  /* 桁の多い順位と人数が並んでも、枠に収める。 */
+  .scores {
+    font-size: 0.9rem;
+  }
+
+  .scores th,
+  .scores td {
+    padding-inline: var(--space-1);
+  }
+
   /* 列の多い表は、1行を1つのまとまりにして、項目名を値の横に出す。 */
   .stack thead {
     display: none;

@@ -41,7 +41,7 @@ The Operator uses the information it handles for the following purposes.
 <h2 id="hide">Article 6 (Requests to Be Hidden)</h2>
 
 1. You can ask for your own result to be hidden. Requests are accepted at the private email contact in Article 12. Do not write them in a public issue.
-2. State the GitHub username concerned in the request. To confirm your identity, the Operator asks you to temporarily set a string it specifies in your GitHub profile.
+2. State the GitHub username concerned in the request, together with any GitHub usernames you used before. To confirm your identity, the Operator asks you to temporarily set a string it specifies in your GitHub profile.
 3. The Operator removes the person from the ranks and search on the Site and from the Published Data, including past versions. The activity counts are kept for each project as "hidden" so that the points of other people do not change.
 4. GitHub usernames contained in names of projects (`{owner}/{repo}`, package names, and Go module names) are kept to identify the project.
 5. The Operator cannot erase Published Data that third parties obtained before it was replaced.
