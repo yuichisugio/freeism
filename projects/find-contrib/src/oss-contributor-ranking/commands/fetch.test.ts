@@ -1,13 +1,14 @@
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { activity, formula, noOverrides } from "../core/testing.ts";
 import type { Language, Overrides } from "../core/types.ts";
 import { fakeClient, graphqlRequest } from "../fetch/testing.ts";
+import { readSnapshot } from "../snapshot/snapshot.ts";
 import { calculate, limitFormula } from "./calculate.ts";
-import { fetchSnapshot } from "./fetch.ts";
+import { fetchCommand, fetchSnapshot } from "./fetch.ts";
 
 let cache: string;
 beforeEach(async () => {
@@ -328,5 +329,44 @@ describe("自動化アカウントの判定", () => {
       ["third", "automation"],
       ["fourth", "human"],
     ]);
+  });
+});
+
+// --------------------------------------------------
+// 非表示にする人の一覧
+// --------------------------------------------------
+
+describe("fetch --list", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it("保存するスナップショットに一覧の人を残さず、名前を出さずに件数を出す", async () => {
+    vi.stubEnv("GITHUB_TOKEN", "test-token");
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const list = join(cache, "hidden.txt");
+    // claudeは、config/overrides.jsonのautomationにある。
+    await writeFile(list, "BOB\nclaude\n");
+    const { client } = services({ a: { alice: 1, Bob: 2, claude: 4 }, b: { bob: 1 } });
+    const lines: string[] = [];
+
+    await fetchCommand(
+      { id: "test", formula: "f1", languages: ["elixir"], list },
+      { client, cacheDirectory: cache, snapshotsDirectory: cache, log: (line) => lines.push(line) },
+    );
+
+    const { activities, accounts } = await readSnapshot(join(cache, "test"));
+    const saved = JSON.stringify([...activities.values(), accounts]).toLowerCase();
+    expect(saved).not.toContain('"bob"');
+    expect(saved).not.toContain('"claude"');
+    // 自動化アカウントの4件は、非表示へ足さない。
+    expect([...activities.values()].map(({ hidden }) => hidden.commits)).toEqual([2, 1]);
+
+    const output = lines.join("\n");
+    expect(output).toContain("非表示：一覧2件のうち、活動があったのは2件");
+    expect(output).toContain("一覧の人が1件あります");
+    expect(output.toLowerCase()).not.toContain("bob");
+    expect(output).not.toContain("claude");
   });
 });

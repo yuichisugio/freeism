@@ -1,6 +1,7 @@
 import { readFile, realpath } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 
+import { createAutomationFilter } from "../core/accounts.ts";
 import type { Formula } from "../core/formula.ts";
 import type { Merge } from "../core/targets.ts";
 import type { Overrides } from "../core/types.ts";
@@ -44,7 +45,7 @@ export async function readHiddenList(path: string, root = repositoryRoot): Promi
 }
 
 /** 一覧の人数と、そのうちスナップショットに活動がある人数を、名前を含めずに表す。 */
-export function hiddenSummary({ activities }: Snapshot, logins: string[]): string {
+function hiddenSummary({ activities }: Snapshot, logins: string[]): string {
   const names = new Set(logins.map((login) => login.toLowerCase()));
   const found = new Set(
     [...activities.values()]
@@ -53,6 +54,42 @@ export function hiddenSummary({ activities }: Snapshot, logins: string[]): strin
   );
 
   return `非表示：一覧${names.size}件のうち、活動があったのは${found.size}件`;
+}
+
+// --------------------------------------------------
+// 一覧の適用
+// --------------------------------------------------
+
+/**
+ * スナップショットから一覧の人を除き、件数を知らせる。
+ * 上書きの一覧は結果と公開リポジトリに入るので、一覧の人があれば消すように案内する。
+ * 出力には名前を含めない。
+ * @see ../../../docs/specification/v0.2/main.ja.md 個人情報と非表示の依頼
+ * @see ./redact.test.ts
+ */
+export function applyHiddenList(
+  snapshot: Snapshot,
+  logins: string[],
+  formula: Formula,
+  overrides: Overrides,
+  log: (line: string) => void,
+): Snapshot {
+  log(hiddenSummary(snapshot, logins));
+
+  const names = new Set(logins.map((login) => login.toLowerCase()));
+  const overridden = new Set(
+    [...overrides.automation, ...overrides.human]
+      .map(({ login }) => login.toLowerCase())
+      .filter((name) => names.has(name)),
+  );
+  if (overridden.size > 0) {
+    log(
+      `config/overrides.jsonのautomationかhumanに、一覧の人が${overridden.size}件あります。` +
+        "上書きの一覧からも名前を消してください",
+    );
+  }
+
+  return redactSnapshot(snapshot, logins, createAutomationFilter(snapshot.accounts, overrides, formula));
 }
 
 // --------------------------------------------------
@@ -79,9 +116,8 @@ export async function redactDirectory(
   log: (line: string) => void = console.error,
 ): Promise<void> {
   const snapshot = await readSnapshot(directory);
-  const redacted = redactSnapshot(snapshot, logins);
+  const redacted = applyHiddenList(snapshot, logins, formula, overrides, log);
   await writeSnapshot(directory, redacted);
-  log(hiddenSummary(snapshot, logins));
 
   const before = mergedPairs(calculate(snapshot, formula, overrides).merged);
   const after = mergedPairs(calculate(redacted, formula, overrides).merged);

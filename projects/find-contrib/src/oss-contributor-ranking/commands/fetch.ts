@@ -12,10 +12,9 @@ import { fetchProfiles, fetchStars } from "../fetch/github.ts";
 import { GO_MODULE_COUNT, GO_SEED, sampleGoModules } from "../fetch/go-modules.ts";
 import { fetchPackages } from "../fetch/packages.ts";
 import { readJson, writeJson } from "../snapshot/files.ts";
-import { redactSnapshot } from "../snapshot/redact.ts";
 import { writeSnapshot, type Snapshot } from "../snapshot/snapshot.ts";
 import { calculate, limitFormula, readConfig, rootDirectory } from "./calculate.ts";
-import { hiddenSummary, readHiddenList } from "./redact.ts";
+import { applyHiddenList, readHiddenList } from "./redact.ts";
 
 /** 貢献者データを並行して取るリポジトリの数。 */
 const ACTIVITY_WORKERS = 10;
@@ -261,13 +260,20 @@ export async function fetchSnapshot(
  * listは非表示にする人の一覧のパスで、保存の前に適用する。
  * @see ../cli.ts
  */
-export async function fetchCommand(options: {
-  id: string;
-  formula: string;
-  languages?: string[];
-  limit?: number;
-  list?: string;
-}): Promise<void> {
+export async function fetchCommand(
+  options: {
+    id: string;
+    formula: string;
+    languages?: string[];
+    limit?: number;
+    list?: string;
+  },
+  {
+    snapshotsDirectory = join(rootDirectory, "results/snapshots"),
+    log = console.error,
+    ...services
+  }: NonNullable<Parameters<typeof fetchSnapshot>[1]> & { snapshotsDirectory?: string } = {},
+): Promise<void> {
   const token = process.env.GITHUB_TOKEN;
   if (!token) throw new Error("環境変数GITHUB_TOKENに、GitHubのトークンを指定してください");
 
@@ -282,16 +288,21 @@ export async function fetchCommand(options: {
   // 一覧の誤りは、時間のかかる取得の前に止める。
   const hidden = options.list ? await readHiddenList(options.list) : undefined;
 
-  const snapshot = await fetchSnapshot({
-    id: options.id,
-    formula,
-    overrides,
-    token,
-    languages: languages as Language[],
-    limit: options.limit,
-  });
-  const directory = join(rootDirectory, "results/snapshots", options.id);
-  if (hidden) console.error(hiddenSummary(snapshot, hidden));
-  await writeSnapshot(directory, hidden ? redactSnapshot(snapshot, hidden) : snapshot);
+  const snapshot = await fetchSnapshot(
+    {
+      id: options.id,
+      formula,
+      overrides,
+      token,
+      languages: languages as Language[],
+      limit: options.limit,
+    },
+    { ...services, log },
+  );
+  const directory = join(snapshotsDirectory, options.id);
+  await writeSnapshot(
+    directory,
+    hidden ? applyHiddenList(snapshot, hidden, formula, overrides, log) : snapshot,
+  );
   console.log(directory);
 }

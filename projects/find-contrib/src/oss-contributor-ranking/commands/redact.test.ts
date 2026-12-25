@@ -79,11 +79,11 @@ const splitSnapshot: Snapshot = {
 };
 
 /** スナップショットを書いて置き換え、出力した行と読み直した内容を返す。 */
-async function redact(snapshot: Snapshot, logins: string[]) {
+async function redact(snapshot: Snapshot, logins: string[], overrides = noOverrides) {
   await writeSnapshot(directory, snapshot);
   const lines: string[] = [];
 
-  await redactDirectory(directory, logins, formula, noOverrides, (line) => lines.push(line));
+  await redactDirectory(directory, logins, formula, overrides, (line) => lines.push(line));
 
   return { output: lines.join("\n"), saved: await readSnapshot(directory) };
 }
@@ -94,6 +94,20 @@ describe("redactDirectory", () => {
 
     expect(saved.activities.get("o/x")!.contributors.map((c) => c.login)).toEqual(["B", "release-bot"]);
     expect(output).toBe("非表示：一覧2件のうち、活動があったのは1件");
+  });
+
+  it("上書きの一覧にある人は、名前を出さずに件数を出し、消すように案内する", async () => {
+    const overrides = {
+      ...noOverrides,
+      automation: [{ login: "Release-Bot", reason: "理由" }],
+      human: [{ login: "carol-x", reason: "理由" }],
+    };
+
+    const { output } = await redact(sampleSnapshot, ["release-bot", "CAROL-X", "nobody"], overrides);
+
+    expect(output).toContain("一覧の人が2件あります。上書きの一覧からも名前を消してください");
+    expect(output.toLowerCase()).not.toContain("release-bot");
+    expect(output.toLowerCase()).not.toContain("carol-x");
   });
 
   it("統合の組が変わったら、変わった組を出して上書きを案内し、置き換える", async () => {
