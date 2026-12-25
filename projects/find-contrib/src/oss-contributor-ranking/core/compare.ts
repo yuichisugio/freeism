@@ -22,8 +22,8 @@ export function table(header: string[], rows: (string | number)[][]): string {
 // 上位の一致数
 // --------------------------------------------------
 
-/** 言語別の順位の順に、人を並べる。 */
-function languagePeople({ people }: RankingResult, language: Language): PersonScore[] {
+/** 指定した言語に点のある人を、言語別の順位、GitHub名の順に並べる。 */
+export function languagePeople({ people }: RankingResult, language: Language): PersonScore[] {
   return people
     .filter(({ byLanguage }) => byLanguage[language])
     .sort(

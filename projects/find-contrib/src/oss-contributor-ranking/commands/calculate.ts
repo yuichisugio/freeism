@@ -1,14 +1,21 @@
 import { existsSync } from "node:fs";
-import { mkdir, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 
 import { createAutomationFilter } from "../core/accounts.ts";
-import { compareText, selectCandidates, type Candidate, type Exclusion } from "../core/candidates.ts";
+import { selectCandidates, type Candidate, type Exclusion } from "../core/candidates.ts";
+import { languagePeople } from "../core/compare.ts";
 import type { Formula } from "../core/formula.ts";
 import { scoreContributions, type Scores } from "../core/score.ts";
 import { selectTargets, type Merge } from "../core/targets.ts";
 import type { Overrides, PackageRecord } from "../core/types.ts";
-import { readJson, readJsonLines, writeGzip, writeJson, writeJsonLines } from "../snapshot/files.ts";
+import {
+  readJson,
+  readJsonLines,
+  replaceDirectory,
+  writeGzip,
+  writeJson,
+  writeJsonLines,
+} from "../snapshot/files.ts";
 import { readSnapshot, type Snapshot } from "../snapshot/snapshot.ts";
 
 /** 「スナップショット＋計算式の版」で識別する計算の結果。 */
@@ -134,15 +141,13 @@ function* overallCsv({ people }: RankingResult): Iterable<string> {
 }
 
 /** 言語別の順位のCSVを、言語、順位、GitHub名の順に1行ずつ作る。 */
-function* languageCsv({ formula, people }: RankingResult): Iterable<string> {
+function* languageCsv(result: RankingResult): Iterable<string> {
   yield csvLine(["language", "rank", "login", "points"]);
-  for (const { id } of formula.languages) {
-    const entries = people.flatMap(({ login, byLanguage }) => {
-      const entry = byLanguage[id];
-      return entry ? [{ login, ...entry }] : [];
-    });
-    entries.sort((a, b) => a.rank - b.rank || compareText(a.login.toLowerCase(), b.login.toLowerCase()));
-    for (const { rank, login, points } of entries) yield csvLine([id, rank, login, formatPoints(points)]);
+  for (const { id } of result.formula.languages) {
+    for (const { login, byLanguage } of languagePeople(result, id)) {
+      const { rank, points } = byLanguage[id]!;
+      yield csvLine([id, rank, login, formatPoints(points)]);
+    }
   }
 }
 
@@ -181,32 +186,29 @@ function* ossCsv({ oss }: RankingResult): Iterable<string> {
 /**
  * 結果を、読み戻すためのファイルと公開用のファイルにして、新しいフォルダへ書く。
  * 途中で止まっても半端な結果が残らないように、隣の一時フォルダへ書いてから改名する。
+ * すでにあるフォルダは置き換えない。
  * @see ../../../docs/specification/v0.2/main.ja.md 公開するデータ
  * @see ./calculate.test.ts
  */
 export async function writeResult(directory: string, result: RankingResult): Promise<void> {
   if (existsSync(directory)) throw new Error(`すでにあります：${directory}`);
 
-  const temporary = `${directory}.tmp`;
-  await rm(temporary, { recursive: true, force: true });
-  await mkdir(temporary, { recursive: true });
-
   const { id, formula, overrides, excluded, merged, unmapped, unavailable, partial, automation } = result;
-  await writeJsonLines(join(temporary, "result.jsonl.gz"), resultRows(result));
-  await writeGzip(join(temporary, "ranking-all.csv.gz"), overallCsv(result));
-  await writeGzip(join(temporary, "ranking-by-language.csv.gz"), languageCsv(result));
-  await writeGzip(join(temporary, "oss.csv.gz"), ossCsv(result));
-  await writeJson(join(temporary, "lists.json"), {
-    excluded,
-    merged,
-    unmapped,
-    unavailable,
-    partial,
-    automation,
+  await replaceDirectory(directory, async (temporary) => {
+    await writeJsonLines(join(temporary, "result.jsonl.gz"), resultRows(result));
+    await writeGzip(join(temporary, "ranking-all.csv.gz"), overallCsv(result));
+    await writeGzip(join(temporary, "ranking-by-language.csv.gz"), languageCsv(result));
+    await writeGzip(join(temporary, "oss.csv.gz"), ossCsv(result));
+    await writeJson(join(temporary, "lists.json"), {
+      excluded,
+      merged,
+      unmapped,
+      unavailable,
+      partial,
+      automation,
+    });
+    await writeJson(join(temporary, "manifest.json"), { id, formula, overrides });
   });
-  await writeJson(join(temporary, "manifest.json"), { id, formula, overrides });
-
-  await rename(temporary, directory);
 }
 
 /**

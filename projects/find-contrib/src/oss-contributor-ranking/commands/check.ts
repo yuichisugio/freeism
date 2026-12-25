@@ -2,14 +2,14 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
-import { compareText, selectCandidates, type Exclusion } from "../core/candidates.ts";
-import { table } from "../core/compare.ts";
+import { selectCandidates, type Exclusion } from "../core/candidates.ts";
+import { languagePeople, table } from "../core/compare.ts";
 import { languageBudgets } from "../core/formula.ts";
 import type { OssScore, PersonScore } from "../core/score.ts";
 import { candidatesToFetch, type Merge } from "../core/targets.ts";
-import type { Language } from "../core/types.ts";
+import type { Language, Overrides } from "../core/types.ts";
 import { readSnapshot, type Snapshot } from "../snapshot/snapshot.ts";
-import { calculate, readResult, rootDirectory, type RankingResult } from "./calculate.ts";
+import { calculate, readOverrides, readResult, rootDirectory, type RankingResult } from "./calculate.ts";
 
 /** 不合格の理由と、目で確かめる一覧。 */
 export type CheckReport = { failures: string[]; reviewMarkdown: string };
@@ -119,7 +119,7 @@ function checkRecalculation(snapshot: Snapshot, result: RankingResult): string[]
 
   return isDeepStrictEqual({ ...recalculated, id: result.id }, result)
     ? []
-    : ["スナップショットから計算し直した結果と違う。計算をやり直す"];
+    : ["スナップショットから計算し直した結果と一致しません。計算をやり直してください"];
 }
 
 // --------------------------------------------------
@@ -215,7 +215,8 @@ function mergedTable(
 }
 
 /** 全体と言語別の上位の人を、判定の理由と一緒に並べる。 */
-function peopleSections({ accounts }: Snapshot, { formula, people }: RankingResult): string[] {
+function peopleSections({ accounts }: Snapshot, result: RankingResult): string[] {
+  const { formula, people } = result;
   const reasons = new Map(accounts.map(({ login, reason }) => [login.toLowerCase(), reason]));
 
   /** 順位の順の人の表を作る。 */
@@ -234,12 +235,7 @@ function peopleSections({ accounts }: Snapshot, { formula, people }: RankingResu
     `### 全体の上位${REVIEW_OVERALL_COUNT.toLocaleString("en-US")}人`,
     peopleTable(people.slice(0, REVIEW_OVERALL_COUNT)),
     ...formula.languages.flatMap(({ id, label }) => {
-      const entries = people
-        .flatMap(({ login, byLanguage }) => {
-          const entry = byLanguage[id];
-          return entry ? [{ login, ...entry }] : [];
-        })
-        .sort((a, b) => a.rank - b.rank || compareText(a.login.toLowerCase(), b.login.toLowerCase()));
+      const entries = languagePeople(result, id).map(({ login, byLanguage }) => ({ login, ...byLanguage[id]! }));
 
       return entries.length === 0
         ? []
@@ -287,18 +283,36 @@ export function checkResult(snapshot: Snapshot, result: RankingResult): CheckRep
 // --------------------------------------------------
 
 /**
+ * 結果に入っている上書きが、今の一覧と同じかを確かめる。
+ * 一覧から名前を消して計算し直していない結果には、名前が残る。
+ */
+function checkOverrides({ overrides }: RankingResult, current: Overrides): string[] {
+  return isDeepStrictEqual(overrides, current)
+    ? []
+    : ["結果の上書きの一覧が、今のconfig/overrides.jsonと違います。計算をやり直してください"];
+}
+
+/**
  * results/rankings/の結果を確かめて、同じフォルダにreview.mdを書く。
  * 不合格があれば、終了コードを1にする。
  * @see ../cli.ts
  */
-export async function checkCommand(id: string): Promise<void> {
-  const directory = join(rootDirectory, "results/rankings", id);
+export async function checkCommand(
+  id: string,
+  {
+    resultsDirectory = join(rootDirectory, "results"),
+    overridesPath = join(rootDirectory, "config/overrides.json"),
+  }: { resultsDirectory?: string; overridesPath?: string } = {},
+): Promise<void> {
+  const directory = join(resultsDirectory, "rankings", id);
   const result = await readResult(directory);
   // 結果の識別子は「スナップショット-版」か「スナップショット-版-改訂」の形。
   const snapshotId = result.id.slice(0, result.id.lastIndexOf(`-${result.formula.version}`));
-  const snapshot = await readSnapshot(join(rootDirectory, "results/snapshots", snapshotId));
+  const snapshot = await readSnapshot(join(resultsDirectory, "snapshots", snapshotId));
 
-  const { failures, reviewMarkdown } = checkResult(snapshot, result);
+  const report = checkResult(snapshot, result);
+  const failures = [...checkOverrides(result, await readOverrides(overridesPath)), ...report.failures];
+  const { reviewMarkdown } = report;
   const path = join(directory, "review.md");
   await writeFile(path, reviewMarkdown);
   console.log(path);

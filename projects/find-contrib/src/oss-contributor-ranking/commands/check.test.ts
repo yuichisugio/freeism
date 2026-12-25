@@ -1,15 +1,15 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { activity, formula, noOverrides, pkg } from "../core/testing.ts";
 import { createAutomationFilter } from "../core/accounts.ts";
 import { redactSnapshot } from "../snapshot/redact.ts";
 import { sampleSnapshot } from "../snapshot/sample.ts";
-import type { Snapshot } from "../snapshot/snapshot.ts";
+import { writeSnapshot, type Snapshot } from "../snapshot/snapshot.ts";
 import { calculate, readResult, writeResult } from "./calculate.ts";
-import { checkResult } from "./check.ts";
+import { checkCommand, checkResult } from "./check.ts";
 
 /** 計算してから確認する。 */
 function check(snapshot: Snapshot, overrides = noOverrides) {
@@ -59,7 +59,7 @@ describe("非表示の一覧の適用", () => {
 });
 
 describe("計算し直した結果との一致", () => {
-  const stale = "スナップショットから計算し直した結果と違う。計算をやり直す";
+  const stale = "スナップショットから計算し直した結果と一致しません。計算をやり直してください";
 
   it("書いて読み戻した改訂の結果は合格にする", async () => {
     const directory = await mkdtemp(join(tmpdir(), "check-"));
@@ -81,6 +81,48 @@ describe("計算し直した結果との一致", () => {
     );
 
     expect(checkResult(redacted, result).failures).toEqual([stale]);
+  });
+});
+
+describe("checkコマンドの上書きの一覧", () => {
+  afterEach(() => {
+    process.exitCode = undefined;
+    vi.restoreAllMocks();
+  });
+
+  const listed = { ...noOverrides, human: [{ login: "carol-x", reason: "理由" }] };
+
+  /** listedの上書きで計算した結果を、今の上書きの一覧と比べて確かめ、標準エラーの内容を返す。 */
+  async function run(current: typeof noOverrides): Promise<string> {
+    const directory = await mkdtemp(join(tmpdir(), "check-"));
+    const result = calculate(sampleSnapshot, formula, listed);
+    await writeSnapshot(join(directory, "snapshots", sampleSnapshot.manifest.id), sampleSnapshot);
+    await writeResult(join(directory, "rankings", result.id), result);
+    const overridesPath = join(directory, "overrides.json");
+    await writeFile(overridesPath, JSON.stringify(current));
+    const errors: string[] = [];
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation((line: string) => void errors.push(line));
+
+    await checkCommand(result.id, { resultsDirectory: directory, overridesPath });
+    await rm(directory, { recursive: true });
+
+    return errors.join("\n");
+  }
+
+  it("結果の上書きが今の一覧と同じなら合格にする", async () => {
+    expect(await run(listed)).toBe("");
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  it("今の一覧から名前を消して計算し直していなければ、名前を出さずに不合格にする", async () => {
+    const errors = await run(noOverrides);
+
+    expect(errors).toContain(
+      "結果の上書きの一覧が、今のconfig/overrides.jsonと違います。計算をやり直してください",
+    );
+    expect(errors).not.toContain("carol-x");
+    expect(process.exitCode).toBe(1);
   });
 });
 

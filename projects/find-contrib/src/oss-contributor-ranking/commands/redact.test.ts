@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { activity, formula, noOverrides, pkg } from "../core/testing.ts";
 import { sampleSnapshot } from "../snapshot/sample.ts";
 import { readSnapshot, writeSnapshot, type Snapshot } from "../snapshot/snapshot.ts";
-import { readHiddenList, redactDirectory } from "./redact.ts";
+import { applyHiddenList, readHiddenList, redactDirectory } from "./redact.ts";
 
 let directory: string;
 beforeEach(async () => {
@@ -105,7 +105,9 @@ describe("redactDirectory", () => {
 
     const { output } = await redact(sampleSnapshot, ["release-bot", "CAROL-X", "nobody"], overrides);
 
-    expect(output).toContain("一覧の人が2件あります。上書きの一覧からも名前を消してください");
+    expect(output).toContain(
+      "一覧の人が2件あります。すべてのスナップショットに適用した後で、上書きの一覧からも名前を消し、計算し直してください",
+    );
     expect(output.toLowerCase()).not.toContain("release-bot");
     expect(output.toLowerCase()).not.toContain("carol-x");
   });
@@ -117,5 +119,27 @@ describe("redactDirectory", () => {
     expect(output).toContain("統合しなくなった組：php o/part → o/whole");
     expect(output).toContain("merge");
     expect(output).not.toContain("author0");
+  });
+});
+
+describe("applyHiddenList", () => {
+  it("自動化かを判定できない人がいれば、名前を含まない例外で止める", () => {
+    // 上書きにあった人は判定がないので、上書きから先に消すとこうなる。
+    const snapshot = {
+      ...sampleSnapshot,
+      activities: new Map([["o/x", activity("o/x", { "Carol-Bot": 1 })]]),
+    };
+
+    let error: Error | undefined;
+    try {
+      applyHiddenList(snapshot, ["carol-bot"], formula, noOverrides, () => {});
+    } catch (reason) {
+      error = reason as Error;
+    }
+
+    expect(error!.message).toContain("自動化かを判定できない人がいます");
+    expect(error!.message).toContain("元に戻して");
+    expect(error!.message.toLowerCase()).not.toContain("carol");
+    expect(error!.cause).toBeUndefined();
   });
 });

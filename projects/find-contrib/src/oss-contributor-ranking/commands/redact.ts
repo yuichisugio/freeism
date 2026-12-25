@@ -63,6 +63,7 @@ function hiddenSummary({ activities }: Snapshot, logins: string[]): string {
 /**
  * スナップショットから一覧の人を除き、件数を知らせる。
  * 上書きの一覧は結果と公開リポジトリに入るので、一覧の人があれば消すように案内する。
+ * @throws 一覧に、自動化かを判定できない人がいるとき。
  * 出力には名前を含めない。
  * @see ../../../docs/specification/v0.2/main.ja.md 個人情報と非表示の依頼
  * @see ./redact.test.ts
@@ -85,11 +86,22 @@ export function applyHiddenList(
   if (overridden.size > 0) {
     log(
       `config/overrides.jsonのautomationかhumanに、一覧の人が${overridden.size}件あります。` +
-        "上書きの一覧からも名前を消してください",
+        "すべてのスナップショットに適用した後で、上書きの一覧からも名前を消し、計算し直してください",
     );
   }
 
-  return redactSnapshot(snapshot, logins, createAutomationFilter(snapshot.accounts, overrides, formula));
+  const isAutomation = createAutomationFilter(snapshot.accounts, overrides, formula);
+  return redactSnapshot(snapshot, logins, (login) => {
+    try {
+      return isAutomation(login);
+    } catch {
+      // 元の例外の文には名前があるので、causeにも残さない。
+      throw new Error(
+        "一覧に、自動化かを判定できない人がいます。" +
+          "上書きの一覧（config/overrides.json）から先に名前を消した場合は、元に戻してから実行してください",
+      );
+    }
+  });
 }
 
 // --------------------------------------------------

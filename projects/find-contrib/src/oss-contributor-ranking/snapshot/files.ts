@@ -1,5 +1,5 @@
 import { createReadStream, createWriteStream } from "node:fs";
-import { readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { pipeline } from "node:stream";
 import { pipeline as pipelinePromise } from "node:stream/promises";
 import { createGunzip, createGzip } from "node:zlib";
@@ -16,6 +16,24 @@ async function replaceFile(path: string, write: (temporary: string) => Promise<v
   const temporary = `${path}.tmp`;
   await write(temporary);
   await rename(temporary, path);
+}
+
+/**
+ * 隣の一時フォルダへ全部書いてから、フォルダを入れ替える。
+ * 途中で止まっても、既存のフォルダに新旧のファイルが混ざらない。
+ * 前に残った一時フォルダは、消してから使う。
+ * @see ./snapshot.test.ts
+ */
+export async function replaceDirectory(
+  directory: string,
+  write: (temporary: string) => Promise<void>,
+): Promise<void> {
+  const temporary = `${directory}.tmp`;
+  await rm(temporary, { recursive: true, force: true });
+  await mkdir(temporary, { recursive: true });
+  await write(temporary);
+  await rm(directory, { recursive: true, force: true });
+  await rename(temporary, directory);
 }
 
 /**

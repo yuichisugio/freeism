@@ -55,4 +55,23 @@ describe("writeSnapshot", () => {
 
     expect(await readSnapshot(directory)).toEqual(replaced);
   });
+
+  it("途中で止まれば既存の内容を残し、次の実行は成功する", async () => {
+    const target = join(directory, "2027-01-15");
+    await writeSnapshot(target, sampleSnapshot);
+    // 最後に書くaccountsで、JSONにできない値を使って止める。
+    const broken = {
+      ...sampleSnapshot,
+      packages: [],
+      accounts: [{ login: "x", id: 1n as unknown as number, verdict: "human" as const, reason: "理由" }],
+    };
+
+    await expect(writeSnapshot(target, broken)).rejects.toThrow("BigInt");
+    expect(await readSnapshot(target)).toEqual(sampleSnapshot);
+
+    const replaced = { ...sampleSnapshot, packages: [] };
+    await writeSnapshot(target, replaced);
+    expect(await readSnapshot(target)).toEqual(replaced);
+    expect(await readdir(directory)).toEqual(["2027-01-15"]);
+  });
 });

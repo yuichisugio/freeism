@@ -1,8 +1,7 @@
-import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 
 import type { AccountVerdict, GoUsage, PackageRecord, RepositoryActivity } from "../core/types.ts";
-import { readJson, readJsonLines, writeJson, writeJsonLines } from "./files.ts";
+import { readJson, readJsonLines, replaceDirectory, writeJson, writeJsonLines } from "./files.ts";
 
 /**
  * 計算の入力。
@@ -40,19 +39,20 @@ const files = {
 
 /**
  * スナップショットをフォルダへ書く。
- * 既存のファイルは置き換える。
+ * 既存のフォルダは、全部書き終わってから置き換える。
  * @see ../../../docs/specification/v0.2/main.ja.md 公開するデータ
  * @see ./snapshot.test.ts
  */
 export async function writeSnapshot(directory: string, snapshot: Snapshot): Promise<void> {
-  await mkdir(directory, { recursive: true });
-
   const goUsage = Object.entries(snapshot.goUsage).map(([module, usage]) => ({ module, ...usage }));
-  await writeJson(join(directory, files.manifest), snapshot.manifest);
-  await writeJsonLines(join(directory, files.packages), snapshot.packages);
-  await writeJsonLines(join(directory, files.activities), snapshot.activities.values());
-  await writeJsonLines(join(directory, files.goUsage), goUsage);
-  await writeJsonLines(join(directory, files.accounts), snapshot.accounts);
+
+  await replaceDirectory(directory, async (temporary) => {
+    await writeJson(join(temporary, files.manifest), snapshot.manifest);
+    await writeJsonLines(join(temporary, files.packages), snapshot.packages);
+    await writeJsonLines(join(temporary, files.activities), snapshot.activities.values());
+    await writeJsonLines(join(temporary, files.goUsage), goUsage);
+    await writeJsonLines(join(temporary, files.accounts), snapshot.accounts);
+  });
 }
 
 /** 1行1件のファイルを、配列にして読む。 */
