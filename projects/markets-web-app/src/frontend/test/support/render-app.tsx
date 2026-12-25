@@ -70,9 +70,14 @@ export function recordPageLoads(): string[] {
   return loads;
 }
 
-/** Better Authのクライアントは、前のテストのセッションを持ち続けるため、読み込み前に戻す。 */
+/**
+ * Better Authのクライアントは、前のテストのセッションを持ち続けるため、読み込み前に戻す。
+ * 購読がなくなると、約1秒後に`window`を使う後片付けが動き、テスト環境が先に消えていると例外になる。
+ * そのため、テストのファイルが終わるまで購読を続ける。
+ */
 function resetSession() {
   const { session } = authClient.$store.atoms;
   session!.set({ ...session!.get(), data: null, error: null, isPending: true });
   authClient.$store.notify("$sessionSignal");
+  session!.listen(() => {});
 }
