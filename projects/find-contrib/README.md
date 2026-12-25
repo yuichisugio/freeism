@@ -1,168 +1,80 @@
-# freeism-find-contrib
-
-- [freeism-find-contrib](#freeism-find-contrib)
-  - [言語](#言語)
-  - [概要](#概要)
-  - [ファイル構造](#ファイル構造)
-  - [方式（いずれかを選択）](#方式いずれかを選択)
-  - [共通の前提条件](#共通の前提条件)
-  - [セットアップ（共通）](#セットアップ共通)
-  - [UI: 共通の使い方（Step by Step）](#ui-共通の使い方step-by-step)
-  - [ロジック: 共通の出力仕様](#ロジック-共通の出力仕様)
-  - [出力先](#出力先)
-  - [リンク](#リンク)
-
-## 言語
+# find-contrib
 
 [English](docs/README.en.md) | 日本語（本ページ）
 
-## 概要
+貢献を見つけ、貢献度を算出するツールをまとめたプロジェクト。
 
-- 指定した OSS リポジトリが依存しているライブラリ群を取得し、共通 JSON 形式で出力します。
-- 取得方式は 2 種類（切り替え可能）。共通の使い方は本書、各方式の詳細は各 `document.md` を参照してください。
+## 仕様
 
-## ファイル構造
+| 版   | 内容                                           | 文書                                                                                       |
+| ---- | ---------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| v0.1 | 1つのOSSの依存関係と貢献度を調べるCLI          | [貢献の発見](docs/specification/v0.1/find.ja.md)、[貢献度の算出](docs/specification/v0.1/calc.ja.md) |
+| v0.2 | 主要なOSSの貢献者を網羅的に評価するランキング  | [OSS貢献ランキング](docs/specification/v0.2/main.ja.md)                                    |
 
-- 取得方式ごとにフォルダ分割
-- 各方式ディレクトリ直下に配置
-  1. 実行する `main.sh`
-  2. 出力結果が入る `results/`
-  3. 方式ごとの説明 `document.md`
+## フォルダ構造
 
+| フォルダ                     | 役割                                                   | 状態                                                                     |
+| ---------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------ |
+| `src/software-dependencies/` | 指定したOSSが依存するOSSを見つける                     | GitHub SBOMに対応。パッケージファイルとパッケージマネージャーのAPIは未実装 |
+| `src/software-contributor/`  | 指定したOSSの貢献者を見つける                          | 未実装                                                                   |
+| `src/designated-oss-growth/` | 評価軸「指定OSSの発展」への貢献度を算出する            | 開発者・依存OSS・記事に対応                                              |
+| `src/oss-industry-growth/`   | 評価軸「OSS業界全体の発展」への貢献度を算出する        | OSS単位に対応。開発者単位は未実装                                        |
+| `src/support-user-work/`     | 貢献するために使ったソフトウェアなどを評価する         | 未実装                                                                   |
+
+貢献度を算出するフォルダは「評価軸 → 評価対象ごとの評価ロジック → データ取得 / データ加工 / 貢献度の算出」の順に分ける。
+
+## 前提条件
+
+- bashが動く環境（macOS / Linux）
+- `curl`、`jq`、`gh`（`gh auth login`で認証しておく）
+
+ツールごとの追加の条件は、各フォルダの`document.md`または`document/`に書く。
+
+## 使い方
+
+依存するOSSを見つける。
+
+```shell
+./src/software-dependencies/main.sh --owner ryoppippi --repo ccusage
 ```
-freeism-find-contrib/
-  ├─ github-osi/
-  │   ├─ main.sh
-  │   ├─ results/
-  │   └─ document.md
-  ├─ github-sbom/
-  │   ├─ main.sh
-  │   ├─ results/
-  │   └─ document.md
-  └─ libraries.io/
-      ├─ main.sh
-      ├─ results/
-      └─ document.md
+
+結果は`src/software-dependencies/results/{実行日時}/result.json`に入る。
+
+指定したOSSへの、開発者ごとの貢献度を算出する。
+
+```shell
+./src/designated-oss-growth/github-developer-contrib/main.sh -u https://github.com/ryoppippi/ccusage -s 2024-01-01 -un 2024-03-31
 ```
 
-## 方式（いずれかを選択）
+結果は、その評価ロジックのフォルダの`results/`に入る。
+ほかの評価ロジックも、各フォルダの`main.sh`を実行する。
 
-- GitHub API + Google Open Source Insights(deps.dev)
-  - `github-osi/main.sh`
-  - GitHub SBOM API と deps.dev を組み合わせて解決
-- GitHub SBOM API（purl 抽出）
-  - `github-sbom/main.sh`
-  - GitHub Dependency Graph SBOM から purl を抽出して整形（`owner` は省略、`repo` はネームスペース込み、`purl` を追加）
-- Libraries.io API
-  - `libraries.io/main.sh`
-  - Libraries.io の API から依存とリポジトリ情報を収集
+### 依存するOSSの出力形式
 
-## 共通の前提条件
+```json
+{
+  "meta": {
+    "createdAt": "2025-08-20T00:00:00Z",
+    "specified-oss": { "owner": "ryoppippi", "Repository": "ccusage" }
+  },
+  "data": [{ "host": "cargo", "repo": "adler2", "purl": "pkg:cargo/adler2@2.0.1" }]
+}
+```
 
-- bash が動作する環境（macOS / Linux）
-- 以下のコマンドが利用可能であること
-  - 必須: `curl`, `jq`
-  - 方式別に追加要件あり（詳細は各 `document.md`）
-    - GitHub + deps.dev 方式: `gh`（GitHub CLI, 認証必須）, `sed`, `awk`, `tr`（URL 正規化で使用）, `fzf` は任意（結果削除 UI）
-    - GitHub SBOM 方式: `gh`（GitHub CLI, 認証必須）
-    - Libraries.io 方式: 環境変数に API キーを設定（`LIBRARIES_IO_API_KEY` または `LIBRARIES_API_KEY`）
+## v0.1の設計で気を付けたこと
 
-## セットアップ（共通）
+1. 疎結合
+   - 評価軸、評価ロジック、データ取得元を、いつでも差し替えられるようにする。
+   - 評価軸や評価ロジックのフォルダを消しても、ほかは動くようにする。冗長さより疎結合を優先する。
+2. 簡潔さ
+   - より多くの人に理解してもらうため、必要最小限の短いコードにする。
+3. シェルスクリプト
+   - どの言語を学ぶ人でも読みやすく、環境構築が楽で、要件が変わってもすぐ直せる。
 
-1. 実行権限を付与
-   ```bash
-   chmod +x ./github-sbom/main.sh
-   chmod +x ./github-osi/main.sh
-   chmod +x ./libraries.io/main.sh
-   ```
-2. 方式別の前提条件を満たす
-   - GitHub CLI 認証や API キー設定など。詳細は各 `document.md` を参照。
+評価にはアサインも含まれるため、評価されるリポジトリでは`.github/CODEOWNERS`を設定し、レビュアーを自動で割り当てることを勧める。
 
-## UI: 共通の使い方（Step by Step）
+## 参考
 
-1. 方式を選ぶ（`github-osi` / `github-sbom` / `libraries.io`）
-2. 引数を決める
-   - GitHub + deps.dev 方式: `OWNER REPO`
-   - GitHub SBOM 方式: `OWNER REPO`
-   - Libraries.io 方式: `OWNER REPO SERVICE`（`github|gitlab|bitbucket`）
-3. 実行例
-   - GitHub + deps.dev 方式
-     ```bash
-     ./github-osi/main.sh ryoppippi ccusage
-     ```
-   - GitHub SBOM 方式
-     ```bash
-     ./github-sbom/main.sh ryoppippi ccusage
-     ```
-   - Libraries.io 方式
-     ```bash
-     ./libraries.io/main.sh yoshiko-pg difit github
-     ```
-4. 完了メッセージのパスに出力（詳細は下記「出力先」）
-
-より詳しいオプションや注意点は各 `document.md` を参照してください。
-
-## ロジック: 共通の出力仕様
-
-- 2 種類のファイルを出力
-  - raw データ: 取得元 API の生データ
-  - formatted データ: 共通スキーマの JSON
-
-- 共通 JSON スキーマ（例）
-  - 基本: `host`,`repo` は必須
-  - 方式別の差分:
-    - GitHub SBOM 方式: `owner` は出力しない、`purl` を追加（`repo` はネームスペース込み）
-    - 上記以外の方式: `owner` と `repo` を分離、任意で `package_manager_url`,`repository_url`,`homepage` を付与
-
-  ```json
-  {
-  	"meta": {
-  		"createdAt": "2025-08-20",
-  		"specified-oss": {
-  			"owner": "ryoppippi",
-  			"Repository": "ccusage"
-  		}
-  	},
-  	"data": [
-  		{
-  			"host": "gitlab.com",
-  			"owner": "group",
-  			"repo": "lib-b"
-  		},
-  		{
-  			"host": "github.com",
-  			"owner": "acme",
-  			"repo": "lib-a",
-  			"package_manager_url": "pack-D",
-  			"homepage": "page-p",
-  			"repository_url": "git/e"
-  		}
-  	]
-  }
-  ```
-
-  - GitHub SBOM 方式の最小例
-    ```json
-    {
-    	"meta": { "createdAt": "2025-08-20", "specified-oss": { "owner": "ryoppippi", "Repository": "ccusage" } },
-    	"data": [{ "host": "github.com", "repo": "acme/lib-a", "purl": "pkg:github/acme/lib-a@1.2.3" }]
-    }
-    ```
-
-## 出力先
-
-- GitHub + deps.dev 方式
-  - `github-osi/results/{OWNER}_{REPO}/raw-data/*.json`
-  - `github-osi/results/{OWNER}_{REPO}/formatted-data/output_*.json`
-- GitHub SBOM 方式
-  - `github-sbom/results/{OWNER}_{REPO}/raw-data/raw_*.json`
-  - `github-sbom/results/{OWNER}_{REPO}/formatted-data/result_*.json`
-- Libraries.io 方式
-  - `libraries.io/results/{OWNER}-{REPO}-{SERVICE}/raw-data/**/*.json`
-  - `libraries.io/results/{OWNER}-{REPO}-{SERVICE}/formatted-data/dependency_*.json`
-
-## リンク
-
-- GitHub Dependency Graph SBOM: `https://docs.github.com/ja/rest/dependency-graph/sboms`
-- Google Open Source Insights(deps.dev): `https://github.com/google/deps.dev?tab=readme-ov-file#data`
-- Libraries.io API: `https://libraries.io/api`
+- [GitHub Dependency Graph SBOM](https://docs.github.com/ja/rest/dependency-graph/sboms)
+- [Google Open Source Insights（deps.dev）](https://github.com/google/deps.dev?tab=readme-ov-file#data)
+- [Libraries.io API](https://libraries.io/api)

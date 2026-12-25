@@ -27,8 +27,7 @@
 | [`projects/markets-web-app/`](./projects/markets-web-app/) | `markets.freeism.app` frontend/backend specs and implementation plan                            |
 | [`projects/web-app/`](./projects/web-app/)                 | Legacy Next.js implementation retained until the v0.2 cutover                                   |
 | [`docs/web-app/`](./docs/web-app/)                         | Cross-app architecture, authentication, API, security, and migration manifest                   |
-| [`projects/calc-contrib/`](./projects/calc-contrib/)       | Software that calculates contribution scores                                                    |
-| [`projects/find-contrib/`](./projects/find-contrib/)       | Software that fetches dependencies                                                              |
+| [`projects/find-contrib/`](./projects/find-contrib/)       | Software that finds contributions and calculates contribution scores                           |
 
 ```
 freeism/
@@ -42,8 +41,7 @@ freeism/
     ├── points-web-app/       # points.freeism.app
     ├── markets-web-app/      # markets.freeism.app
     ├── web-app/              # Legacy app until v0.2 cutover
-    ├── calc-contrib/         # Contribution calculation
-    └── find-contrib/         # Dependency fetching
+    └── find-contrib/         # Finding and scoring contributions
 ```
 
 ## Release workflow

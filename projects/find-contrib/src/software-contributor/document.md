@@ -6,4 +6,4 @@
 
 ## 仕様
 
-- GitHub については、<a href="https://github.com/yuichisugio/freeism-calc-contrib">freeism-calc-contrib</a>に貢献した開発者の調査と評価を一貫しているコードを実装済み
+- GitHub については、[`src/designated-oss-growth/github-developer-contrib`](../designated-oss-growth/github-developer-contrib/)に貢献した開発者の調査と評価を一貫しているコードを実装済み

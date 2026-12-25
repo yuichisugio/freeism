@@ -1,6 +1,6 @@
-# freeism-calc-contrib
+# 貢献度の算出の仕様書
 
-- [freeism-calc-contrib](#freeism-calc-contrib)
+- [貢献度の算出の仕様書](#貢献度の算出の仕様書)
   - [v0.1](#v0.1)
     - [プロトタイプの設計](#プロトタイプの設計)
     - [「OSS業界全体の発展」パッケージ（GitHub API）](#oss業界全体の発展パッケージgithub-api)
@@ -62,7 +62,7 @@
 
 - 説明
   - GitHub API で取れる範囲の「OSS 業界全体の発展」パッケージの貢献度を算出するプロトタイプの CLI
-  - https://github.com/yuichisugio/freeism-calc-contrib/tree/main/src/oss-industry-growth/github-oss-contrib
+  - [`src/oss-industry-growth/github-oss-contrib`](../../../src/oss-industry-growth/github-oss-contrib/)
 
 - 「OSS 業界全体の発展」をプロトタイプのパッケージとして設定する理由
   1.  無料主義を説明するうえで、比較的簡単にデータを取得でき、目標への貢献を分析できる
@@ -99,7 +99,7 @@
 
 - 説明
   - GitHub API で取れる範囲の「指定 OSS の発展」パッケージの貢献度を算出するプロトタイプの CLI
-  - https://github.com/yuichisugio/freeism-calc-contrib/tree/main/src/designated-oss-growth/github-developer-contrib
+  - [`src/designated-oss-growth/github-developer-contrib`](../../../src/designated-oss-growth/github-developer-contrib/)
 
 - 全体の計算ロジック
   - 説明

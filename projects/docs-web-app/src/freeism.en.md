@@ -10592,20 +10592,16 @@ We want to draw on the methods below as references for the "right to non-interfe
 
 ## Related Tools
 
-1. `calc-contrib`
-   - `projects/calc-contrib` in the `freeism` repository
-   - Contribution calculation
-   - Prototype of the `contribution-reward mechanism`
-2. `find-contrib`
+1. `find-contrib`
    - `projects/find-contrib` in the `freeism` repository
-   - Dependency detection
-   - Prototype of the `contribution-detection mechanism`
-3. `points-web-app`
+   - Contribution detection and contribution calculation
+   - Prototype of the `contribution-detection mechanism` and the `contribution-reward mechanism`
+2. `points-web-app`
    - `projects/points-web-app` in the `freeism` repository
    - `points.freeism.app` for point grants, evaluation criteria, and balances
-4. `markets-web-app`
+3. `markets-web-app`
    - `projects/markets-web-app` in the `freeism` repository
    - `markets.freeism.app` for Auctions containing item details
-5. `web-app` (legacy)
+4. `web-app` (legacy)
    - `projects/web-app` in the `freeism` repository
    - Legacy monolith retained until the v0.2 cutover

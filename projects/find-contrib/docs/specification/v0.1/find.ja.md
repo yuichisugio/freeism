@@ -1,6 +1,6 @@
-# # freeism-find-contribの仕様書
+# 貢献の発見の仕様書
 
-- [# freeism-find-contribの仕様書](#-freeism-find-contribの仕様書)
+- [貢献の発見の仕様書](#貢献の発見の仕様書)
   - [v0.1](#v0.1)
   - [v2](#v2)
 

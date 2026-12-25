@@ -1,6 +1,6 @@
 ---
 name: バグ報告（find-contrib）
-about: 依存取得ツール（find-contrib）の不具合を報告する
+about: 貢献の発見・貢献度の算出（find-contrib）の不具合を報告する
 title: '[find-contrib] '
 labels: 'bug'
 assignees: ''
@@ -8,7 +8,11 @@ assignees: ''
 
 ## 不具合の概要
 
-## 再現手順
+## 再現手順・入力データ
+
+<!-- スクリプト名、コマンド、サンプル入力（マスク可） -->
+
+## 期待する出力と実際の出力
 
 ## 対象パッケージまたはレジストリ（任意）
 

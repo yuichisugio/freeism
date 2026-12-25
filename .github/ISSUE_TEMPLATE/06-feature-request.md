@@ -12,7 +12,6 @@ assignees: ''
 
 - [ ] web-app
 - [ ] documentation
-- [ ] calc-contrib
 - [ ] find-contrib
 - [ ] リポジトリ全体 / その他（具体的に）
 

@@ -31,8 +31,7 @@ freeism/
     ├── points-web-app/       # points.freeism.app
     ├── markets-web-app/      # markets.freeism.app
     ├── web-app/              # v0.2切替まで保持する旧実装
-    ├── calc-contrib/         # 貢献度の算出
-    └── find-contrib/         # 依存関係の取得
+    └── find-contrib/         # 貢献の発見と貢献度の算出
 ```
 
 | パス(README.md)                                                      | 説明                              |
@@ -43,8 +42,7 @@ freeism/
 | [`projects/markets-web-app/`](../projects/markets-web-app/README.md) | Markets Web アプリ                |
 | [`docs/web-app/`](./web-app/README.md)                               | Web アプリ横断仕様                |
 | [`projects/web-app/`](../projects/web-app/README.md)                 | v0.2切替まで保持する旧Next.js実装 |
-| [`projects/calc-contrib/`](../projects/calc-contrib/README.md)       | 貢献度を算出するソフトウェア      |
-| [`projects/find-contrib/`](../projects/find-contrib/README.md)       | 依存関係を取得するソフトウェア    |
+| [`projects/find-contrib/`](../projects/find-contrib/README.md)       | 貢献を見つけ、貢献度を算出するソフトウェア |
 
 ## 初期設定
 
