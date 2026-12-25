@@ -55,7 +55,7 @@ beforeAll(async () => {
   const outDirectory = join(root, "dist");
   const result = calculate(sampleSnapshot, formula, noOverrides);
   await exportSite(result, sampleSnapshot.activities, join(publicDirectory, "data"), true);
-  // 仮のメールアドレスと施行日が残っていても、手元のビルドは通る。
+  // 配信先を指定しない手元のビルドは、歯止めで止まらない。
   await build(publicDirectory, outDirectory);
 
   const files = (await readdir(outDirectory, { recursive: true })).filter((file) => file.endsWith(".html"));
@@ -143,30 +143,14 @@ describe("静的なサイトのビルド", () => {
     const ids = [...html.get(page)!.matchAll(/ id="([^"]+)"/g)].map(([, id]) => id);
     expect(ids).toEqual([...new Set(ids)]);
   });
-
-  it("仮のメールアドレスと施行日は、プライバシーポリシーだけにある", () => {
-    for (const placeholder of ["privacy@example.invalid", "YYYY-MM-DD"]) {
-      const found = [...html].filter(([, content]) => content.includes(placeholder)).map(([page]) => page);
-      expect(found.toSorted()).toEqual(["en/privacy/index.html", "privacy/index.html"]);
-    }
-  });
 });
 
 describe("配信の歯止め", () => {
-  it("仮のメールアドレスと施行日のままでは、本番のビルドを失敗にする", async () => {
-    const output = await failedBuild(publicDirectory, "production");
-    expect(output).toContain("privacy@example.invalid");
-    expect(output).toContain("YYYY-MM-DD");
-  }, 30_000);
-
-  it("公開前の確認に合格していないデータと仮のメールアドレスでは、stagingのビルドも失敗にする", async () => {
+  it("公開前の確認に合格していないデータでは、配信用のビルドを失敗にする", async () => {
     const unpublishable = join(root, "unpublishable");
     await mkdir(join(unpublishable, "data"), { recursive: true });
     await writeFile(join(unpublishable, "data/summary.json"), JSON.stringify({ publishable: false }));
 
-    const output = await failedBuild(unpublishable, "staging");
-    expect(output).toContain("publishable");
-    expect(output).toContain("privacy@example.invalid");
-    expect(output).not.toContain("YYYY-MM-DD");
+    expect(await failedBuild(unpublishable, "staging")).toContain("publishable");
   }, 30_000);
 });

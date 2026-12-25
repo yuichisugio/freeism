@@ -61,6 +61,9 @@ RANKING=src/oss-contributor-ranking
    RELEASE=$RANKING/results/release/$ID
 
    gh release download find-contrib-ranking-$ID --repo yuichisugio/freeism --dir $RELEASE
+   ```
+
+   ```shell
    mkdir -p $RANKING/results/snapshots
    tar -xzf $RELEASE/ranking-$ID-snapshot.tar.gz -C $RANKING/results/snapshots
    ```
@@ -114,14 +117,21 @@ pnpm --silent ranking compare $ID $SNAPSHOT-f2 > compare.md
 非表示にする人の一覧を、リポジトリの外に置きます。
 1行に1つのGitHub名を書きます。
 `#`で始まる行は読みません。
-依頼がまだないときも、空のファイルを作って指定します。
-指定しないと、公開前の確認が不合格になります。
+依頼がまだないときも、空の一覧を指定します。指定しないと、公開前の確認が不合格になります。
+一覧のファイルは、最初の1回だけ作ります。
+
+```shell
+touch "$HOME/ranking-hidden.txt"
+```
+
+失うと、非表示にした人が再び公開されるので、控えを取ります。
+`fetch`が表示する「非表示：一覧N件」が、控えの件数と同じことを確かめます。
+一覧がないと言われたら、作り直さずに控えから戻します。
 
 ```shell
 SNAPSHOT=2027-01-15
 ID=$SNAPSHOT-f1
 LIST="$HOME/ranking-hidden.txt"
-touch "$LIST"
 
 export GITHUB_TOKEN="$(gh auth token)"
 caffeinate -i pnpm ranking fetch --id $SNAPSHOT --list "$LIST"
@@ -135,6 +145,7 @@ caffeinate -i pnpm ranking fetch --id $SNAPSHOT --list "$LIST"
 GitHubが1つのリポジトリを拒んで止まることがあります。
 その場合は、エラーに表示された名前を`config/overrides.json`に理由を付けて足し、同じコマンドを実行します。
 対象から外すなら`excludeRepositories`、スター数などを調べずに残すなら`includeRepositories`です。
+`language`はエラーに出ません。「パッケージ {言語} N件」の行が出ていない言語を書きます。
 
 ```json
 { "language": "php", "repository": "owner/repo", "reason": "GitHubがスター数の問い合わせを拒むため" }
@@ -181,8 +192,6 @@ pnpm ranking check $ID
 
 足りないOSSの一覧が出て計算が止まったら、`fetch`をもう一度実行します。
 
-公開する前に、別の作業フォルダで[第三者の再計算](#第三者の再計算)と同じ計算をして、順位が一致することも確かめます。
-
 ### 3. サイトのデータを作る
 
 ```shell
@@ -214,17 +223,54 @@ Releasesに上げるのは、次の6つだけです。
 | `lists.json`                     | 除外、統合、自動化アカウントなどの一覧   |
 | `manifest.json`                  | 結果のID、計算式、上書きの一覧           |
 
+まず、`tar`を作り、上げる6つのファイルを`ASSETS`にまとめます。
+
 ```shell
 # tarに、手元のPCの利用者名を入れない（tarの指定はmacOS用）。
 COPYFILE_DISABLE=1 tar -czf $RANKING/results/ranking-$ID-snapshot.tar.gz \
   --uid 0 --gid 0 --uname root --gname root \
   -C $RANKING/results/snapshots $SNAPSHOT
 
-RESULT=$RANKING/results/rankings/$ID
-gh release create find-contrib-ranking-$ID \
-  $RANKING/results/ranking-$ID-snapshot.tar.gz \
-  $RESULT/ranking-all.csv.gz $RESULT/ranking-by-language.csv.gz $RESULT/oss.csv.gz \
-  $RESULT/lists.json $RESULT/manifest.json \
+RESULT=$PWD/$RANKING/results/rankings/$ID
+ASSETS=(
+  "$PWD/$RANKING/results/ranking-$ID-snapshot.tar.gz"
+  "$RESULT/ranking-all.csv.gz" "$RESULT/ranking-by-language.csv.gz" "$RESULT/oss.csv.gz"
+  "$RESULT/lists.json" "$RESULT/manifest.json"
+)
+```
+
+次に、コミットした内容とこの6つから、同じ順位になることを別の作業フォルダで確かめます。
+
+```shell
+WORK=$PWD
+git worktree add --detach "$HOME/ranking-check" HEAD
+cd "$HOME/ranking-check"
+pnpm install --frozen-lockfile
+cd projects/find-contrib
+RELEASE=$RANKING/results/release/$ID
+mkdir -p $RELEASE
+cp "${ASSETS[@]}" $RELEASE/
+```
+
+ここで、[第三者の再計算](#第三者の再計算)の手順2の`tar`の展開から、手順4までを実行します。
+一致したら、作業フォルダを消して戻ります。
+
+```shell
+cd "$WORK"
+git worktree remove --force "$HOME/ranking-check"
+```
+
+Releaseの公開は取り消さない前提なので、本番の配信が通ることを先に確かめます。
+失敗したら、Releaseを作りません。
+
+```shell
+RANKING_SITE_DEPLOY=production pnpm site:build
+```
+
+最後に、Releaseを作ります。
+
+```shell
+gh release create find-contrib-ranking-$ID "${ASSETS[@]}" \
   --repo yuichisugio/freeism --target "$(git rev-parse HEAD)" --latest=false \
   --title "OSS貢献ランキング $ID" \
   --notes "データは ecosyste.ms (https://ecosyste.ms) のデータを加工したものです。ライセンスは CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/) です。"
@@ -261,7 +307,7 @@ pnpm site:deploy:production
 
 先に知っておくことは次のとおりです。
 
-- `config/overrides.json`の内容は、gitの履歴に残ります。上書きの一覧に人の名前を足すときは、後から履歴を消せないことを踏まえます。
+- `config/overrides.json`の内容は、gitの履歴と、Releaseに自動で付く「Source code」に残ります。上書きの一覧に人の名前を足すときは、後から履歴を消せないことを踏まえます。
 - コミットやReleaseの説明には、依頼した人の名前と、非表示の依頼であることを書きません。
 - 手順の順番は守ります。上書きの一覧から先に名前を消すと、ほかの人の点が動いたり、`redact`が止まったりします。
 
@@ -272,41 +318,27 @@ pnpm site:deploy:production
 
 ### 2. 手元のスナップショットから除く
 
-`$RANKING/results/snapshots/`にある、公開に使ったスナップショットのすべてに実行します。
-試し実行のスナップショットにも名前が残るので、実行するか、消します。
+`$RANKING/results/snapshots/`の公開済みのフォルダは消します。Releaseから取り直せます。
+公開前のフォルダは、残すなら`redact`をかけます。
 
 ```shell
 LIST="$HOME/ranking-hidden.txt"
-pnpm ranking redact --snapshot 2027-01-15 --list "$LIST"
+pnpm ranking redact --snapshot 2027-02-15 --list "$LIST"
 ```
 
 `redact`はフォルダを置き換えます。
-`f1`以外の版は`--formula`を、件数を絞った試し実行は`--limit`を付けます。
+件数を絞った試し実行には`--limit`を付けます。
 
-「統合しなくなった組」か「新しく統合した組」と表示されたら、案内のとおり`merge`か`separate`に足し、元の統合に固定します。
+続けて、`config/overrides.json`の`automation`と`human`に本人の名前があれば、消してコミットします。
+次の回のための変更は、そのままで構いません。
 
-### 3. 今の版を計算し直して、公開する
+### 3. 公開済みのReleaseを作り直す
 
-`config/overrides.json`の`automation`と`human`に本人の名前があれば、消します。
-改訂番号を1つ上げて計算し、確認します。
+公開済みのすべてのReleaseについて、次をします。
+今の上書きや計算式を使うと、ほかの人の点が動くことがあります。
+そのため、どの版も（今の版も）、その版のタグのコードと、その版の上書きで作り直します。
 
-```shell
-SNAPSHOT=2027-01-15
-ID=$SNAPSHOT-f1-r2
-pnpm ranking calculate --snapshot $SNAPSHOT --formula f1 --revision 2
-pnpm ranking check $ID
-pnpm ranking export-site $ID
-```
-
-続けて、この`ID`で[Releaseを作り](#4-releaseを作る)、[配信します](#5-配信する)。
-
-### 4. 公開済みのReleaseを差し替える
-
-3で作ったものを除く、公開済みのすべてのReleaseについて、次をします。
-過去の版は、今の上書きで計算すると、ほかの人の順位が変わります。
-そのため、その版のコード、計算式、上書きで作り直します。
-
-1. その版のタグを、別の作業フォルダに取り出します。
+1. タグを別の作業フォルダに取り出します。
 
    ```shell
    REPOSITORY=$(git rev-parse --show-toplevel)
@@ -320,52 +352,72 @@ pnpm ranking export-site $ID
    LIST="$HOME/ranking-hidden.txt"
    ```
 
-2. [第三者の再計算](#第三者の再計算)の手順2を、その版の`SNAPSHOT`と`ID`で実行します。続けて、上書きの一覧を置き換えます。
+2. [第三者の再計算](#第三者の再計算)の手順2を、その版の`SNAPSHOT`と`ID`で実行します。続けて、上書きの一覧をその版のものに置き換えます。
 
    ```shell
    jq .overrides $RELEASE/manifest.json > $RANKING/config/overrides.json
    ```
 
-3. 一覧の人を除き、上書きの一覧からも名前を消してから、同じ結果のIDで計算します。
-   `-r2`の版は`--revision 2`を付けます。
+3. 一覧の人を除きます。
 
    ```shell
    pnpm ranking redact --snapshot $SNAPSHOT --list "$LIST"
-   # ここでconfig/overrides.jsonを直す。
-   pnpm ranking calculate --snapshot $SNAPSHOT --formula f1
-   pnpm ranking check $ID
    ```
 
-4. Releaseのファイルを差し替えます。
+   「統合しなくなった組」か「新しく統合した組」と表示されたら、表示された組だけを、この作業フォルダの`merge`か`separate`に足して、元の統合に固定します。
+   `automation`と`human`に本人の名前があれば、消します。
+   名前を先に消すと、`redact`が止まります。
+
+4. 同じ結果のIDで計算し、ほかの人の点が変わらないことを確かめます。
+   `oss.csv.gz`は最後の列（非表示の点）だけが変わるので、その列を除いた2行のSHA-256が同じになります。
 
    ```shell
-   COPYFILE_DISABLE=1 tar -czf $RANKING/results/ranking-$ID-snapshot.tar.gz \
-     --uid 0 --gid 0 --uname root --gname root \
-     -C $RANKING/results/snapshots $SNAPSHOT
+   pnpm ranking calculate --snapshot $SNAPSHOT --formula f1
+   pnpm ranking check $ID
+   for file in $RELEASE/oss.csv.gz $RANKING/results/rankings/$ID/oss.csv.gz; do
+     gzip -dc $file | sed 's/,[^,]*$//' | shasum -a 256
+   done
+   ```
 
-   RESULT=$RANKING/results/rankings/$ID
-   gh release upload find-contrib-ranking-$ID \
-     $RANKING/results/ranking-$ID-snapshot.tar.gz \
-     $RESULT/ranking-all.csv.gz $RESULT/ranking-by-language.csv.gz $RESULT/oss.csv.gz \
-     $RESULT/lists.json $RESULT/manifest.json \
-     --repo yuichisugio/freeism --clobber
+   `-r2`の版は、`calculate`に`--revision 2`を付けます。
+   `f1`以外の版は、`redact`と`calculate`の両方に`--formula`でその版を指定します。
+
+5. Releaseのファイルを差し替えます。
+   [Releaseを作る](#4-releaseを作る)の`tar`と`ASSETS`のコマンドを実行してから、次を実行します。
+
+   ```shell
+   gh release upload find-contrib-ranking-$ID "${ASSETS[@]}" --repo yuichisugio/freeism --clobber
    ```
 
    `--clobber`は、古いファイルを消してから上げます。
    失敗したら、同じコマンドをもう一度実行します。
 
-5. 次の版のために、作業フォルダを消します。
+6. サイトに出している版は、続けて改訂番号を1つ上げた版を公開します。
+   例は`-r2`にする場合です。
+
+   ```shell
+   ID=$SNAPSHOT-f1-r2
+   pnpm ranking calculate --snapshot $SNAPSHOT --formula f1 --revision 2
+   pnpm ranking check $ID
+   pnpm ranking export-site $ID
+   ```
+
+   この`ID`で[Releaseを作り](#4-releaseを作る)、[配信します](#5-配信する)。
+   コミットは要りません。タグは、取り出した版のコミットに付きます。
+   配信されるサイトは、その版のコードです。後でサイトを直していた場合は、配信の前に、その直しを作業フォルダに`git cherry-pick`します。
+
+7. 次の版のために、作業フォルダを消します。
 
    ```shell
    cd "$REPOSITORY"
    git worktree remove --force "$PAST"
    cd projects/find-contrib
+   RANKING=src/oss-contributor-ranking
    ```
 
-### 5. 後片付け
+### 4. 後片付け
 
-- 手元の`$RANKING/results/cache/`にも名前が残ります。取得し直さないスナップショットのフォルダは消します。
-- 古い`$RANKING/results/rankings/`のフォルダと、`$RANKING/results/release/`も消します。
+- `$RANKING/results/`の`cache/`、`rankings/`、`release/`、`ranking-*-snapshot.tar.gz`には、名前が残ります。公開前の回で使うものを除いて消します。
 - これ以後の`fetch`でも、同じ一覧を`--list`に指定します。
 
 ## 入れ替えが途中で止まったとき

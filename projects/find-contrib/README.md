@@ -59,6 +59,7 @@ OSS貢献ランキングは、Node.js 26.13.0とpnpm 10.33.3を使う。
 ```shell
 pnpm install --frozen-lockfile
 cd projects/find-contrib
+# 2027-01-15は例の日付。まだ公開していない。
 pnpm ranking calculate --snapshot 2027-01-15 --formula f1
 ```
 

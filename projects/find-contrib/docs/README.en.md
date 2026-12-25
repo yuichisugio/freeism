@@ -61,6 +61,7 @@ Calculate the ranking from a published input snapshot.
 ```shell
 pnpm install --frozen-lockfile
 cd projects/find-contrib
+# 2027-01-15 is an example date. No snapshot has been published yet.
 pnpm ranking calculate --snapshot 2027-01-15 --formula f1
 ```
 
