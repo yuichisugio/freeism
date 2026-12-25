@@ -1,4 +1,5 @@
 ---
+import { formatCount } from "../lib/format.ts";
 import { messages, type Locale } from "../lib/messages.ts";
 
 type Props = {
@@ -12,12 +13,11 @@ type Props = {
 
 const { locale, id, ossCount, peopleCount, budget } = Astro.props;
 const text = messages[locale].result;
-const count = (value: number) => value.toLocaleString("en-US");
 const facts = [
   [text.id, id],
-  ...(ossCount === undefined ? [] : [[text.ossCount, text.oss(count(ossCount))]]),
-  ...(peopleCount === undefined ? [] : [[text.peopleCount, text.people(count(peopleCount))]]),
-  ...(budget === undefined ? [] : [[text.budget, text.points(count(Math.round(budget)))]]),
+  ...(ossCount === undefined ? [] : [[text.ossCount, text.oss(formatCount(ossCount))]]),
+  ...(peopleCount === undefined ? [] : [[text.peopleCount, text.people(formatCount(peopleCount))]]),
+  ...(budget === undefined ? [] : [[text.budget, text.points(formatCount(Math.round(budget)))]]),
 ];
 ---
 

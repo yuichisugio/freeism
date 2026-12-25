@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { UserResult } from "./data.ts";
-import { describeCalculation, fetchUser } from "./user-view.ts";
+import { describeCalculation, fetchUser, loginFromHash } from "./user-view.ts";
 
 const contribution = { ossPoints: 571.43, commits: 8, pullRequests: 1, issues: 2, activity: 16, points: 357.14 };
 
@@ -27,6 +27,19 @@ describe("describeCalculation", () => {
         points: 0.003406,
       }),
     ).toBe("1,234.50 × (0×1 + 0×1 + 1×0.5) ÷ 181,234.5 = 0.0034");
+  });
+});
+
+describe("loginFromHash", () => {
+  it.each([
+    ["", ""],
+    ["#DTolnay", "dtolnay"],
+    ["#https%3A%2F%2Fgithub.com%2FDTolnay", "dtolnay"],
+    // 復号できない文字列は、そのまま名前として扱う。
+    ["#%", "%"],
+    ["#dtolnay%E3", "dtolnay%e3"],
+  ])("URLの %s から、名前 %s を取り出す", (hash, login) => {
+    expect(loginFromHash(hash)).toBe(login);
   });
 });
 

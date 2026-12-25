@@ -48,7 +48,7 @@ const ja = {
 
   home: {
     heading: "OSSの貢献者を、1つの計算式で並べる",
-    lead: "公開されているコミット・PR・Issueの件数から点を求め、順位と内訳と計算方法をすべて見せます。",
+    lead: "OSSの点は、使われている数と開発の活動量で決め、コミット・PR・Issueの件数に応じて貢献者に配ります。順位と内訳と計算方法は、すべて見せます。",
     ranking: "全体の上位100人",
   },
   language: {
@@ -197,7 +197,7 @@ const en: Messages = {
 
   home: {
     heading: "Open source contributors, ranked by one formula",
-    lead: "Points come from public counts of commits, pull requests, and issues. Every rank, breakdown, and calculation is shown.",
+    lead: "Each project earns points from how widely it is used and how active its development is, and those points are shared among contributors by their commits, pull requests, and issues. Every rank, breakdown, and calculation is shown.",
     ranking: "Top 100 overall",
   },
   language: {

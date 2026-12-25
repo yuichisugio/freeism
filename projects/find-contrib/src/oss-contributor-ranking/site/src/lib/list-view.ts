@@ -4,6 +4,9 @@
  */
 import { formatCount, formatPercent } from "./format.ts";
 
+/** 画面に出す、一覧の先頭の件数。 */
+export const LIST_ROW_COUNT = 100;
+
 /** lists.jsonの、どれかの一覧の1件。 */
 export type ListRow = Record<string, string | number | null>;
 

@@ -78,6 +78,7 @@ const { sections } = messages.en.method;
     <li>Commits without a GitHub username and activity from deleted accounts are given to no one and are recorded as “unassigned”. In this version, {formatPercent(summary.unassignedRatio)} of the points are unassigned.</li>
     <li>Activity of people hidden at their own request stays in the total activity but is given to no one. In this version, {formatPercent(summary.hiddenRatio)} of the points are hidden.</li>
     <li>Activity of automated accounts is left out of the total activity as well. Names containing <code>[bot]</code> are removed, and accounts with automation-like names and the top {formatCount(accounts.topProfileCount)} people in a preliminary calculation are judged by their GitHub profiles.</li>
+    <li>Mistakes in identifying automated accounts, and in excluding or merging projects, are corrected by hand in a list of overrides that records the reason for each one.</li>
   </ul>
 </section>
 

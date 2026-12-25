@@ -55,8 +55,8 @@ beforeAll(async () => {
   const outDirectory = join(root, "dist");
   const result = calculate(sampleSnapshot, formula, noOverrides);
   await exportSite(result, sampleSnapshot.activities, join(publicDirectory, "data"), true);
-  // 仮のメールアドレスと施行日が残っていても、stagingのビルドは通る。
-  await build(publicDirectory, outDirectory, "staging");
+  // 仮のメールアドレスと施行日が残っていても、手元のビルドは通る。
+  await build(publicDirectory, outDirectory);
 
   const files = (await readdir(outDirectory, { recursive: true })).filter((file) => file.endsWith(".html"));
   html = new Map(
@@ -74,15 +74,23 @@ const headingIds = (page: string) =>
   [...html.get(page)!.matchAll(/<h2[^>]* id="([^"]+)"/g)].map(([, id]) => id);
 
 describe("静的なサイトのビルド", () => {
-  it("日英の全ページを作り、個人のページだけを検索エンジンから外す", () => {
+  it("日英の全ページを作り、個人と404のページだけを検索エンジンから外す", () => {
     const languagePages = formula.languages.flatMap(({ id }) => [
       `languages/${id}/index.html`,
       `en/languages/${id}/index.html`,
     ]);
-    expect([...html.keys()].toSorted()).toEqual([...new Set([...pages, ...languagePages])].toSorted());
+    expect([...html.keys()].toSorted()).toEqual([...new Set(["404.html", ...pages, ...languagePages])].toSorted());
 
     const noindex = [...html].filter(([, content]) => /<meta name="robots" content="noindex"/.test(content));
-    expect(noindex.map(([page]) => page).toSorted()).toEqual(["en/user/index.html", "user/index.html"]);
+    expect(noindex.map(([page]) => page).toSorted()).toEqual(["404.html", "en/user/index.html", "user/index.html"]);
+  });
+
+  it("404のページは1枚に日英を入れ、両方のトップへ案内する", () => {
+    const content = html.get("404.html")!;
+    expect(content).toContain("ページが見つかりません");
+    expect(content).toContain("Page not found");
+    expect(content).toContain('href="/"');
+    expect(content).toContain('href="/en/"');
   });
 
   it("言語ごとに、lang属性と、もう一方の言語の同じページへのリンクを付ける", () => {
@@ -151,11 +159,14 @@ describe("配信の歯止め", () => {
     expect(output).toContain("YYYY-MM-DD");
   }, 30_000);
 
-  it("公開前の確認に合格していないデータでは、stagingのビルドも失敗にする", async () => {
+  it("公開前の確認に合格していないデータと仮のメールアドレスでは、stagingのビルドも失敗にする", async () => {
     const unpublishable = join(root, "unpublishable");
     await mkdir(join(unpublishable, "data"), { recursive: true });
     await writeFile(join(unpublishable, "data/summary.json"), JSON.stringify({ publishable: false }));
 
-    expect(await failedBuild(unpublishable, "staging")).toContain("publishable");
+    const output = await failedBuild(unpublishable, "staging");
+    expect(output).toContain("publishable");
+    expect(output).toContain("privacy@example.invalid");
+    expect(output).not.toContain("YYYY-MM-DD");
   }, 30_000);
 });

@@ -96,8 +96,7 @@ const rows = [
   import type { Language } from "../../../core/types.ts";
   import type { UserContribution, UserResult } from "../lib/data.ts";
   import { formatCount, formatDate, formatPercent, formatPoints } from "../lib/format.ts";
-  import { normalizeLogin } from "../lib/user-shard.ts";
-  import { describeCalculation, fetchUser } from "../lib/user-view.ts";
+  import { describeCalculation, fetchUser, loginFromHash } from "../lib/user-view.ts";
 
   type State = "loading" | "error" | "missing" | "found";
 
@@ -171,15 +170,17 @@ const rows = [
   // URLの#の後ろの名前に合わせた切り替え
   // --------------------------------------------------
 
-  const loginInHash = () => normalizeLogin(decodeURIComponent(location.hash.slice(1)));
-
-  /** URLの名前の結果を取得し、状態に合わせて見せる。 */
-  const showUser = async (): Promise<void> => {
-    const login = loginInHash();
+  /**
+   * URLの名前の結果を取得し、状態に合わせて見せる。
+   * 結果を見せたらtrueを返す。
+   * 名前がないか、取得を待つ間に別の名前へ切り替わったときはfalseを返す。
+   */
+  const showUser = async (): Promise<boolean> => {
+    const login = loginFromHash(location.hash);
     document.querySelector<HTMLInputElement>("#github-name")!.value = login;
     document.querySelector<HTMLAnchorElement>("[data-other-language]")!.hash = location.hash;
     showState(login ? "loading" : null);
-    if (!login) return;
+    if (!login) return false;
 
     let state: State;
     let user: UserResult | null = null;
@@ -189,12 +190,12 @@ const rows = [
     } catch {
       state = "error";
     }
-    // 取得を待つ間に、別の名前に切り替わった場合は、後の方だけを見せる。
-    if (login !== loginInHash()) return;
+    if (login !== loginFromHash(location.hash)) return false;
 
     if (user) renderUser(user);
     else slot(view, "login").textContent = login;
     showState(state);
+    return true;
   };
 
   // このページでは#の後ろを名前に使うので、「本文へ移動」でURLを変えずに移る。
@@ -205,8 +206,7 @@ const rows = [
 
   void showUser();
   window.addEventListener("hashchange", async () => {
-    await showUser();
     // 検索した後に、キーボードと読み上げの位置を結果へ移す。
-    view.querySelector<HTMLElement>("#login")!.focus();
+    if (await showUser()) view.querySelector<HTMLElement>("#login")!.focus();
   });
 </script>

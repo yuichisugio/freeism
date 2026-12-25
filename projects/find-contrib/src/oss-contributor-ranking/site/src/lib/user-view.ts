@@ -7,7 +7,7 @@ import { weights as f1Weights } from "../../../config/formulas/f1.json";
 import type { Formula } from "../../../core/formula.ts";
 import type { UserContribution, UserResult } from "./data.ts";
 import { formatCount, formatPoints } from "./format.ts";
-import { findUser, shardOf } from "./user-shard.ts";
+import { findUser, normalizeLogin, shardOf } from "./user-shard.ts";
 
 /**
  * 1つのOSSで得た点を、計算式に数値を入れた形で示す。
@@ -31,6 +31,19 @@ export function describeCalculation(
   ].join(" + ");
 
   return `${formatPoints(ossPoints)} × (${own}) ÷ ${formatCount(activity)} = ${formatPoints(points)}`;
+}
+
+/**
+ * URLの#の後ろから、GitHub名を取り出す。
+ * 復号できない文字列は、そのまま名前として扱う。
+ */
+export function loginFromHash(hash: string): string {
+  const encoded = hash.slice(1);
+  try {
+    return normalizeLogin(decodeURIComponent(encoded));
+  } catch {
+    return normalizeLogin(encoded);
+  }
 }
 
 /**

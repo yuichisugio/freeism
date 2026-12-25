@@ -4,15 +4,19 @@ import type { AstroIntegration } from "astro";
 import type { Summary } from "./data.ts";
 
 /**
- * 本番へ配信する前に、運営者が確定した値へ置き換える仮の値。
+ * 配信する前に、運営者が確定した値へ置き換える仮の値。
+ * stagingにも実在の人の結果が載るので、非表示の依頼先のメールアドレスは、どちらの配信先でも確かめる。
+ * 施行日は、本番だけで確かめる。
  * @see ../content/privacy.ja.md
  */
-const PLACEHOLDERS = ["privacy@example.invalid", "YYYY-MM-DD"];
+const PLACEHOLDERS: Record<string, string[]> = {
+  staging: ["privacy@example.invalid"],
+  production: ["privacy@example.invalid", "YYYY-MM-DD"],
+};
 
 /**
  * 配信できない理由を返す。
  * targetは配信先（stagingかproduction）で、手元のビルドではundefinedになり、何も止めない。
- * 仮の値は、本番だけで止める。
  * @see ./deploy-gate.test.ts
  */
 export function deployFailures(
@@ -24,9 +28,7 @@ export function deployFailures(
   const failures = publishable
     ? []
     : ["公開前の確認に合格していないデータです（summary.jsonのpublishableがtrueでない）"];
-  if (target !== "production") return failures;
-
-  const remaining = PLACEHOLDERS.flatMap((placeholder) =>
+  const remaining = PLACEHOLDERS[target]!.flatMap((placeholder) =>
     Object.entries(documents)
       .filter(([, content]) => content.includes(placeholder))
       .map(([file]) => `仮の値 ${placeholder} が残っています：${file}`),

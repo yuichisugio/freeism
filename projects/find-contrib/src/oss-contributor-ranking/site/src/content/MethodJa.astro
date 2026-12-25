@@ -79,6 +79,7 @@ const { sections } = messages.ja.method;
     <li>GitHub名のないコミットと、削除されたアカウントの活動は、誰にも配らず「未割当」にします。この版では、点の{formatPercent(summary.unassignedRatio)}が未割当です。</li>
     <li>本人の依頼で非表示にした人の活動は、総活動量に含めたまま、誰の点にもしません。この版では、点の{formatPercent(summary.hiddenRatio)}が非表示です。</li>
     <li>自動化アカウントの活動は、総活動量にも含めません。名前に<code>[bot]</code>を含むものは除き、自動化のような名前のアカウントと、仮計算の上位{formatCount(accounts.topProfileCount)}人は、GitHubのプロフィールで判定します。</li>
+    <li>自動化アカウントの判定と、OSSの除外と統合の誤りは、理由を付けた上書きの一覧に手で加えて直します。</li>
   </ul>
 </section>
 

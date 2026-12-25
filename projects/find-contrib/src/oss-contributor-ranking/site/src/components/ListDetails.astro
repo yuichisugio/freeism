@@ -1,6 +1,7 @@
 ---
 import type { Lists } from "../lib/data.ts";
 import { formatCount } from "../lib/format.ts";
+import { LIST_ROW_COUNT } from "../lib/list-view.ts";
 import { messages, type Locale } from "../lib/messages.ts";
 import { readLists, readSummary } from "../lib/site-data.ts";
 
@@ -44,7 +45,7 @@ const names = Object.keys(columns) as (keyof Lists)[];
         {lists[name].length > 0 && (
           <>
             <p>
-              {lists[name].length > 100 && text.open} <a href="/data/lists.json">{text.all}</a>
+              {lists[name].length > LIST_ROW_COUNT && text.open} <a href="/data/lists.json">{text.all}</a>
             </p>
             <p role="status" data-error hidden>
               {text.error}
@@ -69,9 +70,8 @@ const names = Object.keys(columns) as (keyof Lists)[];
 </div>
 
 <script>
-  import { listCell, type ListRow, type ListSettings } from "../lib/list-view.ts";
+  import { LIST_ROW_COUNT, listCell, type ListRow, type ListSettings } from "../lib/list-view.ts";
 
-  const ROW_COUNT = 100;
   const container = document.querySelector<HTMLElement>("[data-lists]")!;
   const settings = JSON.parse(container.dataset.settings!) as ListSettings;
 
@@ -86,7 +86,7 @@ const names = Object.keys(columns) as (keyof Lists)[];
   /** 表の見出しの項目に合わせて、先頭の行を作る。 */
   const renderRows = (details: HTMLElement, rows: ListRow[]) => {
     const headers = [...details.querySelectorAll<HTMLElement>("th")];
-    const elements = rows.slice(0, ROW_COUNT).map((row) => {
+    const elements = rows.slice(0, LIST_ROW_COUNT).map((row) => {
       const element = document.createElement("tr");
       for (const header of headers) {
         const cell = element.insertCell();
