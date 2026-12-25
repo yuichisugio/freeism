@@ -5026,6 +5026,9 @@ markets-web-app/
   - 収集したHTMLは、最終成果物の全HTMLを確認してCSPのハッシュを生成するために使う。
   - SPAの初期HTMLも含め、ハッシュ生成とヘッダー設定は[セキュリティヘッダー](#セキュリティヘッダー)に従う。
 
+- ファビコンは`public/favicon.svg`に置き、画面の経路の一番外側（`src/frontend/routes/__root.tsx`）で全画面に設定する。
+  - 角の丸い四角の地に、白い「M」と黄色の点を置く。
+
 - Static Assetsの配信設定を明示する。
   - `cloudflare.config.ts`の`worker.assets`で、`notFoundHandling: "single-page-application"`、`htmlHandling: "auto-trailing-slash"`とする。[公式資料](https://developers.cloudflare.com/workers/static-assets/routing/single-page-application/)
   - 静的HTMLの末尾スラッシュはStatic Assets、画面のURLはTanStack Routerの標準機能で扱う。
