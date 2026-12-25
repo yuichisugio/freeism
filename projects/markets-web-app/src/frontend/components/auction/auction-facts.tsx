@@ -13,6 +13,9 @@ export function AuctionFacts({ auction }: { auction: AuctionDetail }) {
   const { facts, settings } = useMessages(auctionDetailMessages);
   const { status, startsAt, endsAt, buyNowPending, buyNowPrice } = auction;
   const isScheduled = status === "SCHEDULED";
+  // 売り切れたときは`endsAt`より前に終わるため、終わった日時としては示さない。
+  const isSoldOut = status === "CLOSING" && auction.remainingQuantity === 0;
+  const endTerm = isSoldOut ? facts.scheduledEnd : settings.endsAt;
   return (
     <dl className="bg-surface-secondary grid grid-cols-2 gap-x-4 gap-y-3.5 rounded-3xl p-4.5 min-[960px]:grid-cols-4">
       <Fact term={facts.currentPrice}>
@@ -29,7 +32,7 @@ export function AuctionFacts({ auction }: { auction: AuctionDetail }) {
         </div>
         {status !== "CANCELLED" && (
           <p className="text-muted text-[13px] font-normal">
-            {isScheduled ? settings.startsAt : settings.endsAt}{" "}
+            {isScheduled ? settings.startsAt : endTerm}{" "}
             <DateTime value={isScheduled ? startsAt : endsAt} />
           </p>
         )}

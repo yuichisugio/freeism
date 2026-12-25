@@ -176,6 +176,19 @@ describe("オークションの詳細", () => {
     await openAuction();
     expect(readDetail("残り時間")).toContain("即時購入の結果を待っています");
   });
+
+  it("売り切れて終了時刻の前に終わったら、元の終了時刻を予定として示す", async () => {
+    mockAuth();
+    mockAuction({
+      auction: createAuction({
+        status: "CLOSING",
+        endsAt: "2099-07-02T15:30:00.000Z",
+        remainingQuantity: 0,
+      }),
+    });
+    await openAuction();
+    expect(readDetail("状態")).toBe("終了終了予定 2099/07/03 00:30 (2099/07/02 15:30 UTC)");
+  });
 });
 
 it("ウォッチリストに入れているかを示し、切り替えられる", async () => {
