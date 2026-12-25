@@ -183,6 +183,7 @@ pnpm ranking check $ID
 直したら、計算からやり直します。
 `calculate`は結果を上書きしないので、公開していない結果のフォルダは先に消します。
 公開した結果は消さず、`--revision 2`のように改訂番号を付けて計算します。
+公開した版を計算し直すときは、その版の`manifest.json`の`overrides`から始めます。非表示の対応で足した`merge`と`separate`は、そこにだけあります。
 
 ```shell
 rm -r $RANKING/results/rankings/$ID
@@ -406,6 +407,15 @@ pnpm ranking redact --snapshot 2027-02-15 --list "$LIST"
    コミットは要りません。タグは、取り出した版のコミットに付きます。
    配信されるサイトは、その版のコードです。後でサイトを直していた場合は、配信の前に、その直しを作業フォルダに`git cherry-pick`します。
 
+   配信したら、元の作業ツリーのサイトのデータを置き換えます。古いデータが残ると、次の配信で、非表示にした人が再び公開されます。配信の歯止めでは止まりません。
+
+   ```shell
+   DATA="$REPOSITORY/projects/find-contrib/$RANKING/site/public/data"
+   rm -rf "$DATA"
+   mkdir -p "$(dirname "$DATA")"
+   cp -R $RANKING/site/public/data "$DATA"
+   ```
+
 7. 次の版のために、作業フォルダを消します。
 
    ```shell
@@ -417,7 +427,7 @@ pnpm ranking redact --snapshot 2027-02-15 --list "$LIST"
 
 ### 4. 後片付け
 
-- `$RANKING/results/`の`cache/`、`rankings/`、`release/`、`ranking-*-snapshot.tar.gz`には、名前が残ります。公開前の回で使うものを除いて消します。
+- `$RANKING/results/`の`cache/`、`rankings/`、`release/`、`ranking-*-snapshot.tar.gz`と、`$RANKING/site/dist/`には、名前が残ります。公開前の回で使うものを除いて消します。
 - これ以後の`fetch`でも、同じ一覧を`--list`に指定します。
 
 ## 入れ替えが途中で止まったとき
