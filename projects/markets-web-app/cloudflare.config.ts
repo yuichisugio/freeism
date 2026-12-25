@@ -4,7 +4,7 @@ import * as entrypoint from "./src/backend/server.ts" with { type: "cf-worker" }
 
 /**
  * 運営者がまだ決めていない値。
- * CloudflareのアカウントとD1の用意と、PointsとAccountsへのOAuthクライアントの登録の後に、実際の値へ替える。
+ * D1の用意と、PointsとAccountsへのOAuthクライアントの登録の後に、実際の値へ替える。
  */
 const UNSET = "UNSET";
 
@@ -35,7 +35,7 @@ const ENVIRONMENTS = {
   staging: {
     workerName: "markets-worker-staging",
     origin: "https://staging.markets.freeism.app",
-    databaseId: UNSET,
+    databaseId: "708f3da0-aada-48e9-b280-4ae77604c271",
     rateLimitNamespace: "2102",
     opsMetricsDataset: "markets_ops_staging",
     traceSamplingRate: 1,
@@ -93,7 +93,7 @@ export default defineConfig(({ mode, isPreview }) => {
     ? `https://markets-pr-${process.env.PR_NUMBER}-${environment.workerName}.${PREVIEW_WORKERS_SUBDOMAIN}.workers.dev`
     : environment.origin;
   return {
-    accountId: UNSET,
+    accountId: "dae977d0e751523439a12e1d77628170",
     worker: {
       name: environment.workerName,
       entrypoint,
