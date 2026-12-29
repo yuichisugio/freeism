@@ -13,16 +13,19 @@
 
 ## フォルダ構造
 
-| フォルダ                     | 役割                                                   | 状態                                                                     |
-| ---------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------ |
-| `src/software-dependencies/` | 指定したOSSが依存するOSSを見つける                     | GitHub SBOMに対応。パッケージファイルとパッケージマネージャーのAPIは未実装 |
-| `src/software-contributor/`  | 指定したOSSの貢献者を見つける                          | 未実装                                                                   |
-| `src/designated-oss-growth/` | 評価軸「指定OSSの発展」への貢献度を算出する            | 開発者・依存OSS・記事に対応                                              |
-| `src/oss-industry-growth/`   | 評価軸「OSS業界全体の発展」への貢献度を算出する        | OSS単位に対応。開発者単位は未実装                                        |
-| `src/support-user-work/`     | 貢献するために使ったソフトウェアなどを評価する         | 未実装                                                                   |
-| `src/oss-contributor-ranking/` | 主要なOSSの貢献者のランキングを作る                  | 取得、計算、確認、サイトに対応                                           |
+`src/`の1フォルダを、1つのスクリプトとする。
 
-貢献度を算出するフォルダは「評価軸 → 評価対象ごとの評価ロジック → データ取得 / データ加工 / 貢献度の算出」の順に分ける。
+| フォルダ                        | 役割                                                 | 状態                                                                       |
+| ------------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------- |
+| `src/github-developer-contrib/` | 特定のOSSの開発者の貢献度を算出する                  | GitHubに対応                                                               |
+| `src/article-writer-contrib/`   | OSSの記事の執筆者の貢献度を算出する                  | Zennに対応                                                                 |
+| `src/oss-contributor-ranking/`  | OSS全体の貢献者の貢献度を算出し、ランキングを作る    | 取得、計算、確認に対応                                                     |
+| `src/dependencies-oss-contrib/` | 開発で使っているOSSの貢献度を算出する                | 人が付けた点の平均に対応                                                   |
+| `src/github-oss-contrib/`       | 広く使われているOSSの貢献度を算出する                | npmとGitHubに対応                                                          |
+| `src/software-dependencies/`    | 指定したOSSが依存するOSSを見つける                   | GitHub SBOMに対応。パッケージファイルとパッケージマネージャーのAPIは未実装 |
+| `site/`                         | スクリプトの計算方法と結果を見せるサイト             | OSS全体の貢献者のランキングに対応                                          |
+
+各フォルダの`script.json`に、名前、評価軸、必要な道具、手順、式の要約を書く。
 
 ## 前提条件
 
@@ -31,7 +34,7 @@
 
 OSS貢献ランキングは、Node.js 26.13.0とpnpm 10.33.3を使う。
 
-ツールごとの追加の条件は、各フォルダの`document.md`または`document/`に書く。
+スクリプトごとの追加の条件は、各フォルダの`document.md`に書く。
 
 ## 使い方
 
@@ -46,11 +49,11 @@ OSS貢献ランキングは、Node.js 26.13.0とpnpm 10.33.3を使う。
 指定したOSSへの、開発者ごとの貢献度を算出する。
 
 ```shell
-./src/designated-oss-growth/github-developer-contrib/main.sh -u https://github.com/ryoppippi/ccusage -s 2024-01-01 -un 2024-03-31
+./src/github-developer-contrib/main.sh -u https://github.com/ryoppippi/ccusage -s 2024-01-01 -un 2024-03-31
 ```
 
-結果は、その評価ロジックのフォルダの`results/`に入る。
-ほかの評価ロジックも、各フォルダの`main.sh`を実行する。
+結果は、そのフォルダの`results/`に入る。
+ほかのスクリプトの動かし方は、各フォルダの`document.md`に書く。
 
 ### OSS貢献ランキング
 

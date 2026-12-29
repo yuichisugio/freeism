@@ -144,7 +144,7 @@ projects/find-contrib/
   - ウォッチは日付が分からないため、`--month`を付けたときは数えない。
 - `--month`は、期間の引数（`-s`、`-un`）と同時に指定できない。
 - 1つのファイルは1,000行までとし、超える分は次のファイルに分ける。ファイル名は`points-1.csv`、`points-2.csv`とする。
-- GitHubの種別がBotのアカウント、数値のGitHub IDが分からない人、点が0の人は出さない。負の点は、そのまま出す。
+- GitHubのBot（`user_id`が`BOT_`で始まるアカウント）、数値のGitHub IDが分からない人、点が0の人は出さない。負の点は、そのまま出す。
 - 列は、Pointsの[直接評価の登録](../../../../points-web-app/docs/specification/v0.2.1/details/all.ja.md#列名と入力値)の全10列とし、次のように入れる。
 
   | 列                                                     | 開発者                        | 記事の執筆者                    |

@@ -226,7 +226,7 @@ pnpm site:build
 pnpm site:dev
 ```
 
-`export-site`は、結果を`$RANKING/site/public/data/`に書き出します。
+`export-site`は、結果を`site/public/data/`に書き出します。
 不合格の結果も書き出しますが、配信はできません。
 合否は書き出したときの値です。
 計算し直したら、必ず`export-site`からやり直します。
@@ -321,7 +321,7 @@ pnpm site:deploy:production
 | プライバシーポリシーのメールアドレスが仮の値（`privacy@example.invalid`） | 止める  | 止める |
 | プライバシーポリシーの施行日が仮の値（`YYYY-MM-DD`）                      | -       | 止める |
 
-仮の値は、`$RANKING/site/src/content/privacy.ja.md`と`privacy.en.md`で置き換えます。
+仮の値は、`site/src/content/privacy.ja.md`と`privacy.en.md`で置き換えます。
 メールアドレスは、受信できることを確かめたものにします。
 目で確かめる項目は、コマンドでは止まりません。
 
@@ -439,10 +439,10 @@ pnpm ranking redact --snapshot 2027-02-15 --list "$LIST"
    配信の歯止めでは止まりません。
 
    ```shell
-   DATA="$REPOSITORY/projects/find-contrib/$RANKING/site/public/data"
+   DATA="$REPOSITORY/projects/find-contrib/site/public/data"
    rm -rf "$DATA"
    mkdir -p "$(dirname "$DATA")"
-   cp -R $RANKING/site/public/data "$DATA"
+   cp -R site/public/data "$DATA"
    ```
 
 7. 次の版のために、作業フォルダを消します。
@@ -456,7 +456,7 @@ pnpm ranking redact --snapshot 2027-02-15 --list "$LIST"
 
 ### 4. 後片付け
 
-- `$RANKING/results/`の`cache/`、`rankings/`、`release/`、`ranking-*-snapshot.tar.gz`と、`$RANKING/site/dist/`には、名前が残ります。公開前の回で使うものを除いて消します。
+- `$RANKING/results/`の`cache/`、`rankings/`、`release/`、`ranking-*-snapshot.tar.gz`と、`site/dist/`には、名前が残ります。公開前の回で使うものを除いて消します。
 - これ以後の`fetch`でも、同じ一覧を`--list`に指定します。
 
 ## 入れ替えが途中で止まったとき

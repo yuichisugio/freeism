@@ -1,0 +1,80 @@
+{
+  "kind": "score",
+  "target": "people",
+  "name": {
+    "ja": "OSS全体の貢献者",
+    "en": "Contributors across OSS"
+  },
+  "summary": {
+    "ja": "10言語の主要なOSSでの、コミットなど",
+    "en": "Commits and more in major OSS across 10 languages"
+  },
+  "axis": {
+    "ja": "OSS業界全体の発展",
+    "en": "Growth of the OSS industry"
+  },
+  "tools": [
+    "node",
+    "pnpm",
+    "gh"
+  ],
+  "pointsCsv": false,
+  "ask": {
+    "ja": "計算する言語と、言語ごとのOSSの件数",
+    "en": "the languages to calculate and the number of projects per language"
+  },
+  "steps": [
+    {
+      "name": {
+        "ja": "取得する",
+        "en": "Get the code"
+      },
+      "command": "git clone https://github.com/yuichisugio/freeism.git"
+    },
+    {
+      "name": {
+        "ja": "フォルダを開く",
+        "en": "Open the folder"
+      },
+      "command": "cd freeism/projects/find-contrib"
+    },
+    {
+      "name": {
+        "ja": "道具を入れる",
+        "en": "Install the tools"
+      },
+      "command": "pnpm install"
+    },
+    {
+      "name": {
+        "ja": "ログインする",
+        "en": "Log in"
+      },
+      "command": "gh auth login"
+    },
+    {
+      "name": {
+        "ja": "対象を用意する",
+        "en": "Set the target"
+      },
+      "command": "export GITHUB_TOKEN=\"$(gh auth token)\" && pnpm run ranking fetch --id trial --languages javascript --limit 20"
+    },
+    {
+      "name": {
+        "ja": "計算する",
+        "en": "Calculate"
+      },
+      "command": "pnpm run ranking calculate --snapshot trial --formula f1 --limit 20"
+    }
+  ],
+  "rules": [
+    {
+      "ja": "（コミット + プルリクエスト + Issue × 0.5）× OSSの点 ÷ 全員の活動。参加したOSSの分を全部足すと、その人の点",
+      "en": "(commits + pull requests + issues × 0.5) × project points ÷ everyone’s activity. The sum over all projects is the person’s points"
+    },
+    {
+      "ja": "OSSの点：広く使われているOSSほど大きい",
+      "en": "Project points: larger for more widely used OSS"
+    }
+  ]
+}

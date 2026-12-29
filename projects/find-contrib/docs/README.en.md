@@ -11,20 +11,23 @@ The specifications are written in Japanese.
 | Version | Content                                                   | Documents                                                                                                                  |
 | ------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | v0.1    | CLI that examines the dependencies and contributions of one OSS | [Finding contributions](specification/v0.1/find.ja.md), [Calculating contribution scores](specification/v0.1/calc.ja.md) |
-| v0.2    | Ranking that broadly evaluates contributors of major OSS  | [OSS contributor ranking](specification/v0.2/main.ja.md)                                                                    |
+| v0.2    | Collection of scripts, website, and a ranking that broadly evaluates contributors of major OSS | [Scripts and website](specification/v0.2/scripts-and-site.ja.md), [OSS contributor ranking](specification/v0.2/main.ja.md) |
 
 ## Folder Structure
 
-| Folder                         | Role                                                                 | Status                                                                                      |
-| ------------------------------ | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `src/software-dependencies/`   | Finds the OSS that a given OSS depends on                            | Supports the GitHub SBOM. Package files and package manager APIs are not implemented        |
-| `src/software-contributor/`    | Finds the contributors of a given OSS                                | Not implemented                                                                             |
-| `src/designated-oss-growth/`   | Calculates contributions to the goal "growth of a designated OSS"    | Supports developers, dependency OSS and articles                                            |
-| `src/oss-industry-growth/`     | Calculates contributions to the goal "growth of the OSS industry"    | Supports OSS as the unit. Developers as the unit are not implemented                        |
-| `src/support-user-work/`       | Evaluates the software and other things used in order to contribute  | Not implemented                                                                             |
-| `src/oss-contributor-ranking/` | Builds a ranking of the contributors of major OSS                    | Supports fetching, calculation, checks and the website                                      |
+Each folder in `src/` is one script.
 
-Folders that calculate contribution scores are split in the order "evaluation axis → evaluation logic for each target → data collection / data processing / score calculation".
+| Folder                          | Role                                                                     | Status                                                                              |
+| ------------------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| `src/github-developer-contrib/` | Scores the developers of a specific OSS                                  | Supports GitHub                                                                     |
+| `src/article-writer-contrib/`   | Scores the authors of articles about OSS                                 | Supports Zenn                                                                       |
+| `src/oss-contributor-ranking/`  | Scores contributors across OSS and builds a ranking                      | Supports fetching, calculation and checks                                           |
+| `src/dependencies-oss-contrib/` | Scores the OSS you develop with                                          | Supports the average of ratings given by people                                     |
+| `src/github-oss-contrib/`       | Scores widely used OSS                                                   | Supports npm and GitHub                                                             |
+| `src/software-dependencies/`    | Finds the OSS that a given OSS depends on                                | Supports the GitHub SBOM. Package files and package manager APIs are not implemented |
+| `site/`                         | Website that shows how the scripts calculate and what they produce       | Supports the ranking of contributors across OSS                                     |
+
+`script.json` in each folder holds its name, evaluation axis, required tools, steps and a summary of the formula.
 
 ## Prerequisites
 
@@ -33,7 +36,7 @@ Folders that calculate contribution scores are split in the order "evaluation ax
 
 The OSS contributor ranking uses Node.js 26.13.0 and pnpm 10.33.3.
 
-Additional requirements of each tool are written in `document.md` or `document/` in its folder.
+Additional requirements of each script are written in `document.md` in its folder.
 
 ## Usage
 
@@ -48,11 +51,11 @@ The result is written to `src/software-dependencies/results/{timestamp}/result.j
 Calculate each developer's contribution to a designated OSS.
 
 ```shell
-./src/designated-oss-growth/github-developer-contrib/main.sh -u https://github.com/ryoppippi/ccusage -s 2024-01-01 -un 2024-03-31
+./src/github-developer-contrib/main.sh -u https://github.com/ryoppippi/ccusage -s 2024-01-01 -un 2024-03-31
 ```
 
-The result is written to `results/` in the folder of that evaluation logic.
-Run the other evaluation logic in the same way, with the `main.sh` in each folder.
+The result is written to `results/` in that folder.
+`document.md` in each folder describes how to run the other scripts.
 
 ### OSS contributor ranking
 

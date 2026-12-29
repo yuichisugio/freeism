@@ -17,31 +17,16 @@
 
 ---
 
-## UI: 使い方（Step by Step）
+## 使い方
 
-1. 実行権限を付与
-   ```bash
-   chmod +x ./github-sbom/main.sh
-   ```
-2. GitHub CLI を認証
-   ```bash
-   gh auth login
-   gh auth status
-   ```
-3. 実行（引数は `OWNER REPO`）
-   ```bash
-   ./github-sbom/main.sh ryoppippi ccusage
-   ```
-4. オプション
-   - ヘルプ: `./github-sbom/main.sh -h`
-   - レートリミット表示: `./github-sbom/main.sh -r`
+[software-dependencies](../document.md#使い方)の`main.sh`から動かす。
 
 ---
 
 ## 出力先
 
-- `github-sbom/results/{OWNER}_{REPO}/raw-data/raw_*.json`（取得した SBOM の生データ）
-- `github-sbom/results/{OWNER}_{REPO}/formatted-data/result_*.json`（整形済みの共通 JSON）
+- `results/{実行日時}/github-sbom/raw.json`（取得した SBOM の生データ）
+- `results/{実行日時}/github-sbom/result.json`（整形済みの共通 JSON）
 
 ---
 
@@ -49,14 +34,14 @@
 
 1. SBOM を取得
 
-- GitHub REST API（Dependency Graph SBOM）を `gh api` で呼び出し、取得結果を `raw-data` に保存します。
+- GitHub REST API（Dependency Graph SBOM）を `gh api` で呼び出し、取得結果を `raw.json` に保存します。
 - エンドポイント: `GET /repos/{owner}/{repo}/dependency-graph/sbom`
 
 2. purl を抽出して整形
 
 - `sbom.packages[].externalRefs[]` から `referenceType == "purl"` の `referenceLocator` を抽出
 - purl から `host` と `repo`（ネームスペース+名前）を導出し、`host+repo` で一意化
-- メタ情報（生成日時・指定 OSS）を付与して `formatted-data` に保存
+- メタ情報（生成日時・指定 OSS）を付与して `result.json` に保存
 
 ---
 
@@ -74,13 +59,6 @@
 	]
 }
 ```
-
----
-
-## オプション
-
-- `-h, --help`: 使い方を表示
-- `-r, --ratelimit`: 依存グラフ SBOM API のレートリミット（リセット時刻含む）を表示
 
 ---
 

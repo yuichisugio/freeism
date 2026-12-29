@@ -13,8 +13,8 @@ import type {
   UserContribution,
   UserResult,
   UserShard,
-} from "../site/src/lib/data.ts";
-import { shardOf } from "../site/src/lib/user-shard.ts";
+} from "../../../site/src/lib/data.ts";
+import { shardOf } from "../../../site/src/lib/user-shard.ts";
 import { replaceDirectory } from "../snapshot/files.ts";
 import { readResultAndSnapshot, rootDirectory, type RankingResult } from "./calculate.ts";
 import { checkForPublication } from "./check.ts";
@@ -222,7 +222,7 @@ export async function exportSiteCommand(
   {
     resultsDirectory = join(rootDirectory, "results"),
     overridesPath,
-    directory = join(rootDirectory, "site/public/data"),
+    directory = join(rootDirectory, "../../site/public/data"),
   }: { resultsDirectory?: string; overridesPath?: string; directory?: string } = {},
 ): Promise<void> {
   const { result, snapshot } = await readResultAndSnapshot(resultsDirectory, id);

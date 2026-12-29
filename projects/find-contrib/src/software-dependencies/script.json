@@ -1,0 +1,67 @@
+{
+  "kind": "find",
+  "target": "oss",
+  "name": {
+    "ja": "依存しているOSS",
+    "en": "OSS a project depends on"
+  },
+  "summary": {
+    "ja": "GitHubの依存関係の一覧（SBOM）",
+    "en": "The GitHub dependency list (SBOM)"
+  },
+  "tools": [
+    "gh",
+    "jq",
+    "curl"
+  ],
+  "pointsCsv": false,
+  "ask": {
+    "ja": "調べるリポジトリの持ち主と名前",
+    "en": "the owner and name of the repository to examine"
+  },
+  "steps": [
+    {
+      "name": {
+        "ja": "取得する",
+        "en": "Get the code"
+      },
+      "command": "git clone https://github.com/yuichisugio/freeism.git"
+    },
+    {
+      "name": {
+        "ja": "フォルダを開く",
+        "en": "Open the folder"
+      },
+      "command": "cd freeism/projects/find-contrib/src/software-dependencies"
+    },
+    {
+      "name": {
+        "ja": "道具を入れる",
+        "en": "Install the tools"
+      },
+      "command": "brew install gh jq"
+    },
+    {
+      "name": {
+        "ja": "ログインする",
+        "en": "Log in"
+      },
+      "command": "gh auth login"
+    },
+    {
+      "name": {
+        "ja": "対象を用意する",
+        "en": "Set the target"
+      },
+      "command": "owner=OWNER; repo=REPO"
+    },
+    {
+      "name": {
+        "ja": "見つける",
+        "en": "Find"
+      },
+      "command": "./main.sh --owner \"$owner\" --repo \"$repo\" && ls results"
+    }
+  ],
+  "rules": []
+}

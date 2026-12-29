@@ -1,0 +1,103 @@
+{
+  "kind": "score",
+  "target": "people",
+  "name": {
+    "ja": "特定のOSSの開発者",
+    "en": "Developers of a specific OSS"
+  },
+  "summary": {
+    "ja": "コミット、レビュー、Issue、スターなど",
+    "en": "Commits, reviews, issues, stars, and more"
+  },
+  "axis": {
+    "ja": "指定OSSの発展",
+    "en": "Growth of a specific OSS"
+  },
+  "tools": [
+    "gh",
+    "jq"
+  ],
+  "pointsCsv": false,
+  "ask": {
+    "ja": "評価するリポジトリのURLと、期間",
+    "en": "the URL of the repository to evaluate and the period"
+  },
+  "steps": [
+    {
+      "name": {
+        "ja": "取得する",
+        "en": "Get the code"
+      },
+      "command": "git clone https://github.com/yuichisugio/freeism.git"
+    },
+    {
+      "name": {
+        "ja": "フォルダを開く",
+        "en": "Open the folder"
+      },
+      "command": "cd freeism/projects/find-contrib/src/github-developer-contrib"
+    },
+    {
+      "name": {
+        "ja": "道具を入れる",
+        "en": "Install the tools"
+      },
+      "command": "brew install gh jq"
+    },
+    {
+      "name": {
+        "ja": "ログインする",
+        "en": "Log in"
+      },
+      "command": "gh auth login"
+    },
+    {
+      "name": {
+        "ja": "対象を用意する",
+        "en": "Set the target"
+      },
+      "command": "target=https://github.com/OWNER/REPO"
+    },
+    {
+      "name": {
+        "ja": "計算する",
+        "en": "Calculate"
+      },
+      "command": "./main.sh -u \"$target\" -s 2026-12-01 -un 2026-12-31 && ls results"
+    }
+  ],
+  "rules": [
+    {
+      "ja": "活動1件の点は、種類 × 時期 × 量 × 反応 × 結果 × 速さ（当てはまるものだけ）。全部足すと、その人の点",
+      "en": "Points for one activity = type × timing × amount × reactions × outcome × speed (only those that apply). Their sum is the person’s points"
+    },
+    {
+      "ja": "種類：スポンサー100、コミット6、レビュー・リリース・状態の変更5、リアクション0.1、ほかは1",
+      "en": "Type: sponsor 100, commit 6, review, release, or state change 5, reaction 0.1, others 1"
+    },
+    {
+      "ja": "時期：リポジトリが作られた日は365で、1日ごとに0.1ずつ下がる。コメント、リアクション、Discussionの作成は1,825で、0.5ずつ下がる。最低1",
+      "en": "Timing: 365 on the day the repository was created, dropping by 0.1 a day. Comments, reactions, and new discussions start at 1,825 and drop by 0.5. Minimum 1"
+    },
+    {
+      "ja": "量：文章1字で0.05（コミットは0.01）、変えた行1行で0.1。どちらも最低1で、行数を数える活動（コミット、プルリクエスト、レビューと、プルリクエストの状態の変更）だけ両方を足す",
+      "en": "Amount: 0.05 per character (0.01 for commits) and 0.1 per changed line, each with a minimum of 1. Both are added only for activities with changed lines (commits, pull requests and their state changes, reviews)"
+    },
+    {
+      "ja": "反応：良い反応1つで0.1、最低0.1。そこから、悪い反応1つで0.1を引く（リリースは引かない）",
+      "en": "Reactions: 0.1 per positive reaction, with a minimum of 0.1. Then 0.1 is subtracted per negative reaction (not for releases)"
+    },
+    {
+      "ja": "結果：Issueの解決で3",
+      "en": "Outcome: 3 for a completed issue"
+    },
+    {
+      "ja": "マージされたプルリクエストは、コミットとして数える",
+      "en": "A merged pull request is counted through its commits"
+    },
+    {
+      "ja": "速さ：その日のうちなら、レビュー、状態の変更、Discussionの回答は15、リアクションは2.5、ラベル、担当の割り当て、Discussionの作成は1.5。1日ごとに0.5ずつ下がる。最低1",
+      "en": "Speed: on the same day, 15 for reviews, state changes, and discussion answers, 2.5 for reactions, and 1.5 for labels, assignments, and new discussions, dropping by 0.5 a day. Minimum 1"
+    }
+  ]
+}

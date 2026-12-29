@@ -5,8 +5,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
 import { languageBudgets } from "../core/formula.ts";
 import { activity, formula, noOverrides, pkg } from "../core/testing.ts";
-import type { Lists, OssEntry, Summary, TopEntry, UserResult } from "../site/src/lib/data.ts";
-import { findUser, shardOf } from "../site/src/lib/user-shard.ts";
+import type { Lists, OssEntry, Summary, TopEntry, UserResult } from "../../../site/src/lib/data.ts";
+import { findUser, shardOf } from "../../../site/src/lib/user-shard.ts";
 import { sampleSnapshot } from "../snapshot/sample.ts";
 import { writeSnapshot, type Snapshot } from "../snapshot/snapshot.ts";
 import { calculate, writeResult } from "./calculate.ts";
