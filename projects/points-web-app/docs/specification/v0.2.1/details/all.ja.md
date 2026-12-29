@@ -9780,6 +9780,8 @@ flowchart TD
 
 - 共有テスト環境と本番の配信は、「検査→対象環境用のビルド→DB更新→Worker配信→画面・APIの疎通確認」の順に行う。
   - 共有テスト環境は`.github/workflows/cloudflare-test.yml`、本番は`.github/workflows/cloudflare-production.yml`で、他サービスと別のjobとして配信する。
+  - Pointsのビルドと検査に使うファイルが変わったpushだけを、配信の対象とする。
+    - 対象は、`projects/points-web-app/`、`LICENSE`、`package.json`、`pnpm-lock.yaml`、`pnpm-workspace.yaml`、`.node-version`と、配信・検査のワークフローとする。
   - `pnpm run build:staging`または`build:production`を実行する。
   - DB更新は`cf d1 migrations apply <D1のID> --dir src/backend/infrastructure/db/drizzle`で行う。
     - D1のIDは、ビルドしたWorker設定から読む。

@@ -4,14 +4,17 @@ on:
   push:
     branches:
       - main
-    paths-ignore:
-      - projects/main-web-app/**
-      - projects/docs-web-app/**
+    # Pointsのビルドと検査に使うファイルだけを対象にする。
+    # `LICENSE`は、OSSライセンス画面に取り込む。
+    paths:
+      - projects/points-web-app/**
+      - LICENSE
+      - package.json
       - pnpm-lock.yaml
-      - .changeset/**
-      - .github/workflows/main-docs-*.yml
-      - .github/workflows/main-web-app-*.yml
+      - pnpm-workspace.yaml
+      - .node-version
       - .github/workflows/cloudflare-production.yml
+      - .github/workflows/points-validate.yml
 
 permissions:
   contents: read
