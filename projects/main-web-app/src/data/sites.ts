@@ -11,6 +11,11 @@ export const FREEISM_SITES = [
     responsibility: "無料主義v3の日英仕様書、ノート、全文検索。",
   },
   {
+    url: "https://contrib.freeism.app/",
+    label: "find-contrib",
+    responsibility: "OSSへの貢献の発見と、貢献度の算出。",
+  },
+  {
     url: "https://points.freeism.app/",
     label: "Points",
     responsibility: "評価軸、ポイント付与、残高管理。",

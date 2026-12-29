@@ -392,7 +392,7 @@ h3 {
 
 .project-orbit {
   position: relative;
-  min-height: 38.75rem;
+  min-height: 44rem;
   overflow: hidden;
   background: var(--color-white);
   border: var(--line-thin) solid var(--color-ink-faint);
@@ -437,19 +437,24 @@ h3 {
   animation: orbit-draw 900ms var(--ease-out) 180ms forwards;
 }
 
+.orbit-route--contrib {
+  stroke: var(--color-ink-muted);
+  animation-delay: 300ms;
+}
+
 .orbit-route--points {
   stroke: var(--color-signal-cyan);
-  animation-delay: 300ms;
+  animation-delay: 420ms;
 }
 
 .orbit-route--markets {
   stroke: color-mix(in srgb, var(--color-proof-lime) 75%, var(--color-deep-ink));
-  animation-delay: 420ms;
+  animation-delay: 540ms;
 }
 
 .orbit-route--accounts {
   stroke: var(--color-deep-ink);
-  animation-delay: 540ms;
+  animation-delay: 660ms;
 }
 
 .orbit-core {
@@ -539,23 +544,32 @@ h3 {
 
 .orbit-destination--2 {
   top: 6%;
-  right: 3%;
-  border-left-color: var(--color-signal-cyan);
+  right: 0;
+  left: 0;
+  margin-inline: auto;
+  border-left-color: var(--color-ink-muted);
   animation-delay: 760ms;
 }
 
 .orbit-destination--3 {
+  top: 6%;
   right: 3%;
-  bottom: 6%;
-  border-left-color: var(--color-proof-lime);
+  border-left-color: var(--color-signal-cyan);
   animation-delay: 920ms;
 }
 
 .orbit-destination--4 {
+  right: 3%;
+  bottom: 6%;
+  border-left-color: var(--color-proof-lime);
+  animation-delay: 1080ms;
+}
+
+.orbit-destination--5 {
   bottom: 6%;
   left: 3%;
   border-left-color: var(--color-deep-ink);
-  animation-delay: 1080ms;
+  animation-delay: 1240ms;
 }
 
 .orbit-destination__code {
@@ -693,7 +707,8 @@ h3 {
 
   .site-nav {
     width: 100%;
-    justify-content: space-between;
+    flex-wrap: wrap;
+    row-gap: var(--space-2);
   }
 
   .hero {
@@ -788,7 +803,8 @@ h3 {
   .orbit-destination--1,
   .orbit-destination--2,
   .orbit-destination--3,
-  .orbit-destination--4 {
+  .orbit-destination--4,
+  .orbit-destination--5 {
     position: relative;
     inset: auto;
     width: 100%;

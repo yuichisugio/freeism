@@ -10649,6 +10649,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 1. `find-contrib`
    - `freeism`リポジトリの`projects/find-contrib`
+   - [https://contrib.freeism.app/](https://contrib.freeism.app/)
    - 貢献の発見と、貢献度の算出
    - `貢献検知の仕組み`と`貢献報酬の仕組み`のプロトタイプ
 4. トップページ

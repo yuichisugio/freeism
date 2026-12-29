@@ -23,6 +23,7 @@ export default defineConfig({
     featured: [
       { label: "Freeism", href: "https://freeism.app/" },
       { label: "Docs", href: "https://docs.freeism.app/" },
+      { label: "find-contrib", href: "https://contrib.freeism.app/" },
       { label: "Points", href: "https://points.freeism.app/" },
       { label: "Markets", href: "https://markets.freeism.app/" },
       { label: "Accounts", href: "https://accounts.freeism.app/" },

@@ -10594,7 +10594,7 @@ We want to draw on the methods below as references for the "right to non-interfe
 
 1. `find-contrib`
    - `projects/find-contrib` in the `freeism` repository
-   - Contribution detection and contribution calculation
+   - `contrib.freeism.app` for contribution detection and contribution calculation
    - Prototype of the `contribution-detection mechanism` and the `contribution-reward mechanism`
 2. `points-web-app`
    - `projects/points-web-app` in the `freeism` repository
