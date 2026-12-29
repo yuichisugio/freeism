@@ -5708,10 +5708,11 @@ flowchart TD
 
 - パッケージ管理には、導入済みのpnpmを使う。
   - 依存パッケージのビルドは、`allowBuilds`で`esbuild`と`workerd`だけに許可する。
+    - ビルドのスクリプトを持つほかの依存は`false`と書く。書いていない依存があると、インストールが失敗する。
   - pnpmの更新時は、[公式移行手順](https://pnpm.io/migration)を確認する。
-  - ルートの`packageManager`・`engines.pnpm`・CIのバージョン指定をまとめて更新し、更新したロックファイルで`vp install --frozen-lockfile`が成功することを確認する。
+  - ルートの`packageManager`を更新し、更新したロックファイルで`vp install --frozen-lockfile`が成功することを確認する。
   - `minimumReleaseAge: 4320`で、公開から4,320分経過したバージョンを依存解決の対象にする。
-  - `blockExoticSubdeps: true`で、間接依存の特殊な取得元を制限する。
+  - 間接依存の特殊な取得元は、pnpmの既定の`blockExoticSubdeps`で制限する。
   - 適用する例外は、リポジトリのpnpm設定で管理する。[pnpm公式資料](https://pnpm.io/settings)
 
 - 開発・ビルド・整形・静的解析・型検査・テスト・コミット前検査は、Vite+へまとめる。
@@ -5728,7 +5729,7 @@ flowchart TD
   - Pointsの`pnpm check`は`vp check --deny-warnings`とし、静的解析の警告も失敗として扱う。
 
 - 開発端末のNode.jsとpnpmは、Vite+のグローバルCLIにある`vp env`で管理する。
-  - Node.jsは採用するツールに対応する最新LTSを使う。2026-10-28にActive LTSとなった`26.13.0`を採用する。[公式リリース](https://nodejs.org/en/blog/release/v26.13.0)
+  - Node.jsは採用するツールに対応する最新LTSを使う。Active LTSの`26.15.1`を採用する。[公式リリース](https://nodejs.org/en/blog/release/v26.15.1)
   - `@types/node`は、採用するNode.jsと同じメジャーバージョンの中で最新のバージョンを使う。
   - Node.jsのバージョンは`.node-version`、pnpmのバージョンは`package.json`の`packageManager`へ記載する。
   - 開発端末とCIは、採用するVite+に対応する同じバージョンを使う。[環境管理の公式資料](https://viteplus.dev/guide/env)
@@ -12034,7 +12035,7 @@ flowchart TD
   - 退会時の本人情報・設定の削除範囲と、認証対応・評価入力・取引記録の保持範囲は、退会処理と認証処理の実装を照合する。
   - ログの実際の保持設定は、提供前に仕様との一致を確認する。
 
-- 実行用・開発用のライブラリとツールは互換性がある最新の安定バージョンへ更新する。Node.jsは最新LTSを採用し、2026-10-28にActive LTSとなった`26.13.0`とする。関連パッケージの同時更新、pnpmの設定移行、認証フローへの影響確認を行う。
+- 実行用・開発用のライブラリとツールは互換性がある最新の安定バージョンへ更新する。Node.jsは最新LTSを採用し、Active LTSの`26.15.1`とする。関連パッケージの同時更新、pnpmの設定移行、認証フローへの影響確認を行う。
   - Vitest本体はVite+同梱のバージョンを使い、外部プラグインの依存解決とIstanbulのカバレッジ用パッケージも同梱のバージョンへそろえる。
   - Honoは2026-10-23時点の最新の安定バージョン`4.13.13`へ更新する。[配布情報](https://registry.npmjs.org/hono/4.13.13)
     - 更新後の`methodNotAllowed()`で405と`Allow`を扱い、`app.query()`でQUERYの経路を定義する。

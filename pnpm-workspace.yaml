@@ -1,8 +1,11 @@
 packages:
   - projects/*
 minimumReleaseAge: 4320
-blockExoticSubdeps: true
 resolvePeersFromWorkspaceRoot: false
 allowBuilds:
+  "@prisma/client": false
+  "@prisma/engines": false
   esbuild: true
+  prisma: false
+  sharp: false
   workerd: true

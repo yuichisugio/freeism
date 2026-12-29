@@ -4809,10 +4809,11 @@ markets-web-app/
 
 - パッケージ管理には、pnpmを使う。
   - 依存パッケージのビルドは、`allowBuilds`で`esbuild`と`workerd`だけに許可する。
+    - ビルドのスクリプトを持つほかの依存は`false`と書く。書いていない依存があると、インストールが失敗する。
   - pnpmの更新時は、[公式移行手順](https://pnpm.io/migration)を確認する。
-  - ルートの`packageManager`・`engines.pnpm`・CIのバージョン指定をまとめて更新し、更新したロックファイルで`vp install --frozen-lockfile`が成功することを確認する。
+  - ルートの`packageManager`を更新し、更新したロックファイルで`vp install --frozen-lockfile`が成功することを確認する。
   - `minimumReleaseAge: 4320`で、公開から4,320分経過したバージョンを依存解決の対象にする。
-  - `blockExoticSubdeps: true`で、間接依存の特殊な取得元を制限する。
+  - 間接依存の特殊な取得元は、pnpmの既定の`blockExoticSubdeps`で制限する。
   - 適用する例外は、リポジトリのpnpm設定で管理する。[pnpm公式資料](https://pnpm.io/settings)
 
 - 開発・ビルド・整形・静的解析・型検査・テストは、Vite+へまとめる。
@@ -4827,7 +4828,7 @@ markets-web-app/
   - Marketsの`pnpm check`は`vp check --deny-warnings`とし、静的解析の警告も失敗として扱う。
 
 - 開発端末のNode.jsとpnpmは、Vite+のグローバルCLIにある`vp env`で管理する。
-  - Node.jsは採用するツールに対応する最新LTSを使う。2026-10-28にActive LTSとなった`26.13.0`を採用する。[公式リリース](https://nodejs.org/en/blog/release/v26.13.0)
+  - Node.jsは採用するツールに対応する最新LTSを使う。Active LTSの`26.15.1`を採用する。[公式リリース](https://nodejs.org/en/blog/release/v26.15.1)
   - `@types/node`は、採用するNode.jsと同じメジャーバージョンの中で最新のバージョンを使う。
   - Node.jsのバージョンは`.node-version`、pnpmのバージョンは`package.json`の`packageManager`へ記載する。
   - 開発端末とCIは、採用するVite+に対応する同じバージョンを使う。[環境管理の公式資料](https://viteplus.dev/guide/env)
