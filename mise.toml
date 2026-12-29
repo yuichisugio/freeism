@@ -1,5 +1,0 @@
-[tasks.init]
-description = "モノレポの依存関係をインストールします（設定を読み込むには事前に mise trust が必要です）"
-run = """
-CI=1 pnpm install
-"""
