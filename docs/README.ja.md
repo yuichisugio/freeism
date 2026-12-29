@@ -45,11 +45,7 @@ freeism/
 ## 初期設定
 
 ```shell
-mise trust
-```
-
-```shell
-mise run init
+pnpm install
 ```
 
 ## リリース運用
