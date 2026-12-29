@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "astro dev",
     "check": "astro check",
-    "test": "vp test run --passWithNoTests",
+    "test": "vp test run",
     "build": "astro build",
     "deploy:staging": "cf deploy dist --mode staging --no-provision",
     "deploy:production": "cf deploy dist --mode production --no-provision"

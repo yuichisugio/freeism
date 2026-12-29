@@ -7,10 +7,6 @@ on:
     paths-ignore:
       - projects/main-web-app/**
       - projects/docs-web-app/**
-      - docs/superpowers/**
-      - docs/web-app/v0.2/architecture.md
-      - docs/web-app/v0.2/decision-register.md
-      - plan/web-app/v0.2-migration.md
       - pnpm-lock.yaml
       - .changeset/**
       - .github/workflows/main-docs-*.yml
@@ -39,7 +35,6 @@ jobs:
       name: web-app-staging
       url: https://staging.points.freeism.app
     env:
-      CI: "true"
       CF_SEND_TELEMETRY: "false"
     defaults:
       run:
@@ -53,15 +48,12 @@ jobs:
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v6.1.1
-        with:
-          run_install: false
 
       - name: Set up Node.js
         uses: actions/setup-node@v7.1.0
         with:
           node-version-file: .node-version
           cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
 
       - name: Install dependencies
         working-directory: .

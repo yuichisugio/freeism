@@ -1,7 +1,6 @@
 # Monorepo-wide
 node_modules/
 .pnpm-store/
-.mypy_cache
 .DS_Store
 settings.local.json
 
@@ -9,9 +8,7 @@ settings.local.json
 .vite-hooks/_
 projects/docs-web-app/.astro/
 projects/docs-web-app/.blume/
-projects/docs-web-app/dist/
 projects/main-web-app/.astro/
-projects/main-web-app/dist/
 
 # --- find-contrib ---
 projects/find-contrib/**/results/

@@ -3,7 +3,7 @@ import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import react from "@vitejs/plugin-react";
-import { configDefaults, defineConfig } from "vite-plus";
+import { defineConfig } from "vite-plus";
 
 import { TEST_SECRETS } from "./src/backend/test/support/test-secrets.ts";
 import { openApiAsset } from "./src/shared/scripts/openapi-asset.ts";
@@ -39,13 +39,12 @@ export default defineConfig({
           server: { entry: "../backend/server.ts" },
           spa: {
             enabled: true,
-            prerender: { outputPath: "/index.html", crawlLinks: false, retryCount: 0 },
+            prerender: { outputPath: "/index.html" },
           },
           prerender: {
             enabled: true,
             autoStaticPathsDiscovery: false,
             crawlLinks: false,
-            failOnError: true,
           },
           pages: STATIC_PAGES.map((path) => ({
             path,
@@ -61,7 +60,6 @@ export default defineConfig({
   // Google・GitHubのcallbackに登録したローカルのoriginに合わせる。
   server: { port: 3001, strictPort: true },
   lint: {
-    ignorePatterns: [".cloudflare/**"],
     // 画面のアクセシビリティを、HeroUIの標準の対応に加えて静的解析でも確かめる。
     plugins: ["unicorn", "typescript", "oxc", "react", "jsx-a11y"],
     options: { typeAware: true, typeCheck: true },
@@ -72,7 +70,6 @@ export default defineConfig({
       "docs/specification/v0.1/**",
       "docs/specification/v0.2/**",
       "src/frontend/routeTree.gen.ts",
-      ".cloudflare/**",
     ],
   },
   test: {
@@ -82,13 +79,7 @@ export default defineConfig({
         test: {
           name: "unit",
           include: ["src/{backend,shared}/**/*.test.ts"],
-          exclude: [
-            ...configDefaults.exclude,
-            "**/*.worker.test.ts",
-            "src/backend/test/{contract,integration}/**",
-            "src/shared/test/e2e/**",
-          ],
-          environment: "node",
+          exclude: ["**/*.worker.test.ts", "src/backend/test/{contract,integration}/**"],
         },
       },
       {
@@ -123,14 +114,12 @@ export default defineConfig({
         test: {
           name: "contract",
           include: ["src/backend/test/contract/**/*.test.ts"],
-          environment: "node",
         },
       },
       {
         test: {
           name: "integration",
           include: ["src/backend/test/integration/**/*.test.ts"],
-          environment: "node",
         },
       },
     ],
