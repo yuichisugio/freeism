@@ -3,15 +3,10 @@
 	"version": "2.1.0",
 	"private": true,
 	"description": "無料主義の仕様を記載したリポジトリ",
-	"main": "index.js",
-	"repository": {
-		"type": "git",
-		"url": "git+https://github.com/yuichisugio/freeism-documentation.git"
-	},
 	"scripts": {
 		"dev": "blume dev",
 		"check": "blume check",
-		"test": "vp test run --passWithNoTests",
+		"test": "vp test run",
 		"build": "blume build",
 		"deploy:staging": "cf deploy dist --mode staging --no-provision",
 		"deploy:production": "cf deploy dist --mode production --no-provision",
@@ -20,41 +15,26 @@
 		"lint:fix": "pnpm exec textlint --fix src/readme/README.ja.md && pnpm exec textlint --fix src/freeism.ja.md",
 		"lint": "pnpm exec textlint src/readme/README.ja.md && pnpm exec textlint src/freeism.ja.md"
 	},
-	"keywords": [],
 	"devDependencies": {
-		"@astrojs/mdx": "^8.2.1",
-		"@shikijs/twoslash": "4.7.0",
-		"@tailwindcss/vite": "^4.3.5",
 		"@textlint-ja/textlint-rule-no-insert-dropping-sa": "^2.0.2",
 		"astro": "^7.5.3",
 		"blume": "^2.3.2",
 		"cf": "1.3.0",
 		"textlint": "^16.2.0",
 		"textlint-filter-rule-comments": "^1.3.0",
-		"textlint-filter-rule-whitelist": "^2.0.0",
 		"textlint-rule-abbr-within-parentheses": "^1.0.2",
 		"textlint-rule-footnote-order": "^1.0.3",
-		"textlint-rule-general-novel-style-ja": "^1.3.0",
 		"textlint-rule-ja-hiragana-fukushi": "^1.3.0",
 		"textlint-rule-ja-hiragana-hojodoushi": "^1.1.0",
 		"textlint-rule-ja-hiragana-keishikimeishi": "^1.1.0",
-		"textlint-rule-ja-unnatural-alphabet": "^2.0.1",
-		"textlint-rule-ng-word": "^1.0.0",
 		"textlint-rule-no-mixed-zenkaku-and-hankaku-alphabet": "^1.0.1",
 		"textlint-rule-period-in-list-item": "^2.0.0",
-		"textlint-rule-prefer-tari-tari": "^1.0.3",
 		"textlint-rule-preset-ja-spacing": "^3.1.0",
 		"textlint-rule-preset-ja-technical-writing": "^12.1.0",
-		"textlint-rule-prh": "^6.1.1",
 		"textlint-rule-spellcheck-tech-word": "^5.0.0",
 		"typescript": "7.1.2",
 		"vite-plus": "1.12.0"
 	},
 	"author": "yuichisugio",
-	"license": "ISC",
-	"type": "module",
-	"bugs": {
-		"url": "https://github.com/yuichisugio/freeism-documentation/issues"
-	},
-	"homepage": "https://github.com/yuichisugio/freeism-documentation#readme"
+	"type": "module"
 }

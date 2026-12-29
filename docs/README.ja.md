@@ -39,7 +39,6 @@ freeism/
 | [`projects/docs-web-app/`](../projects/docs-web-app/README.md)       | docs.freeism.app と無料主義の仕様 |
 | [`projects/points-web-app/`](../projects/points-web-app/README.md)   | Points Web アプリ                 |
 | [`projects/markets-web-app/`](../projects/markets-web-app/README.md) | Markets Web アプリ                |
-| [`docs/web-app/`](./web-app/README.md)                               | Web アプリ横断仕様                |
 | [`projects/find-contrib/`](../projects/find-contrib/README.md)       | 貢献を見つけ、貢献度を算出するソフトウェア |
 
 ## 初期設定

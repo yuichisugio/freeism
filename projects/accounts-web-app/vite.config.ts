@@ -61,7 +61,6 @@ export default defineConfig(({ mode }) => ({
     },
   },
   lint: {
-    ignorePatterns: [".cloudflare/**", "src/frontend/routeTree.gen.ts"],
     plugins: ["unicorn", "typescript", "oxc", "react", "vitest"],
     options: {
       typeAware: true,
@@ -78,7 +77,6 @@ export default defineConfig(({ mode }) => ({
           name: "unit",
           include: ["src/**/*.test.{ts,tsx}", "test/**/*.test.{ts,tsx}"],
           exclude: ["**/*.worker.test.ts"],
-          environment: "node",
         },
       },
       {
