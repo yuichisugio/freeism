@@ -66,17 +66,22 @@ mise run init
 
 チェックを追加するときは、次の 3 つを行います。
 
-1. ルートの `vite.config.ts` の `staged` に、対象のファイルとコマンドを書きます。
+1. ルートに `vite.config.ts` を作り、`staged` に対象のファイルとコマンドを書きます。
 2. `.vite-hooks/pre-commit` に `vp staged` を書き、リポジトリに含めます。
 3. `pnpm exec vp hooks enable` で、各クローンのフックを有効にします。
 
 ```ts
+import { defineConfig } from "vite-plus";
+
 export default defineConfig({
   staged: {
     "projects/points-web-app/**/*.{ts,tsx}": "vp check --fix",
   },
 });
 ```
+
+`lint` と `fmt` の設定は、各プロジェクトの `vite.config.ts` に書きます。
+ルートに書くと、`vp check` はルートの設定を優先します。
 
 ## CI の Cloudflare 認証
 

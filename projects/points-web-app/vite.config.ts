@@ -32,7 +32,7 @@ const STATIC_PAGES = [
 ];
 
 /**
- * 開発・ビルド・テストの設定。
+ * 開発・ビルド・lint・テストの設定。
  * 画面はTanStack StartのSPAとし、Cloudflare Vite pluginでWorkerと静的ファイルを結び付ける。
  * @see ./docs/specification/v0.2.1/details/all.ja.md#開発品質検査テスト
  */
@@ -76,6 +76,12 @@ export default defineConfig(({ mode }) => ({
   },
   // Google・GitHubのcallbackに登録したローカルのoriginに合わせる。
   server: { port: 3000, strictPort: true },
+  lint: {
+    ignorePatterns: [".cloudflare/**"],
+    // 画面のアクセシビリティを、HeroUIの標準の対応に加えて静的解析でも確かめる。
+    plugins: ["unicorn", "typescript", "oxc", "react", "jsx-a11y"],
+    options: { typeAware: true, typeCheck: true },
+  },
   // 実装しない古い版の仕様書は、書かれた当時の書式のまま残す。
   fmt: {
     ignorePatterns: [

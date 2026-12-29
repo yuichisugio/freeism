@@ -12,7 +12,6 @@ on:
       - pnpm-workspace.yaml
       - patches/**
       - .node-version
-      - vite.config.ts
       - .github/workflows/points-*.yml
 
 permissions:
