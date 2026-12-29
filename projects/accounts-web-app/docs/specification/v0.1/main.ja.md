@@ -604,12 +604,14 @@ URL登録、証拠からの抽出、照合APIで共通の[URL正規化規則](ve
 
 ### 検証要求の制御
 
-- Web検証への大量リクエストはCloudflare標準のWAF・Rate Limitingで制御する。認証エンドポイントはBetter Auth標準のレートリミッターを使い、`rateLimit.storage: "database"`で保存する
-- Web検証の集計期間と上限は、採用するCloudflareプランで設定できる期間の中から、短時間の集中を抑える値にする。1時間の集計が必要な場合は、その期間を提供するプランを選定する。具体値は実装時の運用設定で定める
-- Web検証の要求には、WAFのIP単位の制御と併用して、Workers Rate Limiting bindingでAccountsユーザーIDをキーとする緩い上限を設ける。上限を超えた要求は、外部ページの取得とDNS照会の前に拒否する。具体値は運用設定で定める（例: 1分あたり10回）
+- 1つのIPからの大量リクエストは、Cloudflare標準の[WAFのRate limiting rule](https://developers.cloudflare.com/waf/rate-limiting-rules/)でWorkerの手前で止める
+  - 10秒間に200回を超えたIPを、10秒間止める
+  - `freeism.app`のzoneで共通の設定とし、本番とstagingのすべてのサブドメインの全パスを合わせて数える。回数はCloudflareのデータセンターごとに数える
+  - 止めた要求には、`Retry-After`を付けた`429`を返す。本文は`text/plain`とし、APIのエラー形式に従わない
+  - `workers.dev`で動くPRプレビューは対象外とする
+- 認証エンドポイントはBetter Auth標準のレートリミッターを使い、`rateLimit.storage: "database"`で保存する
+- Web検証の要求には、WAFのIP単位の制御と併用して、Workers Rate Limiting bindingでAccountsユーザーIDをキーとする1分あたり10回の上限を設ける。上限を超えた要求は、外部ページの取得とDNS照会の前に拒否する
 - OAuthクライアントの読取照合には、クライアント認証・現在の提供許可と、[API契約](#apiの具体案)の入力件数・容量上限・要求回数の上限を適用する
-
-[Cloudflare Rate Limitingのプラン別設定](https://developers.cloudflare.com/waf/rate-limiting-rules/parameters/)を確認して設定する。
 
 ## 操作の認可
 

@@ -5296,8 +5296,13 @@ flowchart TD
   - 利用量が1日の上限に近づいたか、1回のCPU時間の超過で処理が止められたら、Workers Paidへ移る。
 
 - CloudflareのDDoS対策、WAF、回数制限、TLSを使い、WorkerとD1で必要な業務条件を検証する。
-  - WAFはzoneのFreeプランで既定のFree Managed Rulesetだけを使う。
-  - 回数制限はWorkersの[Rate Limiting binding](#rate-limit)とBetter Auth標準の制限で行う。
+  - WAFはzoneのFreeプランで、既定のFree Managed Rulesetと、[Rate limiting rule](https://developers.cloudflare.com/waf/rate-limiting-rules/)1つを使う。
+    - 1つのIPからの要求が10秒間に200回を超えたら、そのIPをWorkerの手前で10秒間止める。
+    - `freeism.app`のzoneで共通の設定とし、本番とstagingのすべてのサブドメインの全パスを合わせて数える。
+    - 回数はCloudflareのデータセンターごとに数える。
+    - 止めた要求には、`Retry-After`を付けた`429`を返す。本文は`text/plain`とし、Problem Detailsの形式にしない。
+    - `workers.dev`で動くPRプレビューは対象外とする。
+  - 操作主体ごとの回数制限は、Workersの[Rate Limiting binding](#rate-limit)とBetter Auth標準の制限で行う。
   - Workerでは本人認証、OAuth、権限、Origin・CSRF、入力・容量、二重処理防止を検査する。
   - D1では一意制約・値の制約、versionなどの更新条件、操作ごとの状態遷移を検証する。
 
