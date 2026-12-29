@@ -307,7 +307,7 @@ gh release create find-contrib-ranking-$ID "${ASSETS[@]}" \
 
 ### 5. 配信する
 
-Cloudflareへのログイン（`pnpm exec wrangler login`）を済ませます。
+Cloudflareへのログイン（`pnpm exec cf auth login`）を済ませます。
 stagingも誰でも見られるので、公開と同じに扱います。
 
 ```shell

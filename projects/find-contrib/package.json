@@ -10,16 +10,16 @@
     "site:dev": "astro dev --root site",
     "site:check": "astro check --root site",
     "site:build": "astro build --root site",
-    "site:deploy:staging": "RANKING_SITE_DEPLOY=staging pnpm run site:build && wrangler deploy --env staging --config site/wrangler.jsonc",
-    "site:deploy:production": "RANKING_SITE_DEPLOY=production pnpm run site:build && wrangler deploy --env production --config site/wrangler.jsonc"
+    "site:deploy:staging": "RANKING_SITE_DEPLOY=staging pnpm run site:build && cf deploy site/dist --mode staging --no-provision",
+    "site:deploy:production": "RANKING_SITE_DEPLOY=production pnpm run site:build && cf deploy site/dist --mode production --no-provision"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
     "@types/node": "26.6.12",
     "astro": "^7.5.3",
+    "cf": "1.3.0",
     "tsx": "4.23.16",
     "typescript": "6.0.3",
-    "vite-plus": "1.12.0",
-    "wrangler": "4.176.2"
+    "vite-plus": "1.12.0"
   }
 }
