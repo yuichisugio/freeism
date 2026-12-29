@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { fetchPackages } from "./packages.ts";
+import { pkg } from "../core/testing.ts";
+import { applyRepositoryOverrides, fetchPackages } from "./packages.ts";
 import { fakeClient } from "./testing.ts";
 
 /** ecosyste.msのパッケージの応答を作る。 */
@@ -83,8 +84,11 @@ describe("fetchPackages", () => {
           raw("a", 90, { repo_metadata: null }),
           raw("b", 80, { repo_metadata: {} }),
           raw("c", null, { repository_url: "", repo_metadata: {}, dependent_repos_count: null }),
-          // 親プロジェクトのスター数は使わない。
-          raw("commons-io:commons-io", 70),
+          // 別のリポジトリのスター数は使わない。
+          raw("e", 70, {
+            repository_url: "https://gitbox.apache.org/repos/asf/e.git",
+            repo_metadata: { full_name: "apache/parent", stargazers_count: 50 },
+          }),
           raw("d", 60),
         ],
       ],
@@ -104,17 +108,17 @@ describe("fetchPackages", () => {
         return new Map([
           ["o/a", 7],
           ["o/b", null],
-          ["apache/commons-io", 9],
+          ["apache/e", 9],
         ]);
       },
     );
 
-    expect(requested).toEqual([["o/a", "o/b", "apache/commons-io"]]);
+    expect(requested).toEqual([["o/a", "o/b", "apache/e"]]);
     expect(packages.map(({ repository, stars }) => [repository, stars])).toEqual([
       ["o/a", 7],
       ["o/b", null],
       [null, null],
-      ["apache/commons-io", 9],
+      ["apache/e", 9],
       ["o/d", 50],
     ]);
     expect(packages[2]).toMatchObject({ directDependents: 0, dependentRepositories: 0 });
@@ -155,5 +159,41 @@ describe("fetchPackages", () => {
     const { client } = fakeClient(() => undefined);
 
     await expect(fetchPackages(client, "rust", "crates.io", () => true, noStars)).rejects.toThrow("404");
+  });
+});
+
+describe("applyRepositoryOverrides", () => {
+  const entry = { language: "java" as const, package: "a:lib", repository: "o/lib", reason: "理由" };
+
+  /** 上書きを当て、スター数を引いたリポジトリも返す。 */
+  async function apply(packages: Parameters<typeof applyRepositoryOverrides>[0]) {
+    const requested: string[][] = [];
+    const result = await applyRepositoryOverrides(packages, [entry], async (repositories) => {
+      requested.push(repositories);
+      return new Map(repositories.map((repository) => [repository, 7]));
+    });
+    return { result, requested };
+  }
+
+  it.each([null, "o/parent"])("取得元のリポジトリが %s でも、一覧のものに替えてスター数を引く", async (repository) => {
+    const record = pkg({ language: "java", name: "a:lib", repository, stars: 900 });
+
+    const { result, requested } = await apply([record]);
+
+    expect(result).toEqual([{ ...record, repository: "o/lib", stars: 7 }]);
+    expect(requested).toEqual([["o/lib"]]);
+  });
+
+  it("言語か名前が違うものと、すでに同じリポジトリのものは変えない", async () => {
+    const packages = [
+      pkg({ language: "rust", name: "a:lib", repository: null, stars: null }),
+      pkg({ language: "java", name: "A:Lib", repository: null, stars: null }),
+      pkg({ language: "java", name: "a:lib", repository: "o/lib", stars: 900 }),
+    ];
+
+    const { result, requested } = await apply(packages);
+
+    expect(result).toEqual(packages);
+    expect(requested.flat()).toEqual([]);
   });
 });

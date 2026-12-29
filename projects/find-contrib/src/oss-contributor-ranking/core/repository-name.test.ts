@@ -13,14 +13,6 @@ describe("resolveRepository", () => {
       },
       "apache/commons-lang",
     ],
-    [
-      {
-        name: "commons-io:commons-io",
-        repositoryUrl: "https://gitbox.apache.org/repos/asf/commons-parent.git",
-        fullName: null,
-      },
-      "apache/commons-io",
-    ],
     [{ name: "serde", repositoryUrl: "https://github.com/old/serde", fullName: "Serde-RS/Serde" }, "serde-rs/serde"],
     [{ name: "a", repositoryUrl: "https://github.com/Foo/bar.git#main", fullName: null }, "foo/bar"],
     [{ name: "b", repositoryUrl: "https://gitlab.com/foo/bar", fullName: null }, null],

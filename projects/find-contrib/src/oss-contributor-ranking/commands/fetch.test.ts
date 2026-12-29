@@ -221,6 +221,38 @@ describe("パッケージの取得の失敗", () => {
 });
 
 // --------------------------------------------------
+// パッケージ名によるリポジトリの対応付け
+// --------------------------------------------------
+
+describe("パッケージ名によるリポジトリの対応付け", () => {
+  it("保存済みのパッケージを使い回す再実行にも、足した一覧と消した一覧が反映される", async () => {
+    const setup = () =>
+      fakeClient(({ host, searchParams }, init) => {
+        if (host === "packages.ecosyste.ms") {
+          return searchParams.get("page") === "1" ? [{ ...rawPackage("a", 900, null), repository_url: "" }] : [];
+        }
+        if (host !== "api.github.com") return undefined;
+        return { data: graphqlRequest(init).query.includes("stargazerCount") ? { n0: { stargazerCount: 77 } } : {} };
+      });
+    const overrides: Overrides = {
+      ...noOverrides,
+      repositories: [{ language: "elixir", package: "a", repository: "real/a", reason: "URLが空" }],
+    };
+
+    const before = await run(setup());
+    const rerun = setup();
+    const added = await run(rerun, { overrides });
+    const removed = await run(setup());
+
+    expect(before.packages.map(({ repository }) => repository)).toEqual([null]);
+    expect(rerun.urls.filter((url) => url.includes("packages.ecosyste.ms"))).toEqual([]);
+    expect(added.packages.map(({ repository, stars }) => [repository, stars])).toEqual([["real/a", 77]]);
+    expect([...added.activities.keys()]).toEqual(["real/a"]);
+    expect(removed.packages.map(({ repository }) => repository)).toEqual([null]);
+  });
+});
+
+// --------------------------------------------------
 // 対象の範囲
 // --------------------------------------------------
 

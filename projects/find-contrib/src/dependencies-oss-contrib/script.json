@@ -1,0 +1,71 @@
+{
+  "kind": "score",
+  "target": "oss",
+  "name": {
+    "ja": "開発で使っているOSS",
+    "en": "OSS you develop with"
+  },
+  "summary": {
+    "ja": "使う人が付けた、項目ごとの評価",
+    "en": "Ratings given by the people who use it"
+  },
+  "axis": {
+    "ja": "指定OSSの発展",
+    "en": "Growth of a specific OSS"
+  },
+  "tools": [
+    "jq"
+  ],
+  "pointsCsv": false,
+  "ask": {
+    "ja": "評価するOSSと、項目ごとの点",
+    "en": "the OSS to evaluate and the rating for each item"
+  },
+  "steps": [
+    {
+      "name": {
+        "ja": "取得する",
+        "en": "Get the code"
+      },
+      "command": "git clone https://github.com/yuichisugio/freeism.git"
+    },
+    {
+      "name": {
+        "ja": "フォルダを開く",
+        "en": "Open the folder"
+      },
+      "command": "cd freeism/projects/find-contrib/src/dependencies-oss-contrib"
+    },
+    {
+      "name": {
+        "ja": "道具を入れる",
+        "en": "Install the tools"
+      },
+      "command": "brew install jq"
+    },
+    {
+      "name": {
+        "ja": "対象を用意する",
+        "en": "Set the target"
+      },
+      "command": "open dependencies.json"
+    },
+    {
+      "name": {
+        "ja": "計算する",
+        "en": "Calculate"
+      },
+      "command": "./main.sh -d dependencies.json -c config.json && ls results"
+    }
+  ],
+  "rules": [
+    {
+      "ja": "17項目の点の平均が、そのOSSの点",
+      "en": "The average of 17 item ratings is the project’s points"
+    },
+    {
+      "ja": "点を付けなかった項目は、5として数える",
+      "en": "Items without a rating count as 5"
+    }
+  ]
+}

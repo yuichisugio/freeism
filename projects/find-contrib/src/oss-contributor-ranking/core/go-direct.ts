@@ -34,7 +34,10 @@ export function parseGoMod(text: string): Map<string, "direct" | "indirect"> {
 
 /**
  * 標本全体の直接の割合を一度だけ求め、直接利用数を補正する関数を返す。
+ * 補正では、間接の利用を含む直接利用数に、標本から推定した直接の割合を掛ける。
  * 補正した値は四捨五入した整数にする。
+ * @see ../../../docs/specification/v0.2/main.ja.md Goの直接利用の補正
+ * @see ./go-direct.test.ts
  */
 export function goDirectCorrector(usage: GoUsage, priorSamples: number): (count: number, name: string) => number {
   let direct = 0;
@@ -50,12 +53,4 @@ export function goDirectCorrector(usage: GoUsage, priorSamples: number): (count:
     const ratio = (sample.direct + priorSamples * overallRatio) / (sample.direct + sample.indirect + priorSamples);
     return Math.round(count * ratio);
   };
-}
-
-/**
- * 間接の利用を含む直接利用数に、標本から推定した直接の割合を掛ける。
- * @see ../../../docs/specification/v0.2/main.ja.md Goの直接利用の補正
- */
-export function correctGoDirect(count: number, name: string, usage: GoUsage, priorSamples: number): number {
-  return goDirectCorrector(usage, priorSamples)(count, name);
 }

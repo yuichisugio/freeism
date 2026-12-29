@@ -1,0 +1,115 @@
+---
+/** 除外や統合の一覧。種類ごとに先頭だけを載せ、全件のJSONへ案内する。 */
+import type { Lists } from "../../lib/data.ts";
+import { formatNumber, formatPercent } from "../../lib/format.ts";
+import { html } from "../../lib/html.ts";
+import { formula } from "../../lib/kinds.ts";
+import { speaker, type Locale } from "../../lib/locale.ts";
+import Table from "../Table.astro";
+
+type Props = { locale: Locale; lists: Lists };
+
+/** 1つの一覧に載せる件数。 */
+const ROW_COUNT = 20;
+
+const { locale, lists } = Astro.props;
+const say = speaker(locale);
+const { excluded, merged, unmapped, unavailable, partial, automation } = lists;
+
+const languages = new Map(formula.languages.map(({ id, label }) => [id, label]));
+const reasons = {
+  "low-usage": say("利用とスターが少ない", "Few dependents and stars"),
+  "implausible-usage": say("利用数の釣り合いが不自然", "Implausible usage counts"),
+  "missing-repository": say("リポジトリがない", "Repository not found"),
+  override: say("手動で除外", "Excluded manually"),
+};
+const columns = {
+  package: say("パッケージ", "Package"),
+  language: say("言語", "Language"),
+  repository: say("リポジトリ", "Repository"),
+  used: say("直接利用数", "Direct dependents"),
+};
+const repositoryLink = (name: string) => html`<a href="https://github.com/${name}">${name}</a>`;
+const top = <T,>(items: T[]) => items.slice(0, ROW_COUNT);
+/** OSSと直接利用数だけの一覧。 */
+const candidates = (title: string, items: Lists["unavailable"]) => ({
+  title,
+  count: items.length,
+  heads: [columns.repository, columns.language, columns.used],
+  rows: top(items).map(({ repository, language, directDependents }) => [
+    repositoryLink(repository),
+    languages.get(language)!,
+    formatNumber(directDependents),
+  ]),
+});
+
+const blocks = [
+  {
+    title: say("水増しなどとして除外したパッケージ", "Packages excluded as inflated or for other reasons"),
+    count: excluded.length,
+    heads: [columns.package, columns.language, columns.repository, columns.used, say("理由", "Reason")],
+    rows: top(excluded).map(({ package: name, language, repository, directDependents, reason }) => [
+      name ?? "–",
+      languages.get(language)!,
+      repositoryLink(repository),
+      formatNumber(directDependents),
+      reasons[reason],
+    ]),
+  },
+  {
+    title: say("ほかのOSSに統合したもの", "Merged into another project"),
+    count: merged.length,
+    heads: [columns.repository, columns.language, say("統合先", "Merged into"), say("重なり", "Overlap")],
+    rows: top(merged).map(({ repository, language, into, containment }) => [
+      repositoryLink(repository),
+      languages.get(language)!,
+      repositoryLink(into),
+      containment === null ? say("手動", "Manual") : formatPercent(containment),
+    ]),
+  },
+  {
+    title: say("GitHubに対応付けられなかったパッケージ", "Packages not matched to GitHub"),
+    count: unmapped.length,
+    heads: [columns.package, columns.language, columns.used],
+    rows: top(unmapped).map(({ name, language, directDependents }) => [
+      name,
+      languages.get(language)!,
+      formatNumber(directDependents),
+    ]),
+  },
+  candidates(
+    say("貢献者データを取得できなかったOSS", "Projects whose contributor data was unavailable"),
+    unavailable,
+  ),
+  candidates(
+    say("コミットとIssueの片方だけを集計したOSS", "Projects where only commits or only issues were counted"),
+    partial,
+  ),
+  {
+    title: say("除外した自動化アカウント", "Excluded automated accounts"),
+    count: automation.length,
+    heads: [say("GitHub名", "GitHub username"), say("活動", "Activity")],
+    rows: top(automation).map(({ login, activity }) => [login, formatNumber(activity)]),
+  },
+].filter(({ count }) => count > 0);
+---
+
+<p>
+  {
+    say(
+      `それぞれ、先頭の${ROW_COUNT}件までを載せています。`,
+      `Up to the first ${ROW_COUNT} entries of each list are shown.`,
+    )
+  }<a href="/data/lists.json">{say("全件のデータ（JSON）", "All entries (JSON)")}</a>
+</p>
+{
+  blocks.map(({ title, count, heads, rows }) => (
+    <details>
+      <summary>
+        {title}
+        <b>{formatNumber(count) + say("件", "")}</b>
+      </summary>
+      <Table label={title} heads={heads} rows={rows} />
+    </details>
+  ))
+}

@@ -10,7 +10,7 @@ import { createClient, type Client } from "../fetch/client.ts";
 import { fetchActivity } from "../fetch/contributors.ts";
 import { fetchProfiles, fetchStars } from "../fetch/github.ts";
 import { GO_MODULE_COUNT, GO_SEED, sampleGoModules } from "../fetch/go-modules.ts";
-import { fetchPackages } from "../fetch/packages.ts";
+import { applyRepositoryOverrides, fetchPackages } from "../fetch/packages.ts";
 import { readJson, writeJson } from "../snapshot/files.ts";
 import { writeSnapshot, type Snapshot } from "../snapshot/snapshot.ts";
 import { calculate, limitFormula, readConfig, rootDirectory } from "./calculate.ts";
@@ -110,20 +110,16 @@ export async function fetchSnapshot(
       repositoriesOf([...overrides.includeRepositories, ...overrides.excludeRepositories]),
     );
 
+    const resolveStars = (repositories: string[]) =>
+      fetchStars(client, token, repositories.filter((repository) => !overridden.has(repository)));
+
     const path = join(cacheDirectory, `packages-${language}-${formula.version}.json`);
     const found = await cached(path, () =>
-      fetchPackages(
-        client,
-        language,
-        registry,
-        needsMore,
-        (repositories) =>
-          fetchStars(client, token, repositories.filter((repository) => !overridden.has(repository))),
-        repositoriesOf(alwaysCandidates),
-      ),
+      fetchPackages(client, language, registry, needsMore, resolveStars, repositoriesOf(alwaysCandidates)),
     );
-    report(`パッケージ ${language} ${found.length}件`);
-    return found;
+    const mapped = await applyRepositoryOverrides(found, overrides.repositories, resolveStars);
+    report(`パッケージ ${language} ${mapped.length}件`);
+    return mapped;
   }
 
   // 1つの言語が失敗しても、ほかの言語は最後まで取って保存する。

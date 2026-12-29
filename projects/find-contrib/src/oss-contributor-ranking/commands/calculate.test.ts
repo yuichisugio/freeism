@@ -99,6 +99,7 @@ describe("readOverrides", () => {
       JSON.stringify({
         automation: [{ login: "Bot-A", reason: "理由" }],
         human: [],
+        repositories: [{ ...entry, package: "O/Part" }],
         excludeRepositories: [entry],
         includeRepositories: [entry],
         merge: [{ ...entry, into: "O/Whole" }],
@@ -110,6 +111,7 @@ describe("readOverrides", () => {
     expect(await readOverrides(path)).toEqual({
       automation: [{ login: "Bot-A", reason: "理由" }],
       human: [],
+      repositories: [{ ...lower, package: "O/Part" }],
       excludeRepositories: [lower],
       includeRepositories: [lower],
       merge: [{ ...lower, into: "o/whole" }],

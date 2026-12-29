@@ -1,0 +1,68 @@
+---
+import favicon from "../assets/favicon.svg";
+import Brand from "../components/Brand.astro";
+import Icon from "../components/Icon.astro";
+import SiteLinks from "../components/SiteLinks.astro";
+import { pagePath } from "../lib/links.ts";
+import { speaker, type Locale } from "../lib/locale.ts";
+import "../styles/global.css";
+
+type Props = {
+  locale: Locale;
+  /** 言語の接頭辞を除いた、ページのパス。 */
+  path: string;
+  /** トップでは省略する。 */
+  title?: string;
+  description?: string;
+};
+
+const { locale, path, title, description } = Astro.props;
+const say = speaker(locale);
+/** 検索エンジンへ示す、言語ごとの絶対URL。 */
+const absoluteUrl = (target: Locale) => new URL(pagePath(target, path), Astro.site).href;
+---
+
+<!doctype html>
+<html lang={locale}>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width" />
+    <meta
+      name="description"
+      content={description ??
+        say(
+          "OSSへの貢献度を算出するスクリプト集。GitHubやZennなどの記録を、決まった式に当てはめて点にします。",
+          "A collection of scripts that score contributions to OSS by applying fixed formulas to records from GitHub, Zenn, and other sources.",
+        )}
+    />
+    <link rel="canonical" href={absoluteUrl(locale)} />
+    <link rel="alternate" hreflang="ja" href={absoluteUrl("ja")} />
+    <link rel="alternate" hreflang="en" href={absoluteUrl("en")} />
+    <link rel="icon" type="image/svg+xml" href={favicon.src} />
+    <title>{title ? `${title} | find-contrib` : "find-contrib"}</title>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">{say("本文へ移動", "Skip to content")}</a>
+    <header>
+      <Brand locale={locale} />
+      <button
+        class="more"
+        type="button"
+        aria-expanded="false"
+        aria-controls="links"
+        aria-label={say("メニュー", "Menu")}
+      >
+        <Icon path="<path d='M4 7h16M4 12h16M4 17h16'/>" />
+      </button>
+      <SiteLinks locale={locale} path={path} id="links" label={say("ヘッダー", "Header")} />
+    </header>
+    <main id="main" tabindex="-1"><slot /></main>
+    <footer>
+      <Brand locale={locale} />
+      <SiteLinks locale={locale} path={path} label={say("フッター", "Footer")} />
+    </footer>
+    <script>
+      import "../client/page.ts";
+    </script>
+  </body>
+</html>

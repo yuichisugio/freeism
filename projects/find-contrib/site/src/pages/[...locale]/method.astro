@@ -1,0 +1,78 @@
+---
+import ArticleMethod from "../../components/method/ArticleMethod.astro";
+import DeveloperMethod from "../../components/method/DeveloperMethod.astro";
+import RankingMethod from "../../components/method/RankingMethod.astro";
+import RatingMethod from "../../components/method/RatingMethod.astro";
+import UsageMethod from "../../components/method/UsageMethod.astro";
+import Layout from "../../layouts/Layout.astro";
+import { localePaths, pagePath } from "../../lib/links.ts";
+import { speaker } from "../../lib/locale.ts";
+import { rankingSections } from "../../lib/ranking-sections.ts";
+import { RANKING_FOLDER, siteScripts } from "../../lib/scripts.ts";
+import { readLists, readSummary } from "../../lib/site-data.ts";
+
+export const getStaticPaths = localePaths;
+
+const { locale } = Astro.props;
+const say = speaker(locale);
+const title = say("計算方法", "Method");
+const summary = await readSummary();
+const lists = summary && (await readLists());
+/** 除外と統合の節は、一覧があるときだけ目次に出す。 */
+const sections = Object.entries(rankingSections).filter(([id]) => id !== "lists" || lists);
+---
+
+<Layout locale={locale} path="method" title={title}>
+  <div class="tool reading">
+    <h1>{title}</h1>
+    <nav class="side" aria-label={say("目次", "Contents")}>
+      <div>
+        <ul>
+          {
+            siteScripts.map(({ folder, name }) => (
+              <li>
+                <a href={`#${folder}`}>{name[locale]}</a>
+                {folder === RANKING_FOLDER && (
+                  <ul>
+                    {sections.map(([id, heading]) => (
+                      <li>
+                        <a href={`#${id}`}>{heading[locale]}</a>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+    </nav>
+    <article class="pane prose">
+      <p>
+        {
+          say(
+            "画面の点は、100を超えると整数に、それ以下は小数2桁に丸めています。Pointsに登録するCSVでは、1人の合計を四捨五入して整数にします。",
+            "On screen, points above 100 are rounded to whole numbers and the rest to two decimal places. In the CSV for Points, each person’s total is rounded to a whole number.",
+          )
+        }
+      </p>
+      {
+        siteScripts.map(({ folder, name }) => (
+          <section>
+            <h2 id={folder}>{name[locale]}</h2>
+            {folder === "github-developer-contrib" && <DeveloperMethod locale={locale} />}
+            {folder === "article-writer-contrib" && <ArticleMethod locale={locale} />}
+            {folder === RANKING_FOLDER && <RankingMethod locale={locale} summary={summary} lists={lists} />}
+            {folder === "dependencies-oss-contrib" && <RatingMethod locale={locale} />}
+            {folder === "github-oss-contrib" && <UsageMethod locale={locale} />}
+            <p>
+              <a href={pagePath(locale, `scripts/${folder}`)}>
+                {say("数字を動かして試す", "Try it with your own numbers")}
+              </a>
+            </p>
+          </section>
+        ))
+      }
+    </article>
+  </div>
+</Layout>

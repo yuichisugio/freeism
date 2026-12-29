@@ -12,6 +12,7 @@ const githubUrl = /(?:^|\/\/|@)(?:www\.)?github\.com[/:]([^/?#]+)\/([^/?#]+?)(?:
 /**
  * パッケージをGitHubのリポジトリに対応付け、小文字の owner/repo を返す。
  * 対応付けられなければnullを返す。
+ * 上書きの一覧による対応付けは、fetch/packages.tsのapplyRepositoryOverridesで行う。
  * @see ../../../docs/specification/v0.2/main.ja.md 候補の取得
  */
 export function resolveRepository(input: {
@@ -19,9 +20,6 @@ export function resolveRepository(input: {
   repositoryUrl: string | null;
   fullName: string | null;
 }): string | null {
-  // このパッケージのrepository_urlは親プロジェクトを指すので、名前で決める。
-  if (input.name === "commons-io:commons-io") return "apache/commons-io";
-
   // full_nameはGitHub以外のリポジトリにも付くので、URLがgithub.comのときだけ使う。
   const github = input.repositoryUrl?.match(githubUrl);
   if (github && input.fullName) return input.fullName.toLowerCase();

@@ -28,7 +28,7 @@ function require_tools() {
 }
 
 #--------------------------------------
-# Parse inpu-config.json
+# 引数を読む
 #--------------------------------------
 function parse_args() {
 

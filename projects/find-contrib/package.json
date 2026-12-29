@@ -6,15 +6,20 @@
   "scripts": {
     "test": "vp test run",
     "check": "tsc --noEmit",
-    "ranking": "NODE_OPTIONS=--max-old-space-size=8192 tsx src/oss-contributor-ranking/cli.ts"
+    "ranking": "NODE_OPTIONS=--max-old-space-size=8192 tsx src/oss-contributor-ranking/cli.ts",
+    "site:dev": "astro dev --root site",
+    "site:check": "astro check --root site",
+    "site:build": "astro build --root site",
+    "site:deploy:staging": "RANKING_SITE_DEPLOY=staging pnpm run site:build && cf deploy site/dist --mode staging --no-provision",
+    "site:deploy:production": "RANKING_SITE_DEPLOY=production pnpm run site:build && cf deploy site/dist --mode production --no-provision"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
     "@types/node": "26.6.12",
     "astro": "^7.5.3",
+    "cf": "1.3.0",
     "tsx": "4.23.16",
     "typescript": "6.0.3",
-    "vite-plus": "1.12.0",
-    "wrangler": "4.176.2"
+    "vite-plus": "1.12.0"
   }
 }

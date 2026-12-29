@@ -1,0 +1,143 @@
+---
+/** 特定のOSSの開発者の、式と重み。 */
+import { formatNumber } from "../../lib/format.ts";
+import { activityWeights, highest } from "../../lib/kinds.ts";
+import { speaker, type Locale } from "../../lib/locale.ts";
+import Table from "../Table.astro";
+import Terms from "../Terms.astro";
+
+type Props = { locale: Locale };
+type Task = keyof typeof activityWeights;
+/** 重みの設定のうち、表に使う項目。設定にない項目は、点に掛けない。 */
+type Weight = {
+  task_type: number;
+  repo_creation_to_task_period?: { max_period: number; max_weight: number };
+  amount_of_work?: { letter_count: number; lines_of_code?: number };
+  amount_of_reaction?: object;
+  response_speed?: { max_period: number; max_weight: number };
+};
+
+const { locale } = Astro.props;
+const say = speaker(locale);
+const names: [Task, string][] = [
+  ["sponsor", say("スポンサーになった", "Became a sponsor")],
+  ["create_commit_with_pr", say("コミットした", "Committed")],
+  ["pr_review", say("レビューした", "Reviewed")],
+  ["create_release", say("リリースした", "Released")],
+  ["change_pull_request_state", say("プルリクエストを閉じた", "Closed a pull request")],
+  ["change_issue_state", say("Issueを閉じた", "Closed an issue")],
+  ["create_pull_request", say("プルリクエストを出した", "Opened a pull request")],
+  ["create_issue", say("Issueで報告した", "Opened an issue")],
+  ["answer_discussion", say("Discussionに回答した", "Answered a discussion")],
+  ["create_discussion", say("Discussionを始めた", "Started a discussion")],
+  ["comment", say("コメントした", "Commented")],
+  ["labeling", say("ラベルを付けた", "Added a label")],
+  ["assigning", say("担当を割り当てた", "Assigned someone")],
+  ["star", say("スターを付けた", "Starred")],
+  ["fork", say("フォークした", "Forked")],
+  ["watch", say("ウォッチした", "Watched")],
+  ["reaction", say("リアクションした", "Reacted")],
+];
+const none = "–";
+/** 日数で下がる重みの、最も高い値。最低の1より高くならなければ、掛けても変わらない。 */
+const from = (decline?: { max_period: number; max_weight: number }) => {
+  const value = decline ? highest({ max_period: decline.max_period, weight: decline.max_weight }) : 0;
+  return value > 1 ? say(`${formatNumber(value)}から`, `from ${formatNumber(value)}`) : none;
+};
+/** 量に数えるもの。プルリクエストは、行の点が最低の1になる。 */
+const amount = (task: Task, { amount_of_work: work }: Weight) => {
+  if (!work) return none;
+  if (task === "create_pull_request") return say("文章 + 1", "Text + 1");
+  return work.lines_of_code === undefined ? say("文章", "Text") : say("文章、行", "Text, lines");
+};
+const completed = activityWeights.create_issue.state.CLOSED_COMPLETED;
+
+const rows = names.map(([task, name]) => {
+  const weight: Weight = activityWeights[task];
+  return [
+    name,
+    weight.task_type,
+    from(weight.repo_creation_to_task_period),
+    amount(task, weight),
+    weight.amount_of_reaction ? say("あり", "Yes") : none,
+    task === "create_issue" ? say(`解決で${completed}`, `${completed} if completed`) : none,
+    from(weight.response_speed),
+  ];
+});
+---
+
+<p>
+  {
+    say(
+      "1つのリポジトリで、期間中の活動1件ごとに点を付けます。全部足すと、その人の点です。",
+      "Each activity in one repository during the period gets points. Their sum is the person’s points.",
+    )
+  }
+</p>
+<div class="formula">
+  <p>
+    {
+      say(
+        "活動の点 = 種類 × 時期 × 量 × 反応 × 結果 × 速さ",
+        "Activity points = type × timing × amount × reactions × outcome × speed",
+      )
+    }
+  </p>
+</div>
+<p>
+  {
+    say(
+      "「–」の要素は掛けません。活動の点は、四捨五入して整数にします。マージされたプルリクエストは、コミットとして数えます。",
+      "Factors marked “–” are not multiplied. Activity points are rounded to a whole number. A merged pull request is counted through its commits.",
+    )
+  }
+</p>
+<Table
+  label={say("活動ごとの重み", "Weights by activity")}
+  heads={[
+    say("活動", "Activity"),
+    say("種類", "Type"),
+    say("時期", "Timing"),
+    say("量", "Amount"),
+    say("反応", "Reactions"),
+    say("結果", "Outcome"),
+    say("速さ", "Speed"),
+  ]}
+  rows={rows}
+/>
+<Terms
+  items={[
+    [
+      say("時期", "Timing"),
+      say(
+        "リポジトリが作られた日に最も高く、365からは1日ごとに0.1ずつ、1,825からは0.5ずつ下がります。最低は1です。",
+        "Highest on the day the repository was created. It drops by 0.1 a day from 365, or by 0.5 a day from 1,825. The minimum is 1.",
+      ),
+    ],
+    [
+      say("量", "Amount"),
+      say(
+        "文章は1字につき0.05（コミットは0.01）、変えた行は1行につき0.1です。どちらも最低は1で、両方あるときは足します。レビューと閉じる作業では、対象のプルリクエストやIssueの文章と行も数えます。コミットでは、関連するプルリクエストの文章も数えます。",
+        "0.05 per character of text (0.01 for commits) and 0.1 per changed line. Each has a minimum of 1, and they are added when both apply. Reviews and closing also count the text and changed lines of the pull request or issue. Commits also count the text of related pull requests.",
+      ),
+    ],
+    [
+      say("反応", "Reactions"),
+      say(
+        "良い反応1つにつき0.1で、最低は0.1です。リリース以外では、悪い反応1つにつき0.1を引きます。",
+        "0.1 per positive reaction, with a minimum of 0.1. Except for releases, 0.1 is subtracted per negative reaction.",
+      ),
+    ],
+    [
+      say("結果", "Outcome"),
+      say("完了として閉じたIssueは3、ほかは1です。", "3 for an issue closed as completed, and 1 otherwise."),
+    ],
+    [
+      say("速さ", "Speed"),
+      say(
+        "その日のうちに応えると最も高く、1日ごとに0.5ずつ下がります。最低は1です。",
+        "Highest for a same-day response, then drops by 0.5 a day. The minimum is 1.",
+      ),
+    ],
+  ]}
+/>

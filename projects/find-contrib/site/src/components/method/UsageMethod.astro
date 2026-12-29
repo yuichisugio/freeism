@@ -1,0 +1,38 @@
+---
+/** 広く使われているOSSの、式と重み。 */
+import { usageConfig } from "../../lib/kinds.ts";
+import { speaker, type Locale } from "../../lib/locale.ts";
+
+type Props = { locale: Locale };
+
+const { locale } = Astro.props;
+const say = speaker(locale);
+const { npm_download_count: npm, github_star_count: stars } = usageConfig.weighting;
+---
+
+<p>
+  {
+    say(
+      "どれだけ使われているかを、npmとGitHubの数で比べます。",
+      "How widely an OSS is used, compared by its numbers on npm and GitHub.",
+    )
+  }
+</p>
+<div class="formula">
+  <p>
+    {
+      say(
+        `OSSの点 = npmの利用数 × ${npm.per_install} + スター × ${stars.per_star}`,
+        `Project points = npm downloads × ${npm.per_install} + stars × ${stars.per_star}`,
+      )
+    }
+  </p>
+</div>
+<p>
+  {
+    say(
+      "npmの利用数は、2015年1月10日から計算した日までのダウンロード数の合計です。重みは、設定ファイルで変えられます。",
+      "npm downloads are the total from January 10, 2015 to the day of the calculation. The weights can be changed in the configuration file.",
+    )
+  }
+</p>

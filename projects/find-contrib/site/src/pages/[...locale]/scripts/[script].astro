@@ -1,0 +1,50 @@
+---
+import Icon from "../../../components/Icon.astro";
+import Play from "../../../components/Play.astro";
+import Results from "../../../components/Results.astro";
+import ScriptSidebar from "../../../components/ScriptSidebar.astro";
+import Usage from "../../../components/Usage.astro";
+import Layout from "../../../layouts/Layout.astro";
+import { localePaths, pagePath } from "../../../lib/links.ts";
+import { speaker } from "../../../lib/locale.ts";
+import { RANKING_FOLDER, siteScripts, startValues } from "../../../lib/scripts.ts";
+import { readSummary, readTop } from "../../../lib/site-data.ts";
+import { shareValues } from "../../../lib/view.ts";
+
+/** 日英とスクリプトの組ごとに、1ページを作る。 */
+export const getStaticPaths = () =>
+  localePaths().flatMap(({ params, props }) =>
+    siteScripts.map((script) => ({ params: { ...params, script: script.folder }, props: { ...props, script } })),
+  );
+
+const { locale, script } = Astro.props;
+const say = speaker(locale);
+const isRanking = script.folder === RANKING_FOLDER;
+const summary = isRanking ? await readSummary() : null;
+const ranking = summary ? { summary, ...(await readTop()) } : undefined;
+
+/** 計算を試すところは、実際の結果があれば、1位の人が最も多くの点を得たOSSから始める。 */
+const start = ranking ? shareValues(ranking.first.contributions[0]!) : startValues(script.kinds[0]!);
+---
+
+<Layout
+  locale={locale}
+  path={`scripts/${script.folder}`}
+  title={script.name[locale]}
+  description={script.summary[locale]}
+>
+  <div class="tool">
+    <ScriptSidebar locale={locale} current={script.folder} />
+    <div class="pane">
+      <div class="title">
+        <a class="crumb" href={`${pagePath(locale)}#scripts`}>
+          <Icon path="<path d='M15 5l-7 7l7 7'/>" />{say("スクリプト", "Scripts")}
+        </a>
+        <h1>{script.name[locale]}</h1>
+      </div>
+      <Play locale={locale} script={script} values={start} />
+      {(ranking || !isRanking) && <Results locale={locale} script={script} ranking={ranking} />}
+      <Usage locale={locale} script={script} />
+    </div>
+  </div>
+</Layout>

@@ -1,0 +1,40 @@
+---
+/** 開発で使っているOSSの、式と評価の項目。 */
+import { criteria, usedCriteria } from "../../lib/kinds.ts";
+import { speaker, type Locale } from "../../lib/locale.ts";
+
+type Props = { locale: Locale };
+
+const { locale } = Astro.props;
+const say = speaker(locale);
+const count = usedCriteria.length;
+const usual = usedCriteria[0]!.value;
+---
+
+<p>
+  {
+    say(
+      `開発で使っているOSSを、使う人が${count}の項目で評価します。その平均が、OSSの点です。`,
+      `The people who use an OSS rate it on ${count} items. The average is the project’s points.`,
+    )
+  }
+</p>
+<div class="formula">
+  <p>
+    {
+      say(
+        `OSSの点 = 項目の点の合計 ÷ ${count}`,
+        `Project points = sum of item ratings ÷ ${count}`,
+      )
+    }
+  </p>
+</div>
+<p>
+  {
+    say(
+      `点を付けなかった項目は${usual}として数えます。使う項目と初めの点は、設定ファイルで変えられます。`,
+      `Items without a rating count as ${usual}. The items used and their default ratings can be changed in the configuration file.`,
+    )
+  }
+</p>
+<ul class="items">{usedCriteria.map(({ key }) => <li>{criteria[key]![locale]}</li>)}</ul>

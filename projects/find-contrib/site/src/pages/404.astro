@@ -1,0 +1,37 @@
+---
+/**
+ * ないURLで、Cloudflareが返すページ。
+ * どのURLでもルートの404.htmlを使うので、日本語と英語を1枚に入れる。
+ * @see ../../../cloudflare.config.ts
+ */
+import favicon from "../assets/favicon.svg";
+import Brand from "../components/Brand.astro";
+import { pagePath } from "../lib/links.ts";
+import "../styles/global.css";
+---
+
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" type="image/svg+xml" href={favicon.src} />
+    <title>ページが見つかりません / Page not found | find-contrib</title>
+  </head>
+  <body>
+    <header><Brand locale="ja" /></header>
+    <main>
+      <div class="article">
+        <article class="prose">
+          <h1>ページが見つかりません</h1>
+          <p><a href={pagePath("ja")}>トップへ戻る</a></p>
+          <section lang="en">
+            <h2>Page not found</h2>
+            <p><a href={pagePath("en")}>Back to the top page</a></p>
+          </section>
+        </article>
+      </div>
+    </main>
+  </body>
+</html>

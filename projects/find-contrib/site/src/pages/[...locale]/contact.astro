@@ -1,0 +1,78 @@
+---
+import Icon from "../../components/Icon.astro";
+import Layout from "../../layouts/Layout.astro";
+import { localePaths, REPOSITORY_URL } from "../../lib/links.ts";
+import { speaker } from "../../lib/locale.ts";
+
+export const getStaticPaths = localePaths;
+
+const { locale } = Astro.props;
+const say = speaker(locale);
+const title = say("問い合わせ", "Contact");
+/** 用件ごとの、Issueのひな形と、書いてもらうこと。 */
+const purposes = [
+  {
+    template: "08-ranking-correction",
+    name: say("点や判定の間違いを報告する、非表示を依頼する", "Report a mistake or ask to hide your result"),
+    needs: say(
+      "GitHub名、OSS、今の内容、正しい内容、確かめられるURL。非表示は、本人のアカウントで書く",
+      "GitHub username, project, what is shown now, what it should be, and a URL that confirms it. To hide a result, write from your own account",
+    ),
+  },
+  {
+    template: "04-bug-find-contrib",
+    name: say("スクリプトの不具合を報告する", "Report a bug in a script"),
+    needs: say(
+      "スクリプト名、コマンド、期待した結果と実際の結果、使っている環境",
+      "Script name, command, expected and actual results, and your environment",
+    ),
+  },
+  {
+    template: "09-ranking-formula",
+    name: say("計算式の改善案を出す", "Propose a change to a formula"),
+    needs: say(
+      "変える式、理由、同じ入力で計算した今の結果との比較",
+      "The formula to change, the reason, and a comparison with the current result from the same input",
+    ),
+  },
+  {
+    template: "06-feature-request",
+    name: say("スクリプトの追加や機能を提案する", "Suggest a script or a feature"),
+    needs: say(
+      "評価したい貢献、使えるデータ、計算の案",
+      "The contribution to evaluate, the data available, and a draft of the calculation",
+    ),
+  },
+];
+---
+
+<Layout locale={locale} path="contact" title={title}>
+  <div class="article">
+    <article class="prose">
+      <h1>{title}</h1>
+      <p>
+        {
+          say(
+            "GitHubのIssueで受け付けます。書いた内容は、誰でも読めます。",
+            "We accept these as GitHub issues. Anyone can read what you write.",
+          )
+        }
+      </p>
+      <ul class="rows">
+        {
+          purposes.map(({ template, name, needs }) => (
+            <li>
+              <a href={`${REPOSITORY_URL}/issues/new?template=${template}.md`}>
+                <span>
+                  <b>{name}</b>
+                  <small>{needs}</small>
+                </span>
+                <Icon class="next" path="<path d='M9 5l7 7l-7 7'/>" />
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </article>
+  </div>
+</Layout>

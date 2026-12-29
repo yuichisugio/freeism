@@ -13,7 +13,10 @@ projects/main-web-app/.astro/
 # --- find-contrib ---
 projects/find-contrib/**/results/
 # サイトのデータと、入れ替え用の一時フォルダ
-projects/find-contrib/src/oss-contributor-ranking/site/public/data*/
+projects/find-contrib/site/public/data*/
+projects/find-contrib/site/.astro/
+projects/find-contrib/.cloudflare/
+projects/find-contrib/site/dist/
 
 # --- web-app ---
 projects/*-web-app/.cloudflare/

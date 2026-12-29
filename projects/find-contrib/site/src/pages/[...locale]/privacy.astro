@@ -1,0 +1,64 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import { localePaths, REPOSITORY_URL } from "../../lib/links.ts";
+import { speaker } from "../../lib/locale.ts";
+
+export const getStaticPaths = localePaths;
+
+const { locale } = Astro.props;
+const say = speaker(locale);
+const title = say("プライバシーポリシー", "Privacy policy");
+const issue = `${REPOSITORY_URL}/issues/new?template=08-ranking-correction.md`;
+/**
+ * 載せる4つの項目。
+ * @see ../../../../docs/specification/v0.2/scripts-and-site.ja.md プライバシーポリシー
+ */
+const items = [
+  {
+    name: say("集めて公開する情報", "What we collect and publish"),
+    body: say(
+      "「OSS全体の貢献者」の順位を計算するため、GitHubなどで公開されているGitHub名と、OSSごとのコミット、プルリクエスト、Issueの件数を集めます。計算した点と順位を付けて、このサイトとGitHubで公開します。自動化アカウントかを判定した人は、数値のGitHub IDと判定の結果も公開します。",
+      "To calculate the ranking of contributors across OSS, we collect GitHub usernames and the number of commits, pull requests, and issues for each project, all of which are already public on GitHub and similar sources. We publish them on this site and on GitHub, together with the points and ranks. For people checked for being an automated account, we also publish the numeric GitHub ID and the result of the check.",
+    ),
+  },
+  {
+    name: say("集めない情報", "What we do not collect"),
+    body: say(
+      "検索した名前は、サーバーへ送りません。Cookieとアクセス解析は使いません。スクリプトは利用者のパソコンで動き、集めた情報も結果も運営に送りません。",
+      "Names you search for are not sent to the server. We use no cookies and no analytics. The scripts run on your own computer and send us neither the information they collect nor the results.",
+    ),
+  },
+  {
+    name: say("通信の情報", "Connection data"),
+    body: say(
+      `サイトを届けるために、CloudflareがIPアドレスなどの通信の情報を処理します。くわしくは、<a href="https://www.cloudflare.com/policies/privacy/">Cloudflareのプライバシーポリシー</a>にあります。`,
+      `To deliver the site, Cloudflare processes connection data such as IP addresses. See <a href="https://www.cloudflare.com/policies/privacy/">Cloudflare’s privacy policy</a> for details.`,
+    ),
+  },
+  {
+    name: say("非表示や訂正の依頼", "Requests to hide or correct"),
+    body: say(
+      `自分の結果を非表示にしたいときや、直したいときは、本人のGitHubアカウントで<a href="${issue}">Issue</a>に書いてください。非表示にすると、順位、検索、公開データから名前を除きます。OSSの名前に含まれるGitHub名は残り、活動の件数は、誰のものか分からない形で合計に残ります。Issueに書いた内容は、誰でも読めます。`,
+      `To hide or correct your own result, write an <a href="${issue}">issue</a> from your own GitHub account. When a result is hidden, the name is removed from the ranking, the search, and the published data. A username that is part of a project’s name remains, and activity counts stay in the totals without showing whose they are. Anyone can read what you write in an issue.`,
+    ),
+  },
+];
+---
+
+<Layout locale={locale} path="privacy" title={title}>
+  <div class="article">
+    <article class="prose">
+      <h1>{title}</h1>
+      <div class="cards">
+        {
+          items.map(({ name, body }) => (
+            <section>
+              <h2>{name}</h2>
+              <p set:html={body} />
+            </section>
+          ))
+        }
+      </div>
+    </article>
+  </div>
+</Layout>

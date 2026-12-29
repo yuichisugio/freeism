@@ -8,12 +8,15 @@ import { createAutomationFilter } from "../core/accounts.ts";
 import { redactSnapshot } from "../snapshot/redact.ts";
 import { sampleSnapshot } from "../snapshot/sample.ts";
 import { writeSnapshot, type Snapshot } from "../snapshot/snapshot.ts";
-import { calculate, readResult, writeResult } from "./calculate.ts";
+import { calculate, limitFormula, readResult, writeResult } from "./calculate.ts";
 import { checkCommand, checkResult } from "./check.ts";
+
+/** 試しデータにあるPHPだけを対象にする計算式。 */
+const sampleFormula = { ...formula, languages: formula.languages.filter(({ id }) => id === "php") };
 
 /** 計算してから確認する。 */
 function check(snapshot: Snapshot, overrides = noOverrides) {
-  return checkResult(snapshot, calculate(snapshot, formula, overrides));
+  return checkResult(snapshot, calculate(snapshot, sampleFormula, overrides));
 }
 
 /** 指定した数のPHPのOSSがあり、先頭のfailed件の取得に失敗した入力を作る。 */
@@ -41,12 +44,28 @@ describe("配分との一致", () => {
   });
 
   it("一致しなければ、言語名を付けて不合格にする", () => {
-    const result = calculate(sampleSnapshot, formula, noOverrides);
+    const result = calculate(sampleSnapshot, sampleFormula, noOverrides);
     result.people[0]!.byLanguage.php!.points += 0.01;
 
     expect(checkResult(sampleSnapshot, result).failures).toContainEqual(
       expect.stringContaining("PHPの点の合計が配分と一致しません"),
     );
+  });
+});
+
+describe("試しの結果", () => {
+  it("件数を絞った結果は不合格にする", () => {
+    const result = calculate(sampleSnapshot, limitFormula(sampleFormula, 1), noOverrides);
+
+    expect(checkResult(sampleSnapshot, result).failures).toEqual([
+      "件数を絞った試しの結果です。--limitを付けずに計算してください",
+    ]);
+  });
+
+  it("対象のない言語があれば不合格にする", () => {
+    const { failures } = checkResult(sampleSnapshot, calculate(sampleSnapshot, formula, noOverrides));
+
+    expect(failures).toContainEqual(expect.stringMatching(/^Elixirの点の合計が配分と一致しません：合計0\.000000/));
   });
 });
 
@@ -64,7 +83,7 @@ describe("計算し直した結果との一致", () => {
   it("書いて読み戻した改訂の結果は合格にする", async () => {
     const directory = await mkdtemp(join(tmpdir(), "check-"));
     const target = join(directory, "result");
-    await writeResult(target, calculate(sampleSnapshot, formula, noOverrides, 2));
+    await writeResult(target, calculate(sampleSnapshot, sampleFormula, noOverrides, 2));
 
     const { failures } = checkResult(sampleSnapshot, await readResult(target));
     await rm(directory, { recursive: true });
@@ -73,11 +92,11 @@ describe("計算し直した結果との一致", () => {
   });
 
   it("非表示を適用した後の古い結果は、名前を出さずに不合格にする", () => {
-    const result = calculate(sampleSnapshot, formula, noOverrides);
+    const result = calculate(sampleSnapshot, sampleFormula, noOverrides);
     const redacted = redactSnapshot(
       sampleSnapshot,
       ["b"],
-      createAutomationFilter(sampleSnapshot.accounts, noOverrides, formula),
+      createAutomationFilter(sampleSnapshot.accounts, noOverrides, sampleFormula),
     );
 
     expect(checkResult(redacted, result).failures).toEqual([stale]);
@@ -95,7 +114,7 @@ describe("checkコマンドの上書きの一覧", () => {
   /** listedの上書きで計算した結果を、今の上書きの一覧と比べて確かめ、標準エラーの内容を返す。 */
   async function run(current: typeof noOverrides): Promise<string> {
     const directory = await mkdtemp(join(tmpdir(), "check-"));
-    const result = calculate(sampleSnapshot, formula, listed);
+    const result = calculate(sampleSnapshot, sampleFormula, listed);
     await writeSnapshot(join(directory, "snapshots", sampleSnapshot.manifest.id), sampleSnapshot);
     await writeResult(join(directory, "rankings", result.id), result);
     const overridesPath = join(directory, "overrides.json");
@@ -205,6 +224,15 @@ const reviewSnapshot: Snapshot = {
     php("o/whole"),
     php("real/lib", { directDependents: 100, stars: 5000 }),
     php("copy/lib", { stars: 20 }),
+    // スター数と総活動量の境目。
+    php("o/moved", { stars: 1000 }),
+    php("o/active", { stars: 1000 }),
+    php("o/modest", { stars: 999 }),
+    // GitHubに対応付けられない51件。
+    ...Array.from({ length: 51 }, (_, i) =>
+      php("", { name: `unmapped-${i}`, repository: null, directDependents: 1000 - i }),
+    ),
+    pkg({ language: "dart", name: "unmapped-dart", repository: null }),
   ],
   activities: new Map([
     ...sampleSnapshot.activities,
@@ -213,6 +241,9 @@ const reviewSnapshot: Snapshot = {
     ["o/part", activity("o/part", authors)],
     ["o/whole", activity("o/whole", { ...authors, extra: 1 })],
     ["real/lib", activity("real/lib", { r1: 1, r2: 1, r3: 1, r4: 1, r5: 1, r6: 1, r7: 1, r8: 1 })],
+    ["o/moved", activity("o/moved", { A: 199 })],
+    ["o/active", activity("o/active", { A: 200 })],
+    ["o/modest", activity("o/modest", { A: 1 })],
     ["copy/lib", activity("copy/lib", { r1: 2, r2: 1, r3: 1, r4: 1, r5: 1, r6: 1, r7: 1, r8: 1 })],
   ]),
 };
@@ -229,7 +260,10 @@ function section(markdown: string, heading: string): string {
 }
 
 describe("review.md", () => {
-  const { reviewMarkdown } = check(reviewSnapshot, reviewOverrides);
+  const { reviewMarkdown } = checkResult(
+    reviewSnapshot,
+    calculate(reviewSnapshot, formula, reviewOverrides),
+  );
 
   it("水増しとして除外したものを、上書きを除いて出す", () => {
     const excluded = section(reviewMarkdown, "#### 除外した上位50件");
@@ -249,6 +283,26 @@ describe("review.md", () => {
     expect(small).not.toContain("[o/x]");
     expect(popular).toContain("[o/popular]");
     expect(popular).not.toContain("[o/small]");
+  });
+
+  it("スター数が1,000以上で、総活動量が200未満の対象を出す", () => {
+    const quiet = section(reviewMarkdown, "#### スター数が1,000以上で、総活動量が200未満の対象");
+
+    expect(quiet).toContain("| [o/moved](https://github.com/o/moved) | 500 | 1000 | 199 |");
+    expect(quiet).not.toContain("[o/active]");
+    expect(quiet).not.toContain("[o/modest]");
+  });
+
+  it("言語ごとに、GitHubに対応付けられなかった上位50件を出す", () => {
+    const heading = "#### GitHubに対応付けられなかった上位50件";
+    const phpPart = reviewMarkdown.split("\n### PHP\n")[1]!;
+    const dartPart = reviewMarkdown.split("\n### Dart\n")[1]!;
+
+    expect(section(phpPart, heading)).toContain("| unmapped-0 | 1000 |");
+    expect(section(phpPart, heading)).toContain("| unmapped-49 | 951 |");
+    expect(section(phpPart, heading)).not.toContain("unmapped-50");
+    // 対象も除外もない言語でも出す。
+    expect(section(dartPart, heading)).toContain("| unmapped-dart | 500 |");
   });
 
   it("所有者が違い、本体のスター数が少ない組を先頭に置く", () => {

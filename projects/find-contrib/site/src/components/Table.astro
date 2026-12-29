@@ -1,0 +1,28 @@
+---
+/** 幅が足りないときに、中を横へスクロールできる表。1列目を行の見出しにする。 */
+import { html, type Html } from "../lib/html.ts";
+
+type Props = { label: string; heads: string[]; rows: (string | number | Html)[][] };
+
+const { label, heads, rows } = Astro.props;
+---
+
+<div class="table" role="group" tabindex="0" aria-label={label}>
+  <table>
+    <thead>
+      <tr>{heads.map((head) => <th scope="col">{head}</th>)}</tr>
+    </thead>
+    <tbody>
+      {
+        rows.map(([first, ...cells]) => (
+          <tr>
+            <th scope="row" set:html={String(html`${first}`)} />
+            {cells.map((cell) => (
+              <td set:html={String(html`${cell}`)} />
+            ))}
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+</div>

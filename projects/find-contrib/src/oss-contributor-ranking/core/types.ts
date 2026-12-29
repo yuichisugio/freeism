@@ -72,6 +72,12 @@ export type AccountVerdict = { login: string; id: number | null; verdict: "autom
 export type Overrides = {
   automation: { login: string; reason: string }[];
   human: { login: string; reason: string }[];
+  /**
+   * 取得元のURLが空か誤っているパッケージの、リポジトリの対応付け。
+   * packageは、取得元の名前と完全に一致させる。
+   * 取得のときにだけ使う。
+   */
+  repositories: { language: Language; package: string; repository: string; reason: string }[];
   excludeRepositories: { language: Language; repository: string; reason: string }[];
   includeRepositories: { language: Language; repository: string; reason: string }[];
   merge: { language: Language; repository: string; into: string; reason: string }[];

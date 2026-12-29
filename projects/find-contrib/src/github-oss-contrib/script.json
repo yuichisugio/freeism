@@ -1,0 +1,76 @@
+{
+  "kind": "score",
+  "target": "oss",
+  "name": {
+    "ja": "広く使われているOSS",
+    "en": "Widely used OSS"
+  },
+  "summary": {
+    "ja": "npmの利用数、GitHubのスター",
+    "en": "npm downloads and GitHub stars"
+  },
+  "axis": {
+    "ja": "OSS業界全体の発展",
+    "en": "Growth of the OSS industry"
+  },
+  "tools": [
+    "gh",
+    "jq",
+    "curl"
+  ],
+  "pointsCsv": false,
+  "ask": {
+    "ja": "評価するOSSの名前",
+    "en": "the name of the OSS to evaluate"
+  },
+  "steps": [
+    {
+      "name": {
+        "ja": "取得する",
+        "en": "Get the code"
+      },
+      "command": "git clone https://github.com/yuichisugio/freeism.git"
+    },
+    {
+      "name": {
+        "ja": "フォルダを開く",
+        "en": "Open the folder"
+      },
+      "command": "cd freeism/projects/find-contrib/src/github-oss-contrib"
+    },
+    {
+      "name": {
+        "ja": "道具を入れる",
+        "en": "Install the tools"
+      },
+      "command": "brew install gh jq"
+    },
+    {
+      "name": {
+        "ja": "ログインする",
+        "en": "Log in"
+      },
+      "command": "gh auth login"
+    },
+    {
+      "name": {
+        "ja": "対象を用意する",
+        "en": "Set the target"
+      },
+      "command": "open config.json"
+    },
+    {
+      "name": {
+        "ja": "計算する",
+        "en": "Calculate"
+      },
+      "command": "./main.sh && ls results"
+    }
+  ],
+  "rules": [
+    {
+      "ja": "npmの利用1回につき1、GitHubのスター1つにつき2。足すと、そのOSSの点",
+      "en": "1 per npm download and 2 per GitHub star. Their sum is the project’s points"
+    }
+  ]
+}

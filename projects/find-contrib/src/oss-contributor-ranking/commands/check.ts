@@ -24,6 +24,9 @@ export type CheckReport = { failures: string[]; reviewMarkdown: string };
 const REVIEW_EXCLUDED_COUNT = 50;
 /** 利用リポジトリ数とスター数がともにこの値未満で残った対象を、目で確かめる。 */
 const REVIEW_SMALL_BELOW = 100;
+/** スター数がstarsFrom以上なのに総活動量がactivityBelow未満の対象は、集計元に活動が残っていないおそれがある。 */
+const REVIEW_QUIET = { starsFrom: 1000, activityBelow: 200 };
+const REVIEW_UNMAPPED_COUNT = 50;
 const REVIEW_OVERALL_COUNT = 1000;
 const REVIEW_LANGUAGE_COUNT = 100;
 const MAX_UNAVAILABLE_RATIO = 0.01;
@@ -35,14 +38,19 @@ const EMAIL_PATTERN = /[\p{L}\p{N}._%+-]+@(?:[\p{L}\p{N}-]+\.)+\p{L}{2,}/u;
 // 自動の判定
 // --------------------------------------------------
 
-/** 対象のある言語ごとに、個人の点、未割当、非表示の合計が配分と一致するかを確かめる。 */
+/** 件数を絞った試しの結果を、公開させない。 */
+function checkLimit({ formula }: RankingResult): string[] {
+  return /-limit\d+$/.test(formula.version)
+    ? ["件数を絞った試しの結果です。--limitを付けずに計算してください"]
+    : [];
+}
+
+/** 言語ごとに、個人の点、未割当、非表示の合計が配分と一致するかを確かめる。対象のない言語の合計は0になる。 */
 function checkBudgets({ formula, oss, people }: RankingResult): string[] {
   const budgets = languageBudgets(formula);
 
   return formula.languages.flatMap(({ id, label }) => {
     const targets = oss.filter(({ language }) => language === id);
-    if (targets.length === 0) return [];
-
     const total =
       people.reduce((sum, { byLanguage }) => sum + (byLanguage[id]?.points ?? 0), 0) +
       targets.reduce((sum, { unassigned, hidden }) => sum + unassigned + hidden, 0);
@@ -140,8 +148,8 @@ function tableOrNone(header: string[], rows: (string | number)[][]): string {
   return rows.length === 0 ? "なし" : table(header, rows);
 }
 
-/** 水増しとして除外したものと、条件の境目で残った対象を、言語ごとに並べる。 */
-function inflationSections({ formula, excluded, oss }: RankingResult): string[] {
+/** 除外したもの、確かめる条件に当てはまる対象、対応付けられなかったものを、言語ごとに並べる。 */
+function selectionSections({ formula, excluded, unmapped, oss }: RankingResult): string[] {
   const { implausible } = formula.inflation;
 
   /** 残った対象の表を作る。 */
@@ -162,7 +170,10 @@ function inflationSections({ formula, excluded, oss }: RankingResult): string[] 
     const removed = excluded
       .filter(({ language, reason }) => language === id && reason !== "override")
       .sort((a, b) => b.directDependents - a.directDependents);
-    if (targets.length === 0 && removed.length === 0) return [];
+    const unmappedPackages = unmapped
+      .filter(({ language }) => language === id)
+      .sort((a, b) => b.directDependents - a.directDependents);
+    if (targets.length === 0 && removed.length === 0 && unmappedPackages.length === 0) return [];
 
     const small = targets.filter(
       (o) => o.dependentRepositories < REVIEW_SMALL_BELOW && o.stars < REVIEW_SMALL_BELOW,
@@ -175,8 +186,12 @@ function inflationSections({ formula, excluded, oss }: RankingResult): string[] 
         o.dependentRepositories < implausible.repositoriesBelow &&
         o.directDependents > o.dependentRepositories * implausible.directPerRepositoryAbove,
     );
+    const quiet = targets.filter(
+      (o) => o.stars >= REVIEW_QUIET.starsFrom && o.activity < REVIEW_QUIET.activityBelow,
+    );
     const smallBelow = REVIEW_SMALL_BELOW.toLocaleString("en-US");
     const starsBelow = implausible.starsBelow.toLocaleString("en-US");
+    const quietStars = REVIEW_QUIET.starsFrom.toLocaleString("en-US");
 
     return [
       `### ${label}`,
@@ -186,6 +201,16 @@ function inflationSections({ formula, excluded, oss }: RankingResult): string[] 
       keptTable(small),
       `#### スター数が${starsBelow}以上のため、水増しの条件2に当てはまらずに残った対象`,
       keptTable(popular),
+      `#### スター数が${quietStars}以上で、総活動量が${REVIEW_QUIET.activityBelow}未満の対象`,
+      tableOrNone(
+        ["対象", "直接利用数", "スター数", "総活動量"],
+        quiet.map((o) => [githubLink(o.repository), o.directDependents, o.stars, o.activity]),
+      ),
+      `#### GitHubに対応付けられなかった上位${REVIEW_UNMAPPED_COUNT}件`,
+      tableOrNone(
+        ["パッケージ", "直接利用数"],
+        unmappedPackages.slice(0, REVIEW_UNMAPPED_COUNT).map((p) => [p.name, p.directDependents]),
+      ),
     ];
   });
 }
@@ -265,6 +290,7 @@ export function checkResult(snapshot: Snapshot, result: RankingResult): CheckRep
   const { candidates } = selectCandidates(snapshot.packages, snapshot.goUsage, formula, overrides);
 
   const failures = [
+    ...checkLimit(result),
     ...checkHiddenList(snapshot),
     ...checkRecalculation(snapshot, result),
     ...checkBudgets(result),
@@ -273,8 +299,8 @@ export function checkResult(snapshot: Snapshot, result: RankingResult): CheckRep
   ];
   const reviewMarkdown = [
     `# 公開前の確認：${result.id}`,
-    "## 確認4：水増しの除外",
-    ...inflationSections(result),
+    "## 確認4：対象の選定",
+    ...selectionSections(result),
     "## 確認5：統合した組",
     mergedTable(result, candidates),
     "## 確認6：上位の人",
