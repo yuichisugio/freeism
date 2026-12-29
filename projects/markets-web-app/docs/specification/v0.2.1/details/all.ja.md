@@ -4808,7 +4808,8 @@ markets-web-app/
 ### 開発・品質検査・テスト
 
 - パッケージ管理には、pnpmを使う。
-  - pnpm 12系への更新時は依存パッケージのビルド許可を`allowBuilds`へ移し、`esbuild: true`と`workerd: true`を設定する。[公式移行手順](https://pnpm.io/migration)
+  - 依存パッケージのビルドは、`allowBuilds`で`esbuild`と`workerd`だけに許可する。
+  - pnpmの更新時は、[公式移行手順](https://pnpm.io/migration)を確認する。
   - ルートの`packageManager`・`engines.pnpm`・CIのバージョン指定をまとめて更新し、更新したロックファイルで`vp install --frozen-lockfile`が成功することを確認する。
   - `minimumReleaseAge: 4320`で、公開から4,320分経過したバージョンを依存解決の対象にする。
   - `blockExoticSubdeps: true`で、間接依存の特殊な取得元を制限する。
