@@ -125,7 +125,7 @@
 
 ## 入力設定ファイル（`config.json`）
 
-- `search_names: string[]` — Zenn の `topicname` にそのまま使用。
+- `search_names: string[]` — Zenn のトピック名。`https://zenn.dev/topics/` の後ろの文字列（例：`react`、`nextjs`）を、小文字のまま書く。`React` や `next.js` では、記事が見つからない。
 - `repository_created_at: string(ISO)` — 期間重みの起点日。
 - `weighting.zenn`
   - `task_type: number`

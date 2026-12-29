@@ -166,6 +166,8 @@ pnpm ranking fetch --id trial --languages elixir --limit 20 --list "$LIST"
 pnpm ranking calculate --snapshot trial --formula f1 --limit 20
 ```
 
+言語か件数を絞った結果は、`check`で不合格になります。手元の表示だけに使います。
+
 ### 2. 計算して確認する
 
 ```shell
@@ -186,6 +188,7 @@ pnpm ranking check $ID
 `review.md`はReleasesに上げません。
 
 誤りは`config/overrides.json`で直します。
+`merge`のまとめ先は、その言語の候補にあるリポジトリにします。候補にないと、何も変わりません。
 
 | 直す内容                         | 足す場所                                     |
 | -------------------------------- | -------------------------------------------- |

@@ -238,6 +238,23 @@ it.each([
   expect(stdout.trim()).toBe(`owner repo ${month}-01T00:00:00Z ${until} all ${month}`);
 });
 
+it.each([
+  "https://github.com/vercel/next.js",
+  "https://github.com/vercel/next.js.git",
+  "https://github.com/vercel/next.js/pulls?q=is%3Aopen#top",
+  "git@github.com:vercel/next.js.git",
+  "vercel/next.js",
+])("名前に「.」のあるリポジトリも、%sから読み取る", async (url) => {
+  const { stdout } = await run("/bin/bash", [
+    "-c",
+    'source "$0"; parse_args -u "$1" --month 2026-12',
+    join(source, "scripts/utils/utils.sh"),
+    url,
+  ]);
+
+  expect(stdout).toMatch(/^vercel next\.js /);
+});
+
 describe("Pointsに登録するCSV", () => {
   it("1,000行ごとにファイルを分け、Bot、退会した人、0点の人を除く", async () => {
     const person = (index: number, rest = {}) => ({

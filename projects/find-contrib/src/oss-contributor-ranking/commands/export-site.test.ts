@@ -219,7 +219,8 @@ describe("exportSiteCommand", () => {
   /** 改訂番号の付いた結果を保存して、コマンドで書き出す。 */
   async function runCommand(name: string, input: Snapshot) {
     const results = join(root, name);
-    const revised = calculate(input, formula, noOverrides, 2);
+    const languages = formula.languages.filter(({ id }) => id === "php" || id === "rust");
+    const revised = calculate(input, { ...formula, languages }, noOverrides, 2);
     await writeSnapshot(join(results, "snapshots", input.manifest.id), input);
     await writeResult(join(results, "rankings", revised.id), revised);
     const overridesPath = join(results, "overrides.json");

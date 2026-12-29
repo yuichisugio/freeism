@@ -119,15 +119,15 @@ function parse_args() {
 
   # リポジトリのオーナー名とリポジトリ名を格納する変数
   case "$URL" in
-  # http*://github.com/* の場合。クエリパラメータやフラグメントが含まれていても抽出しない対応あり
+  # http*://github.com/* の場合。リポジトリ名の後ろのパス、クエリパラメータ、フラグメントは抽出しない
   http*://github.com/*)
-    OWNER="$(printf '%s' "$URL" | sed -E 's#https?://github.com/([^/]+)/([^/?#.]+).*#\1#')"
-    REPO="$(printf '%s' "$URL" | sed -E 's#https?://github.com/([^/]+)/([^/?#.]+).*#\2#')"
+    OWNER="$(printf '%s' "$URL" | sed -E 's#https?://github.com/([^/]+)/([^/?#]+).*#\1#')"
+    REPO="$(printf '%s' "$URL" | sed -E 's#https?://github.com/([^/]+)/([^/?#]+).*#\2#')"
     ;;
-  # git@github.com:* の場合。.git がある場合も抽出しない対応`'..*`。
+  # git@github.com:* の場合
   git@github.com:*)
-    OWNER="$(printf '%s' "$URL" | sed -E 's#git@github.com:([^/]+)/([^/.]+)(\..*)?#\1#')"
-    REPO="$(printf '%s' "$URL" | sed -E 's#git@github.com:([^/]+)/([^/.]+)(\..*)?#\2#')"
+    OWNER="$(printf '%s' "$URL" | sed -E 's#git@github.com:([^/]+)/(.+)#\1#')"
+    REPO="$(printf '%s' "$URL" | sed -E 's#git@github.com:([^/]+)/(.+)#\2#')"
     ;;
   # owner/repo の場合
   */*)
@@ -140,6 +140,7 @@ function parse_args() {
     return 1
     ;;
   esac
+  REPO="${REPO%.git}"
 
   # TASKS をカンマ結合する（スペースはカンマに変換）
   local TASKS_JOINED=""

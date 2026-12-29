@@ -38,14 +38,19 @@ const EMAIL_PATTERN = /[\p{L}\p{N}._%+-]+@(?:[\p{L}\p{N}-]+\.)+\p{L}{2,}/u;
 // 自動の判定
 // --------------------------------------------------
 
-/** 対象のある言語ごとに、個人の点、未割当、非表示の合計が配分と一致するかを確かめる。 */
+/** 件数を絞った試しの結果を、公開させない。 */
+function checkLimit({ formula }: RankingResult): string[] {
+  return /-limit\d+$/.test(formula.version)
+    ? ["件数を絞った試しの結果です。--limitを付けずに計算してください"]
+    : [];
+}
+
+/** 言語ごとに、個人の点、未割当、非表示の合計が配分と一致するかを確かめる。対象のない言語の合計は0になる。 */
 function checkBudgets({ formula, oss, people }: RankingResult): string[] {
   const budgets = languageBudgets(formula);
 
   return formula.languages.flatMap(({ id, label }) => {
     const targets = oss.filter(({ language }) => language === id);
-    if (targets.length === 0) return [];
-
     const total =
       people.reduce((sum, { byLanguage }) => sum + (byLanguage[id]?.points ?? 0), 0) +
       targets.reduce((sum, { unassigned, hidden }) => sum + unassigned + hidden, 0);
@@ -285,6 +290,7 @@ export function checkResult(snapshot: Snapshot, result: RankingResult): CheckRep
   const { candidates } = selectCandidates(snapshot.packages, snapshot.goUsage, formula, overrides);
 
   const failures = [
+    ...checkLimit(result),
     ...checkHiddenList(snapshot),
     ...checkRecalculation(snapshot, result),
     ...checkBudgets(result),

@@ -29,6 +29,7 @@
         - [Issue](#issue)
         - [Discussions](#discussions)
         - [コミット](#コミット)
+        - [リリース](#リリース)
         - [others](#others)
     - [必要なカラム](#必要なカラム)
       - [Star](#star)
@@ -253,6 +254,8 @@ contribution_point,user_id,user_database_id,user_login,user_name,user_url,user_t
 
 ### 各指標ごとの計算式
 
+重みの値は[`weighting.json`](weighting.json)に書く。以下の`max_period`などは、その項目の名前。
+
 #### 貢献の実施期間
 
 - 説明
@@ -261,10 +264,10 @@ contribution_point,user_id,user_database_id,user_login,user_name,user_url,user_t
   - 「ライブラリ作成日」から数えた日数を`x`に入れる。
 
 - 計算式
-  $$f(a, b) =\begin{cases} y=-x + 3650 & (y \geq 1) \\1 & (y \lt 1)\end{cases}$$
+  - `repo_creation_to_task_period`の値で、`(max_period - minus_unit × x) × max_weight`を計算する。`lower_limit`を下回るときは、`lower_limit`にする。
 
 - 対応タスク
-  1. 「タスクの種類」に記載の全てのタスク
+  1. 「タスクの種類」のうち、Watch 以外の全てのタスク
      - コミットについては、`git commit`した日（`authoredDate`）を実行日とする
 
 #### 作業量
@@ -279,22 +282,20 @@ contribution_point,user_id,user_database_id,user_login,user_name,user_url,user_t
 
 - 計算式
 
-  - コード行数
-    $$f(a, b) = \begin{cases} 0.1x & (y \geq 1) \\ 1 & (y \lt 1)\end{cases}$$
-  - コメントの文字数
-    $$f(a, b) = \begin{cases} 0.05x & (y \geq 1) \\ 1 & (y \lt 1)\end{cases}$$
+  - `amount_of_work`の値で、次の 2 つを足す。
+    - コード行数：`x × lines_of_code`。`lines_of_code_lower_limit`を下回るときは、`lines_of_code_lower_limit`にする。
+    - 文字数：`x × letter_count`。`letter_count_lower_limit`を下回るときは、`letter_count_lower_limit`にする。
 
 - 対応タスク
   - プルリク
     - 作成者
-      - プルリクの作成者のコード行数(commit ごとにカウントする`addictions`,`deletions`)
+      - コード行数は点に影響せず、`lines_of_code_lower_limit`を足す
       - プルリクの作成者による作成時のコメントの文字数
     - レビュー時
       - プルリクのレビュー時のコード行数
-      - プルリクのレビュー時のコメントの文字数
+      - プルリクのレビュー時のコメントと、対象のプルリクの題名・本文の文字数
     - コメント
       - プルリクの作成者以外によるコメントの文字数
-      - プルリクの作成者以外によるコード行数
   - Issue
     - Issue のコメントの文字数
   - Discussions
@@ -308,17 +309,16 @@ contribution_point,user_id,user_database_id,user_login,user_name,user_url,user_t
 - 説明
 
   - リアクション数
-  - 👎 バッド`b`は、一つにつき`0.1`(初期値・自由に変更可能)
-  - バッド以外`a`は、一つにつき`0.1`(初期値・自由に変更可能)
+  - 👎 バッドの数を`b`、バッド以外の数を`a`とする。リリースは、バッドも`a`に数える
   - `y`が 0 以下でも、マイナスのままにして、ユーザー合算の時に他のタスクにも影響が出るようにしたい
   - discussions の`upvoteCount`もグッドとしてカウントしたい
 
 - 計算式
 
-  - いきなり、$f(a, b) =0.1a - 0.1b$で計算すると$a$が`0`(リアクションなし)の場合にすべての評価軸の結果を掛け算する際の貢献度が`0`になる。<br>なので、$a$が`0.1`以下の場合は、`0.1`にしてから、$a$と$b$を計算する。<br>小数を掛け算して貢献度の桁が少なくなるのは許容。リアクションの重み付けは少なくしたい。
-    $$f(a) =\begin{cases} 0.1a & (y \geq 0.1) \\0.1 & (y \lt 0.1 )\end{cases}$$
-    $$f(b) =-0.1b$$
-    $$f(a,b) =f(a)+f(b)$$
+  - `amount_of_reaction`の値で、次の 2 つを足す。
+    - バッド以外：`a × good_reaction_count`。`good_reaction_count_lower_limit`を下回るときは、`good_reaction_count_lower_limit`にする。リアクションがないときに、掛け算した貢献度が`0`になるのを防ぐため。
+    - バッド：`b × bad_reaction_count`。`bad_reaction_count`はマイナスの値にする。
+  - 小数を掛け算して貢献度の桁が少なくなるのは許容。リアクションの重み付けは少なくしたい。
 
 - 対応タスク
   - Pull Request
@@ -339,7 +339,8 @@ contribution_point,user_id,user_database_id,user_login,user_name,user_url,user_t
   - 「作成日」から「実施日」までの「日数`x`」が短いほど評価を高める。
 
 - 計算式
-  $$f(a, b) =\begin{cases} -x + 30 & (y \geq 1) \\1 & (y \lt 1)\end{cases}$$
+  - `response_speed`の値で、`(max_period - minus_unit × x) × max_weight`を計算する。`lower_limit`を下回るときは、`lower_limit`にする。
+  - コメントは、当日でも`lower_limit`を下回るので、常に`lower_limit`になる。
 
 - 対応タスク
 
@@ -357,6 +358,7 @@ contribution_point,user_id,user_database_id,user_login,user_name,user_url,user_t
       - Pull Request 作成から、レビュワー担当者アサインまでの日数
       - Pull Request 作成から、プルリクエスト担当者のアサインまでの日数
   1.  Discussions
+      - Discussions 作成から、回答までの日数
       - Discussions 作成から、コメントまでの日数
       - Discussions 作成から、リアクションするまでの日数
       - ※「Discussions 作成からステータス変更」は、議論を十分する時間がなくなり望まない結果になるので算出しない。
@@ -368,111 +370,80 @@ contribution_point,user_id,user_database_id,user_login,user_name,user_url,user_t
   - プルリクでは`MERGED`されたプルリクに重み付けする。などの評価軸
 
 - 計算式
-  $$f(a, b) =\begin{cases} y=-x + 3650 & (y \geq 1) \\1 & (y \lt 1)\end{cases}$$
+  - `state`の、ステータスごとの値を使う。
 
 - 対応タスク
   1. プルリクエスト
      1. `MERGED`
-        1. `3`
+        1. マージされたプルリクエストは、コミットとして数える
         2. `APPROVED`などはレビューのステータスなので含めない
      2. `CLOSED`,`OPEN`(`Pending`,`Changes requested`)
-        1. `1`
   2. イシュー
      1. `CLOSED` - `COMPLETED`
-        1. `3`
      2. `CLOSED` - `DUPLICATE`,`NOT_PLANNED`,`REOPENED`
-        1. `1`
      3. `OPEN`
-        1. `1`
+  3. Discussions
+     1. `OPEN`
+     2. `CLOSED` - `RESOLVED`,`DUPLICATE`,`OUTDATED`,`REOPENED`
 
 #### タスクの種類
 
 - 説明
   - GitHub API **から取得できるタスクの重み付け**
+  - それぞれの`task_type`の値を使う。
 
 ##### プルリクエスト
 
-1. プルリクエストの作成
-   - `1`
-2. プルリクエストにコメント投稿
-   - `1`
-3. プルリクエストをマージ
-   - `2`
-4. プルリクエストをレビュー
-   - `3`
-5. プルリクエストにラベル付け
-   - `1`
-6. プルリクエストの作成担当者のアサイン
-   - `1`
-7. プルリクエストのレビュー担当者のアサイン
-   - `1`
-8. プルリクエストにリアクションをつける
-   - どんな絵文字でも 1 つ以上つけたら貢献。2 つ以上つけても合算しない。
-   - `1`
+1. プルリクエストの作成：`create_pull_request`
+2. プルリクエストとレビューにコメント投稿：`comment`
+3. プルリクエストを閉じる（マージを含む）：`change_pull_request_state`
+4. プルリクエストをレビュー：`pr_review`
+5. プルリクエストにラベル付け：`labeling`
+6. プルリクエストの作成担当者とレビュー担当者のアサイン（アサインする側）：`assigning`
+7. プルリクエストにリアクションをつける：`reaction`
 
 ##### Issue
 
-1. Issue 作成
-   - `1`
-2. Issue にコメント
-   - `1`
-3. Issue のステータスを変更
-   - `1`
-4. Issue にラベル付けをする
-   - `1`
-5. 担当者をアサイン（アサインする側）
-   - `1`
-6. Issue にリアクションをつける
-   - どんな絵文字でも 1 つ以上つけたら貢献。2 つ以上つけても合算しない。
-   - `1`
+1. Issue 作成：`create_issue`
+2. Issue にコメント：`comment`
+3. Issue を閉じる：`change_issue_state`
+4. Issue にラベル付けをする：`labeling`
+5. 担当者をアサイン（アサインする側）：`assigning`
+6. Issue にリアクションをつける：`reaction`
 
 ##### Discussions
 
-1. Discussions の作成
-   - `2`
-1. Discussions にコメント
-   - `1`
-1. Discussions にリアクション
-   - どんな絵文字でも 1 つ以上つけたら貢献。2 つ以上つけても合算しない。
-   - `1`
-1. Discussions にラベル付け
-   - API で、`timelineItems`が無いため取得できない
-1. Discussions にカテゴリー分けをする
-   - `1`
-1. Discussions に回答する
-   - `3`
-1. Discussions の回答を決定する
-   - `3`
-1. Discussions に投票する
-   - 取得できる API がない
+1. Discussions の作成：`create_discussion`
+1. Discussions にコメント：`comment`
+1. Discussions に回答する：`answer_discussion`
+1. Discussions にリアクション：`reaction`
+
+次は、数えない。
+
+- ラベル付け：API で、`timelineItems`が無いため取得できない
+- 投票：取得できる API がない
+- カテゴリー分けと、回答の決定
 
 ##### コミット
 
-1. `main` ブランチへのコミット
-   - 基本はプルリクエストで管理したい
-   - GitHub API で、`branchProtectionRules` オブジェクトの`Require a pull request before merging` が`true`の場合は不要
-   - コミットは、main ブランチに直接プッシュした場合のみカウントしたい
-   - `2`
-1. コミットへコメント
-   - `1`
-1. コミットへのコメントへリアクション
-   - `1`
+1. `main` ブランチへのコミット：`create_commit_with_pr`
+1. コミットへコメント：`comment`
+1. コミットへのコメントへリアクション：`reaction`
+
+##### リリース
+
+1. リリースの作成：`create_release`
+1. リリースへのリアクション：`reaction`
 
 ##### others
 
-- ※API の Rate Limit 的にデータは取得しない可能性もある
-
-1. Star する
-   - `1`
-1. Fork する
-   - `1`
+1. Star する：`star`
+1. Fork する：`fork`
    - fork 回数が何度あっても重複カウントしない
-1. Watch する
-   - `1`
-1. スポンサーをする
+1. Watch する：`watch`
+1. スポンサーをする：`sponsor`
    - 一旦は、GitHub Sponsors のみ対象
    - `owner`,`funding.yaml`記載のユーザー・組織に対して、リポジトリ関係なくスポンサーしている人たちが対象。このリポジトリに限らずとも支援していたら評価する
-   - `50`
 
 ### 必要なカラム
 

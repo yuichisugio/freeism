@@ -20,8 +20,8 @@
   ],
   "pointsCsv": true,
   "ask": {
-    "ja": "評価するOSSの名前、そのリポジトリが作られた日、評価する月",
-    "en": "the name of the OSS to evaluate, the day its repository was created, and the month"
+    "ja": "評価するOSSのZennでのトピック名（例：nextjs）、そのリポジトリが作られた日、評価する月",
+    "en": "the Zenn topic name of the OSS to evaluate (for example, nextjs), the day its repository was created, and the month"
   },
   "steps": [
     {
