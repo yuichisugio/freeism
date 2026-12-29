@@ -1,0 +1,80 @@
+---
+/** 結果。OSS全体の貢献者は実際の結果を、ほかのスクリプトは結果の例を見せる。 */
+import type { Summary, TopEntry, UserResult } from "../lib/data.ts";
+import { formatDate, formatNumber } from "../lib/format.ts";
+import { speaker, type Locale } from "../lib/locale.ts";
+import type { SiteScript } from "../lib/scripts.ts";
+import { createView, type Filter } from "../lib/view.ts";
+
+type Props = {
+  locale: Locale;
+  script: SiteScript;
+  ranking?: { summary: Summary; top: TopEntry[]; first: UserResult };
+};
+
+const { locale, script, ranking } = Astro.props;
+const say = speaker(locale);
+const view = createView(locale);
+const filter: Filter = { list: "people", language: "all" };
+const languages = (ranking?.summary.languages ?? [])
+  .filter(({ peopleCount }) => peopleCount > 0)
+  .map(({ id, label }) => ({ id, label }));
+/** 版の名前の先頭にある、データの取得を始めた日。 */
+const date = ranking?.summary.id.match(/^\d{4}-\d{2}-\d{2}/)?.[0];
+---
+
+<section class="part">
+  <h2>{ranking ? say("結果", "Results") : say("結果の例", "Example results")}</h2>
+  {
+    ranking && (
+      <>
+        <div class="overview">
+          <form class="search" role="search">
+            <label for="github-name">{say("GitHub名", "GitHub username")}</label>
+            <div>
+              {/* 入力欄にnameを付けない。スクリプトの読み込み前に送信しても、名前がURLに入らないようにする。 */}
+              <input
+                id="github-name"
+                type="text"
+                required
+                autocomplete="off"
+                autocapitalize="none"
+                spellcheck="false"
+              />
+              <button type="submit">{say("調べる", "Look up")}</button>
+            </div>
+          </form>
+          <dl class="facts">
+            {date && (
+              <div>
+                <dt>{say("データを取得した日", "Data collected on")}</dt>
+                <dd>{formatDate(date, locale)}</dd>
+              </div>
+            )}
+            <div>
+              <dt>{say("対象のOSS", "OSS included")}</dt>
+              <dd>{formatNumber(ranking.summary.ossCount) + say("件", "")}</dd>
+            </div>
+            <div>
+              <dt>{say("点の付いた人", "People with points")}</dt>
+              <dd>{formatNumber(ranking.summary.peopleCount) + say("人", "")}</dd>
+            </div>
+          </dl>
+        </div>
+        <div class="unknown" role="status" />
+      </>
+    )
+  }
+  <div
+    id="result"
+    data-script={script.folder}
+    data-languages={ranking && JSON.stringify(languages)}
+    set:html={ranking
+      ? `${view.filters(filter, languages)}${view.people(ranking.top, ranking.first, filter, languages, false)}`
+      : String(view.examples(script))}
+  />
+</section>
+
+<script>
+  import "../client/results.ts";
+</script>

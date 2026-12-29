@@ -1,0 +1,43 @@
+---
+/** 計算を試すところ。最初の表示をビルド時に作り、操作はブラウザで受ける。 */
+import type { KindId, Values } from "../lib/kinds.ts";
+import { measure } from "../lib/kinds.ts";
+import { pagePath } from "../lib/links.ts";
+import { speaker, type Locale } from "../lib/locale.ts";
+import type { SiteScript } from "../lib/scripts.ts";
+import { createView } from "../lib/view.ts";
+
+type Props = { locale: Locale; script: SiteScript; values: Values };
+
+const { locale, script, values } = Astro.props;
+const say = speaker(locale);
+const view = createView(locale);
+const kind = script.kinds[0] as KindId;
+const { rows } = measure(view.kinds[kind], values);
+---
+
+{
+  script.kinds.length > 1 && (
+    <div class="chips" role="group" aria-label={say("したこと", "Activity")}>
+      {script.kinds.map((id) => (
+        <button type="button" data-start={id} aria-pressed={id === kind ? "true" : "false"}>
+          {view.kinds[id].did}
+        </button>
+      ))}
+    </div>
+  )
+}
+<div class="play" data-kind={kind} data-values={JSON.stringify(values)}>
+  <div class="total" aria-live="polite" set:html={String(view.total(kind, values))} />
+  <div class="inputs" set:html={String(view.fields(kind, values))} />
+  <div class="calc" set:html={String(view.calculation(rows))} />
+</div>
+<p class="rules">
+  <a href={`${pagePath(locale, "method")}#${script.folder}`}
+    >{say("計算方法をすべて見る", "See the full method")}</a
+  >
+</p>
+
+<script>
+  import "../client/play.ts";
+</script>

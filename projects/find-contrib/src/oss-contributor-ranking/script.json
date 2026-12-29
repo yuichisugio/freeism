@@ -43,7 +43,7 @@
         "ja": "道具を入れる",
         "en": "Install the tools"
       },
-      "command": "pnpm install"
+      "command": "brew install gh node pnpm && pnpm install"
     },
     {
       "name": {

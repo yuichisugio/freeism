@@ -1,0 +1,37 @@
+---
+/** 人とOSSに分けた、スクリプトの一覧。 */
+import { pagePath } from "../lib/links.ts";
+import type { Locale } from "../lib/locale.ts";
+import { scriptGroups } from "../lib/scripts.ts";
+import Icon from "./Icon.astro";
+
+type Props = { locale: Locale };
+
+const { locale } = Astro.props;
+---
+
+<div class="two">
+  {
+    scriptGroups.map(({ label, scripts }) => (
+      <div>
+        <h3>{label[locale]}</h3>
+        <ul class="rows">
+          {scripts.map(({ folder, icon, name, summary }) => (
+            <li>
+              <a href={pagePath(locale, `scripts/${folder}`)}>
+                <span class="mark">
+                  <Icon path={icon} />
+                </span>
+                <span>
+                  <b>{name[locale]}</b>
+                  <small>{summary[locale]}</small>
+                </span>
+                <Icon class="next" path="<path d='M9 5l7 7l-7 7'/>" />
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    ))
+  }
+</div>

@@ -1,0 +1,49 @@
+---
+/** AIに渡すプロンプトと、自分で計算する手順。スクリプトを渡さないと、共通の使い方にする。 */
+import { speaker, type Locale } from "../lib/locale.ts";
+import { commonSteps, promptOf } from "../lib/prompt.ts";
+import type { Script } from "../lib/scripts.ts";
+
+type Props = { locale: Locale; script?: Script };
+
+const { locale, script } = Astro.props;
+const say = speaker(locale);
+const steps = script?.steps ?? commonSteps;
+const result = { "data-copied": say("コピーした", "Copied"), "data-failed": say("失敗した", "Failed") };
+---
+
+<section class="part">
+  <h2>{say("使い方", "How to use")}</h2>
+  <div class="two even">
+    <div>
+      <h3>{say("AIを試してもらう", "Let an AI do it")}</h3>
+      <div class="prompt">
+        <pre tabindex="0">{promptOf(script ?? null, locale)}</pre>
+        <button type="button" data-copy {...result}>{say("プロンプトをコピー", "Copy the prompt")}</button>
+      </div>
+    </div>
+    <div>
+      <h3>{say("自分で計算する", "Do it yourself")}</h3>
+      <ol class="steps">
+        {
+          steps.map(({ name, command }, index) => (
+            <li>
+              <span>
+                {index + 1}. {name[locale]}
+              </span>
+              <button
+                type="button"
+                data-copy
+                {...result}
+                aria-label={say(`${name.ja}のコマンドをコピー`, `Copy the command: ${name.en}`)}
+              >
+                {say("コピー", "Copy")}
+              </button>
+              <pre>{command}</pre>
+            </li>
+          ))
+        }
+      </ol>
+    </div>
+  </div>
+</section>

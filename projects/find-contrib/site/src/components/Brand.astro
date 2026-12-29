@@ -1,0 +1,11 @@
+---
+import logo from "../assets/favicon.svg";
+import { pagePath } from "../lib/links.ts";
+import type { Locale } from "../lib/locale.ts";
+
+type Props = { locale: Locale };
+
+const { locale } = Astro.props;
+---
+
+<a class="brand" href={pagePath(locale)}><img src={logo.src} width="28" height="28" alt="" />find-contrib</a>

@@ -3,7 +3,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
 
-import type { Script } from "./scripts.ts";
+import { promptOf } from "./prompt.ts";
+import { siteScripts, type Script } from "./scripts.ts";
 
 const packageRoot = fileURLToPath(new URL("../../../", import.meta.url));
 const folders = (await readdir(join(packageRoot, "src"), { withFileTypes: true }))
@@ -58,5 +59,39 @@ describe("src/の直下のスクリプト", () => {
     for (const file of files) {
       await access(join(directory, file), file.endsWith(".sh") ? constants.X_OK : constants.R_OK);
     }
+  });
+});
+
+describe("サイトに載せるスクリプト", () => {
+  it("算出するスクリプトを、すべて載せる", async () => {
+    const scripts = await Promise.all(folders.map(async (folder) => ({ folder, ...(await readScript(folder)) })));
+    const scoring = scripts.filter(({ kind }) => kind === "score");
+
+    expect(siteScripts.map(({ folder }) => folder).toSorted()).toEqual(
+      scoring.map(({ folder }) => folder).toSorted(),
+    );
+    for (const script of scoring) {
+      expect(siteScripts.find(({ folder }) => folder === script.folder)).toMatchObject(script);
+    }
+  });
+
+  it("プロンプトに、聞くこと、手順、守ること、点の決まり、終わったらすることを書く", () => {
+    for (const script of siteScripts) {
+      const prompt = promptOf(script, "ja");
+
+      expect(prompt).toContain(`最初に、${script.ask.ja}を私に聞いてください。`);
+      for (const { command } of script.steps) expect(prompt).toContain(command);
+      for (const rule of script.rules) expect(prompt).toContain(rule.ja);
+      expect(prompt).toContain("道具を入れる前に、私に確認する");
+      expect(prompt).toContain("失敗したら、結果を作らずに、エラーの内容を伝える");
+      expect(prompt.includes("Pointsに登録するCSV")).toBe(script.pointsCsv);
+      expect(promptOf(script, "en")).not.toMatch(/[ぁ-んァ-ヶ一-龠]/);
+    }
+  });
+
+  it("共通のプロンプトは、どのスクリプトを使うかを先に聞く", () => {
+    const prompt = promptOf(null, "ja");
+    for (const { name } of siteScripts) expect(prompt).toContain(name.ja);
+    expect(prompt).not.toContain("点の決まり");
   });
 });

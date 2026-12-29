@@ -5,8 +5,8 @@
  * @see ../../wrangler.jsonc
  */
 import favicon from "../assets/favicon.svg";
+import Brand from "../components/Brand.astro";
 import { pagePath } from "../lib/links.ts";
-import { messages } from "../lib/messages.ts";
 import "../styles/global.css";
 ---
 
@@ -17,17 +17,20 @@ import "../styles/global.css";
     <meta name="viewport" content="width=device-width" />
     <meta name="robots" content="noindex" />
     <link rel="icon" type="image/svg+xml" href={favicon.src} />
-    <title>ページが見つかりません / Page not found</title>
+    <title>ページが見つかりません / Page not found | find-contrib</title>
   </head>
   <body>
+    <header><Brand locale="ja" /></header>
     <main>
-      <div class="shell prose">
-        <h1>ページが見つかりません</h1>
-        <p><a href={pagePath("ja")}>{messages.ja.siteName}</a></p>
-        <div lang="en">
-          <h2>Page not found</h2>
-          <p><a href={pagePath("en")}>{messages.en.siteName}</a></p>
-        </div>
+      <div class="article">
+        <article class="prose">
+          <h1>ページが見つかりません</h1>
+          <p><a href={pagePath("ja")}>トップへ戻る</a></p>
+          <section lang="en">
+            <h2>Page not found</h2>
+            <p><a href={pagePath("en")}>Back to the top page</a></p>
+          </section>
+        </article>
       </div>
     </main>
   </body>

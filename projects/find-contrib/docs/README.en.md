@@ -25,7 +25,7 @@ Each folder in `src/` is one script.
 | `src/dependencies-oss-contrib/` | Scores the OSS you develop with                                          | Supports the average of ratings given by people                                     |
 | `src/github-oss-contrib/`       | Scores widely used OSS                                                   | Supports npm and GitHub                                                             |
 | `src/software-dependencies/`    | Finds the OSS that a given OSS depends on                                | Supports the GitHub SBOM. Package files and package manager APIs are not implemented |
-| `site/`                         | Website that shows how the scripts calculate and what they produce       | Supports the ranking of contributors across OSS                                     |
+| `site/`                         | Website that shows how the scripts calculate and what they produce       | Covers five scripts                                                                 |
 
 `script.json` in each folder holds its name, evaluation axis, required tools, steps and a summary of the formula.
 

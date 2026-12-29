@@ -16,7 +16,6 @@ function calc_create_discussion() {
   calc_contrib_utils \
     --task-name "create_discussion" \
     --repo-creation-to-task-period "true" \
-    --response-speed "true" \
     --amount-of-work "true" \
     --amount-of-reaction "true" \
     --state "true"

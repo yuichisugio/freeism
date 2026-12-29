@@ -1,45 +1,127 @@
 ---
-import Caveat from "../../components/Caveat.astro";
-import LanguageNav from "../../components/LanguageNav.astro";
-import RankingTable from "../../components/RankingTable.astro";
-import ResultFacts from "../../components/ResultFacts.astro";
-import UserSearch from "../../components/UserSearch.astro";
+import ScriptList from "../../components/ScriptList.astro";
+import Usage from "../../components/Usage.astro";
 import Layout from "../../layouts/Layout.astro";
+import { formatNumber, formatPoints } from "../../lib/format.ts";
+import { kindsOf, measure } from "../../lib/kinds.ts";
 import { localePaths } from "../../lib/links.ts";
-import { messages } from "../../lib/messages.ts";
-import { readSummary, readTop } from "../../lib/site-data.ts";
+import { speaker } from "../../lib/locale.ts";
+import { siteScripts } from "../../lib/scripts.ts";
 
 export const getStaticPaths = localePaths;
 
 const { locale } = Astro.props;
-const text = messages[locale].home;
-const summary = await readSummary();
-const top = await readTop("all");
+const say = speaker(locale);
+const answers = [
+  {
+    question: say("何ができる？", "What can I do here?"),
+    answer: say(
+      "誰がどれだけ貢献したかが、点数で分かります。",
+      "See how much each person contributed, in points.",
+    ),
+  },
+  {
+    question: say("どう計算する？", "How is it calculated?"),
+    answer: say(
+      "GitHubやZennなどの記録を、スクリプトが決まった式に当てはめます。",
+      "Scripts apply fixed formulas to records from GitHub, Zenn, and other sources.",
+    ),
+  },
+  {
+    question: say("点は何に使う？", "What are the points for?"),
+    answer: say(
+      "Pointsに登録できます。ほかの方法で決めた点も登録できます。",
+      "You can register them in Points, along with points decided in other ways.",
+    ),
+  },
+];
+
+/** 流れの例に使う、記事の執筆者の結果。 */
+const kinds = kindsOf(locale);
+const people = siteScripts
+  .find(({ folder }) => folder === "article-writer-contrib")!
+  .examples.map(({ name, deeds }) => ({
+    name,
+    articles: deeds.map(({ kind, values }) => measure(kinds[kind], values)),
+  }));
+const article = people[0]!.articles[0]!;
 ---
 
 <Layout locale={locale} path="">
-  <div class="hero">
-    <div class="shell">
-      <h1>{text.heading}</h1>
-      <p class="hero__lead">{text.lead}</p>
-      <UserSearch locale={locale} />
-    </div>
+  <div class="lead">
+    <h1>{say("貢献度を算出する", "Score contributions")}</h1>
+    <dl>
+      {
+        answers.map(({ question, answer }) => (
+          <div>
+            <dt>{question}</dt>
+            <dd>{answer}</dd>
+          </div>
+        ))
+      }
+    </dl>
   </div>
 
-  <div class="shell with-aside">
-    <aside class="aside">
-      <Caveat locale={locale} />
-      <ResultFacts
-        locale={locale}
-        id={summary.id}
-        ossCount={summary.ossCount}
-        peopleCount={summary.peopleCount}
-      />
-    </aside>
-    <section aria-labelledby="ranking">
-      <h2 id="ranking">{text.ranking}</h2>
-      <LanguageNav locale={locale} summary={summary} current="all" />
-      <RankingTable locale={locale} entries={top} labelledby="ranking" />
-    </section>
-  </div>
+  <ol class="flow">
+    <li>
+      <h2>{say("1. 記録を集める", "1. Collect records")}</h2>
+      {
+        people.flatMap(({ name, articles }) =>
+          articles.map(({ rows }) => (
+            <div class="line">
+              <span>
+                {say(`${name}の記事`, `Article by ${name}`)}
+                <small>
+                  {rows
+                    .slice(0, 3)
+                    .map(({ label, seen }) => say(`${label}${seen}`, `${label} ${seen}`))
+                    .join(say("、", ", "))}
+                </small>
+              </span>
+            </div>
+          )),
+        )
+      }
+    </li>
+    <li>
+      <h2>{say("2. 点を計算する", "2. Calculate points")}</h2>
+      {
+        article.rows.map(({ label, seen, value, sign }) => (
+          <div class="line">
+            <span>
+              {label} {seen}
+            </span>
+            <b>
+              {sign} {formatNumber(value)}
+            </b>
+          </div>
+        ))
+      }
+      <div class="line sum">
+        <span>{say("記事の点", "Article")}</span><b>{formatPoints(article.point, locale)}</b>
+      </div>
+    </li>
+    <li>
+      <h2>{say("3. Pointsに登録する", "3. Register in Points")}</h2>
+      {
+        people.map(({ name, articles }) => (
+          <div class="line sum">
+            <span>{name}</span>
+            <b>
+              {formatPoints(
+                articles.reduce((sum, { point }) => sum + point, 0),
+                locale,
+              )}
+            </b>
+          </div>
+        ))
+      }
+    </li>
+  </ol>
+
+  <section class="part" id="scripts">
+    <h2>{say("スクリプト", "Scripts")}</h2>
+    <ScriptList locale={locale} />
+  </section>
+  <Usage locale={locale} />
 </Layout>

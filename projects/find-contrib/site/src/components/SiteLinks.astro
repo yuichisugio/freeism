@@ -1,0 +1,36 @@
+---
+/** ヘッダーとフッターに置く、同じ内容のリンク。 */
+import { pagePath, POINTS_URL, REPOSITORY_URL } from "../lib/links.ts";
+import { speaker, type Locale } from "../lib/locale.ts";
+
+type Props = {
+  locale: Locale;
+  /** 言語の接頭辞を除いた、今のページのパス。 */
+  path: string;
+  id?: string;
+  label: string;
+};
+
+const { locale, path, id, label } = Astro.props;
+const say = speaker(locale);
+const other: Locale = locale === "ja" ? "en" : "ja";
+const pages = [
+  { target: "method", name: say("計算方法", "Method") },
+  { target: "about", name: say("無料主義との関係", "About Freeism") },
+  { target: "contact", name: say("問い合わせ", "Contact") },
+  { target: "privacy", name: say("プライバシーポリシー", "Privacy policy") },
+];
+---
+
+<nav class="links" id={id} aria-label={label}>
+  {
+    pages.map(({ target, name }) => (
+      <a href={pagePath(locale, target)} aria-current={path === target ? "page" : undefined}>
+        {name}
+      </a>
+    ))
+  }
+  <a href={POINTS_URL}>Points</a>
+  <a href={REPOSITORY_URL}>GitHub</a>
+  <a href={pagePath(other, path)} lang={other} hreflang={other} data-other-language>{say("English", "日本語")}</a>
+</nav>

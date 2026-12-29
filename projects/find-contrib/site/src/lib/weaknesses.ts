@@ -1,4 +1,4 @@
-import type { Locale } from "../lib/messages.ts";
+import type { Locale } from "./locale.ts";
 
 /**
  * 既知の弱点。

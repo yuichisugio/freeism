@@ -49,7 +49,7 @@
         "ja": "ログインする",
         "en": "Log in"
       },
-      "command": "gh auth login"
+      "command": "gh auth login --scopes read:user"
     },
     {
       "name": {
@@ -72,16 +72,16 @@
       "en": "Points for one activity = type × timing × amount × reactions × outcome × speed (only those that apply). Their sum is the person’s points"
     },
     {
-      "ja": "種類：スポンサー100、コミット6、レビュー・リリース・状態の変更5、リアクション0.1、ほかは1",
-      "en": "Type: sponsor 100, commit 6, review, release, or state change 5, reaction 0.1, others 1"
+      "ja": "種類：スポンサー100、コミット6、レビュー・リリース・プルリクエストやIssueを閉じる作業5、リアクション0.1、ほかは1",
+      "en": "Type: sponsor 100, commit 6, review, release, or closing a pull request or issue 5, reaction 0.1, others 1"
     },
     {
       "ja": "時期：リポジトリが作られた日は365で、1日ごとに0.1ずつ下がる。コメント、リアクション、Discussionの作成は1,825で、0.5ずつ下がる。最低1",
       "en": "Timing: 365 on the day the repository was created, dropping by 0.1 a day. Comments, reactions, and new discussions start at 1,825 and drop by 0.5. Minimum 1"
     },
     {
-      "ja": "量：文章1字で0.05（コミットは0.01）、変えた行1行で0.1。どちらも最低1で、行数を数える活動（コミット、プルリクエスト、レビューと、プルリクエストの状態の変更）だけ両方を足す",
-      "en": "Amount: 0.05 per character (0.01 for commits) and 0.1 per changed line, each with a minimum of 1. Both are added only for activities with changed lines (commits, pull requests and their state changes, reviews)"
+      "ja": "量：文章1字で0.05（コミットは0.01）、変えた行1行で0.1。どちらも最低1。コミット、レビュー、プルリクエストを閉じる作業は両方を足し、プルリクエストを出した分は、行数に関わらず文章の点に1を足す",
+      "en": "Amount: 0.05 per character (0.01 for commits) and 0.1 per changed line, each with a minimum of 1. Both are added for commits, reviews, and closing pull requests. For opening a pull request, 1 is added to the text points regardless of changed lines"
     },
     {
       "ja": "反応：良い反応1つで0.1、最低0.1。そこから、悪い反応1つで0.1を引く（リリースは引かない）",
@@ -96,8 +96,8 @@
       "en": "A merged pull request is counted through its commits"
     },
     {
-      "ja": "速さ：その日のうちなら、レビュー、状態の変更、Discussionの回答は15、リアクションは2.5、ラベル、担当の割り当て、Discussionの作成は1.5。1日ごとに0.5ずつ下がる。最低1",
-      "en": "Speed: on the same day, 15 for reviews, state changes, and discussion answers, 2.5 for reactions, and 1.5 for labels, assignments, and new discussions, dropping by 0.5 a day. Minimum 1"
+      "ja": "速さ：その日のうちなら、レビュー、プルリクエストやIssueを閉じる作業、Discussionの回答は15、リアクションは2.5、ラベルと担当の割り当ては1.5。1日ごとに0.5ずつ下がる。最低1",
+      "en": "Speed: on the same day, 15 for reviews, closing pull requests or issues, and discussion answers, 2.5 for reactions, and 1.5 for labels and assignments, dropping by 0.5 a day. Minimum 1"
     }
   ]
 }

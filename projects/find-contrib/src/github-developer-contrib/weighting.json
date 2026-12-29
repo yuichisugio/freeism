@@ -278,12 +278,6 @@
 			"minus_unit": 1,
 			"lower_limit": 1
 		},
-		"response_speed": {
-			"max_period": 3,
-			"max_weight": 0.5,
-			"minus_unit": 1,
-			"lower_limit": 1
-		},
 		"amount_of_work": {
 			"letter_count": 0.05,
 			"letter_count_lower_limit": 1

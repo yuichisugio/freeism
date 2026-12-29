@@ -87,7 +87,7 @@ function get_npm_downloads() {
     end="${end_year}-${end_month}-10"
   done
 
-  # 境界重複を解消しつつ合計
+  # チャンクごとの結果を1つの配列にまとめる
   jq -s '.' "$tmp_data" >"${OUTPUT_GET_NPM_DOWNLOADS_PATH}"
 
   echo "end:get_npm_downloads()"

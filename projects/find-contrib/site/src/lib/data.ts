@@ -31,28 +31,17 @@ export type Summary = {
 };
 
 // --------------------------------------------------
-// top/{all|言語}.json、oss/{言語}.json、lists.json
+// top/{all|言語}.json、oss/{all|言語}.json、lists.json
 // --------------------------------------------------
 
-/** 順位表の1行。 */
-export type TopEntry = { rank: number; login: string; points: number };
-
 /**
- * 対象のOSSの1件。
- * activityは総活動量、unassignedとhiddenは点。
- * partialは、コミットとIssueの片方だけ取れたことを表す。
+ * 順位表の1行。
+ * repositoryは、最も多くの点を得たOSS。
  */
-export type OssEntry = {
-  repository: string;
-  points: number;
-  directDependents: number;
-  activity: number;
-  stars: number;
-  unassigned: number;
-  hidden: number;
-  syncedAt: string | null;
-  partial: boolean;
-};
+export type TopEntry = { rank: number; login: string; points: number; repository: string };
+
+/** 対象のOSSの1件。 */
+export type OssEntry = { repository: string; points: number; directDependents: number };
 
 /** 除外などの一覧。 */
 export type Lists = Pick<
@@ -68,11 +57,7 @@ export type Lists = Pick<
  * 1人の1つのOSSの内訳。
  * activityはOSSの総活動量、ossPointsはOSSの点。
  */
-export type UserContribution = Contribution & {
-  activity: number;
-  ossPoints: number;
-  syncedAt: string | null;
-};
+export type UserContribution = Omit<Contribution, "share"> & { activity: number; ossPoints: number };
 
 /** 1人の結果。 */
 export type UserResult = Omit<PersonScore, "contributions"> & { contributions: UserContribution[] };

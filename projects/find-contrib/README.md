@@ -23,7 +23,7 @@
 | `src/dependencies-oss-contrib/` | 開発で使っているOSSの貢献度を算出する                | 人が付けた点の平均に対応                                                   |
 | `src/github-oss-contrib/`       | 広く使われているOSSの貢献度を算出する                | npmとGitHubに対応                                                          |
 | `src/software-dependencies/`    | 指定したOSSが依存するOSSを見つける                   | GitHub SBOMに対応。パッケージファイルとパッケージマネージャーのAPIは未実装 |
-| `site/`                         | スクリプトの計算方法と結果を見せるサイト             | OSS全体の貢献者のランキングに対応                                          |
+| `site/`                         | スクリプトの計算方法と結果を見せるサイト             | 5つのスクリプトを載せる                                                   |
 
 各フォルダの`script.json`に、名前、評価軸、必要な道具、手順、式の要約を書く。
 

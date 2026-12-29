@@ -15,7 +15,10 @@ import { exportSite, exportSiteCommand } from "./export-site.ts";
 const x = sampleSnapshot.activities.get("o/x")!;
 const y = sampleSnapshot.activities.get("o/y")!;
 
-/** 最終更新日、未割当、非表示、片方だけの取得、オブジェクトが初めから持つ名前を含む入力。 */
+// 1回の書き出しで4,096個のファイルを作るので、混んでいる環境では既定の5秒を超える。
+vi.setConfig({ testTimeout: 30_000 });
+
+/** 未割当、非表示、片方だけの取得、オブジェクトが初めから持つ名前を含む入力。 */
 const snapshot: Snapshot = {
   ...sampleSnapshot,
   packages: [
@@ -24,11 +27,8 @@ const snapshot: Snapshot = {
     pkg({ language: "rust", name: "o/z", repository: "o/z", stars: 7 }),
   ],
   activities: new Map([
-    [
-      "o/x",
-      { ...x, commitsSyncedAt: "2026-12-20T00:00:00.000Z", issuesSyncedAt: "2026-11-10T00:00:00.000Z" },
-    ],
-    ["o/y", { ...y, commitsSyncedAt: "2026-12-21T00:00:00.000Z" }],
+    ["o/x", x],
+    ["o/y", y],
     [
       "o/z",
       {
@@ -55,7 +55,7 @@ let directory: string;
 beforeAll(async () => {
   root = await mkdtemp(join(tmpdir(), "export-site-"));
   directory = join(root, "data");
-  await exportSite(result, snapshot.activities, directory, true);
+  await exportSite(result, directory, true);
 });
 afterAll(async () => {
   await rm(root, { recursive: true });
@@ -91,23 +91,12 @@ describe("exportSite", () => {
           commits: 8,
           pullRequests: 1,
           issues: 2,
-          share: 10 / 16,
           points: round(pointsA),
           activity: 16,
           ossPoints: round(pointsX),
-          syncedAt: "2026-11-10T00:00:00.000Z",
         },
       ],
     });
-  });
-
-  it("片方の最終更新日しかなければ、ある方を使う", async () => {
-    const b = await search("b");
-
-    expect(b!.contributions.map(({ repository, syncedAt }) => [repository, syncedAt])).toEqual([
-      ["o/y", "2026-12-21T00:00:00.000Z"],
-      ["o/x", "2026-11-10T00:00:00.000Z"],
-    ]);
   });
 
   it("人がいない分割番号は空で、いない人は見つからない", async () => {
@@ -140,35 +129,33 @@ describe("exportSite", () => {
   it("全体と言語別の順位を書き、点のない言語は空にする", async () => {
     const all = await read<TopEntry[]>("top/all.json");
     expect(all).toEqual(
-      result.people.map(({ rank, login, points }) => ({ rank, login, points: round(points) })),
+      result.people.map(({ rank, login, points, contributions }) => ({
+        rank,
+        login,
+        points: round(points),
+        repository: contributions[0]!.repository,
+      })),
     );
     expect(await read("top/rust.json")).toEqual([
-      { rank: 1, login: "constructor", points: round(pointsZ / 4) },
+      { rank: 1, login: "constructor", points: round(pointsZ / 4), repository: "o/z" },
     ]);
     expect(await read("top/go.json")).toEqual([]);
     expect(await read("oss/go.json")).toEqual([]);
     expect(await readdir(join(directory, "top"))).toHaveLength(11);
-    expect(await readdir(join(directory, "oss"))).toHaveLength(10);
+    expect(await readdir(join(directory, "oss"))).toHaveLength(11);
   });
 
-  it("対象のOSSの点と根拠を書く", async () => {
-    expect(await read<OssEntry[]>("oss/rust.json")).toEqual([
-      {
-        repository: "o/z",
-        points: round(pointsZ),
-        directDependents: 500,
-        activity: 4,
-        stars: 7,
-        unassigned: round(pointsZ / 4),
-        hidden: round(pointsZ / 2),
-        syncedAt: null,
-        partial: true,
-      },
-    ]);
-    expect((await read<OssEntry[]>("oss/php.json")).map((o) => [o.repository, o.partial])).toEqual([
-      ["o/x", false],
-      ["o/y", false],
-    ]);
+  it("言語別と全体のOSSを、点の多い順に書く", async () => {
+    const [entryX, entryY, entryZ] = [
+      { repository: "o/x", points: round(pointsX), directDependents: 10_000 },
+      { repository: "o/y", points: round(pointsY), directDependents: 2_500 },
+      { repository: "o/z", points: round(pointsZ), directDependents: 500 },
+    ];
+    expect(await read<OssEntry[]>("oss/php.json")).toEqual([entryX, entryY]);
+    expect(await read<OssEntry[]>("oss/rust.json")).toEqual([entryZ]);
+    expect(await read<OssEntry[]>("oss/all.json")).toEqual(
+      [entryX, entryY, entryZ].toSorted((a, b) => b.points - a.points),
+    );
   });
 
   it("除外、統合などの一覧を書く", async () => {
@@ -184,29 +171,35 @@ describe("exportSite", () => {
     });
   });
 
-  it("上位は100人まで書く", async () => {
-    const logins = Object.fromEntries(Array.from({ length: 101 }, (_, index) => [`user${index}`, 1]));
+  it("人とOSSは上位100件まで書き、件数は全部を数える", async () => {
+    const numbers = Array.from({ length: 101 }, (_, index) => index);
+    const logins = Object.fromEntries(numbers.map((index) => [`user${index}`, 1]));
     const many = {
       ...sampleSnapshot,
-      activities: new Map([
-        ["o/x", activity("o/x", logins)],
-        ["o/y", y],
-      ]),
+      packages: numbers.map((index) =>
+        pkg({ language: "php", name: `o/p${index}`, repository: `o/p${index}`, directDependents: 1000 + index }),
+      ),
+      activities: new Map(numbers.map((index) => [`o/p${index}`, activity(`o/p${index}`, logins)])),
     };
     const target = join(root, "many");
 
-    await exportSite(calculate(many, formula, noOverrides), many.activities, target, true);
+    await exportSite(calculate(many, formula, noOverrides), target, true);
 
-    expect(await read("top/all.json", target)).toHaveLength(100);
-    expect(await read("top/php.json", target)).toHaveLength(100);
+    for (const name of ["all", "php"]) {
+      expect(await read(`top/${name}.json`, target)).toHaveLength(100);
+      expect(await read(`oss/${name}.json`, target)).toHaveLength(100);
+    }
+    const summary = await read<Summary>("summary.json", target);
+    expect([summary.ossCount, summary.peopleCount]).toEqual([101, 101]);
+    expect(summary.languages.find(({ id }) => id === "php")!.ossCount).toBe(101);
   });
 
   it("前の書き出しのファイルを残さない", async () => {
     const target = join(root, "replaced");
-    await exportSite(result, snapshot.activities, target, true);
+    await exportSite(result, target, true);
     await writeFile(join(target, "old.json"), "{}");
 
-    await exportSite({ ...result, people: [] }, snapshot.activities, target, true);
+    await exportSite({ ...result, people: [] }, target, true);
 
     expect(await readdir(target)).not.toContain("old.json");
     expect(await search("a", target)).toBeNull();
@@ -215,7 +208,7 @@ describe("exportSite", () => {
   it("25MiBを超えるファイルがあれば、前の書き出しを残して失敗にする", async () => {
     const huge = { ...result, unmapped: [pkg({ name: "x".repeat(25 * 1024 * 1024), repository: null })] };
 
-    await expect(exportSite(huge, snapshot.activities, directory, true)).rejects.toThrow("lists.json");
+    await expect(exportSite(huge, directory, true)).rejects.toThrow("lists.json");
 
     expect((await read<Lists>("lists.json")).unmapped).toEqual(result.unmapped);
     expect(await readdir(root)).not.toContain("data.tmp");
@@ -249,7 +242,7 @@ describe("exportSiteCommand", () => {
     expect(summary.id).toBe("2027-01-15-f1-r2");
     expect(summary.publishable).toBe(true);
     expect(errors).toBe("");
-    expect((await search("a", target))!.contributions[0]!.syncedAt).toBe("2026-11-10T00:00:00.000Z");
+    expect((await search("a", target))!.contributions).toHaveLength(1);
   });
 
   it("公開前の確認に不合格でも書き出し、配信できないことを知らせる", async () => {

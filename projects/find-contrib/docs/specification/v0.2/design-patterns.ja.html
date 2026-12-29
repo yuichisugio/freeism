@@ -34,7 +34,7 @@
   --text-2xl: 28px;
   --text-3xl: 36px;
   --text-top: clamp(33px, 4.6cqw, 52px);
-  --text-score: clamp(38px, 5cqw, 60px);
+  --text-score: clamp(32px, 4.7cqw, 60px);
   /* 角丸 */
   --round-s: 5px;
   --round-m: 10px;
@@ -164,7 +164,7 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 4px s
 /* 結果：順位の行 */
 .places { overflow: hidden; border-radius: var(--round-l); background: var(--card); }
 .places > li + li { border-top: 1px solid var(--line); }
-.place { display: grid; grid-template-columns: 2em minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; padding: 11px 16px; color: inherit; text-decoration: none; }
+.place { display: grid; grid-template-columns: minmax(2em, max-content) minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; padding: 11px 16px; color: inherit; text-decoration: none; }
 .place:hover { background: var(--hover); }
 .place:focus-visible { outline-offset: -4px; }
 .place .rank { font-size: var(--text-l); font-weight: 700; text-align: right; white-space: nowrap; }
@@ -317,7 +317,7 @@ main:focus, [tabindex="-1"]:focus { outline: none; }
   .overview, .unknown:not(:empty) { padding: 18px; }
   .facts { gap: 10px 22px; }
   .play { grid-template: "total" auto "inputs" auto "calc" auto / minmax(0, 1fr); }
-  .total { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 11px 18px; border-radius: var(--round-l) var(--round-l) 0 0; }
+  .total { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 12px; padding: 11px 18px; border-radius: var(--round-l) var(--round-l) 0 0; }
   .total span { font-size: var(--text-s); }
   .total output { font-size: var(--text-3xl); }
   .app:lang(en) .total output { font-size: var(--text-2xl); }
@@ -427,7 +427,7 @@ const makeKinds = () => {
   return {
     pull: { whole: true, did: say("プルリクエストを出した", "Opened a pull request"), inputs: [words, reaction, day], rows: (v) => [type(say("プルリクエスト", "Pull request"), 1), era(v), amount(v.letters, 0.05, 0), good(v)] },
     commit: { whole: true, did: say("コミットした", "Committed"), inputs: [words, lines, day], rows: (v) => [type(say("コミット", "Commit"), 6), era(v), amount(v.letters, 0.01, v.lines)] },
-    review: { whole: true, did: say("レビューした", "Reviewed"), inputs: [words, reaction, ["wait", say("返すまで", "Days to respond"), say("日", "days"), 30], day], rows: (v) => [type(say("レビュー", "Review"), 5), era(v), amount(v.letters, 0.05, 0), good(v), [say("速さ", "Speed"), say(`${v.wait}日後`, `after ${v.wait} days`), `15 − ${v.wait} × 0.5`, Math.max((30 - v.wait) * 0.5, 1)]] },
+    review: { whole: true, did: say("レビューした", "Reviewed"), inputs: [words, lines, reaction, ["wait", say("返すまで", "Days to respond"), say("日", "days"), 30], day], rows: (v) => [type(say("レビュー", "Review"), 5), era(v), amount(v.letters, 0.05, v.lines), good(v), [say("速さ", "Speed"), say(`${v.wait}日後`, `after ${v.wait} days`), `15 − ${v.wait} × 0.5`, Math.max((30 - v.wait) * 0.5, 1)]] },
     issue: { whole: true, did: say("Issueで報告した", "Opened an issue"), inputs: [words, reaction, ["state", outcome, solved], day], rows: (v) => [type("Issue", 1), era(v), [say("量", "Amount"), typed(v.letters), ...scale(v.letters, 0.05)], good(v), [outcome, solved[v.state], "", v.state === "solved" ? 3 : 1]] },
     star: { whole: true, did: say("スターを付けた", "Starred"), inputs: [day], rows: (v) => [type(say("スター", "Star"), 1), era(v)] },
     sponsor: { whole: true, did: say("スポンサーになった", "Became a sponsor"), inputs: [day], rows: (v) => [type(say("スポンサー", "Sponsor"), 100), era(v)] },
@@ -471,9 +471,9 @@ const makeScripts = () => {
   return [
     { id: "dev", target: "people", csv: true, name: say("特定のOSSの開発者", "Developers of a specific OSS"), sees: say("コミット、レビュー、Issue、スターなど", "Commits, reviews, issues, stars, and more"), ask: say("評価するリポジトリのURLと、評価する月", "the URL of the repository to evaluate and the month"), icon: `<circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 7.5v9M18 10.5c0 4-6 3-11 6.500"/>`,
       kinds: ["commit", "pull", "review", "issue", "star", "sponsor"],
-      results: [["bob", [act("issue", { letters: 200, good: 5, state: "solved", day: 240 }), act("review", { letters: 100, good: 1, wait: 1, day: 251 })]], ["alice", [act("commit", { letters: 40, lines: 30, day: 249 }), act("pull", { letters: 60, good: 3, day: 250 })]], ["carol", [act("star", { day: 260 })]]],
-      rules: [say("活動1件の点は、種類 × 時期 × 量 × 反応 × 結果 × 速さ（当てはまるものだけ）。全部足すと、その人の点", "Points for one activity = type × timing × amount × reactions × outcome × speed (only those that apply). Their sum is the person’s points"), say("種類：スポンサー100、コミット6、レビュー・リリース・状態の変更5、リアクション0.1、ほかは1", "Type: sponsor 100, commit 6, review, release, or state change 5, reaction 0.1, others 1"), say("時期：リポジトリが作られた日は365で、1日ごとに0.1ずつ下がる。コメント、リアクション、Discussionの作成は1,825で、0.5ずつ下がる。最低1", "Timing: 365 on the day the repository was created, dropping by 0.1 a day. Comments, reactions, and new discussions start at 1,825 and drop by 0.5. Minimum 1"), say("量：文章1字で0.05（コミットは0.01）、変えた行1行で0.1。どちらも最低1で、行数を数える活動（コミット、プルリクエスト、レビューと、プルリクエストの状態の変更）だけ両方を足す", "Amount: 0.05 per character (0.01 for commits) and 0.1 per changed line, each with a minimum of 1. Both are added only for activities with changed lines (commits, pull requests and their state changes, reviews)"), say("反応：良い反応1つで0.1、最低0.1。そこから、悪い反応1つで0.1を引く（リリースは引かない）", "Reactions: 0.1 per positive reaction, with a minimum of 0.1. Then 0.1 is subtracted per negative reaction (not for releases)"), say("結果：Issueの解決で3", "Outcome: 3 for a completed issue"), say("マージされたプルリクエストは、コミットとして数える", "A merged pull request is counted through its commits"), say("速さ：その日のうちなら、レビュー、状態の変更、Discussionの回答は15、リアクションは2.5、ラベル、担当の割り当て、Discussionの作成は1.5。1日ごとに0.5ずつ下がる。最低1", "Speed: on the same day, 15 for reviews, state changes, and discussion answers, 2.5 for reactions, and 1.5 for labels, assignments, and new discussions, dropping by 0.5 a day. Minimum 1")],
-      steps: [clone, folder("/src/github-developer-contrib"), tools(), login, prepare("target=https://github.com/OWNER/REPO"), calculate('./main.sh -u "$target" --month 2026-12 && ls results')] },
+      results: [["bob", [act("issue", { letters: 200, good: 5, state: "solved", day: 240 }), act("review", { letters: 100, lines: 20, good: 1, wait: 1, day: 251 })]], ["alice", [act("commit", { letters: 40, lines: 30, day: 249 }), act("pull", { letters: 60, good: 3, day: 250 })]], ["carol", [act("star", { day: 260 })]]],
+      rules: [say("活動1件の点は、種類 × 時期 × 量 × 反応 × 結果 × 速さ（当てはまるものだけ）。全部足すと、その人の点", "Points for one activity = type × timing × amount × reactions × outcome × speed (only those that apply). Their sum is the person’s points"), say("種類：スポンサー100、コミット6、レビュー・リリース・プルリクエストやIssueを閉じる作業5、リアクション0.1、ほかは1", "Type: sponsor 100, commit 6, review, release, or closing a pull request or issue 5, reaction 0.1, others 1"), say("時期：リポジトリが作られた日は365で、1日ごとに0.1ずつ下がる。コメント、リアクション、Discussionの作成は1,825で、0.5ずつ下がる。最低1", "Timing: 365 on the day the repository was created, dropping by 0.1 a day. Comments, reactions, and new discussions start at 1,825 and drop by 0.5. Minimum 1"), say("量：文章1字で0.05（コミットは0.01）、変えた行1行で0.1。どちらも最低1。コミット、レビュー、プルリクエストを閉じる作業は両方を足し、プルリクエストを出した分は、行数に関わらず文章の点に1を足す", "Amount: 0.05 per character (0.01 for commits) and 0.1 per changed line, each with a minimum of 1. Both are added for commits, reviews, and closing pull requests. For opening a pull request, 1 is added to the text points regardless of changed lines"), say("反応：良い反応1つで0.1、最低0.1。そこから、悪い反応1つで0.1を引く（リリースは引かない）", "Reactions: 0.1 per positive reaction, with a minimum of 0.1. Then 0.1 is subtracted per negative reaction (not for releases)"), say("結果：Issueの解決で3", "Outcome: 3 for a completed issue"), say("マージされたプルリクエストは、コミットとして数える", "A merged pull request is counted through its commits"), say("速さ：その日のうちなら、レビュー、プルリクエストやIssueを閉じる作業、Discussionの回答は15、リアクションは2.5、ラベルと担当の割り当ては1.5。1日ごとに0.5ずつ下がる。最低1", "Speed: on the same day, 15 for reviews, closing pull requests or issues, and discussion answers, 2.5 for reactions, and 1.5 for labels and assignments, dropping by 0.5 a day. Minimum 1")],
+      steps: [clone, folder("/src/github-developer-contrib"), tools(), [login[0], "gh auth login --scopes read:user"], prepare("target=https://github.com/OWNER/REPO"), calculate('./main.sh -u "$target" --month 2026-12 && ls results')] },
     { id: "writer", target: "people", csv: true, name: say("OSSの記事の執筆者", "Authors of articles about OSS"), sees: say("Zennの記事の、いいね、ブックマーク、文字数", "Likes, bookmarks, and length of articles on Zenn"), ask: say("評価するOSSの名前、そのリポジトリが作られた日、評価する月", "the name of the OSS to evaluate, the day its repository was created, and the month"), icon: `<path d="M4 20l1-4.500L16 4.500l3.500 3.500L8.500 19zM13.500 7l3.500 3.500"/>`,
       kinds: ["article"],
       results: [["alice", [act("article", { likes: 10, marks: 4, letters: 3000, day: 250 }), act("article", { likes: 4, marks: 2, letters: 1200, day: 256 })]], ["erin", [act("article", { likes: 6, marks: 3, letters: 5000, day: 245 })]]],
@@ -482,7 +482,7 @@ const makeScripts = () => {
     { id: "ranking", target: "people", name: say("OSS全体の貢献者", "Contributors across OSS"), sees: say("10言語の主要なOSSでの、コミットなど", "Commits and more in major OSS across 10 languages"), ask: say("計算する言語と、言語ごとのOSSの件数", "the languages to calculate and the number of projects per language"), icon: `<circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c5 5 5 12 0 17c-5-5-5-12 0-17"/>`,
       kinds: ["share"], real: true,
       rules: [say("（コミット + プルリクエスト + Issue × 0.5）× OSSの点 ÷ 全員の活動。参加したOSSの分を全部足すと、その人の点", "(commits + pull requests + issues × 0.5) × project points ÷ everyone’s activity. The sum over all projects is the person’s points"), say("OSSの点：広く使われているOSSほど大きい", "Project points: larger for more widely used OSS")],
-      steps: [clone, folder(""), tools("pnpm install"), login, prepare('export GITHUB_TOKEN="$(gh auth token)" && pnpm run ranking fetch --id trial --languages javascript --limit 20'), calculate("pnpm run ranking calculate --snapshot trial --formula f1 --limit 20")] },
+      steps: [clone, folder(""), tools("brew install gh node pnpm && pnpm install"), login, prepare('export GITHUB_TOKEN="$(gh auth token)" && pnpm run ranking fetch --id trial --languages javascript --limit 20'), calculate("pnpm run ranking calculate --snapshot trial --formula f1 --limit 20")] },
     { id: "dependency", target: "oss", name: say("開発で使っているOSS", "OSS you develop with"), sees: say("使う人が付けた、項目ごとの評価", "Ratings given by the people who use it"), ask: say("評価するOSSと、項目ごとの点", "the OSS to evaluate and the rating for each item"), icon: `<path d="M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500l8-4.500M12 12v9"/>`,
       kinds: ["rated"],
       results: [["oss-a", [act("rated", { time: 5, safety: 3, document: 4 })]], ["oss-b", [act("rated", { time: 3, safety: 3, document: 3 })]]],
@@ -606,7 +606,7 @@ const resultsOf = (script) => {
 };
 const chosen = () => { const all = resultsOf(current()); return all.find(({ name }) => name === route.person) ?? all[0]; };
 const example = (kind) => resultsOf(current()).flatMap(({ items }) => items).find((one) => one.kind === kind) ?? act(kind, { day: 260 });
-const overview = () => `<div class="overview"><form class="search" role="search"><label for="login">${say("GitHub名", "GitHub username")}</label><div><input id="login" type="text" required autocomplete="off" autocapitalize="none" spellcheck="false"><button>${say("調べる", "Look up")}</button></div></form><dl class="facts">${[[say("計算した日", "Calculated on"), say("2026年12月25日", "Dec 25, 2026")], [say("対象のOSS", "OSS included"), say(`${format(ranking.ossCount)}件`, format(ranking.ossCount))], [say("点の付いた人", "People with points"), say(`${format(ranking.peopleCount)}人`, format(ranking.peopleCount))]].map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join("")}</dl></div><div class="unknown" role="status"></div>`;
+const overview = () => `<div class="overview"><form class="search" role="search"><label for="login">${say("GitHub名", "GitHub username")}</label><div><input id="login" type="text" required autocomplete="off" autocapitalize="none" spellcheck="false"><button>${say("調べる", "Look up")}</button></div></form><dl class="facts">${[[say("データを取得した日", "Data collected on"), say("2026年12月25日", "Dec 25, 2026")], [say("対象のOSS", "OSS included"), say(`${format(ranking.ossCount)}件`, format(ranking.ossCount))], [say("点の付いた人", "People with points"), say(`${format(ranking.peopleCount)}人`, format(ranking.peopleCount))]].map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join("")}</dl></div><div class="unknown" role="status"></div>`;
 const options = (key, items) => items.map(([value, label]) => `<button data-choose="${key}" data-value="${value}" aria-pressed="${state[key] === value}">${label}</button>`).join("");
 const filters = () => `<div class="filters"><div class="switch" role="group" aria-label="${say("順位の対象", "What to rank")}">${options("list", targets())}</div><div class="chips" role="group" aria-label="${say("言語", "Language")}">${options("language", [["all", say("すべて", "All")], ...Object.entries(ranking.labels)])}</div></div>`;
 /** 1つの作業を、要素ごとに1行ずつ並べる。押すと、その数量がバーに入る。 */
@@ -734,12 +734,12 @@ const methods = () => {
         [say("コミットした", "Committed"), 6, early, both, none, none, none],
         [say("レビューした", "Reviewed"), 5, early, both, reacted, none, quick(15)],
         [say("リリースした", "Released"), 5, early, text, reacted, none, none],
-        [say("プルリクエストの状態を変えた", "Changed a pull request’s state"), 5, early, both, none, none, quick(15)],
-        [say("Issueの状態を変えた", "Changed an issue’s state"), 5, early, text, none, none, quick(15)],
+        [say("プルリクエストを閉じた", "Closed a pull request"), 5, early, both, none, none, quick(15)],
+        [say("Issueを閉じた", "Closed an issue"), 5, early, text, none, none, quick(15)],
         [say("プルリクエストを出した", "Opened a pull request"), 1, early, say("文章 + 1", "Text + 1"), reacted, none, none],
         [say("Issueで報告した", "Opened an issue"), 1, early, text, reacted, say("解決で3", "3 if completed"), none],
         [say("Discussionに回答した", "Answered a discussion"), 1, early, text, reacted, none, quick(15)],
-        [say("Discussionを始めた", "Started a discussion"), 1, late, text, reacted, none, quick(1.5)],
+        [say("Discussionを始めた", "Started a discussion"), 1, late, text, reacted, none, none],
         [say("コメントした", "Commented"), 1, late, text, reacted, none, none],
         [say("ラベルを付けた", "Added a label"), 1, early, none, none, none, quick(1.5)],
         [say("担当を割り当てた", "Assigned someone"), 1, early, none, none, none, quick(1.5)],
@@ -750,7 +750,7 @@ const methods = () => {
       ])}
       ${terms([
         [say("時期", "Timing"), say("リポジトリが作られた日に最も高く、365からは1日ごとに0.1ずつ、1,825からは0.5ずつ下がります。最低は1です。", "Highest on the day the repository was created. It drops by 0.1 a day from 365, or by 0.5 a day from 1,825. The minimum is 1.")],
-        [say("量", "Amount"), say("文章は1字につき0.05（コミットは0.01）、変えた行は1行につき0.1です。どちらも最低は1で、両方あるときは足します。", "0.05 per character of text (0.01 for commits) and 0.1 per changed line. Each has a minimum of 1, and they are added when both apply.")],
+        [say("量", "Amount"), say("文章は1字につき0.05（コミットは0.01）、変えた行は1行につき0.1です。どちらも最低は1で、両方あるときは足します。レビューと閉じる作業では、対象のプルリクエストやIssueの文章と行も数えます。コミットでは、関連するプルリクエストの文章も数えます。", "0.05 per character of text (0.01 for commits) and 0.1 per changed line. Each has a minimum of 1, and they are added when both apply. Reviews and closing also count the text and changed lines of the pull request or issue. Commits also count the text of related pull requests.")],
         [say("反応", "Reactions"), say("良い反応1つにつき0.1で、最低は0.1です。リリース以外では、悪い反応1つにつき0.1を引きます。", "0.1 per positive reaction, with a minimum of 0.1. Except for releases, 0.1 is subtracted per negative reaction.")],
         [say("結果", "Outcome"), say("完了として閉じたIssueは3、ほかは1です。", "3 for an issue closed as completed, and 1 otherwise.")],
         [say("速さ", "Speed"), say("その日のうちに応えると最も高く、1日ごとに0.5ずつ下がります。最低は1です。", "Highest for a same-day response, then drops by 0.5 a day. The minimum is 1.")],
@@ -764,7 +764,7 @@ const methods = () => {
         say("直接利用数は、そのパッケージを依存に宣言しているパッケージの数です。広く使われるOSSほど重くしながら、少数の巨大なOSSだけで順位が決まらないように、比例より弱くしています。", "Direct dependents are the packages that declare the package as a dependency. Widely used projects weigh more, but less than proportionally, so that a few huge projects do not decide the ranking."),
         say("全員の活動は、大人数で作るOSSほど1人の点が薄まることを和らげます。活動の水増しで得をしにくいように、効果を小さくしています。", "Everyone’s activity softens the way points per person thin out in projects with many contributors. Its effect is kept small so that inflating activity gains little."),
         say("言語ごとの総額は決まっているので、活動や利用数が増えても、点の総額は増えません。", "The total for each language is fixed, so more activity or usage does not increase the total number of points."),
-        say("すべての順位は全言語の点の合計で、言語別の順位はその言語のOSSだけの点で決めます。点が同じ人は、同じ順位です。", "The overall ranking uses the sum of points across all languages, and each language ranking uses only the projects in that language. People with the same points share the same rank."),
+        say("全体の順位は、全言語の点の合計で決めます。言語別の順位は、その言語のOSSだけの点で決めます。点が同じ人は、同じ順位です。", "The overall ranking uses the sum of points across all languages, and each language ranking uses only the projects in that language. People with the same points share the same rank."),
       ])}
       ${rankingSections().map(([id, heading, body]) => `<h3 id="${id}" tabindex="-1">${heading}</h3>${body}`).join("")}`,
     dependency: `<p>${say("開発で使っているOSSを、使う人が17の項目で評価します。その平均が、OSSの点です。", "The people who use an OSS rate it on 17 items. The average is the project’s points.")}</p>
@@ -779,7 +779,7 @@ const methods = () => {
 const methodPage = () => {
   const bodies = methods();
   const contents = scripts.map(({ id, name }) => `<li><a href="${to(`method/${id}`)}">${name}</a>${id === "ranking" ? `<ul>${rankingSections().map(([key, heading]) => `<li><a href="${to(`method/${key}`)}">${heading}</a></li>`).join("")}</ul>` : ""}</li>`).join("");
-  return `<div class="tool reading"><h1>${say("計算方法", "Method")}</h1><nav class="side" aria-label="${say("目次", "Contents")}"><div><ul>${contents}</ul></div></nav><article class="pane prose">${scripts.map(({ id, name }) => `<section><h2 id="${id}" tabindex="-1">${name}</h2>${bodies[id]}<p><a href="${to(`scripts/${id}`)}">${say("数字を動かして試す", "Try it with your own numbers")}</a></p></section>`).join("")}</article></div>`;
+  return `<div class="tool reading"><h1>${say("計算方法", "Method")}</h1><nav class="side" aria-label="${say("目次", "Contents")}"><div><ul>${contents}</ul></div></nav><article class="pane prose"><p>${say("画面の点は、100を超えると整数に、それ以下は小数2桁に丸めています。Pointsに登録するCSVでは、1人の合計を四捨五入して整数にします。", "On screen, points above 100 are rounded to whole numbers and the rest to two decimal places. In the CSV for Points, each person’s total is rounded to a whole number.")}</p>${scripts.map(({ id, name }) => `<section><h2 id="${id}" tabindex="-1">${name}</h2>${bodies[id]}<p><a href="${to(`scripts/${id}`)}">${say("数字を動かして試す", "Try it with your own numbers")}</a></p></section>`).join("")}</article></div>`;
 };
 
 const aboutPage = () => `<div class="article"><article class="prose"><h1>${say("無料主義との関係", "Freeism and find-contrib")}</h1>
@@ -805,9 +805,9 @@ const contactPage = () => {
 const privacyPage = () => {
   const items = [
     ["", say("集めて公開する情報", "What we collect and publish"), say("「OSS全体の貢献者」の順位を計算するため、GitHubなどで公開されているGitHub名と、OSSごとのコミット、プルリクエスト、Issueの件数を集めます。計算した点と順位を付けて、このサイトとGitHubで公開します。自動化アカウントかを判定した人は、数値のGitHub IDと判定の結果も公開します。", "To calculate the ranking of contributors across OSS, we collect GitHub usernames and the number of commits, pull requests, and issues for each project, all of which are already public on GitHub and similar sources. We publish them on this site and on GitHub, together with the points and ranks. For people checked for being an automated account, we also publish the numeric GitHub ID and the result of the check.")],
-    ["", say("集めない情報", "What we do not collect"), say("検索した名前は、サーバーへ送りません。Cookieとアクセス解析は使いません。スクリプトは利用者のパソコンで動き、集めた情報も結果も運営に送りません。", "Names you search for are not sent to the server. We use no cookies and no access analytics. The scripts run on your own computer and send us neither the information they collect nor the results.")],
-    ["", say("通信の情報", "Communication information"), say(`サイトを届けるために、CloudflareがIPアドレスなどの通信の情報を処理します。くわしくは、<a href="https://www.cloudflare.com/policies/privacy/">Cloudflareのプライバシーポリシー</a>にあります。`, `To deliver the site, Cloudflare processes communication information such as IP addresses. See <a href="https://www.cloudflare.com/policies/privacy/">Cloudflare’s privacy policy</a> for details.`)],
-    ["hide", say("非表示や訂正の依頼", "Requests to hide or correct"), say(`自分の結果を非表示にしたいときや、直したいときは、本人のGitHubアカウントで<a href="${repository}/issues">Issue</a>に書いてください。非表示にすると、順位、検索、公開データから名前を除きます。Issueに書いた内容は、誰でも読めます。`, `To hide or correct your own result, write an <a href="${repository}/issues">issue</a> from your own GitHub account. When a result is hidden, the name is removed from the ranking, the search, and the published data. Anyone can read what you write in an issue.`)],
+    ["", say("集めない情報", "What we do not collect"), say("検索した名前は、サーバーへ送りません。Cookieとアクセス解析は使いません。スクリプトは利用者のパソコンで動き、集めた情報も結果も運営に送りません。", "Names you search for are not sent to the server. We use no cookies and no analytics. The scripts run on your own computer and send us neither the information they collect nor the results.")],
+    ["", say("通信の情報", "Connection data"), say(`サイトを届けるために、CloudflareがIPアドレスなどの通信の情報を処理します。くわしくは、<a href="https://www.cloudflare.com/policies/privacy/">Cloudflareのプライバシーポリシー</a>にあります。`, `To deliver the site, Cloudflare processes connection data such as IP addresses. See <a href="https://www.cloudflare.com/policies/privacy/">Cloudflare’s privacy policy</a> for details.`)],
+    ["hide", say("非表示や訂正の依頼", "Requests to hide or correct"), say(`自分の結果を非表示にしたいときや、直したいときは、本人のGitHubアカウントで<a href="${repository}/issues">Issue</a>に書いてください。非表示にすると、順位、検索、公開データから名前を除きます。OSSの名前に含まれるGitHub名は残り、活動の件数は、誰のものか分からない形で合計に残ります。Issueに書いた内容は、誰でも読めます。`, `To hide or correct your own result, write an <a href="${repository}/issues">issue</a> from your own GitHub account. When a result is hidden, the name is removed from the ranking, the search, and the published data. A username that is part of a project’s name remains, and activity counts stay in the totals without showing whose they are. Anyone can read what you write in an issue.`)],
   ];
   return `<div class="article"><article class="prose"><h1>${say("プライバシーポリシー", "Privacy policy")}</h1><div class="cards">${items.map(([id, name, text]) => `<section ${id ? `id="${id}" tabindex="-1"` : ""}><h2>${name}</h2><p>${text}</p></section>`).join("")}</div></article></div>`;
 };

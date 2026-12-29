@@ -1,0 +1,7 @@
+---
+type Props = { path: string; class?: string };
+
+const { path, class: name } = Astro.props;
+---
+
+<svg class={name} viewBox="0 0 24 24" aria-hidden="true" set:html={path} />

@@ -1,0 +1,36 @@
+---
+/** 広い画面で、スクリプトを選ぶサイドバー。 */
+import { pagePath } from "../lib/links.ts";
+import { speaker, type Locale } from "../lib/locale.ts";
+import { scriptGroups } from "../lib/scripts.ts";
+import Icon from "./Icon.astro";
+
+type Props = { locale: Locale; current: string };
+
+const { locale, current } = Astro.props;
+---
+
+<nav class="side" aria-label={speaker(locale)("スクリプト", "Scripts")}>
+  <div>
+    {
+      scriptGroups.map(({ label, scripts }) => (
+        <>
+          <h2>{label[locale]}</h2>
+          <ul>
+            {scripts.map(({ folder, icon, name }) => (
+              <li>
+                <a
+                  href={pagePath(locale, `scripts/${folder}`)}
+                  aria-current={folder === current ? "page" : undefined}
+                >
+                  <Icon path={icon} />
+                  {name[locale]}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </>
+      ))
+    }
+  </div>
+</nav>

@@ -21,6 +21,7 @@ function process_npm_downloads() {
   jq \
     '
       [ .[]?.downloads[]? ]            # 全チャンクの日次データをフラット化
+      | unique_by(.day)                # チャンクの境目で重なる日を1つにする
       | map(.downloads)                # ダウンロード数だけを配列化
       | (add // 0)                     # 配列の数値を合計
       | { npm_download_count: . }      # 期待するキー名で1オブジェクトに整形

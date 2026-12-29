@@ -1,0 +1,327 @@
+---
+/**
+ * OSS全体の貢献者の、式、対象の選び方、数え方、既知の弱点。
+ * 順位のデータがないときは、結果についての文と一覧を除く。
+ * @see ../../../../docs/specification/v0.2/main.ja.md
+ */
+import { languageBudgets } from "../../../../src/oss-contributor-ranking/core/formula.ts";
+import type { Formula } from "../../../../src/oss-contributor-ranking/core/formula.ts";
+import type { Lists, Summary } from "../../lib/data.ts";
+import { formatNumber, formatPercent } from "../../lib/format.ts";
+import { formula } from "../../lib/kinds.ts";
+import { REPOSITORY_URL } from "../../lib/links.ts";
+import { speaker, type Locale } from "../../lib/locale.ts";
+import { rankingSections } from "../../lib/ranking-sections.ts";
+import { weaknesses } from "../../lib/weaknesses.ts";
+import Table from "../Table.astro";
+import Terms from "../Terms.astro";
+import RankingLists from "./RankingLists.astro";
+
+type Props = { locale: Locale; summary: Summary | null; lists: Lists | null };
+
+const { locale, summary, lists } = Astro.props;
+const say = speaker(locale);
+const { weights, exponents, selection, inflation, splitCopies, accounts, totalPoints } = formula;
+const { lowUsage, implausible } = inflation;
+const n = formatNumber;
+
+/** 重みが1でなければ、名前の後ろに掛け算を付ける。 */
+const weighted = (name: string, weight: number) => (weight === 1 ? name : `${name} × ${weight}`);
+const activityFormula = [
+  weighted(say("コミット", "commits"), weights.commit),
+  weighted(say("プルリクエスト", "pull requests"), weights.pullRequest),
+  weighted(say("Issue", "issues"), weights.issue),
+].join(" + ");
+
+const budgets = languageBudgets(formula as Formula);
+const results = new Map(summary?.languages.map((language) => [language.id as string, language]));
+const budgetRows = (formula as Formula).languages.map(({ id, label, registry, repositories }) => {
+  const result = results.get(id);
+  return [
+    label,
+    registry,
+    n(repositories),
+    n(Math.round(budgets.get(id)!)),
+    ...(result ? [n(result.ossCount), n(result.peopleCount)] : []),
+  ];
+});
+
+const link = (url: string, name = new URL(url).host) => `<a href="${url}">${name}</a>`;
+---
+
+<p>
+  {
+    say(
+      `${formula.languages.length}言語の主要なOSSに点を配り、OSSごとの点を、活動の量に応じて貢献者に分けます。`,
+      `Points are given to major OSS in ${formula.languages.length} languages and shared among each project’s contributors by their activity.`,
+    )
+  }
+</p>
+<div class="formula">
+  <p>{say("活動", "Activity")} = {activityFormula}</p>
+  <p>
+    {say("OSSの重み = 直接利用数", "Project weight = direct dependents")}<sup>{exponents.directDependents}</sup> × {
+      say("全員の活動", "everyone’s activity")
+    }<sup>{exponents.activity}</sup>
+  </p>
+  <p>
+    {
+      say(
+        "OSSの点 = 言語の配分 × OSSの重み ÷ その言語の全OSSの重みの合計",
+        "Project points = language budget × project weight ÷ sum of project weights in the language",
+      )
+    }
+  </p>
+  <p>
+    {
+      say(
+        "個人の点 = 本人の活動 × OSSの点 ÷ 全員の活動（参加した全OSSの合計）",
+        "Personal points = own activity × project points ÷ everyone’s activity, summed over all projects",
+      )
+    }
+  </p>
+</div>
+<ul>
+  <li>
+    {
+      say(
+        "直接利用数は、そのパッケージを依存に宣言しているパッケージの数です。広く使われるOSSほど重くしながら、少数の巨大なOSSだけで順位が決まらないように、比例より弱くしています。",
+        "Direct dependents are the packages that declare the package as a dependency. Widely used projects weigh more, but less than proportionally, so that a few huge projects do not decide the ranking.",
+      )
+    }
+  </li>
+  <li>
+    {
+      say(
+        "全員の活動は、大人数で作るOSSほど1人の点が薄まることを和らげます。活動の水増しで得をしにくいように、効果を小さくしています。",
+        "Everyone’s activity softens the way points per person thin out in projects with many contributors. Its effect is kept small so that inflating activity gains little.",
+      )
+    }
+  </li>
+  <li>
+    {
+      say(
+        "言語ごとの総額は決まっているので、活動や利用数が増えても、点の総額は増えません。",
+        "The total for each language is fixed, so more activity or usage does not increase the total number of points.",
+      )
+    }
+  </li>
+  <li>
+    {
+      say(
+        "全体の順位は、全言語の点の合計で決めます。言語別の順位は、その言語のOSSだけの点で決めます。点が同じ人は、同じ順位です。",
+        "The overall ranking uses the sum of points across all languages, and each language ranking uses only the projects in that language. People with the same points share the same rank.",
+      )
+    }
+  </li>
+</ul>
+
+<h3 id="budgets">{rankingSections.budgets[locale]}</h3>
+<p>
+  {
+    say(
+      `全体の${n(totalPoints)}点を、GitHubでスター10以上の公開リポジトリ（forkを除く）の数の平方根に比例して、言語へ配ります。リポジトリ数は2026年12月25日の値です。`,
+      `A total of ${n(totalPoints)} points is divided among the languages in proportion to the square root of the number of public GitHub repositories with 10 or more stars, excluding forks. The repository counts are from December 25, 2026.`,
+    )
+  }
+</p>
+<Table
+  label={rankingSections.budgets[locale]}
+  heads={[
+    say("言語", "Language"),
+    say("レジストリ", "Registry"),
+    say("リポジトリ", "Repositories"),
+    say("配分（点）", "Budget (points)"),
+    ...(summary ? ["OSS", say("点の付いた人", "People with points")] : []),
+  ]}
+  rows={budgetRows}
+/>
+
+<h3 id="targets">{rankingSections.targets[locale]}</h3>
+<p>
+  {
+    say(
+      "言語はパッケージのレジストリで決めます。JavaScriptにはTypeScriptを、JavaにはKotlinとScalaを含みます。1つのリポジトリが複数の言語に入る場合は、言語ごとに別のOSSとして計算します。",
+      "The language is decided by the package registry. JavaScript includes TypeScript, and Java includes Kotlin and Scala. A repository that appears in several languages is calculated as a separate project in each.",
+    )
+  }
+</p>
+<ol>
+  <li>
+    {
+      say(
+        "直接利用数の多いパッケージを集め、GitHubのリポジトリに対応付けます。",
+        "Packages with many direct dependents are collected and matched to GitHub repositories.",
+      )
+    }
+  </li>
+  <li>
+    {
+      say(
+        "Goの利用数には間接的な利用が含まれるため、標本から直接利用の割合を推定して補正します。",
+        "Go usage counts include indirect use, so they are corrected with the share of direct use estimated from a sample.",
+      )
+    }
+  </li>
+  <li>
+    {
+      say(
+        `水増しとみなすパッケージを除きます。利用リポジトリが${n(lowUsage.repositoriesBelow)}未満でスターが${n(lowUsage.starsBelow)}未満のもの、または、利用リポジトリが1以上${n(implausible.repositoriesBelow)}未満、スターが${n(implausible.starsBelow)}未満で、直接利用数が利用リポジトリの${n(implausible.directPerRepositoryAbove)}倍を超えるものです。`,
+        `Packages regarded as inflated are removed: those with fewer than ${n(lowUsage.repositoriesBelow)} dependent repositories and fewer than ${n(lowUsage.starsBelow)} stars, and those with 1 to ${n(implausible.repositoriesBelow - 1)} dependent repositories, fewer than ${n(implausible.starsBelow)} stars, and more than ${n(implausible.directPerRepositoryAbove)} direct dependents per dependent repository.`,
+      )
+    }
+  </li>
+  <li>
+    {
+      say(
+        "同じリポジトリのパッケージを、1つのOSSにまとめます。直接利用数は、パッケージごとの値の最大値です。",
+        "Packages in the same repository are combined into one project, which takes the largest number of direct dependents among them.",
+      )
+    }
+  </li>
+  <li>
+    {
+      say(
+        `部品ごとに分けて配布しているリポジトリを、本体に統合します。部品のコミット作者が${splitCopies.minAuthors}人以上いて、作者とコミットの${formatPercent(splitCopies.minContainment)}以上が本体と重なるものが対象です。`,
+        `Repositories that distribute parts of a project separately are merged into the main one. This applies when the part has at least ${splitCopies.minAuthors} commit authors and at least ${formatPercent(splitCopies.minContainment)} of its authors and commits overlap with the main repository.`,
+      )
+    }
+  </li>
+  <li>
+    {
+      say(
+        `直接利用数が${selection.minDirectDependents}以上のOSSから、言語ごとに多い順で最大${n(selection.maxPerLanguage)}件を選びます。`,
+        `From projects with at least ${selection.minDirectDependents} direct dependents, up to ${n(selection.maxPerLanguage)} per language are chosen in descending order.`,
+      )
+    }
+  </li>
+</ol>
+
+<h3 id="people">{rankingSections.people[locale]}</h3>
+<ul>
+  <li>
+    {
+      say(
+        "GitHub名ごとに、全期間のコミットと、作成したプルリクエストとIssueの件数を数えます。プルリクエストは、マージされたかを問いません。",
+        "Commits, pull requests opened, and issues opened are counted over all time for each GitHub username. Pull requests count whether or not they were merged.",
+      )
+    }
+  </li>
+  <li>
+    {
+      say(
+        "GitHub名のないコミットと、削除されたアカウントの活動は、誰にも配らず「未割当」にします。",
+        "Commits without a GitHub username and activity from deleted accounts are given to no one and are recorded as “unassigned”. ",
+      )
+    }{
+      summary &&
+        say(
+          `今の結果では、点の${formatPercent(summary.unassignedRatio)}が未割当です。`,
+          `In the current result, ${formatPercent(summary.unassignedRatio)} of the points are unassigned.`,
+        )
+    }
+  </li>
+  <li>
+    {
+      say(
+        "本人の依頼で非表示にした人の活動は、全員の活動に含めたまま、誰の点にもしません。",
+        "Activity of people hidden at their own request stays in everyone’s activity but is given to no one.",
+      )
+    }
+  </li>
+  <li
+    set:html={say(
+      `自動化アカウントの活動は、全員の活動にも含めません。名前に<code>${accounts.excludedNamePart}</code>を含むものは除き、自動化のような名前のアカウントと、仮計算の上位${n(accounts.topProfileCount)}人は、GitHubのプロフィールで判定します。`,
+      `Activity of automated accounts is left out of everyone’s activity as well. Names containing <code>${accounts.excludedNamePart}</code> are removed, and accounts with automation-like names and the top ${n(accounts.topProfileCount)} people in a preliminary calculation are judged by their GitHub profiles.`,
+    )}
+  />
+  <li>
+    {
+      say(
+        "自動化アカウントの判定と、OSSの除外と統合の誤りは、理由を付けた一覧に手で加えて直します。",
+        "Mistakes in identifying automated accounts, and in excluding or merging projects, are corrected by hand in a list that records the reason for each one.",
+      )
+    }
+  </li>
+</ul>
+
+<h3 id="sources">{rankingSections.sources[locale]}</h3>
+<Terms
+  items={[
+    [
+      link("https://packages.ecosyste.ms/"),
+      say("パッケージの利用数、リポジトリ、スター数", "Package usage, repositories, and stars"),
+    ],
+    [link("https://commits.ecosyste.ms/"), say("作者ごとのコミットの件数", "Number of commits by author")],
+    [
+      link("https://issues.ecosyste.ms/"),
+      say("作成者ごとのプルリクエストとIssueの件数", "Number of pull requests and issues by author"),
+    ],
+    [
+      `${link("https://index.golang.org/")}<br>${link("https://proxy.golang.org/")}`,
+      say("Goの利用数の補正に使う標本", "Sample used to correct Go usage counts"),
+    ],
+    [
+      link("https://docs.github.com/graphql", "GitHub API"),
+      say(
+        "自動化アカウントの判定に使うプロフィール、欠けているスター数、言語ごとのリポジトリ数",
+        "Profiles used to detect automated accounts, missing star counts, and repository counts by language",
+      ),
+    ],
+  ]}
+/>
+
+<h3 id="weaknesses">{rankingSections.weaknesses[locale]}</h3>
+<p>
+  {
+    say(
+      "数値は、2026年12月25日に各言語100件のOSSで行った試算のものです。",
+      "The figures come from a trial calculation on December 25, 2026 with 100 projects per language. ",
+    )
+  }{
+    summary && say("このサイトの結果とは異なります。", "They differ from the results on this site.")
+  }
+</p>
+<Terms items={Object.values(weaknesses).map(({ [locale]: { title, body } }) => [title, body] as const)} />
+
+{
+  lists && (
+    <>
+      <h3 id="lists">{rankingSections.lists[locale]}</h3>
+      <RankingLists locale={locale} lists={lists} />
+    </>
+  )
+}
+
+<h3 id="data">{rankingSections.data[locale]}</h3>
+<ul>
+  <li>
+    {
+      summary && (
+        <Fragment
+          set:html={say(
+            `今の結果の版は<strong>${summary.id}</strong>です。`,
+            `The current result is version <strong>${summary.id}</strong>. `,
+          )}
+        />
+      )
+    }{
+      say(
+        "同じ入力と計算式からは、同じ順位を計算できます。",
+        "The same input and formula give the same ranking.",
+      )
+    }
+  </li>
+  <li
+    set:html={say(
+      `計算の入力、全員の順位、OSSごとの点、除外などの一覧は、GitHubの<a href="${REPOSITORY_URL}/releases">Releases</a>で配布します。版が見当たらない場合は、まだ公開していません。`,
+      `The input data, the ranks of everyone, the points of each project, and the lists of exclusions are distributed on GitHub <a href="${REPOSITORY_URL}/releases">Releases</a>. If a version is not there, it has not been published yet.`,
+    )}
+  />
+  <li
+    set:html={say(
+      `データは<a href="https://ecosyste.ms">ecosyste.ms</a>のデータを加工したもので、<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ja">CC BY-SA 4.0</a>で公開します。`,
+      `The data is adapted from <a href="https://ecosyste.ms">ecosyste.ms</a> and is available under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.`,
+    )}
+  />
+</ul>
