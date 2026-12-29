@@ -315,7 +315,21 @@ Cloudflareにログインします。
 pnpm exec cf auth login --mode staging
 ```
 
-stagingも誰でも見られるので、公開と同じに扱います。
+stagingは、Basic認証を通した人だけが見られます。
+初めて配信するときと、ユーザー名かパスワードを変えるときは、値をファイルに入れて渡します。
+
+```shell
+SECRETS=$(mktemp)
+read -r "BASIC_AUTH_USERNAME?Basic auth username: "
+read -rs "BASIC_AUTH_PASSWORD?Basic auth password: "
+export BASIC_AUTH_USERNAME BASIC_AUTH_PASSWORD
+jq -n '{BASIC_AUTH_USERNAME: env.BASIC_AUTH_USERNAME, BASIC_AUTH_PASSWORD: env.BASIC_AUTH_PASSWORD}' > "$SECRETS"
+unset BASIC_AUTH_USERNAME BASIC_AUTH_PASSWORD
+pnpm site:deploy:staging --secrets-file "$SECRETS"
+rm "$SECRETS"
+```
+
+登録した値は次の配信でも保たれるので、普段は次のコマンドだけで配信します。
 
 ```shell
 pnpm site:deploy:staging
