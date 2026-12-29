@@ -203,6 +203,25 @@ IDは次のコマンドで確かめます。
 curl -s https://www.cloudflarestatus.com/api/v2/components.json | jq -r '.components[] | "\(.id) \(.name)"'
 ```
 
+### 10. 大量アクセスの制限
+
+1つのIPから10秒間に200回を超える要求が来たら、そのIPをWorkerの手前で10秒間止めます。
+WAFのRate limiting ruleを、`freeism.app`のzoneに1つ置きます。
+stagingと本番だけでなく、zoneのすべてのサブドメインに効きます。
+
+今の設定は、次のコマンドで確かめます。
+
+```bash
+pnpm exec cf rulesets entrypoint get http_ratelimit --zone freeism.app
+```
+
+ルールがなければ設定します。
+このコマンドは、zoneのRate limiting ruleをすべて置き換えます。
+
+```bash
+pnpm exec cf rulesets entrypoint replace http_ratelimit --zone freeism.app --body '{"rules":[{"description":"IPごとの大量アクセスを止める","expression":"starts_with(http.request.uri.path, \"/\")","action":"block","ratelimit":{"characteristics":["cf.colo.id","ip.src"],"period":10,"requests_per_period":200,"mitigation_timeout":10}}]}'
+```
+
 ## 最初の配信
 
 Workerがまだない環境は、運営者が手元から1回だけ配信します。
