@@ -51,8 +51,9 @@ function get_commit_comment() {
                 ... on Organization { databaseId id login name url }
                 ... on EnterpriseUserAccount { user { databaseId id login name url } }
               }
-              reactions(first:1) {
+              reactions(first: 1, orderBy: {field: CREATED_AT, direction: DESC}){
                 totalCount
+                nodes { createdAt }
               }
             }
           }

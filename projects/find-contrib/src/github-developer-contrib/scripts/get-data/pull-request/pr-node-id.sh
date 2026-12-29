@@ -42,6 +42,7 @@ function get_pull_request_node_id() {
             bodyText # プルリクの説明
             state # OPEN, CLOSED, MERGED
             publishedAt # draftからOpenになった日 or 直接Openになった日
+            updatedAt
             closedAt # REJECTEDかCLOSEDになった日
             author {
               __typename
@@ -52,8 +53,9 @@ function get_pull_request_node_id() {
               ... on User { databaseId id login name url }
             }
             reactionGroups { content reactors { totalCount } } # リアクション数
-            reactions(first: 1){
+            reactions(first: 1, orderBy: {field: CREATED_AT, direction: DESC}){
               totalCount
+              nodes { createdAt }
             }
             assignedActors(first: 1){
               totalCount

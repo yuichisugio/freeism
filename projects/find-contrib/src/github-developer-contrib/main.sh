@@ -27,7 +27,7 @@ if ! parsed="$(parse_args "$@")"; then
   # 関数内では>&2にしないとターミナル出力ができないが、そのままだとエラー表示になるので、ここでexit 0にすることで、エラー表示にせずにヘルプを出力できる。エラー表示は親プロセスで決まる。
   exit 0
 fi
-read -r OWNER REPO SINCE UNTIL TASKS <<<"$parsed"
+read -r OWNER REPO SINCE UNTIL TASKS MONTH CRITERION_ID <<<"$parsed"
 
 #--------------------------------------
 # 出力先のディレクトリを作成する
@@ -67,6 +67,11 @@ function main() {
 
   # # 貢献度の算出
   calc_contrib
+
+  # Pointsに登録するCSV
+  if [[ -n "$MONTH" ]]; then
+    write_points_csv "$OUTPUT_CALC_CONTRIB_SIMPLE_JSON_PATH" "$OUTPUT_DIR" "$MONTH" "$CRITERION_ID" "${OWNER}/${REPO}"
+  fi
 
   # データ取得後のRateLimitを出力
   get_ratelimit \

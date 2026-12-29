@@ -34,7 +34,7 @@ function parse_args() {
 
   # 引数
   local INPUT_CONFIG_PATH="${PROJECT_DIR}/config.json"
-  local QIITA_TOKEN=""
+  local QIITA_TOKEN="" MONTH="" CRITERION_ID=""
 
   # --- 引数パース。引数がある場合はデフォルト値を上書きする ---
   while [[ $# -gt 0 ]]; do
@@ -55,6 +55,14 @@ function parse_args() {
       QIITA_TOKEN="$2"
       shift 2
       ;;
+    -m | --month)
+      MONTH="$2"
+      shift 2
+      ;;
+    -c | --criterion-id)
+      CRITERION_ID="$2"
+      shift 2
+      ;;
     *)
       printf '%s\n' "Unknown option: $1" >&2
       show_usage
@@ -63,10 +71,21 @@ function parse_args() {
     esac
   done
 
-  # 値を関数呼び出し元に返す
-  printf '%s %s\n' \
-    "$INPUT_CONFIG_PATH" \
-    "$QIITA_TOKEN"
+  if [[ -n "$MONTH" && ! "$MONTH" =~ ^[0-9]{4}-(0[1-9]|1[0-2])$ ]]; then
+    printf '%s\n' "--monthは、YYYY-MMの形で指定してください: $MONTH" >&2
+    return 1
+  fi
+  if [[ -z "$MONTH" && -n "$CRITERION_ID" ]]; then
+    printf '%s\n' "--criterion-idは、--monthと一緒に指定してください" >&2
+    return 1
+  fi
+
+  # 値を1行ずつ、関数呼び出し元に返す。空にならない設定ファイルのパスを最後に置く
+  printf '%s\n' \
+    "$QIITA_TOKEN" \
+    "$MONTH" \
+    "$CRITERION_ID" \
+    "$INPUT_CONFIG_PATH"
 
   # 正常終了
   return 0
@@ -87,6 +106,7 @@ function show_usage() {
     Usage:
       $0
       $0 -i, --input-config <config.json>
+      $0 --month <YYYY-MM> --criterion-id <ID>
       $0 --qiita-token <qiita-token>
       $0 -h
       $0 --help
@@ -98,6 +118,8 @@ function show_usage() {
 
     Parameters:
       -i, --input-config <config.json>
+      -m, --month <YYYY-MM>     点を付ける月（UTC）。Pointsに登録するCSVも出す
+      -c, --criterion-id <ID>   Pointsの評価軸のID。省くとCSVでは空欄になる
       --qiita-token <qiita-token>
       -h, --help        ヘルプを表示
       -v, --version     バージョンを表示

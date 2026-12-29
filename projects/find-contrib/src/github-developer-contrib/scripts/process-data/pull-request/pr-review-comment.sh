@@ -22,7 +22,7 @@ function process_pr_review_comment() {
   # shellcheck disable=SC2016
   local SECOND_OTHER_QUERY='
     letter_count:   ($obj.bodyText? // "" | length),
-    task_start: $obj.node_publishedAt,
+    task_start: $obj.node_pullRequest.publishedAt,
     good_reaction:
       (
         ($obj.reactionGroups? // [] )

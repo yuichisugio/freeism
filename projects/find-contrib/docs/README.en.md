@@ -55,6 +55,7 @@ Calculate each developer's contribution to a designated OSS.
 ```
 
 The result is written to `results/` in that folder.
+To calculate one month and write the CSV for Points, pass `--month 2024-01` instead of the period.
 `document.md` in each folder describes how to run the other scripts.
 
 ### OSS contributor ranking

@@ -7,7 +7,9 @@
 set -euo pipefail
 
 #--------------------------------------
-# 手動ページネーションで、SINCEからUNTILの期間で絞ってJSONLに追記
+# 手動ページネーションで、期間内に動きがありうるものをJSONLに追記
+# 作成日が期間より前でも、更新日か最後のリアクションの日が期間の初めより後なら残す。リアクションでは更新日が変わらないため、両方を見る
+# 作業ごとの日付では、データ加工のintegrate_processed_filesで絞る
 #--------------------------------------
 function get_paginated_repository_data() {
 
@@ -25,16 +27,17 @@ function get_paginated_repository_data() {
   : >"$RAW_PATH"
   : >"$RESULT_PATH"
 
-  # 手動ページネーションで、SINCEからUNTILの期間で絞ってJSONLに追記
+  # 手動ページネーションで、期間内に動きがありうるものをJSONLに追記
   while :; do
 
     # OWNERとREPOはmain.shでグローバル変数として定義されている
+    # 50件ずつだと応答が10秒ほどかかり、GitHubが時間切れの502を返すことがあるため、25件ずつ読む
     RESPONSE="$(gh api graphql \
       --header X-Github-Next-Global-ID:1 \
       -f owner="$OWNER" \
       -f name="$REPO" \
       -F endCursor="${END_CURSOR:-null}" \
-      -F perPage=50 \
+      -F perPage=25 \
       -f query="$QUERY" | jq '.')"
 
     printf '%s\n' "$RESPONSE" >>"$RAW_PATH"
@@ -47,7 +50,10 @@ function get_paginated_repository_data() {
       --arg FIRST_FIELD "$FIRST_FIELD" \
       --arg SECOND_FIELD "$SECOND_FIELD" \
       '.data.repository[$FIRST_FIELD].nodes[]
-        | select(.[$SECOND_FIELD] >= $SINCE and .[$SECOND_FIELD] <= $UNTIL)
+        | select(
+            .[$SECOND_FIELD] <= $UNTIL
+            and ([.[$SECOND_FIELD], .updatedAt, .reactions.nodes[0].createdAt] | max) >= $SINCE
+          )
       ' <<<"$RESPONSE" >>"$RESULT_PATH"
 
     # 次ページの準備
@@ -152,16 +158,17 @@ function get_paginated_star_data() {
 }
 
 #--------------------------------------
-# nodeクエリ指定で、手動ページネーションで、SINCEからUNTILの期間に絞って出力
+# nodeクエリ指定で、手動ページネーションで、UNTILまでのものを出力
+# 期間より前のコメントなども、期間内のリアクションや返信を調べるために残す。作業ごとの日付では、データ加工のintegrate_processed_filesで絞る
 # SECOND_CHECK_FIELD_NAMEが空の場合は、期間で絞り込まない
-# RAWには取得したままのデータが入り、RESULTには期間で絞り、多少データ加工したデータが入る
+# RAWには取得したままのデータが入り、RESULTにはUNTILで絞り、多少データ加工したデータが入る
 # nodeクエリ直下のフィールドには、node_プレフィックスを設定して、各オブジェクトのキーと衝突しないようにする
-# すべてのノードでtotalCountが0の場合は、空のファイルになる
+# totalCountが0のものと、最後のリアクションが期間より前のものは、読みに行かない
 # timelineItemsは、labelが空でも、assignedのイベントがあればtotalCountがあるので、nodeクエリは実行されるがnodesは空になる
 #--------------------------------------
 function get_paginated_data_by_node_id() {
 
-  # raw_pathは取得したままのデータ。resultはlocal側で、期間で絞ったデータ
+  # raw_pathは取得したままのデータ。resultはlocal側で、UNTILで絞ったデータ
   local QUERY="$1"
   local RAW_PATH="$2"
   local RESULT_PATH="$3"
@@ -169,38 +176,27 @@ function get_paginated_data_by_node_id() {
   local NODE_ID_PATH="${5}"
   local SECOND_CHECK_FIELD_NAME="${6:-}"
   local HAS_NEXT_PAGE END_CURSOR LAST_DATE RESPONSE
-  local NODE_ID FIELD_TOTAL_COUNT
+  local NODE_ID
 
   # 同じPATHに実行する場合に、前回の内容をファイルを空にする
   : >"$RAW_PATH"
   : >"$RESULT_PATH"
 
-  # node_idが0の場合は終了
-  if [[ "$(jq -r 'length' "$NODE_ID_PATH")" == "0" ]]; then
-    return 0
-  fi
-
-  # RESULT_GET_PR_NODE_ID_PATHのすべてのnode_idに対して実行するよう繰り返す
-  for NODE_ID in $(jq -r '.[].id' "$NODE_ID_PATH"); do
-
-    # フィールドのtotalCountを取得。.[$FIRST_CHECK_FIELD_NAME].totalCountで、FIRST自身がnullの可能性もあるため、// 0で0を返すようにする。
-    FIELD_TOTAL_COUNT="$(
-      jq -r \
-        --arg NODE_ID "$NODE_ID" \
-        --arg FIRST_CHECK_FIELD_NAME "$FIRST_CHECK_FIELD_NAME" \
-        '(.[] | select(.id==$NODE_ID) | .[$FIRST_CHECK_FIELD_NAME].totalCount // 0) | tonumber' \
-        "$NODE_ID_PATH"
-    )"
-
-    # フィールドのtotalCountが0の場合は次のnode_idに進む
-    if ((FIELD_TOTAL_COUNT == 0)); then
-      continue
-    fi
+  # 期間内のデータがありうるnode_idごとに繰り返す
+  for NODE_ID in $(
+    jq -r \
+      --arg SINCE "$SINCE" \
+      --arg FIRST "$FIRST_CHECK_FIELD_NAME" \
+      '.[]
+        | select(.[$FIRST].totalCount > 0 and (.[$FIRST].nodes[0].createdAt // $SINCE) >= $SINCE)
+        | .id' \
+      "$NODE_ID_PATH"
+  ); do
 
     # 各Nodeごとにカーソルを初期化
     END_CURSOR=""
 
-    # 手動ページネーションで、SINCEからUNTILの期間で絞ってJSONLに追記
+    # 手動ページネーションで、UNTILまでのものをJSONLに追記
     while :; do
 
       # timelineItemsはSINCEを指定できるので、サーバー側でもフィルターで絞る
@@ -241,7 +237,6 @@ function get_paginated_data_by_node_id() {
       # nodeクエリ直下のフィールドには、node_プレフィックスを設定して、各オブジェクトのキーと衝突しないようにする。
       # 例: node.id → node_id
       jq -c \
-        --arg SINCE "$SINCE" \
         --arg UNTIL "$UNTIL" \
         --arg FIRST "$FIRST_CHECK_FIELD_NAME" \
         --arg SECOND "${SECOND_CHECK_FIELD_NAME:-}" \
@@ -257,7 +252,7 @@ function get_paginated_data_by_node_id() {
         # 各ノードを取り出し、必要なら期間でフィルタ
         | $node[$FIRST].nodes[]
         | (if $SECOND == "" then .
-            else select(.[$SECOND] >= $SINCE and .[$SECOND] <= $UNTIL)
+            else select(.[$SECOND] <= $UNTIL)
             end)
         # 衝突しない形で結合（右側ノード側を優先、prefix付き$metaは衝突しない）
         | $meta + .

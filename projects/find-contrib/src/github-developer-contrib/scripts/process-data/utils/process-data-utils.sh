@@ -340,8 +340,16 @@ function integrate_processed_files() {
 
       |
 
-      # 全入力（ファイル/行）から user 配列だけを集約
-      [ .[]? | (.data.user? // [])[] ] as $all_users
+      # 全入力（ファイル/行）から user 配列だけを集約し、期間内の作業だけを残す
+      # ウォッチは日付が分からないため、期間で絞らない
+      [ .[]?
+        | (.data.user? // [])[]
+        | .task |= map(select(
+            .task_name == "watch"
+            or ((.committed_date // .task_date) | . >= $since and . <= $until)
+          ))
+        | select(.task != [])
+      ] as $all_users
 
       # user_id ごとにグループ化
       | ( $all_users

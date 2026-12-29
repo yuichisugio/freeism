@@ -48,8 +48,9 @@ function get_release_node_id() {
               databaseId id login name url
             }
             publishedAt
-            reactions(first: 1){
+            reactions(first: 1, orderBy: {field: CREATED_AT, direction: DESC}){
               totalCount
+              nodes { createdAt }
             }
           }
         }

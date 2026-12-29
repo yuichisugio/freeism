@@ -44,7 +44,7 @@ function process_data() {
 	if should_run --task_word "star" --arg_word "$@"; then process_star; fi
 	if should_run --task_word "fork" --arg_word "$@"; then process_fork; fi
 	if should_run --task_word "sponsor" --arg_word "$@"; then process_sponsor; fi
-	if should_run --task_word "watch" --arg_word "$@"; then process_watch; fi
+	if [[ -z "$MONTH" ]] && should_run --task_word "watch" --arg_word "$@"; then process_watch; fi
 
 	if should_run \
 		--task_word "issue,create_issue,change_issue_state,assigning,labeling,comment,reaction" \

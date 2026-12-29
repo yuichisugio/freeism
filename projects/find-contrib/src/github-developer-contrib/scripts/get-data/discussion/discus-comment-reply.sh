@@ -46,8 +46,9 @@ function get_discussion_comment_reply() {
               bodyText
               publishedAt
               reactionGroups { content reactors { totalCount } }
-              reactions(first: 1){
+              reactions(first: 1, orderBy: {field: CREATED_AT, direction: DESC}){
                 totalCount
+                nodes { createdAt }
               }
             }
           }

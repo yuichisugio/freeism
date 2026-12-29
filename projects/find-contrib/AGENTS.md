@@ -18,9 +18,10 @@ These instructions apply to everything under `projects/find-contrib/`.
 ## Development Commands
 
 - `./src/software-dependencies/main.sh --owner OWNER --repo REPO` collects dependencies.
-- `./src/github-developer-contrib/main.sh -u https://github.com/OWNER/REPO -s 2024-01-01 -un 2024-03-31 -t pr,star` runs a full analysis.
+- `./src/github-developer-contrib/main.sh -u https://github.com/OWNER/REPO -s 2024-01-01 -un 2024-03-31 -t pull-request,star` runs a full analysis.
+- `./src/github-developer-contrib/main.sh -u https://github.com/OWNER/REPO --month 2024-01` also writes the CSV for Points.
 - `./src/github-developer-contrib/main.sh --ratelimit` prints the GitHub API quota.
-- `pnpm test`, `pnpm check` and `pnpm site:check` test and type-check the ranking and its site.
+- `pnpm test`, `pnpm check` and `pnpm site:check` test and type-check the scripts, the ranking and its site.
 - `pnpm ranking <command>` runs the ranking CLI (`fetch`, `calculate`, `compare`, `redact`, `check`, `export-site`). `fetch` calls external services and needs `GITHUB_TOKEN`.
 - `main.sh --help` shows the flags of the scripts that take arguments. Running a script without arguments starts a real run with its default target.
 
@@ -45,6 +46,7 @@ These instructions apply to everything under `projects/find-contrib/`.
 ## Testing and Verification
 
 - For TypeScript changes, run `pnpm test` and `pnpm check`, plus `pnpm site:check` for the site. Tests do not call external APIs.
+- Tests of shell scripts are in `test/` of each script. They run `main.sh` with a fake `gh` or `curl`.
 - Run `bash -n` and `shellcheck` on changed scripts, then the narrowest relevant script against a small public repository.
 - Validate JSON output with `jq` when a change affects formatting or aggregation.
 - If network APIs or authentication are required, document the command that could not be run and the missing prerequisite.

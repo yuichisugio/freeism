@@ -32,7 +32,7 @@ function require_tools() {
 # Examples:
 # - https://github.com/OWNER/REPO(.git)?
 # - git@github.com:OWNER/REPO(.git)?
-# return: OWNER REPO SINCE UNTIL
+# return: OWNER REPO SINCE UNTIL TASKS MONTH CRITERION_ID
 #--------------------------------------
 function parse_args() {
   # 引数の値
@@ -42,6 +42,7 @@ function parse_args() {
   local SINCE="1970-01-01T00:00:00Z" # ドキュメント上の最小値
   local UNTIL="2099-12-13T23:59:59Z" # ドキュメント上の最大値
   local -a TASKS=()                  # タスクの配列
+  local MONTH="" CRITERION_ID="" HAS_PERIOD="false"
 
   # --- 引数パース。引数がある場合はデフォルト値を上書きする ---
   while [[ $# -gt 0 ]]; do
@@ -52,10 +53,20 @@ function parse_args() {
       ;;
     -s | --since)
       SINCE="$2"
+      HAS_PERIOD="true"
       shift 2
       ;;
     -un | --until)
       UNTIL="$2"
+      HAS_PERIOD="true"
+      shift 2
+      ;;
+    -m | --month)
+      MONTH="$2"
+      shift 2
+      ;;
+    -c | --criterion-id)
+      CRITERION_ID="$2"
       shift 2
       ;;
     -t | --tasks)
@@ -83,6 +94,24 @@ function parse_args() {
       ;;
     esac
   done
+
+  # 月を、その月の初めから終わりまでの期間にする
+  if [[ -n "$MONTH" ]]; then
+    if [[ ! "$MONTH" =~ ^[0-9]{4}-(0[1-9]|1[0-2])$ ]]; then
+      printf '%s\n' "--monthは、YYYY-MMの形で指定してください: $MONTH" >&2
+      return 1
+    fi
+    if [[ "$HAS_PERIOD" == "true" ]]; then
+      printf '%s\n' "--monthは、--sinceと--untilと同時に指定できません" >&2
+      return 1
+    fi
+    SINCE="${MONTH}-01T00:00:00Z"
+    UNTIL="$(jq -nr --arg since "$SINCE" \
+      '$since | fromdate + 31 * 86400 | strftime("%Y-%m-01T00:00:00Z") | fromdate - 1 | todate')"
+  elif [[ -n "$CRITERION_ID" ]]; then
+    printf '%s\n' "--criterion-idは、--monthと一緒に指定してください" >&2
+    return 1
+  fi
 
   # ISO 8601 に正規化
   [[ "$SINCE" == *T* ]] || SINCE="${SINCE}T00:00:00Z"
@@ -136,8 +165,9 @@ function parse_args() {
 
   # 値を関数呼び出し元に返す
   # -tオプションがない場合は、左詰になって渡るデータがずれるので、常に引数がない場合は"all"を渡す
-  printf '%s %s %s %s %s\n' \
-    "$OWNER" "$REPO" "$SINCE" "$UNTIL" "${TASKS_JOINED:-"all"}"
+  # 評価軸のIDは月と一緒にだけ指定できるため、空になりうる2つを、この順で最後に置く
+  printf '%s %s %s %s %s %s %s\n' \
+    "$OWNER" "$REPO" "$SINCE" "$UNTIL" "${TASKS_JOINED:-"all"}" "$MONTH" "$CRITERION_ID"
 
   # 正常終了
   return 0
@@ -158,6 +188,7 @@ function show_usage() {
     Usage:
       $0 -u [GITHUB_URL]
       $0 -u [GITHUB_URL] -s [YYYY-MM-DD] -un [YYYY-MM-DD]
+      $0 -u [GITHUB_URL] --month [YYYY-MM] --criterion-id [ID]
       $0 -u [GITHUB_URL] -t "star,fork"
       $0 -u [GITHUB_URL] -t star -t fork
       $0 -r
@@ -170,6 +201,8 @@ function show_usage() {
       -u, --url         リポジトリのURL (デフォルト: https://github.com/ryoppippi/ccusage)
       -s, --since       開始日 (デフォルト: 1970-01-01)
       -un, --until      終了日 (デフォルト: 今日)
+      -m, --month       点を付ける月（UTC）。Pointsに登録するCSVも出す。-s、-unとは同時に使えない
+      -c, --criterion-id  Pointsの評価軸のID。省くとCSVでは空欄になる
       -t, --tasks       実行するタスク（CSV/スペース混在可、複数指定可）
       -r, --ratelimit   リミットを表示
       -h, --help        ヘルプを表示
@@ -184,6 +217,7 @@ function show_usage() {
       $0 -u https://github.com/microsoft/vscode
       $0 -u https://github.com/ryoppippi/ccusage -s 2024-01-01 -un 2024-01-01
       $0 --url https://github.com/microsoft/vscode --since 2024-01-01 --until 2024-01-01
+      $0 -u https://github.com/ryoppippi/ccusage --month 2026-12
       $0 -u https://github.com/microsoft/vscode -t star,fork
       $0 -u https://github.com/microsoft/vscode -t star -t fork
       $0 -r

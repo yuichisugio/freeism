@@ -23,9 +23,15 @@ function get_zenn() {
 
   printf '%s\n' "begin:get_zenn()"
 
-  local created_at_utc analysis_until_default
+  local created_at_utc analysis_since analysis_until
   created_at_utc="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
-  analysis_until_default="$(date -u +"%Y-%m-%dT23:59:59Z")"
+  analysis_since="1970-01-01T00:00:00Z"
+  analysis_until="$(date -u +"%Y-%m-%dT23:59:59Z")"
+  if [[ -n "$MONTH" ]]; then
+    analysis_since="${MONTH}-01T00:00:00Z"
+    analysis_until="$(jq -nr --arg since "$analysis_since" \
+      '$since | fromdate + 31 * 86400 | strftime("%Y-%m-01T00:00:00Z") | fromdate - 1 | todate')"
+  fi
 
   # -------------------------------------
   # 生データを取得
@@ -69,20 +75,13 @@ function get_zenn() {
   # データを加工
   # -------------------------------------
 
-  jq '
+  jq --arg month "$MONTH" '
+    # 時差のある日時を、UTCにそろえる
     def to_utc:
-      if . == null or . == "" then
-        ""
-      else
-        try (
-          gsub("Z$"; "+00:00")
-          | sub("\\.[0-9]+"; "")
-          | sub(":(?=[0-9]{2}$)"; "")
-          | strptime("%Y-%m-%dT%H:%M:%S%z")
-          | mktime
-          | strftime("%Y-%m-%dT%H:%M:%SZ")
-        ) catch .
-      end;
+      capture("^(?<time>[^.+Z]+)(\\.[0-9]+)?(Z|(?<sign>[+-])(?<hour>[0-9]{2}):(?<minute>[0-9]{2}))$")
+      | (((.hour // "0" | tonumber) * 60 + (.minute // "0" | tonumber)) * 60) as $offset
+      | (.time + "Z" | fromdate) + (if .sign == "+" then -$offset else $offset end)
+      | todate;
 
     unique_by(.id)
     | map({
@@ -90,7 +89,7 @@ function get_zenn() {
         post_type:       (.post_type // ""),
         title:           (.title // ""),
         path:            (.path // ""),
-        task_date:       ((.published_at // "") | to_utc),
+        task_date:       (.published_at | to_utc),
         letter_count:    ((.body_letters_count // 0) + ((.title // "") | length)),
         liked_count:     (.liked_count // 0),
         bookmarked_count:(.bookmarked_count // 0),
@@ -100,6 +99,8 @@ function get_zenn() {
           name:     (.user.name // "")
         }
       })
+    # 月を指定しなければ、すべて残る
+    | map(select(.task_date | startswith($month)))
   ' "$RAW_ZENN" >"$PROCESSED_ZENN"
 
   # -------------------------------------
@@ -108,7 +109,8 @@ function get_zenn() {
   jq \
     --slurpfile input_config "$INPUT_CONFIG_PATH" \
     --arg created_at "$created_at_utc" \
-    --arg analysis_until_default "$analysis_until_default" \
+    --arg analysis_since "$analysis_since" \
+    --arg analysis_until "$analysis_until" \
     '
       def clamp($max; $max_weight ;$unit; $days; $lower_limit):
         (($max - $unit * $days) * $max_weight) as $v
@@ -224,8 +226,8 @@ function get_zenn() {
           meta: {
             createdAt: $created_at,
             analysisPeriod: {
-              since: "1970-01-01T00:00:00Z",
-              until: $analysis_until_default
+              since: $analysis_since,
+              until: $analysis_until
             },
             search_names: $search_names,
             weighting: $weighting

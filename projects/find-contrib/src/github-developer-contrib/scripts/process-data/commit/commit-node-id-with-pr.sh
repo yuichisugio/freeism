@@ -42,6 +42,8 @@ function process_commit_node_id_with_pr() {
       ($obj.associatedPullRequests?.nodes[2]?.bodyText? // "" | length)+
       ($obj.associatedPullRequests?.nodes[2]?.title? // "" | length)
     ),
+    # 点の期間は書いた日、集める期間はブランチに入った日で決める
+    committed_date:  $obj.committedDate,
     lines_of_code:   (($obj.additions? // 0) + ($obj.deletions? // 0))
   '
 

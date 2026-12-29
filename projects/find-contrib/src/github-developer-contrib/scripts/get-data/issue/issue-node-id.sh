@@ -65,6 +65,7 @@ function get_issue_node_id() {
             state
             stateReason
             publishedAt # draftからOpenになった日 or 直接Openになった日
+            updatedAt
             createdAt
             closedAt
             author {
@@ -76,8 +77,9 @@ function get_issue_node_id() {
               ... on User { databaseId id login name url }
             }
             reactionGroups { content reactors { totalCount } } # リアクション数
-            reactions(first: 1){
+            reactions(first: 1, orderBy: {field: CREATED_AT, direction: DESC}){
               totalCount
+              nodes { createdAt }
             }
             assignedActors(first: 1){
               totalCount

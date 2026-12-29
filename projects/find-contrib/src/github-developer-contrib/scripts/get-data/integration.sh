@@ -78,7 +78,8 @@ function get_data() {
 
   if should_run --task_word "sponsor" --arg_word "$@"; then get_sponsor; fi
   if should_run --task_word "star" --arg_word "$@"; then get_star; fi
-  if should_run --task_word "watch" --arg_word "$@"; then get_watch; fi
+  # ウォッチは日付が分からないため、月を指定したときは数えない
+  if [[ -z "$MONTH" ]] && should_run --task_word "watch" --arg_word "$@"; then get_watch; fi
 
   # データ取得後のRateLimitを出力
   get_ratelimit "after:get-data()" "$before_remaining_ratelimit" "false"

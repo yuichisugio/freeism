@@ -20,9 +20,8 @@
   - `published_at`で、エポック秒による重み付け
   - `total_count`による希少性
 
-- 改善点
-  - 期間を区切って取得する方法は未実装
-  - 実際に使用するようになれば実装する
+- 期間
+  - `--month`を指定すると、その月（UTC）に公開した記事だけを計算する
 
 ## Step by Step（処理フロー）
 
@@ -35,6 +34,8 @@
 2. 引数パース（UI）
 
    - `-i, --input-config <path>`: 設定ファイル（既定: `PROJECT_DIR/config.json`）。
+   - `-m, --month <YYYY-MM>`: 点を付ける月（UTC）。
+   - `-c, --criterion-id <ID>`: Points の評価軸の ID。`--month`と一緒に指定する。
    - `--qiita-token <token>`: Qiita 用トークン（現時点では未使用）。
    - `-h, --help` / `-v, --version`: ヘルプ/バージョン表示。
 
@@ -52,7 +53,7 @@
 
    - 正規化フィールドを生成し `zenn/processed-zenn.json` に保存。
      - `article_id`, `post_type`, `title`, `path`。
-     - `task_date`: `published_at` を UTC ISO 形式に正規化。
+     - `task_date`: `published_at` を、時差を直して UTC にそろえる。
      - `letter_count`: `body_letters_count` + `length(title)`。
      - `liked_count`, `bookmarked_count`。
      - `user`: `{ id, username, name }`。
@@ -73,11 +74,29 @@
 
   - `--input-config`オプションで指定しない場合は、`main.sh`にある`config.json`を読み込む
 
+- 月を指定する例
+
+  ```bash
+  ./main.sh --month 2026-12 --criterion-id 評価軸のID
+  ```
+
 - 出力先
   - `results/<timestamp>/zenn/raw-zenn.json`
   - `results/<timestamp>/zenn/processed-zenn.json`
   - `results/<timestamp>/zenn/result-zenn.json`
     - これが貢献度の算出した結果を記載したファイル
+  - `results/<timestamp>/points-1.csv`
+    - `--month`を指定したときに出す、Points に登録する CSV
+
+## Points に登録する
+
+1. 月が終わってから、`--month`を付けて計算する。
+2. `points-1.csv`を、Points の直接評価の CSV として登録する。1,000 人を超えると、`points-2.csv`から後にも分かれる。
+3. `--criterion-id`を省いたときは、登録の前に`evaluationCriterionId`の列へ評価軸の ID を書き入れる。
+
+1 つの月は、1 回だけ登録する。
+同じ月の CSV を 2 回登録すると、点も 2 回分付く。
+点が 0 の人は、CSV に出さない。
 
 ## ロジック（重み付け・集計仕様）
 
@@ -122,7 +141,7 @@
 
 ## 制約・注意事項
 
-- 取得期間の制御は未実装（全ページ走査）。API レスポンスの `next_page` が `null` になるまで取得。
+- 月を指定しても、取得は全ページを走査する。API レスポンスの `next_page` が `null` になるまで取得。
 - `gh` の認証確認を行うため、Zenn のみ利用時でも `gh auth login` が必要。
 - `search_names` は必須。空配列の場合は結果も空になる可能性。
 - 各プラットフォームごとに重みは独立（現状は Zenn のみ参照）。
@@ -139,7 +158,6 @@
 
 ## 改善点（補足）
 
-- 期間フィルタの導入（`since/until` を引数または設定に追加）。
 - Zenn 以外（Qiita/Note/はてな）の実装。
 - `result-zenn.json` のハッシュ化/署名による改竄検知。
 

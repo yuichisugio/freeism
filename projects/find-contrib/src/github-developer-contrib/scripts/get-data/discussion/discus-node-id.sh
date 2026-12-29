@@ -59,12 +59,14 @@ function get_discussion_node_id() {
             title
             bodyText
             publishedAt
+            updatedAt
             upvoteCount
             closed
             stateReason
             reactionGroups { content reactors { totalCount } }
-            reactions(first: 1){
+            reactions(first: 1, orderBy: {field: CREATED_AT, direction: DESC}){
               totalCount
+              nodes { createdAt }
             }
             category{
               id
@@ -128,8 +130,9 @@ function get_discussion_node_id() {
               createdAt
               deletedAt
               reactionGroups { content reactors { totalCount } }
-              reactions(first: 1){
+              reactions(first: 1, orderBy: {field: CREATED_AT, direction: DESC}){
                 totalCount
+                nodes { createdAt }
               }
               replies(first: 1){
                 totalCount

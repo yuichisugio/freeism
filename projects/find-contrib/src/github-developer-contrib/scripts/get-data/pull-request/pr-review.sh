@@ -54,7 +54,7 @@ function get_pull_request_review() {
               state
               publishedAt
               reactionGroups { content reactors { totalCount } }
-              reactions(first: 1){ totalCount }
+              reactions(first: 1, orderBy: {field: CREATED_AT, direction: DESC}){ totalCount nodes { createdAt } }
               comments(first: 1){ totalCount }
             }
           }

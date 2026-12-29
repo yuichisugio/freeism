@@ -25,6 +25,7 @@ mkdir -p "$OUTPUT_DIR"
 # 共通関数/使用する関数を読み込む
 #--------------------------------------
 source "${PROJECT_DIR}/scripts/utils.sh"
+source "${PROJECT_DIR}/scripts/points-csv.sh"
 source "${PROJECT_DIR}/scripts/zenn.sh"
 source "${PROJECT_DIR}/scripts/qiita.sh"
 source "${PROJECT_DIR}/scripts/note.sh"
@@ -36,7 +37,12 @@ source "${PROJECT_DIR}/scripts/hatena.sh"
 if ! parsed="$(parse_args "$@")"; then
   exit 0
 fi
-read -r INPUT_CONFIG_PATH QIITA_TOKEN <<<"$parsed"
+{
+  read -r QIITA_TOKEN
+  read -r MONTH
+  read -r CRITERION_ID
+  read -r INPUT_CONFIG_PATH
+} <<<"$parsed"
 
 #--------------------------------------
 # メイン関数
@@ -59,6 +65,11 @@ function main() {
 
   # hatena
   # get_hatena
+
+  # Pointsに登録するCSV
+  if [[ -n "$MONTH" ]]; then
+    write_points_csv "$RESULT_JSON_ZENN" "$OUTPUT_DIR" "$MONTH" "$CRITERION_ID"
+  fi
 
   printf '%s\n' "end:main()"
 

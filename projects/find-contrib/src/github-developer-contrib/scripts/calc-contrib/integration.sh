@@ -21,6 +21,7 @@ mkdir -p "$(dirname "$OUTPUT_CALC_CONTRIB_SIMPLE_JSON_PATH")"
 #--------------------------------------
 readonly CALC_CONTRIB_DIR="${SCRIPT_DIR}/scripts/calc-contrib"
 source "${CALC_CONTRIB_DIR}/calc-contrib-utils.sh"
+source "${CALC_CONTRIB_DIR}/points-csv.sh"
 source "${CALC_CONTRIB_DIR}/star.sh"
 source "${CALC_CONTRIB_DIR}/fork.sh"
 source "${CALC_CONTRIB_DIR}/sponsor.sh"

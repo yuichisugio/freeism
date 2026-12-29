@@ -28,6 +28,7 @@ function get_pull_request_review_comment() {
         ... on PullRequestReview {
           id
           url
+          pullRequest { publishedAt }
           comments(first: $perPage, after: $endCursor){
             totalCount
             pageInfo { hasNextPage endCursor }
@@ -46,6 +47,7 @@ function get_pull_request_review_comment() {
               bodyText
               publishedAt
               reactionGroups { content reactors { totalCount } }
+              reactions(first: 1, orderBy: {field: CREATED_AT, direction: DESC}){ totalCount nodes { createdAt } }
             }
           }
         }
@@ -60,7 +62,7 @@ function get_pull_request_review_comment() {
     "$RESULT_PATH" \
     "comments" \
     "$RESULT_GET_PR_REVIEW_NODE_ID_PATH" \
-    "createdAt"
+    "publishedAt"
 
   # データ取得後のRateLimitを出力
   get_ratelimit \
