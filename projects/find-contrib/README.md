@@ -32,7 +32,7 @@
 - bashが動く環境（macOS / Linux）
 - `curl`、`jq`、`gh`（`gh auth login`で認証しておく）
 
-OSS貢献ランキングは、Node.js 26.13.0とpnpm 10.33.3を使う。
+OSS貢献ランキングは、Node.js 26.15.1とpnpm 12.31.0を使う。
 
 スクリプトごとの追加の条件は、各フォルダの`document.md`に書く。
 

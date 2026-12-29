@@ -34,7 +34,7 @@ Each folder in `src/` is one script.
 - An environment that runs bash (macOS / Linux)
 - `curl`, `jq` and `gh` (authenticated with `gh auth login`)
 
-The OSS contributor ranking uses Node.js 26.13.0 and pnpm 10.33.3.
+The OSS contributor ranking uses Node.js 26.15.1 and pnpm 12.31.0.
 
 Additional requirements of each script are written in `document.md` in its folder.
 
