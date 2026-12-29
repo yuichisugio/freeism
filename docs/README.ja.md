@@ -30,7 +30,6 @@ freeism/
     ├── main-web-app/         # freeism.app ポータル
     ├── points-web-app/       # points.freeism.app
     ├── markets-web-app/      # markets.freeism.app
-    ├── web-app/              # v0.2切替まで保持する旧実装
     └── find-contrib/         # 貢献の発見と貢献度の算出
 ```
 
@@ -41,17 +40,12 @@ freeism/
 | [`projects/points-web-app/`](../projects/points-web-app/README.md)   | Points Web アプリ                 |
 | [`projects/markets-web-app/`](../projects/markets-web-app/README.md) | Markets Web アプリ                |
 | [`docs/web-app/`](./web-app/README.md)                               | Web アプリ横断仕様                |
-| [`projects/web-app/`](../projects/web-app/README.md)                 | v0.2切替まで保持する旧Next.js実装 |
 | [`projects/find-contrib/`](../projects/find-contrib/README.md)       | 貢献を見つけ、貢献度を算出するソフトウェア |
 
 ## 初期設定
 
 ```shell
-mise trust
-```
-
-```shell
-mise run init
+pnpm install
 ```
 
 ## リリース運用
@@ -66,19 +60,25 @@ mise run init
 チェックの対象とコマンドは、ルートの `vite.config.ts` の `staged` に書きます。
 現在は `staged` を設定していないため、コミット前のチェックは動きません。
 
-チェックを追加するときは、次の 3 つを行います。
+チェックを追加するときは、次の 4 つを行います。
 
-1. ルートの `vite.config.ts` の `staged` に、対象のファイルとコマンドを書きます。
-2. `.vite-hooks/pre-commit` に `vp staged` を書き、リポジトリに含めます。
-3. `pnpm exec vp hooks enable` で、各クローンのフックを有効にします。
+1. `pnpm add -Dw vite-plus` でルートに Vite+ を追加します。
+2. ルートに `vite.config.ts` を作り、`staged` に対象のファイルとコマンドを書きます。
+3. `.vite-hooks/pre-commit` に `vp staged` を書き、リポジトリに含めます。
+4. `pnpm exec vp hooks enable` で、各クローンのフックを有効にします。
 
 ```ts
+import { defineConfig } from "vite-plus";
+
 export default defineConfig({
   staged: {
     "projects/points-web-app/**/*.{ts,tsx}": "vp check --fix",
   },
 });
 ```
+
+`lint` と `fmt` の設定は、各プロジェクトの `vite.config.ts` に書きます。
+ルートに書くと、`vp check` はルートの設定を優先します。
 
 ## CI の Cloudflare 認証
 

@@ -1,7 +1,6 @@
 /**
  * Workersのテストと結合テストで使うsecrets。
  * 外部のGoogle・GitHubへの通信はテスト用の応答へ置き換えるため、実際の資格情報は使わない。
- * `vp build`は`.env.local`を`dist/server/.dev.vars`へ写すため、結合テストでもこの値を明示して上書きする。
  * @see ../../../../vite.config.ts
  */
 export const TEST_SECRETS = {

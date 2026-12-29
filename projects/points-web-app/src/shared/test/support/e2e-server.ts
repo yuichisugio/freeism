@@ -1,48 +1,47 @@
-import { tmpdir } from "node:os";
-import { resolve } from "node:path";
+import { createTestServer } from "@cloudflare/test-server";
+import { bindings } from "cf/config";
 
 import { TEST_SECRETS } from "../../../backend/test/support/test-secrets";
 
 /**
- * E2Eで起動するWorkerのポートとorigin。
- * 開発サーバーのポート3000と重ねず、`APP_ORIGIN`にもこのoriginを渡す。
- * 起動のたびにD1を作り直すため、このポートで動いている別のサーバーは使い回さない。
+ * E2Eで使う、ビルドしたWorkerのサーバー。
  */
-const E2E_PORT = 4173;
-export const E2E_ORIGIN = `http://localhost:${E2E_PORT}`;
+export interface E2EServer {
+  /** ブラウザで開くorigin。 */
+  origin: string;
+  /** Workerと同じ変数とバインディング。 */
+  env: Env;
+  close(): Promise<void>;
+}
 
 /**
- * `vp build`が出力する、ビルドしたWorkerの設定。
- * E2Eの起動とD1の読み書きは、どちらもこの設定から行う。
+ * `vp build`の出力を、空のD1へマイグレーションを適用して起動する。
+ * ポートは起動のたびに空いている番号になるため、起動した後のoriginを`APP_ORIGIN`へ渡す。
+ * @see ./e2e-fixtures.ts
  */
-export const BUILT_WORKER_CONFIG = "dist/server/wrangler.json";
+export async function startE2EServer(): Promise<E2EServer> {
+  const server = createTestServer({ remoteBindings: false, workers: [workerInput(TEST_SECRETS)] });
+  const { url } = await server.listen();
+  const origin = `http://localhost:${url.port}`;
+  await server.update((options) => ({
+    ...options,
+    workers: [workerInput({ ...TEST_SECRETS, APP_ORIGIN: origin })],
+  }));
+  const worker = server.getWorker();
+  await worker.applyD1Migrations("DB", { dir: "src/backend/infrastructure/db/drizzle" });
+  return { origin, env: await worker.getEnv<Env>(), close: () => server.close() };
+}
+
+// --------------------------------------------------
 
 /**
- * E2EのWorkerが使うローカルの保存先。
- * 開発サーバーの`.wrangler/state`と分け、起動のたびに作り直す。
+ * ビルドしたWorkerと、テスト用の値で上書きする変数。
  */
-export const E2E_STATE_DIRECTORY = resolve(tmpdir(), "points-e2e-state");
-
-/**
- * E2EのWorkerへ渡すsecretとorigin。
- * `vp build`が`.env.local`から写す`dist/server/.dev.vars`の値を、テスト用の値で上書きする。
- */
-const E2E_WORKER_VARS = { ...TEST_SECRETS, APP_ORIGIN: E2E_ORIGIN };
-
-/**
- * PlaywrightのwebServerで実行する、E2EのWorkerの起動コマンドを組み立てる。
- * 保存先を空にしてD1のマイグレーションを適用し、ビルドしたWorkerをWranglerのdevで起動する。
- * @see ../../../../playwright.config.ts
- */
-export function e2eServerCommand(): string {
-  const stateDirectory = JSON.stringify(E2E_STATE_DIRECTORY);
-  const location = `--config ${BUILT_WORKER_CONFIG} --persist-to ${stateDirectory}`;
-  const vars = Object.entries(E2E_WORKER_VARS)
-    .map(([name, value]) => `--var ${JSON.stringify(`${name}:${value}`)}`)
-    .join(" ");
-  return [
-    `rm -rf ${stateDirectory}`,
-    `wrangler d1 migrations apply DB --local ${location}`,
-    `wrangler dev ${location} --ip localhost --port ${E2E_PORT} ${vars}`,
-  ].join(" && ");
+function workerInput(vars: Record<string, string>) {
+  return {
+    projectDir: ".",
+    envOverrides: Object.fromEntries(
+      Object.entries(vars).map(([name, value]) => [name, bindings.text(value)]),
+    ),
+  };
 }

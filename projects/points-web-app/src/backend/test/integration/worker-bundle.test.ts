@@ -6,7 +6,7 @@ import { describe, expect, it } from "vite-plus/test";
 /**
  * `vp build`が出力するWorkerのコードの置き場所。
  */
-const WORKER_OUTPUT = "./dist/server";
+const WORKER_OUTPUT = "./.cloudflare/output/v1/workers/default/bundle";
 
 /**
  * Better Authのプラグインの`id`を、ビルドしたWorkerのコードから探す正規表現を作る。

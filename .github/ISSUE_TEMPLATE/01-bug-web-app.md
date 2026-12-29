@@ -1,6 +1,6 @@
 ---
 name: バグ報告（web-app）
-about: Next.js アプリ（web-app）の不具合を報告する
+about: projects/ 配下の Web アプリの不具合を報告する
 title: '[web-app] '
 labels: 'bug'
 assignees: ''

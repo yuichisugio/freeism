@@ -10602,6 +10602,3 @@ We want to draw on the methods below as references for the "right to non-interfe
 3. `markets-web-app`
    - `projects/markets-web-app` in the `freeism` repository
    - `markets.freeism.app` for Auctions containing item details
-4. `web-app` (legacy)
-   - `projects/web-app` in the `freeism` repository
-   - Legacy monolith retained until the v0.2 cutover

@@ -4,13 +4,13 @@ import { publicProfilePathPrefix, publicProfileRoutes } from "./backend/routes/p
 
 /**
  * 公開プロフィール専用のエントリーポイント。
- * `wrangler.jsonc`でこのエントリーポイントだけWorkers Cacheを有効にし、認証・個人別APIの入口（default）はキャッシュしない。
+ * `cloudflare.config.ts`でこのエントリーポイントだけWorkers Cacheを有効にし、認証・個人別APIの入口（default）はキャッシュしない。
  * Workers Cacheのpurgeは呼び出したエントリーポイントのキャッシュだけに効くため、purgeもこのエントリーポイントのRPCで行う。
  * @see ../docs/implementation-plan/v0.1.md
  * @see https://developers.cloudflare.com/workers/cache/purge/
  * @see ./backend/routes/public-profile-routes.worker.test.ts
  */
-export class PublicProfileEntrypoint extends WorkerEntrypoint<CloudflareBindings> {
+export class PublicProfileEntrypoint extends WorkerEntrypoint<Env> {
   override async fetch(request: Request): Promise<Response> {
     return publicProfileRoutes.fetch(request, this.env, this.ctx);
   }

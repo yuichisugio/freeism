@@ -1,4 +1,4 @@
-import { expect, test } from "../support/e2e-fixtures";
+import { expect, signedInTest as test } from "../support/e2e-fixtures";
 
 /**
  * 交換の確認から確定までを画面で行い、結果の通知が届くことを確かめる。

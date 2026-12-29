@@ -28,7 +28,8 @@ if (!entry) {
   throw new Error(`Canonical Blume content entry not found: ${contentRoute.entryId}`);
 }
 
-const { headings } = await render(entry);
+// Blumeは本文の先頭の見出し1を取り除き、そのidをfrontmatterで渡すため、題名はこのページで表示する。
+const { headings, remarkPluginFrontmatter } = await render(entry);
 const navigation = data.navigationByLocale[locale] ?? data.navigation;
 const ui = data.uiByLocale[locale] ?? data.ui;
 const localeSwitch = (data.config.i18n?.locales ?? []).map((configuredLocale) => ({
@@ -74,6 +75,7 @@ const canonical = data.config.site
   toc={data.config.toc}
   ui={ui}
 >
+  <h1 id={remarkPluginFrontmatter.blumeTitleId}>{contentRoute.title}</h1>
   <BlumePage collection="staged" id={contentRoute.entryId} />
 </RootLayout>
 

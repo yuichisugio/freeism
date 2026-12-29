@@ -12,7 +12,7 @@ import { staticSecurityHeaders } from "./src/shared/scripts/static-security-head
 
 /**
  * D1のマイグレーションの置き場所。
- * `drizzle.config.ts`の`out`と`wrangler.jsonc`の`migrations_dir`も同じ場所にする。
+ * `drizzle.config.ts`の`out`も同じ場所にする。
  */
 const D1_MIGRATIONS_DIR = "src/backend/infrastructure/db/drizzle";
 
@@ -32,7 +32,7 @@ const STATIC_PAGES = [
 ];
 
 /**
- * 開発・ビルド・テストの設定。
+ * 開発・ビルド・lint・テストの設定。
  * 画面はTanStack StartのSPAとし、Cloudflare Vite pluginでWorkerと静的ファイルを結び付ける。
  * @see ./docs/specification/v0.2.1/details/all.ja.md#開発品質検査テスト
  */
@@ -76,6 +76,12 @@ export default defineConfig(({ mode }) => ({
   },
   // Google・GitHubのcallbackに登録したローカルのoriginに合わせる。
   server: { port: 3000, strictPort: true },
+  lint: {
+    ignorePatterns: [".cloudflare/**"],
+    // 画面のアクセシビリティを、HeroUIの標準の対応に加えて静的解析でも確かめる。
+    plugins: ["unicorn", "typescript", "oxc", "react", "jsx-a11y"],
+    options: { typeAware: true, typeCheck: true },
+  },
   // 実装しない古い版の仕様書は、書かれた当時の書式のまま残す。
   fmt: {
     ignorePatterns: [
@@ -110,11 +116,11 @@ export default defineConfig(({ mode }) => ({
       },
       {
         // テストと対象の処理をworkerd内で動かし、D1へはsetupFilesでマイグレーションを適用する。
-        // varsは`wrangler.jsonc`のローカルの値を使い、secretsはテスト用の値をここで渡す。
+        // 変数は`cloudflare.config.ts`のローカルの値を使い、secretsはテスト用の値をここで渡す。
         plugins: [
           cloudflareTest(async () => ({
             main: "./src/backend/test/support/worker-entry.ts",
-            wrangler: { configPath: "./wrangler.jsonc" },
+            config: true,
             miniflare: {
               bindings: {
                 ...TEST_SECRETS,
@@ -137,7 +143,7 @@ export default defineConfig(({ mode }) => ({
         },
       },
       {
-        // `vp build`の出力`dist/server/wrangler.json`を、Wranglerの`createTestHarness()`で起動して確かめる。
+        // `vp build`の出力を、`@cloudflare/test-server`の`createTestServer()`で起動して確かめる。
         test: {
           name: "integration",
           include: ["src/backend/test/integration/**/*.test.ts"],

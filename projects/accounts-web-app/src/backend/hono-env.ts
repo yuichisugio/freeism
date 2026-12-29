@@ -1,8 +1,8 @@
 /**
  * Honoアプリで共有するBindingsの型。
- * `wrangler types`が生成する`CloudflareBindings`を使う。
+ * `cloudflare.config.ts`から生成する`Env`を使う。
  */
-export type Bindings = CloudflareBindings;
+export type Bindings = Env;
 
 /**
  * Honoアプリの環境型。

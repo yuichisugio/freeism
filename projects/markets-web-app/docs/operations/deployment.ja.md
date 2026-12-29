@@ -133,7 +133,18 @@ pnpm exec cf zones settings edit always_use_https --zone freeism.app --body '{"v
 この設定は、stagingと本番だけでなく、zoneのすべてのサブドメインに効きます。
 HTTPのまま使うサブドメインがないことを、先に確かめます。
 
-### 6. GitHub
+### 6. アクセス解析
+
+CloudflareのWeb Analyticsは、zoneのすべてのサブドメインの画面へスクリプトを差し込みます。
+MarketsのCSPはこのスクリプトを止め、ブラウザのエラーになって本番の疎通確認が失敗するため、Configuration Rulesで本番のホストだけ`disable_rum`を有効にします。
+
+```bash
+pnpm exec cf rulesets entrypoint get http_config_settings --zone freeism.app
+```
+
+出力のルールの`expression`に`markets.freeism.app`があり、`disable_rum`が`true`であることを確かめます。
+
+### 7. GitHub
 
 1. SettingsのEnvironmentsに、`web-app-staging`と`web-app-production`があることを確かめます。
    - `web-app-production`から配信できるブランチは、`main`だけにします。
@@ -154,13 +165,43 @@ gh secret set CLOUDFLARE_API_TOKEN --env web-app-production
    - 必須検査に`Markets required`を登録し、最新の`main`との一致を求めます。この検査は、Marketsに関係しないPRでも成功を返します。
    - 強制pushと削除を禁止し、迂回できる人を置きません。
 
-### 7. 規約とプライバシーポリシー
+### 8. 規約とプライバシーポリシー
 
-`src/frontend/content/`の`terms.ja.md`・`terms.en.md`・`privacy.ja.md`・`privacy.en.md`にある仮の値を、実際の値へ替えます。
-残っていると、本番のビルドが失敗します。
+`src/frontend/content/`の`terms.ja.md`・`terms.en.md`・`privacy.ja.md`・`privacy.en.md`にある仮の値を、正式公開の前に実際の値へ替えます。
+残っていると、ビルドで警告が出ます。
 
 - `privacy@example.invalid`：問い合わせ先のメールアドレス
 - `YYYY-MM-DD`：日付
+
+### 9. 障害の通知
+
+Cloudflareの障害をメールで受け取る通知を、アカウントに1つ作ります。
+同じコマンドをもう一度実行すると通知が増えるため、先に一覧で確かめます。
+
+```bash
+pnpm exec cf alerting policies list
+```
+
+`incident_alert`の通知がなければ作ります。
+
+```bash
+read -r "OPS_ALERT_EMAIL?Alert email: "
+pnpm exec cf alerting policies create --body "$(jq -n --arg email "$OPS_ALERT_EMAIL" '{
+  name: "Cloudflare incident",
+  alert_type: "incident_alert",
+  enabled: true,
+  filters: {affected_components: ["57srcl8zcn7c", "z0yd3sxqjqdm", "bty1yz6dhh0v"]},
+  mechanisms: {email: [{id: $email}]}
+}')"
+```
+
+`affected_components`は、Cloudflareのステータスページの部品のIDです。
+上の値は、順にWorkers、D1、Durable Objectsを指します。
+IDは次のコマンドで確かめます。
+
+```bash
+curl -s https://www.cloudflarestatus.com/api/v2/components.json | jq -r '.components[] | "\(.id) \(.name)"'
+```
 
 ## 最初の配信
 
@@ -239,8 +280,8 @@ pnpm exec cf d1 query "$DATABASE_ID" --sql "UPDATE user SET role = 'appAdmin' WH
 
 ### 7. 変更のコミット
 
-`cloudflare.config.ts`と、規約とプライバシーポリシーの変更をコミットします。
-コミットしないと、次の自動配信が`UNSET`か仮の値の検査で止まります。
+`cloudflare.config.ts`の変更をコミットします。
+コミットしないと、次の自動配信が`UNSET`の検査で止まります。
 
 ## ふだんの配信
 

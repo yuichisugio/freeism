@@ -14,12 +14,12 @@
     "site:deploy:production": "RANKING_SITE_DEPLOY=production pnpm run site:build && wrangler deploy --env production --config site/wrangler.jsonc"
   },
   "devDependencies": {
-    "@astrojs/check": "0.9.9",
+    "@astrojs/check": "0.9.12",
     "@types/node": "26.6.12",
-    "astro": "^6.3.1",
-    "tsx": "4.23.0",
-    "typescript": "6.0.2",
-    "vite-plus": "1.0.0",
-    "wrangler": "4.108.0"
+    "astro": "^7.5.3",
+    "tsx": "4.23.16",
+    "typescript": "6.0.3",
+    "vite-plus": "1.12.0",
+    "wrangler": "4.176.2"
   }
 }

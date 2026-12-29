@@ -138,7 +138,11 @@ function createPoints(): Hono {
   });
 
   app.on("QUERY", "/api/v1/search", async (c) => {
-    const { q = "", page, pageSize } = await c.req.json();
+    const {
+      q = "",
+      page,
+      pageSize,
+    } = await c.req.json<{ q?: string; page: number; pageSize: number }>();
     const items = [
       ...POINT_PACKAGES.map(describePackage),
       ...[...criteria.values()].map(describeCriterion),
@@ -292,7 +296,7 @@ function createAccounts(): Hono {
     identities: ACCOUNTS_USERS,
   });
   app.on("QUERY", "/api/v1/external-accounts", async (c) => {
-    const { accountsUserId } = await c.req.json();
+    const { accountsUserId } = await c.req.json<{ accountsUserId: string }>();
     const user = ACCOUNTS_USERS.find(({ sub }) => sub === accountsUserId);
     return user?.externalAccounts.length
       ? c.json({ externalAccounts: user.externalAccounts })

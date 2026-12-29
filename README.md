@@ -25,7 +25,6 @@
 | [`docs/`](./docs/)                                         | Markdown for the repository root (this README in Japanese, the Japanese code of conduct, etc.). |
 | [`projects/points-web-app/`](./projects/points-web-app/)   | `points.freeism.app` frontend/backend specs and implementation plan                             |
 | [`projects/markets-web-app/`](./projects/markets-web-app/) | `markets.freeism.app` frontend/backend specs and implementation plan                            |
-| [`projects/web-app/`](./projects/web-app/)                 | Legacy Next.js implementation retained until the v0.2 cutover                                   |
 | [`docs/web-app/`](./docs/web-app/)                         | Cross-app architecture, authentication, API, security, and migration manifest                   |
 | [`projects/find-contrib/`](./projects/find-contrib/)       | Software that finds contributions and calculates contribution scores                           |
 
@@ -40,7 +39,6 @@ freeism/
     ├── main-web-app/         # freeism.app portal
     ├── points-web-app/       # points.freeism.app
     ├── markets-web-app/      # markets.freeism.app
-    ├── web-app/              # Legacy app until v0.2 cutover
     └── find-contrib/         # Finding and scoring contributions
 ```
 
@@ -52,9 +50,10 @@ This workflow does not publish to npm or create Git tags or GitHub Releases.
 
 ## Pre-commit checks
 
-Pre-commit checks run through Vite+ `vp staged`, configured in the `staged` block of the root `vite.config.ts`.
+Pre-commit checks run through Vite+ `vp staged`, configured in the `staged` block of a root `vite.config.ts`.
 No `staged` rules are configured yet, so no pre-commit check runs.
-To add one, write the rule in `staged`, commit `.vite-hooks/pre-commit` containing `vp staged`, and run `pnpm exec vp hooks enable` in each clone.
+To add one, run `pnpm add -Dw vite-plus`, create `vite.config.ts` at the root with the rule in `staged`, commit `.vite-hooks/pre-commit` containing `vp staged`, and run `pnpm exec vp hooks enable` in each clone.
+Keep `lint` and `fmt` settings in each project's `vite.config.ts`, because `vp check` prefers the root ones.
 See the [Japanese README](docs/README.ja.md#コミット前のチェック) for an example.
 
 ## Cloudflare credentials for CI

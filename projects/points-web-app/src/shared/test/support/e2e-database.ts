@@ -1,12 +1,7 @@
-import { resolve } from "node:path";
-
 import { betterAuth } from "better-auth/minimal";
 import { type TestCookie, testUtils } from "better-auth/plugins";
-import { getPlatformProxy } from "wrangler";
 
 import { createAuth } from "../../../backend/infrastructure/auth/auth";
-import { TEST_SECRETS } from "../../../backend/test/support/test-secrets";
-import { BUILT_WORKER_CONFIG, E2E_STATE_DIRECTORY } from "./e2e-server";
 
 /**
  * E2Eの前提のデータを、E2EのWorkerと同じD1へ入れる操作。
@@ -22,27 +17,19 @@ export interface E2EDatabase {
   insertExchangeRate(sourceId: string, targetId: string, multiplier: string): Promise<void>;
   insertPointAccount(userId: string, evaluationCriterionId: string, balance: string): Promise<void>;
   insertAnnouncement(userId: string, title: string): Promise<void>;
-  dispose(): Promise<void>;
 }
 
 // --------------------------------------------------
 
 /**
- * E2EのWorkerと同じ保存先のD1を開き、前提のデータを入れる操作を返す。
- * D1へは、Wranglerの`getPlatformProxy()`でNode.jsから接続する。
+ * E2EのWorkerのD1へ、前提のデータを入れる操作を返す。
  * Sessionは、テスト専用の認証インスタンスに加えたBetter AuthのTest Utilsで作る。
  * Test UtilsはこのPlaywrightのプロセスだけで使い、Workerの認証設定には入れない。
+ * @param env E2EのWorkerと同じ変数とバインディング。
  * @see ../../../backend/test/integration/worker-bundle.test.ts
  * @see https://better-auth.com/docs/plugins/test-utils
  */
-export async function openE2EDatabase(): Promise<E2EDatabase> {
-  const proxy = await getPlatformProxy<Env>({
-    configPath: BUILT_WORKER_CONFIG,
-    persist: { path: resolve(E2E_STATE_DIRECTORY, "v3") },
-  });
-  // E2EのWorkerと同じsecretで署名する。
-  // `APP_ORIGIN`はビルドしたローカルの値のままとし、ポートだけが違うためCookieの属性は変わらない。
-  const env = { ...proxy.env, ...TEST_SECRETS };
+export async function createE2EDatabase(env: Env): Promise<E2EDatabase> {
   const db = env.DB;
   const testHelpers = (await createTestAuth(env).$context).test;
 
@@ -127,8 +114,6 @@ export async function openE2EDatabase(): Promise<E2EDatabase> {
           .bind(`ntf_${crypto.randomUUID()}`, userId, announcementId, payload, Date.now()),
       ]);
     },
-
-    dispose: () => proxy.dispose(),
   };
 }
 

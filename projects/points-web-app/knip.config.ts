@@ -14,6 +14,7 @@ const config: KnipConfig = {
   ignoreDependencies: [
     // 仕様書に記載したコマンドから`pnpm exec`で実行するCLI。
     "auth",
+    "wrangler",
   ],
 };
 

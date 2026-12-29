@@ -10679,6 +10679,3 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
     - [https://accounts.freeism.app/](https://accounts.freeism.app/)
   - 説明
     - 無料主義の外部アカウント統合サービス
-9. `web-app`（旧実装）
-   - `freeism`リポジトリの`projects/web-app`
-   - v0.2 切替まで保持する旧モノリスのプロトタイプ

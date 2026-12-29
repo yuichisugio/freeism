@@ -1,4 +1,4 @@
-import { expect, test } from "../support/e2e-fixtures";
+import { expect, signedInTest as test } from "../support/e2e-fixtures";
 
 /**
  * ログインした利用者が、ホーム・設定・通知を使えることを確かめる。

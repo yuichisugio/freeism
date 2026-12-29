@@ -6,7 +6,7 @@ import { withCountedD1 } from "./infrastructure/db/counting-d1-database";
 
 /**
  * Honoアプリで処理する経路の接頭辞。
- * `wrangler.jsonc`の`assets.run_worker_first`の配列と同じ経路にする。
+ * `cloudflare.config.ts`の`assets.runWorkerFirst`の配列と同じ経路にする。
  */
 const API_PATH_PREFIXES = ["/api/", "/.well-known/"];
 

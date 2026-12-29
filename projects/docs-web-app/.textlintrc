@@ -67,7 +67,9 @@
       "ja-no-space-around-parentheses": true,
       "ja-space-after-exclamation": false,
       "ja-space-after-question": false,
-      "ja-no-space-between-full-width": false
+      "ja-no-space-between-full-width": false,
+      "ja-no-space-around-slash": false,
+      "ja-space-around-link": false
     },
     "spellcheck-tech-word": true,
     "period-in-list-item": {

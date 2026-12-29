@@ -2,7 +2,7 @@ import { exports } from "cloudflare:workers";
 
 /**
  * テストで使うPointsのorigin。
- * `wrangler.jsonc`の`APP_ORIGIN`と同じ値にする。
+ * `cloudflare.config.ts`の`APP_ORIGIN`と同じ値にする。
  */
 export const APP_ORIGIN = "http://localhost:3000";
 

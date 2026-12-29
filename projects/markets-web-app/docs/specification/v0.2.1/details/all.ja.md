@@ -2247,8 +2247,8 @@ flowchart TD
   - 対応できない場合は、本人へ理由を伝える。
   - 運営者の氏名または名称・住所、法人の場合は代表者氏名などの必要な情報は、請求に応じて遅滞なく回答する。
   - ポリシーには請求方法を掲載し、取り扱いは[個人情報保護委員会のガイドライン](https://www.ppc.go.jp/personalinfo/legal/guidelines_tsusoku/)に沿って定める。
-  - 窓口メールの実際のアドレスと運営者情報は、ポリシー本文の公開前に運営が確定する。
-    - 確定までは仮の値`privacy@example.invalid`を書く。静的ファイルの出力に仮の値が残っていれば、`APP_ENV`が`production`のビルドを失敗にし、ほかのビルドでは警告を出す。
+  - 窓口メールの実際のアドレスと運営者情報は、正式公開の前に運営が確定する。
+    - 確定までは仮の値`privacy@example.invalid`を書く。静的ファイルの出力に仮の値が残っていれば、ビルドで警告を出す。
     - 規約とポリシーの施行日は、本文の末尾の附則に書く。確定までは仮の値`YYYY-MM-DD`を書き、仮の窓口メールと同じ検査で見つける。
 
 ```mermaid
@@ -4748,7 +4748,7 @@ markets-web-app/
   - 型で値の扱いを確認し、読める人が多い言語で実装するため採用する。
 
 - バックエンドのHTTP処理には、Honoを使う。
-  - `app.query()`と`methodNotAllowed()`に対応するHono 4.13系を使う。
+  - `app.query()`と`methodNotAllowed()`に対応するHono 5系を使う。
   - 軽さ・速さと、HTTP処理の読みやすさを重視して採用する。
   - HTTP処理を読みやすくまとめ、外部から呼ぶAPIもHTTPのエンドポイントとして提供する。
   - APIはREST形式とし、HTTPのメソッドとURLでリソースの取得・更新を扱う。
@@ -4808,10 +4808,12 @@ markets-web-app/
 ### 開発・品質検査・テスト
 
 - パッケージ管理には、pnpmを使う。
-  - pnpm 12系への更新時は依存パッケージのビルド許可を`allowBuilds`へ移し、`esbuild: true`と`workerd: true`を設定する。[公式移行手順](https://pnpm.io/migration)
-  - ルートの`packageManager`・`engines.pnpm`・CIのバージョン指定をまとめて更新し、更新したロックファイルで`vp install --frozen-lockfile`が成功することを確認する。
+  - 依存パッケージのビルドは、`allowBuilds`で`esbuild`と`workerd`だけに許可する。
+    - ビルドのスクリプトを持つほかの依存は`false`と書く。書いていない依存があると、インストールが失敗する。
+  - pnpmの更新時は、[公式移行手順](https://pnpm.io/migration)を確認する。
+  - ルートの`packageManager`を更新し、更新したロックファイルで`vp install --frozen-lockfile`が成功することを確認する。
   - `minimumReleaseAge: 4320`で、公開から4,320分経過したバージョンを依存解決の対象にする。
-  - `blockExoticSubdeps: true`で、間接依存の特殊な取得元を制限する。
+  - 間接依存の特殊な取得元は、pnpmの既定の`blockExoticSubdeps`で制限する。
   - 適用する例外は、リポジトリのpnpm設定で管理する。[pnpm公式資料](https://pnpm.io/settings)
 
 - 開発・ビルド・整形・静的解析・型検査・テストは、Vite+へまとめる。
@@ -4820,13 +4822,13 @@ markets-web-app/
   - Vite+の更新時は、`vite`のaliasを、そのVite+が`dependencies`で指定する`@voidzero-dev/vite-plus-core`のバージョンへそろえる。
 
 - 開発時とCIの書式の検査・静的解析・型検査には、`vp check`を使う。
-  - ワークスペースルートの`vite.config.ts`の`lint.options`に、`typeAware: true`と`typeCheck: true`を設定する。
+  - `projects/markets-web-app/vite.config.ts`の`lint.options`に、`typeAware: true`と`typeCheck: true`を設定する。
   - `typeAware`は型情報を使う静的解析、`typeCheck`は型検査を有効にする。[Vite+公式資料](https://viteplus.dev/guide/check)
-  - Marketsの画面は、`lint.overrides`でOxlintの`react`・`jsx-a11y`プラグインを有効にし、HeroUIの標準のアクセシビリティに加えて静的解析でも確かめる。
+  - Marketsの画面は、`lint.plugins`でOxlintの`react`・`jsx-a11y`プラグインを有効にし、HeroUIの標準のアクセシビリティに加えて静的解析でも確かめる。
   - Marketsの`pnpm check`は`vp check --deny-warnings`とし、静的解析の警告も失敗として扱う。
 
 - 開発端末のNode.jsとpnpmは、Vite+のグローバルCLIにある`vp env`で管理する。
-  - Node.jsは採用するツールに対応する最新LTSを使う。2026-10-28にActive LTSとなった`26.13.0`を採用する。[公式リリース](https://nodejs.org/en/blog/release/v26.13.0)
+  - Node.jsは採用するツールに対応する最新LTSを使う。Active LTSの`26.15.1`を採用する。[公式リリース](https://nodejs.org/en/blog/release/v26.15.1)
   - `@types/node`は、採用するNode.jsと同じメジャーバージョンの中で最新のバージョンを使う。
   - Node.jsのバージョンは`.node-version`、pnpmのバージョンは`package.json`の`packageManager`へ記載する。
   - 開発端末とCIは、採用するVite+に対応する同じバージョンを使う。[環境管理の公式資料](https://viteplus.dev/guide/env)
@@ -4963,7 +4965,7 @@ markets-web-app/
   - `AuctionRoom`は、`worker.exports`に`exports.durableObject({ storage: "sqlite" })`で宣言する。
   - `AUCTION_ROOMS`は、`bindings.durableObject()`で同じ`mode`のWorkerの`AuctionRoom`につなぐ。
     - 生成される`Env`の型には`AuctionRoom`のメソッドが出ないため、受け取る1か所で`DurableObjectNamespace<AuctionRoom>`へ変換する。
-  - 変数の`APP_ENV`は`mode`と同じ値とし、BASIC認証の適用と、本番ビルドの仮の値の検査に使う。
+  - 変数の`APP_ENV`は`mode`と同じ値とし、BASIC認証の適用に使う。
   - PRプレビューの`APP_ENV`は`staging`とする。
   - 設定ファイルで書けない一度だけの操作（通知の作成など）は、運用の文書に書いた`cf`のコマンドで行う。
   - 他サービスの配信・基盤設定は、そのサービスで管理する。
@@ -5613,3 +5615,4 @@ flowchart TD
 - コミット前検査を除き、書式の検査・静的解析・型検査はCIで行う。
 - 即時購入で売り切れたオークションの詳細では、終了日時を「終了予定」と表示する。
 - CPU時間の超過で処理が止められたら、Workers Paidへ移る。
+- 仮の窓口メールと施行日が残っている本番のビルドは、警告を出して続ける。

@@ -5,14 +5,15 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "jsx": "react-jsx",
-    "types": ["./worker-configuration.d.ts", "node", "vite/client", "@cloudflare/vitest-plugin/types"],
+    "types": ["node", "vite/client", "@cloudflare/vitest-plugin/types"],
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "noFallthroughCasesInSwitch": true,
     "verbatimModuleSyntax": true,
+    "allowImportingTsExtensions": true,
     "isolatedModules": true,
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "test", "vite.config.ts", "drizzle.config.ts"]
+  "include": ["src", "test", "*.config.ts", ".cloudflare/types"]
 }

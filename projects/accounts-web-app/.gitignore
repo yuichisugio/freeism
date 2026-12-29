@@ -1,7 +1,6 @@
 .env*
 !.env.example
 node_modules/
-dist/
+.cloudflare/
 .wrangler/
 .tanstack/
-worker-configuration.d.ts

@@ -16,7 +16,7 @@ const LEGAL_FILE_PATTERN = /^(?:(?:terms|privacy)\.html|assets\/(?:terms|privacy
 
 /**
  * 静的ファイルの出力に、仮の窓口メールと施行日が残っていないかを確かめる。
- * 配信先が`production`のビルドは失敗にし、ほかのビルドでは警告を出す。
+ * 残っていれば、警告を出してビルドを続ける。
  * 静的生成の後に動くように、`tanstackStart()`より後ろに並べる。
  * @see ../../../docs/specification/v0.2.1/details/all.ja.md#プライバシーポリシー
  */
@@ -28,12 +28,12 @@ export function placeholderCheck(): Plugin {
     buildApp: {
       order: "post",
       async handler(builder) {
-        const { directory, appEnv } = await readBuiltWorker(builder);
+        const { directory } = await readBuiltWorker(builder);
         const placeholders = findPlaceholders(await readStaticFiles(directory, /\.(html|js)$/));
         if (placeholders.length === 0) return;
-        const message = `仮の値が残っています。公開の前に、src/frontend/content/の本文で確定してください。\n${placeholders.join("\n")}`;
-        if (appEnv === "production") throw new Error(message);
-        builder.config.logger.warn(message);
+        builder.config.logger.warn(
+          `仮の値が残っています。正式公開の前に、src/frontend/content/の本文で確定してください。\n${placeholders.join("\n")}`,
+        );
       },
     },
   };

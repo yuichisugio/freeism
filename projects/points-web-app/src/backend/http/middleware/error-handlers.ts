@@ -1,5 +1,6 @@
 import type { Context, ErrorHandler, NotFoundHandler } from "hono";
 import { HTTPException } from "hono/http-exception";
+import { routePath } from "hono/route";
 
 import type { PointsErrorCode } from "../../../shared/contracts/problem-details";
 import type { LogWriter } from "../../usecases/ports/log-writer";
@@ -37,7 +38,7 @@ export function createErrorHandler(logWriter: LogWriter): ErrorHandler<ApiEnv> {
       event: "REQUEST_FAILED",
       environment: c.env.APP_ENV,
       requestId: c.var.requestId,
-      operation: `${c.req.method} ${c.req.routePath}`,
+      operation: `${c.req.method} ${routePath(c)}`,
       outcome: "FAILED",
       code: "INTERNAL_ERROR",
     });

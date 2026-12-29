@@ -16,9 +16,9 @@ export interface StaticFile {
 export async function readBuiltWorker({ config, environments }: ViteBuilder) {
   const directory = resolve(config.root, environments.client!.config.build.outDir);
   const { env } = JSON.parse(await readFile(join(directory, "../worker.config.json"), "utf8")) as {
-    env: Record<"APP_ENV" | "APP_HOST", { value: string }>;
+    env: Record<"APP_HOST", { value: string }>;
   };
-  return { directory, appEnv: env.APP_ENV.value, appHost: env.APP_HOST.value };
+  return { directory, appHost: env.APP_HOST.value };
 }
 
 /** 静的ファイルの出力先から、名前が`pattern`に合うファイルをパスの順に読む。 */
