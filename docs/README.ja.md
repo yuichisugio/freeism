@@ -60,11 +60,12 @@ pnpm install
 チェックの対象とコマンドは、ルートの `vite.config.ts` の `staged` に書きます。
 現在は `staged` を設定していないため、コミット前のチェックは動きません。
 
-チェックを追加するときは、次の 3 つを行います。
+チェックを追加するときは、次の 4 つを行います。
 
-1. ルートに `vite.config.ts` を作り、`staged` に対象のファイルとコマンドを書きます。
-2. `.vite-hooks/pre-commit` に `vp staged` を書き、リポジトリに含めます。
-3. `pnpm exec vp hooks enable` で、各クローンのフックを有効にします。
+1. `pnpm add -Dw vite-plus` でルートに Vite+ を追加します。
+2. ルートに `vite.config.ts` を作り、`staged` に対象のファイルとコマンドを書きます。
+3. `.vite-hooks/pre-commit` に `vp staged` を書き、リポジトリに含めます。
+4. `pnpm exec vp hooks enable` で、各クローンのフックを有効にします。
 
 ```ts
 import { defineConfig } from "vite-plus";
