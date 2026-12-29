@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>デザインシステム | find-contrib</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%230b5a3c%22/%3E%3Cpath d=%22M18 9.5h-7.5V25M10.5 17.25H17%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%223.2%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%2225%22 cy=%228%22 r=%223.5%22 fill=%22%23ffd84d%22/%3E%3C/svg%3E">
+<style>
+*, *::before, *::after { box-sizing: border-box; min-width: 0; }
+:root {
+  color-scheme: light;
+  /* 色 */
+  --green: #0b5a3c;
+  --green-dark: #084a31;
+  --green-light: #2f8a63;
+  --green-line: #3d7c63;
+  --green-soft: #d5e6dc;
+  --on-green: #fff;
+  --ink: #14201a;
+  --soft: #55645b;
+  --back: #edf2ed;
+  --card: #fff;
+  --line: #dbe3dc;
+  --hover: #f4f8f4;
+  --select: #d9e8dd;
+  /* 文字 */
+  --sans: "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif;
+  --mono: ui-monospace, Menlo, Consolas, monospace;
+  --text-xs: 13px;
+  --text-s: 14px;
+  --text-m: 16px;
+  --text-l: 20px;
+  --text-xl: 24px;
+  --text-2xl: 28px;
+  --text-3xl: 36px;
+  --text-top: clamp(33px, 4.6cqw, 52px);
+  --text-score: clamp(38px, 5cqw, 60px);
+  /* 角丸 */
+  --round-s: 5px;
+  --round-m: 10px;
+  --round-l: 14px;
+  --round-full: 99px;
+}
+body { display: flex; flex-direction: column; height: 100dvh; margin: 0; background: #9aa39d; color: var(--ink); font-family: var(--sans); }
+button, input { font: inherit; color: inherit; }
+button { padding: 0; border: 0; background: none; text-align: inherit; cursor: pointer; }
+[hidden] { display: none !important; }
+h1, h2, h3, p, ul, ol, pre { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+
+.stage { container: stage / inline-size; flex: 1; width: 100%; min-height: 0; margin-inline: auto; overflow-y: auto; background: var(--back); }
+
+/* --------------------------------------------------
+   アプリの骨組み
+-------------------------------------------------- */
+.app { min-height: 100%; line-height: 1.55; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.app :focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+.app svg { flex: none; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.app h2 { font-size: var(--text-l); line-height: 1.4; }
+
+.mark { display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--round-m); background: var(--green); color: var(--on-green); }
+
+/* トップの説明 */
+.lead { margin: 44px 0 34px; font-size: var(--text-m); line-height: 1.85; }
+.lead :is(p, dd) { word-break: auto-phrase; }
+.lead h1 { font-size: var(--text-top); line-height: 1.3; }
+.lead dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 34px; margin: 22px 0 0; }
+.lead dd { margin: 0; font-size: var(--text-m); }
+.lead dt { margin-bottom: 4px; font-size: var(--text-l); font-weight: 700; }
+
+/* 流れ：記録が点になり、Pointsに入るまで */
+.flow { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 34px; }
+.flow > li { position: relative; padding: 22px; border-radius: var(--round-l); background: var(--card); }
+.flow > li:nth-child(2) { background: var(--green); color: var(--on-green); }
+.flow > li + li::before { position: absolute; top: 50%; left: -26px; width: 14px; height: 14px; border: solid var(--ink); border-width: 3px 3px 0 0; content: ""; transform: translateY(-50%) rotate(45deg); }
+.flow h2 { margin-bottom: 12px; font-size: var(--text-l); }
+.flow .line { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
+.flow > li:nth-child(2) .line { border-color: var(--green-line); }
+.flow .line small { display: block; color: var(--soft); font-size: var(--text-xs); }
+.flow .line b { flex: none; }
+.flow .sum { font-size: var(--text-l); }
+
+/* トップとスクリプトで同じ見出しと2列 */
+.part { padding-top: 52px; }
+.part > h2 { margin-bottom: 18px; font-size: var(--text-xl); }
+.part h3 { margin: 0 0 9px 4px; font-size: var(--text-m); }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+
+/* スクリプトの一覧 */
+.rows { overflow: hidden; background: var(--card); border-radius: var(--round-l); }
+.rows li + li { border-top: 1px solid var(--line); }
+.rows a { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 15px; align-items: center; padding: 17px 16px; text-decoration: none; }
+.rows a[aria-current] { background: var(--select); }
+.rows a:hover { background: var(--hover); }
+.rows a:active { background: var(--select); }
+.rows a:focus-visible { outline-offset: -4px; }
+.rows b { display: block; font-size: var(--text-m); line-height: 1.45; word-break: auto-phrase; text-wrap: balance; }
+.rows small { display: block; color: var(--soft); font-size: var(--text-xs); word-break: auto-phrase; }
+.rows .next { width: 18px; color: var(--soft); }
+
+/* 使い方 */
+.prompt { overflow: hidden; background: var(--card); border-radius: var(--round-l); }
+.prompt pre { padding: 18px 20px; overflow-y: auto; font: var(--text-s)/1.75 var(--sans); white-space: pre-wrap; }
+.prompt button { display: block; width: calc(100% - 28px); margin: 14px; padding: 13px; border-radius: var(--round-m); background: var(--green); color: var(--on-green); font-weight: 700; text-align: center; }
+.prompt button:hover { background: var(--green-dark); }
+.steps { overflow: hidden; background: var(--card); border-radius: var(--round-l); }
+.steps li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 10px; align-items: center; padding: 9px 10px 11px 16px; }
+.steps li + li { border-top: 1px solid var(--line); }
+.steps span { font-size: var(--text-m); font-weight: 700; }
+.steps pre { grid-column: 1 / -1; font: var(--text-xs)/1.6 var(--mono); white-space: pre-wrap; }
+.steps button { min-width: 7em; padding: 6px 10px; border-radius: var(--round-m); background: var(--back); font-size: var(--text-xs); text-align: center; }
+.steps button:hover { background: var(--select); }
+
+.chips { position: relative; display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.chips button { padding: 9px 16px; border-radius: var(--round-full); background: var(--card); font-size: var(--text-s); }
+.chips button:hover { background: var(--select); }
+.chips button[aria-pressed="true"] { background: var(--ink); color: var(--on-green); font-weight: 700; }
+
+/* 数字を動かすと、点と計算が変わる */
+.play { display: grid; grid-template: "inputs total" auto "inputs calc" 1fr / minmax(0, 1.15fr) minmax(0, 1fr); background: var(--card); border-radius: var(--round-l); }
+.inputs { grid-area: inputs; display: grid; align-content: start; gap: 24px; padding: 28px; }
+.field { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; }
+.field > label { font-weight: 700; }
+.number { display: flex; align-items: baseline; padding: 6px 12px; border-radius: var(--round-m); background: var(--back); }
+.number:focus-within { outline: 3px solid var(--green); }
+.number input { width: 5em; padding: 0; border: 0; outline: 0; background: none; font-size: var(--text-l); font-weight: 700; text-align: right; appearance: textfield; }
+.number input::-webkit-inner-spin-button { appearance: none; }
+.number span:not(:empty) { margin-left: 5px; font-size: var(--text-s); }
+input[type="range"] { grid-column: 1 / -1; width: 100%; height: 32px; margin: 0; background: none; appearance: none; cursor: grab; touch-action: pan-y; }
+input[type="range"]:active { cursor: grabbing; }
+input[type="range"]::-webkit-slider-runnable-track { height: 8px; border-radius: var(--round-full); background: linear-gradient(to right, var(--green) var(--fill), var(--line) var(--fill)); }
+input[type="range"]::-moz-range-track { height: 8px; border-radius: var(--round-full); background: linear-gradient(to right, var(--green) var(--fill), var(--line) var(--fill)); }
+input[type="range"]::-webkit-slider-thumb { width: 28px; height: 28px; margin-top: -10px; border: 4px solid var(--green); border-radius: 50%; background: var(--card); appearance: none; }
+input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 4px solid var(--green); border-radius: 50%; background: var(--card); }
+.switch { display: flex; padding: 3px; border-radius: var(--round-m); background: var(--back); }
+.switch button { padding: 7px 14px; border-radius: calc(var(--round-m) - 3px); font-size: var(--text-s); }
+.switch button[aria-pressed="true"] { background: var(--green); color: var(--on-green); font-weight: 700; }
+.total { grid-area: total; padding: 24px 28px 8px; border-radius: 0 var(--round-l) 0 0; background: var(--green); color: var(--on-green); }
+.total output { display: block; font-size: var(--text-score); font-weight: 800; line-height: 1.2; white-space: nowrap; }
+.calc { grid-area: calc; padding: 8px 18px 20px; border-radius: 0 0 var(--round-l); background: var(--green); color: var(--on-green); }
+.calc li { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(5.2em, max-content); gap: 12px; align-items: baseline; padding: 11px 10px; }
+.calc li + li { border-top: 1px solid var(--green-line); }
+.calc span + span { color: var(--green-soft); font-size: var(--text-s); }
+.calc b { font-size: var(--text-l); text-align: right; white-space: nowrap; }
+.calc .changed { animation: changed 0.6s; }
+@keyframes changed { from { background: var(--green-light); } }
+
+/* 結果：検索と絞り込み */
+.overview { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 18px 34px; padding: 20px 24px; border-radius: var(--round-l); background: var(--card); }
+.search { flex: 1 1 300px; }
+.search label { display: block; margin-bottom: 6px; font-weight: 700; }
+.search div { display: flex; gap: 8px; }
+.search input { flex: 1; padding: 11px 14px; border: 0; border-radius: var(--round-m); background: var(--back); font-size: var(--text-m); }
+.search button { flex: none; padding: 11px 20px; border-radius: var(--round-m); background: var(--green); color: var(--on-green); font-weight: 700; }
+.search button:hover { background: var(--green-dark); }
+.facts { display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 0; }
+.facts dt { color: var(--soft); font-size: var(--text-xs); }
+.facts dd { margin: 0; font-size: var(--text-m); font-weight: 700; }
+.filters { display: flex; gap: 14px; align-items: center; margin: 18px 0 14px; }
+.filters .switch { flex: none; background: var(--card); }
+.filters .chips { flex-wrap: nowrap; margin: 0; padding: 3px; overflow-x: auto; scrollbar-width: thin; }
+.filters .chips button { flex: none; padding-inline: 13px; }
+
+/* 結果：順位の行 */
+.places { overflow: hidden; border-radius: var(--round-l); background: var(--card); }
+.places > li + li { border-top: 1px solid var(--line); }
+.place { display: grid; grid-template-columns: 2em minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; padding: 11px 16px; color: inherit; text-decoration: none; }
+.place:hover { background: var(--hover); }
+.place:focus-visible { outline-offset: -4px; }
+.place .rank { font-size: var(--text-l); font-weight: 700; text-align: right; white-space: nowrap; }
+.place b { display: block; font-size: var(--text-m); }
+.place small { display: block; color: var(--soft); font-size: var(--text-xs); }
+
+/* 結果：1人の、作業と要素ごとの計算 */
+.person { overflow: hidden; border-radius: var(--round-l); background: var(--card); }
+.who { padding: 16px; background: var(--green); color: var(--on-green); }
+.who :is(a, strong) { color: inherit; font-size: var(--text-l); font-weight: 700; text-underline-offset: 0.2em; }
+.who a:focus-visible { outline-color: var(--card); }
+.who output { display: block; font-size: var(--text-3xl); font-weight: 800; line-height: 1.3; }
+.who ul { display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: var(--text-s); }
+.act { display: block; width: 100%; padding: 14px 16px 16px; }
+.act:hover { background: var(--hover); }
+.act:focus-visible { outline-offset: -4px; }
+.deed { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 7px; font-size: var(--text-m); }
+.deed > :last-child { flex: none; }
+.element { display: grid; grid-template-columns: 7em minmax(0, 1fr) auto; gap: 8px; padding: 3px 0; font-size: var(--text-s); }
+.element > span:first-child { color: var(--soft); }
+.element b { white-space: nowrap; }
+.others { display: flex; justify-content: space-between; gap: 12px; padding: 13px 16px; font-size: var(--text-s); }
+
+/* 結果：順位と内訳を横に並べる */
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.split .place[aria-current] { background: var(--select); }
+.split .person > * + * { border-top: 1px solid var(--line); }
+.back { display: none; }
+
+/* どのページでも使う枠 */
+.app { display: grid; grid-template-columns: minmax(0, 1fr); }
+.page { display: flex; flex-direction: column; }
+.page > :is(header, footer) { display: flex; justify-content: space-between; align-items: center; gap: 10px 24px; padding: 13px 28px; background: var(--card); }
+.page > header { border-bottom: 1px solid var(--line); }
+.page > footer { padding-block: 22px; border-top: 1px solid var(--line); }
+.page a { color: inherit; }
+.brand { display: inline-flex; flex: none; white-space: nowrap; gap: 9px; align-items: center; font-weight: 700; text-decoration: none; }
+.links { display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: var(--text-s); }
+.links a { text-decoration: none; }
+.links a[aria-current] { font-weight: 700; }
+.links a:hover { text-decoration: underline; text-underline-offset: 0.25em; }
+.app .logo { width: 28px; height: 28px; stroke: none; }
+.more { display: none; }
+main { display: flex; flex-direction: column; flex: 1; padding: 0 max(28px, (100% - 1280px) / 2) 64px; }
+main:has(> .article) { padding-inline: 28px; }
+main:has(> .tool) { padding: 0; }
+main:focus, [tabindex="-1"]:focus { outline: none; }
+
+/* 使い方：2つを同じ高さにする。長いプロンプトは、その中でスクロールする */
+.even { align-items: stretch; }
+.even > div { display: flex; flex-direction: column; }
+.even :is(.prompt, .steps) { flex: 1; }
+.prompt { display: flex; flex-direction: column; }
+.prompt pre { flex: 1 1 0; min-height: 260px; padding-bottom: 28px; mask-image: linear-gradient(to top, transparent, #000 28px); }
+
+/* スクリプトの画面 */
+.tool { display: grid; grid-template-columns: 252px minmax(0, 1fr); flex: 1; }
+.pane { container-type: inline-size; padding: 26px 28px 64px; }
+.side { border-right: 1px solid var(--line); background: var(--card); }
+.side > div { position: sticky; top: 0; padding: 10px 12px 20px; }
+.side h2 { padding: 14px 10px 5px; font-size: var(--text-xs); color: var(--soft); }
+.side a { display: flex; gap: 10px; align-items: center; padding: 10px; border-radius: var(--round-m); font-size: var(--text-s); line-height: 1.45; text-decoration: none; word-break: auto-phrase; text-wrap: balance; }
+.side a:hover { background: var(--back); }
+.side a[aria-current] { background: var(--green); color: var(--on-green); font-weight: 700; }
+.title { margin-bottom: 18px; }
+.title h1 { font-size: var(--text-2xl); line-height: 1.4; }
+.rules { margin-top: 14px; font-size: var(--text-s); }
+.rules a, .prose a:not(.rows a) { text-underline-offset: 0.2em; }
+.unknown:not(:empty) { margin-top: 12px; padding: 16px 24px; border-radius: var(--round-l); background: var(--card); }
+.unknown li { margin-top: 5px; font-size: var(--text-s); }
+.crumb { display: none; gap: 4px; align-items: center; margin-bottom: 6px; font-size: var(--text-s); text-decoration: none; }
+.crumb:hover { text-decoration: underline; text-underline-offset: 0.25em; }
+
+.app:lang(en) output small { font-size: 0.5em; }
+.app:lang(ja) output small { font-size: 1em; }
+
+/* 文章のページ */
+.article { padding-top: 26px; }
+.reading { grid-template-rows: auto 1fr; }
+.reading > h1 { padding: 26px 28px 0; }
+.reading > .pane { padding-top: 10px; }
+.reading > .side { grid-row: 1 / 3; }
+.reading > .side > div { max-height: 100dvh; overflow-y: auto; }
+.reading > .side ul ul { padding-left: 12px; color: var(--soft); }
+.cards { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-top: 22px; }
+.cards section { padding: 22px 24px 24px; border-radius: var(--round-l); background: var(--card); }
+.app .cards h2 { margin: 0 0 6px; font-size: var(--text-l); }
+.prose { font-size: var(--text-m); line-height: 1.9; }
+.article h1, .reading > h1 { margin-bottom: 14px; font-size: var(--text-3xl); line-height: 1.4; }
+.prose h2 { margin: 48px 0 12px; font-size: var(--text-xl); line-height: 1.5; scroll-margin-top: 20px; }
+.prose h3 { margin: 34px 0 10px; font-size: var(--text-l); line-height: 1.6; scroll-margin-top: 20px; }
+.prose > section:first-child h2 { margin-top: 0; }
+.prose p + :is(ul, ol):not(.rows, .items) { margin-top: 8px; }
+.prose > :is(p, ul, ol) + p, .prose section > * + p { margin-top: 12px; }
+.prose :is(ul:not(.rows, .items), ol) { padding-left: 1.5em; }
+.prose ul:not(.rows, .items) { list-style: disc; }
+.prose ol { list-style: decimal; }
+.prose :is(ul:not(.rows, .items), ol) li + li { margin-top: 6px; }
+.prose code { padding: 1px 5px; border-radius: var(--round-s); background: var(--card); font: 0.9em var(--mono); }
+.formula { margin: 16px 0; padding: 16px 22px; border-radius: var(--round-l); background: var(--green); color: var(--on-green); font-weight: 700; }
+.table { margin: 16px 0; overflow-x: auto; border-radius: var(--round-l); background: var(--card); font-size: var(--text-s); line-height: 1.6; }
+.table table { width: 100%; border-collapse: collapse; }
+.table :is(th, td) { padding: 9px 14px; text-align: left; white-space: nowrap; }
+.table thead { color: var(--soft); font-size: var(--text-xs); }
+.table thead th { font-weight: 400; }
+.table tbody tr { border-top: 1px solid var(--line); }
+.prose dl { margin: 16px 0; padding: 6px 22px; border-radius: var(--round-l); background: var(--card); }
+.prose dl div { padding: 13px 0; }
+.prose dl div + div { border-top: 1px solid var(--line); }
+.prose dt { font-weight: 700; overflow-wrap: anywhere; }
+.prose dd { margin: 0; font-size: var(--text-m); line-height: 1.8; }
+.items { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+.items li { padding: 5px 14px; border-radius: var(--round-full); background: var(--card); font-size: var(--text-s); }
+.prose details { margin-top: 8px; border-radius: var(--round-l); background: var(--card); }
+.prose summary { display: flex; justify-content: space-between; gap: 14px; padding: 13px 18px; border-radius: var(--round-l); cursor: pointer; font-size: var(--text-m); }
+.prose summary:hover { background: var(--hover); }
+.prose details .table { margin: 0; border-top: 1px solid var(--line); border-radius: 0 0 var(--round-l) var(--round-l); }
+.prose .rows { margin: 14px 0; line-height: 1.6; }
+.prose .rows a { grid-template-columns: minmax(0, 1fr) auto; }
+
+@container stage (max-width: 900px) {
+  .page > :is(header, footer) { padding-inline: 16px; }
+  .page > header { flex-wrap: wrap; padding-block: 8px; }
+  .more { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -10px; border-radius: var(--round-m); }
+  .page > header .links { display: none; }
+  .more[aria-expanded="true"] + .links { display: grid; flex-basis: 100%; gap: 0; font-size: var(--text-m); }
+  .page > header .links a { padding: 11px 0; border-top: 1px solid var(--line); }
+  .tool { grid-template-columns: 196px minmax(0, 1fr); }
+  .side > div { padding-inline: 8px; }
+  .pane { padding: 22px 20px 48px; }
+}
+@container (max-width: 700px) {
+  main, main:has(> .article) { padding: 0 16px 48px; }
+  main:has(> .tool) { padding: 0; }
+  .links { gap: 6px 18px; }
+  .lead { margin: 28px 0 26px; font-size: var(--text-m); }
+  .lead dl { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .part { padding-top: 40px; }
+  .two { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .prompt pre { flex: none; max-height: 344px; }
+  .flow { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  .flow > li { padding: 18px; }
+  .flow > li + li::before { top: -27px; left: 50%; transform: translateX(-50%) rotate(135deg); }
+  .title { margin-bottom: 14px; }
+  .title h1 { font-size: var(--text-l); }
+  .chips, .filters .chips { flex-wrap: nowrap; margin-inline: -16px; padding: 3px 16px; overflow-x: auto; scrollbar-width: none; }
+  .chips > * { flex: none; }
+  .filters { flex-wrap: wrap; gap: 10px; }
+  .filters .chips { flex: 0 0 calc(100% + 32px); }
+  .overview, .unknown:not(:empty) { padding: 18px; }
+  .facts { gap: 10px 22px; }
+  .play { grid-template: "total" auto "inputs" auto "calc" auto / minmax(0, 1fr); }
+  .total { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 11px 18px; border-radius: var(--round-l) var(--round-l) 0 0; }
+  .total span { font-size: var(--text-s); }
+  .total output { font-size: var(--text-3xl); }
+  .app:lang(en) .total output { font-size: var(--text-2xl); }
+  .inputs { gap: 16px; padding: 20px 18px; }
+  .calc { padding: 8px; border-radius: 0 0 var(--round-l) var(--round-l); }
+  .split { grid-template-columns: minmax(0, 1fr); }
+  .split:not([data-opened]) .detail, .split[data-opened] .places { display: none; }
+  .back { display: flex; gap: 4px; align-items: center; width: fit-content; margin-bottom: 10px; padding: 8px 14px 8px 0; font-weight: 700; text-decoration: none; }
+  .article { padding-top: 20px; }
+  .cards { grid-template-columns: minmax(0, 1fr); }
+  .article h1, .reading > h1 { margin-bottom: 20px; font-size: var(--text-2xl); }
+  .prose h2 { font-size: var(--text-l); }
+  .formula, .prose dl { padding-inline: 18px; }
+}
+@container stage (max-width: 560px) {
+  .page > footer { flex-direction: column; align-items: start; }
+  .tool { display: block; }
+  .side { display: none; }
+  .reading > h1 { padding: 20px 16px 0; }
+  .reading > .side { display: block; margin: 0 16px; border: 0; border-radius: var(--round-l); }
+  .reading > .side > div { position: static; max-height: none; padding-block: 8px; }
+  .pane { padding: 20px 16px 48px; }
+  .crumb { display: inline-flex; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+
+/* --------------------------------------------------
+   この文書だけの見た目（サイトには入らない）
+-------------------------------------------------- */
+.pane > h1 { font-size: var(--text-3xl); line-height: 1.4; }
+.pane :is(.part, .spec) > p { word-break: auto-phrase; text-wrap: pretty; }
+.pane > .part, .spec { scroll-margin-top: 12px; }
+.spec { padding-top: 40px; }
+.spec > h3, .pane > .part > h3 { margin: 0 0 4px; font-size: var(--text-l); }
+.pane > .part > h3 { margin-top: 30px; }
+.spec > p { color: var(--soft); }
+.show { margin-top: 14px; }
+.show.bare { overflow: hidden; border: 1px solid var(--line); border-radius: var(--round-l); }
+.show > .lead { margin-block: 0; }
+.show > .unknown { margin-top: 12px; }
+.show .prose > :first-child { margin-top: 0; }
+.stage.narrow { width: 390px; max-width: 100%; margin: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--round-l); }
+.show > .side { width: 252px; border: 1px solid var(--line); border-radius: var(--round-l); }
+.show > .side > div { position: static; }
+.pane code { font: var(--text-xs) var(--mono); }
+.swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; }
+.swatches li { display: grid; gap: 1px; align-content: start; overflow: hidden; padding-bottom: 12px; border-radius: var(--round-l); background: var(--card); }
+.swatches i { height: 76px; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
+.swatches li > :not(i) { padding-inline: 14px; }
+.swatches small { word-break: auto-phrase; margin-top: 4px; color: var(--soft); font-size: var(--text-xs); }
+.pairs { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-top: 12px; }
+.pairs li { padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--round-l); font-size: var(--text-s); }
+.pairs b { display: block; font-size: var(--text-l); }
+.types { padding: 4px 22px; border-radius: var(--round-l); background: var(--card); }
+.types li { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 20px; align-items: center; padding: 12px 0; }
+.types li + li { border-top: 1px solid var(--line); }
+.types span { line-height: 1.4; }
+.types small { color: var(--soft); font-size: var(--text-xs); }
+.types code { margin-right: 10px; color: var(--ink); }
+.rounds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.rounds li { display: grid; gap: 1px; }
+.rounds i { height: 64px; margin-bottom: 8px; border: 2px solid var(--green); background: var(--card); }
+.logos { display: flex; gap: 26px; align-items: end; padding: 26px; border-radius: var(--round-l); background: var(--card); }
+.app .big svg { display: block; width: 100%; height: 100%; stroke: none; }
+.frames { display: grid; grid-template-columns: 3fr 2fr 1.4fr; gap: 24px; align-items: end; }
+.frames figure { margin: 0; }
+.mini { overflow: hidden; height: 170px; border: 1px solid #b9c6bc; border-radius: var(--round-l); background: var(--back); }
+.mini > i { display: block; height: 16px; border-bottom: 1px solid var(--line); background: var(--card); }
+.mini > div { display: flex; height: 100%; }
+.mini u { flex: 0 0 24%; background: var(--card); border-right: 1px solid var(--line); }
+.mini s { flex: 1; height: 90px; margin: 14px; border-radius: 6px; background: linear-gradient(to right, var(--card) 53%, var(--green) 53%); }
+.mini:not(.wide) s { height: 110px; background: linear-gradient(var(--green) 22%, var(--card) 22% 62%, var(--green) 62%); }
+.frames figcaption { margin-top: 8px; color: var(--soft); font-size: var(--text-s); }
+.frames b { display: block; color: var(--ink); }
+.states { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-top: 14px; }
+.states small:first-child { display: block; margin-bottom: 6px; color: var(--soft); font-size: var(--text-xs); }
+.states .steps { overflow: visible; background: none; }
+.states .steps button { background: var(--card); }
+.app .words td, .app .words tbody th { white-space: normal; }
+@container (max-width: 700px) {
+  .types li, .frames { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .frames { gap: 20px; }
+  .mini.phone { width: 120px; }
+  .rounds { grid-template-columns: 1fr 1fr; }
+}
+</style>
+</head>
+<body>
+
+<div class="stage"><div class="app"><div class="page">
+<header><a class="brand" href="design-patterns.ja.html"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0b5a3c"/><path d="M18 9.5h-7.5V25M10.5 17.25H17" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="25" cy="8" r="3.5" fill="#ffd84d"/></svg>find-contrib</a><nav class="links"><a href="design-patterns.ja.html">画面の見本</a></nav></header>
+<main><div class="tool"><nav class="side" aria-label="目次"><div><h2>はじめに</h2><ul><li><a href="#logo">ロゴ</a></li><li><a href="#color">色</a></li><li><a href="#type">文字</a></li><li><a href="#shape">角丸と余白</a></li><li><a href="#layout">幅と並び方</a></li></ul><h2>部品</h2><ul><li><a href="#header">ヘッダーとフッター</a></li><li><a href="#header-phone">狭い画面のヘッダー</a></li><li><a href="#sidebar">サイドバー</a></li><li><a href="#lead">問いと答え</a></li><li><a href="#flow">流れ</a></li><li><a href="#rows">スクリプトの一覧</a></li><li><a href="#play">計算</a></li><li><a href="#choose">選ぶボタン</a></li><li><a href="#search">検索</a></li><li><a href="#result">結果</a></li><li><a href="#usage">使い方</a></li><li><a href="#prose">文章のページ</a></li></ul><h2>決まり</h2><ul><li><a href="#states">状態</a></li><li><a href="#words">言葉</a></li></ul></div></nav><div class="pane">
+<h1>デザインシステム</h1>
+<section class="part" id="logo"><h2>ロゴ</h2><p>Accounts、Markets、Pointsと同じ形にする。角丸の四角に白い頭文字、右上に黄色い点を置く。ファビコンにも同じ画像（<code>favicon.svg</code>）を使う。</p><div class="show"><div class="logos"><span class="big" style="width:112px;height:112px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect width="32" height="32" rx="8" fill="#0b5a3c"/>
+  <path d="M18 9.5h-7.5V25M10.5 17.25H17" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="25" cy="8" r="3.5" fill="#ffd84d"/>
+</svg></span><span class="big" style="width:56px;height:56px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect width="32" height="32" rx="8" fill="#0b5a3c"/>
+  <path d="M18 9.5h-7.5V25M10.5 17.25H17" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="25" cy="8" r="3.5" fill="#ffd84d"/>
+</svg></span><span class="big" style="width:28px;height:28px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect width="32" height="32" rx="8" fill="#0b5a3c"/>
+  <path d="M18 9.5h-7.5V25M10.5 17.25H17" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="25" cy="8" r="3.5" fill="#ffd84d"/>
+</svg></span><span class="big" style="width:16px;height:16px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect width="32" height="32" rx="8" fill="#0b5a3c"/>
+  <path d="M18 9.5h-7.5V25M10.5 17.25H17" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="25" cy="8" r="3.5" fill="#ffd84d"/>
+</svg></span></div></div></section>
+<section class="part" id="color"><h2>色</h2><ul class="swatches"><li><i style="background:var(--green)"></i><b>緑</b><code>--green</code><code>#0b5a3c</code><small>ボタン、選んだもの、点</small></li><li><i style="background:var(--ink)"></i><b>墨</b><code>--ink</code><code>#14201a</code><small>文字、選んだ絞り込み</small></li><li><i style="background:var(--soft)"></i><b>灰</b><code>--soft</code><code>#55645b</code><small>補足の文字</small></li><li><i style="background:var(--back)"></i><b>地</b><code>--back</code><code>#edf2ed</code><small>画面の背景、入力欄</small></li><li><i style="background:var(--card)"></i><b>白</b><code>--card</code><code>#fff</code><small>カード、ヘッダー、サイドバー</small></li><li><i style="background:var(--line)"></i><b>線</b><code>--line</code><code>#dbe3dc</code><small>区切り</small></li></ul><h3>場面ごとの色</h3><ul class="swatches"><li><i style="background:var(--green-dark)"></i><b>濃い緑</b><code>--green-dark</code><code>#084a31</code><small>緑のボタンにカーソルを置いたとき</small></li><li><i style="background:var(--green-light)"></i><b>明るい緑</b><code>--green-light</code><code>#2f8a63</code><small>値が変わった行を光らせる</small></li><li><i style="background:var(--green-line)"></i><b>緑の上の線</b><code>--green-line</code><code>#3d7c63</code><small>緑の面の区切り</small></li><li><i style="background:var(--green-soft)"></i><b>緑の上の補足</b><code>--green-soft</code><code>#d5e6dc</code><small>緑の面の計算式</small></li><li><i style="background:var(--on-green)"></i><b>緑の上の文字</b><code>--on-green</code><code>#fff</code><small>緑と墨の面の文字</small></li><li><i style="background:var(--hover)"></i><b>カーソル</b><code>--hover</code><code>#f4f8f4</code><small>行にカーソルを置いたとき</small></li><li><i style="background:var(--select)"></i><b>選択</b><code>--select</code><code>#d9e8dd</code><small>選んだ行、薄いボタンのカーソル</small></li></ul><h3>文字の読みやすさ</h3><p>背景との明るさの比は、4.5以上にする。</p><ul class="pairs"><li style="background:var(--back);color:var(--ink)"><b>14.8</b>地に墨</li><li style="background:var(--card);color:var(--ink)"><b>16.8</b>白に墨</li><li style="background:var(--back);color:var(--soft)"><b>5.5</b>地に灰</li><li style="background:var(--card);color:var(--soft)"><b>6.2</b>白に灰</li><li style="background:var(--green);color:var(--on-green)"><b>8.3</b>緑に白</li><li style="background:var(--green);color:var(--green-soft)"><b>6.4</b>緑に緑の上の補足</li><li style="background:var(--ink);color:var(--on-green)"><b>16.8</b>墨に白</li><li style="background:var(--select);color:var(--ink)"><b>13.2</b>選択に墨</li></ul></section>
+<section class="part" id="type"><h2>文字</h2><ul class="types"><li><span style="font-size:var(--text-top);font-weight:700">貢献度を算出する</span><small><code>--text-top</code>33〜52px<br>トップの見出し</small></li><li><span style="font-size:var(--text-score);font-weight:800">204,000点</span><small><code>--text-score</code>38〜60px<br>計算した点</small></li><li><span style="font-size:var(--text-3xl);font-weight:700">計算方法</span><small><code>--text-3xl</code>36px<br>文章のページの見出し、結果の点</small></li><li><span style="font-size:var(--text-2xl);font-weight:700">OSSの記事の執筆者</span><small><code>--text-2xl</code>28px<br>スクリプトの見出し</small></li><li><span style="font-size:var(--text-xl);font-weight:700">使い方</span><small><code>--text-xl</code>24px<br>節の見出し</small></li><li><span style="font-size:var(--text-l);font-weight:700">1. 記録を集める</span><small><code>--text-l</code>20px<br>小さな見出し、数字</small></li><li><span style="font-size:var(--text-m);font-weight:400">誰がどれだけ貢献したかが、点数で分かります。</span><small><code>--text-m</code>16px<br>本文、名前</small></li><li><span style="font-size:var(--text-s);font-weight:400">計算方法をすべて見る</span><small><code>--text-s</code>14px<br>リンク、サイドバー、計算式</small></li><li><span style="font-size:var(--text-xs);font-weight:400">いいね、ブックマーク、文字数</span><small><code>--text-xs</code>13px<br>補足</small></li></ul></section>
+<section class="part" id="shape"><h2>角丸と余白</h2><ul class="rounds"><li><i style="border-radius:var(--round-s)"></i><b>文章の中のコード</b><code>--round-s</code><code>5px</code></li><li><i style="border-radius:var(--round-m)"></i><b>ボタン、入力欄</b><code>--round-m</code><code>10px</code></li><li><i style="border-radius:var(--round-l)"></i><b>カード</b><code>--round-l</code><code>14px</code></li><li><i style="border-radius:var(--round-full)"></i><b>絞り込み、バー</b><code>--round-full</code><code>99px</code></li></ul><div class="table"><table><thead><tr><th>場所</th><th>広い</th><th>狭い</th></tr></thead><tbody><tr><th>画面の左右</th><td>28px</td><td>16px</td></tr><tr><th>節と節の間</th><td>52px</td><td>40px</td></tr><tr><th>2列の間</th><td>28px</td><td>縦に並べて24px</td></tr><tr><th>結果の順位と内訳の間</th><td>16px</td><td>どちらか1つを出す</td></tr><tr><th>計算のカードの内側</th><td>28px</td><td>18px</td></tr></tbody></table></div></section>
+<section class="part" id="layout"><h2>幅と並び方</h2><p>どのページも、左端から右端まで使う。トップだけは、中身を1,280pxまでにする。中身の幅が700px以下になったら、横に並べたものを縦に並べる。</p><div class="show"><div class="frames"><figure><div class="mini wide"><i></i><div><u></u><s></s></div></div><figcaption><b>901px以上</b>サイドバーは252px。リンクはヘッダーに並べる</figcaption></figure><figure><div class="mini mid"><i></i><div><u></u><s></s></div></div><figcaption><b>561〜900px</b>サイドバーは196px。リンクはメニューにしまう</figcaption></figure><figure><div class="mini phone"><i></i><div><s></s></div></div><figcaption><b>560px以下</b>サイドバーは出さず、一覧へ戻るリンクを出す</figcaption></figure></div></div></section>
+<section class="part"><h2>部品</h2></section>
+<section class="spec" id="header"><h3>ヘッダーとフッター</h3><p>同じリンクを、同じ順に置く。</p><div class="show bare"><div class="page"><header><a class="brand" href="design-patterns.ja.html#/"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0b5a3c"></rect><path d="M18 9.5h-7.5V25M10.5 17.25H17" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="25" cy="8" r="3.5" fill="#ffd84d"></circle></svg>find-contrib</a><button class="more" aria-expanded="false" aria-label="メニュー"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></button><nav class="links" aria-label="ヘッダー"><a href="design-patterns.ja.html#/method">計算方法</a><a href="design-patterns.ja.html#/about">無料主義との関係</a><a href="design-patterns.ja.html#/contact">問い合わせ</a><a href="design-patterns.ja.html#/privacy">プライバシーポリシー</a><a href="https://points.freeism.app/">Points</a><a href="https://github.com/yuichisugio/freeism">GitHub</a><a href="design-patterns.ja.html#/en/" lang="en">English</a></nav></header><footer><a class="brand" href="design-patterns.ja.html#/"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0b5a3c"></rect><path d="M18 9.5h-7.5V25M10.5 17.25H17" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="25" cy="8" r="3.5" fill="#ffd84d"></circle></svg>find-contrib</a><nav class="links" aria-label="フッター"><a href="design-patterns.ja.html#/method">計算方法</a><a href="design-patterns.ja.html#/about">無料主義との関係</a><a href="design-patterns.ja.html#/contact">問い合わせ</a><a href="design-patterns.ja.html#/privacy">プライバシーポリシー</a><a href="https://points.freeism.app/">Points</a><a href="https://github.com/yuichisugio/freeism">GitHub</a><a href="design-patterns.ja.html#/en/" lang="en">English</a></nav></footer></div></div></section><section class="spec" id="header-phone"><h3>狭い画面のヘッダー</h3><p>メニューを押すとリンクが開く。</p><div class="show "><div class="stage narrow"><div class="page"><header><a class="brand" href="design-patterns.ja.html#/"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0b5a3c"></rect><path d="M18 9.5h-7.5V25M10.5 17.25H17" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="25" cy="8" r="3.5" fill="#ffd84d"></circle></svg>find-contrib</a><button class="more" aria-expanded="false" aria-label="メニュー"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></button><nav class="links" aria-label="ヘッダー"><a href="design-patterns.ja.html#/method">計算方法</a><a href="design-patterns.ja.html#/about">無料主義との関係</a><a href="design-patterns.ja.html#/contact">問い合わせ</a><a href="design-patterns.ja.html#/privacy">プライバシーポリシー</a><a href="https://points.freeism.app/">Points</a><a href="https://github.com/yuichisugio/freeism">GitHub</a><a href="design-patterns.ja.html#/en/" lang="en">English</a></nav></header></div></div></div></section><section class="spec" id="sidebar"><h3>サイドバー</h3><p>画面の左端に置き、下まで伸ばす。計算方法のページでは目次に使う。</p><div class="show "><nav class="side" aria-label="スクリプト"><div><h2>人</h2><ul><li><a href="design-patterns.ja.html#/scripts/dev"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="5" r="2.5"></circle><circle cx="6" cy="19" r="2.5"></circle><circle cx="18" cy="8" r="2.5"></circle><path d="M6 7.5v9M18 10.5c0 4-6 3-11 6.500"></path></svg>特定のOSSの開発者</a></li><li><a href="design-patterns.ja.html#/scripts/writer" aria-current="page"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.500L16 4.500l3.500 3.500L8.500 19zM13.500 7l3.500 3.500"></path></svg>OSSの記事の執筆者</a></li><li><a href="design-patterns.ja.html#/scripts/ranking"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"></circle><path d="M3.500 12h17M12 3.500c5 5 5 12 0 17c-5-5-5-12 0-17"></path></svg>OSS全体の貢献者</a></li></ul><h2>OSS</h2><ul><li><a href="design-patterns.ja.html#/scripts/dependency"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500l8-4.500M12 12v9"></path></svg>開発で使っているOSS</a></li><li><a href="design-patterns.ja.html#/scripts/popular"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500v11M7.500 10.500l4.500 4.500l4.500-4.500M4 20h16"></path></svg>広く使われているOSS</a></li></ul></div></nav></div></section><section class="spec" id="lead"><h3>問いと答え</h3><p>答えは2行までにする。</p><div class="show "><div class="lead"><h1>貢献度を算出する</h1><dl><div><dt>何ができる？</dt><dd>誰がどれだけ貢献したかが、点数で分かります。</dd></div><div><dt>どう計算する？</dt><dd>GitHubやZennなどの記録を、スクリプトが決まった式に当てはめます。</dd></div><div><dt>点は何に使う？</dt><dd>Pointsに登録できます。ほかの方法で決めた点も登録できます。</dd></div></dl></div></div></section><section class="spec" id="flow"><h3>流れ</h3><p>記録が点になり、Pointsに入るまでを左から右へ並べる。</p><div class="show "><ol class="flow">
+    <li><h2>1. 記録を集める</h2><div class="line"><span>aliceの記事<small>いいね10、ブックマーク4、文章3,000字</small></span></div><div class="line"><span>aliceの記事<small>いいね4、ブックマーク2、文章1,200字</small></span></div><div class="line"><span>erinの記事<small>いいね6、ブックマーク3、文章5,000字</small></span></div></li>
+    <li><h2>2. 点を計算する</h2><div class="line"><span>いいね 10</span><b> 5</b></div><div class="line"><span>ブックマーク 4</span><b>× 4</b></div><div class="line"><span>文章 3,000字</span><b>× 30</b></div><div class="line"><span>時期 250日目</span><b>× 340</b></div><div class="line sum"><span>記事の点</span><b>204,000点</b></div></li>
+    <li><h2>3. Pointsに登録する</h2><div class="line sum"><span>alice</span><b>220,291点</b></div><div class="line sum"><span>erin</span><b>153,225点</b></div></li>
+  </ol></div></section><section class="spec" id="rows"><h3>スクリプトの一覧</h3><p>人とOSSに分ける。行のどこを押しても開く。</p><div class="show "><div class="two"><div><h3>人</h3><ul class="rows"><li><a href="design-patterns.ja.html#/scripts/dev"><span class="mark"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="5" r="2.5"></circle><circle cx="6" cy="19" r="2.5"></circle><circle cx="18" cy="8" r="2.5"></circle><path d="M6 7.5v9M18 10.5c0 4-6 3-11 6.500"></path></svg></span><span><b>特定のOSSの開発者</b><small>コミット、レビュー、Issue、スターなど</small></span><svg class="next" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7l-7 7"></path></svg></a></li><li><a href="design-patterns.ja.html#/scripts/writer"><span class="mark"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.500L16 4.500l3.500 3.500L8.500 19zM13.500 7l3.500 3.500"></path></svg></span><span><b>OSSの記事の執筆者</b><small>Zennの記事の、いいね、ブックマーク、文字数</small></span><svg class="next" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7l-7 7"></path></svg></a></li><li><a href="design-patterns.ja.html#/scripts/ranking"><span class="mark"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"></circle><path d="M3.500 12h17M12 3.500c5 5 5 12 0 17c-5-5-5-12 0-17"></path></svg></span><span><b>OSS全体の貢献者</b><small>10言語の主要なOSSでの、コミットなど</small></span><svg class="next" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7l-7 7"></path></svg></a></li></ul></div><div><h3>OSS</h3><ul class="rows"><li><a href="design-patterns.ja.html#/scripts/dependency"><span class="mark"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500l8-4.500M12 12v9"></path></svg></span><span><b>開発で使っているOSS</b><small>使う人が付けた、項目ごとの評価</small></span><svg class="next" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7l-7 7"></path></svg></a></li><li><a href="design-patterns.ja.html#/scripts/popular"><span class="mark"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500v11M7.500 10.500l4.500 4.500l4.500-4.500M4 20h16"></path></svg></span><span><b>広く使われているOSS</b><small>npmの利用数、GitHubのスター</small></span><svg class="next" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7l-7 7"></path></svg></a></li></ul></div></div></div></section><section class="spec" id="play"><h3>計算</h3><p>バーか数字を動かすと、点が変わる。変わった行だけを光らせる。</p><div class="show "><div class="play"><div class="total" aria-live="polite"><span>記事を書いた</span><output>204,000<small>点</small></output></div><div class="inputs"><div class="field"><label for="likes">いいね</label><span class="number"><input id="likes" type="number" inputmode="numeric" min="0" max="100" value="10" data-key="likes"><span></span></span><input type="range" min="0" max="100" value="10" style="--fill:10%" data-key="likes" aria-label="いいね"></div><div class="field"><label for="marks">ブックマーク</label><span class="number"><input id="marks" type="number" inputmode="numeric" min="0" max="100" value="4" data-key="marks"><span></span></span><input type="range" min="0" max="100" value="4" style="--fill:4%" data-key="marks" aria-label="ブックマーク"></div><div class="field"><label for="letters">文章</label><span class="number"><input id="letters" type="number" inputmode="numeric" min="0" max="10000" value="3000" data-key="letters"><span>字</span></span><input type="range" min="0" max="10000" value="3000" style="--fill:30%" data-key="letters" aria-label="文章"></div><div class="field"><label for="day">OSSが作られてから</label><span class="number"><input id="day" type="number" inputmode="numeric" min="0" max="3650" value="250" data-key="day"><span>日目</span></span><input type="range" min="0" max="3650" value="250" style="--fill:6.8493150684931505%" data-key="day" aria-label="OSSが作られてから"></div></div><div class="calc"><ul><li class=""><span>いいね</span><span>10 × 0.5</span><b> 5</b></li><li class=""><span>ブックマーク</span><span>4 × 1</span><b>× 4</b></li><li class=""><span>文章</span><span>3,000 × 0.01</span><b>× 30</b></li><li class=""><span>時期</span><span>365 − 250 × 0.1</span><b>× 340</b></li></ul></div></div></div></section><section class="spec" id="choose"><h3>選ぶボタン</h3><p>1つだけ選べる。2択は横につなげ、3つ以上は離して並べる。</p><div class="show "><div class="chips" role="group" aria-label="したこと"><button data-kind="commit" aria-pressed="true">コミットした</button><button data-kind="pull" aria-pressed="false">プルリクエストを出した</button><button data-kind="review" aria-pressed="false">レビューした</button><button data-kind="issue" aria-pressed="false">Issueで報告した</button><button data-kind="star" aria-pressed="false">スターを付けた</button><button data-kind="sponsor" aria-pressed="false">スポンサーになった</button></div><div class="filters"><div class="switch" role="group" aria-label="順位の対象"><button data-choose="list" data-value="people" aria-pressed="true">人</button><button data-choose="list" data-value="oss" aria-pressed="false">OSS</button></div><div class="chips" role="group" aria-label="言語"><button data-choose="language" data-value="all" aria-pressed="true">すべて</button><button data-choose="language" data-value="javascript" aria-pressed="false">JavaScript</button><button data-choose="language" data-value="python" aria-pressed="false">Python</button><button data-choose="language" data-value="java" aria-pressed="false">Java</button><button data-choose="language" data-value="dotnet" aria-pressed="false">.NET</button><button data-choose="language" data-value="php" aria-pressed="false">PHP</button><button data-choose="language" data-value="go" aria-pressed="false">Go</button><button data-choose="language" data-value="rust" aria-pressed="false">Rust</button><button data-choose="language" data-value="ruby" aria-pressed="false">Ruby</button><button data-choose="language" data-value="dart" aria-pressed="false">Dart</button><button data-choose="language" data-value="elixir" aria-pressed="false">Elixir</button></div></div></div></section><section class="spec" id="search"><h3>検索</h3><p>見つからないときは、理由を検索欄のすぐ下に出す。</p><div class="show "><div class="overview"><form class="search" role="search"><label for="login">GitHub名</label><div><input id="login" type="text" required="" autocomplete="off" autocapitalize="none" spellcheck="false" value=""><button>調べる</button></div></form><dl class="facts"><div><dt>計算した日</dt><dd>2026年12月25日</dd></div><div><dt>対象のOSS</dt><dd>198件</dd></div><div><dt>点の付いた人</dt><dd>237,905人</dd></div></dl></div><div class="unknown" role="status"><b>「example」は見つかりませんでした</b><ul><li>この見本には、上位の100人だけを入れている</li><li>活動したOSSが、対象に入っていない</li><li>コミットのメールアドレスがGitHubに登録されておらず、GitHub名と結び付かない</li><li>依頼を受けて非表示にしている、または、自動化アカウントと判定されている</li></ul></div></div></section><section class="spec" id="result"><h3>結果</h3><p>左で選ぶと、右に内訳が出る。内訳は作業ごとに分け、要素を1行ずつ並べる。</p><div class="show "><div class="split"><ol class="places"><li><a class="place" href="design-patterns.ja.html#/scripts/writer/alice" aria-current="true"><span class="rank">1</span><span><b>alice</b><small>2つの作業</small></span><b>220,291点</b></a></li><li><a class="place" href="design-patterns.ja.html#/scripts/writer/erin"><span class="rank">2</span><span><b>erin</b><small>記事を書いた</small></span><b>153,225点</b></a></li></ol><div class="detail"><a class="back" href="design-patterns.ja.html#/scripts/writer"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7l7 7"></path></svg>一覧へ戻る</a><div class="person"><div class="who"><strong>alice</strong><output>220,291<small>点</small></output></div><button class="act" data-load="0"><b class="deed"><span>記事を書いた</span><span>204,000点</span></b><span class="element"><span>いいね</span><span>10</span><b> 5</b></span><span class="element"><span>ブックマーク</span><span>4</span><b>× 4</b></span><span class="element"><span>文章</span><span>3,000字</span><b>× 30</b></span><span class="element"><span>時期</span><span>250日目</span><b>× 340</b></span></button><button class="act" data-load="1"><b class="deed"><span>記事を書いた</span><span>16,291点</span></b><span class="element"><span>いいね</span><span>4</span><b> 2</b></span><span class="element"><span>ブックマーク</span><span>2</span><b>× 2</b></span><span class="element"><span>文章</span><span>1,200字</span><b>× 12</b></span><span class="element"><span>時期</span><span>256日目</span><b>× 339.4</b></span></button></div></div></div></div></section><section class="spec" id="usage"><h3>使い方</h3><p>2つを同じ高さにする。長いプロンプトは中でスクロールする。</p><div class="show "><div class="two even"><div><h3>AIを試してもらう</h3><div class="prompt"><pre tabindex="0">OSSへの貢献度を算出するスクリプト集「find-contrib」の「OSSの記事の執筆者」で、点を計算してください。
+
+最初に、評価するOSSの名前、そのリポジトリが作られた日、評価する月を私に聞いてください。
+
+手順
+1. 取得する：git clone https://github.com/yuichisugio/freeism.git
+2. フォルダを開く：cd freeism/projects/find-contrib/src/article-writer-contrib
+3. 道具を入れる：brew install gh jq
+4. ログインする：gh auth login
+5. 対象を用意する：open config.json
+6. 計算する：./main.sh --month 2026-12 &amp;&amp; ls results
+
+守ること
+・コマンドの中の名前や日付は、私の答えに置き換える
+・道具を入れる前に、私に確認する
+・ログインが必要なら、私に頼む
+・Mac以外では、その環境に合うコマンドに置き換える
+
+点の決まり
+・記事1本の点は、いいね × ブックマーク × 文章 × 時期。全部足すと、その人の点
+・いいね：1つにつき0.5。最低1
+・ブックマーク：1つにつき1。最低1
+・文章：100字につき1。最低1
+・時期：OSSが作られた日は365。1日ごとに0.1ずつ下がる。最低1
+
+終わったら
+・点の高い順に、名前と点を表にする
+・1位は、何をして何点になったかを、計算と一緒に説明する
+・Pointsに登録するCSVの場所を伝える
+・失敗したら、結果を作らずに、エラーの内容を伝える</pre><button data-copy="">プロンプトをコピー</button></div></div><div><h3>自分で計算する</h3><ol class="steps"><li><span>1. 取得する</span><button data-copy="" aria-label="取得するのコマンドをコピー">コピー</button><pre>git clone https://github.com/yuichisugio/freeism.git</pre></li><li><span>2. フォルダを開く</span><button data-copy="" aria-label="フォルダを開くのコマンドをコピー">コピー</button><pre>cd freeism/projects/find-contrib/src/article-writer-contrib</pre></li><li><span>3. 道具を入れる</span><button data-copy="" aria-label="道具を入れるのコマンドをコピー">コピー</button><pre>brew install gh jq</pre></li><li><span>4. ログインする</span><button data-copy="" aria-label="ログインするのコマンドをコピー">コピー</button><pre>gh auth login</pre></li><li><span>5. 対象を用意する</span><button data-copy="" aria-label="対象を用意するのコマンドをコピー">コピー</button><pre>open config.json</pre></li><li><span>6. 計算する</span><button data-copy="" aria-label="計算するのコマンドをコピー">コピー</button><pre>./main.sh --month 2026-12 &amp;&amp; ls results</pre></li></ol></div></div></div></section><section class="spec" id="prose"><h3>文章のページ</h3><p>式は緑の面、数字は表、説明は白いカードに置く。</p><div class="show "><div class="prose"><div class="formula"><p>活動の点 = 種類 × 時期 × 量 × 反応 × 結果 × 速さ</p></div><div class="table" tabindex="0"><table><thead><tr><th scope="col">活動</th><th scope="col">種類</th><th scope="col">時期</th><th scope="col">量</th><th scope="col">反応</th><th scope="col">結果</th><th scope="col">速さ</th></tr></thead><tbody><tr><th scope="row">スポンサーになった</th><td>100</td><td>365から</td><td>–</td><td>–</td><td>–</td><td>–</td></tr><tr><th scope="row">コミットした</th><td>6</td><td>365から</td><td>文章、行</td><td>–</td><td>–</td><td>–</td></tr><tr><th scope="row">レビューした</th><td>5</td><td>365から</td><td>文章、行</td><td>あり</td><td>–</td><td>15から</td></tr><tr><th scope="row">リリースした</th><td>5</td><td>365から</td><td>文章</td><td>あり</td><td>–</td><td>–</td></tr><tr><th scope="row">プルリクエストの状態を変えた</th><td>5</td><td>365から</td><td>文章、行</td><td>–</td><td>–</td><td>15から</td></tr><tr><th scope="row">Issueの状態を変えた</th><td>5</td><td>365から</td><td>文章</td><td>–</td><td>–</td><td>15から</td></tr><tr><th scope="row">プルリクエストを出した</th><td>1</td><td>365から</td><td>文章 + 1</td><td>あり</td><td>–</td><td>–</td></tr><tr><th scope="row">Issueで報告した</th><td>1</td><td>365から</td><td>文章</td><td>あり</td><td>解決で3</td><td>–</td></tr><tr><th scope="row">Discussionに回答した</th><td>1</td><td>365から</td><td>文章</td><td>あり</td><td>–</td><td>15から</td></tr><tr><th scope="row">Discussionを始めた</th><td>1</td><td>1,825から</td><td>文章</td><td>あり</td><td>–</td><td>1.5から</td></tr><tr><th scope="row">コメントした</th><td>1</td><td>1,825から</td><td>文章</td><td>あり</td><td>–</td><td>–</td></tr><tr><th scope="row">ラベルを付けた</th><td>1</td><td>365から</td><td>–</td><td>–</td><td>–</td><td>1.5から</td></tr><tr><th scope="row">担当を割り当てた</th><td>1</td><td>365から</td><td>–</td><td>–</td><td>–</td><td>1.5から</td></tr><tr><th scope="row">スターを付けた</th><td>1</td><td>365から</td><td>–</td><td>–</td><td>–</td><td>–</td></tr><tr><th scope="row">フォークした</th><td>1</td><td>365から</td><td>–</td><td>–</td><td>–</td><td>–</td></tr><tr><th scope="row">ウォッチした</th><td>1</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr><tr><th scope="row">リアクションした</th><td>0.1</td><td>1,825から</td><td>–</td><td>–</td><td>–</td><td>2.5から</td></tr></tbody></table></div><ul class="items"><li>時間</li><li>費用</li><li>人手</li><li>安全性</li><li>後方互換性</li><li>文書</li><li>性能</li><li>拡張性</li><li>運営体制</li><li>ライセンス</li><li>導入しやすさ</li><li>組み込みやすさ</li><li>保守しやすさ</li><li>テストしやすさ</li><li>監視しやすさ</li><li>バックアップしやすさ</li><li>復旧しやすさ</li></ul><ul class="rows"><li><a href="https://github.com/yuichisugio/freeism/issues/new?template=08-ranking-correction.md"><span><b>点や判定の間違いを報告する</b><small>GitHub名、OSS、今の内容、正しい内容、確かめられるURL</small></span><svg class="next" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7l-7 7"></path></svg></a></li><li><a href="https://github.com/yuichisugio/freeism/issues/new?template=04-bug-find-contrib.md"><span><b>スクリプトの不具合を報告する</b><small>スクリプト名、コマンド、期待した結果と実際の結果、使っている環境</small></span><svg class="next" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7l-7 7"></path></svg></a></li><li><a href="https://github.com/yuichisugio/freeism/issues/new?template=09-ranking-formula.md"><span><b>計算式の改善案を出す</b><small>変える式、理由、同じ入力で計算した今の結果との比較</small></span><svg class="next" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7l-7 7"></path></svg></a></li><li><a href="https://github.com/yuichisugio/freeism/issues/new?template=06-feature-request.md"><span><b>スクリプトの追加や機能を提案する</b><small>評価したい貢献、使えるデータ、計算の案</small></span><svg class="next" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7l-7 7"></path></svg></a></li></ul><div class="cards"><section><h2>find-contribの役割</h2><p>貢献を評価するには、誰が何をしたかを集めて、点にする方法が必要です。find-contribは、その計算をするスクリプトを集めたものです。そのまま使うことも、式や重みを変えて使うこともできます。</p></section>
+  <section><h2>OSSから始める理由</h2><p>OSSは、無料で使われ、多くの人の役に立っています。作業の記録も公開されているので、誰がどれだけ関わったかを、誰でも確かめられます。</p></section>
+  <section><h2>点の見方</h2><p>無料主義では、1つの作業を、いくつもの視点から評価します。ここにあるスクリプトは、それぞれが1つの視点です。点の低さは、貢献の小ささを意味しません。違うスクリプトの点は、式が違うので比べられません。粗い部分は、<a href="design-patterns.ja.html#/method/weaknesses">既知の弱点</a>にまとめています。</p></section>
+  <section><h2>Pointsとの関係</h2><p><a href="https://points.freeism.app/">Points</a>は、評価に応じてポイントを付与し、残高を管理するためのサービスで、開発を続けています。スクリプトで出した点は、Pointsに登録する貢献度の例として使えます。このサイトの点が、自動で登録されることはありません。Pointsには、ほかの方法で決めた貢献度も登録できます。</p></section></div></div></div></section>
+<section class="part" id="states"><h2>状態</h2><div class="states"><div><small>ふつう</small><ul class="rows"><li><a href="#states" style=""><span class="mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.500L16 4.500l3.500 3.500L8.500 19zM13.500 7l3.500 3.500"/></svg></span><span><b>OSSの記事の執筆者</b><small>いいね、ブックマーク</small></span></a></li></ul></div><div><small>カーソル</small><ul class="rows"><li><a href="#states" style="background:var(--hover)"><span class="mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.500L16 4.500l3.500 3.500L8.500 19zM13.500 7l3.500 3.500"/></svg></span><span><b>OSSの記事の執筆者</b><small>いいね、ブックマーク</small></span></a></li></ul></div><div><small>選んだ</small><ul class="rows"><li><a href="#states" style="background:var(--select)"><span class="mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.500L16 4.500l3.500 3.500L8.500 19zM13.500 7l3.500 3.500"/></svg></span><span><b>OSSの記事の執筆者</b><small>いいね、ブックマーク</small></span></a></li></ul></div><div><small>フォーカス</small><ul class="rows"><li><a href="#states" style="outline:3px solid var(--green);outline-offset:-4px"><span class="mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.500L16 4.500l3.500 3.500L8.500 19zM13.500 7l3.500 3.500"/></svg></span><span><b>OSSの記事の執筆者</b><small>いいね、ブックマーク</small></span></a></li></ul></div></div><div class="states"><div><small>ふつう</small><div class="search"><button style="">調べる</button></div></div><div><small>カーソル</small><div class="search"><button style="background:var(--green-dark)">調べる</button></div></div><div><small>フォーカス</small><div class="search"><button style="outline:3px solid var(--green);outline-offset:2px">調べる</button></div></div><div><small>薄いボタン</small><div class="steps"><button style="">コピー</button></div></div><div><small>カーソル</small><div class="steps"><button style="background:var(--select)">コピー</button></div></div></div><p style="margin-top:20px">すべての操作は、キーボードでもできるようにする。動きを減らす設定の人には、光らせる動きを出さない。</p></section>
+<section class="part" id="words"><h2>言葉</h2><div class="table"><table class="words"><thead><tr><th>決まり</th><th>例</th></tr></thead><tbody><tr><th>スクリプトの名前は、評価する相手にする</th><td>特定のOSSの開発者、OSSの記事の執筆者、OSS全体の貢献者</td></tr><tr><th>ボタンは、押すと起きることを書く</th><td>調べる、プロンプトをコピー</td></tr><tr><th>見出しは、1つの言葉か短い文にする</th><td>使い方、記録を集める</td></tr><tr><th>点には、3桁ごとの区切りと単位を付ける</th><td>204,000点、204,000 pts</td></tr><tr><th>見れば分かることは、文章で説明しない</th><td>「いいねは半分にして数えます」ではなく、10 × 0.5 と見せる</td></tr></tbody></table></div></section>
+</div></div></main></div></div></div>
+
+<script>
+{
+// 見本と同じ操作のうち、この文書で試せるもの。
+const play = document.querySelector(".play");
+const format = (value) => value.toLocaleString("ja-JP", { maximumFractionDigits: 2 });
+/** 記事の点を計算し、値が変わった行だけを描き直して光らせる。 */
+const draw = () => {
+  const [likes, marks, letters, day] = [...play.querySelectorAll("input[type='range']")].map(({ value }) => Number(value));
+  const least = (count, weight) => (count * weight < 1 ? ["最低 1", 1] : [`${format(count)} × ${weight}`, count * weight]);
+  const rows = [least(likes, 0.5), least(marks, 1), least(letters, 0.01), [`365 − ${format(day)} × 0.1`, Math.max((3650 - day) * 0.1, 1)]];
+  const point = rows.reduce((product, [, value]) => product * value, 1);
+  play.querySelector("output").firstChild.data = format(point > 100 ? Math.round(point) : Math.round(point * 100) / 100);
+  play.querySelectorAll(".calc li").forEach((row, index) => {
+    const [work, value] = rows[index];
+    const text = `${index ? "× " : ""}${format(value)}`;
+    row.classList.toggle("changed", row.lastElementChild.textContent.trim() !== text);
+    row.children[1].textContent = work;
+    row.lastElementChild.textContent = text;
+  });
+};
+play.addEventListener("input", ({ target }) => {
+  const value = Math.min(Math.max(Number(target.value), 0), Number(target.max));
+  const field = target.closest(".field");
+  field.querySelectorAll("input").forEach((input) => { if (input !== target) input.value = value; });
+  field.querySelector("input[type='range']").style = `--fill:${(value / target.max) * 100}%`;
+  draw();
+});
+document.addEventListener("click", ({ target }) => {
+  const button = target.closest("button");
+  if (!button) return;
+  if (button.matches(".more")) button.setAttribute("aria-expanded", String(button.ariaExpanded === "false"));
+  if (button.matches("[aria-pressed]")) [...button.parentElement.children].forEach((one) => one.setAttribute("aria-pressed", String(one === button)));
+  if (button.matches("[data-copy]")) navigator.clipboard.writeText(button.parentElement.querySelector("pre").textContent).then(() => { const label = button.textContent; button.textContent = "コピーした"; setTimeout(() => { button.textContent = label; }, 1500); });
+});
+document.addEventListener("submit", (event) => event.preventDefault());
+}
+</script>
+</body>
+</html>

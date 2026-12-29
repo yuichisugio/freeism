@@ -1,0 +1,940 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>find-contrib 画面の見本</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%230b5a3c%22/%3E%3Cpath d=%22M18 9.5h-7.5V25M10.5 17.25H17%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%223.2%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%2225%22 cy=%228%22 r=%223.5%22 fill=%22%23ffd84d%22/%3E%3C/svg%3E">
+<style>
+*, *::before, *::after { box-sizing: border-box; min-width: 0; }
+:root {
+  color-scheme: light;
+  /* 色 */
+  --green: #0b5a3c;
+  --green-dark: #084a31;
+  --green-light: #2f8a63;
+  --green-line: #3d7c63;
+  --green-soft: #d5e6dc;
+  --on-green: #fff;
+  --ink: #14201a;
+  --soft: #55645b;
+  --back: #edf2ed;
+  --card: #fff;
+  --line: #dbe3dc;
+  --hover: #f4f8f4;
+  --select: #d9e8dd;
+  /* 文字 */
+  --sans: "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif;
+  --mono: ui-monospace, Menlo, Consolas, monospace;
+  --text-xs: 13px;
+  --text-s: 14px;
+  --text-m: 16px;
+  --text-l: 20px;
+  --text-xl: 24px;
+  --text-2xl: 28px;
+  --text-3xl: 36px;
+  --text-top: clamp(33px, 4.6cqw, 52px);
+  --text-score: clamp(38px, 5cqw, 60px);
+  /* 角丸 */
+  --round-s: 5px;
+  --round-m: 10px;
+  --round-l: 14px;
+  --round-full: 99px;
+}
+body { display: flex; flex-direction: column; height: 100dvh; margin: 0; background: #9aa39d; color: var(--ink); font-family: var(--sans); }
+button, input { font: inherit; color: inherit; }
+button { padding: 0; border: 0; background: none; text-align: inherit; cursor: pointer; }
+[hidden] { display: none !important; }
+h1, h2, h3, p, ul, ol, pre { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+
+.stage { container: stage / inline-size; flex: 1; width: 100%; min-height: 0; margin-inline: auto; overflow-y: auto; background: var(--back); }
+
+/* --------------------------------------------------
+   アプリの骨組み
+-------------------------------------------------- */
+.app { min-height: 100%; line-height: 1.55; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.app :focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+.app svg { flex: none; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.app h2 { font-size: var(--text-l); line-height: 1.4; }
+
+.mark { display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--round-m); background: var(--green); color: var(--on-green); }
+
+/* トップの説明 */
+.lead { margin: 44px 0 34px; font-size: var(--text-m); line-height: 1.85; }
+.lead :is(p, dd) { word-break: auto-phrase; }
+.lead h1 { font-size: var(--text-top); line-height: 1.3; }
+.lead dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 34px; margin: 22px 0 0; }
+.lead dd { margin: 0; font-size: var(--text-m); }
+.lead dt { margin-bottom: 4px; font-size: var(--text-l); font-weight: 700; }
+
+/* 流れ：記録が点になり、Pointsに入るまで */
+.flow { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 34px; }
+.flow > li { position: relative; padding: 22px; border-radius: var(--round-l); background: var(--card); }
+.flow > li:nth-child(2) { background: var(--green); color: var(--on-green); }
+.flow > li + li::before { position: absolute; top: 50%; left: -26px; width: 14px; height: 14px; border: solid var(--ink); border-width: 3px 3px 0 0; content: ""; transform: translateY(-50%) rotate(45deg); }
+.flow h2 { margin-bottom: 12px; font-size: var(--text-l); }
+.flow .line { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
+.flow > li:nth-child(2) .line { border-color: var(--green-line); }
+.flow .line small { display: block; color: var(--soft); font-size: var(--text-xs); }
+.flow .line b { flex: none; }
+.flow .sum { font-size: var(--text-l); }
+
+/* トップとスクリプトで同じ見出しと2列 */
+.part { padding-top: 52px; }
+.part > h2 { margin-bottom: 18px; font-size: var(--text-xl); }
+.part h3 { margin: 0 0 9px 4px; font-size: var(--text-m); }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+
+/* スクリプトの一覧 */
+.rows { overflow: hidden; background: var(--card); border-radius: var(--round-l); }
+.rows li + li { border-top: 1px solid var(--line); }
+.rows a { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 15px; align-items: center; padding: 17px 16px; text-decoration: none; }
+.rows a[aria-current] { background: var(--select); }
+.rows a:hover { background: var(--hover); }
+.rows a:active { background: var(--select); }
+.rows a:focus-visible { outline-offset: -4px; }
+.rows b { display: block; font-size: var(--text-m); line-height: 1.45; word-break: auto-phrase; text-wrap: balance; }
+.rows small { display: block; color: var(--soft); font-size: var(--text-xs); word-break: auto-phrase; }
+.rows .next { width: 18px; color: var(--soft); }
+
+/* 使い方 */
+.prompt { overflow: hidden; background: var(--card); border-radius: var(--round-l); }
+.prompt pre { padding: 18px 20px; overflow-y: auto; font: var(--text-s)/1.75 var(--sans); white-space: pre-wrap; }
+.prompt button { display: block; width: calc(100% - 28px); margin: 14px; padding: 13px; border-radius: var(--round-m); background: var(--green); color: var(--on-green); font-weight: 700; text-align: center; }
+.prompt button:hover { background: var(--green-dark); }
+.steps { overflow: hidden; background: var(--card); border-radius: var(--round-l); }
+.steps li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 10px; align-items: center; padding: 9px 10px 11px 16px; }
+.steps li + li { border-top: 1px solid var(--line); }
+.steps span { font-size: var(--text-m); font-weight: 700; }
+.steps pre { grid-column: 1 / -1; font: var(--text-xs)/1.6 var(--mono); white-space: pre-wrap; }
+.steps button { min-width: 7em; padding: 6px 10px; border-radius: var(--round-m); background: var(--back); font-size: var(--text-xs); text-align: center; }
+.steps button:hover { background: var(--select); }
+
+.chips { position: relative; display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.chips button { padding: 9px 16px; border-radius: var(--round-full); background: var(--card); font-size: var(--text-s); }
+.chips button:hover { background: var(--select); }
+.chips button[aria-pressed="true"] { background: var(--ink); color: var(--on-green); font-weight: 700; }
+
+/* 数字を動かすと、点と計算が変わる */
+.play { display: grid; grid-template: "inputs total" auto "inputs calc" 1fr / minmax(0, 1.15fr) minmax(0, 1fr); background: var(--card); border-radius: var(--round-l); }
+.inputs { grid-area: inputs; display: grid; align-content: start; gap: 24px; padding: 28px; }
+.field { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; }
+.field > label { font-weight: 700; }
+.number { display: flex; align-items: baseline; padding: 6px 12px; border-radius: var(--round-m); background: var(--back); }
+.number:focus-within { outline: 3px solid var(--green); }
+.number input { width: 5em; padding: 0; border: 0; outline: 0; background: none; font-size: var(--text-l); font-weight: 700; text-align: right; appearance: textfield; }
+.number input::-webkit-inner-spin-button { appearance: none; }
+.number span:not(:empty) { margin-left: 5px; font-size: var(--text-s); }
+input[type="range"] { grid-column: 1 / -1; width: 100%; height: 32px; margin: 0; background: none; appearance: none; cursor: grab; touch-action: pan-y; }
+input[type="range"]:active { cursor: grabbing; }
+input[type="range"]::-webkit-slider-runnable-track { height: 8px; border-radius: var(--round-full); background: linear-gradient(to right, var(--green) var(--fill), var(--line) var(--fill)); }
+input[type="range"]::-moz-range-track { height: 8px; border-radius: var(--round-full); background: linear-gradient(to right, var(--green) var(--fill), var(--line) var(--fill)); }
+input[type="range"]::-webkit-slider-thumb { width: 28px; height: 28px; margin-top: -10px; border: 4px solid var(--green); border-radius: 50%; background: var(--card); appearance: none; }
+input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 4px solid var(--green); border-radius: 50%; background: var(--card); }
+.switch { display: flex; padding: 3px; border-radius: var(--round-m); background: var(--back); }
+.switch button { padding: 7px 14px; border-radius: calc(var(--round-m) - 3px); font-size: var(--text-s); }
+.switch button[aria-pressed="true"] { background: var(--green); color: var(--on-green); font-weight: 700; }
+.total { grid-area: total; padding: 24px 28px 8px; border-radius: 0 var(--round-l) 0 0; background: var(--green); color: var(--on-green); }
+.total output { display: block; font-size: var(--text-score); font-weight: 800; line-height: 1.2; white-space: nowrap; }
+.calc { grid-area: calc; padding: 8px 18px 20px; border-radius: 0 0 var(--round-l); background: var(--green); color: var(--on-green); }
+.calc li { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(5.2em, max-content); gap: 12px; align-items: baseline; padding: 11px 10px; }
+.calc li + li { border-top: 1px solid var(--green-line); }
+.calc span + span { color: var(--green-soft); font-size: var(--text-s); }
+.calc b { font-size: var(--text-l); text-align: right; white-space: nowrap; }
+.calc .changed { animation: changed 0.6s; }
+@keyframes changed { from { background: var(--green-light); } }
+
+/* 結果：検索と絞り込み */
+.overview { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 18px 34px; padding: 20px 24px; border-radius: var(--round-l); background: var(--card); }
+.search { flex: 1 1 300px; }
+.search label { display: block; margin-bottom: 6px; font-weight: 700; }
+.search div { display: flex; gap: 8px; }
+.search input { flex: 1; padding: 11px 14px; border: 0; border-radius: var(--round-m); background: var(--back); font-size: var(--text-m); }
+.search button { flex: none; padding: 11px 20px; border-radius: var(--round-m); background: var(--green); color: var(--on-green); font-weight: 700; }
+.search button:hover { background: var(--green-dark); }
+.facts { display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 0; }
+.facts dt { color: var(--soft); font-size: var(--text-xs); }
+.facts dd { margin: 0; font-size: var(--text-m); font-weight: 700; }
+.filters { display: flex; gap: 14px; align-items: center; margin: 18px 0 14px; }
+.filters .switch { flex: none; background: var(--card); }
+.filters .chips { flex-wrap: nowrap; margin: 0; padding: 3px; overflow-x: auto; scrollbar-width: thin; }
+.filters .chips button { flex: none; padding-inline: 13px; }
+
+/* 結果：順位の行 */
+.places { overflow: hidden; border-radius: var(--round-l); background: var(--card); }
+.places > li + li { border-top: 1px solid var(--line); }
+.place { display: grid; grid-template-columns: 2em minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; padding: 11px 16px; color: inherit; text-decoration: none; }
+.place:hover { background: var(--hover); }
+.place:focus-visible { outline-offset: -4px; }
+.place .rank { font-size: var(--text-l); font-weight: 700; text-align: right; white-space: nowrap; }
+.place b { display: block; font-size: var(--text-m); }
+.place small { display: block; color: var(--soft); font-size: var(--text-xs); }
+
+/* 結果：1人の、作業と要素ごとの計算 */
+.person { overflow: hidden; border-radius: var(--round-l); background: var(--card); }
+.who { padding: 16px; background: var(--green); color: var(--on-green); }
+.who :is(a, strong) { color: inherit; font-size: var(--text-l); font-weight: 700; text-underline-offset: 0.2em; }
+.who a:focus-visible { outline-color: var(--card); }
+.who output { display: block; font-size: var(--text-3xl); font-weight: 800; line-height: 1.3; }
+.who ul { display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: var(--text-s); }
+.act { display: block; width: 100%; padding: 14px 16px 16px; }
+.act:hover { background: var(--hover); }
+.act:focus-visible { outline-offset: -4px; }
+.deed { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 7px; font-size: var(--text-m); }
+.deed > :last-child { flex: none; }
+.element { display: grid; grid-template-columns: 7em minmax(0, 1fr) auto; gap: 8px; padding: 3px 0; font-size: var(--text-s); }
+.element > span:first-child { color: var(--soft); }
+.element b { white-space: nowrap; }
+.others { display: flex; justify-content: space-between; gap: 12px; padding: 13px 16px; font-size: var(--text-s); }
+
+/* 結果：順位と内訳を横に並べる */
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.split .place[aria-current] { background: var(--select); }
+.split .person > * + * { border-top: 1px solid var(--line); }
+.back { display: none; }
+
+/* どのページでも使う枠 */
+.app { display: grid; grid-template-columns: minmax(0, 1fr); }
+.page { display: flex; flex-direction: column; }
+.page > :is(header, footer) { display: flex; justify-content: space-between; align-items: center; gap: 10px 24px; padding: 13px 28px; background: var(--card); }
+.page > header { border-bottom: 1px solid var(--line); }
+.page > footer { padding-block: 22px; border-top: 1px solid var(--line); }
+.page a { color: inherit; }
+.brand { display: inline-flex; flex: none; white-space: nowrap; gap: 9px; align-items: center; font-weight: 700; text-decoration: none; }
+.links { display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: var(--text-s); }
+.links a { text-decoration: none; }
+.links a[aria-current] { font-weight: 700; }
+.links a:hover { text-decoration: underline; text-underline-offset: 0.25em; }
+.app .logo { width: 28px; height: 28px; stroke: none; }
+.more { display: none; }
+main { display: flex; flex-direction: column; flex: 1; padding: 0 max(28px, (100% - 1280px) / 2) 64px; }
+main:has(> .article) { padding-inline: 28px; }
+main:has(> .tool) { padding: 0; }
+main:focus, [tabindex="-1"]:focus { outline: none; }
+
+/* 使い方：2つを同じ高さにする。長いプロンプトは、その中でスクロールする */
+.even { align-items: stretch; }
+.even > div { display: flex; flex-direction: column; }
+.even :is(.prompt, .steps) { flex: 1; }
+.prompt { display: flex; flex-direction: column; }
+.prompt pre { flex: 1 1 0; min-height: 260px; padding-bottom: 28px; mask-image: linear-gradient(to top, transparent, #000 28px); }
+
+/* スクリプトの画面 */
+.tool { display: grid; grid-template-columns: 252px minmax(0, 1fr); flex: 1; }
+.pane { container-type: inline-size; padding: 26px 28px 64px; }
+.side { border-right: 1px solid var(--line); background: var(--card); }
+.side > div { position: sticky; top: 0; padding: 10px 12px 20px; }
+.side h2 { padding: 14px 10px 5px; font-size: var(--text-xs); color: var(--soft); }
+.side a { display: flex; gap: 10px; align-items: center; padding: 10px; border-radius: var(--round-m); font-size: var(--text-s); line-height: 1.45; text-decoration: none; word-break: auto-phrase; text-wrap: balance; }
+.side a:hover { background: var(--back); }
+.side a[aria-current] { background: var(--green); color: var(--on-green); font-weight: 700; }
+.title { margin-bottom: 18px; }
+.title h1 { font-size: var(--text-2xl); line-height: 1.4; }
+.rules { margin-top: 14px; font-size: var(--text-s); }
+.rules a, .prose a:not(.rows a) { text-underline-offset: 0.2em; }
+.unknown:not(:empty) { margin-top: 12px; padding: 16px 24px; border-radius: var(--round-l); background: var(--card); }
+.unknown li { margin-top: 5px; font-size: var(--text-s); }
+.crumb { display: none; gap: 4px; align-items: center; margin-bottom: 6px; font-size: var(--text-s); text-decoration: none; }
+.crumb:hover { text-decoration: underline; text-underline-offset: 0.25em; }
+
+.app:lang(en) output small { font-size: 0.5em; }
+.app:lang(ja) output small { font-size: 1em; }
+
+/* 文章のページ */
+.article { padding-top: 26px; }
+.reading { grid-template-rows: auto 1fr; }
+.reading > h1 { padding: 26px 28px 0; }
+.reading > .pane { padding-top: 10px; }
+.reading > .side { grid-row: 1 / 3; }
+.reading > .side > div { max-height: 100dvh; overflow-y: auto; }
+.reading > .side ul ul { padding-left: 12px; color: var(--soft); }
+.cards { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-top: 22px; }
+.cards section { padding: 22px 24px 24px; border-radius: var(--round-l); background: var(--card); }
+.app .cards h2 { margin: 0 0 6px; font-size: var(--text-l); }
+.prose { font-size: var(--text-m); line-height: 1.9; }
+.article h1, .reading > h1 { margin-bottom: 14px; font-size: var(--text-3xl); line-height: 1.4; }
+.prose h2 { margin: 48px 0 12px; font-size: var(--text-xl); line-height: 1.5; scroll-margin-top: 20px; }
+.prose h3 { margin: 34px 0 10px; font-size: var(--text-l); line-height: 1.6; scroll-margin-top: 20px; }
+.prose > section:first-child h2 { margin-top: 0; }
+.prose p + :is(ul, ol):not(.rows, .items) { margin-top: 8px; }
+.prose > :is(p, ul, ol) + p, .prose section > * + p { margin-top: 12px; }
+.prose :is(ul:not(.rows, .items), ol) { padding-left: 1.5em; }
+.prose ul:not(.rows, .items) { list-style: disc; }
+.prose ol { list-style: decimal; }
+.prose :is(ul:not(.rows, .items), ol) li + li { margin-top: 6px; }
+.prose code { padding: 1px 5px; border-radius: var(--round-s); background: var(--card); font: 0.9em var(--mono); }
+.formula { margin: 16px 0; padding: 16px 22px; border-radius: var(--round-l); background: var(--green); color: var(--on-green); font-weight: 700; }
+.table { margin: 16px 0; overflow-x: auto; border-radius: var(--round-l); background: var(--card); font-size: var(--text-s); line-height: 1.6; }
+.table table { width: 100%; border-collapse: collapse; }
+.table :is(th, td) { padding: 9px 14px; text-align: left; white-space: nowrap; }
+.table thead { color: var(--soft); font-size: var(--text-xs); }
+.table thead th { font-weight: 400; }
+.table tbody tr { border-top: 1px solid var(--line); }
+.prose dl { margin: 16px 0; padding: 6px 22px; border-radius: var(--round-l); background: var(--card); }
+.prose dl div { padding: 13px 0; }
+.prose dl div + div { border-top: 1px solid var(--line); }
+.prose dt { font-weight: 700; overflow-wrap: anywhere; }
+.prose dd { margin: 0; font-size: var(--text-m); line-height: 1.8; }
+.items { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+.items li { padding: 5px 14px; border-radius: var(--round-full); background: var(--card); font-size: var(--text-s); }
+.prose details { margin-top: 8px; border-radius: var(--round-l); background: var(--card); }
+.prose summary { display: flex; justify-content: space-between; gap: 14px; padding: 13px 18px; border-radius: var(--round-l); cursor: pointer; font-size: var(--text-m); }
+.prose summary:hover { background: var(--hover); }
+.prose details .table { margin: 0; border-top: 1px solid var(--line); border-radius: 0 0 var(--round-l) var(--round-l); }
+.prose .rows { margin: 14px 0; line-height: 1.6; }
+.prose .rows a { grid-template-columns: minmax(0, 1fr) auto; }
+
+@container stage (max-width: 900px) {
+  .page > :is(header, footer) { padding-inline: 16px; }
+  .page > header { flex-wrap: wrap; padding-block: 8px; }
+  .more { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -10px; border-radius: var(--round-m); }
+  .page > header .links { display: none; }
+  .more[aria-expanded="true"] + .links { display: grid; flex-basis: 100%; gap: 0; font-size: var(--text-m); }
+  .page > header .links a { padding: 11px 0; border-top: 1px solid var(--line); }
+  .tool { grid-template-columns: 196px minmax(0, 1fr); }
+  .side > div { padding-inline: 8px; }
+  .pane { padding: 22px 20px 48px; }
+}
+@container (max-width: 700px) {
+  main, main:has(> .article) { padding: 0 16px 48px; }
+  main:has(> .tool) { padding: 0; }
+  .links { gap: 6px 18px; }
+  .lead { margin: 28px 0 26px; font-size: var(--text-m); }
+  .lead dl { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .part { padding-top: 40px; }
+  .two { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .prompt pre { flex: none; max-height: 344px; }
+  .flow { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  .flow > li { padding: 18px; }
+  .flow > li + li::before { top: -27px; left: 50%; transform: translateX(-50%) rotate(135deg); }
+  .title { margin-bottom: 14px; }
+  .title h1 { font-size: var(--text-l); }
+  .chips, .filters .chips { flex-wrap: nowrap; margin-inline: -16px; padding: 3px 16px; overflow-x: auto; scrollbar-width: none; }
+  .chips > * { flex: none; }
+  .filters { flex-wrap: wrap; gap: 10px; }
+  .filters .chips { flex: 0 0 calc(100% + 32px); }
+  .overview, .unknown:not(:empty) { padding: 18px; }
+  .facts { gap: 10px 22px; }
+  .play { grid-template: "total" auto "inputs" auto "calc" auto / minmax(0, 1fr); }
+  .total { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 11px 18px; border-radius: var(--round-l) var(--round-l) 0 0; }
+  .total span { font-size: var(--text-s); }
+  .total output { font-size: var(--text-3xl); }
+  .app:lang(en) .total output { font-size: var(--text-2xl); }
+  .inputs { gap: 16px; padding: 20px 18px; }
+  .calc { padding: 8px; border-radius: 0 0 var(--round-l) var(--round-l); }
+  .split { grid-template-columns: minmax(0, 1fr); }
+  .split:not([data-opened]) .detail, .split[data-opened] .places { display: none; }
+  .back { display: flex; gap: 4px; align-items: center; width: fit-content; margin-bottom: 10px; padding: 8px 14px 8px 0; font-weight: 700; text-decoration: none; }
+  .article { padding-top: 20px; }
+  .cards { grid-template-columns: minmax(0, 1fr); }
+  .article h1, .reading > h1 { margin-bottom: 20px; font-size: var(--text-2xl); }
+  .prose h2 { font-size: var(--text-l); }
+  .formula, .prose dl { padding-inline: 18px; }
+}
+@container stage (max-width: 560px) {
+  .page > footer { flex-direction: column; align-items: start; }
+  .tool { display: block; }
+  .side { display: none; }
+  .reading > h1 { padding: 20px 16px 0; }
+  .reading > .side { display: block; margin: 0 16px; border: 0; border-radius: var(--round-l); }
+  .reading > .side > div { position: static; max-height: none; padding-block: 8px; }
+  .pane { padding: 20px 16px 48px; }
+  .crumb { display: inline-flex; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+
+/* --------------------------------------------------
+   見本を切り替えるバー（サイトには入らない）
+-------------------------------------------------- */
+.viewer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; padding: 8px 14px; background: #333; color: #fff; font-size: 13px; }
+.viewer div { display: flex; gap: 2px; align-items: center; }
+.viewer span { margin-right: 6px; color: #bbb; }
+.viewer button { padding: 5px 11px; border-radius: 4px; }
+.viewer button:hover { background: #555; }
+.viewer button[aria-pressed="true"] { background: #fff; color: #000; }
+.viewer button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.viewer a { color: #fff; }
+.viewer p { margin-left: auto; color: #ddd; }
+.stage[data-width="phone"] { flex: 0 1 844px; width: min(100%, 390px); margin-block: auto; border-radius: 28px; }
+
+</style>
+</head>
+<body>
+
+<div class="viewer">
+  <div role="group" aria-label="幅"><span>幅</span><button data-set="width" data-value="pc">PC</button><button data-set="width" data-value="phone">スマートフォン</button></div>
+  <p>人とOSSの名前、数、点は架空のもの</p>
+  <a href="http://localhost:4330/">実装済みのサイト</a>
+</div>
+<div class="stage"><div class="app"></div></div>
+
+<script>
+{
+const $ = (selector) => document.querySelector(selector);
+const $$ = (selector) => [...document.querySelectorAll(selector)];
+/** 見本のバーと、結果の絞り込みで選んだもの。 */
+const state = { width: "pc", list: "people", language: "all" };
+/** 開いているページ。URLの#より後ろから決める。 */
+let route = { locale: "ja", page: "", item: "", person: "" };
+let kinds;
+let scripts;
+
+const repository = "https://github.com/yuichisugio/freeism";
+const points = "https://points.freeism.app/";
+/** 表示している言語の文を選ぶ。 */
+const say = (ja, en) => (route.locale === "en" ? en : ja);
+const format = (value) => value.toLocaleString("ja-JP", { maximumFractionDigits: 2 });
+const round = (value) => (value > 100 ? Math.round(value) : Math.round(value * 100) / 100);
+const score = (value) => say(`${format(value)}点`, `${format(value)} pts`);
+
+// --------------------------------------------------
+// 点の計算。式と重みは今のスクリプトの値、名前と数量は見本。
+// inputsは［名前, 表示, 単位か選択肢, 上限］、計算の行は［表示, 元の数, 計算, 値, 記号］。
+// --------------------------------------------------
+/** 数に重みを掛ける。最低の値を下回るときは、最低の値にする。 */
+const scale = (count, weight, lowest = 1) => (count * weight < lowest ? [say(`最低 ${lowest}`, `minimum ${lowest}`), lowest] : [`${format(count)} × ${weight}`, count * weight]);
+/** 作られた日を365とし、1日ごとに0.1ずつ下げる。 */
+const era = ({ day }) => [say("時期", "Timing"), say(`${format(day)}日目`, `day ${format(day)}`), `365 − ${format(day)} × 0.1`, Math.max((3650 - day) * 0.1, 1)];
+const good = ({ good: count }) => [say("反応", "Reactions"), say(`良い反応${count}`, `${count} positive`), ...scale(count, 0.1, 0.1)];
+const typed = (value) => format(value) + say("字", " chars");
+/** 文章と行数の点を足す。どちらも最低は1。 */
+const amount = (letters, weight, lines) => {
+  const words = Math.max(letters * weight, 1);
+  const code = Math.max(lines * 0.1, 1);
+  return [say("量", "Amount"), `${typed(letters)}${lines ? say(`、${format(lines)}行`, `, ${format(lines)} lines`) : ""}`, say(`文章${format(words)} + 行${format(code)}`, `text ${format(words)} + lines ${format(code)}`), words + code];
+};
+/** 評価の項目。点を付けなかった項目は5として数える。 */
+const criteria = [["時間", "Time"], ["費用", "Cost"], ["人手", "People"], ["安全性", "Security"], ["後方互換性", "Backward compatibility"], ["文書", "Documentation"], ["性能", "Performance"], ["拡張性", "Scalability"], ["運営体制", "Governance"], ["ライセンス", "License"], ["導入しやすさ", "Ease of implementation"], ["組み込みやすさ", "Ease of integration"], ["保守しやすさ", "Ease of maintenance"], ["テストしやすさ", "Ease of testing"], ["監視しやすさ", "Ease of monitoring"], ["バックアップしやすさ", "Ease of backup"], ["復旧しやすさ", "Ease of recovery"]];
+const makeKinds = () => {
+  const day = ["day", say("OSSが作られてから", "Since the OSS was created"), say("日目", "days"), 3650];
+  const text = say("文章", "Text");
+  const unit = say("字", "chars");
+  const words = ["letters", text, unit, 1000];
+  const lines = ["lines", say("変えた行", "Changed lines"), say("行", "lines"), 1000];
+  const reaction = ["good", say("良い反応", "Positive reactions"), "", 50];
+  const outcome = say("結果", "Outcome");
+  const type = (name, weight) => [say("種類", "Type"), name, "", weight];
+  const count = (value) => format(value) + say("件", "");
+  const stars = say("GitHubのスター", "GitHub stars");
+  const npm = say("npmの利用", "npm downloads");
+  const pulls = say("プルリクエスト", "Pull requests");
+  const all = say("全員の活動", "Everyone’s activity");
+  const worth = say("OSSの点", "Project points");
+  const solved = { solved: say("解決済み", "Completed"), open: say("解決前", "Open") };
+  const rate = say("点", "");
+  const [time, safety, , , , paper] = [0, 3, 0, 0, 0, 5].map((index) => say(...criteria[index]));
+  return {
+    pull: { whole: true, did: say("プルリクエストを出した", "Opened a pull request"), inputs: [words, reaction, day], rows: (v) => [type(say("プルリクエスト", "Pull request"), 1), era(v), amount(v.letters, 0.05, 0), good(v)] },
+    commit: { whole: true, did: say("コミットした", "Committed"), inputs: [words, lines, day], rows: (v) => [type(say("コミット", "Commit"), 6), era(v), amount(v.letters, 0.01, v.lines)] },
+    review: { whole: true, did: say("レビューした", "Reviewed"), inputs: [words, reaction, ["wait", say("返すまで", "Days to respond"), say("日", "days"), 30], day], rows: (v) => [type(say("レビュー", "Review"), 5), era(v), amount(v.letters, 0.05, 0), good(v), [say("速さ", "Speed"), say(`${v.wait}日後`, `after ${v.wait} days`), `15 − ${v.wait} × 0.5`, Math.max((30 - v.wait) * 0.5, 1)]] },
+    issue: { whole: true, did: say("Issueで報告した", "Opened an issue"), inputs: [words, reaction, ["state", outcome, solved], day], rows: (v) => [type("Issue", 1), era(v), [say("量", "Amount"), typed(v.letters), ...scale(v.letters, 0.05)], good(v), [outcome, solved[v.state], "", v.state === "solved" ? 3 : 1]] },
+    star: { whole: true, did: say("スターを付けた", "Starred"), inputs: [day], rows: (v) => [type(say("スター", "Star"), 1), era(v)] },
+    sponsor: { whole: true, did: say("スポンサーになった", "Became a sponsor"), inputs: [day], rows: (v) => [type(say("スポンサー", "Sponsor"), 100), era(v)] },
+    article: { did: say("記事を書いた", "Wrote an article"), inputs: [["likes", say("いいね", "Likes"), "", 100], ["marks", say("ブックマーク", "Bookmarks"), "", 100], ["letters", text, unit, 10000], day], rows: (v) => [[say("いいね", "Likes"), `${v.likes}`, ...scale(v.likes, 0.5)], [say("ブックマーク", "Bookmarks"), `${v.marks}`, ...scale(v.marks, 1)], [text, typed(v.letters), ...scale(v.letters, 0.01)], era(v)] },
+    share: { did: say("OSSの開発に参加した", "Took part in a project"), inputs: [["commits", say("コミット", "Commits"), say("件", ""), 35000], ["pulls", pulls, say("件", ""), 7000], ["issues", say("Issue", "Issues"), say("件", ""), 12000], ["oss", worth, rate, 3000], ["all", all, say("件", ""), 210000]], rows: (v) => [[say("コミット", "Commits"), count(v.commits), "", v.commits], [pulls, count(v.pulls), "", v.pulls, "+"], [say("Issue", "Issues"), count(v.issues), `${format(v.issues)} × 0.5`, v.issues * 0.5, "+"], [worth, format(v.oss) + rate, "", v.oss], [all, count(v.all), "", Math.max(v.all, v.commits + v.pulls + v.issues * 0.5, 1), "÷"]] },
+    used: { did: say("使われた数", "Usage"), inputs: [["npm", npm, say("回", ""), 200000], ["stars", stars, say("個", ""), 50000]], rows: (v) => [[npm, format(v.npm) + say("回", ""), `${format(v.npm)} × 1`, v.npm], [stars, format(v.stars) + say("個", ""), `${format(v.stars)} × 2`, v.stars * 2, "+"]] },
+    rated: { did: say("項目の平均", "Average rating"), inputs: [["time", time, rate, 5], ["safety", safety, rate, 5], ["document", paper, rate, 5]], rows: (v) => [[time, v.time + rate, "", v.time], [safety, v.safety + rate, "", v.safety, "+"], [paper, v.document + rate, "", v.document, "+"], [say("ほか14項目", "14 other items"), say("5点ずつ", "5 each"), "14 × 5", 70, "+"], [say("項目の数", "Number of items"), "17", "", 17, "÷"]] },
+  };
+};
+const apply = { "×": (a, b) => a * b, "÷": (a, b) => a / b, "+": (a, b) => a + b };
+/** 数量から、計算の行と点を作る。 */
+const measure = (kind, values) => {
+  const rows = kinds[kind].rows(values).map(([label, seen, work, value, sign = "×"], index) => ({ label, seen, work, value, sign: index ? sign : "" }));
+  const sum = rows.reduce((total, { value, sign }) => (sign ? apply[sign](total, value) : value), 0);
+  return { rows, point: kinds[kind].whole ? Math.round(sum) : round(sum) };
+};
+const act = (kind, values, name) => ({ kind, values, name, ...measure(kind, values) });
+
+// --------------------------------------------------
+// OSS全体の結果。人とOSSの名前と数は架空のもの。
+// itemsは［OSS, コミット, プルリクエスト, Issue, OSSの点, 全員の活動］。
+// --------------------------------------------------
+const ranking = {"people":{"dewi.sample":{"rank":1,"points":1102.5,"by":{"dart":[1,1102.5]},"count":5,"items":[["dewi.sample/search",30246,1111,1144,1517.4,46930.5],["priya.sample/queue",268,49,23,798.9,11476],["feng.sample/router",385,64,38,1167.4,32017],["dev.sample/forms",849,59,62,514.3,29028],["kofi.sample/mailer",1019,99,27,669.3,55944]]},"kiran.sample":{"rank":2,"points":1046.9,"by":{"ruby":[1,1046.9]},"count":2,"items":[["kiran.sample/forms",26649,1681,1033,1582.8,44954],["boris.sample/cache",1535,166,118,690.0,38900.5]]},"giulia.sample":{"rank":3,"points":946.9,"by":{"php":[1,946.9]},"count":3,"items":[["giulia.sample/queue",18144,1638,437,1772.4,38179.5],["haru.sample/cache",1211,58,13,494.6,58102],["amira.sample/logger",140,12,15,583.1,12360.5]]},"otto.sample":{"rank":4,"points":946.0,"by":{"go":[1,946.0]},"count":2,"items":[["otto.sample/mailer",25464,3730,2342,1480.6,48176.5],["noor.sample/forms",250,35,18,1051.6,24181]]},"arjun.sample":{"rank":5,"points":891.5,"by":{"java":[1,891.5]},"count":6,"items":[["arjun.sample/cache",23915,3957,1457,1047.5,35972.5],["budi.sample/logger",318,47,37,1218.7,19391],["luca.sample/search",481,66,25,466.7,13248.5],["rohan.sample/router",792,64,19,341.1,31189],["jakub.sample/mailer",106,2,6,800.3,21591]]},"isha.sample":{"rank":6,"points":884.9,"by":{"rust":[1,884.9]},"count":3,"items":[["isha.sample/charts",32360,3828,3142,1068.5,47847],["axel.sample/search",1478,272,166,754.7,45019],["liam.sample/cache",1254,100,132,411.2,53113]]},"budi.sample":{"rank":7,"points":876.8,"by":{"java":[2,876.8]},"count":4,"items":[["budi.sample/logger",11700,1763,268,1218.7,19391],["rohan.sample/router",1161,62,16,341.1,31189],["ravi.sample/parser",555,52,35,401.1,55958],["felix.sample/forms",130,13,7,607.5,20498.5]]},"iris.sample":{"rank":8,"points":831.5,"by":{"python":[1,831.5]},"count":3,"items":[["iris.sample/router",23433,3860,1194,1201.7,41293.5],["thandi.sample/mailer",1298,122,40,659.9,51875.5],["rin.sample/queue",84,2,0,763.0,41988.5]]},"emma.sample":{"rank":9,"points":809.7,"by":{"go":[2,809.7]},"count":1,"items":[["emma.sample/charts",22650,3366,490,1280.3,41526.5]]},"linh.sample":{"rank":10,"points":775.5,"by":{"ruby":[2,775.5]},"count":3,"items":[["linh.sample/parser",25529,1128,1012,1069.5,40124],["sofia.sample/logger",709,44,15,813.2,19282.5],["kaito.sample/router",1127,36,73,938.6,58023]]},"pavel.sample":{"rank":11,"points":768.7,"by":{"dotnet":[1,768.7]},"count":4,"items":[["pavel.sample/forms",31831,5069,1242,890.9,46947],["mia.sample/mailer",361,7,11,1189.4,10665],["ruby.sample/crypto",475,10,8,746.8,33973],["tariq.sample/search",187,26,11,689.5,35353]]},"kaito.sample":{"rank":12,"points":748.9,"by":{"ruby":[3,748.9]},"count":1,"items":[["kaito.sample/router",40778,4214,2602,938.6,58023]]},"priya.sample":{"rank":13,"points":700.6,"by":{"dart":[2,700.6]},"count":4,"items":[["priya.sample/queue",8145,486,309,798.9,11476],["feng.sample/router",907,123,94,1167.4,32017],["aoi.sample/parser",149,12,6,1422.2,7520.5],["dev.sample/forms",937,111,15,514.3,29028]]},"mio.sample":{"rank":14,"points":663.0,"by":{"javascript":[1,663.0]},"count":3,"items":[["mio.sample/parser",2396,175,190,928.0,3914.5],["mei.sample/logger",580,51,50,692.3,25637],["finn.sample/queue",1280,112,94,531.7,57568.5]]},"alma.sample":{"rank":15,"points":659.3,"by":{"dart":[3,659.3]},"count":3,"items":[["alma.sample/crypto",14892,1840,1754,1736.2,50777.5],["dewi.sample/search",1058,185,118,1517.4,46930.5],["dev.sample/forms",733,115,15,514.3,29028]]},"jakub.sample":{"rank":16,"points":649.2,"by":{"java":[3,649.2]},"count":5,"items":[["jakub.sample/mailer",13333,1611,538,800.3,21591],["ama.sample/queue",1846,258,184,930.8,44910.5],["rohan.sample/router",1170,126,98,341.1,31189],["felix.sample/forms",364,50,20,607.5,20498.5],["arjun.sample/cache",372,50,15,1047.5,35972.5]]},"jun.sample":{"rank":17,"points":637.1,"by":{"php":[2,637.1]},"count":2,"items":[["jun.sample/mailer",4763,668,157,1532.1,13625],["amira.sample/logger",309,47,31,583.1,12360.5]]},"clara.sample":{"rank":18,"points":635.0,"by":{"dotnet":[2,635.0]},"count":1,"items":[["clara.sample/queue",13024,2227,1363,1292.2,32423.5]]},"mia.sample":{"rank":19,"points":631.3,"by":{"dotnet":[3,631.3]},"count":1,"items":[["mia.sample/mailer",4919,696,91,1189.4,10665]]},"ren.sample":{"rank":20,"points":626.6,"by":{"elixir":[1,626.6]},"count":7,"items":[["ren.sample/parser",18060,1960,235,1011.1,36492],["wei.sample/mailer",543,59,35,508.6,13943.5],["irina.sample/cache",1216,104,113,666.0,49343],["ida.sample/forms",1586,129,85,365.1,44612],["hana.sample/router",666,76,57,846.1,56062]]},"yuto.sample":{"rank":21,"points":623.2,"by":{"ruby":[4,623.2]},"count":2,"items":[["yuto.sample/crypto",5079,548,274,1474.1,13747.5],["lena.sample/queue",225,30,6,631.7,31676]]},"anna.sample":{"rank":22,"points":620.8,"by":{"php":[3,620.8]},"count":3,"items":[["anna.sample/parser",3295,385,131,741.9,4855],["maja.sample/forms",258,12,8,1114.3,8116],["giulia.sample/queue",204,21,16,1772.4,38179.5]]},"anika.sample":{"rank":23,"points":582.5,"by":{"go":[3,582.5]},"count":14,"items":[["anika.sample/logger",5663,547,493,564.8,8325.5],["otto.sample/mailer",1830,134,149,1480.6,48176.5],["putri.sample/search",2032,105,160,811.4,53984.5],["hina.sample/router",1455,137,151,619.0,38413],["nadia.sample/cache",1569,155,112,468.1,51837.5]]},"mateo.sample":{"rank":24,"points":577.8,"by":{"ruby":[5,577.8]},"count":2,"items":[["mateo.sample/search",12882,499,310,1225.1,29186],["zara.sample/charts",413,27,26,475.3,22322.5]]},"june.sample":{"rank":25,"points":577.1,"by":{"rust":[2,577.1]},"count":3,"items":[["june.sample/forms",10213,405,706,933.3,18483],["yui.sample/logger",1253,72,49,488.4,51775],["stella.sample/mailer",714,53,22,317.2,23721.5]]},"olaf.sample":{"rank":26,"points":573.5,"by":{"go":[4,573.5]},"count":2,"items":[["olaf.sample/crypto",1185,27,112,959.7,2174],["putri.sample/search",785,89,75,811.4,53984.5]]},"malee.sample":{"rank":27,"points":572.2,"by":{"dart":[4,572.2]},"count":2,"items":[["malee.sample/cache",25650,1410,449,923.9,44291.5],["marco.sample/logger",25,1,1,1019.1,8843.5]]},"maja.sample":{"rank":28,"points":562.3,"by":{"php":[4,562.3]},"count":5,"items":[["maja.sample/forms",2813,251,219,1114.3,8116],["jun.sample/mailer",434,54,5,1532.1,13625],["minh.sample/crypto",528,63,45,1001.0,21489.5],["sota.sample/search",159,15,4,872.0,5563],["lin.sample/router",927,146,64,660.7,47728]]},"lena.sample":{"rank":29,"points":559.9,"by":{"ruby":[6,559.9]},"count":3,"items":[["lena.sample/queue",23139,878,1439,631.7,31676],["yuto.sample/crypto",496,21,29,1474.1,13747.5],["linh.sample/parser",320,39,6,1069.5,40124]]},"ama.sample":{"rank":30,"points":539.3,"by":{"java":[4,539.3]},"count":9,"items":[["ama.sample/queue",18051,2300,1878,930.8,44910.5],["jakub.sample/mailer",711,123,19,800.3,21591],["arjun.sample/cache",919,34,13,1047.5,35972.5],["felix.sample/forms",720,86,35,607.5,20498.5],["rohan.sample/router",1095,67,20,341.1,31189]]},"axel.sample":{"rank":31,"points":533.0,"by":{"rust":[3,533.0]},"count":1,"items":[["axel.sample/search",29061,1545,2381,754.7,45019]]},"somchai.sample":{"rank":32,"points":530.8,"by":{"php":[5,530.8]},"count":4,"items":[["somchai.sample/charts",16727,783,1297,1310.9,48691.5],["haru.sample/cache",1557,114,173,494.6,58102],["lin.sample/router",888,85,72,660.7,47728],["amira.sample/logger",225,38,27,583.1,12360.5]]},"hina.sample":{"rank":33,"points":517.3,"by":{"go":[5,517.3]},"count":2,"items":[["hina.sample/router",27941,1846,544,619.0,38413],["noor.sample/forms",676,71,22,1051.6,24181]]},"feng.sample":{"rank":34,"points":517.2,"by":{"dart":[5,517.2]},"count":1,"items":[["feng.sample/router",13019,662,1010,1167.4,32017]]},"zoe.sample":{"rank":35,"points":514.1,"by":{"elixir":[2,514.1]},"count":1,"items":[["zoe.sample/logger",30819,4707,948,745.7,52216.5]]},"sota.sample":{"rank":36,"points":512.0,"by":{"php":[6,512.0]},"count":1,"items":[["sota.sample/search",2689,424,307,872.0,5563]]},"lucas.sample":{"rank":37,"points":505.4,"by":{"javascript":[2,505.4]},"count":3,"items":[["lucas.sample/router",13974,815,1096,780.7,24056],["hugo.sample/crypto",25,3,1,309.8,1937.5],["kwame.sample/search",546,68,13,269.6,54018.5]]},"karim.sample":{"rank":38,"points":497.8,"by":{"dotnet":[4,497.8]},"count":1,"items":[["karim.sample/cache",11976,1204,624,1569.2,42533]]},"tomas.sample":{"rank":39,"points":494.4,"by":{"elixir":[3,494.4]},"count":2,"items":[["tomas.sample/search",4736,118,119,1156.4,12286],["irina.sample/cache",2104,159,203,666.0,49343]]},"putri.sample":{"rank":40,"points":483.2,"by":{"go":[6,483.2]},"count":4,"items":[["putri.sample/search",25763,978,1621,811.4,53984.5],["noor.sample/forms",689,91,37,1051.6,24181],["xia.sample/queue",2360,219,113,402.6,53511.5],["nadia.sample/cache",1505,61,89,468.1,51837.5]]},"noor.sample":{"rank":41,"points":463.8,"by":{"go":[7,463.8]},"count":9,"items":[["noor.sample/forms",7616,790,666,1051.6,24181],["olaf.sample/crypto",96,5,3,959.7,2174],["putri.sample/search",1007,164,61,811.4,53984.5],["xia.sample/queue",1662,155,63,402.6,53511.5],["nadia.sample/cache",432,70,46,468.1,51837.5]]},"tuan.sample":{"rank":42,"points":458.3,"by":{"rust":[4,458.3]},"count":3,"items":[["tuan.sample/router",36917,3824,1992,571.0,56255.5],["elena.sample/parser",1045,123,22,612.5,33182],["isha.sample/charts",519,41,39,1068.5,47847]]},"mei.sample":{"rank":43,"points":450.8,"by":{"javascript":[3,450.8]},"count":4,"items":[["mei.sample/logger",13734,362,705,692.3,25637],["mio.sample/parser",170,8,11,928.0,3914.5],["hugo.sample/crypto",66,2,3,309.8,1937.5],["yasmin.sample/mailer",139,25,11,445.9,12481.5]]},"ava.sample":{"rank":44,"points":449.9,"by":{"python":[2,449.9]},"count":4,"items":[["ava.sample/logger",6525,1035,95,986.6,18493],["ethan.sample/forms",590,43,12,492.6,14940.5],["oscar.sample/search",1720,75,145,394.3,44295.5],["vera.sample/parser",343,51,4,346.0,21520]]},"noah.sample":{"rank":45,"points":445.6,"by":{"python":[3,445.6]},"count":4,"items":[["noah.sample/cache",17478,946,907,907.4,41378.5],["eva.sample/crypto",746,123,11,426.5,19057],["freya.sample/charts",431,54,30,581.3,27685],["vera.sample/parser",81,12,8,346.0,21520]]},"aoi.sample":{"rank":46,"points":441.9,"by":{"dart":[6,441.9]},"count":2,"items":[["aoi.sample/parser",1857,230,172,1422.2,7520.5],["feng.sample/router",704,106,81,1167.4,32017]]},"zuri.sample":{"rank":47,"points":440.4,"by":{"java":[5,440.4]},"count":9,"items":[["zuri.sample/charts",29296,4686,2318,677.7,59849.5],["budi.sample/logger",260,42,9,1218.7,19391],["jonas.sample/crypto",978,99,11,518.3,56332.5],["rohan.sample/router",499,58,34,341.1,31189],["ama.sample/queue",122,5,11,930.8,44910.5]]},"rin.sample":{"rank":48,"points":439.7,"by":{"python":[4,439.7]},"count":1,"items":[["rin.sample/queue",20870,2330,1991,763.0,41988.5]]},"nia.sample":{"rank":49,"points":429.2,"by":{"elixir":[4,429.2]},"count":3,"items":[["nia.sample/queue",14815,495,231,587.1,25391],["ren.sample/parser",1430,102,84,1011.1,36492],["zoe.sample/logger",1812,200,22,745.7,52216.5]]},"elena.sample":{"rank":50,"points":420.4,"by":{"rust":[5,420.4]},"count":6,"items":[["elena.sample/parser",15568,2219,1677,612.5,33182],["june.sample/forms",772,93,11,933.3,18483],["tuan.sample/router",2030,145,41,571.0,56255.5],["liam.sample/cache",771,95,51,411.2,53113],["pablo.sample/crypto",152,9,3,817.7,46246]]},"boris.sample":{"rank":51,"points":417.8,"by":{"ruby":[7,417.8]},"count":1,"items":[["boris.sample/cache",19826,2615,2223,690.0,38900.5]]},"pablo.sample":{"rank":52,"points":412.3,"by":{"rust":[6,412.3]},"count":3,"items":[["pablo.sample/crypto",18169,742,1961,817.7,46246],["isha.sample/charts",1204,158,87,1068.5,47847],["axel.sample/search",1663,39,82,754.7,45019]]},"lin.sample":{"rank":53,"points":409.7,"by":{"php":[7,409.7]},"count":2,"items":[["lin.sample/router",23305,4068,758,660.7,47728],["amira.sample/logger",514,22,11,583.1,12360.5]]},"milo.sample":{"rank":54,"points":408.2,"by":{"go":[8,408.2]},"count":3,"items":[["milo.sample/parser",25029,2165,1137,700.2,54936.5],["otto.sample/mailer",1348,164,126,1480.6,48176.5],["hina.sample/router",332,31,7,619.0,38413]]},"marco.sample":{"rank":55,"points":405.9,"by":{"dart":[7,405.9]},"count":3,"items":[["marco.sample/logger",2739,238,227,1019.1,8843.5],["malee.sample/cache",1358,209,57,923.9,44291.5],["dewi.sample/search",469,24,31,1517.4,46930.5]]},"irina.sample":{"rank":56,"points":401.5,"by":{"elixir":[5,401.5]},"count":1,"items":[["irina.sample/cache",26021,2709,2027,666.0,49343]]},"olivia.sample":{"rank":57,"points":386.3,"by":{"dotnet":[5,386.3]},"count":4,"items":[["olivia.sample/charts",17453,1041,1439,1048.7,57698.5],["petra.sample/logger",1392,193,147,441.9,37212],["tariq.sample/search",460,20,31,689.5,35353],["karim.sample/cache",195,7,14,1569.2,42533]]},"leila.sample":{"rank":58,"points":381.4,"by":{"javascript":[4,381.4]},"count":2,"items":[["leila.sample/cache",19115,473,264,593.9,31360.5],["mio.sample/parser",33,0,1,928.0,3914.5]]},"sofia.sample":{"rank":59,"points":380.9,"by":{"ruby":[8,380.9]},"count":4,"items":[["sofia.sample/logger",7055,600,82,813.2,19282.5],["yuto.sample/crypto",302,47,19,1474.1,13747.5],["kaito.sample/router",765,118,89,938.6,58023],["lena.sample/queue",138,4,4,631.7,31676]]},"thandi.sample":{"rank":60,"points":377.5,"by":{"python":[5,377.5]},"count":4,"items":[["thandi.sample/mailer",24287,2814,2725,659.9,51875.5],["ethan.sample/forms",200,36,19,492.6,14940.5],["eva.sample/crypto",205,34,10,426.5,19057],["vera.sample/parser",102,6,10,346.0,21520]]},"wei.sample":{"rank":61,"points":376.5,"by":{"elixir":[6,376.5]},"count":1,"items":[["wei.sample/mailer",9760,411,300,508.6,13943.5]]},"amira.sample":{"rank":62,"points":375.7,"by":{"php":[8,375.7]},"count":7,"items":[["amira.sample/logger",4984,428,398,583.1,12360.5],["maja.sample/forms",230,11,18,1114.3,8116],["somchai.sample/charts",1153,48,103,1310.9,48691.5],["anna.sample/parser",131,11,10,741.9,4855],["lin.sample/router",1145,166,47,660.7,47728]]},"kofi.sample":{"rank":63,"points":357.2,"by":{"dart":[8,357.2]},"count":3,"items":[["kofi.sample/mailer",24176,1379,1255,669.3,55944],["feng.sample/router",804,84,29,1167.4,32017],["marco.sample/logger",86,8,4,1019.1,8843.5]]},"xia.sample":{"rank":64,"points":345.5,"by":{"go":[9,345.5]},"count":14,"items":[["xia.sample/queue",26603,2428,2283,402.6,53511.5],["olaf.sample/crypto",92,5,7,959.7,2174],["anika.sample/logger",304,38,26,564.8,8325.5],["hina.sample/router",1236,134,79,619.0,38413],["noor.sample/forms",397,67,30,1051.6,24181]]},"hana.sample":{"rank":65,"points":342.6,"by":{"elixir":[7,342.6]},"count":1,"items":[["hana.sample/router",19944,2096,1321,846.1,56062]]},"ruby.sample":{"rank":66,"points":337.9,"by":{"dotnet":[6,337.9]},"count":14,"items":[["ruby.sample/crypto",8598,1194,862,746.8,33973],["karim.sample/cache",1343,104,56,1569.2,42533],["ines.sample/parser",1757,115,70,582.7,42840.5],["tariq.sample/search",684,107,30,689.5,35353],["petra.sample/logger",284,37,4,441.9,37212]]},"tariq.sample":{"rank":67,"points":335.5,"by":{"dotnet":[7,335.5]},"count":2,"items":[["tariq.sample/search",15449,1059,748,689.5,35353],["clara.sample/queue",146,9,5,1292.2,32423.5]]},"nils.sample":{"rank":68,"points":321.2,"by":{"dart":[9,321.2]},"count":5,"items":[["nils.sample/charts",17622,578,1818,594.1,49924.5],["marco.sample/logger",326,50,36,1019.1,8843.5],["kofi.sample/mailer",1575,111,123,669.3,55944],["malee.sample/cache",918,22,36,923.9,44291.5],["alma.sample/crypto",212,6,6,1736.2,50777.5]]},"yasmin.sample":{"rank":69,"points":300.9,"by":{"javascript":[5,300.9]},"count":2,"items":[["yasmin.sample/mailer",7432,349,573,445.9,12481.5],["lucas.sample/router",340,40,19,780.7,24056]]},"theo.sample":{"rank":70,"points":300.1,"by":{"ruby":[9,300.1]},"count":5,"items":[["theo.sample/mailer",15587,481,962,543.4,47004],["mateo.sample/search",1214,89,108,1225.1,29186],["boris.sample/cache",1768,142,64,690.0,38900.5],["sofia.sample/logger",304,13,33,813.2,19282.5],["kiran.sample/forms",80,11,6,1582.8,44954]]},"ethan.sample":{"rank":71,"points":292.4,"by":{"python":[6,292.4]},"count":2,"items":[["ethan.sample/forms",8108,568,299,492.6,14940.5],["vera.sample/parser",77,8,7,346.0,21520]]},"luca.sample":{"rank":72,"points":288.3,"by":{"java":[6,288.3]},"count":1,"items":[["luca.sample/search",7159,688,676,466.7,13248.5]]},"finn.sample":{"rank":73,"points":282.3,"by":{"javascript":[6,282.3]},"count":4,"items":[["finn.sample/queue",21568,2448,515,531.7,57568.5],["lucas.sample/router",984,100,82,780.7,24056],["erik.sample/charts",805,62,28,409.6,25367],["kwame.sample/search",1350,108,58,269.6,54018.5]]},"sipho.sample":{"rank":74,"points":279.7,"by":{"javascript":[7,279.7]},"count":2,"items":[["sipho.sample/forms",32880,5140,2838,336.1,50555],["mio.sample/parser",68,4,4,928.0,3914.5]]},"liam.sample":{"rank":75,"points":276.2,"by":{"rust":[7,276.2]},"count":3,"items":[["liam.sample/cache",32471,1478,2265,411.2,53113],["omar.sample/queue",228,8,3,373.7,25148],["yui.sample/logger",105,7,1,488.4,51775]]},"freya.sample":{"rank":76,"points":276.1,"by":{"python":[7,276.1]},"count":3,"items":[["freya.sample/charts",8671,1324,812,581.3,27685],["iris.sample/router",929,65,45,1201.7,41293.5],["rin.sample/queue",1265,204,153,763.0,41988.5]]},"omar.sample":{"rank":77,"points":273.2,"by":{"rust":[8,273.2]},"count":4,"items":[["omar.sample/queue",11787,546,456,373.7,25148],["june.sample/forms",722,77,26,933.3,18483],["pablo.sample/crypto",1723,229,75,817.7,46246],["axel.sample/search",541,70,17,754.7,45019]]},"vera.sample":{"rank":78,"points":265.9,"by":{"python":[8,265.9]},"count":4,"items":[["vera.sample/parser",13857,655,511,346.0,21520],["oscar.sample/search",1428,92,33,394.3,44295.5],["ava.sample/logger",214,8,6,986.6,18493],["thandi.sample/mailer",205,9,17,659.9,51875.5]]},"minh.sample":{"rank":79,"points":264.8,"by":{"php":[9,264.8]},"count":1,"items":[["minh.sample/crypto",4808,737,278,1001.0,21489.5]]},"dev.sample":{"rank":80,"points":256.5,"by":{"dart":[10,256.5]},"count":3,"items":[["dev.sample/forms",10963,455,249,514.3,29028],["malee.sample/cache",1640,133,133,923.9,44291.5],["nils.sample/charts",1001,112,70,594.1,49924.5]]},"ida.sample":{"rank":81,"points":253.5,"by":{"elixir":[8,253.5]},"count":4,"items":[["ida.sample/forms",20586,1725,1939,365.1,44612],["hana.sample/router",2278,123,97,846.1,56062],["zoe.sample/logger",961,53,19,745.7,52216.5],["meera.sample/crypto",261,40,10,332.2,8954]]},"eva.sample":{"rank":82,"points":250.6,"by":{"python":[9,250.6]},"count":4,"items":[["eva.sample/crypto",8491,388,542,426.5,19057],["noah.sample/cache",1170,87,131,907.4,41378.5],["vera.sample/parser",728,55,30,346.0,21520],["thandi.sample/mailer",272,30,19,659.9,51875.5]]},"erik.sample":{"rank":83,"points":250.4,"by":{"javascript":[8,250.4]},"count":2,"items":[["erik.sample/charts",14145,411,954,409.6,25367],["hugo.sample/crypto",43,3,4,309.8,1937.5]]},"felix.sample":{"rank":84,"points":231.3,"by":{"java":[7,231.3]},"count":2,"items":[["felix.sample/forms",5269,606,469,607.5,20498.5],["arjun.sample/cache",1383,257,170,1047.5,35972.5]]},"ravi.sample":{"rank":85,"points":227.4,"by":{"java":[8,227.4]},"count":2,"items":[["ravi.sample/parser",28069,1937,827,401.1,55958],["luca.sample/search",226,37,5,466.7,13248.5]]},"oscar.sample":{"rank":86,"points":225.5,"by":{"python":[10,225.5]},"count":6,"items":[["oscar.sample/search",17477,2954,764,394.3,44295.5],["ava.sample/logger",280,22,17,986.6,18493],["thandi.sample/mailer",831,101,17,659.9,51875.5],["vera.sample/parser",363,42,6,346.0,21520],["eva.sample/crypto",190,13,14,426.5,19057]]},"jonas.sample":{"rank":87,"points":223.7,"by":{"java":[9,223.7]},"count":3,"items":[["jonas.sample/crypto",17706,2130,2063,518.3,56332.5],["budi.sample/logger",339,22,27,1218.7,19391],["luca.sample/search",191,31,20,466.7,13248.5]]},"kwame.sample":{"rank":88,"points":222.9,"by":{"javascript":[9,222.9]},"count":14,"items":[["kwame.sample/search",25278,4154,2038,269.6,54018.5],["mio.sample/parser",130,18,3,928.0,3914.5],["finn.sample/queue",2040,151,104,531.7,57568.5],["sipho.sample/forms",768,34,43,336.1,50555],["hugo.sample/crypto",3,0,0,309.8,1937.5]]},"ines.sample":{"rank":89,"points":218.6,"by":{"dotnet":[8,218.6]},"count":3,"items":[["ines.sample/parser",12741,367,293,582.7,42840.5],["karim.sample/cache",485,88,49,1569.2,42533],["ruby.sample/crypto",608,103,55,746.8,33973]]},"jabari.sample":{"rank":90,"points":216.2,"by":{"elixir":[9,216.2]},"count":2,"items":[["jabari.sample/charts",18214,891,574,433.3,39582],["hana.sample/router",237,13,16,846.1,56062]]},"yui.sample":{"rank":91,"points":211.0,"by":{"rust":[9,211.0]},"count":7,"items":[["yui.sample/logger",13267,1186,1511,488.4,51775],["june.sample/forms",670,90,30,933.3,18483],["liam.sample/cache",1962,60,192,411.2,53113],["omar.sample/queue",374,65,17,373.7,25148],["tuan.sample/router",213,8,23,571.0,56255.5]]},"petra.sample":{"rank":92,"points":199.8,"by":{"dotnet":[9,199.8]},"count":1,"items":[["petra.sample/logger",15703,713,826,441.9,37212]]},"ivan.sample":{"rank":93,"points":197.5,"by":{"dotnet":[10,197.5]},"count":2,"items":[["ivan.sample/router",7206,920,633,495.9,27247],["pavel.sample/forms",2128,89,187,890.9,46947]]},"rohan.sample":{"rank":94,"points":190.7,"by":{"java":[10,190.7]},"count":5,"items":[["rohan.sample/router",9184,1670,805,341.1,31189],["arjun.sample/cache",920,164,104,1047.5,35972.5],["budi.sample/logger",286,34,22,1218.7,19391],["luca.sample/search",249,24,13,466.7,13248.5],["ravi.sample/parser",492,38,15,401.1,55958]]},"stella.sample":{"rank":95,"points":184.1,"by":{"rust":[10,184.1]},"count":6,"items":[["stella.sample/mailer",7808,1201,184,317.2,23721.5],["june.sample/forms",642,61,58,933.3,18483],["tuan.sample/router",1877,106,79,571.0,56255.5],["axel.sample/search",142,13,8,754.7,45019],["elena.sample/parser",88,4,2,612.5,33182]]},"hugo.sample":{"rank":96,"points":173.2,"by":{"javascript":[10,173.2]},"count":3,"items":[["hugo.sample/crypto",791,71,72,309.8,1937.5],["mei.sample/logger",611,17,52,692.3,25637],["sipho.sample/forms",1603,131,131,336.1,50555]]},"zara.sample":{"rank":97,"points":171.4,"by":{"ruby":[10,171.4]},"count":2,"items":[["zara.sample/charts",5783,684,393,475.3,22322.5],["kaito.sample/router",1507,252,131,938.6,58023]]},"haru.sample":{"rank":98,"points":165.7,"by":{"php":[10,165.7]},"count":2,"items":[["haru.sample/cache",14609,370,1474,494.6,58102],["jun.sample/mailer",265,15,8,1532.1,13625]]},"meera.sample":{"rank":99,"points":165.2,"by":{"elixir":[10,165.2]},"count":1,"items":[["meera.sample/crypto",4181,240,61,332.2,8954]]},"nadia.sample":{"rank":100,"points":158.2,"by":{"go":[10,158.2]},"count":1,"items":[["nadia.sample/cache",14780,2310,852,468.1,51837.5]]}},"tops":{"all":["dewi.sample","kiran.sample","giulia.sample","otto.sample","arjun.sample","isha.sample","budi.sample","iris.sample","emma.sample","linh.sample","pavel.sample","kaito.sample","priya.sample","mio.sample","alma.sample","jakub.sample","jun.sample","clara.sample","mia.sample","ren.sample"],"javascript":["mio.sample","lucas.sample","mei.sample","leila.sample","yasmin.sample","finn.sample","sipho.sample","erik.sample","kwame.sample","hugo.sample"],"python":["iris.sample","ava.sample","noah.sample","rin.sample","thandi.sample","ethan.sample","freya.sample","vera.sample","eva.sample","oscar.sample"],"java":["arjun.sample","budi.sample","jakub.sample","ama.sample","zuri.sample","luca.sample","felix.sample","ravi.sample","jonas.sample","rohan.sample"],"dotnet":["pavel.sample","clara.sample","mia.sample","karim.sample","olivia.sample","ruby.sample","tariq.sample","ines.sample","petra.sample","ivan.sample"],"php":["giulia.sample","jun.sample","anna.sample","maja.sample","somchai.sample","sota.sample","lin.sample","amira.sample","minh.sample","haru.sample"],"go":["otto.sample","emma.sample","anika.sample","olaf.sample","hina.sample","putri.sample","noor.sample","milo.sample","xia.sample","nadia.sample"],"rust":["isha.sample","june.sample","axel.sample","tuan.sample","elena.sample","pablo.sample","liam.sample","omar.sample","yui.sample","stella.sample"],"ruby":["kiran.sample","linh.sample","kaito.sample","yuto.sample","mateo.sample","lena.sample","boris.sample","sofia.sample","theo.sample","zara.sample"],"dart":["dewi.sample","priya.sample","alma.sample","malee.sample","feng.sample","aoi.sample","marco.sample","kofi.sample","nils.sample","dev.sample"],"elixir":["ren.sample","zoe.sample","tomas.sample","nia.sample","irina.sample","wei.sample","hana.sample","ida.sample","jabari.sample","meera.sample"]},"oss":{"javascript":[["mio.sample/parser",928.0,240350],["lucas.sample/router",780.7,413596],["mei.sample/logger",692.3,277348],["leila.sample/cache",593.9,171592],["finn.sample/queue",531.7,122858],["yasmin.sample/mailer",445.9,151079],["erik.sample/charts",409.6,172232],["sipho.sample/forms",336.1,83391],["hugo.sample/crypto",309.8,182194],["kwame.sample/search",269.6,153150]],"python":[["iris.sample/router",1201.7,670476],["ava.sample/logger",986.6,312611],["noah.sample/cache",907.4,511751],["rin.sample/queue",763.0,388795],["thandi.sample/mailer",659.9,368355],["freya.sample/charts",581.3,246743],["ethan.sample/forms",492.6,97895],["eva.sample/crypto",426.5,228829],["oscar.sample/search",394.3,104877],["vera.sample/parser",346.0,92253]],"java":[["budi.sample/logger",1218.7,504185],["arjun.sample/cache",1047.5,301773],["ama.sample/queue",930.8,253873],["jakub.sample/mailer",800.3,418468],["zuri.sample/charts",677.7,286500],["felix.sample/forms",607.5,246250],["jonas.sample/crypto",518.3,163412],["luca.sample/search",466.7,103134],["ravi.sample/parser",401.1,106182],["rohan.sample/router",341.1,187268]],"dotnet":[["karim.sample/cache",1569.2,576939],["clara.sample/queue",1292.2,256157],["mia.sample/mailer",1189.4,649261],["olivia.sample/charts",1048.7,246887],["pavel.sample/forms",890.9,238783],["ruby.sample/crypto",746.8,277389],["tariq.sample/search",689.5,385771],["ines.sample/parser",582.7,151771],["ivan.sample/router",495.9,102891],["petra.sample/logger",441.9,255948]],"php":[["giulia.sample/queue",1772.4,574985],["jun.sample/mailer",1532.1,359656],["somchai.sample/charts",1310.9,516612],["maja.sample/forms",1114.3,615288],["minh.sample/crypto",1001.0,224240],["sota.sample/search",872.0,497805],["anna.sample/parser",741.9,287603],["lin.sample/router",660.7,305288],["amira.sample/logger",583.1,213264],["haru.sample/cache",494.6,267513]],"go":[["otto.sample/mailer",1480.6,827071],["emma.sample/charts",1280.3,629249],["noor.sample/forms",1051.6,334695],["olaf.sample/crypto",959.7,266305],["putri.sample/search",811.4,314780],["milo.sample/parser",700.2,412119],["hina.sample/router",619.0,322630],["anika.sample/logger",564.8,306503],["nadia.sample/cache",468.1,213550],["xia.sample/queue",402.6,228447]],"rust":[["isha.sample/charts",1068.5,213491],["june.sample/forms",933.3,497786],["pablo.sample/crypto",817.7,490515],["axel.sample/search",754.7,394510],["elena.sample/parser",612.5,222348],["tuan.sample/router",571.0,226603],["yui.sample/logger",488.4,216452],["liam.sample/cache",411.2,254670],["omar.sample/queue",373.7,138597],["stella.sample/mailer",317.2,179068]],"ruby":[["kiran.sample/forms",1582.8,734126],["yuto.sample/crypto",1474.1,336633],["mateo.sample/search",1225.1,279318],["linh.sample/parser",1069.5,573055],["kaito.sample/router",938.6,461047],["sofia.sample/logger",813.2,369818],["boris.sample/cache",690.0,294624],["lena.sample/queue",631.7,211165],["theo.sample/mailer",543.4,297964],["zara.sample/charts",475.3,193266]],"dart":[["alma.sample/crypto",1736.2,337757],["dewi.sample/search",1517.4,834858],["aoi.sample/parser",1422.2,822268],["feng.sample/router",1167.4,577512],["marco.sample/logger",1019.1,280359],["malee.sample/cache",923.9,422335],["priya.sample/queue",798.9,382870],["kofi.sample/mailer",669.3,203451],["nils.sample/charts",594.1,205381],["dev.sample/forms",514.3,293868]],"elixir":[["tomas.sample/search",1156.4,558533],["ren.sample/parser",1011.1,295914],["hana.sample/router",846.1,189212],["zoe.sample/logger",745.7,252314],["irina.sample/cache",666.0,176577],["nia.sample/queue",587.1,250657],["wei.sample/mailer",508.6,209286],["jabari.sample/charts",433.3,86957],["ida.sample/forms",365.1,216145],["meera.sample/crypto",332.2,193491]]},"labels":{"javascript":"JavaScript","python":"Python","java":"Java","dotnet":".NET","php":"PHP","go":"Go","rust":"Rust","ruby":"Ruby","dart":"Dart","elixir":"Elixir"},"peopleCount":237905,"ossCount":198};
+const details = {"id": "trial-all-f1-limit20", "unassigned": 0.05013978410420262, "budgets": [["JavaScript", "npmjs.org", 561505, 20630, 20, 74750], ["Python", "pypi.org", 601306, 21348, 20, 44933], ["Java", "repo1.maven.org", 202365, 12385, 20, 20136], [".NET", "nuget.org", 100365, 8722, 20, 32212], ["PHP", "packagist.org", 81282, 7849, 18, 30968], ["Go", "proxy.golang.org", 100863, 8743, 20, 7720], ["Rust", "crates.io", 79479, 7761, 20, 9112], ["Ruby", "rubygems.org", 44804, 5827, 20, 21968], ["Dart", "pub.dev", 25954, 4435, 20, 8249], ["Elixir", "hex.pm", 6976, 2299, 20, 4343]], "lists": {"excluded": {"count": 577, "rows": [["sample-video", "mori.sample/video", 118400, "low-usage"], ["sample-upload", "mori.sample/upload", 117200, "implausible-usage"], ["sample-reels", "kawa.sample/reels", 116900, "low-usage"], ["sample-cloud", "mori.sample/cloud", 115300, "low-usage"], ["sample-tool", "kawa.sample/tool", 78200, "low-usage"]]}, "merged": {"count": 10, "rows": [["dotnet/maintenance-packages", "dotnet/runtime", 0.9880952380952381], ["illuminate/support", "laravel/framework", 1], ["illuminate/contracts", "laravel/framework", 1], ["symfony/console", "symfony/symfony", 1], ["illuminate/database", "laravel/framework", 0.9993055555555556]]}, "unmapped": {"count": 683, "rows": [["flutter", 70534], ["sampledependency", 6420], ["xdoc.pdf", 3124], ["edgepdf.viewer", 3060], ["edgepdf.editor.aspnet.core", 2989]]}, "automation": {"count": 190, "rows": [["dotnet-maestro[bot]", 42751.5], ["dependabot[bot]", 35678], ["renovate[bot]", 15861.5], ["github-actions[bot]", 8477.5], ["engine-flutter-autoroll", 8119]]}}, "weaknesses": [{"ja": ["分割配布の統合が強すぎる", "SymfonyとLaravelは31件と15件の部品を1つのOSSとして数えるため、貢献者の点が低く出る。Symfonyの中心的な貢献者の1人は、統合などの変更の前後で、PHPの1位から18位に下がった。"], "en": ["Merging of split packages is too strong", "Symfony and Laravel count 31 and 15 components as one project each, so their contributors score low. One core Symfony contributor fell from 1st to 18th in PHP after merging and other changes were introduced."]}, {"ja": ["順位が計算式の選び方に左右される", "総活動量の指数を0または0.5にすると、全体の上位100人のうち15人または23人が入れ替わる。どれが正しいかは、データだけでは決められない。"], "en": ["Ranks depend on the choice of formula", "Changing the exponent on total activity to 0 or 0.5 replaces 15 or 23 of the top 100 people overall. The data alone cannot tell which choice is right."]}, {"ja": ["水増しの基準が後追いである", "見つかった例に合わせた基準のため、スターや利用数も偽装されると通る。スターの多い他人のリポジトリを名乗るパッケージは検出できず、そのリポジトリの点が実際より高くなる。"], "en": ["Inflation rules only follow known cases", "The rules were fitted to cases already found, so packages with faked stars and usage pass. A package that claims someone else’s popular repository is not detected, and that repository scores higher than it should."]}, {"ja": ["コード以外の貢献がほとんど反映されない", "コミットのない人は67%いるが、点は全体の7%にとどまる。レビュー、翻訳、記事、サポート、設計の議論は数えない。"], "en": ["Contributions other than code barely count", "People without commits make up 67% of everyone but receive only 7% of the points. Reviews, translations, articles, support, and design discussions are not counted."]}, {"ja": ["件数だけを見て、中身を見ない", "細かく分けたコミットが有利になる。PRとその中のコミットを両方数えるため、マージ方法でも点が変わる。"], "en": ["Only counts are used, not content", "Splitting work into small commits is an advantage. A pull request and the commits in it are both counted, so the merge method also changes the points."]}, {"ja": ["古くからの貢献が有利である", "全期間の累計のため、最近の貢献者や、今の保守者が低く出ることがある。"], "en": ["Long-standing contributions are favored", "Counts cover all time, so recent contributors and current maintainers can score low."]}, {"ja": ["対象に入らないOSSがある", "C、C++、Swiftなどの言語、Linuxのようにパッケージとして配布されないOSS、GitHub以外で開発されるOSSは入らない。取得元にGitHubのURLがなく、上書きの一覧でも補っていないOSSも入らない。"], "en": ["Some open source is not covered", "Languages such as C, C++, and Swift, projects that are not distributed as packages such as Linux, and projects developed outside GitHub are not included. Projects whose source data has no GitHub URL are also missing unless they were added through the list of overrides."]}, {"ja": ["少人数で広く使われるOSSが有利である", "総活動量の補正をしても、小さなOSSを1人で作った人の点が高くなりやすい。"], "en": ["Small teams with widely used projects are favored", "Even with the adjustment for total activity, a person who built a small project alone tends to score high."]}, {"ja": ["開発を引っ越したOSSの点が偏る", "引っ越す前のリポジトリに集計元の活動が少ししか残っていないと、残った少数の人に点が集中する。見つけたものは、引っ越し先に統合する。"], "en": ["Points are skewed for projects that moved", "When the source data keeps only a little activity for the repository a project moved from, the points concentrate on the few people who remain. Cases we find are merged into the new repository."]}, {"ja": ["本人に結び付かない活動がある", "点の5.8%が未割当になる。複数のアカウントを使う人の点は合算されない。"], "en": ["Some activity is not linked to a person", "5.8% of the points are unassigned. Points of people who use several accounts are not added together."]}, {"ja": ["自動化アカウントの判定に誤りがある", "プロフィールの書き方で判定するため、機械を人とみなすこと、人を機械とみなすことがある。"], "en": ["Detection of automated accounts makes mistakes", "The judgment relies on how profiles are written, so a machine can be taken for a person, and a person for a machine."]}, {"ja": ["Goの利用数は推定である", "標本から直接利用の割合を推定するため、利用の少ないパッケージほど誤差が大きい。"], "en": ["Go usage is an estimate", "The share of direct use is estimated from a sample, so the error is larger for less used packages."]}, {"ja": ["言語の配分は規模の目安にすぎない", "リポジトリ数の平方根は、言語ごとの貢献の大きさを直接測ったものではない。"], "en": ["Language budgets are only a rough guide to size", "The square root of the number of repositories does not directly measure how much each language community contributes."]}]};
+const joined = ({ items }) => items.map(([oss, commits, pulls, issues, worth, all]) => act("share", { commits, pulls, issues, oss: worth, all }, oss));
+
+// --------------------------------------------------
+// スクリプト
+// --------------------------------------------------
+const makeSteps = () => ({
+  clone: [say("取得する", "Get the code"), `git clone ${repository}.git`],
+  folder: (path) => [say("フォルダを開く", "Open the folder"), `cd freeism/projects/find-contrib${path}`],
+  tools: (code = "brew install gh jq") => [say("道具を入れる", "Install the tools"), code],
+  login: [say("ログインする", "Log in"), "gh auth login"],
+  prepare: (code) => [say("対象を用意する", "Set the target"), code],
+  calculate: (code) => [say("計算する", "Calculate"), code],
+  choose: [say("スクリプトを選ぶ", "Choose a script"), "ls"],
+});
+const makeScripts = () => {
+  const { clone, folder, tools, login, prepare, calculate } = makeSteps();
+  return [
+    { id: "dev", target: "people", csv: true, name: say("特定のOSSの開発者", "Developers of a specific OSS"), sees: say("コミット、レビュー、Issue、スターなど", "Commits, reviews, issues, stars, and more"), ask: say("評価するリポジトリのURLと、評価する月", "the URL of the repository to evaluate and the month"), icon: `<circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 7.5v9M18 10.5c0 4-6 3-11 6.500"/>`,
+      kinds: ["commit", "pull", "review", "issue", "star", "sponsor"],
+      results: [["bob", [act("issue", { letters: 200, good: 5, state: "solved", day: 240 }), act("review", { letters: 100, good: 1, wait: 1, day: 251 })]], ["alice", [act("commit", { letters: 40, lines: 30, day: 249 }), act("pull", { letters: 60, good: 3, day: 250 })]], ["carol", [act("star", { day: 260 })]]],
+      rules: [say("活動1件の点は、種類 × 時期 × 量 × 反応 × 結果 × 速さ（当てはまるものだけ）。全部足すと、その人の点", "Points for one activity = type × timing × amount × reactions × outcome × speed (only those that apply). Their sum is the person’s points"), say("種類：スポンサー100、コミット6、レビュー・リリース・状態の変更5、リアクション0.1、ほかは1", "Type: sponsor 100, commit 6, review, release, or state change 5, reaction 0.1, others 1"), say("時期：リポジトリが作られた日は365で、1日ごとに0.1ずつ下がる。コメント、リアクション、Discussionの作成は1,825で、0.5ずつ下がる。最低1", "Timing: 365 on the day the repository was created, dropping by 0.1 a day. Comments, reactions, and new discussions start at 1,825 and drop by 0.5. Minimum 1"), say("量：文章1字で0.05（コミットは0.01）、変えた行1行で0.1。どちらも最低1で、足す", "Amount: 0.05 per character (0.01 for commits) and 0.1 per changed line, each with a minimum of 1, added together"), say("反応：良い反応1つで0.1。最低0.1", "Reactions: 0.1 per positive reaction. Minimum 0.1"), say("結果：Issueの解決で3", "Outcome: 3 for a completed issue"), say("マージされたプルリクエストは、コミットとして数える", "A merged pull request is counted through its commits"), say("速さ：レビューは、その日のうちなら15。1日ごとに0.5ずつ下がる。最低1", "Speed: a same-day review gets 15, dropping by 0.5 a day. Minimum 1")],
+      steps: [clone, folder("/src/github-developer-contrib"), tools(), login, prepare("target=https://github.com/OWNER/REPO"), calculate('./main.sh -u "$target" --month 2026-12 && ls results')] },
+    { id: "writer", target: "people", csv: true, name: say("OSSの記事の執筆者", "Authors of articles about OSS"), sees: say("Zennの記事の、いいね、ブックマーク、文字数", "Likes, bookmarks, and length of articles on Zenn"), ask: say("評価するOSSの名前、そのリポジトリが作られた日、評価する月", "the name of the OSS to evaluate, the day its repository was created, and the month"), icon: `<path d="M4 20l1-4.500L16 4.500l3.500 3.500L8.500 19zM13.500 7l3.500 3.500"/>`,
+      kinds: ["article"],
+      results: [["alice", [act("article", { likes: 10, marks: 4, letters: 3000, day: 250 }), act("article", { likes: 4, marks: 2, letters: 1200, day: 256 })]], ["erin", [act("article", { likes: 6, marks: 3, letters: 5000, day: 245 })]]],
+      rules: [say("記事1本の点は、いいね × ブックマーク × 文章 × 時期。全部足すと、その人の点", "Points for one article = likes × bookmarks × text × timing. Their sum is the person’s points"), say("いいね：1つにつき0.5。最低1", "Likes: 0.5 each. Minimum 1"), say("ブックマーク：1つにつき1。最低1", "Bookmarks: 1 each. Minimum 1"), say("文章：100字につき1。最低1", "Text: 1 per 100 characters. Minimum 1"), say("時期：OSSが作られた日は365。1日ごとに0.1ずつ下がる。最低1", "Timing: 365 on the day the OSS was created, dropping by 0.1 a day. Minimum 1")],
+      steps: [clone, folder("/src/article-writer-contrib"), tools(), login, prepare("open config.json"), calculate("./main.sh --month 2026-12 && ls results")] },
+    { id: "ranking", target: "people", name: say("OSS全体の貢献者", "Contributors across OSS"), sees: say("10言語の主要なOSSでの、コミットなど", "Commits and more in major OSS across 10 languages"), ask: say("計算する言語と、言語ごとのOSSの件数", "the languages to calculate and the number of projects per language"), icon: `<circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c5 5 5 12 0 17c-5-5-5-12 0-17"/>`,
+      kinds: ["share"], real: true,
+      rules: [say("（コミット + プルリクエスト + Issue × 0.5）× OSSの点 ÷ 全員の活動。参加したOSSの分を全部足すと、その人の点", "(commits + pull requests + issues × 0.5) × project points ÷ everyone’s activity. The sum over all projects is the person’s points"), say("OSSの点：広く使われているOSSほど大きい", "Project points: larger for more widely used OSS")],
+      steps: [clone, folder(""), tools("pnpm install"), login, prepare('export GITHUB_TOKEN="$(gh auth token)" && pnpm run ranking fetch --id trial --languages javascript --limit 20'), calculate("pnpm run ranking calculate --snapshot trial --formula f1 --limit 20")] },
+    { id: "dependency", target: "oss", name: say("開発で使っているOSS", "OSS you develop with"), sees: say("使う人が付けた、項目ごとの評価", "Ratings given by the people who use it"), ask: say("評価するOSSと、項目ごとの点", "the OSS to evaluate and the rating for each item"), icon: `<path d="M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500l8-4.500M12 12v9"/>`,
+      kinds: ["rated"],
+      results: [["oss-a", [act("rated", { time: 5, safety: 3, document: 4 })]], ["oss-b", [act("rated", { time: 3, safety: 3, document: 3 })]]],
+      rules: [say("17項目の点の平均が、そのOSSの点", "The average of 17 item ratings is the project’s points"), say("点を付けなかった項目は、5として数える", "Items without a rating count as 5")],
+      steps: [clone, folder("/src/dependencies-oss-contrib"), tools("brew install jq"), prepare("open dependencies.json"), calculate("./main.sh -d dependencies.json -c config.json && ls results")] },
+    { id: "popular", target: "oss", name: say("広く使われているOSS", "Widely used OSS"), sees: say("npmの利用数、GitHubのスター", "npm downloads and GitHub stars"), ask: say("評価するOSSの名前", "the name of the OSS to evaluate"), icon: `<path d="M12 3.500v11M7.500 10.500l4.500 4.500l4.500-4.500M4 20h16"/>`,
+      kinds: ["used"],
+      results: [["oss-a", [act("used", { npm: 50000, stars: 1200 })]], ["oss-b", [act("used", { npm: 21000, stars: 9000 })]]],
+      rules: [say("npmの利用1回につき1、GitHubのスター1つにつき2。足すと、そのOSSの点", "1 per npm download and 2 per GitHub star. Their sum is the project’s points")],
+      steps: [clone, folder("/src/github-oss-contrib"), tools(), login, prepare("open config.json"), calculate("./main.sh && ls results")] },
+  ];
+};
+
+const current = () => scripts.find(({ id }) => id === route.item);
+const targets = () => [["people", say("人", "People")], ["oss", "OSS"]];
+const to = (path) => `#/${route.locale === "en" ? "en/" : ""}${path}`;
+
+// --------------------------------------------------
+// どのページでも使う部品
+// --------------------------------------------------
+const icon = (path, name = "") => `<svg class="${name}" viewBox="0 0 24 24" aria-hidden="true">${path}</svg>`;
+const back = `<path d="M15 5l-7 7l7 7"/>`;
+const otherLanguage = () => {
+  const path = location.hash.replace(/^#\/?(en(?=\/|$)\/?)?/, "");
+  return `<a href="#/${route.locale === "en" ? "" : "en/"}${path}" lang="${say("en", "ja")}">${say("English", "日本語")}</a>`;
+};
+const logo = `<svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0b5a3c"/><path d="M18 9.5h-7.5V25M10.5 17.25H17" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="25" cy="8" r="3.5" fill="#ffd84d"/></svg>`;
+/** ヘッダーとフッターに置く、同じ内容のリンク。 */
+const links = () => `${[["method", "計算方法", "Method"], ["about", "無料主義との関係", "About Freeism"], ["contact", "問い合わせ", "Contact"], ["privacy", "プライバシーポリシー", "Privacy policy"]].map(([path, ja, en]) => `<a href="${to(path)}" ${path === route.page ? `aria-current="page"` : ""}>${say(ja, en)}</a>`).join("")}<a href="${points}">Points</a><a href="${repository}">GitHub</a>${otherLanguage()}`;
+const brand = () => `<a class="brand" href="${to("")}">${logo}find-contrib</a>`;
+const header = () => `<header>${brand()}<button class="more" aria-expanded="false" aria-controls="links" aria-label="${say("メニュー", "Menu")}">${icon(`<path d="M4 7h16M4 12h16M4 17h16"/>`)}</button><nav class="links" id="links" aria-label="${say("ヘッダー", "Header")}">${links()}</nav></header>`;
+const footer = () => `<footer>${brand()}<nav class="links" aria-label="${say("フッター", "Footer")}">${links()}</nav></footer>`;
+const page = (main) => `<div class="page">${header()}<main tabindex="-1">${main}</main>${footer()}</div>`;
+/** スクリプトの一覧。トップで使う。 */
+const choices = () => `<div class="two">${targets().map(([target, label]) => `<div><h3>${label}</h3><ul class="rows">${scripts.filter((script) => script.target === target).map((script) => `<li><a href="${to(`scripts/${script.id}`)}"><span class="mark">${icon(script.icon)}</span><span><b>${script.name}</b><small>${script.sees}</small></span>${icon(`<path d="M9 5l7 7l-7 7"/>`, "next")}</a></li>`).join("")}</ul></div>`).join("")}</div>`;
+
+/** AIに貼ると、取得から計算と説明までを頼める文。スクリプトを渡さないと、選ぶところから頼む。 */
+const prompt = (script, steps) => {
+  const lines = (items, mark = () => say("・", "- ")) => items.map((item, index) => `${mark(index)}${item}`).join("\n");
+  const number = (index) => `${index + 1}. `;
+  const order = steps.map(([label, code]) => say(`${label}：${code}`, `${label}: ${code}`));
+  if (!script) order.push(say("選んだスクリプトのフォルダにある説明のとおりに計算する", "Calculate by following the instructions in the folder of the chosen script"));
+  return [
+    say(`OSSへの貢献度を算出するスクリプト集「find-contrib」${script ? `の「${script.name}」` : ""}で、点を計算してください。`, `Use ${script ? `“${script.name}” in ` : ""}find-contrib, a collection of scripts that score contributions to OSS, to calculate points.`),
+    script ? say(`最初に、${script.ask}を私に聞いてください。`, `First, ask me for ${script.ask}.`) : `${say("最初に、次のどれを計算するかと、評価する対象を私に聞いてください。", "First, ask me which of these to calculate and what to evaluate.")}\n${lines(scripts.map(({ name, sees }) => say(`${name}（${sees}）`, `${name} (${sees})`)))}`,
+    `${say("手順", "Steps")}\n${lines(order, number)}`,
+    `${say("守ること", "Rules")}\n${lines([say("コマンドの中の名前や日付は、私の答えに置き換える", "Replace the names and dates in the commands with my answers"), say("道具を入れる前に、私に確認する", "Ask me before installing any tools"), say("ログインが必要なら、私に頼む", "Ask me to log in when it is needed"), say("Mac以外では、その環境に合うコマンドに置き換える", "On anything other than a Mac, use commands that suit the environment")])}`,
+    ...(script ? [`${say("点の決まり", "How points are decided")}\n${lines(script.rules)}`] : []),
+    `${say("終わったら", "When finished")}\n${lines([say("点の高い順に、名前と点を表にする", "Make a table of names and points, highest first"), say("1位は、何をして何点になったかを、計算と一緒に説明する", "Explain what the top entry did and how its points were calculated"), ...(script?.csv ? [say("Pointsに登録するCSVの場所を伝える", "Tell me where the CSV for Points is")] : []), say("失敗したら、結果を作らずに、エラーの内容を伝える", "If something fails, tell me the error instead of making up a result")])}`,
+  ].join("\n\n");
+};
+const usage = (script) => {
+  const { clone, folder, tools, login, choose } = makeSteps();
+  const steps = script?.steps ?? [clone, folder("/src"), tools(), login, choose];
+  const label = say("コピー", "Copy");
+  return `<section class="part" id="usage"><h2>${say("使い方", "How to use")}</h2><div class="two even"><div><h3>${say("AIを試してもらう", "Let an AI do it")}</h3><div class="prompt"><pre tabindex="0">${prompt(script, steps)}</pre><button data-copy>${say("プロンプトをコピー", "Copy the prompt")}</button></div></div><div><h3>${say("自分で計算する", "Do it yourself")}</h3><ol class="steps">${steps.map(([name, code], index) => `<li><span>${index + 1}. ${name}</span><button data-copy aria-label="${say(`${name}のコマンドをコピー`, `Copy the command: ${name}`)}">${label}</button><pre>${code}</pre></li>`).join("")}</ol></div></div></section>`;
+};
+
+// --------------------------------------------------
+// トップ
+// --------------------------------------------------
+const topPage = () => {
+  const { results } = scripts.find(({ id }) => id === "writer");
+  const [first] = results[0][1];
+  const answers = [
+    [say("何ができる？", "What can I do here?"), say("誰がどれだけ貢献したかが、点数で分かります。", "See how much each person contributed, in points.")],
+    [say("どう計算する？", "How is it calculated?"), say("GitHubやZennなどの記録を、スクリプトが決まった式に当てはめます。", "Scripts apply fixed formulas to records from GitHub, Zenn, and other sources.")],
+    [say("点は何に使う？", "What are the points for?"), say("Pointsに登録できます。ほかの方法で決めた点も登録できます。", "You can register them in Points, along with points decided in other ways.")],
+  ];
+  return `<div class="lead"><h1>${say("貢献度を算出する", "Score contributions")}</h1><dl>${answers.map(([question, answer]) => `<div><dt>${question}</dt><dd>${answer}</dd></div>`).join("")}</dl></div>
+  <ol class="flow">
+    <li><h2>${say("1. 記録を集める", "1. Collect records")}</h2>${results.flatMap(([name, items]) => items.map(({ rows }) => `<div class="line"><span>${say(`${name}の記事`, `Article by ${name}`)}<small>${rows.slice(0, 3).map(({ label, seen }) => say(`${label}${seen}`, `${label} ${seen}`)).join(say("、", ", "))}</small></span></div>`)).join("")}</li>
+    <li><h2>${say("2. 点を計算する", "2. Calculate points")}</h2>${first.rows.map(({ label, seen, value, sign }) => `<div class="line"><span>${label} ${seen}</span><b>${sign} ${format(value)}</b></div>`).join("")}<div class="line sum"><span>${say("記事の点", "Article")}</span><b>${score(first.point)}</b></div></li>
+    <li><h2>${say("3. Pointsに登録する", "3. Register in Points")}</h2>${results.map(([name, items]) => `<div class="line sum"><span>${name}</span><b>${score(items.reduce((sum, { point }) => sum + point, 0))}</b></div>`).join("")}</li>
+  </ol>
+  <section class="part" id="scripts"><h2>${say("スクリプト", "Scripts")}</h2>${choices()}</section>
+  ${usage()}`;
+};
+
+// --------------------------------------------------
+// 計算を試すところ
+// --------------------------------------------------
+let draft = {};
+const startDraft = ({ kind, values }) => { draft = { kind, values: { ...values }, before: null }; };
+const fill = (value, max) => `--fill:${Math.min((value / max) * 100, 100)}%`;
+const fields = () => kinds[draft.kind].inputs.map(([key, label, unit, max]) => {
+  const value = draft.values[key];
+  return typeof unit === "object"
+    ? `<div class="field"><label>${label}</label><div class="switch" role="group" aria-label="${label}">${Object.entries(unit).map(([choice, text]) => `<button data-choice="${choice}" data-key="${key}" aria-pressed="${choice === value}">${text}</button>`).join("")}</div></div>`
+    : `<div class="field"><label for="${key}">${label}</label><span class="number"><input id="${key}" type="number" inputmode="numeric" min="0" max="${max}" value="${value}" data-key="${key}"><span>${unit}</span></span><input type="range" min="0" max="${max}" value="${value}" style="${fill(value, max)}" data-key="${key}" aria-label="${label}"></div>`;
+}).join("");
+/** 点と計算を描き、値が変わった行だけを光らせる。 */
+const drawAnswer = () => {
+  const { rows, point } = measure(draft.kind, draft.values);
+  $(".total").innerHTML = `<span>${kinds[draft.kind].did}</span><output>${format(point)}<small>${say("点", " pts")}</small></output>`;
+  $(".calc").innerHTML = `<ul>${rows.map(({ label, work, value, sign }, index) => `<li class="${draft.before && draft.before[index] !== value ? "changed" : ""}"><span>${label}</span><span>${work}</span><b>${sign} ${format(value)}</b></li>`).join("")}</ul>`;
+  draft.before = rows.map(({ value }) => value);
+};
+/** 横に並んだ選択肢の、選んだものを見える位置へ動かす。 */
+const showChosen = () => $$(".app .chips [aria-pressed='true']").forEach((chosen) => { const row = chosen.closest(".chips"); row.scrollLeft += chosen.getBoundingClientRect().left - row.getBoundingClientRect().left - 40; });
+const drawPlay = () => {
+  $(".inputs").innerHTML = fields();
+  $$("[data-kind]").forEach((chip) => chip.setAttribute("aria-pressed", String(chip.dataset.kind === draft.kind)));
+  showChosen();
+  drawAnswer();
+};
+
+// --------------------------------------------------
+// 結果
+// --------------------------------------------------
+/** 結果に並べる人やOSS。調べた人が上位にいなければ、先頭に足す。 */
+const resultsOf = (script) => {
+  if (!script.real) return script.results.map(([name, items], index) => ({ name, items, rank: index + 1, points: round(items.reduce((sum, { point }) => sum + point, 0)), sub: items.length > 1 ? say(`${items.length}つの作業`, `${items.length} activities`) : kinds[items[0].kind].did }));
+  const names = ranking.tops[state.language];
+  const shown = !route.person || names.includes(route.person) ? names : [route.person, ...names];
+  return shown.map((name) => {
+    const person = ranking.people[name];
+    const [rank, earned] = (state.language !== "all" && person.by[state.language]) || [person.rank, person.points];
+    return { ...person, name, rank, points: round(earned), total: round(person.points), items: joined(person), sub: person.items[0][0] };
+  });
+};
+const chosen = () => { const all = resultsOf(current()); return all.find(({ name }) => name === route.person) ?? all[0]; };
+const example = (kind) => resultsOf(current()).flatMap(({ items }) => items).find((one) => one.kind === kind) ?? act(kind, { day: 260 });
+const overview = () => `<div class="overview"><form class="search" role="search"><label for="login">${say("GitHub名", "GitHub username")}</label><div><input id="login" type="text" required autocomplete="off" autocapitalize="none" spellcheck="false"><button>${say("調べる", "Look up")}</button></div></form><dl class="facts">${[[say("計算した日", "Calculated on"), say("2026年12月25日", "Dec 25, 2026")], [say("対象のOSS", "OSS included"), say(`${format(ranking.ossCount)}件`, format(ranking.ossCount))], [say("点の付いた人", "People with points"), say(`${format(ranking.peopleCount)}人`, format(ranking.peopleCount))]].map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join("")}</dl></div><div class="unknown" role="status"></div>`;
+const options = (key, items) => items.map(([value, label]) => `<button data-choose="${key}" data-value="${value}" aria-pressed="${state[key] === value}">${label}</button>`).join("");
+const filters = () => `<div class="filters"><div class="switch" role="group" aria-label="${say("順位の対象", "What to rank")}">${options("list", targets())}</div><div class="chips" role="group" aria-label="${say("言語", "Language")}">${options("language", [["all", say("すべて", "All")], ...Object.entries(ranking.labels)])}</div></div>`;
+/** 1つの作業を、要素ごとに1行ずつ並べる。押すと、その数量がバーに入る。 */
+const deed = (one, index) => `<button class="act" data-load="${index}"><b class="deed"><span>${one.name ?? kinds[one.kind].did}</span><span>${score(one.point)}</span></b>${one.rows.map(({ label, seen, value, sign }) => `<span class="element"><span>${label}</span><span>${seen}</span><b>${sign} ${format(value)}</b></span>`).join("")}</button>`;
+/** 載せていないOSSの件数と点。 */
+const others = ({ count, items, total }) => (count > items.length ? `<p class="others"><span>${say(`ほか${count - items.length}件のOSS`, `${count - items.length} more projects`)}</span><b>${score(round(Math.max(total - items.reduce((sum, { point }) => sum + point, 0), 0)))}</b></p>` : "");
+const row = ({ name, rank, sub, points }) => `<span class="rank">${rank}</span><span><b>${name}</b><small>${sub}</small></span><b>${score(points)}</b>`;
+const ossRows = () => {
+  const all = state.language === "all" ? Object.values(ranking.oss).flat().toSorted((a, b) => b[1] - a[1]).slice(0, 20) : ranking.oss[state.language];
+  return all.map(([name, earned, used], index) => `<li><a class="place" href="https://github.com/${name}">${row({ name, points: earned, rank: index + 1, sub: say(`${format(used)}個のパッケージが利用`, `Used by ${format(used)} packages`) })}</a></li>`).join("");
+};
+const ranks = (person) => `<ul><li>${say(`全体 ${format(ranking.people[person.name].rank)}位`, `Overall #${format(ranking.people[person.name].rank)}`)}</li>${Object.entries(person.by).toSorted(([, a], [, b]) => b[1] - a[1]).slice(0, 3).map(([language, [rank]]) => `<li>${say(`${ranking.labels[language]} ${format(rank)}位`, `${ranking.labels[language]} #${format(rank)}`)}</li>`).join("")}</ul>`;
+const result = (script) => {
+  const above = script.real ? filters() : "";
+  if (script.real && state.list === "oss") return `${above}<ol class="places">${ossRows()}</ol>`;
+  const person = chosen();
+  const places = resultsOf(script).map((one) => `<li><a class="place" href="${to(`scripts/${script.id}/${one.name}`)}" ${one.name === person.name ? `aria-current="true"` : ""}>${row(one)}</a></li>`).join("");
+  return `${above}<div class="split" ${route.person ? "data-opened" : ""}><ol class="places">${places}</ol><div class="detail"><a class="back" href="${to(`scripts/${script.id}`)}">${icon(back)}${say("一覧へ戻る", "Back to the list")}</a><div class="person"><div class="who">${script.real ? `<a href="https://github.com/${person.name}">${person.name}</a>` : `<strong>${person.name}</strong>`}<output>${format(person.total ?? person.points)}<small>${say("点", " pts")}</small></output>${script.real ? ranks(person) : ""}</div>${person.items.map(deed).join("")}${others(person)}</div></div></div>`;
+};
+/** 結果だけを描き直す。バーの数量と画面の位置は変えず、押したものにフォーカスを残す。 */
+const drawResult = () => {
+  const { dataset, tagName } = document.activeElement;
+  const pressed = dataset.choose ? `[data-choose="${dataset.choose}"][data-value="${dataset.value}"]` : tagName === "A" ? `a[href="${document.activeElement.getAttribute("href")}"]` : "";
+  const inside = $("#result").contains(document.activeElement);
+  $("#result").innerHTML = result(current());
+  if (inside && pressed) $("#result").querySelector(pressed)?.focus({ preventScroll: true });
+  showChosen();
+};
+const drawUnknown = (name) => {
+  const box = $(".unknown");
+  box.textContent = "";
+  if (!name) return;
+  const title = document.createElement("b");
+  title.textContent = say(`「${name}」は見つかりませんでした`, `“${name}” was not found`);
+  box.append(title);
+  box.insertAdjacentHTML("beforeend", `<ul>${[
+    say("この見本には、上位の100人だけを入れている", "This sample contains only the top 100 people"),
+    say("活動したOSSが、対象に入っていない", "The projects you worked on are not included"),
+    say("コミットのメールアドレスがGitHubに登録されておらず、GitHub名と結び付かない", "The email address on your commits is not registered with GitHub, so they are not linked to a username"),
+    say("依頼を受けて非表示にしている、または、自動化アカウントと判定されている", "The account is hidden on request, or was judged to be automated"),
+  ].map((reason) => `<li>${reason}</li>`).join("")}</ul>`);
+};
+
+// --------------------------------------------------
+// スクリプト
+// --------------------------------------------------
+const sidebar = () => `<nav class="side" aria-label="${say("スクリプト", "Scripts")}"><div>${targets().map(([target, label]) => `<h2>${label}</h2><ul>${scripts.filter((script) => script.target === target).map((script) => `<li><a href="${to(`scripts/${script.id}`)}" ${script.id === route.item ? `aria-current="page"` : ""}>${icon(script.icon)}${script.name}</a></li>`).join("")}</ul>`).join("")}</div></nav>`;
+const scriptPage = () => {
+  const script = current();
+  return `<div class="tool">${sidebar()}<div class="pane">
+  <div class="title"><a class="crumb" href="${to("scripts")}">${icon(back)}${say("スクリプト", "Scripts")}</a><h1>${script.name}</h1></div>
+  ${script.kinds.length > 1 ? `<div class="chips" role="group" aria-label="${say("したこと", "Activity")}">${script.kinds.map((kind) => `<button data-kind="${kind}">${kinds[kind].did}</button>`).join("")}</div>` : ""}
+  <div class="play"><div class="total" aria-live="polite"></div><div class="inputs"></div><div class="calc"></div></div>
+  <p class="rules"><a href="${to(`method/${script.id}`)}">${say("計算方法をすべて見る", "See the full method")}</a></p>
+  <section class="part"><h2>${script.real ? say("結果", "Results") : say("結果の例", "Example results")}</h2>${script.real ? overview() : ""}<div id="result"></div></section>
+  ${usage(script)}
+</div></div>`;
+};
+
+// --------------------------------------------------
+// 文章のページ
+// --------------------------------------------------
+const table = (heads, rows) => `<div class="table" tabindex="0"><table><thead><tr>${heads.map((head) => `<th scope="col">${head}</th>`).join("")}</tr></thead><tbody>${rows.map(([first, ...cells]) => `<tr><th scope="row">${first}</th>${cells.map((cell) => `<td>${cell}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+const bullets = (items, tag = "ul") => `<${tag}>${items.map((item) => `<li>${item}</li>`).join("")}</${tag}>`;
+const terms = (items) => `<dl>${items.map(([term, text]) => `<div><dt>${term}</dt><dd>${text}</dd></div>`).join("")}</dl>`;
+const formula = (...lines) => `<div class="formula">${lines.map((line) => `<p>${line}</p>`).join("")}</div>`;
+const percent = (value) => `${(value * 100).toFixed(1)}%`;
+
+/** OSS全体の順位の、対象の選び方から弱点までの節。 */
+const rankingSections = () => [
+  ["budgets", say("言語の配分", "Language budgets"), `<p>${say("全体の100,000点を、GitHubでスター10以上の公開リポジトリ（forkを除く）の数の平方根に比例して、言語へ配ります。リポジトリ数は2026年12月25日の値です。", "A total of 100,000 points is divided among the languages in proportion to the square root of the number of public GitHub repositories with 10 or more stars, excluding forks. The repository counts are from December 25, 2026.")}</p>${table([say("言語", "Language"), say("レジストリ", "Registry"), say("リポジトリ", "Repositories"), say("配分（点）", "Budget (points)"), "OSS", say("点の付いた人", "People with points")], details.budgets.map((cells) => cells.map((cell) => (typeof cell === "number" ? format(cell) : cell))))}`],
+  ["targets", say("対象のOSS", "Projects included"), `<p>${say("言語はパッケージのレジストリで決めます。JavaScriptにはTypeScriptを、JavaにはKotlinとScalaを含みます。1つのリポジトリが複数の言語に入る場合は、言語ごとに別のOSSとして計算します。", "The language is decided by the package registry. JavaScript includes TypeScript, and Java includes Kotlin and Scala. A repository that appears in several languages is calculated as a separate project in each.")}</p>${bullets([
+    say("直接利用数の多いパッケージを集め、GitHubのリポジトリに対応付けます。", "Packages with many direct dependents are collected and matched to GitHub repositories."),
+    say("Goの利用数には間接的な利用が含まれるため、標本から直接利用の割合を推定して補正します。", "Go usage counts include indirect use, so they are corrected with the share of direct use estimated from a sample."),
+    say("水増しとみなすパッケージを除きます。利用リポジトリが100未満でスターが10未満のもの、または、利用リポジトリが1以上100未満、スターが1,000未満で、直接利用数が利用リポジトリの1,000倍を超えるものです。", "Packages regarded as inflated are removed: those with fewer than 100 dependent repositories and fewer than 10 stars, and those with 1 to 99 dependent repositories, fewer than 1,000 stars, and more than 1,000 direct dependents per dependent repository."),
+    say("同じリポジトリのパッケージを、1つのOSSにまとめます。直接利用数は、パッケージごとの値の最大値です。", "Packages in the same repository are combined into one project, which takes the largest number of direct dependents among them."),
+    say("部品ごとに分けて配布しているリポジトリを、本体に統合します。部品のコミット作者が8人以上いて、作者とコミットの95%以上が本体と重なるものが対象です。", "Repositories that distribute parts of a project separately are merged into the main one. This applies when the part has at least 8 commit authors and at least 95% of its authors and commits overlap with the main repository."),
+    say("直接利用数が10以上のOSSから、言語ごとに多い順で最大20件を選びます。", "From projects with at least 10 direct dependents, up to 20 per language are chosen in descending order."),
+  ], "ol")}`],
+  ["people", say("貢献者の数え方", "How contributors are counted"), bullets([
+    say("GitHub名ごとに、全期間のコミットと、作成したプルリクエストとIssueの件数を数えます。プルリクエストは、マージされたかを問いません。", "Commits, pull requests opened, and issues opened are counted over all time for each GitHub username. Pull requests count whether or not they were merged."),
+    say(`GitHub名のないコミットと、削除されたアカウントの活動は、誰にも配らず「未割当」にします。今の結果では、点の${percent(details.unassigned)}が未割当です。`, `Commits without a GitHub username and activity from deleted accounts are given to no one and are recorded as “unassigned”. In the current result, ${percent(details.unassigned)} of the points are unassigned.`),
+    say("本人の依頼で非表示にした人の活動は、全員の活動に含めたまま、誰の点にもしません。", "Activity of people hidden at their own request stays in everyone’s activity but is given to no one."),
+    say("自動化アカウントの活動は、全員の活動にも含めません。名前に<code>[bot]</code>を含むものは除き、自動化のような名前のアカウントと、仮計算の上位5,000人は、GitHubのプロフィールで判定します。", "Activity of automated accounts is left out of everyone’s activity as well. Names containing <code>[bot]</code> are removed, and accounts with automation-like names and the top 5,000 people in a preliminary calculation are judged by their GitHub profiles."),
+    say("自動化アカウントの判定と、OSSの除外と統合の誤りは、理由を付けた一覧に手で加えて直します。", "Mistakes in identifying automated accounts, and in excluding or merging projects, are corrected by hand in a list that records the reason for each one."),
+  ])],
+  ["sources", say("データ源", "Data sources"), terms([
+    [`<a href="https://packages.ecosyste.ms/">packages.ecosyste.ms</a>`, say("パッケージの利用数、リポジトリ、スター数", "Package usage, repositories, and stars")],
+    [`<a href="https://commits.ecosyste.ms/">commits.ecosyste.ms</a>`, say("作者ごとのコミットの件数", "Number of commits by author")],
+    [`<a href="https://issues.ecosyste.ms/">issues.ecosyste.ms</a>`, say("作成者ごとのプルリクエストとIssueの件数", "Number of pull requests and issues by author")],
+    [`<a href="https://index.golang.org/">index.golang.org</a><br><a href="https://proxy.golang.org/">proxy.golang.org</a>`, say("Goの利用数の補正に使う標本", "Sample used to correct Go usage counts")],
+    [`<a href="https://docs.github.com/graphql">GitHub API</a>`, say("自動化アカウントの判定に使うプロフィール、欠けているスター数、言語ごとのリポジトリ数", "Profiles used to detect automated accounts, missing star counts, and repository counts by language")],
+  ])],
+  ["weaknesses", say("既知の弱点", "Known weaknesses"), `<p>${say("数値は、2026年12月25日に各言語100件のOSSで行った試算のものです。このサイトの結果（各言語20件まで）とは異なります。", "The figures come from a trial calculation on December 25, 2026 with 100 projects per language. They differ from the results on this site, which use up to 20 projects per language.")}</p>${terms(details.weaknesses.map((one) => one[route.locale]))}`],
+  ["lists", say("除外と統合", "Exclusions and merges"), (() => {
+    const reasons = { "low-usage": say("利用とスターが少ない", "Few dependents and stars"), "implausible-usage": say("利用数の釣り合いが不自然", "Implausible usage counts") };
+    const repository = (name) => `<a href="https://github.com/${name}">${name}</a>`;
+    const { excluded, merged, unmapped, automation } = details.lists;
+    const block = (title, { count, rows }, heads, cells) => `<details><summary>${title}<b>${say(`${format(count)}件`, format(count))}</b></summary>${table(heads, rows.map(cells))}</details>`;
+    return `<p>${say("それぞれ、多い順に先頭の5件を載せています。", "The first five entries of each list are shown.")}</p>${[
+      block(say("水増しなどとして除外したパッケージ", "Packages excluded as inflated"), excluded, [say("パッケージ", "Package"), say("リポジトリ", "Repository"), say("直接利用数", "Direct dependents"), say("理由", "Reason")], ([name, repo, used, reason]) => [name, repository(repo), format(used), reasons[reason]]),
+      block(say("ほかのOSSに統合したもの", "Merged into another project"), merged, [say("リポジトリ", "Repository"), say("統合先", "Merged into"), say("重なり", "Overlap")], ([repo, into, share]) => [repository(repo), repository(into), percent(share)]),
+      block(say("GitHubに対応付けられなかったパッケージ", "Packages not matched to GitHub"), unmapped, [say("パッケージ", "Package"), say("直接利用数", "Direct dependents")], ([name, used]) => [name, format(used)]),
+      block(say("除外した自動化アカウント", "Excluded automated accounts"), automation, [say("GitHub名", "GitHub username"), say("活動", "Activity")], ([name, activity]) => [name, format(activity)]),
+    ].join("")}`;
+  })()],
+  ["data", say("データと再計算", "Data and recalculation"), bullets([
+    say(`今の結果の版は<strong>${details.id}</strong>です。同じ入力と計算式からは、同じ順位を計算できます。`, `The current result is version <strong>${details.id}</strong>. The same input and formula give the same ranking.`),
+    say(`計算の入力、全員の順位、OSSごとの点、除外などの一覧は、GitHubの<a href="${repository}/releases">Releases</a>で配布します。版が見当たらない場合は、まだ公開していません。`, `The input data, the ranks of everyone, the points of each project, and the lists of exclusions are distributed on GitHub <a href="${repository}/releases">Releases</a>. If a version is not there, it has not been published yet.`),
+    say(`データは<a href="https://ecosyste.ms">ecosyste.ms</a>のデータを加工したもので、<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ja">CC BY-SA 4.0</a>で公開します。`, `The data is adapted from <a href="https://ecosyste.ms">ecosyste.ms</a> and is available under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.`),
+  ])],
+];
+
+/** 計算方法。スクリプトごとの、式と重みのすべて。 */
+const methods = () => {
+  const [early, late, none] = [say("365から", "from 365"), say("1,825から", "from 1,825"), "–"];
+  const [text, both, reacted] = [say("文章", "Text"), say("文章、行", "Text, lines"), say("あり", "Yes")];
+  const quick = (from) => say(`${from}から`, `from ${from}`);
+  return {
+    dev: `<p>${say("1つのリポジトリで、期間中の活動1件ごとに点を付けます。全部足すと、その人の点です。", "Each activity in one repository during the period gets points. Their sum is the person’s points.")}</p>
+      ${formula(say("活動の点 = 種類 × 時期 × 量 × 反応 × 結果 × 速さ", "Activity points = type × timing × amount × reactions × outcome × speed"))}
+      <p>${say("「–」の要素は掛けません。活動の点は、四捨五入して整数にします。マージされたプルリクエストは、コミットとして数えます。", "Factors marked “–” are not multiplied. Activity points are rounded to a whole number. A merged pull request is counted through its commits.")}</p>
+      ${table([say("活動", "Activity"), say("種類", "Type"), say("時期", "Timing"), say("量", "Amount"), say("反応", "Reactions"), say("結果", "Outcome"), say("速さ", "Speed")], [
+        [say("スポンサーになった", "Became a sponsor"), 100, early, none, none, none, none],
+        [say("コミットした", "Committed"), 6, early, both, none, none, none],
+        [say("レビューした", "Reviewed"), 5, early, both, reacted, none, quick(15)],
+        [say("リリースした", "Released"), 5, early, text, reacted, none, none],
+        [say("プルリクエストの状態を変えた", "Changed a pull request’s state"), 5, early, both, none, none, quick(15)],
+        [say("Issueの状態を変えた", "Changed an issue’s state"), 5, early, text, none, none, quick(15)],
+        [say("プルリクエストを出した", "Opened a pull request"), 1, early, say("文章 + 1", "Text + 1"), reacted, none, none],
+        [say("Issueで報告した", "Opened an issue"), 1, early, text, reacted, say("解決で3", "3 if completed"), none],
+        [say("Discussionに回答した", "Answered a discussion"), 1, early, text, reacted, none, quick(15)],
+        [say("Discussionを始めた", "Started a discussion"), 1, late, text, reacted, none, quick(1.5)],
+        [say("コメントした", "Commented"), 1, late, text, reacted, none, none],
+        [say("ラベルを付けた", "Added a label"), 1, early, none, none, none, quick(1.5)],
+        [say("担当を割り当てた", "Assigned someone"), 1, early, none, none, none, quick(1.5)],
+        [say("スターを付けた", "Starred"), 1, early, none, none, none, none],
+        [say("フォークした", "Forked"), 1, early, none, none, none, none],
+        [say("ウォッチした", "Watched"), 1, none, none, none, none, none],
+        [say("リアクションした", "Reacted"), 0.1, late, none, none, none, quick(2.5)],
+      ])}
+      ${terms([
+        [say("時期", "Timing"), say("リポジトリが作られた日に最も高く、365からは1日ごとに0.1ずつ、1,825からは0.5ずつ下がります。最低は1です。", "Highest on the day the repository was created. It drops by 0.1 a day from 365, or by 0.5 a day from 1,825. The minimum is 1.")],
+        [say("量", "Amount"), say("文章は1字につき0.05（コミットは0.01）、変えた行は1行につき0.1です。どちらも最低は1で、両方あるときは足します。", "0.05 per character of text (0.01 for commits) and 0.1 per changed line. Each has a minimum of 1, and they are added when both apply.")],
+        [say("反応", "Reactions"), say("良い反応1つにつき0.1で、最低は0.1です。リリース以外では、悪い反応1つにつき0.1を引きます。", "0.1 per positive reaction, with a minimum of 0.1. Except for releases, 0.1 is subtracted per negative reaction.")],
+        [say("結果", "Outcome"), say("完了として閉じたIssueは3、ほかは1です。", "3 for an issue closed as completed, and 1 otherwise.")],
+        [say("速さ", "Speed"), say("その日のうちに応えると最も高く、1日ごとに0.5ずつ下がります。最低は1です。", "Highest for a same-day response, then drops by 0.5 a day. The minimum is 1.")],
+      ])}`,
+    writer: `<p>${say("Zennで、OSSの名前のトピックが付いた記事に点を付けます。全部足すと、その人の点です。", "Articles on Zenn tagged with the topic of the OSS get points. Their sum is the person’s points.")}</p>
+      ${formula(say("記事の点 = いいね × ブックマーク × 文章 × 時期", "Article points = likes × bookmarks × text × timing"))}
+      ${table([say("要素", "Factor"), say("計算", "Calculation"), say("最低", "Minimum")], [[say("いいね", "Likes"), say("1つにつき0.5", "0.5 each"), 1], [say("ブックマーク", "Bookmarks"), say("1つにつき1", "1 each"), 1], [say("文章", "Text"), say("100字につき1", "1 per 100 characters"), 1], [say("時期", "Timing"), say("OSSのリポジトリが作られた日は365。1日ごとに0.1ずつ下がる", "365 on the day the repository was created, dropping by 0.1 a day"), 1]])}`,
+    ranking: `<p>${say("10言語の主要なOSSに点を配り、OSSごとの点を、活動の量に応じて貢献者に分けます。", "Points are given to major OSS in 10 languages and shared among each project’s contributors by their activity.")}</p>
+      ${formula(say("活動 = コミット + プルリクエスト + Issue × 0.5", "Activity = commits + pull requests + issues × 0.5"), say("OSSの重み = 直接利用数<sup>0.5</sup> × 全員の活動<sup>0.25</sup>", "Project weight = direct dependents<sup>0.5</sup> × everyone’s activity<sup>0.25</sup>"), say("OSSの点 = 言語の配分 × OSSの重み ÷ その言語の全OSSの重みの合計", "Project points = language budget × project weight ÷ sum of project weights in the language"), say("個人の点 = 本人の活動 × OSSの点 ÷ 全員の活動（参加した全OSSの合計）", "Personal points = own activity × project points ÷ everyone’s activity, summed over all projects"))}
+      ${bullets([
+        say("直接利用数は、そのパッケージを依存に宣言しているパッケージの数です。広く使われるOSSほど重くしながら、少数の巨大なOSSだけで順位が決まらないように、比例より弱くしています。", "Direct dependents are the packages that declare the package as a dependency. Widely used projects weigh more, but less than proportionally, so that a few huge projects do not decide the ranking."),
+        say("全員の活動は、大人数で作るOSSほど1人の点が薄まることを和らげます。活動の水増しで得をしにくいように、効果を小さくしています。", "Everyone’s activity softens the way points per person thin out in projects with many contributors. Its effect is kept small so that inflating activity gains little."),
+        say("言語ごとの総額は決まっているので、活動や利用数が増えても、点の総額は増えません。", "The total for each language is fixed, so more activity or usage does not increase the total number of points."),
+        say("すべての順位は全言語の点の合計で、言語別の順位はその言語のOSSだけの点で決めます。点が同じ人は、同じ順位です。", "The overall ranking uses the sum of points across all languages, and each language ranking uses only the projects in that language. People with the same points share the same rank."),
+      ])}
+      ${rankingSections().map(([id, heading, body]) => `<h3 id="${id}" tabindex="-1">${heading}</h3>${body}`).join("")}`,
+    dependency: `<p>${say("開発で使っているOSSを、使う人が17の項目で評価します。その平均が、OSSの点です。", "The people who use an OSS rate it on 17 items. The average is the project’s points.")}</p>
+      ${formula(say("OSSの点 = 項目の点の合計 ÷ 17", "Project points = sum of item ratings ÷ 17"))}
+      <p>${say("点を付けなかった項目は5として数えます。使う項目と初めの点は、設定ファイルで変えられます。", "Items without a rating count as 5. The items used and their default ratings can be changed in the configuration file.")}</p>
+      <ul class="items">${criteria.map(([ja, en]) => `<li>${say(ja, en)}</li>`).join("")}</ul>`,
+    popular: `<p>${say("どれだけ使われているかを、npmとGitHubの数で比べます。", "How widely an OSS is used, compared by its numbers on npm and GitHub.")}</p>
+      ${formula(say("OSSの点 = npmの利用数 × 1 + スター × 2", "Project points = npm downloads × 1 + stars × 2"))}
+      <p>${say("npmの利用数は、2015年1月10日から計算した日までのダウンロード数の合計です。重みは、設定ファイルで変えられます。", "npm downloads are the total from January 10, 2015 to the day of the calculation. The weights can be changed in the configuration file.")}</p>`,
+  };
+};
+const methodPage = () => {
+  const bodies = methods();
+  const contents = scripts.map(({ id, name }) => `<li><a href="${to(`method/${id}`)}">${name}</a>${id === "ranking" ? `<ul>${rankingSections().map(([key, heading]) => `<li><a href="${to(`method/${key}`)}">${heading}</a></li>`).join("")}</ul>` : ""}</li>`).join("");
+  return `<div class="tool reading"><h1>${say("計算方法", "Method")}</h1><nav class="side" aria-label="${say("目次", "Contents")}"><div><ul>${contents}</ul></div></nav><article class="pane prose">${scripts.map(({ id, name }) => `<section><h2 id="${id}" tabindex="-1">${name}</h2>${bodies[id]}<p><a href="${to(`scripts/${id}`)}">${say("数字を動かして試す", "Try it with your own numbers")}</a></p></section>`).join("")}</article></div>`;
+};
+
+const aboutPage = () => `<div class="article"><article class="prose"><h1>${say("無料主義との関係", "Freeism and find-contrib")}</h1>
+  <p>${say(`<a href="https://docs.freeism.app/">無料主義</a>は、供給者への報酬を、受け取る人の支払いではなく、貢献への評価で決める仕組みの構想です。供給者が商品を提供し、評価者がその貢献を評価して、結果の分だけポイントを付与します。`, `<a href="https://docs.freeism.app/en/">Freeism</a> is a proposed system in which suppliers are rewarded according to an evaluation of their contributions, not according to what recipients pay. Suppliers provide goods, evaluators assess the contribution, and points are granted in line with the result.`)}</p>
+  <div class="cards"><section><h2>${say("find-contribの役割", "What find-contrib does")}</h2><p>${say("貢献を評価するには、誰が何をしたかを集めて、点にする方法が必要です。find-contribは、その計算をするスクリプトを集めたものです。そのまま使うことも、式や重みを変えて使うこともできます。", "To evaluate contributions, you need a way to collect who did what and turn it into points. find-contrib is a collection of scripts that do this calculation. You can use them as they are, or change the formulas and weights.")}</p></section>
+  <section><h2>${say("OSSから始める理由", "Why start with OSS")}</h2><p>${say("OSSは、無料で使われ、多くの人の役に立っています。作業の記録も公開されているので、誰がどれだけ関わったかを、誰でも確かめられます。", "Open source software is used free of charge and helps many people. Its work records are public too, so anyone can check who took part and how much.")}</p></section>
+  <section><h2>${say("点の見方", "How to read the points")}</h2><p>${say(`無料主義では、1つの作業を、いくつもの視点から評価します。ここにあるスクリプトは、それぞれが1つの視点です。点の低さは、貢献の小ささを意味しません。違うスクリプトの点は、式が違うので比べられません。粗い部分は、<a href="${to("method/weaknesses")}">既知の弱点</a>にまとめています。`, `In Freeism, one piece of work is evaluated from many viewpoints. Each script here is one of them. A low score does not mean a small contribution. Points from different scripts cannot be compared, because the formulas differ. The rough parts are listed under <a href="${to("method/weaknesses")}">known weaknesses</a>.`)}</p></section>
+  <section><h2>${say("Pointsとの関係", "Relationship with Points")}</h2><p>${say(`<a href="${points}">Points</a>は、評価に応じてポイントを付与し、残高を管理するためのサービスで、開発を続けています。スクリプトで出した点は、Pointsに登録する貢献度の例として使えます。このサイトの点が、自動で登録されることはありません。Pointsには、ほかの方法で決めた貢献度も登録できます。`, `<a href="${points}">Points</a> is a service, still under development, for granting points based on evaluations and managing balances. Scores from these scripts can serve as example contribution data to register in Points. Nothing on this site is registered automatically. Points also accepts contribution data determined in other ways.`)}</p></section></div></article></div>`;
+
+const contactPage = () => {
+  const issue = (template) => `${repository}/issues/new?template=${template}.md`;
+  const ways = [
+    [issue("08-ranking-correction"), say("点や判定の間違いを報告する", "Report a mistake in points or judgments"), say("GitHub名、OSS、今の内容、正しい内容、確かめられるURL", "GitHub username, project, what is shown now, what it should be, and a URL that confirms it")],
+    [issue("04-bug-find-contrib"), say("スクリプトの不具合を報告する", "Report a bug in a script"), say("スクリプト名、コマンド、期待した結果と実際の結果、使っている環境", "Script name, command, expected and actual results, and your environment")],
+    [issue("09-ranking-formula"), say("計算式の改善案を出す", "Propose a change to a formula"), say("変える式、理由、同じ入力で計算した今の結果との比較", "The formula to change, the reason, and a comparison with the current result from the same input")],
+    [issue("06-feature-request"), say("スクリプトの追加や機能を提案する", "Suggest a script or a feature"), say("評価したい貢献、使えるデータ、計算の案", "The contribution to evaluate, the data available, and a draft of the calculation")],
+  ];
+  return `<div class="article"><article class="prose"><h1>${say("問い合わせ", "Contact")}</h1>
+  <p>${say("GitHubのIssueで受け付けます。書いた内容は、誰でも読めます。", "We accept these as GitHub issues. Anyone can read what you write.")}</p>
+  <ul class="rows">${ways.map(([url, name, needs]) => `<li><a href="${url}"><span><b>${name}</b><small>${needs}</small></span>${icon(`<path d="M9 5l7 7l-7 7"/>`, "next")}</a></li>`).join("")}</ul></article></div>`;
+};
+
+const privacyPage = () => {
+  const items = [
+    ["", say("集めて公開する情報", "What we collect and publish"), say("「OSS全体の貢献者」の順位を計算するため、GitHubなどで公開されているGitHub名と、OSSごとのコミット、プルリクエスト、Issueの件数を集めます。計算した点と順位を付けて、このサイトとGitHubで公開します。自動化アカウントかを判定した人は、数値のGitHub IDと判定の結果も公開します。", "To calculate the ranking of contributors across OSS, we collect GitHub usernames and the number of commits, pull requests, and issues for each project, all of which are already public on GitHub and similar sources. We publish them on this site and on GitHub, together with the points and ranks. For people checked for being an automated account, we also publish the numeric GitHub ID and the result of the check.")],
+    ["", say("集めない情報", "What we do not collect"), say("検索した名前は、サーバーへ送りません。Cookieとアクセス解析は使いません。スクリプトは利用者のパソコンで動き、集めた情報も結果も運営に送りません。", "Names you search for are not sent to the server. We use no cookies and no access analytics. The scripts run on your own computer and send us neither the information they collect nor the results.")],
+    ["", say("通信の情報", "Communication information"), say(`サイトを届けるために、CloudflareがIPアドレスなどの通信の情報を処理します。くわしくは、<a href="https://www.cloudflare.com/policies/privacy/">Cloudflareのプライバシーポリシー</a>にあります。`, `To deliver the site, Cloudflare processes communication information such as IP addresses. See <a href="https://www.cloudflare.com/policies/privacy/">Cloudflare’s privacy policy</a> for details.`)],
+    ["hide", say("非表示や訂正の依頼", "Requests to hide or correct"), say(`自分の結果を非表示にしたいときや、直したいときは、本人のGitHubアカウントで<a href="${repository}/issues">Issue</a>に書いてください。非表示にすると、順位、検索、公開データから名前を除きます。Issueに書いた内容は、誰でも読めます。`, `To hide or correct your own result, write an <a href="${repository}/issues">issue</a> from your own GitHub account. When a result is hidden, the name is removed from the ranking, the search, and the published data. Anyone can read what you write in an issue.`)],
+  ];
+  return `<div class="article"><article class="prose"><h1>${say("プライバシーポリシー", "Privacy policy")}</h1><div class="cards">${items.map(([id, name, text]) => `<section ${id ? `id="${id}" tabindex="-1"` : ""}><h2>${name}</h2><p>${text}</p></section>`).join("")}</div></article></div>`;
+};
+
+const missingPage = () => `<div class="article"><article class="prose"><h1>${say("ページが見つかりません", "Page not found")}</h1><p><a href="${to("")}">${say("トップへ戻る", "Back to the top page")}</a></p></article></div>`;
+
+// --------------------------------------------------
+// ページの行き来と操作
+// --------------------------------------------------
+/** ページの名前から、タイトルと中身を決める。 */
+const pages = {
+  "": () => ["", topPage()],
+  scripts: () => (route.item ? [current().name, scriptPage()] : ["", topPage()]),
+  method: () => [say("計算方法", "Method"), methodPage()],
+  about: () => [say("無料主義との関係", "About Freeism"), aboutPage()],
+  contact: () => [say("問い合わせ", "Contact"), contactPage()],
+  privacy: () => [say("プライバシーポリシー", "Privacy policy"), privacyPage()],
+  missing: () => [say("ページが見つかりません", "Page not found"), missingPage()],
+};
+const readRoute = () => {
+  const parts = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
+  const locale = parts[0] === "en" ? parts.shift() : "ja";
+  const [name = "", item = "", person = ""] = parts;
+  const known = Object.hasOwn(pages, name) && (name !== "scripts" || !item || scripts.some(({ id }) => id === item));
+  return { locale, page: known ? name : "missing", item, person };
+};
+/** 描き直しが要るかを見分ける、ページの名前。節や人だけが変わるときは同じになる。 */
+const nameOf = ({ locale, page, item }) => [locale, page === "scripts" && item ? item : page === "scripts" ? "" : page].join("/");
+const stage = $(".stage");
+/** ページごとの、最後に見ていた位置。戻ったときに使う。 */
+const seen = new Map();
+let shown = null;
+let clicked = false;
+const draw = () => {
+  kinds = makeKinds();
+  scripts = makeScripts();
+  const [title, main] = pages[route.page]();
+  document.title = `${title ? `${title} | ` : ""}find-contrib`;
+  document.documentElement.lang = route.locale;
+  stage.dataset.width = state.width;
+  $(".app").innerHTML = page(main);
+  $$(".viewer [data-set]").forEach((button) => button.setAttribute("aria-pressed", String(state[button.dataset.set] === button.dataset.value)));
+  if (route.page === "scripts" && route.item) {
+    drawResult();
+    startDraft(example(current().kinds[0]));
+    drawPlay();
+  }
+};
+/** URLに合わせて、ページ、節、結果の人を表示する。 */
+const go = () => {
+  if (shown !== null) seen.set(shown, stage.scrollTop);
+  route = readRoute();
+  const name = nameOf(route);
+  const moved = name !== shown;
+  if (moved) { Object.assign(state, { list: "people", language: "all" }); draw(); }
+  const isScript = route.page === "scripts" && route.item;
+  const section = isScript ? "" : route.page === "scripts" ? route.page : route.item;
+  const place = section && document.getElementById(section);
+  if (moved && !clicked && seen.has(name)) stage.scrollTop = seen.get(name);
+  else if (place) { place.scrollIntoView(); place.focus({ preventScroll: true }); }
+  else if (moved) { stage.scrollTop = 0; if (shown !== null) $("main").focus({ preventScroll: true }); }
+  if (isScript && !moved) drawResult();
+  if (isScript && $("#result").clientWidth <= 700 && (route.person || !moved)) $("#result").scrollIntoView();
+  [shown, clicked] = [name, false];
+};
+const copy = (button) => {
+  const label = button.textContent;
+  const show = (text) => { button.textContent = text; setTimeout(() => { button.textContent = label; }, 1500); };
+  navigator.clipboard.writeText(button.parentElement.querySelector("pre").textContent).then(() => show(say("コピーした", "Copied")), () => show(say("失敗した", "Failed")));
+};
+window.addEventListener("hashchange", go);
+document.addEventListener("click", (event) => {
+  const target = event.target.closest("button, a");
+  const more = $(".more");
+  more.setAttribute("aria-expanded", String(target === more && more.ariaExpanded === "false"));
+  if (!target) return;
+  const { set, value, kind, choice, key, choose, load } = target.dataset;
+  if (target.matches("a[href^='#']")) {
+    clicked = true;
+    if (target.getAttribute("href") === location.hash) go();
+  }
+  else if ("copy" in target.dataset) copy(target);
+  else if (choose) {
+    state[choose] = value;
+    history.replaceState(null, "", to(`scripts/${route.item}`));
+    route.person = "";
+    drawResult();
+  }
+  else if (load) {
+    startDraft(chosen().items[Number(load)]);
+    drawPlay();
+    stage.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }
+  else if (kind) { startDraft(example(kind)); drawPlay(); }
+  else if (choice) { draft.values[key] = choice; $$(`[data-choice][data-key="${key}"]`).forEach((button) => button.setAttribute("aria-pressed", String(button === target))); drawAnswer(); }
+  else if (set) { state[set] = value; draw(); }
+});
+document.addEventListener("keydown", ({ key }) => {
+  const more = $(".more[aria-expanded='true']");
+  if (key === "Escape" && more) { more.setAttribute("aria-expanded", "false"); more.focus(); }
+});
+document.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const name = $("#login").value.trim().replace(/^@/, "");
+  const found = Object.keys(ranking.people).find((one) => one.toLowerCase() === name.toLowerCase());
+  drawUnknown(found ? "" : name);
+  if (!found) return;
+  Object.assign(state, { list: "people", language: "all" });
+  const next = to(`scripts/ranking/${found}`);
+  if (next === location.hash) go();
+  else location.hash = next;
+});
+document.addEventListener("input", ({ target }) => {
+  const { key } = target.dataset;
+  if (!key) return;
+  const max = Number(target.max);
+  const value = Math.min(Math.max(Number(target.value), 0), max);
+  draft.values[key] = value;
+  $$(`input[data-key="${key}"]`).forEach((input) => { if (input !== target) input.value = value; });
+  $(`input[type="range"][data-key="${key}"]`).style = fill(value, max);
+  drawAnswer();
+});
+document.addEventListener("change", ({ target }) => { if (target.dataset.key) target.value = draft.values[target.dataset.key]; });
+kinds = makeKinds();
+scripts = makeScripts();
+go();
+}
+</script>
+</body>
+</html>

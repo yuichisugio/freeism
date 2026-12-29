@@ -9,7 +9,7 @@
 | 版   | 内容                                           | 文書                                                                                       |
 | ---- | ---------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | v0.1 | 1つのOSSの依存関係と貢献度を調べるCLI          | [貢献の発見](docs/specification/v0.1/find.ja.md)、[貢献度の算出](docs/specification/v0.1/calc.ja.md) |
-| v0.2 | 主要なOSSの貢献者を網羅的に評価するランキング  | [OSS貢献ランキング](docs/specification/v0.2/main.ja.md)                                    |
+| v0.2 | スクリプト集とサイト、主要なOSSの貢献者を網羅的に評価するランキング | [スクリプト集とサイト](docs/specification/v0.2/scripts-and-site.ja.md)、[OSS貢献ランキング](docs/specification/v0.2/main.ja.md) |
 
 ## フォルダ構造
 
