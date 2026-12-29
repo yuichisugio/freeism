@@ -35,7 +35,7 @@ jobs:
         run: |
           files="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)')"
           # markets-deploy.ymlの`paths`と同じ範囲にする。
-          pattern='^(projects/markets-web-app/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|\.node-version$|vite\.config\.ts$|\.github/workflows/markets-)'
+          pattern='^(projects/markets-web-app/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|\.node-version$|\.github/workflows/markets-)'
           if grep -E "$pattern" <<< "$files"; then
             echo "markets=true" >> "$GITHUB_OUTPUT"
           else

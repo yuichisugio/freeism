@@ -62,9 +62,10 @@ export default defineConfig(({ mode }) => ({
   },
   lint: {
     ignorePatterns: [".cloudflare/**", "src/frontend/routeTree.gen.ts"],
-    plugins: ["typescript", "react", "vitest"],
+    plugins: ["unicorn", "typescript", "oxc", "react", "vitest"],
     options: {
       typeAware: true,
+      typeCheck: true,
     },
     rules: {
       "typescript/no-floating-promises": "error",

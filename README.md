@@ -50,9 +50,10 @@ This workflow does not publish to npm or create Git tags or GitHub Releases.
 
 ## Pre-commit checks
 
-Pre-commit checks run through Vite+ `vp staged`, configured in the `staged` block of the root `vite.config.ts`.
+Pre-commit checks run through Vite+ `vp staged`, configured in the `staged` block of a root `vite.config.ts`.
 No `staged` rules are configured yet, so no pre-commit check runs.
-To add one, write the rule in `staged`, commit `.vite-hooks/pre-commit` containing `vp staged`, and run `pnpm exec vp hooks enable` in each clone.
+To add one, create `vite.config.ts` at the root with the rule in `staged`, commit `.vite-hooks/pre-commit` containing `vp staged`, and run `pnpm exec vp hooks enable` in each clone.
+Keep `lint` and `fmt` settings in each project's `vite.config.ts`, because `vp check` prefers the root ones.
 See the [Japanese README](docs/README.ja.md#コミット前のチェック) for an example.
 
 ## Cloudflare credentials for CI

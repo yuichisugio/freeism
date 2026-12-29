@@ -4820,9 +4820,9 @@ markets-web-app/
   - Vite+の更新時は、`vite`のaliasを、そのVite+が`dependencies`で指定する`@voidzero-dev/vite-plus-core`のバージョンへそろえる。
 
 - 開発時とCIの書式の検査・静的解析・型検査には、`vp check`を使う。
-  - ワークスペースルートの`vite.config.ts`の`lint.options`に、`typeAware: true`と`typeCheck: true`を設定する。
+  - `projects/markets-web-app/vite.config.ts`の`lint.options`に、`typeAware: true`と`typeCheck: true`を設定する。
   - `typeAware`は型情報を使う静的解析、`typeCheck`は型検査を有効にする。[Vite+公式資料](https://viteplus.dev/guide/check)
-  - Marketsの画面は、`lint.overrides`でOxlintの`react`・`jsx-a11y`プラグインを有効にし、HeroUIの標準のアクセシビリティに加えて静的解析でも確かめる。
+  - Marketsの画面は、`lint.plugins`でOxlintの`react`・`jsx-a11y`プラグインを有効にし、HeroUIの標準のアクセシビリティに加えて静的解析でも確かめる。
   - Marketsの`pnpm check`は`vp check --deny-warnings`とし、静的解析の警告も失敗として扱う。
 
 - 開発端末のNode.jsとpnpmは、Vite+のグローバルCLIにある`vp env`で管理する。
