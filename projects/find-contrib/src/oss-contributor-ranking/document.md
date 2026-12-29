@@ -307,7 +307,14 @@ gh release create find-contrib-ranking-$ID "${ASSETS[@]}" \
 
 ### 5. 配信する
 
-Cloudflareへのログイン（`pnpm exec cf auth login`）を済ませます。
+Cloudflareにログインします。
+`--mode`は設定ファイルを読むための指定で、ログインはstagingと本番で共通です。
+許可する画面で、Workersの権限が含まれていることを確かめます。
+
+```shell
+pnpm exec cf auth login --mode staging
+```
+
 stagingも誰でも見られるので、公開と同じに扱います。
 
 ```shell
@@ -319,6 +326,17 @@ pnpm site:deploy:production
 配信のコマンドは、公開前の確認の自動の項目が不合格のデータがあれば、ビルドを止めます。
 順位のデータがなければ、結果を除いたサイトを配信します。
 目で確かめる項目は、コマンドでは止まりません。
+
+`site/public/data/`に試しのデータがあるときに、結果を除いて配信するには、先に空のフォルダを指定します。
+公開済みの順位があるときにこの方法で配信すると、サイトから順位が消えます。
+
+```shell
+export RANKING_SITE_PUBLIC_DIR=$(mktemp -d)
+pnpm site:deploy:staging
+# stagingの表示を確かめる。
+pnpm site:deploy:production
+unset RANKING_SITE_PUBLIC_DIR
+```
 
 ## 非表示の依頼への対応
 
