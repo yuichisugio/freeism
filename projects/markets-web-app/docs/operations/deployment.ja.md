@@ -173,6 +173,36 @@ gh secret set CLOUDFLARE_API_TOKEN --env web-app-production
 - `privacy@example.invalid`：問い合わせ先のメールアドレス
 - `YYYY-MM-DD`：日付
 
+### 9. 障害の通知
+
+Cloudflareの障害をメールで受け取る通知を、アカウントに1つ作ります。
+同じコマンドをもう一度実行すると通知が増えるため、先に一覧で確かめます。
+
+```bash
+pnpm exec cf alerting policies list
+```
+
+`incident_alert`の通知がなければ作ります。
+
+```bash
+read -r "OPS_ALERT_EMAIL?Alert email: "
+pnpm exec cf alerting policies create --body "$(jq -n --arg email "$OPS_ALERT_EMAIL" '{
+  name: "Cloudflare incident",
+  alert_type: "incident_alert",
+  enabled: true,
+  filters: {affected_components: ["57srcl8zcn7c", "z0yd3sxqjqdm", "bty1yz6dhh0v"]},
+  mechanisms: {email: [{id: $email}]}
+}')"
+```
+
+`affected_components`は、Cloudflareのステータスページの部品のIDです。
+上の値は、順にWorkers、D1、Durable Objectsを指します。
+IDは次のコマンドで確かめます。
+
+```bash
+curl -s https://www.cloudflarestatus.com/api/v2/components.json | jq -r '.components[] | "\(.id) \(.name)"'
+```
+
 ## 最初の配信
 
 Workerがまだない環境は、運営者が手元から1回だけ配信します。

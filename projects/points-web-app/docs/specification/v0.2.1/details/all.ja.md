@@ -3397,8 +3397,11 @@ flowchart TD
   - Google APIを別用途で利用しない限り、ログインに不要な追加scopeやGoogle Refresh Tokenを要求しない。
 
 - GitHub
-  - GitHub OAuth Appを使用する。
-  - Better Auth GitHub Providerの既定の最小scopeを使用し、用途のないscopeを追加しない。
+  - GitHub Appを使用する。
+  - GitHub Appには権限を付けない。
+    - 本人対応には数値Account IDだけを使い、メールは代用メールを使うためである。
+    - Better Auth GitHub Providerのscopeは既定のままとする。
+    - GitHub Appで使える権限は、scopeではなくアプリの設定で決まる。[公式資料](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app)
   - GitHubの不変な数値Account IDを`accountId`とする。
   - GitHub username、表示名、メール、プロフィールURLの変更で本人対応を変更しない。
   - 一人のPointsユーザーが複数のGitHub Accountを明示linkすることは許可するが、各GitHub Accountの永久対応先は同じPointsユーザーに固定する。
@@ -3410,9 +3413,9 @@ flowchart TD
     - 本番は本番自身のURLとcallbackを使う。
   - ローカルはOAuth Proxyを使わず、ローカル自身のcallbackで直接受ける。
     - ローカルのoriginは`http://localhost:3000`とする。
-  - 運営者は、Google・GitHubのOAuthアプリへcallbackを登録する。
+  - 運営者はGoogleのOAuthアプリとGitHub Appへcallbackを登録する。
     - Googleは`https://staging.points.freeism.app/api/auth/callback/google`と`http://localhost:3000/api/auth/callback/google`とする。Googleは`localhost`に限ってHTTPを認め、登録したURLとの完全一致を求める。[公式資料](https://developers.google.com/identity/protocols/oauth2/web-server)
-    - GitHubは`https://staging.points.freeism.app/api/auth/callback/github`と`http://localhost:3000/api/auth/callback/github`とする。GitHubのOAuthアプリは複数のcallbackを登録でき、ワイルドカード照合を無効にしたcallbackは完全一致で照合する。[公式資料](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps#redirect-urls)
+    - GitHubは`https://staging.points.freeism.app/api/auth/callback/github`と`http://localhost:3000/api/auth/callback/github`とする。GitHub Appは複数のcallbackを登録でき、ワイルドカード照合を無効にしたcallbackは完全一致で照合する。[公式資料](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/about-the-user-authorization-callback-url)
   - OAuth Proxyは既存の認証鍵を使う。
     - 参加するstaging・PRでは、`BETTER_AUTH_SECRETS`をそろえる。ローカルは独自の値でよい。
     - 更新前から進行中のログイン・連携は、更新後にやり直す。
@@ -9862,12 +9865,20 @@ flowchart TD
   - v0.2.1のマイグレーションは`test/*`と`main`の配信のDB更新で最初から適用する。
   - v0.2.0のD1は、新しいD1での配信と疎通確認が済んでから`cf d1 delete`で消す。
 
-- Google・GitHubのOAuthアプリを、staging用と本番用に分けて用意する。
+- GoogleのOAuthアプリとGitHub Appを、staging用と本番用に分けて用意する。
   - staging用のアプリは、staging・PRプレビュー・ローカルで使い、次のcallbackを登録する。
     - Googleは`https://staging.points.freeism.app/api/auth/callback/google`と`http://localhost:3000/api/auth/callback/google`とする。
     - GitHubは`https://staging.points.freeism.app/api/auth/callback/github`と`http://localhost:3000/api/auth/callback/github`とする。
     - PRプレビューのログインはOAuth Proxyでstagingのcallbackを通るため、プレビューごとのcallbackは登録しない。
   - 本番用のアプリには`https://points.freeism.app/api/auth/callback/google`と`https://points.freeism.app/api/auth/callback/github`を登録する。
+  - GitHub Appはログインだけに使う設定にする。[公式資料](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/registering-a-github-app)
+    - callbackのワイルドカード照合を無効にする。
+    - 「Expire user authorization tokens」は有効のままとする。
+    - 「Request user authorization (OAuth) during installation」、「Enable Device Flow」、Webhookの「Active」は無効にする。
+    - 権限はすべて「No access」とする。
+    - 本番用は「Where can this GitHub App be installed?」を「Any account」とする。
+      - 「Only on this account」では、アプリを所有するアカウント（組織の場合はそのメンバー）しかログインできないためである。[公式資料](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/making-a-github-app-public-or-private)
+    - Private keyは作らない。
   - 各アプリのClient IDとClient Secretは、次のsecretの登録で使う。
 
 - Workerのsecretを、最初の配信の前に登録する。
@@ -11792,6 +11803,8 @@ flowchart TD
 
 - Google・GitHubの実メール・名前・画像を保存せず、代用メールと空画像を使う。標準`user.name`は初回に「仮ユーザー」とし、その後は業務APIで本人の入力を保存して、標準の`/update-user`は無効にする。Google・GitHub・AccountsのIDトークン・アクセストークン・リフレッシュトークンは保存せず、IDトークンは検証に使う。必要な認証対応・評価入力・取引記録は保持する。
 
+- GitHubのログインをOAuth AppからGitHub Appへ変え、GitHubの権限を求めない。
+
 - 認証以外のAPIは、操作主体ごとに共通の60秒600回制限をCloudflare Workersの標準機能で設ける。認証はBetter Auth標準の制限を適用し、トークン発行だけは60秒600回とする。Accounts連携開始も共通枠へ統一する。一括精算は呼び出し元Client IDの枠へ1回数える。429では待機時間を表示し、入力と確認結果を保って再試行できるようにする。
 
 - HTTPリクエスト・レスポンスを標準仕様に基づいて一か所へ整理し、標準とPointsの補足を区別する。CSVはフォーム送信、一覧はページ番号、入力エラーは`field`へ統一する。通信IDはPointsが毎回発行し、独自ヘッダー`X-Request-Id`で返す。未確定失敗の再検証と確定済み結果の再送を区別する。
@@ -11875,7 +11888,7 @@ flowchart TD
 
 - デプロイを環境別に整理し、PointsとMarketsの配信jobを分けて、それぞれの検査成功後に自動配信する。staging・PRはテスト用D1を共有し、ローカルは手元のD1を使い、本番を分離する。ローカルはOAuth Proxyを使わず、Google・GitHub・Accountsへ`http://localhost:3000`のcallbackを登録する。PRはWorker Previewsで作成・更新・終了時削除し、画面と静的ファイルをBASIC認証で保護する。v0.2.1の最初の配信ではv0.2.0のD1を作り直し、以後のDBはデータを保持して更新する。本番は`cf deploy`で一度に配信し、配信後の疎通確認で問題があれば`cf workers deployments create`で前のバージョンへ戻す。本番・共有テストの互換性を失う構造変更では影響する機能・環境を停止し、更新と疎通確認後に再開する。失敗時の復旧は運営者が判断する。
 
-- 運営者が最初の配信の前に行う準備（D1の作り直し、secretの登録、OAuthアプリとcallback、GitHubのEnvironmentと`main`の保護、カスタムドメイン、仮の窓口メールと施行日の置き換え、全体管理者とAccounts接続先の登録）を一つの節にまとめる。配信後は、配信先でのCSP・OAuth Proxy・Marketsからの呼び出しの確認と、CPU時間・D1の書き込み行数・ログの取り込み量の計測を行う。
+- 運営者が最初の配信の前に行う準備（D1の作り直し、secretの登録、GoogleのOAuthアプリ・GitHub Appとcallback、GitHubのEnvironmentと`main`の保護、カスタムドメイン、仮の窓口メールと施行日の置き換え、全体管理者とAccounts接続先の登録）を一つの節にまとめる。配信後は、配信先でのCSP・OAuth Proxy・Marketsからの呼び出しの確認と、CPU時間・D1の書き込み行数・ログの取り込み量の計測を行う。
 
 - 全画面でJavaScriptを必須とし、無効時は有効化と再読み込みの案内だけを日英併記する。
 
