@@ -5707,7 +5707,8 @@ flowchart TD
 ### 開発・品質検査・テスト
 
 - パッケージ管理には、導入済みのpnpmを使う。
-  - pnpm 12系への更新時は依存パッケージのビルド許可を`allowBuilds`へ移し、`esbuild: true`と`workerd: true`を設定する。[公式移行手順](https://pnpm.io/migration)
+  - 依存パッケージのビルドは、`allowBuilds`で`esbuild`と`workerd`だけに許可する。
+  - pnpmの更新時は、[公式移行手順](https://pnpm.io/migration)を確認する。
   - ルートの`packageManager`・`engines.pnpm`・CIのバージョン指定をまとめて更新し、更新したロックファイルで`vp install --frozen-lockfile`が成功することを確認する。
   - `minimumReleaseAge: 4320`で、公開から4,320分経過したバージョンを依存解決の対象にする。
   - `blockExoticSubdeps: true`で、間接依存の特殊な取得元を制限する。
@@ -5719,8 +5720,6 @@ flowchart TD
   - コミット前検査は、Vite+標準のフック管理と`vp staged`で行う。[公式資料](https://viteplus.dev/guide/commit-hooks)を参照する。
   - 公式の`vp migrate`はモノレポ全体を移すため、Pointsの依存だけを更新するときは実行しない。[公式移行手順](https://viteplus.dev/guide/migrate)
   - Vite+の更新時は`vite`のaliasも同じバージョンの`@voidzero-dev/vite-plus-core`へそろえる。
-  - pnpmの`overrides`では、Pointsの`@cloudflare/vitest-plugin`が使う`vitest`を、`vp toolchain vitest`で確認したVite+同梱のバージョンへ固定する。[依存設定の公式資料](https://viteplus.dev/guide/local-cli)
-    - MarketsとAccountsのVitest 4と、main-web-appのVite 7を置き換えないよう、固定する対象をこの`vitest`に絞る。
 
 - 開発時とCIの書式の検査・静的解析・型検査には、`vp check`を使う。
   - `projects/points-web-app/vite.config.ts`の`lint.options`に、`typeAware: true`と`typeCheck: true`を設定する。

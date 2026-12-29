@@ -1,11 +1,8 @@
 packages:
   - projects/*
-  - tools/*
 minimumReleaseAge: 4320
 blockExoticSubdeps: true
-overrides:
-  "@cloudflare/vitest-plugin@1.13.2>vitest": 5.1.2
 resolvePeersFromWorkspaceRoot: false
-onlyBuiltDependencies:
-  - esbuild
-  - workerd
+allowBuilds:
+  esbuild: true
+  workerd: true
