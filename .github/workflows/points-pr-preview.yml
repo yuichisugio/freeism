@@ -7,10 +7,10 @@ on:
     types: [opened, synchronize, reopened, closed]
     paths:
       - projects/points-web-app/**
+      - LICENSE
       - package.json
       - pnpm-lock.yaml
       - pnpm-workspace.yaml
-      - patches/**
       - .node-version
       - .github/workflows/points-*.yml
 
@@ -43,7 +43,6 @@ jobs:
       contents: read
       pull-requests: write
     env:
-      CI: "true"
       CF_SEND_TELEMETRY: "false"
       # `cloudflare.config.ts`が、プレビューの画面のURLを組み立てる。
       PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -58,15 +57,12 @@ jobs:
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v6.1.1
-        with:
-          run_install: false
 
       - name: Set up Node.js
         uses: actions/setup-node@v7.1.0
         with:
           node-version-file: .node-version
           cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
 
       - name: Install dependencies
         working-directory: .
@@ -114,7 +110,6 @@ jobs:
     timeout-minutes: 15
     environment: web-app-staging
     env:
-      CI: "true"
       CF_SEND_TELEMETRY: "false"
     steps:
       - name: Check out the closed pull request
@@ -124,15 +119,12 @@ jobs:
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v6.1.1
-        with:
-          run_install: false
 
       - name: Set up Node.js
         uses: actions/setup-node@v7.1.0
         with:
           node-version-file: .node-version
           cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile

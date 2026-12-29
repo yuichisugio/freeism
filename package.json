@@ -2,10 +2,6 @@
   "name": "freeism",
   "private": true,
   "packageManager": "pnpm@12.31.0",
-  "scripts": {
-    "changeset": "changeset",
-    "version-packages": "changeset version"
-  },
   "devDependencies": {
     "@changesets/cli": "3.2.0"
   }

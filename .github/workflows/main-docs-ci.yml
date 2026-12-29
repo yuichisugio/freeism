@@ -17,8 +17,6 @@ jobs:
     name: Validate docs
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    env:
-      CI: "true"
 
     steps:
       - name: Check out the pull request commit
@@ -26,16 +24,12 @@ jobs:
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v6.1.1
-        with:
-          run_install: false
 
       - name: Set up Node.js
         uses: actions/setup-node@v7.1.0
         with:
           node-version-file: .node-version
-          check-latest: true
           cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile

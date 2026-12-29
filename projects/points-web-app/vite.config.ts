@@ -3,7 +3,7 @@ import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import react from "@vitejs/plugin-react";
-import { configDefaults, defineConfig } from "vite-plus";
+import { defineConfig } from "vite-plus";
 
 import { TEST_SECRETS } from "./src/backend/test/support/test-secrets";
 import { documentAssets } from "./src/frontend/scripts/document-assets";
@@ -50,14 +50,13 @@ export default defineConfig(({ mode }) => ({
             server: { entry: "../backend/server.ts" },
             spa: {
               enabled: true,
-              prerender: { outputPath: "/index.html", crawlLinks: false, retryCount: 0 },
+              prerender: { outputPath: "/index.html" },
             },
             // 静的生成の対象は`pages`に明示したページだけとする。
             prerender: {
               enabled: true,
               autoStaticPathsDiscovery: false,
               crawlLinks: false,
-              failOnError: true,
             },
             pages: STATIC_PAGES.map(({ path, outputPath }) => ({
               path,
@@ -77,7 +76,6 @@ export default defineConfig(({ mode }) => ({
   // Google・GitHubのcallbackに登録したローカルのoriginに合わせる。
   server: { port: 3000, strictPort: true },
   lint: {
-    ignorePatterns: [".cloudflare/**"],
     // 画面のアクセシビリティを、HeroUIの標準の対応に加えて静的解析でも確かめる。
     plugins: ["unicorn", "typescript", "oxc", "react", "jsx-a11y"],
     options: { typeAware: true, typeCheck: true },
@@ -98,12 +96,10 @@ export default defineConfig(({ mode }) => ({
           name: "unit",
           include: ["src/{backend,shared}/**/*.test.ts"],
           exclude: [
-            ...configDefaults.exclude,
             "**/*.worker.test.ts",
             "src/backend/test/integration/**",
             "src/shared/test/e2e/**",
           ],
-          environment: "node",
         },
       },
       {
@@ -147,7 +143,6 @@ export default defineConfig(({ mode }) => ({
         test: {
           name: "integration",
           include: ["src/backend/test/integration/**/*.test.ts"],
-          environment: "node",
         },
       },
     ],

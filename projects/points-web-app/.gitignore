@@ -1,9 +1,5 @@
 .env.*
 !.env.example
 .dev.vars*
-node_modules/
-dist/
 coverage/
 .tanstack/
-.cloudflare/
-.wrangler/

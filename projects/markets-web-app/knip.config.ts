@@ -6,12 +6,8 @@ import type { KnipConfig } from "knip";
  * @see ./docs/specification/v0.2.1/details/all.ja.md#開発品質検査テスト
  */
 const config: KnipConfig = {
-  // TanStack StartとCloudflare Vite plugin、`auth generate`の入口。
-  entry: [
-    "src/frontend/{router,start}.{ts,tsx}",
-    "src/frontend/routes/**/*.tsx",
-    "src/backend/infrastructure/auth/auth-cli.ts",
-  ],
+  // `auth generate`の入口。
+  entry: ["src/backend/infrastructure/auth/auth-cli.ts"],
   ignoreExportsUsedInFile: { interface: true, type: true },
 };
 
