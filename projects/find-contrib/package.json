@@ -10,16 +10,19 @@
     "site:dev": "astro dev --root site",
     "site:check": "astro check --root site",
     "site:build": "astro build --root site",
-    "site:deploy:staging": "RANKING_SITE_DEPLOY=staging pnpm run site:build && cf deploy site/dist --mode staging --no-provision",
+    "site:deploy:staging": "RANKING_SITE_DEPLOY=staging pnpm run site:build && vp build --config site/staging/vite.config.ts --mode staging && cf deploy --prebuilt --mode staging --no-provision",
     "site:deploy:production": "RANKING_SITE_DEPLOY=production pnpm run site:build && cf deploy site/dist --mode production --no-provision"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
+    "@cloudflare/vite-plugin": "2.2.2",
     "@types/node": "26.6.12",
     "astro": "^7.5.3",
     "cf": "1.3.0",
+    "hono": "5.0.4",
     "tsx": "4.23.16",
     "typescript": "6.0.3",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.5000",
     "vite-plus": "1.12.0"
   }
 }

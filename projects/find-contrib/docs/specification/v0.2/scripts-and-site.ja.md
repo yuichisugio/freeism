@@ -284,6 +284,7 @@ v0.2には含めない。
 
 - Cloudflare Workersの静的アセットで配信する。
 - ドメインは、本番を`contrib.freeism.app`、確認用を`staging.contrib.freeism.app`とする。
+- 確認用は、静的ファイルを含むすべての要求にBasic認証を求める。資格情報は、Workerのsecretの`BASIC_AUTH_USERNAME`と`BASIC_AUTH_PASSWORD`に登録する。
 - ランキングのデータがないときは、次のとおりにして配信する。
   - 「OSS全体の貢献者」のページから結果のところを除き、計算を試すところは決まった例の数で始める。
   - 計算方法のページから、除外と統合の一覧と、結果の版を除く。
