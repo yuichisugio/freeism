@@ -8,7 +8,7 @@ export const getStaticPaths = localePaths;
 const { locale } = Astro.props;
 const say = speaker(locale);
 const title = say("プライバシーポリシー", "Privacy policy");
-const issues = `${REPOSITORY_URL}/issues`;
+const issue = `${REPOSITORY_URL}/issues/new?template=08-ranking-correction.md`;
 /**
  * 載せる4つの項目。
  * @see ../../../../docs/specification/v0.2/scripts-and-site.ja.md プライバシーポリシー
@@ -38,8 +38,8 @@ const items = [
   {
     name: say("非表示や訂正の依頼", "Requests to hide or correct"),
     body: say(
-      `自分の結果を非表示にしたいときや、直したいときは、本人のGitHubアカウントで<a href="${issues}">Issue</a>に書いてください。非表示にすると、順位、検索、公開データから名前を除きます。OSSの名前に含まれるGitHub名は残り、活動の件数は、誰のものか分からない形で合計に残ります。Issueに書いた内容は、誰でも読めます。`,
-      `To hide or correct your own result, write an <a href="${issues}">issue</a> from your own GitHub account. When a result is hidden, the name is removed from the ranking, the search, and the published data. A username that is part of a project’s name remains, and activity counts stay in the totals without showing whose they are. Anyone can read what you write in an issue.`,
+      `自分の結果を非表示にしたいときや、直したいときは、本人のGitHubアカウントで<a href="${issue}">Issue</a>に書いてください。非表示にすると、順位、検索、公開データから名前を除きます。OSSの名前に含まれるGitHub名は残り、活動の件数は、誰のものか分からない形で合計に残ります。Issueに書いた内容は、誰でも読めます。`,
+      `To hide or correct your own result, write an <a href="${issue}">issue</a> from your own GitHub account. When a result is hidden, the name is removed from the ranking, the search, and the published data. A username that is part of a project’s name remains, and activity counts stay in the totals without showing whose they are. Anyone can read what you write in an issue.`,
     ),
   },
 ];
