@@ -12,6 +12,7 @@ The specifications are written in Japanese.
 | ------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | v0.1    | CLI that examines the dependencies and contributions of one OSS | [Finding contributions](specification/v0.1/find.ja.md), [Calculating contribution scores](specification/v0.1/calc.ja.md) |
 | v0.2    | Collection of scripts, website, and a ranking that broadly evaluates contributors of major OSS | [Scripts and website](specification/v0.2/scripts-and-site.ja.md), [OSS contributor ranking](specification/v0.2/main.ja.md) |
+| v0.3 (not implemented yet) | CLI that collects service data into SQLite and scores each kind of contribution with a shared formula | [Contribution database and shared scoring](specification/v0.3/main.ja.md) |
 
 ## Folder Structure
 

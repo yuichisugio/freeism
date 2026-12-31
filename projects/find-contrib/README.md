@@ -10,6 +10,7 @@
 | ---- | ---------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | v0.1 | 1つのOSSの依存関係と貢献度を調べるCLI          | [貢献の発見](docs/specification/v0.1/find.ja.md)、[貢献度の算出](docs/specification/v0.1/calc.ja.md) |
 | v0.2 | スクリプト集とサイト、主要なOSSの貢献者を網羅的に評価するランキング | [スクリプト集とサイト](docs/specification/v0.2/scripts-and-site.ja.md)、[OSS貢献ランキング](docs/specification/v0.2/main.ja.md) |
+| v0.3（実装前） | サービスのデータをSQLiteに集め、貢献の方法ごとに共通の式で採点するCLI | [貢献のデータベースと共通の採点](docs/specification/v0.3/main.ja.md) |
 
 ## フォルダ構造
 
