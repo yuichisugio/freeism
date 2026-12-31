@@ -37,7 +37,10 @@ function finished(db: DatabaseSync) {
     .map((row) => row.name);
 }
 
-/** 回を始めて、authorの単位を読む。指定がなければ、どの単位も成功する。 */
+/**
+ * 回を始めて、authorの単位を読む。
+ * 指定がなければ、どの単位も成功する。
+ */
 function run(
   db: DatabaseSync,
   options: {
@@ -58,13 +61,13 @@ function run(
   });
 }
 
-/** authorの単位を足して読み、"bad"で始まる名前は失敗させる。 */
+/** authorの単位を足して読み、"bad"を含む名前は失敗させる。 */
 function runAll(db: DatabaseSync, names: string[], read: string[] = []) {
   addUnits(db, "author", names);
   return run(db, {
     fetch: async ({ name }) => {
       read.push(name);
-      if (name.startsWith("bad")) throw new FetchError(`${name}を取得できませんでした`);
+      if (name.includes("bad")) throw new FetchError(`${name}を取得できませんでした`);
     },
   });
 }
@@ -185,7 +188,8 @@ describe("runUnits", () => {
 
   it("成功を挟めば、FetchErrorが5つ以上でも最後まで読む", async () => {
     const db = open();
-    const names = ["bad1", "bad2", "bad3", "bad4", "c", "bad5"];
+    // 単位は名前の順に読むため、番号を先頭に付けて並びを決める。
+    const names = ["1bad", "2bad", "3bad", "4bad", "5ok", "6bad"];
     expect(await runAll(db, names)).toHaveLength(5);
   });
 

@@ -251,6 +251,61 @@ describe("crawlZenn", () => {
     expect(coveredMonth(db)).toBe("2026-11");
   });
 
+  it("取得が終わったら、記事の件数と、種類ごとの見られなかった単位の件数を表示する", async () => {
+    const data = withSitemap({
+      articles: [article(1, "alice"), article(2, "bob")],
+      forbidden: ["slug-3", "slug-4"],
+      sitemap: { article: [article(3, "carol"), article(4, "carol")].map(urlOf) },
+      users: { alice: "alice-gh" },
+      frozen: ["bob"],
+    });
+    await crawl(open(), fakeZenn(data));
+    // carolは記事の一覧がないため、authorとpublicationが見られないものになる。
+    // teamも、記事のないpublicationになる。
+    expect(console.log).toHaveBeenLastCalledWith(
+      "Zennの取得が終わりました。記事: 2件\n見られなかった単位: article 2件、author 1件、profile 1件、publication 2件",
+    );
+  });
+
+  it("見られなかった単位がなければ、記事の件数だけを表示する", async () => {
+    const data = withSitemap({
+      articles: [article(1, "alice", { publication: { name: "team" } })],
+      users: { alice: null },
+      books: [book(1, "writer")],
+    });
+    await crawl(open(), fakeZenn(data));
+    expect(console.log).toHaveBeenLastCalledWith("Zennの取得が終わりました。記事: 1件");
+  });
+
+  it("回が終わったあとでも、未読に戻した単位だけを読み直す", async () => {
+    const db = open();
+    const [listed, single] = [article(1, "alice"), article(2, "alice")];
+    const data = withSitemap({
+      articles: [listed!],
+      unlisted: [single!],
+      users: { alice: "alice-gh" },
+      sitemap: { article: [listed!, single!].map(urlOf) },
+    });
+    await crawl(db, fakeZenn({ ...data, forbidden: ["slug-2"], frozen: ["alice"] }));
+    expect(coveredMonth(db)).toBe("2026-11");
+
+    // src/infra/document.mdに書いた戻し方と同じSQL。
+    db.exec(
+      "UPDATE units SET status = NULL, fetched_at = NULL WHERE status = 'unavailable' AND kind IN ('article', 'profile')",
+    );
+    const zenn = fakeZenn(data);
+    await crawl(db, zenn);
+
+    expect(zenn.requests).toEqual([
+      "https://zenn.dev/api/articles/slug-2",
+      "https://zenn.dev/api/users/alice",
+    ]);
+    expect(rows(db, "SELECT id FROM articles ORDER BY id")).toEqual([{ id: 1 }, { id: 2 }]);
+    expect(rows(db, "SELECT github_username FROM authors")).toEqual([
+      { github_username: "alice-gh" },
+    ]);
+  });
+
   it("トピックの対応を保存する", async () => {
     const db = open();
     const data = withSitemap({

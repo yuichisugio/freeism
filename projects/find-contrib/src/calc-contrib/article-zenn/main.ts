@@ -28,7 +28,7 @@ await runCommand(async () => {
   const period = parsePeriod(values, new Date());
   const target = values.target === undefined ? null : await readTarget(values.target);
 
-  const contributions = evaluateZenn({
+  const { contributions, lastMonth } = evaluateZenn({
     zennDatabase: databasePath("zenn"),
     bookmarkDatabase: values["without-bookmarks"] ? null : databasePath("hatena-bookmark"),
     period,
@@ -44,9 +44,9 @@ await runCommand(async () => {
     personOf: accountPerson,
     criterionId: values["criterion-id"],
     period: period.all
-      ? "全期間"
-      : period.from === period.to
-        ? period.from
-        : `${period.from}〜${period.to}`,
+      ? `全期間（〜${lastMonth}）`
+      : period.from === lastMonth
+        ? lastMonth
+        : `${period.from}〜${lastMonth}`,
   });
 });

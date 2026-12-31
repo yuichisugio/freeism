@@ -92,6 +92,16 @@ export function unfinishedUnits(db: DatabaseSync, kind: string, names: string[])
   return names.filter((name) => !finished.has(name));
 }
 
+/** 見られなかった単位の数を、種類の名前の順に返す。 */
+export function unavailableCounts(db: DatabaseSync): { kind: string; count: number }[] {
+  return db
+    .prepare(
+      `SELECT kind, COUNT(*) AS count FROM units
+       WHERE status = 'unavailable' GROUP BY kind ORDER BY kind`,
+    )
+    .all() as { kind: string; count: number }[];
+}
+
 // --------------------------------------------------
 // 単位を読む
 // --------------------------------------------------

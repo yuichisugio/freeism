@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { openDatabase, upsert } from "../../infra/common/database.ts";
 import type { Period } from "../../infra/common/period.ts";
@@ -37,6 +37,7 @@ afterEach(() => {
   zenn.close();
   bookmarks.close();
   rmSync(directory, { recursive: true });
+  vi.restoreAllMocks();
 });
 
 // --------------------------------------------------
@@ -120,7 +121,7 @@ function target(changes: Partial<Target> = {}): Target {
 }
 
 /** 作ったデータベースを評価する。 */
-const evaluate = (changes: Partial<Parameters<typeof evaluateZenn>[0]> = {}) =>
+const run = (changes: Partial<Parameters<typeof evaluateZenn>[0]> = {}) =>
   evaluateZenn({
     zennDatabase,
     bookmarkDatabase,
@@ -128,6 +129,9 @@ const evaluate = (changes: Partial<Parameters<typeof evaluateZenn>[0]> = {}) =>
     target: null,
     ...changes,
   });
+
+/** 評価した貢献を返す。 */
+const evaluate = (changes: Parameters<typeof run>[0] = {}) => run(changes).contributions;
 
 const urlsOf = (contributions: { url: string }[]) => contributions.map(({ url }) => url);
 
@@ -204,6 +208,27 @@ describe("evaluateZenn", () => {
       ...evaluate({ period: month("2026-11") }),
     ]);
     expect(evaluate({ period: { all: true } })).toEqual(both);
+  });
+
+  it("全期間なら取得が足りる最後の月を、月の指定なら指定の最後の月を返す", () => {
+    const later = new Date("2027-01-02T00:00:00Z");
+    finishRound(zenn, startRound(zenn, later), later);
+
+    expect(run({ period: { all: true } }).lastMonth).toBe("2026-12");
+    expect(run().lastMonth).toBe("2026-11");
+  });
+
+  it("記事が1件もないトピックがあれば表示して、評価は続ける", () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    for (const topic of ["hono", "next.js", "rare"]) addTopicUnit(topic);
+    const url = addArticle(1, { topics: ["hono"] });
+
+    const contributions = evaluate({ target: target({ zennTopics: ["Hono", "Next.js", "rare"] }) });
+
+    expect(urlsOf(contributions)).toEqual([url]);
+    expect(log).toHaveBeenCalledExactlyOnceWith(
+      "記事が1件もないトピックがあります: next.js、rare。名前を確かめてください。",
+    );
   });
 
   // --------------------------------------------------

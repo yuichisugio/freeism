@@ -39,6 +39,19 @@ function checkTopics(db: DatabaseSync, topics: string[], command: string): void 
 }
 
 /**
+ * 記事が1件もないトピックがあれば、表示する。
+ * 名前の間違いに気づけるようにするもので、本当に0件のこともあるため、止めない。
+ */
+function warnEmptyTopics(db: DatabaseSync, topics: string[]): void {
+  const empty = db
+    .prepare("SELECT value FROM json_each(?) WHERE value NOT IN (SELECT topic FROM article_topics)")
+    .all(JSON.stringify(topics))
+    .map((row) => row.value as string);
+  if (empty.length === 0) return;
+  console.log(`記事が1件もないトピックがあります: ${empty.join("、")}。名前を確かめてください。`);
+}
+
+/**
  * はてなブックマークのデータベースをhatenaの名前でつなぐ。
  * 期間の記事に件数のないものがあれば、エラーにする。
  */
@@ -112,7 +125,7 @@ function* readArticles(
 // --------------------------------------------------
 
 /**
- * 期間に公開した記事の貢献を返す。
+ * 期間に公開した記事の貢献と、使った最後の月を返す。
  * データが足りなければ、足りないものと取得のコマンドを表示するエラーを投げる。
  */
 export function evaluateZenn({
@@ -126,15 +139,17 @@ export function evaluateZenn({
   bookmarkDatabase: string | null;
   period: Period;
   target: Target | null;
-}): Contribution[] {
+}): { contributions: Contribution[]; lastMonth: string } {
   // targetがあれば、トピックも読むように、--targetを付けた取得を案内する。
   const command = target ? `${ZENN_COMMAND} --target {対象のファイル}` : ZENN_COMMAND;
   const db = readDatabase(zennDatabase, command);
   try {
-    const range = resolveRange(period, coveredMonth(db), command);
+    const covered = coveredMonth(db);
+    const range = resolveRange(period, covered, command);
     // 取得と同じく、トピックは小文字で比べる。
     const topics = target?.zennTopics.map((topic) => topic.toLowerCase()) ?? [];
     checkTopics(db, topics, command);
+    warnEmptyTopics(db, topics);
     if (bookmarkDatabase !== null) attachBookmarks(db, bookmarkDatabase, range, period);
 
     const articles = readArticles(db, {
@@ -142,7 +157,15 @@ export function evaluateZenn({
       topics,
       withBookmarks: bookmarkDatabase !== null,
     });
-    return articleContributions(articles, { service: "zenn", config: config.article, target });
+    return {
+      contributions: articleContributions(articles, {
+        service: "zenn",
+        config: config.article,
+        target,
+      }),
+      // 全期間は、resolveRangeを通ればcoveredがある。
+      lastMonth: period.all ? covered! : period.to,
+    };
   } finally {
     db.close();
   }

@@ -11,9 +11,6 @@ CREATE TABLE IF NOT EXISTS units (
   PRIMARY KEY (kind, name)
 ) STRICT;
 
-CREATE INDEX IF NOT EXISTS units_kind ON units (kind);
-CREATE INDEX IF NOT EXISTS units_fetched_at ON units (fetched_at);
-
 -- 月で分けない単位の、全件の取得1回分。
 CREATE TABLE IF NOT EXISTS rounds (
   id INTEGER PRIMARY KEY,

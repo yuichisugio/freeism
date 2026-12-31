@@ -14,6 +14,7 @@ import {
   finishRound,
   runUnits,
   startRound,
+  unavailableCounts,
   type Status,
   type Unit,
 } from "../common/units.ts";
@@ -35,6 +36,20 @@ const NEARLY_MAX_ARTICLES = MAX_ARTICLES * 0.95;
 
 /** 単位の保存の処理。 */
 type Save = (fetchedAt: string) => Status;
+
+/**
+ * 記事の件数と、種類ごとの見られなかった単位の件数を表示する。
+ * 403で遮断されたものも見られないものになるため、欠けた量が分かるようにする。
+ */
+function printSummary(db: DatabaseSync): void {
+  const { articles } = db.prepare("SELECT COUNT(*) AS articles FROM articles").get() as {
+    articles: number;
+  };
+  const unavailable = unavailableCounts(db).map(({ kind, count }) => `${kind} ${count}件`);
+  const lines = [`Zennの取得が終わりました。記事: ${articles}件`];
+  if (unavailable.length > 0) lines.push(`見られなかった単位: ${unavailable.join("、")}`);
+  console.log(lines.join("\n"));
+}
 
 /**
  * Zennの記事、本、スクラップと、執筆者のGitHub名を集める。
@@ -267,4 +282,5 @@ export async function crawlZenn({
     );
   }
   finishRound(db, round, now());
+  printSummary(db);
 }

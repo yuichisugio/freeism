@@ -48,6 +48,20 @@ Zennの取得は、`--all`だけを受け付ける。
 `Ctrl+C`で止めたときと、エラーで終わったときのどちらも同じ。
 制限と失敗の扱いは、仕様書の[共通の決まり](../../docs/specification/v0.3/main.ja.md#共通の決まり)にある。
 
+## 見られなかった件数が多すぎるとき
+
+取得が最後まで終わると、記事の件数と、種類ごとの見られなかった単位の件数を表示する。
+Zennが403で遮断した分も見られなかった単位になるため、件数が多すぎるときは、未読に戻して読み直す。
+次は、記事1件（`article`）とGitHub名（`profile`）を戻す例。
+表示されたほかの種類は、`kind IN`に足す。
+
+```shell
+sqlite3 src/infra/zenn/results/zenn.db "UPDATE units SET status = NULL, fetched_at = NULL WHERE status = 'unavailable' AND kind IN ('article', 'profile')"
+```
+
+そのあと、同じ取得のコマンドを動かすと、戻した分を読み直す。
+取得が最後まで終わったあとでも、同じ月のうちなら、読み直すのは戻した分と、そこから新しく見つかった分だけになる。
+
 ## 数を新しくしたいとき
 
 データベースのファイルを消して、取得し直す。
