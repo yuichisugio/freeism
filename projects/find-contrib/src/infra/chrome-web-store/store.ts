@@ -8,8 +8,12 @@ import type { DatabaseSync } from "node:sqlite";
 import { upsert } from "../common/database.ts";
 import type { StoreItem } from "./api.ts";
 
+/** メールアドレスの形。 */
+const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/;
+
 /**
  * アイテムを保存する。
+ * 連絡先を残さないため、メールアドレスの表示名は空にする。
  * トランザクションの中で呼ぶ。
  */
 export function saveItem(db: DatabaseSync, item: StoreItem, fetchedAt: string): void {
@@ -24,7 +28,7 @@ export function saveItem(db: DatabaseSync, item: StoreItem, fetchedAt: string): 
     published_at: item.publishedAt,
     updated_at: item.updatedAt,
     publisher_id: item.publisherId,
-    publisher_name: item.publisherName,
+    publisher_name: EMAIL.test(item.publisherName) ? "" : item.publisherName,
     official_site: item.officialSite,
     fetched_at: fetchedAt,
   });

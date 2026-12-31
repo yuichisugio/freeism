@@ -144,6 +144,14 @@ describe("crawlChromeWebStore", () => {
     expect(everything).not.toMatch(/secret@|秘密|\+81|説明文/);
   });
 
+  it("メールアドレスを表示名にしている作者の名前は、空にする", async () => {
+    const db = open();
+    const names = ["alice@example.com", "作者 <bob@mail.example.co.jp>", "@carol", "dave"];
+    await crawl(db, { items: [a, b, c, d].map((id, n) => ({ id, publisherName: names[n]! })) });
+    const rows = db.prepare("SELECT publisher_name FROM items ORDER BY id").all();
+    expect(rows.map((row) => row.publisher_name)).toEqual(["", "", "@carol", "dave"]);
+  });
+
   describe("idsを渡したとき", () => {
     const data = { items: [{ id: a, related: [c] }, { id: b }], unlisted: [{ id: c }] };
 

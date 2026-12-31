@@ -118,6 +118,13 @@ describe("importItems", () => {
     });
   });
 
+  it("メールアドレスの表示名を保存しない", async () => {
+    await run([{ ...BASIC, publisher_name: "alice@example.com" }]);
+    expect(db.prepare("SELECT publisher_id, publisher_name FROM items").all()).toEqual([
+      { publisher_id: "u1", publisher_name: "" },
+    ]);
+  });
+
   it("1つのトランザクションに収まらない数の行も、すべて保存する", async () => {
     const items = Array.from({ length: 1001 }, (_, index) => ({
       ...BASIC,
