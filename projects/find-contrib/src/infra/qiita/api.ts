@@ -37,6 +37,8 @@ export type QiitaItem = {
 export type QiitaApi = {
   /** 日本時間の1日（YYYY-MM-DD）に作られた記事を、すべて読む。 */
   day(date: string): Promise<QiitaItem[]>;
+  /** 日本時間でfromからtoまで（両端を含む）に作られた記事の件数を返す。 */
+  count(from: string, to: string): Promise<number>;
   /** 見られない記事は、undefinedを返す。 */
   item(id: string): Promise<QiitaItem | undefined>;
   /** サイトマップにある記事のIDを、ファイルごとに返す。 */
@@ -89,6 +91,23 @@ export function japaneseDate(time: Date): string {
 
 /** QiitaのAPIを作る。 */
 export function createQiitaApi(client: Client): QiitaApi {
+  /** 日本時間でfromからtoまでに作られた記事の、1ページ分と総件数を読む。 */
+  async function search(from: string, to: string, page: number, pageSize: number) {
+    const query = new URLSearchParams({
+      page: String(page),
+      per_page: String(pageSize),
+      query: `created:>=${from} created:<${nextDay(to)}`,
+    });
+    const { body, headers } = await client.page<QiitaItem[]>(`${API}/items?${query}`);
+    const total = headers.get("total-count");
+    if (total === null) {
+      throw new CommandError("Qiitaの応答に総件数がありません。形が変わった可能性があります。");
+    }
+    return { items: body, total: Number(total) };
+  }
+
+  const count = async (from: string, to: string) => (await search(from, to, 1, 1)).total;
+
   /**
    * 1日の記事を、最後のページまで読む。
    * 今日の記事は読む間にも増えるため、総件数はページごとに読み直す。
@@ -97,23 +116,14 @@ export function createQiitaApi(client: Client): QiitaApi {
     const items: QiitaItem[] = [];
     let total = 1;
     for (let page = 1; (page - 1) * PAGE_SIZE < total; page++) {
-      const query = new URLSearchParams({
-        page: String(page),
-        per_page: String(PAGE_SIZE),
-        query: `created:>=${date} created:<${nextDay(date)}`,
-      });
-      const { body, headers } = await client.page<QiitaItem[]>(`${API}/items?${query}`);
-      const count = headers.get("total-count");
-      if (count === null) {
-        throw new CommandError("Qiitaの応答に総件数がありません。形が変わった可能性があります。");
-      }
-      total = Number(count);
+      const found = await search(date, date, page, PAGE_SIZE);
+      total = found.total;
       if (total > MAX_ITEMS) {
         throw new CommandError(
           `${date}の記事が${total}件あり、検索で読める${MAX_ITEMS}件を超えています。`,
         );
       }
-      items.push(...body);
+      items.push(...found.items);
     }
     return items;
   }
@@ -136,5 +146,5 @@ export function createQiitaApi(client: Client): QiitaApi {
     }
   }
 
-  return { day, item, sitemapIds };
+  return { day, count, item, sitemapIds };
 }
