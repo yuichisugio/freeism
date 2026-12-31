@@ -85,7 +85,13 @@ describe("script.json", () => {
     }
   });
 
-  it.each(evaluations)("%sの式の要約は、config.jsonの値をすべて使う", async (folder) => {
+  it.each(folders)("%sの手順は、同じ月を取得して計算する", async (folder) => {
+    const commands = (await readScript(folder)).steps.map(({ command }) => command);
+
+    expect(new Set(commands.join("\n").match(/\d{4}-\d{2}/g)).size).toBeLessThanOrEqual(1);
+  });
+
+  it.each(evaluations)("%sの式の要約の数は、config.jsonの値と過不足なく合う", async (folder) => {
     const { rules } = await readScript(folder);
     const config = JSON.parse(await readFile(join(packageRoot, "src", folder, "config.json"), "utf8")) as Record<
       string,
@@ -93,10 +99,15 @@ describe("script.json", () => {
     >;
 
     for (const locale of ["ja", "en"] as const) {
-      const numbers = rules.flatMap((rule) => rule[locale].replaceAll(",", "").match(/\d+/g) ?? []);
-      for (const value of Object.values(config).flatMap((one) => Object.values(one))) {
-        expect(numbers, locale).toContain(String(value));
+      const rest = rules.flatMap((rule) => rule[locale].replaceAll(",", "").match(/\d+/g) ?? []);
+      const values = Object.values(config).flatMap((one) => Object.values(one).map(String));
+      for (const value of values) {
+        expect(rest, locale).toContain(value);
+        rest.splice(rest.indexOf(value), 1);
       }
+      // 残りは、同じ値をもう一度書いたものと、0点、1件、星5つの満点だけ。
+      const constants = folder.includes("extension") ? ["0", "1", "5"] : ["0", "1"];
+      expect([...values, ...constants], locale).toEqual(expect.arrayContaining(rest));
     }
   });
 });

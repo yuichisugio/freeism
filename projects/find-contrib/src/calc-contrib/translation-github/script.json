@@ -46,7 +46,7 @@
         "ja": "ログインする",
         "en": "Log in"
       },
-      "command": "gh auth login && export GITHUB_TOKEN=\"$(gh auth token)\""
+      "command": "gh auth login"
     },
     {
       "name": {
@@ -60,7 +60,7 @@
         "ja": "記録を集める",
         "en": "Collect the records"
       },
-      "command": "node src/infra/github/fetch.ts --month 2026-11 --target target.json"
+      "command": "GITHUB_TOKEN=\"$(gh auth token)\" node src/infra/github/fetch.ts --month 2026-11 --target target.json"
     },
     {
       "name": {

@@ -116,7 +116,7 @@ h2 { font-size: var(--text-l); line-height: 1.4; }
 .field > :is(label, span:first-child) { font-weight: 700; }
 .number { display: flex; align-items: baseline; padding: 6px 12px; border-radius: var(--round-m); background: var(--back); }
 .number:focus-within { outline: 3px solid var(--green); }
-.number input { width: 5em; padding: 0; border: 0; outline: 0; background: none; font-size: var(--text-l); font-weight: 700; text-align: right; appearance: textfield; }
+.number input { width: 6em; padding: 0; border: 0; outline: 0; background: none; font-size: var(--text-l); font-weight: 700; text-align: right; appearance: textfield; }
 .number input::-webkit-inner-spin-button { appearance: none; }
 .number span:not(:empty) { margin-left: 5px; font-size: var(--text-s); }
 input[type="range"] { grid-column: 1 / -1; width: 100%; height: 32px; margin: 0; background: none; appearance: none; cursor: grab; touch-action: pan-y; }
@@ -131,7 +131,7 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 4px s
 .total { grid-area: total; padding: 24px 28px 8px; border-radius: 0 var(--round-l) 0 0; background: var(--green); color: var(--on-green); }
 .total output { display: block; font-size: var(--text-score); font-weight: 800; line-height: 1.2; white-space: nowrap; }
 .calc { grid-area: calc; padding: 8px 18px 20px; border-radius: 0 0 var(--round-l); background: var(--green); color: var(--on-green); }
-.calc li { display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(5.2em, max-content); gap: 12px; align-items: baseline; padding: 11px 10px; }
+.calc li { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(5.2em, max-content); gap: 12px; align-items: baseline; padding: 11px 10px; }
 .calc li + li { border-top: 1px solid var(--green-line); }
 .calc span + span { color: var(--green-soft); font-size: var(--text-s); text-align: right; }
 .calc b { font-size: var(--text-l); text-align: right; white-space: nowrap; }

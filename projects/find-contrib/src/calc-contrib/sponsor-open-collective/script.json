@@ -50,8 +50,8 @@
     },
     {
       "name": {
-        "ja": "寄付を集める（約2分）",
-        "en": "Collect the donations (about 2 minutes)"
+        "ja": "寄付を集める（約3分）",
+        "en": "Collect the donations (about 3 minutes)"
       },
       "command": "node src/infra/open-collective/fetch.ts --month 2026-11"
     },

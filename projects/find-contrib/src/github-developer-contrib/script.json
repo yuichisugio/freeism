@@ -13,7 +13,7 @@
     "gh",
     "jq"
   ],
-  "pointsCsv": false,
+  "pointsCsv": true,
   "ask": {
     "ja": "評価するリポジトリのURLと、評価する月",
     "en": "the URL of the repository to evaluate and the month"

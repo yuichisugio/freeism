@@ -56,6 +56,23 @@ describe("OSS全体の貢献者", () => {
   });
 });
 
+describe("計算を試すところ", () => {
+  /** 数字の欄に入れられる最大の数。なければ、いくつでも入れられる。 */
+  const mostOf = (content: string, key: string) =>
+    new RegExp(`<input id="${key}" type="number"[^>]*? max="(\\d+)"`).exec(content)?.[1];
+
+  it("数字の欄は、星の平均だけを5までにし、ほかはバーの上限より大きい数も受け付ける", () => {
+    const content = String(view.fields("extension", { users: 9000, stars: 4.5, ratings: 90 }));
+
+    expect(["users", "stars", "ratings"].map((key) => mostOf(content, key))).toEqual([
+      undefined,
+      "5",
+      undefined,
+    ]);
+    expect(content).toMatch(/type="range"[^>]* max="20000"/);
+  });
+});
+
 describe("結果の例", () => {
   const script = siteScripts[0]!;
 

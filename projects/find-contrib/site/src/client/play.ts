@@ -53,17 +53,25 @@ inputs.addEventListener("click", ({ target }) => {
   drawAnswer();
 });
 
-/** バーと数字の、動かしていない方と、バーの塗りをそろえる。 */
+/**
+ * バーと数字の、動かしていない方と、バーの塗りをそろえる。
+ * バーの上限より大きい数を入れたら、バーの上限をその数まで広げる。
+ */
 inputs.addEventListener("input", ({ target }) => {
   const input = target as HTMLInputElement;
-  const { key } = input.dataset;
-  const limit = Number(input.max);
-  const value = Math.min(Math.max(Number(input.value), 0), limit);
-  values[key!] = value;
-  for (const one of inputs.querySelectorAll<HTMLInputElement>(`input[data-key="${key}"]`)) {
-    if (one !== input) one.value = String(value);
-    if (one.type === "range") one.style.setProperty("--fill", `${(value / limit) * 100}%`);
+  const key = input.dataset.key!;
+  const [number, range] = ["number", "range"].map(
+    (type) => inputs.querySelector<HTMLInputElement>(`input[type="${type}"][data-key="${key}"]`)!,
+  ) as [HTMLInputElement, HTMLInputElement];
+  const value = Math.min(Math.max(Number(input.value), 0), Number(number.max || Infinity));
+  values[key] = value;
+  if (input === number) {
+    range.max = String(Math.max(Number(range.dataset.limit), value));
+    range.value = String(value);
+  } else {
+    number.value = String(value);
   }
+  range.style.setProperty("--fill", `${(value / Number(range.max)) * 100}%`);
   drawAnswer();
 });
 /** 範囲の外の数字は、入力を終えたときに、計算に使った数へ直す。 */

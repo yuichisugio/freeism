@@ -154,13 +154,26 @@ describe("計算方法", () => {
 
   it("共通の式の表に、9つの評価の満点と基準値と、試すところへのリンクを出す", () => {
     const table = /<section[^>]*>\s*<h2 id="scoring".*?<\/section>/s.exec(html.get("method/index.html")!)![0];
-    const cells = [...table.matchAll(/<td>([\d,]+)<\/td>/g)].map(([, value]) => Number(value!.replaceAll(",", "")));
-    for (const { folder, kinds } of evaluations) {
-      expect(table).toContain(`href="/scripts/${folder}/"`);
-      for (const id of kinds) {
-        const kind: { max: number; half?: number } = scoring[id as keyof typeof scoring];
-        expect(cells).toEqual(expect.arrayContaining(kind.half ? [kind.max, kind.half] : [kind.max]));
-      }
+    const rows = [...table.matchAll(/<tr>.*?<\/tr>/gs)]
+      .map(([row]) => ({
+        link: /href="([^"]+)"/.exec(row)?.[1],
+        cells: [...row.matchAll(/<td>(.*?)<\/td>/gs)].map(([, cell]) => cell!.replaceAll(",", "")),
+      }))
+      .filter(({ link }) => link);
+    expect(rows.map(({ link, cells }) => [link, cells.at(-3), cells.at(-1)])).toEqual(
+      evaluations.flatMap(({ folder, kinds }) =>
+        kinds.map((id) => {
+          const { max, half }: { max: number; half?: number } = scoring[id as keyof typeof scoring];
+          return [`/scripts/${folder}/`, String(max), String(half ?? "–")];
+        }),
+      ),
+    );
+  });
+
+  it("規約の確かめ方を、拡張機能を集める手順と、計算方法のページに出す", () => {
+    for (const prefix of ["", "en/"]) {
+      expect(html.get(`${prefix}scripts/extension-chrome-web-store/index.html`)).toContain("4.4.2");
+      expect(html.get(`${prefix}method/index.html`)).toMatch(/Zenn[^<]*Qiita[^<]*Google/);
     }
   });
 

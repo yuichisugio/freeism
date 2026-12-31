@@ -50,8 +50,8 @@
     },
     {
       "name": {
-        "ja": "拡張機能を集める",
-        "en": "Collect the extensions"
+        "ja": "拡張機能を集める（公開者として登録している人は、先にデベロッパー契約の4.4.2を確かめる）",
+        "en": "Collect the extensions (if you are registered as a publisher, check section 4.4.2 of the developer agreement first)"
       },
       "command": "node src/infra/chrome-web-store/fetch.ts --all --target target.json"
     },

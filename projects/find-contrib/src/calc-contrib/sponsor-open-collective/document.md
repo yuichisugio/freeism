@@ -13,7 +13,7 @@
 
 ## 使い方
 
-1. 寄付を取得する。1か月分は約2分、全期間は3〜4時間かかる。環境変数の`OPENCOLLECTIVE_TOKEN`にトークンを入れると、通信の間隔が7秒から1秒になる。
+1. 寄付を取得する。1か月分は約3分、全期間は3〜4時間かかる。環境変数の`OPENCOLLECTIVE_TOKEN`にトークンを入れると、通信の間隔が7秒から1秒になる。
 
    ```shell
    node src/infra/open-collective/fetch.ts --month 2026-11

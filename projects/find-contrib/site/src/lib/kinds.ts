@@ -46,8 +46,19 @@ export const scoring = {
 /** 量。キーは入力欄の名前。 */
 export type Values = Record<string, number | string>;
 
-/** 数の入力欄。stepは、バーの動く細かさ。 */
-type NumberInput = { key: string; label: string; unit: string; limit: number; step?: number };
+/**
+ * 数の入力欄。
+ * limitはバーの上限で、cappedなら、それより大きい数は入れられない。
+ * stepは、バーの動く細かさ。
+ */
+type NumberInput = {
+  key: string;
+  label: string;
+  unit: string;
+  limit: number;
+  capped?: true;
+  step?: number;
+};
 /** 量の入力欄。数はバーと数字で、選択肢はボタンで選ぶ。 */
 export type Input = NumberInput | { key: string; label: string; options: Record<string, string> };
 
@@ -237,7 +248,7 @@ function createKinds(locale: Locale) {
       did: say("拡張機能を公開した", "Published an extension"),
       inputs: [
         { key: "users", label: say("利用者", "Users"), unit: say("人", ""), limit: 20_000 },
-        { key: "stars", label: say("星の平均", "Average stars"), unit: "", limit: 5, step: 0.1 },
+        { key: "stars", label: say("星の平均", "Average stars"), unit: "", limit: 5, capped: true, step: 0.1 },
         { key: "ratings", label: say("評価の件数", "Number of ratings"), unit: pieces, limit: 200 },
       ],
       rows: (values) => {
@@ -332,6 +343,7 @@ function createKinds(locale: Locale) {
         label: criteria[key]![locale],
         unit: ratingUnit,
         limit: 5,
+        capped: true,
       })),
       rows: (values) => {
         const others = usedCriteria.filter(({ key }) => !triedCriteria.includes(key));
