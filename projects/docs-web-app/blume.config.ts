@@ -8,6 +8,7 @@ export default defineConfig({
   title: "Freeism Docs",
   description: "無料主義 v3 の日本語・英語ドキュメント",
   content: {
+    pages: "src/pages",
     sources: [custom(canonicalContentSource)],
   },
   i18n: {

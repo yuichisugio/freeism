@@ -2,7 +2,7 @@
 
 ## Project Structure & Module Organization
 
-This project contains the Freeism documentation site. Canonical Markdown sources live under `src/`: `freeism.{ja,en}.md` contains the main documents, `note/` contains localized notes, and `readme/` contains the Japanese README. Astro pages live under `pages/`, with Blume configuration in `blume.config.ts`. GitHub Actions workflows are in the repository root under `.github/workflows/`.
+This project contains the Freeism documentation site. Canonical Markdown sources live under `src/`: `freeism.{ja,en}.md` contains the main documents, `note/` contains localized notes, and `readme/` contains the Japanese README. Astro pages live under `src/pages/`, with Blume configuration in `blume.config.ts`. GitHub Actions workflows are in the repository root under `.github/workflows/`.
 
 ## Build, Test, and Development Commands
 
