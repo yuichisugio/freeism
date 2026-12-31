@@ -14,12 +14,15 @@ import type { Contribution } from "./contribution.ts";
 import { pointsCsvs, rankingCsv } from "./csv.ts";
 import { type Person, rank } from "./ranking.ts";
 
-/** パソコンの時刻を、YYYY-MM-DD-HH:MM:SSにする。 */
+/**
+ * パソコンの時刻を、YYYY-MM-DD-HH:MM:SS.mmmにする。
+ * 続けて評価すると、同じ秒に終わることがあるため、ミリ秒まで入れる。
+ */
 function folderName(now: Date): string {
-  const pad = (value: number) => String(value).padStart(2, "0");
-  const date = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(pad).join("-");
-  const time = [now.getHours(), now.getMinutes(), now.getSeconds()].map(pad).join(":");
-  return `${date}-${time}`;
+  const pad = (value: number, length = 2) => String(value).padStart(length, "0");
+  const date = [now.getFullYear(), pad(now.getMonth() + 1), pad(now.getDate())].join("-");
+  const time = [pad(now.getHours()), pad(now.getMinutes()), pad(now.getSeconds())].join(":");
+  return `${date}-${time}.${pad(now.getMilliseconds(), 3)}`;
 }
 
 /**

@@ -22,20 +22,20 @@ afterEach(() => {
 });
 
 /** 決まった日時で、結果を書く。 */
-const write = (contributions: Contribution[]) =>
+const write = (contributions: Contribution[], milliseconds = 45) =>
   writeResults(directory, contributions, {
     folder: "article-zenn",
     kinds: ["article"],
     personOf: accountPerson,
     period: "2026-11",
-    now: new Date(2026, 11, 31, 9, 8, 7),
+    now: new Date(2026, 11, 31, 9, 8, 7, milliseconds),
   });
 
 describe("writeResults", () => {
   it("result.jsonl、ranking.csv、points-1.csvを書く", async () => {
     const written = await write([contribution()]);
 
-    expect(written).toBe(join(directory, "2026-12-31-09:08:07"));
+    expect(written).toBe(join(directory, "2026-12-31-09:08:07.045"));
     expect(readdirSync(written).sort()).toEqual(["points-1.csv", "ranking.csv", "result.jsonl"]);
     expect(readFileSync(join(written, "result.jsonl"), "utf8")).toBe(
       '{"kind":"article","service":"zenn","target":null,"user":"alice_z","userId":null,"userUrl":"https://zenn.dev/alice_z","github":"alice","url":"https://zenn.dev/alice_z/articles/0123456789abcd","date":"2026-11-03T01:23:45Z","count":10,"max":100,"degree":0.5,"points":50}\n',
@@ -51,6 +51,13 @@ describe("writeResults", () => {
     expect(readFileSync(join(written, "ranking.csv"), "utf8")).toBe(
       "rank,name,points,article_points,article_count,url\n",
     );
+  });
+
+  it("同じ秒に続けて評価しても、前の結果のファイルを混ぜない", async () => {
+    await write([contribution()]);
+    const written = await write([], 145);
+
+    expect(readdirSync(written).sort()).toEqual(["ranking.csv", "result.jsonl"]);
   });
 
   it("result.jsonlを読み戻すと、同じ内容になる", async () => {
