@@ -212,7 +212,16 @@ describe("evaluateZenn", () => {
 
   it("Zennの取得が足りなければ、足りない月と取得のコマンドを表示する", () => {
     expect(() => evaluate({ period: { all: false, from: "2026-11", to: "2027-01" } })).toThrow(
-      "データが足りない月があります: 2026-12、2027-01\n先に取得してください: node src/infra/zenn/fetch.ts --all",
+      /データが足りない月があります: 2026-12、2027-01\n先に取得してください: node src\/infra\/zenn\/fetch\.ts --all$/,
+    );
+  });
+
+  it.each([
+    ["期間が足りない", { period: { all: false, from: "2026-12", to: "2026-12" } as const }],
+    ["データベースがない", { zennDatabase: "none.db" }],
+  ])("targetがあり%sときは、--targetを付けた取得のコマンドを表示する", (_case, changes) => {
+    expect(() => evaluate({ ...changes, target: target() })).toThrow(
+      "先に取得してください: node src/infra/zenn/fetch.ts --all --target {対象のファイル}",
     );
   });
 
@@ -231,6 +240,14 @@ describe("evaluateZenn", () => {
 
     expect(() => evaluate()).toThrow(
       "はてなブックマークの件数がない記事が2件あります。\n先に取得してください: node src/infra/hatena-bookmark/fetch.ts --month 2026-11",
+    );
+  });
+
+  it("複数の月を指定したら、同じ期間のブックマークの取得のコマンドを表示する", () => {
+    addArticle(1, { bookmark: null });
+
+    expect(() => evaluate({ period: { all: false, from: "2026-10", to: "2026-11" } })).toThrow(
+      "node src/infra/hatena-bookmark/fetch.ts --from 2026-10 --to 2026-11",
     );
   });
 

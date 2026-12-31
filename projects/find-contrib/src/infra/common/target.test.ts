@@ -37,6 +37,16 @@ describe("readTarget", () => {
     },
   );
 
+  it.each([
+    ["keywords", '[""]'],
+    ["zennTopics", '["hono"," \\t　"]'],
+  ])("%sに空の文字列があれば、項目の名前を示してエラーにする: %s", async (item, value) => {
+    write(`{"name":"hono","${item}":${value}}`);
+    const reading = readTarget(path);
+    await expect(reading).rejects.toThrow(CommandError);
+    await expect(reading).rejects.toThrow(`${item}に空の文字列があります`);
+  });
+
   it("JSONとして読めないファイルと、ないファイルはエラーにする", async () => {
     write('{"name":"hono",}');
     await expect(readTarget(path)).rejects.toThrow(CommandError);

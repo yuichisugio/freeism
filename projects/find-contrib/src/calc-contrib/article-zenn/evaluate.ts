@@ -30,11 +30,11 @@ function periodArguments(period: Period): string {
 // --------------------------------------------------
 
 /** トピックを読み終えていなければ、エラーにする。 */
-function checkTopics(db: DatabaseSync, topics: string[]): void {
+function checkTopics(db: DatabaseSync, topics: string[], command: string): void {
   const unfinished = unfinishedUnits(db, "topic", topics);
   if (unfinished.length === 0) return;
   throw new CommandError(
-    `読んでいないトピックがあります: ${unfinished.join("、")}\n先に取得してください: ${ZENN_COMMAND} --target {対象のファイル}`,
+    `読んでいないトピックがあります: ${unfinished.join("、")}\n先に取得してください: ${command}`,
   );
 }
 
@@ -131,12 +131,14 @@ export function evaluateZenn({
   period: Period;
   target: Target | null;
 }): Contribution[] {
-  const db = readDatabase(zennDatabase, ZENN_COMMAND);
+  // targetがあれば、トピックも読むように、--targetを付けた取得を案内する。
+  const command = target ? `${ZENN_COMMAND} --target {対象のファイル}` : ZENN_COMMAND;
+  const db = readDatabase(zennDatabase, command);
   try {
-    const range = resolveRange(period, coveredMonth(db), ZENN_COMMAND);
+    const range = resolveRange(period, coveredMonth(db), command);
     // 取得と同じく、トピックは小文字で比べる。
     const topics = target?.zennTopics.map((topic) => topic.toLowerCase()) ?? [];
-    checkTopics(db, topics);
+    checkTopics(db, topics, command);
     if (bookmarkDatabase !== null) attachBookmarks(db, bookmarkDatabase, range, period);
 
     const articles = readArticles(db, {
