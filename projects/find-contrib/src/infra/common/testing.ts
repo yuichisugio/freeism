@@ -1,7 +1,23 @@
 /**
- * 取得のテストで共通に使う、中断の再現。
+ * 取得と評価のテストで共通に使う、中断の再現と対象の見本。
  */
 import type { Client } from "./client.ts";
+import type { Target } from "./target.ts";
+
+/** honoを対象にする指定を作り、changesの項目を置き換える。 */
+export const target = (changes: Partial<Target> = {}): Target => ({
+  name: "hono",
+  repositories: [],
+  keywords: [],
+  zennTopics: [],
+  qiitaTags: [],
+  devToTags: [],
+  stackOverflowTags: [],
+  openCollective: [],
+  chromeExtensions: [],
+  translations: [],
+  ...changes,
+});
 
 /**
  * limit回の通信のあとは、例外を投げる。

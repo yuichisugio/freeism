@@ -8,6 +8,7 @@
  */
 import type { Client } from "../common/client.ts";
 import { CommandError } from "../common/command.ts";
+import { nextDay } from "../common/period.ts";
 import { sitemapLocations } from "../common/sitemap.ts";
 
 export const ORIGIN = "https://qiita.com";
@@ -65,20 +66,6 @@ export function quotaResetAt(headers: Headers): number | undefined {
 // --------------------------------------------------
 // 日付
 // --------------------------------------------------
-
-/** 日付の次の日を返す。 */
-export function nextDay(date: string): string {
-  const next = new Date(`${date}T00:00:00Z`);
-  next.setUTCDate(next.getUTCDate() + 1);
-  return next.toISOString().slice(0, 10);
-}
-
-/** fromからtoまでの日付を、両端を含めて返す。 */
-export function daysBetween(from: string, to: string): string[] {
-  const days: string[] = [];
-  for (let day = from; day <= to; day = nextDay(day)) days.push(day);
-  return days;
-}
 
 /** 時刻の、日本時間の日付を返す。 */
 export function japaneseDate(time: Date): string {

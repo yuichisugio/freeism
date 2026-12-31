@@ -5,7 +5,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { CommandError } from "./command.ts";
 import {
   type Coverage,
-  eitherCoverage,
+  daysInMonths,
   formatMonths,
   monthsBetween,
   nextMonth,
@@ -48,6 +48,14 @@ describe("monthsBetween", () => {
   it("両端を含む月を、年をまたいで返す", () => {
     expect(monthsBetween("2026-11", "2027-01")).toEqual(["2026-11", "2026-12", "2027-01"]);
     expect(monthsBetween("2026-11", "2026-10")).toEqual([]);
+  });
+});
+
+describe("daysInMonths", () => {
+  it("最初の月の1日から、最後の月の末日までを返す", () => {
+    const days = daysInMonths("2026-11", "2027-02");
+    expect(days).toHaveLength(30 + 31 + 31 + 28);
+    expect([days[0], days.at(-1)]).toEqual(["2026-11-01", "2027-02-28"]);
   });
 });
 
@@ -109,16 +117,6 @@ describe("resolveRange", () => {
 
   it("終わった月が1つもなければ、全期間の取得を案内する", () => {
     expect(() => resolveRange({ all: true }, finishedMonths(), command)).toThrow(/fetch\.ts/);
-  });
-});
-
-describe("eitherCoverage", () => {
-  it("どちらかで終わった月を足りるとみなし、全期間はタグのものを使う", () => {
-    const tags = finishedMonths("2026-08", "2026-09");
-    const { all, missing } = eitherCoverage(tags, finishedMonths("2026-09", "2026-11"));
-    expect(missing("2026-08", "2026-11")).toEqual(["2026-10"]);
-    expect(all).toEqual({ from: "2026-08", to: "2026-09" });
-    expect(eitherCoverage(finishedMonths(), tags).all).toBeUndefined();
   });
 });
 

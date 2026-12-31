@@ -58,22 +58,24 @@ export async function readTarget(path: string): Promise<Target> {
   };
 }
 
+/** タグで絞って読めるサービスの、読む範囲。 */
+export type FetchScope = { tags: string[] } | { tags?: undefined; from: string; to: string };
+
 /**
- * タグで絞って読めるサービスの、読むタグを小文字で返す。
- * タグがなければ、期間のすべてを読むことを表すundefinedを返す。
+ * 対象にタグがあれば小文字のタグを、なければ期間の月を、読む範囲として返す。
  * すべての全期間は量が多く読み終わらないため、エラーにする。
  */
-export function tagsToFetch(
+export function fetchScope(
   target: Target | null | undefined,
   item: "devToTags" | "stackOverflowTags",
   period: Period,
-): string[] | undefined {
+): FetchScope {
   const tags = target?.[item].map((tag) => tag.toLowerCase()) ?? [];
-  if (tags.length > 0) return [...new Set(tags)];
+  if (tags.length > 0) return { tags: [...new Set(tags)] };
   if (period.all) {
     throw new CommandError(
       `--allを使えるのは、--targetのファイルに${item}を書いたときだけです。--monthなどで期間を指定してください。`,
     );
   }
-  return undefined;
+  return { from: period.from, to: period.to };
 }

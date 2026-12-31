@@ -17,6 +17,7 @@ import {
   startRound,
   type Status,
   type Unit,
+  unreadNamed,
   unreadUnits,
 } from "../common/units.ts";
 import { createStoreApi } from "./api.ts";
@@ -119,12 +120,8 @@ export async function crawlChromeWebStore({
   };
 
   if (ids) {
-    addUnits(db, "item", ids);
-    const targets = new Set(ids);
-    const round = monthRound(now());
-    await run("Chromeウェブストアのアイテム", () =>
-      unreadUnits(db, ["item"], round).filter(({ name }) => targets.has(name)),
-    );
+    const unread = unreadNamed(db, "item", ids, monthRound(now()));
+    await run("Chromeウェブストアのアイテム", unread);
     checkFailures(failed);
   } else {
     const round = startRound(db, now());

@@ -121,6 +121,19 @@ export function monthlyCoverage(db: DatabaseSync, kind: string, firstMonth: stri
   };
 }
 
+/**
+ * 名前で指定したタグか、日ごとのすべての取得の、どちらかで終わっている期間を返す。
+ * 日ごとの取得は最初の月までさかのぼらないため、全期間はタグのものを使う。
+ */
+export function tagOrDayCoverage(db: DatabaseSync, tagUnits: string[]): Coverage {
+  const { all, missing } = namedCoverage(db, "tag", tagUnits);
+  const finished = finishedMonths(db, "day");
+  return {
+    all,
+    missing: (from, to) => missing(from, to).filter((month) => !finished.includes(month)),
+  };
+}
+
 // --------------------------------------------------
 // 単位
 // --------------------------------------------------
@@ -154,6 +167,23 @@ export function unreadUnits(
        WHERE kind IN (${kinds.map(() => "?").join(", ")}) AND (fetched_at IS NULL OR fetched_at < ?)`,
     )
     .all(...kinds, round?.startedAt ?? "") as Unit[];
+}
+
+/**
+ * namesの単位を足し、まだ読んでいないものをnamesの順に返す関数を返す。
+ * roundがあれば、その回より前に読んだものも含める。
+ */
+export function unreadNamed(
+  db: DatabaseSync,
+  kind: string,
+  names: string[],
+  round?: Pick<Round, "startedAt">,
+): () => Unit[] {
+  addUnits(db, kind, names);
+  return () => {
+    const unread = new Set(unreadUnits(db, [kind], round).map(({ name }) => name));
+    return names.filter((name) => unread.has(name)).map((name) => ({ kind, name }));
+  };
 }
 
 /** namesのうち、最後まで終わった回で読んでいないものを返す。 */

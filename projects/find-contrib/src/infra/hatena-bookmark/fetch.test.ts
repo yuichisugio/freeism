@@ -15,7 +15,7 @@ describe("fetch.ts", () => {
         { encoding: "utf8" },
       );
       expect(status).toBe(1);
-      expect(stderr).toContain("zenn、qiita");
+      expect(stderr).toContain("zenn、qiita、dev-to");
     },
   );
 });

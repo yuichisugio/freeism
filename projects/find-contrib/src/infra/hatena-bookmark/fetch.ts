@@ -14,11 +14,12 @@ import { CommandError, runCommand } from "../common/command.ts";
 import { databasePath, openDatabase, readDatabase } from "../common/database.ts";
 import { parsePeriod, periodOptions, resolveRange } from "../common/period.ts";
 import { readTarget } from "../common/target.ts";
+import { devToSource } from "../dev-to/source.ts";
 import { qiitaSource } from "../qiita/source.ts";
 import { zennSource } from "../zenn/source.ts";
 import { countBookmarks } from "./count.ts";
 
-const SOURCES = [zennSource, qiitaSource];
+const SOURCES = [zennSource, qiitaSource, devToSource];
 
 await runCommand(async () => {
   const { values } = parseArgs({

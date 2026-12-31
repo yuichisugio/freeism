@@ -21,12 +21,26 @@ export type Period = { all: true } | { all: false; from: string; to: string };
 export type TimeRange = { since: string; until: string };
 
 // --------------------------------------------------
-// 時刻と月の計算
+// 時刻、日、月の計算
 // --------------------------------------------------
 
 /** 日時を、秒までのUTCにする。 */
 export function toUtc(value: string): string {
   return `${new Date(value).toISOString().slice(0, 19)}Z`;
+}
+
+/** 日付の次の日を返す。 */
+export function nextDay(date: string): string {
+  const next = new Date(`${date}T00:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  return next.toISOString().slice(0, 10);
+}
+
+/** fromからtoまでの日付を、両端を含めて返す。 */
+export function daysBetween(from: string, to: string): string[] {
+  const days: string[] = [];
+  for (let day = from; day <= to; day = nextDay(day)) days.push(day);
+  return days;
 }
 
 /** YYYY-MMの次の月を返す。 */
@@ -39,6 +53,11 @@ export function nextMonth(month: string): string {
 /** nowまでに終わった、最後の月を返す。 */
 export function lastFinishedMonth(now: Date): string {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1)).toISOString().slice(0, 7);
+}
+
+/** fromからtoまでの月にある、すべての日付（UTC）を返す。 */
+export function daysInMonths(from: string, to: string): string[] {
+  return daysBetween(`${from}-01`, `${nextMonth(to)}-01`).slice(0, -1);
 }
 
 /** 月の最初の時刻を返す。 */
@@ -100,20 +119,6 @@ export type Coverage = {
   /** fromからtoまでの、取得が終わっていない月を返す。 */
   missing(from: string, to: string): string[];
 };
-
-/**
- * タグごとの取得か、月ごとのすべての取得の、どちらかで終わっている期間を返す。
- * 月ごとの取得は最初の月までさかのぼらないため、全期間はタグのものを使う。
- */
-export function eitherCoverage(tags: Coverage, months: Coverage): Coverage {
-  return {
-    all: tags.all,
-    missing: (from, to) => {
-      const missingMonths = months.missing(from, to);
-      return tags.missing(from, to).filter((month) => missingMonths.includes(month));
-    },
-  };
-}
 
 /**
  * 期間を、時刻の範囲と、表示する文字列にする。

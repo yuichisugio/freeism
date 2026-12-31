@@ -16,7 +16,9 @@ import {
   roundCoverage,
   runUnits,
   startRound,
+  tagOrDayCoverage,
   unfinishedUnits,
+  unreadNamed,
   unreadUnits,
   type Round,
   type Status,
@@ -183,6 +185,29 @@ describe("monthlyCoverage", () => {
     expect(all).toEqual({ from: "2011-09", to: "2026-10" });
     expect(missing("2026-08", "2026-10")).toEqual(["2026-08", "2026-10"]);
     expect(monthlyCoverage(open(), "day", "2011-09").all).toBeUndefined();
+  });
+});
+
+describe("tagOrDayCoverage", () => {
+  it("タグか日ごとの取得のどちらかで終わった月を足りるとみなし、全期間はタグのものを使う", () => {
+    const db = open();
+    addRead(db, "tag", { hono: "2026-10-03T00:00:00.000Z" });
+    addRead(db, "day", { "2026-11-01": "2026-12-03T00:00:00.000Z" });
+    const { all, missing } = tagOrDayCoverage(db, ["hono"]);
+    expect(all).toEqual({ from: "", to: "2026-09" });
+    expect(missing("2026-08", "2026-11")).toEqual(["2026-10"]);
+    expect(tagOrDayCoverage(db, []).all).toBeUndefined();
+    expect(tagOrDayCoverage(db, []).missing("2026-09", "2026-11")).toEqual(["2026-09", "2026-10"]);
+  });
+});
+
+describe("unreadNamed", () => {
+  it("指定した名前だけを足して、読んでいないものを渡した順に返す", () => {
+    const db = open();
+    addRead(db, "tag", { a: "2026-11-30T00:00:00.000Z", z: null });
+    const names = (units: Unit[]) => units.map(({ name }) => name);
+    expect(names(unreadNamed(db, "tag", ["c", "b", "a"])())).toEqual(["c", "b"]);
+    expect(names(unreadNamed(db, "tag", ["c", "a"], monthRound(now()))())).toEqual(["c", "a"]);
   });
 });
 

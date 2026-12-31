@@ -8,6 +8,7 @@ import type { DatabaseSync } from "node:sqlite";
 
 import type { Client } from "../common/client.ts";
 import {
+  daysBetween,
   lastFinishedMonth,
   monthsBetween,
   nextMonth,
@@ -23,7 +24,7 @@ import {
   type Unit,
   unreadUnits,
 } from "../common/units.ts";
-import { createQiitaApi, daysBetween, japaneseDate } from "./api.ts";
+import { createQiitaApi, japaneseDate } from "./api.ts";
 import { FIRST_MONTH } from "./source.ts";
 import { saveItems } from "./store.ts";
 

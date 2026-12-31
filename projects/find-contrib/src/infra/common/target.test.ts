@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vite-plus/test";
 
 import { CommandError } from "./command.ts";
-import { readTarget, tagsToFetch } from "./target.ts";
+import { fetchScope, readTarget } from "./target.ts";
+import { target } from "./testing.ts";
 
 const directory = mkdtempSync(join(tmpdir(), "find-contrib-target-"));
 const path = join(directory, "target.json");
@@ -54,21 +55,19 @@ describe("readTarget", () => {
   });
 });
 
-describe("tagsToFetch", () => {
+describe("fetchScope", () => {
   const month = { all: false, from: "2026-11", to: "2026-11" } as const;
 
-  it("対象のタグを、小文字にして重なりを除いて返す", async () => {
-    write('{"name":"hono","devToTags":["Hono","hono","HonoJS"]}');
-    const target = await readTarget(path);
-    expect(tagsToFetch(target, "devToTags", month)).toEqual(["hono", "honojs"]);
-    expect(tagsToFetch(target, "devToTags", { all: true })).toEqual(["hono", "honojs"]);
+  it("対象のタグを、小文字にして重なりを除いて返す", () => {
+    const honos = target({ devToTags: ["Hono", "hono", "HonoJS"] });
+    expect(fetchScope(honos, "devToTags", month)).toEqual({ tags: ["hono", "honojs"] });
+    expect(fetchScope(honos, "devToTags", { all: true })).toEqual({ tags: ["hono", "honojs"] });
   });
 
-  it("タグがなければ、期間のすべてを読むことを表すundefinedを返し、全期間はエラーにする", async () => {
-    write('{"name":"hono","keywords":["Hono"]}');
-    for (const target of [await readTarget(path), null, undefined]) {
-      expect(tagsToFetch(target, "devToTags", month)).toBeUndefined();
-      expect(() => tagsToFetch(target, "devToTags", { all: true })).toThrow("devToTags");
+  it("タグがなければ期間の月を返し、全期間はエラーにする", () => {
+    for (const untagged of [target({ keywords: ["Hono"] }), null, undefined]) {
+      expect(fetchScope(untagged, "devToTags", month)).toEqual({ from: "2026-11", to: "2026-11" });
+      expect(() => fetchScope(untagged, "devToTags", { all: true })).toThrow("devToTags");
     }
   });
 });
