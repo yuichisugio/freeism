@@ -1,0 +1,201 @@
+/**
+ * 取得を単位に分けて記録し、いつ止めても続きから読めるようにする。
+ * 全件の取得1回分を「回」としてまとめる。
+ *
+ * @see ../../../docs/specification/v0.3/main.ja.md 「共通の決まり」
+ * @see ./units.test.ts
+ */
+import type { DatabaseSync } from "node:sqlite";
+
+import { FetchError } from "./client.ts";
+import { CommandError } from "./command.ts";
+import { transaction } from "./database.ts";
+
+/** 続けて失敗したら止める単位の数。 */
+const MAX_FAILURES_IN_ROW = 5;
+const PROGRESS_INTERVAL_MS = 30_000;
+
+export type Unit = { kind: string; name: string };
+export type Status = "done" | "unavailable";
+export type Round = { id: number; startedAt: string; finishedAt: string | null };
+
+// --------------------------------------------------
+// 回
+// --------------------------------------------------
+
+const ROUND_COLUMNS = "id, started_at AS startedAt, finished_at AS finishedAt";
+
+/**
+ * 今の回を返す。
+ * 最後の回が終わっていて、今の月がその回を始めた月より後なら、新しい回を作る。
+ */
+export function startRound(db: DatabaseSync, now: Date): Round {
+  const startedAt = now.toISOString();
+  const last = db.prepare(`SELECT ${ROUND_COLUMNS} FROM rounds ORDER BY id DESC LIMIT 1`).get() as
+    | Round
+    | undefined;
+  if (last && !(last.finishedAt && startedAt.slice(0, 7) > last.startedAt.slice(0, 7))) return last;
+  return db
+    .prepare(`INSERT INTO rounds (started_at) VALUES (?) RETURNING ${ROUND_COLUMNS}`)
+    .get(startedAt) as Round;
+}
+
+/** 回が最後まで終わったことを記録する。 */
+export function finishRound(db: DatabaseSync, round: Round, now: Date): void {
+  db.prepare("UPDATE rounds SET finished_at = ? WHERE id = ?").run(now.toISOString(), round.id);
+}
+
+/** 最後まで終わった回の、最後のものを始めた日時。 */
+const FINISHED_ROUND_STARTED_AT =
+  "SELECT started_at FROM rounds WHERE finished_at IS NOT NULL ORDER BY id DESC LIMIT 1";
+
+/** 最後まで終わった回で足りる、最後の月（回を始めた月の前の月）を返す。 */
+export function coveredMonth(db: DatabaseSync): string | undefined {
+  const row = db.prepare(FINISHED_ROUND_STARTED_AT).get();
+  return row && previousMonth(row.started_at as string);
+}
+
+/** 日時（UTC）の前の月をYYYY-MMで返す。 */
+function previousMonth(time: string): string {
+  const date = new Date(time);
+  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() - 1))
+    .toISOString()
+    .slice(0, 7);
+}
+
+// --------------------------------------------------
+// 単位
+// --------------------------------------------------
+
+/** 未読の単位を足す。ある単位はそのままにする。 */
+export function addUnits(db: DatabaseSync, kind: string, names: Iterable<string>): void {
+  const insert = db.prepare("INSERT OR IGNORE INTO units (kind, name) VALUES (?, ?)");
+  const insertAll = () => {
+    for (const name of names) insert.run(kind, name);
+  };
+  // saveの中から呼ばれたら、その単位のトランザクションに含める。
+  if (db.isTransaction) insertAll();
+  else transaction(db, insertAll);
+}
+
+/** namesのうち、最後まで終わった回で読んでいないものを返す。 */
+export function unfinishedUnits(db: DatabaseSync, kind: string, names: string[]): string[] {
+  const rows = db
+    .prepare(
+      `SELECT name FROM units WHERE kind = ? AND fetched_at >= (${FINISHED_ROUND_STARTED_AT})`,
+    )
+    .all(kind);
+  const finished = new Set(rows.map((row) => row.name));
+  return names.filter((name) => !finished.has(name));
+}
+
+// --------------------------------------------------
+// 単位を読む
+// --------------------------------------------------
+
+/**
+ * kindsの単位のうち、この回で読んでいないものを、途中で増えたものも含めて読む。
+ * 1つの単位の保存と記録は、同じトランザクションにする。
+ * FetchErrorになった単位は飛ばして、「種類 名前」で返す。
+ * FetchErrorが5つ続くか、ほかのエラーが投げられたら、動いているものを待ってから投げる。
+ */
+export async function runUnits<T>(
+  db: DatabaseSync,
+  {
+    label,
+    kinds,
+    round,
+    concurrency,
+    now,
+    fetch,
+    save,
+  }: {
+    label: string;
+    kinds: string[];
+    round: Round;
+    concurrency: number;
+    now: () => Date;
+    fetch: (unit: Unit) => Promise<T>;
+    /** runUnitsのトランザクションの中で呼ぶ。 */
+    save: (unit: Unit, result: T, fetchedAt: string) => Status;
+  },
+): Promise<string[]> {
+  const selectUnread = db.prepare(
+    `SELECT kind, name FROM units
+     WHERE kind IN (${kinds.map(() => "?").join(", ")}) AND (fetched_at IS NULL OR fetched_at < ?)`,
+  );
+  const unread = () => selectUnread.all(...kinds, round.startedAt) as unknown as Unit[];
+  const record = db.prepare(
+    "UPDATE units SET status = ?, fetched_at = ? WHERE kind = ? AND name = ?",
+  );
+
+  /** 読み始めた単位。失敗した単位を、同じ実行で取り出し直さない。 */
+  const taken = new Set<string>();
+  let queue: Unit[] = [];
+  let position = 0;
+  /** 次に読む単位を取り出す。並びを使い切ったら、増えた単位を読み直す。 */
+  const take = (): Unit | undefined => {
+    if (position >= queue.length) {
+      queue = unread().filter((unit) => !taken.has(`${unit.kind} ${unit.name}`));
+      position = 0;
+    }
+    const unit = queue[position++];
+    if (unit) taken.add(`${unit.kind} ${unit.name}`);
+    return unit;
+  };
+
+  const failed: string[] = [];
+  let readCount = 0;
+  let failuresInRow = 0;
+  /** 新しい単位を始めるのをやめる理由。 */
+  let fatal: { error: unknown } | undefined;
+
+  /** 1つの単位を取得して保存し、結果を数える。投げない。 */
+  async function read(unit: Unit) {
+    try {
+      const result = await fetch(unit);
+      const fetchedAt = now().toISOString();
+      transaction(db, () => {
+        const status = save(unit, result, fetchedAt);
+        record.run(status, fetchedAt, unit.kind, unit.name);
+      });
+      readCount++;
+      failuresInRow = 0;
+    } catch (error) {
+      if (!(error instanceof FetchError)) {
+        fatal ??= { error };
+        return;
+      }
+      failed.push(`${unit.kind} ${unit.name}`);
+      if (++failuresInRow >= MAX_FAILURES_IN_ROW) {
+        fatal ??= {
+          error: new CommandError(
+            `${MAX_FAILURES_IN_ROW}つの単位が続けて失敗したため、止めます: ${error.message}`,
+          ),
+        };
+      }
+    }
+  }
+
+  const progress = setInterval(() => {
+    const remaining = unread().length - failed.length;
+    console.log(`${label}: ${readCount}件読みました（残り${remaining}件）`);
+  }, PROGRESS_INTERVAL_MS);
+  try {
+    const running = new Set<Promise<void>>();
+    for (;;) {
+      while (!fatal && running.size < concurrency) {
+        const unit = take();
+        if (!unit) break;
+        const task: Promise<void> = read(unit).finally(() => running.delete(task));
+        running.add(task);
+      }
+      if (running.size === 0) break;
+      await Promise.race(running);
+    }
+  } finally {
+    clearInterval(progress);
+  }
+  if (fatal) throw fatal.error;
+  return failed;
+}
