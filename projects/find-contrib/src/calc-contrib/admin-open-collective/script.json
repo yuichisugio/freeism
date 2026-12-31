@@ -1,0 +1,80 @@
+{
+  "kind": "score",
+  "target": "people",
+  "name": {
+    "ja": "Open Collectiveの管理者",
+    "en": "Admins on Open Collective"
+  },
+  "summary": {
+    "ja": "OSSの寄付の窓口を管理した月数",
+    "en": "The months spent managing the page that receives an OSS’s donations"
+  },
+  "axis": {
+    "ja": "指定OSSの発展",
+    "en": "Growth of a specific OSS"
+  },
+  "tools": ["node"],
+  "pointsCsv": true,
+  "ask": {
+    "ja": "評価するOSSのOpen Collectiveでの名前（例：babel）と、評価する月",
+    "en": "the name of the OSS to evaluate on Open Collective (for example, babel) and the month"
+  },
+  "steps": [
+    {
+      "name": {
+        "ja": "取得する",
+        "en": "Get the code"
+      },
+      "command": "git clone https://github.com/yuichisugio/freeism.git"
+    },
+    {
+      "name": {
+        "ja": "フォルダを開く",
+        "en": "Open the folder"
+      },
+      "command": "cd freeism/projects/find-contrib"
+    },
+    {
+      "name": {
+        "ja": "道具を入れる",
+        "en": "Install the tools"
+      },
+      "command": "brew install node"
+    },
+    {
+      "name": {
+        "ja": "対象を用意する",
+        "en": "Set the target"
+      },
+      "command": "echo '{\"name\":\"babel\",\"openCollective\":[\"babel\"]}' > target.json"
+    },
+    {
+      "name": {
+        "ja": "管理者を集める",
+        "en": "Collect the admins"
+      },
+      "command": "node src/infra/open-collective/fetch.ts --month 2026-11 --target target.json"
+    },
+    {
+      "name": {
+        "ja": "計算する",
+        "en": "Calculate"
+      },
+      "command": "node src/calc-contrib/admin-open-collective/main.ts --month 2026-11 --target target.json"
+    }
+  ],
+  "rules": [
+    {
+      "ja": "1つの寄付先の管理者だった1か月につき、30点。全部足すと、その人の点",
+      "en": "30 points for each month as an admin of a recipient. Their sum is the person’s points"
+    },
+    {
+      "ja": "管理者になった月から、最後に確かめた月までを数える",
+      "en": "Months are counted from the one in which the person became an admin to the one in which it was last confirmed"
+    },
+    {
+      "ja": "取得する前にやめた人は、数えられない",
+      "en": "People who left before the data was collected cannot be counted"
+    }
+  ]
+}

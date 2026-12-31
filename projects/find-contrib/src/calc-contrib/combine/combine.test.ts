@@ -45,6 +45,14 @@ describe("合算", () => {
       row("zenn", "carol", 0),
       row("stack-overflow", "dave", 50, { kind: "answer" }),
       row("open-collective", "erin", 50, { kind: "donation" }),
+      row("open-collective", "grace", 30, {
+        kind: "administration",
+        date: "2026-10-01T00:00:00Z",
+      }),
+      row("open-collective", "grace", 30, {
+        kind: "administration",
+        date: "2026-11-01T00:00:00Z",
+      }),
       row("chrome-web-store", "frank", 72, { kind: "extension" }),
     ]);
 
@@ -52,9 +60,10 @@ describe("合算", () => {
       [1, "alice", 200],
       [2, "bob", 75],
       [3, "frank", 72],
-      [4, "dave", 50],
-      [4, "erin", 50],
-      [6, "carol", 0],
+      [4, "grace", 60],
+      [5, "dave", 50],
+      [5, "erin", 50],
+      [7, "carol", 0],
     ]);
   });
 

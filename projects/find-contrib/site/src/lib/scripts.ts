@@ -5,6 +5,7 @@
  * @see ../../../docs/specification/v0.2/scripts-and-site.ja.md script.json
  * @see ./scripts.test.ts
  */
+import adminOpenCollective from "../../../src/calc-contrib/admin-open-collective/script.json" with { type: "json" };
 import answerStackOverflow from "../../../src/calc-contrib/answer-stack-overflow/script.json" with { type: "json" };
 import articleDevTo from "../../../src/calc-contrib/article-dev-to/script.json" with { type: "json" };
 import articleQiita from "../../../src/calc-contrib/article-qiita/script.json" with { type: "json" };
@@ -176,6 +177,16 @@ export const evaluations: SiteScript[] = [
     examples: [
       { name: "dave", deeds: [{ kind: "sponsorship", values: { dollars: 80 } }] },
       { name: "erin", deeds: [{ kind: "sponsorship", values: { dollars: 5 } }] },
+    ],
+  },
+  {
+    ...load(adminOpenCollective),
+    folder: "admin-open-collective",
+    icon: '<path d="M4 9.5L12 4l8 5.5zM6 9.5V17M10 9.5V17M14 9.5V17M18 9.5V17M4 20h16M5 17h14"/>',
+    kinds: ["administration"],
+    examples: [
+      { name: "grace", deeds: [{ kind: "administration", values: { count: 2 } }] },
+      { name: "alice", deeds: [{ kind: "administration", values: { count: 1 } }] },
     ],
   },
   {

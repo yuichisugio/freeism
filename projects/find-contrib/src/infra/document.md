@@ -10,7 +10,7 @@
   - dev.toの記事
   - 3つのサービスの記事の、はてなブックマークの件数
   - Stack Overflowの質問と回答
-  - Open Collectiveの寄付
+  - Open Collectiveの寄付と、寄付先の管理者
   - Chromeウェブストアのアイテム
   - GitHubのPR、レビュー、Issue、Discussionの回答、コミットと、公開された脆弱性の報告
 
@@ -36,7 +36,7 @@
    - Qiita：月ごとに読める。1か月分は、トークンがあれば約4分、なければ約3時間かかる。
    - dev.to：月ごとに読める。1か月分は約5分かかる。`--target`を付けると、期間によらず、`devToTags`のタグの全期間を読む。
    - Stack Overflow：月ごとに読める。1か月分は約1分かかる。`--target`を付けると、期間によらず、`stackOverflowTags`のタグの全期間を読む。質問の少ないタグなら、1つで約20秒かかる。
-   - Open Collective：月ごとに読める。1か月分は約3分、全期間は3〜4時間かかる。
+   - Open Collective：月ごとに読める。1か月分は約5分、全期間は3〜4時間かかる。`--target`を付けると、`openCollective`の寄付先だけを読む。1つの寄付先の1か月分なら、約10秒で終わる。
    - Chromeウェブストア：`--all`だけを受け付ける。`--target`を付けると、`chromeExtensions`の拡張機能だけを読む。拡張機能の公開者として登録している人は、動かす前にデベロッパー契約の4.4.2を確かめる。
    - GitHub：`--target`を付けると、`repositories`と`translations`のリポジトリだけを読む。Honoなら、1か月分は約15秒、全期間は約2分かかる。`--min-stars`を付けると、その数以上のスターが付いたすべてのリポジトリを読む。時間は[スター数ごとの目安](../../docs/specification/v0.3/main.ja.md#スター数ごとの目安)を見て、大きい数から始める。
    - GitHubの脆弱性の報告：引数はない。いつも全件を読み、約12分かかる。
@@ -50,6 +50,7 @@
    node src/infra/stack-overflow/fetch.ts --month 2026-11
    node src/infra/stack-overflow/fetch.ts --month 2026-11 --target target.json
    node src/infra/open-collective/fetch.ts --month 2026-11
+   node src/infra/open-collective/fetch.ts --month 2026-11 --target target.json
    node src/infra/chrome-web-store/fetch.ts --all
    node src/infra/chrome-web-store/fetch.ts --all --target target.json
    node src/infra/github/fetch.ts --month 2026-11 --target target.json
@@ -71,6 +72,7 @@
    - [dev.toの記事](../calc-contrib/article-dev-to/document.md)
    - [Stack Overflowの回答](../calc-contrib/answer-stack-overflow/document.md)
    - [Open Collectiveの寄付](../calc-contrib/sponsor-open-collective/document.md)
+   - [Open Collectiveの管理者](../calc-contrib/admin-open-collective/document.md)
    - [Chrome拡張機能](../calc-contrib/extension-chrome-web-store/document.md)
    - [GitHubのコード](../calc-contrib/code-github/document.md)
    - [GitHubの脆弱性の報告](../calc-contrib/vulnerability-github/document.md)
@@ -82,6 +84,7 @@
    node src/calc-contrib/article-dev-to/main.ts --month 2026-11 --target target.json
    node src/calc-contrib/answer-stack-overflow/main.ts --month 2026-11
    node src/calc-contrib/sponsor-open-collective/main.ts --month 2026-11
+   node src/calc-contrib/admin-open-collective/main.ts --month 2026-11
    node src/calc-contrib/extension-chrome-web-store/main.ts --all
    node src/calc-contrib/code-github/main.ts --month 2026-11 --target target.json
    node src/calc-contrib/vulnerability-github/main.ts --month 2026-11

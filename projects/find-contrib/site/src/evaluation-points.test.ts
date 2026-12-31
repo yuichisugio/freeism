@@ -31,8 +31,8 @@ import {
   repository,
   user,
 } from "../../src/infra/github/testing.ts";
-import { saveDonations } from "../../src/infra/open-collective/store.ts";
-import { donation } from "../../src/infra/open-collective/testing.ts";
+import { saveDonations, saveRecipient } from "../../src/infra/open-collective/store.ts";
+import { donation, recipient } from "../../src/infra/open-collective/testing.ts";
 import { dayUnits } from "../../src/infra/qiita/crawl.ts";
 import { saveItems } from "../../src/infra/qiita/store.ts";
 import { item } from "../../src/infra/qiita/testing.ts";
@@ -256,7 +256,29 @@ const seeds: Record<string, Seed> = {
       ),
     );
     saveDonations(db, donations, FETCHED_AT);
-    finishUnits(db, "month", ["2026-11"]);
+    finishUnits(db, "month/babel", ["2026-11"]);
+  },
+
+  "admin-open-collective": async ({ open, people, targetPath }) => {
+    const db = open("open-collective");
+    // 評価する期間は1か月なので、件数の分だけ寄付先を分ける。
+    const names = Array.from(
+      { length: Math.max(...people.map(({ values }) => Number(values.count))) },
+      (_, index) => `oss-${index}`,
+    );
+    for (const [index, slug] of names.entries()) {
+      const admins = people.filter(({ values }) => index < Number(values.count));
+      saveRecipient(
+        db,
+        recipient(
+          slug,
+          admins.map(({ name }) => [name, PUBLISHED_AT]),
+        ),
+        FETCHED_AT,
+      );
+    }
+    finishUnits(db, "recipient", names);
+    await writeFile(targetPath, JSON.stringify({ name: "babel", openCollective: names }));
   },
 
   "extension-chrome-web-store": async ({ open, people, targetPath }) => {
@@ -297,7 +319,7 @@ beforeAll(async () => {
 });
 afterAll(() => rm(directory, { recursive: true }));
 
-it("9つの評価を、すべて確かめる", () => {
+it("10の評価を、すべて確かめる", () => {
   expect(evaluations.map(({ folder }) => folder).toSorted()).toEqual(Object.keys(seeds).toSorted());
 });
 

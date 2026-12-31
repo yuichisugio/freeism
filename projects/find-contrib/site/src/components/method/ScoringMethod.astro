@@ -1,6 +1,6 @@
 ---
 /**
- * 9つの評価の、共通の式と満点。
+ * 10の評価の、共通の式と満点。
  * @see ../../../../docs/specification/v0.3/main.ja.md 計算式
  */
 import { formatNumber } from "../../lib/format.ts";
@@ -46,6 +46,12 @@ const counted: Record<keyof typeof scoring, [one: string, count?: string]> = {
   sponsorship: [
     say("1つの寄付先への、1か月の寄付", "Donations to one recipient in a month"),
     say("ドル", "US dollars"),
+  ],
+  administration: [
+    say(
+      "1つの寄付先を管理した1か月",
+      "One month of managing a recipient on Open Collective",
+    ),
   ],
   extension: [say("拡張機能1つ", "One extension"), say("利用者", "Users")],
 };

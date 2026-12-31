@@ -8,7 +8,7 @@ import type { DatabaseSync } from "node:sqlite";
 
 import { upsert } from "../common/database.ts";
 import { toUtc } from "../common/period.ts";
-import type { Donation } from "./api.ts";
+import type { Donation, Recipient } from "./api.ts";
 
 /** GitHubの、人か団体のURL。 */
 const GITHUB_PROFILE = /^https?:\/\/(?:www\.)?github\.com\/([a-z\d-]+)\/?(?:[?#].*)?$/i;
@@ -36,6 +36,7 @@ export function saveDonations(db: DatabaseSync, donations: Donation[], fetchedAt
       refunded: Number(donation.isRefunded),
       donor_id: donor.id,
       recipient_id: recipient.id,
+      host: donation.host?.slug ?? null,
       fetched_at: fetchedAt,
     });
     upsert(db, "donors", {
@@ -50,5 +51,37 @@ export function saveDonations(db: DatabaseSync, donations: Donation[], fetchedAt
       slug: recipient.slug,
       repository_url: recipient.repositoryUrl,
     });
+  }
+}
+
+/**
+ * 寄付先と、その管理者を保存する。
+ * 読み直していなくなった人は、最後に確かめた日時を変えずに残す。
+ * トランザクションの中で呼ぶ。
+ */
+export function saveRecipient(db: DatabaseSync, recipient: Recipient, fetchedAt: string): void {
+  upsert(db, "recipients", {
+    id: recipient.id,
+    slug: recipient.slug,
+    repository_url: recipient.repositoryUrl,
+  });
+  // 一度やめて戻った人は、始めの日を残す。
+  const save = db.prepare(`
+    INSERT INTO admins (recipient_id, member_id, slug, github_username, host, since, fetched_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT DO UPDATE SET
+      slug = excluded.slug, github_username = excluded.github_username, host = excluded.host,
+      since = min(since, excluded.since), fetched_at = excluded.fetched_at
+  `);
+  for (const { since, account } of recipient.members.nodes) {
+    save.run(
+      recipient.id,
+      account.id,
+      account.slug,
+      githubUsername(account.socialLinks),
+      recipient.host?.slug ?? null,
+      toUtc(since),
+      fetchedAt,
+    );
   }
 }

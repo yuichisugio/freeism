@@ -7,6 +7,7 @@
  * @see ../evaluation-points.test.ts
  * @see ../script-points.test.ts
  */
+import adminConfig from "../../../src/calc-contrib/admin-open-collective/config.json" with { type: "json" };
 import answerConfig from "../../../src/calc-contrib/answer-stack-overflow/config.json" with { type: "json" };
 import devToConfig from "../../../src/calc-contrib/article-dev-to/config.json" with { type: "json" };
 import qiitaConfig from "../../../src/calc-contrib/article-qiita/config.json" with { type: "json" };
@@ -36,6 +37,7 @@ export const scoring = {
   articleDevTo: devToConfig.article,
   ...answerConfig,
   ...sponsorConfig,
+  ...adminConfig,
   ...extensionConfig,
 };
 
@@ -138,6 +140,13 @@ function createKinds(locale: Locale) {
   const fullPoints = (max: number) => row(say("満点", "Full points"), "", "", max);
   const countInput: NumberInput = { key: "count", label: say("件数", "Count"), unit: pieces, limit: 30 };
   const dayInput: NumberInput = { key: "count", label: say("日数", "Days"), unit: say("日", ""), limit: 30 };
+
+  const monthInput: NumberInput = {
+    key: "count",
+    label: say("月数", "Months"),
+    unit: say("か月", ""),
+    limit: 24,
+  };
 
   /** 承認で決まる種類。どれも度合いが1なので、満点に件数を掛ける。 */
   const approved = ({ max }: { max: number }, did: string, input = countInput): Kind => ({
@@ -247,6 +256,12 @@ function createKinds(locale: Locale) {
         ];
       },
     },
+
+    administration: approved(
+      scoring.administration,
+      say("寄付の窓口を管理した", "Managed a page that receives donations"),
+      monthInput,
+    ),
 
     extension: {
       did: say("拡張機能を公開した", "Published an extension"),

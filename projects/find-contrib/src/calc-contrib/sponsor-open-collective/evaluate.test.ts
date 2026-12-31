@@ -27,9 +27,7 @@ beforeEach(() => {
   database = join(directory, "open-collective.db");
   db = openDatabase(database, new URL("../../infra/open-collective/schema.sql", import.meta.url));
   log = vi.spyOn(console, "log").mockImplementation(() => {});
-  for (const name of ["2026-10", "2026-11"]) {
-    upsert(db, "units", { kind: "month", name, status: "done", fetched_at: FETCHED_AT });
-  }
+  finish("month");
 });
 afterEach(() => {
   db.close();
@@ -40,6 +38,13 @@ afterEach(() => {
 // --------------------------------------------------
 // データと実行
 // --------------------------------------------------
+
+/** 2か月分の寄付を、読み終えたことにする。 */
+function finish(kind: string) {
+  for (const name of ["2026-10", "2026-11"]) {
+    upsert(db, "units", { kind, name, status: "done", fetched_at: FETCHED_AT });
+  }
+}
 
 let nextId = 1;
 /** 寄付を1件保存する。 */
@@ -125,44 +130,48 @@ describe("寄付の評価", () => {
 // --------------------------------------------------
 
 describe("対象の寄付先", () => {
-  it("openCollectiveの名前か、登録されたリポジトリのURLが一致するものだけを数える", () => {
-    add(AT, to("by-name", null));
+  it("登録されたリポジトリのURLが一致する、opensourceの寄付だけを数える", () => {
     add(AT, to("by-url", "https://github.com/HonoJS/Hono/"));
     add(AT, to("by-git-url", "http://www.github.com/honojs/hono.git"));
     add(AT, to("by-page-url", "https://github.com/honojs/hono/discussions"));
     add(AT, to("other-repo", "https://github.com/honojs/honox"));
     add(AT, to("other-host", "https://gitlab.com/honojs/hono"));
     add(AT, to("no-url", null));
+    add(AT, { ...to("other-fund", "https://github.com/honojs/hono"), host: { slug: "nixos_org" } });
 
-    const hono = target({ openCollective: ["By-Name"], repositories: ["honojs/hono"] });
-    const result = evaluate({ target: hono });
-    expect(slugsOf(result).toSorted()).toEqual(["by-git-url", "by-name", "by-page-url", "by-url"]);
+    const result = evaluate({ target: target({ repositories: ["honojs/hono"] }) });
+    expect(slugsOf(result).toSorted()).toEqual(["by-git-url", "by-page-url", "by-url"]);
     expect(result.contributions[0]!.target).toBe("hono");
     expect(log).not.toHaveBeenCalled();
+  });
+
+  it("openCollectiveに名前があれば、その名前だけを、預かり先を問わず数える", () => {
+    add(AT, { ...to("nixos", null), host: { slug: "nixos_org" } });
+    add(AT, to("by-url", "https://github.com/nixos/nixpkgs"));
+    finish("month/nixos");
+
+    const nixos = target({ openCollective: ["NixOS"], repositories: ["nixos/nixpkgs"] });
+    expect(slugsOf(evaluate({ target: nixos }))).toEqual(["nixos"]);
+    // 対象を省いたときは、名前を指定して読んだ、ほかの預かり先の寄付を数えない。
+    expect(slugsOf(evaluate())).toEqual(["by-url"]);
+  });
+
+  it("名前を書いた寄付先を読んでいなければ、対象を付けた取得のコマンドを表示する", () => {
+    add(AT);
+    expect(() => evaluate({ target: target({ openCollective: ["hono"] }) })).toThrow(
+      "データが足りない月があります: 2026-11\n先に取得してください: node src/infra/open-collective/fetch.ts --month 2026-11 --target {対象のファイル}",
+    );
   });
 
   it("所有者のURLだけの寄付先は数えず、書き方を案内する", () => {
     add(AT, to("honojs", "https://github.com/honojs"));
     add(AT, to("hono", "https://github.com/honojs"));
 
-    const byRepository = target({ repositories: ["honojs/hono"] });
-    expect(evaluate({ target: byRepository }).contributions).toEqual([]);
-    expect(log.mock.calls.flat().join("\n")).toContain(
-      "openCollectiveに書いてください: hono、honojs",
+    expect(evaluate({ target: target({ repositories: ["honojs/hono"] }) }).contributions).toEqual(
+      [],
     );
-
-    log.mockClear();
-    const byName = target({ repositories: ["honojs/hono"], openCollective: ["hono", "honojs"] });
-    expect(slugsOf(evaluate({ target: byName }))).toEqual(["hono", "honojs"]);
-    expect(log).not.toHaveBeenCalled();
-  });
-
-  it("寄付が1件もない名前と、寄付先が見つからないことを表示する", () => {
-    add(AT);
-    const nobody = target({ openCollective: ["honox"] });
-    expect(evaluate({ target: nobody }).contributions).toEqual([]);
     const printed = log.mock.calls.flat().join("\n");
-    expect(printed).toContain("openCollectiveに、寄付が1件もない名前があります: honox");
+    expect(printed).toContain("取得からやり直してください: hono、honojs");
     expect(printed).toContain("対象のOSSの寄付先が、見つかりませんでした。");
   });
 

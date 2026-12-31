@@ -10,6 +10,8 @@ CREATE TABLE IF NOT EXISTS donations (
   refunded INTEGER NOT NULL,
   donor_id TEXT NOT NULL,
   recipient_id TEXT NOT NULL,
+  -- お金を預かった団体の名前。
+  host TEXT,
   fetched_at TEXT NOT NULL
 ) STRICT;
 
@@ -31,4 +33,18 @@ CREATE TABLE IF NOT EXISTS recipients (
   id TEXT PRIMARY KEY,
   slug TEXT NOT NULL,
   repository_url TEXT
+) STRICT;
+
+-- 寄付先の管理者。
+-- やめた人も残すため、fetched_atは、管理者だと最後に確かめた日時になる。
+CREATE TABLE IF NOT EXISTS admins (
+  recipient_id TEXT NOT NULL,
+  member_id TEXT NOT NULL,
+  slug TEXT NOT NULL,
+  github_username TEXT,
+  -- 確かめたときの、寄付先の預かり先の名前。
+  host TEXT,
+  since TEXT NOT NULL,
+  fetched_at TEXT NOT NULL,
+  PRIMARY KEY (recipient_id, member_id)
 ) STRICT;

@@ -152,7 +152,7 @@ describe("計算方法", () => {
     }
   });
 
-  it("共通の式の表に、9つの評価の満点と基準値と、試すところへのリンクを出す", () => {
+  it("共通の式の表に、10の評価の満点と基準値と、試すところへのリンクを出す", () => {
     const table = /<section[^>]*>\s*<h2 id="scoring".*?<\/section>/s.exec(html.get("method/index.html")!)![0];
     const rows = [...table.matchAll(/<tr>.*?<\/tr>/gs)]
       .map(([row]) => ({

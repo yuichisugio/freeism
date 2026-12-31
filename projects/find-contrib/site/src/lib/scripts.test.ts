@@ -21,10 +21,11 @@ const readScript = async (folder: string) =>
   JSON.parse(await readFile(join(packageRoot, "src", folder, "script.json"), "utf8")) as Script;
 
 describe("script.json", () => {
-  it("算出する12と、詳しく調べる1つ、発見する1つを置く", async () => {
+  it("算出する13と、詳しく調べる1つ、発見する1つを置く", async () => {
     const kinds = await Promise.all(folders.map(async (folder) => [folder, (await readScript(folder)).kind]));
 
     expect(Object.fromEntries(kinds)).toEqual({
+      "calc-contrib/admin-open-collective": "score",
       "calc-contrib/answer-stack-overflow": "score",
       "calc-contrib/article-dev-to": "score",
       "calc-contrib/article-qiita": "score",

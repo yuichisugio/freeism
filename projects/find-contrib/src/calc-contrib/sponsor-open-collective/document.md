@@ -4,7 +4,7 @@
 
 - Open CollectiveでOSSに寄付することによる貢献の度合いを、人ごとに点にして順位を出す
 - `--target`を付けると、指定したOSSへの寄付だけを数える
-- OSS向けの運営団体`opensource`に属する寄付先だけを対象にする
+- `--target`がなければ、OSS向けの運営団体`opensource`が預かる寄付を数える
 
 ## 必要なもの
 
@@ -13,10 +13,11 @@
 
 ## 使い方
 
-1. 寄付を取得する。1か月分は約3分、全期間は3〜4時間かかる。環境変数の`OPENCOLLECTIVE_TOKEN`にトークンを入れると、通信の間隔が7秒から1秒になる。
+1. 寄付を取得する。`opensource`の1か月分は約5分、全期間は3〜4時間かかる。環境変数の`OPENCOLLECTIVE_TOKEN`にトークンを入れると、通信の間隔が7秒から1秒になる。`--target`を付けると、`openCollective`に書いた寄付先だけを読むため、1つの寄付先の1か月分なら約10秒で終わる。
 
    ```shell
    node src/infra/open-collective/fetch.ts --month 2026-11
+   node src/infra/open-collective/fetch.ts --month 2026-11 --target target.json
    ```
 
 2. 評価する。
@@ -42,20 +43,21 @@
 匿名の寄付と、返金された寄付は数えない。
 登録せずに寄付した人の寄付も、名前が仮のもので、点を渡す先が分からないため数えない。
 団体からの寄付も、1人と同じように数える。
+ドル以外で預かった寄付は、その月の1日のレートでドルに直す。
 
 ## 入力
 
 - 取得したデータベース。取得が足りなければ、足りない月と取得のコマンドを表示して終わる。
-- 対象のファイル（`--target`）。次の2つを読み、どちらかに当てはまる寄付先への寄付を数える。
-  - `openCollective`：寄付先の名前。`https://opencollective.com/babel`なら`babel`。寄付が1件もない名前は、表示する。
-  - `repositories`：寄付先に登録されたURLが、そのリポジトリか、その下のページのものである。
+- 対象のファイル（`--target`）。
+  - `openCollective`：寄付先の名前。`https://opencollective.com/babel`なら`babel`。書くと、その寄付先への寄付だけを、どの団体が預かるものでも数える。
+  - `repositories`：`openCollective`が空のときに使う。登録されたURLが、そのリポジトリか、その下のページのものである寄付先を、`opensource`から探す。
 
 ```json
 { "name": "babel", "repositories": ["babel/babel"], "openCollective": ["babel"] }
 ```
 
 リポジトリではなく、所有者のURL（`https://github.com/babel`など）だけを登録している寄付先は、ほかのOSSへの寄付かもしれないため数えず、名前を表示する。
-そのOSSの寄付先なら、名前を`openCollective`に書いて、もう一度評価する。取得し直す必要はない。
+そのOSSの寄付先なら、名前を`openCollective`に書いて、取得からやり直す。
 
 ## 出力
 

@@ -14,81 +14,24 @@ import {
   type TimeRange,
 } from "../../infra/common/period.ts";
 import type { Target } from "../../infra/common/target.ts";
-import { coverage, fetchCommand } from "../../infra/open-collective/source.ts";
+import {
+  donationCoverage,
+  fetchCommand,
+  ORIGIN,
+  recipientScope,
+} from "../../infra/open-collective/source.ts";
 import type { Contribution } from "../common/contribution.ts";
 import { degree } from "../common/score.ts";
 import config from "./config.json" with { type: "json" };
 
-const ORIGIN = "https://opencollective.com";
-
-// --------------------------------------------------
-// 対象の寄付先
-// --------------------------------------------------
-
-/**
- * GitHubのURLから、{owner}か{owner}/{repo}を小文字で取り出す。
- * リポジトリの下のページのURLも、そのリポジトリとみなす。
- */
-function githubPath(url: string | null): string | undefined {
-  const pattern = /^https?:\/\/(?:www\.)?github\.com\/([^/?#]+(?:\/[^/?#]+)?)/i;
-  return pattern
-    .exec(url ?? "")?.[1]
-    ?.replace(/\.git$/i, "")
-    .toLowerCase();
-}
-
-/**
- * 対象のOSSの寄付先のIDを返す。
- * 所有者のURLだけの寄付先は、ほかのOSSのものかもしれないため、数えずに名前を表示する。
- */
-function findRecipients(db: DatabaseSync, target: Target): string[] {
-  const slugs = new Set(target.openCollective.map((slug) => slug.toLowerCase()));
-  const repositories = new Set(target.repositories.map((name) => name.toLowerCase()));
-  const owners = new Set([...repositories].map((name) => name.split("/")[0]!));
-
-  const found: string[] = [];
-  const sameOwner: string[] = [];
-  const rows = db.prepare("SELECT id, slug, repository_url AS url FROM recipients ORDER BY slug");
-  for (const { id, slug, url } of rows.all() as {
-    id: string;
-    slug: string;
-    url: string | null;
-  }[]) {
-    const path = githubPath(url);
-    const isNamed = slugs.delete(slug.toLowerCase());
-    if (isNamed || (path && repositories.has(path))) found.push(id);
-    else if (path && owners.has(path)) sameOwner.push(slug);
-  }
-
-  if (slugs.size > 0) {
-    console.log(`openCollectiveに、寄付が1件もない名前があります: ${[...slugs].join("、")}`);
-  }
-  if (sameOwner.length > 0) {
-    console.log(
-      "リポジトリの所有者のURLだけを登録している寄付先があります。" +
-        `このOSSへの寄付として数えるときは、対象のファイルのopenCollectiveに書いてください: ${sameOwner.join("、")}`,
-    );
-  }
-  if (found.length === 0) console.log("対象のOSSの寄付先が、見つかりませんでした。");
-  return found;
-}
-
-// --------------------------------------------------
-// 寄付の読み取り
-// --------------------------------------------------
-
 /**
  * 期間の寄付を、月、寄付した人、寄付先ごとに合計して読む。
  * 匿名のもの、登録していない人のもの、返金されたものは除く。
- * recipientsがあれば、その寄付先だけにする。
  */
 function* readSponsorships(
   db: DatabaseSync,
-  {
-    range,
-    target,
-    recipients,
-  }: { range: TimeRange; target: Target | null; recipients: string[] | undefined },
+  range: TimeRange,
+  target: Target | null,
 ): Generator<Contribution> {
   const { max, half } = config.sponsorship;
   const rows = db
@@ -99,13 +42,14 @@ function* readSponsorships(
        FROM donations d
          JOIN donors ON donors.id = d.donor_id
          JOIN recipients ON recipients.id = d.recipient_id
-       WHERE d.created_at >= ? AND d.created_at < ? AND d.refunded = 0
+       WHERE d.created_at >= :since AND d.created_at < :until AND d.refunded = 0
          AND donors.incognito = 0 AND donors.guest = 0
-         ${recipients ? "AND recipients.id IN (SELECT value FROM json_each(?))" : ""}
+         AND (:ids IS NULL OR recipients.id IN (SELECT value FROM json_each(:ids)))
+         AND (:host IS NULL OR d.host = :host)
        GROUP BY month, donors.id, recipients.id
        ORDER BY month, donor, recipient`,
     )
-    .iterate(range.since, range.until, ...(recipients ? [JSON.stringify(recipients)] : []));
+    .iterate({ ...range, ...recipientScope(db, target) });
 
   for (const row of rows) {
     const dollars = (row.cents as number) / 100;
@@ -146,12 +90,11 @@ export function evaluateSponsorships({
     return { contributions: [], label: periodLabel(period) };
   }
 
-  const command = fetchCommand(period);
+  const command = fetchCommand(period, target);
   const db = readDatabase(database, command);
   try {
-    const { range, label } = resolveRange(period, coverage(db), command);
-    const recipients = target ? findRecipients(db, target) : undefined;
-    return { contributions: [...readSponsorships(db, { range, target, recipients })], label };
+    const { range, label } = resolveRange(period, donationCoverage(db, target), command);
+    return { contributions: [...readSponsorships(db, range, target)], label };
   } finally {
     db.close();
   }
