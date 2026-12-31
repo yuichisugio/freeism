@@ -1,27 +1,38 @@
 /**
- * Zennの記事のはてなブックマークの件数を取得するコマンド。
- * node src/infra/hatena-bookmark/fetch.ts --month 2026-11
+ * 選んだサービスの記事の、はてなブックマークの件数を取得するコマンド。
+ * node src/infra/hatena-bookmark/fetch.ts --service qiita --month 2026-11
  * --targetを付けても、読む範囲は同じ。
  *
  * @see ../../../docs/specification/v0.3/main.ja.md 「共通の引数」
+ * @see ./fetch.test.ts
  */
 import { parseArgs } from "node:util";
 
 import { createClient } from "../common/client.ts";
-import { runCommand } from "../common/command.ts";
+import { CommandError, runCommand } from "../common/command.ts";
 import { databasePath, openDatabase, readDatabase } from "../common/database.ts";
 import { parsePeriod, periodOptions, resolveRange } from "../common/period.ts";
-import { roundCoverage } from "../common/units.ts";
+import { qiitaSource } from "../qiita/source.ts";
+import { zennSource } from "../zenn/source.ts";
 import { countBookmarks } from "./count.ts";
 
+const SOURCES = [zennSource, qiitaSource];
+
 await runCommand(async () => {
-  const { values } = parseArgs({ options: { ...periodOptions, target: { type: "string" } } });
+  const { values } = parseArgs({
+    options: { ...periodOptions, service: { type: "string" }, target: { type: "string" } },
+  });
+  const source = SOURCES.find(({ service }) => service === values.service);
+  if (!source) {
+    const names = SOURCES.map(({ service }) => service).join("、");
+    throw new CommandError(`--serviceに、${names}のどれかを指定してください。`);
+  }
   const period = parsePeriod(values, new Date());
 
-  const command = "node src/infra/zenn/fetch.ts --all";
-  const articleDatabase = databasePath("zenn");
+  const command = source.fetchCommand(period);
+  const articleDatabase = databasePath(source.service);
   const articles = readDatabase(articleDatabase, command);
-  const { range } = resolveRange(period, roundCoverage(articles), command);
+  const { range } = resolveRange(period, source.coverage(articles), command);
   articles.close();
 
   const count = await countBookmarks({

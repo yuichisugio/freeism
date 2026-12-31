@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { createClient } from "../common/client.ts";
 import { openDatabase, upsert } from "../common/database.ts";
+import { saveItems } from "../qiita/store.ts";
+import { item } from "../qiita/testing.ts";
 import { countBookmarks } from "./count.ts";
 
 const ZENN_SCHEMA = new URL("../zenn/schema.sql", import.meta.url);
@@ -118,6 +120,18 @@ describe("countBookmarks", () => {
     expect(hatena.requests.flat()).not.toContain(urlOf(101));
     expect(saved()).toHaveLength(51);
     expect(saved()[0]).toEqual({ url: urlOf(1), count: 3, fetched_at: NOW.toISOString() });
+  });
+
+  it("Qiitaのデータベースの記事も読む", async () => {
+    const path = join(directory, "qiita.db");
+    const qiita = openDatabase(path, new URL("../qiita/schema.sql", import.meta.url));
+    const article = item("a", "2026-11-15T00:00:00Z");
+    saveItems(qiita, [article], NOW.toISOString());
+    qiita.close();
+    const { client } = fakeHatena();
+
+    expect(await countBookmarks({ db, articleDatabase: path, client, range: RANGE })).toBe(1);
+    expect(saved()).toMatchObject([{ url: article.url, count: 3 }]);
   });
 
   it("読んだ記事は読み直さず、あとから増えた記事だけを読む", async () => {

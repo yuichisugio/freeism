@@ -264,7 +264,7 @@ describe("evaluateZenn", () => {
     addArticle(3);
 
     expect(() => evaluate()).toThrow(
-      "はてなブックマークの件数がない記事が2件あります。\n先に取得してください: node src/infra/hatena-bookmark/fetch.ts --month 2026-11",
+      "はてなブックマークの件数がない記事が2件あります。\n先に取得してください: node src/infra/hatena-bookmark/fetch.ts --service zenn --month 2026-11",
     );
   });
 
@@ -272,7 +272,7 @@ describe("evaluateZenn", () => {
     addArticle(1, { bookmark: null });
 
     expect(() => evaluate({ period: { all: false, from: "2026-10", to: "2026-11" } })).toThrow(
-      "node src/infra/hatena-bookmark/fetch.ts --from 2026-10 --to 2026-11",
+      "node src/infra/hatena-bookmark/fetch.ts --service zenn --from 2026-10 --to 2026-11",
     );
   });
 

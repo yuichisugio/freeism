@@ -59,7 +59,7 @@ function attachBookmarks(
   range: TimeRange,
   period: Period,
 ): void {
-  const command = `node src/infra/hatena-bookmark/fetch.ts ${periodArguments(period)}`;
+  const command = `node src/infra/hatena-bookmark/fetch.ts --service zenn ${periodArguments(period)}`;
   // ATTACHの前に、データベースがあることを確かめる。
   readDatabase(bookmarkDatabase, command).close();
   db.prepare("ATTACH DATABASE ? AS hatena").run(bookmarkDatabase);
