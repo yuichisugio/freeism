@@ -12,7 +12,7 @@
 
 ## 使い方
 
-1. GitHubのデータを取得する。Honoの1か月分は約10秒、全期間は約2分かかる。スター数ごとの時間は、仕様書の[スター数ごとの目安](../../../docs/specification/v0.3/main.ja.md#スター数ごとの目安)にある。
+1. GitHubのデータを取得する。Honoの1か月分は約15秒、全期間は約2分かかる。スター数ごとの時間は、仕様書の[スター数ごとの目安](../../../docs/specification/v0.3/main.ja.md#スター数ごとの目安)にある。
 
    ```shell
    export GITHUB_TOKEN=$(gh auth token)
