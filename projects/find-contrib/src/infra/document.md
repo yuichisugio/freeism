@@ -39,7 +39,7 @@
    - Open Collective：月ごとに読める。1か月分は約2分、全期間は3〜4時間かかる。
    - Chromeウェブストア：`--all`だけを受け付ける。`--target`を付けると、`chromeExtensions`の拡張機能だけを読む。
    - GitHub：`--target`を付けると、`repositories`と`translations`のリポジトリだけを読む。Honoなら、1か月分は約10秒、全期間は約2分かかる。`--min-stars`を付けると、その数以上のスターが付いたすべてのリポジトリを読む。時間は[スター数ごとの目安](../../docs/specification/v0.3/main.ja.md#スター数ごとの目安)を見て、大きい数から始める。
-   - GitHubの脆弱性の報告：引数はない。いつも全件を読み、約10分かかる。
+   - GitHubの脆弱性の報告：引数はない。いつも全件を読み、約12分かかる。
 
    ```shell
    node src/infra/zenn/fetch.ts --all

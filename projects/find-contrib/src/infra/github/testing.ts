@@ -66,6 +66,7 @@ export const pullRequest = (
   number,
   mergedAt,
   updatedAt: mergedAt,
+  mergeCommit: { oid: `merge-${number}` },
   author: user("alice"),
   reviewers: [],
   ...changes,
@@ -149,6 +150,7 @@ type Variables = ConnectionVariables & {
   after: string | null;
   path: string | null;
   committedSince: string | null;
+  associated: boolean;
 };
 
 const reviewsOf = (source: FakePullRequest, size: number, after: string | null) =>
@@ -163,7 +165,10 @@ function repositoryPage(source: FakeRepository, variables: Variables) {
   const commits = source.commits
     .filter(({ paths }) => path === null || paths.includes(path))
     .filter(({ committedDate }) => committedSince === null || committedDate >= committedSince)
-    .toSorted((a, b) => b.committedDate.localeCompare(a.committedDate));
+    .toSorted((a, b) => b.committedDate.localeCompare(a.committedDate))
+    .map(({ associatedPullRequests, ...rest }) =>
+      variables.associated ? { ...rest, associatedPullRequests } : rest,
+    );
   return {
     ...(variables.pullRequests && {
       pullRequests: newest(
@@ -220,7 +225,7 @@ function search(repositories: FakeRepository[], { search: query, size, after }: 
   return { ...page, nodes, repositoryCount: found.length };
 }
 
-export type FakeRequest = { operation: string; variables: Variables };
+export type FakeRequest = { operation: string; query: string; variables: Variables };
 
 /**
  * 偽のfetchと、受けた問い合わせの記録を返す。
@@ -231,7 +236,7 @@ export function fakeGithub(
   beforeReply: (request: FakeRequest, count: number) => Response | void = () => {},
 ): { fetch: typeof fetch; requests: FakeRequest[] } {
   const requests: FakeRequest[] = [];
-  const answer = ({ operation, variables }: FakeRequest) => {
+  const answer = ({ operation, query, variables }: FakeRequest) => {
     if (operation === "List") return { data: { search: search(repositories, variables) } };
     if (operation === "Repository") {
       const name = `${variables.owner}/${variables.repo}`.toLowerCase();
@@ -248,11 +253,18 @@ export function fakeGithub(
       return { data: { node: { reviews: reviewsOf(source, 100, variables.after) } } };
     }
     const found = repositories.find(({ id }) => id === variables.id);
+    if (found && operation === "MergedCommits") {
+      const asked = [...query.matchAll(/(\w+): object\(oid: "(.+?)"\)/g)];
+      const commits = new Map(found.commits.map((source) => [source.oid, source]));
+      return {
+        data: { node: Object.fromEntries(asked.map(([, key, oid]) => [key, commits.get(oid!)])) },
+      };
+    }
     return found ? { data: { node: repositoryPage(found, variables) } } : notFound("node");
   };
   const send = async (_input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     const { query, variables } = JSON.parse(init!.body as string);
-    const request = { operation: /query (\w+)/.exec(query)![1]!, variables };
+    const request = { operation: /query (\w+)/.exec(query)![1]!, query, variables };
     requests.push(request);
     return beforeReply(request, requests.length) ?? Response.json(answer(request));
   };

@@ -19,10 +19,33 @@ import {
   type Unit,
   unreadNamed,
 } from "../common/units.ts";
-import { readList, readRepository, readRepositoryPage, type RepositoryPage } from "./api.ts";
-import { advance, isCovered, pendingConnections, type Progress, startRead } from "./progress.ts";
+import {
+  findMergedCommits,
+  readList,
+  readRepository,
+  readRepositoryPage,
+  type RepositoryPage,
+} from "./api.ts";
+import {
+  advance,
+  catchUp,
+  isCovered,
+  pendingConnections,
+  type Progress,
+  startRead,
+} from "./progress.ts";
 import { listUnit, type RepositoryScope } from "./source.ts";
-import { loadRead, saveList, savePage, saveRead, saveRepository, toRead, unlist } from "./store.ts";
+import {
+  loadRead,
+  markMergeCommits,
+  saveList,
+  saveMerged,
+  savePage,
+  saveRead,
+  saveRepository,
+  toRead,
+  unlist,
+} from "./store.ts";
 
 /** 同時に読むリポジトリの数。 */
 const CONCURRENCY = 4;
@@ -153,24 +176,46 @@ function skipQuiet(db: DatabaseSync, minStars: number, months: Months): void {
 // 1つのリポジトリ
 // --------------------------------------------------
 
-/** 1回に読む件数を、速く読めたら少しずつ増やし、時間切れなら半分にしながら読む。 */
-function pageReader({ client, now }: Context, unit: ReadUnit) {
+/**
+ * 1回に読む件数を変えながら読む関数を作る。
+ * 速く読めたら少しずつ増やし、時間切れなら半分にする。
+ * 遅いか時間切れのときにlightenがtrueを返せば、軽くした読み方で、件数を変えずに続ける。
+ */
+function sizedReader(now: () => Date) {
   let size = FIRST_PAGE_SIZE;
-  return async (progress: Progress): Promise<RepositoryPage | undefined> => {
-    const connections = pendingConnections(progress, unit.path);
+  return async <T>(read: (size: number) => Promise<T>, lighten = () => false): Promise<T> => {
     for (;;) {
       const sentAt = now().getTime();
       try {
-        const page = await readRepositoryPage(client, unit, { connections, progress, size });
-        if (now().getTime() - sentAt < FAST_MS) {
-          size = Math.min(size + PAGE_SIZE_STEP, MAX_PAGE_SIZE);
-        }
-        return page;
+        const result = await read(size);
+        if (now().getTime() - sentAt >= FAST_MS) lighten();
+        else size = Math.min(size + PAGE_SIZE_STEP, MAX_PAGE_SIZE);
+        return result;
       } catch (error) {
         if (!(error instanceof TooHeavyError)) throw error;
-        size = Math.floor(size / 2);
+        if (!lighten()) size = Math.floor(size / 2);
       }
     }
+  };
+}
+
+/**
+ * リポジトリを1ページずつ読む関数を作る。
+ * 遅いか時間切れなら、コミットに関連するPRを読まずに続ける。
+ */
+function pageReader({ client, now }: Context, unit: ReadUnit) {
+  const readSized = sizedReader(now);
+  let associated = unit.path === "";
+  return (progress: Progress): Promise<RepositoryPage | undefined> => {
+    const connections = pendingConnections(progress, unit.path);
+    return readSized(
+      (size) => readRepositoryPage(client, unit, { connections, progress, size, associated }),
+      () => {
+        if (!associated || !connections.includes("commits")) return false;
+        associated = false;
+        return true;
+      },
+    );
   };
 }
 
@@ -196,29 +241,58 @@ function cutPage(page: RepositoryPage, { updatedSince }: Progress) {
   return cursors;
 }
 
+/**
+ * 関連するPRを読まなかったコミットが、PRを通ったかを調べる。
+ * リポジトリがなくなっていれば、falseを返す。
+ */
+async function checkCommits({ db, client, now }: Context, id: string): Promise<boolean> {
+  const oids = transaction(db, () => markMergeCommits(db, id));
+  const readSized = sizedReader(now);
+  for (let start = 0; start < oids.length;) {
+    const checked = await readSized(async (size) => {
+      const part = oids.slice(start, start + size);
+      return { part, merged: await findMergedCommits(client, id, part) };
+    });
+    const { part, merged } = checked;
+    if (!merged) return false;
+    transaction(db, () => saveMerged(db, id, part, merged));
+    start += part.length;
+  }
+  return true;
+}
+
 /** 1つのリポジトリかパスを、期間に足りるまで読む。 */
 async function crawlRepository(context: Context, unit: ReadUnit, months: Months): Promise<void> {
   const { db, now } = context;
+  const { id, path } = unit;
   const readPage = pageReader(context, unit);
-  let { range, progress } = loadRead(db, unit.id, unit.path);
+  let { range, progress } = loadRead(db, id, path);
   // 途中の位置が、期間の最初の月まで届かなければ、始めから読み直す。
   if (progress && progress.from > months.from) progress = undefined;
 
   while (!isCovered(range, months)) {
     progress ??= startRead(range, months.from, now().toISOString());
-    const page = await readPage(progress);
-    if (!page) {
-      unlist(db, unit.id);
-      return;
+    if (pendingConnections(progress, path).length > 0) {
+      const page = await readPage(progress);
+      if (!page) return unlist(db, id);
+      const next = advance(progress, cutPage(page, progress));
+      transaction(db, () => {
+        savePage(db, unit, page);
+        saveRead(db, unit, { range, progress: next });
+      });
+      progress = next;
+      continue;
     }
-    const { from, readAt } = progress;
-    const next = advance(progress, cutPage(page, progress), unit.path, now().toISOString());
-    if (!next) range = { from, readAt };
-    progress = next;
-    transaction(db, () => {
-      savePage(db, unit, page);
-      saveRead(db, unit, { range, progress });
-    });
+
+    const more = path === "" ? catchUp(progress, now().toISOString()) : undefined;
+    if (more) {
+      progress = more;
+      continue;
+    }
+    if (path === "" && !(await checkCommits(context, id))) return unlist(db, id);
+    range = { from: progress.from, readAt: progress.readAt };
+    progress = undefined;
+    saveRead(db, unit, { range, progress });
   }
 }
 

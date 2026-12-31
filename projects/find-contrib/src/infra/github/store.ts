@@ -8,7 +8,13 @@
 import type { DatabaseSync } from "node:sqlite";
 
 import { upsert } from "../common/database.ts";
-import type { Actor, ListedRepository, Repository, RepositoryPage } from "./api.ts";
+import {
+  type Actor,
+  isMerged,
+  type ListedRepository,
+  type Repository,
+  type RepositoryPage,
+} from "./api.ts";
 import type { Progress, Range } from "./progress.ts";
 
 // --------------------------------------------------
@@ -101,10 +107,11 @@ export function savePage(
   { id, path }: { id: string; path: string },
   page: RepositoryPage,
 ): void {
-  for (const { number, author, mergedAt, reviews } of page.pullRequests?.nodes ?? []) {
+  for (const { number, author, mergedAt, mergeCommit, reviews } of page.pullRequests?.nodes ?? []) {
     const key = { repository_id: id, number };
     const author_id = saveUser(db, author);
-    upsert(db, "pull_requests", { ...key, author_id, merged_at: mergedAt });
+    const merge_commit_oid = mergeCommit?.oid ?? null;
+    upsert(db, "pull_requests", { ...key, author_id, merged_at: mergedAt, merge_commit_oid });
     for (const review of reviews.nodes) {
       const reviewer_id = saveUser(db, review.author);
       if (reviewer_id !== null) upsert(db, "reviews", { ...key, reviewer_id });
@@ -144,11 +151,44 @@ export function savePage(
       upsert(db, "path_commits", { ...row, path });
       continue;
     }
-    const states = commit.associatedPullRequests!.nodes.map(({ state }) => state);
+    const merged = isMerged(commit);
     upsert(db, "commits", {
       ...row,
       parent_count: commit.parents.totalCount,
-      via_pull_request: Number(states.includes("MERGED")),
+      via_pull_request: merged === undefined ? null : Number(merged),
     });
   }
+}
+
+/**
+ * PRを通ったかを調べていないコミットのうち、PRのマージでできたものに印を付け、残りを返す。
+ * 点を付けない、マージコミットと、作者の分からないコミットは返さない。
+ */
+export function markMergeCommits(db: DatabaseSync, id: string): string[] {
+  db.prepare(
+    `UPDATE commits SET via_pull_request = 1
+     WHERE repository_id = ? AND via_pull_request IS NULL
+       AND oid IN (SELECT merge_commit_oid FROM pull_requests WHERE repository_id = ?)`,
+  ).run(id, id);
+  return db
+    .prepare(
+      `SELECT oid FROM commits
+       WHERE repository_id = ? AND via_pull_request IS NULL
+         AND parent_count < 2 AND author_id IS NOT NULL`,
+    )
+    .all(id)
+    .map(({ oid }) => oid as string);
+}
+
+/** コミットごとに、mergedにあるかを、PRを通ったかとして保存する。 */
+export function saveMerged(
+  db: DatabaseSync,
+  id: string,
+  oids: string[],
+  merged: Set<string>,
+): void {
+  const update = db.prepare(
+    "UPDATE commits SET via_pull_request = ? WHERE repository_id = ? AND oid = ?",
+  );
+  for (const oid of oids) update.run(Number(merged.has(oid)), id, oid);
 }

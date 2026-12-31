@@ -63,6 +63,7 @@ export type PullRequest = {
   number: number;
   updatedAt: string;
   mergedAt: string;
+  mergeCommit: { oid: string } | null;
   author: Actor | null;
   reviews: Reviews;
 };
@@ -88,9 +89,16 @@ export type Commit = {
   committedDate: string;
   parents: { totalCount: number };
   author: { user: Actor | null };
-  /** 翻訳のパスでは、読まない。 */
+  /** 読まなければ、項目がない。 */
   associatedPullRequests?: { nodes: { state: string }[] };
 };
+
+/**
+ * マージされたPRを通ったコミットかを返す。
+ * 関連するPRを読んでいなければ、undefinedを返す。
+ */
+export const isMerged = ({ associatedPullRequests }: Pick<Commit, "associatedPullRequests">) =>
+  associatedPullRequests?.nodes.some(({ state }) => state === "MERGED");
 
 export type Repository = {
   id: string;
@@ -243,7 +251,7 @@ const PAGE_QUERY = `
           @include(if: $pullRequests) {
           ${PAGE_INFO}
           nodes {
-            id number updatedAt mergedAt
+            id number updatedAt mergedAt mergeCommit { oid }
             author { ${ACTOR} }
             reviews(first: 50, ${REVIEW_STATES}) { ${PAGE_INFO} nodes { author { ${ACTOR} } } }
           }
@@ -309,20 +317,26 @@ async function readRestReviews(client: Client, { id, reviews }: PullRequest): Pr
 /**
  * connectionsの一覧を、progressの続きの位置からsize件ずつ読む。
  * pathがあれば、コミットを、そのパスのものだけにする。
+ * associatedなら、コミットに関連するPRも読む。
  * リポジトリがなくなっていれば、undefinedを返す。
  * 重すぎれば、TooHeavyErrorを投げる。
  */
 export async function readRepositoryPage(
   client: Client,
   { id, path }: { id: string; path: string },
-  { connections, progress, size }: { connections: Connection[]; progress: Progress; size: number },
+  {
+    connections,
+    progress,
+    size,
+    associated,
+  }: { connections: Connection[]; progress: Progress; size: number; associated: boolean },
 ): Promise<RepositoryPage | undefined> {
   const variables: Record<string, unknown> = {
     id,
     size,
     path: path || null,
     committedSince: progress.committedSince || null,
-    associated: path === "",
+    associated,
   };
   for (const name of ["pullRequests", "issues", "discussions", "commits"] as const) {
     variables[name] = connections.includes(name);
@@ -345,4 +359,33 @@ export async function readRepositoryPage(
     await readRestReviews(client, pullRequest);
   }
   return { ...page, commits: defaultBranchRef?.target.history };
+}
+
+/**
+ * リポジトリのコミットのうち、マージされたPRを通ったものを返す。
+ * リポジトリがなくなっていれば、undefinedを返す。
+ * 重すぎれば、TooHeavyErrorを投げる。
+ */
+export async function findMergedCommits(
+  client: Client,
+  id: string,
+  oids: string[],
+): Promise<Set<string> | undefined> {
+  const fields = oids.map(
+    (oid, index) => `
+      commit${index}: object(oid: "${oid}") {
+        ... on Commit { associatedPullRequests(first: 5) { nodes { state } } }
+      }`,
+  );
+  const { node } = await client.graphql<{
+    node: Record<string, Pick<Commit, "associatedPullRequests"> | null> | null;
+  }>(
+    API,
+    `query MergedCommits($id: ID!) { node(id: $id) { ... on Repository {${fields.join("")}
+    } } }`,
+    { id },
+    { ignore: GONE, splittable: oids.length > 1 },
+  );
+  if (!node) return undefined;
+  return new Set(oids.filter((_, index) => isMerged(node[`commit${index}`] ?? {})));
 }

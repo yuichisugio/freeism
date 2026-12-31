@@ -57,6 +57,8 @@ CREATE TABLE IF NOT EXISTS pull_requests (
   number INTEGER NOT NULL,
   author_id INTEGER,
   merged_at TEXT NOT NULL,
+  -- マージでできたコミット。
+  merge_commit_oid TEXT,
   PRIMARY KEY (repository_id, number)
 ) STRICT, WITHOUT ROWID;
 
@@ -104,7 +106,8 @@ CREATE TABLE IF NOT EXISTS commits (
   committed_at TEXT NOT NULL,
   parent_count INTEGER NOT NULL,
   -- マージされたPRを通ったか。
-  via_pull_request INTEGER NOT NULL,
+  -- 調べていなければNULL。
+  via_pull_request INTEGER,
   PRIMARY KEY (repository_id, oid)
 ) STRICT, WITHOUT ROWID;
 

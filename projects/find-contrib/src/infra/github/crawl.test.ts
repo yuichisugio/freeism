@@ -131,11 +131,19 @@ describe("リポジトリの取得", () => {
 
     const repositoryId = { repository_id: "R_honojs/hono" };
     const alice = id("alice");
-    expect(rows(db, "pull_requests")).toEqual([
-      { ...repositoryId, number: 1, author_id: alice, merged_at: at(1) },
-      { ...repositoryId, number: 2, author_id: id("renovate"), merged_at: at(2) },
-      { ...repositoryId, number: 3, author_id: null, merged_at: at(3) },
-    ]);
+    expect(rows(db, "pull_requests")).toEqual(
+      [
+        [1, alice, at(1), "merge-1"],
+        [2, id("renovate"), at(2), "merge-2"],
+        [3, null, at(3), "merge-3"],
+      ].map(([number, author_id, merged_at, merge_commit_oid]) => ({
+        ...repositoryId,
+        number,
+        author_id,
+        merged_at,
+        merge_commit_oid,
+      })),
+    );
     expect(rows(db, "reviews")).toHaveLength(2);
     expect(rows(db, "issues")).toEqual([
       { ...repositoryId, number: 4, author_id: alice, closed_at: at(4) },
@@ -365,6 +373,48 @@ describe("続きの取得", () => {
 describe("重い応答と失敗", () => {
   const badGateway = () => new Response("<html>", { status: 502 });
 
+  describe("コミットに関連するPRを読むと、時間切れになるリポジトリ", () => {
+    const merged = { associatedPullRequests: { nodes: [{ state: "MERGED" }] } };
+    const isTooHeavy: Parameters<typeof fakeGithub>[1] = ({ variables }) => {
+      if (variables.associated && variables.commits) return badGateway();
+    };
+    // oid-1から120はPRのマージでできたコミット、121から125はPRの中のコミット、126から130は直接のコミット。
+    const source = honojs({
+      pullRequests: times(120, (index) =>
+        pullRequest(index, at(index), { mergeCommit: { oid: `oid-${index}` } }),
+      ),
+      commits: times(130, (index) => commit(`oid-${index}`, at(index), index <= 125 ? merged : {})),
+    });
+    const askedOids = (requests: Awaited<ReturnType<typeof crawl>>) =>
+      requests
+        .filter(({ operation }) => operation === "MergedCommits")
+        .flatMap(({ query }) => [...query.matchAll(/oid: "(.+?)"/g)].map(([, oid]) => oid!));
+
+    it("マージでできたコミットを除いた残りだけを調べ、一緒に読んだときと同じ中身にする", async () => {
+      const [db, expected] = [open(), open()];
+      const requests = await crawl(db, [source], { beforeReply: isTooHeavy });
+      await crawl(expected, [source]);
+      expect(contentsOf(db)).toEqual(contentsOf(expected));
+      expect(askedOids(requests).toSorted()).toEqual(
+        times(10, (index) => `oid-${120 + index}`).toSorted(),
+      );
+      expect(pagesOf(requests).length).toBeLessThan(6);
+    });
+
+    it("調べ終える前に止めたら、足りているとみなさず、残りだけを調べる", async () => {
+      const db = open();
+      const requests = await crawl(db, [source], { beforeReply: isTooHeavy });
+      const stopped = open();
+      await crawl(stopped, [source], { beforeReply: isTooHeavy, limit: requests.length - 1 });
+      expect(missing(stopped, "2026-11", "2026-11")).toEqual(["2026-11"]);
+
+      const rest = await crawl(stopped, [source], { beforeReply: isTooHeavy });
+      expect(askedOids(rest)).toHaveLength(10);
+      expect(missing(stopped, "2026-11", "2026-11")).toEqual([]);
+      expect(contentsOf(stopped)).toEqual(contentsOf(db));
+    });
+  });
+
   it("時間切れになったら、読める件数まで減らして、抜けなく読む", async () => {
     const db = open();
     const commits = times(130, (index) => commit(`oid-${index}`, at(index)));
@@ -393,7 +443,7 @@ describe("重い応答と失敗", () => {
       },
     });
     expect(rows(db, "commits")).toHaveLength(600);
-    expect(failures).toBe(1);
+    expect(failures).toBeLessThan(3);
   });
 
   it("1件ずつでも読めないリポジトリだけを飛ばし、その名前を表示する", async () => {

@@ -108,19 +108,9 @@ export function pendingConnections(progress: Progress, path: string): Connection
 /**
  * 1ページ読んだあとの位置を返す。
  * cursorsは、読んだ一覧の続きの位置で、続きがなければnull。
- * すべて読み終えていれば、undefinedを返す。
  */
-export function advance(
-  progress: Progress,
-  cursors: Progress["cursors"],
-  path: string,
-  now: string,
-): Progress | undefined {
-  const next = {
-    ...progress,
-    pages: progress.pages + 1,
-    cursors: { ...progress.cursors, ...cursors },
-  };
-  if (pendingConnections(next, path).length > 0) return next;
-  return path === "" ? catchUp(next, now) : undefined;
-}
+export const advance = (progress: Progress, cursors: Progress["cursors"]): Progress => ({
+  ...progress,
+  pages: progress.pages + 1,
+  cursors: { ...progress.cursors, ...cursors },
+});
