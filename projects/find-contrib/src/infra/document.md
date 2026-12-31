@@ -53,8 +53,8 @@ Zennの取得は、`--all`だけを受け付ける。
 
 取得が最後まで終わると、記事の件数と、種類ごとの見られなかった単位の件数を表示する。
 Zennが403で遮断した分も見られなかった単位になるため、件数が多すぎるときは、未読に戻して読み直す。
-次は、記事1件（`article`）とGitHub名（`profile`）を戻す例。
-表示されたほかの種類は、`kind IN`に足す。
+403で欠けるのは、記事1件（`article`）とGitHub名（`profile`）だけ。
+ほかの種類は、記事のない執筆者などで普通に出るため、戻さなくてよい。
 
 ```shell
 sqlite3 src/infra/zenn/results/zenn.db "UPDATE units SET status = NULL, fetched_at = NULL WHERE status = 'unavailable' AND kind IN ('article', 'profile')"
