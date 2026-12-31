@@ -30,8 +30,13 @@ const CONCURRENCY = 4;
 const FIRST_MONTH = "2007-10";
 const FIRST_PAGE_SIZE = 50;
 const MAX_PAGE_SIZE = 100;
-/** 読めたら増やす件数。 */
+/** 速く読めたら増やす件数。 */
 const PAGE_SIZE_STEP = 10;
+/**
+ * 速く読めたとみなす時間。
+ * GitHubは、10秒で処理を打ち切る。
+ */
+const FAST_MS = 4000;
 
 type Months = { from: string; to: string };
 /** 読むリポジトリか、翻訳のパス。 */
@@ -148,17 +153,18 @@ function skipQuiet(db: DatabaseSync, minStars: number, months: Months): void {
 // 1つのリポジトリ
 // --------------------------------------------------
 
-/**
- * 1回に読む件数を、時間切れなら半分に、読めたら少しずつ増やしながら読む。
- */
-function pageReader(client: Client, unit: ReadUnit) {
+/** 1回に読む件数を、速く読めたら少しずつ増やし、時間切れなら半分にしながら読む。 */
+function pageReader({ client, now }: Context, unit: ReadUnit) {
   let size = FIRST_PAGE_SIZE;
   return async (progress: Progress): Promise<RepositoryPage | undefined> => {
     const connections = pendingConnections(progress, unit.path);
     for (;;) {
+      const sentAt = now().getTime();
       try {
         const page = await readRepositoryPage(client, unit, { connections, progress, size });
-        size = Math.min(size + PAGE_SIZE_STEP, MAX_PAGE_SIZE);
+        if (now().getTime() - sentAt < FAST_MS) {
+          size = Math.min(size + PAGE_SIZE_STEP, MAX_PAGE_SIZE);
+        }
         return page;
       } catch (error) {
         if (!(error instanceof TooHeavyError)) throw error;
@@ -191,12 +197,9 @@ function cutPage(page: RepositoryPage, { updatedSince }: Progress) {
 }
 
 /** 1つのリポジトリかパスを、期間に足りるまで読む。 */
-async function crawlRepository(
-  { db, client, now }: Context,
-  unit: ReadUnit,
-  months: Months,
-): Promise<void> {
-  const readPage = pageReader(client, unit);
+async function crawlRepository(context: Context, unit: ReadUnit, months: Months): Promise<void> {
+  const { db, now } = context;
+  const readPage = pageReader(context, unit);
   let { range, progress } = loadRead(db, unit.id, unit.path);
   // 途中の位置が、期間の最初の月まで届かなければ、始めから読み直す。
   if (progress && progress.from > months.from) progress = undefined;

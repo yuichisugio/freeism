@@ -44,12 +44,15 @@ async function crawl(
     scope = hono,
     period = month("2026-11"),
     now = "2026-12-05T00:00:00.000Z",
+    elapsed = () => 0,
     limit = Infinity,
     beforeReply,
   }: {
     scope?: RepositoryScope;
     period?: Period;
     now?: string;
+    /** 始めてからたった時間（ミリ秒）を返す。 */
+    elapsed?: () => number;
     limit?: number;
     beforeReply?: Parameters<typeof fakeGithub>[1];
   } = {},
@@ -62,7 +65,7 @@ async function crawl(
       client: stopAfter(client, limit),
       scope,
       period,
-      now: () => new Date(now),
+      now: () => new Date(Date.parse(now) + elapsed()),
     });
   } catch (error) {
     if ((error as Error).message !== "中断") throw error;
@@ -372,6 +375,25 @@ describe("重い応答と失敗", () => {
     });
     expect(rows(db, "commits")).toHaveLength(130);
     expect(pagesOf(requests).length).toBeLessThan(25);
+  });
+
+  it("時間がかかっている間は件数を増やさず、時間切れを繰り返さない", async () => {
+    const db = open();
+    const commits = times(600, (index) => commit(`oid-${index}`, at(index)));
+    let elapsed = 0;
+    let failures = 0;
+    await crawl(db, [honojs({ commits })], {
+      elapsed: () => elapsed,
+      beforeReply: ({ operation, variables: { size } }) => {
+        if (operation !== "RepositoryPage") return;
+        elapsed += Math.min(size * 300, 10_000);
+        if (size * 300 < 10_000) return;
+        failures++;
+        return badGateway();
+      },
+    });
+    expect(rows(db, "commits")).toHaveLength(600);
+    expect(failures).toBe(1);
   });
 
   it("1件ずつでも読めないリポジトリだけを飛ばし、その名前を表示する", async () => {
