@@ -6,7 +6,7 @@
  */
 import { gzipSync } from "node:zlib";
 
-import type { ZennArticle } from "./api.ts";
+import type { ZennArticle, ZennBook, ZennFeedItem, ZennScrap } from "./api.ts";
 
 export type FakeZenn = {
   /** 一覧と1件の取得に出る記事。 */
@@ -21,6 +21,16 @@ export type FakeZenn = {
   forbidden?: string[];
   /** 500を返すURL。 */
   failing?: string[];
+  /** ユーザー名ごとのGitHub名。 */
+  users?: Record<string, string | null>;
+  /** プロフィールの取得で403を返すユーザー名。 */
+  frozen?: string[];
+  /** 全体と執筆者ごとの一覧に出る本とスクラップ。 */
+  books?: ZennBook[];
+  scraps?: ZennScrap[];
+  /** 執筆者ごとの一覧にだけ出る本とスクラップ。 */
+  unlistedBooks?: ZennBook[];
+  unlistedScraps?: ZennScrap[];
 };
 
 const ORIGIN = "https://zenn.dev";
@@ -86,14 +96,42 @@ export function fakeZenn(data: FakeZenn): { fetch: typeof fetch; requests: strin
     });
   }
 
+  /**
+   * 本かスクラップの一覧の1ページを返す。
+   * 存在しない執筆者の絞り込みは無視する。
+   */
+  function feedList(kind: "books" | "scraps", query: URLSearchParams): Response {
+    let rows: ZennFeedItem[] = data[kind] ?? [];
+    const username = query.get("username");
+    if (username !== null) {
+      const unlisted = (kind === "books" ? data.unlistedBooks : data.unlistedScraps) ?? [];
+      const matched = [...rows, ...unlisted].filter((item) => item.user?.username === username);
+      if (matched.length > 0) rows = matched;
+    }
+    const page = Number(query.get("page"));
+    const end = page * PAGE_SIZE;
+    return json({
+      [kind]: rows.slice(end - PAGE_SIZE, end),
+      next_page: end < rows.length ? page + 1 : null,
+    });
+  }
+
+  /**
+   * ユーザーのプロフィールを返す。
+   * 凍結されたユーザーには403を返す。
+   */
+  function userDetail(username: string): Response {
+    if (data.frozen?.includes(username)) return status(403);
+    const github = data.users?.[username];
+    if (github === undefined) return status(404);
+    return json({ user: { username, name: "表示名", bio: "自己紹介", github_username: github } });
+  }
+
   /** 記事の多い順のトピックを1ページ返す。 */
   function topicList(query: URLSearchParams): Response {
     const names = Object.keys(topics).toSorted((a, b) => topics[b]!.length - topics[a]!.length);
     const end = Number(query.get("page")) * PAGE_SIZE;
-    return json({
-      topics: names.slice(end - PAGE_SIZE, end).map((name) => ({ name })),
-      next_page: end < names.length ? end / PAGE_SIZE + 1 : null,
-    });
+    return json({ topics: names.slice(end - PAGE_SIZE, end).map((name) => ({ name })) });
   }
 
   /** 記事1件を返す。 */
@@ -113,6 +151,9 @@ export function fakeZenn(data: FakeZenn): { fetch: typeof fetch; requests: strin
     if (pathname.startsWith("/api/articles/")) {
       return articleDetail(pathname.slice("/api/articles/".length));
     }
+    if (pathname === "/api/books") return feedList("books", searchParams);
+    if (pathname === "/api/scraps") return feedList("scraps", searchParams);
+    if (pathname.startsWith("/api/users/")) return userDetail(pathname.slice("/api/users/".length));
     return status(404);
   }
 

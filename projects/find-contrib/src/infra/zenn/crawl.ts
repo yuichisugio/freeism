@@ -1,5 +1,5 @@
 /**
- * Zennの全記事を、単位に分けて集める。
+ * Zennの全記事、本、スクラップと、執筆者のGitHub名を、単位に分けて集める。
  *
  * @see ../../../docs/specification/v0.3/main.ja.md 「Zenn」
  * @see ./crawl.test.ts
@@ -17,8 +17,16 @@ import {
   type Status,
   type Unit,
 } from "../common/units.ts";
-import { createZennApi, matchesConditions, MAX_ARTICLES, type ZennArticle } from "./api.ts";
-import { saveArticles } from "./store.ts";
+import {
+  createZennApi,
+  matchesConditions,
+  MAX_ARTICLES,
+  type ZennArticle,
+  type ZennBook,
+  type ZennFeedItem,
+  type ZennScrap,
+} from "./api.ts";
+import { saveArticles, saveAuthor, saveBooks, saveScraps } from "./store.ts";
 
 /** 同時に読む単位の数。 */
 const CONCURRENCY = 6;
@@ -29,7 +37,7 @@ const NEARLY_MAX_ARTICLES = MAX_ARTICLES * 0.95;
 type Save = (fetchedAt: string) => Status;
 
 /**
- * Zennの記事を集める。
+ * Zennの記事、本、スクラップと、執筆者のGitHub名を集める。
  * 失敗した単位があれば、一覧を書いたエラーを投げ、回を終わらせない。
  */
 export async function crawlZenn({
@@ -81,6 +89,48 @@ export async function crawlZenn({
     };
   }
 
+  const feedSavers = {
+    books: (items: ZennFeedItem[]) => saveBooks(db, items as ZennBook[]),
+    scraps: (items: ZennFeedItem[]) => saveScraps(db, items as ZennScrap[]),
+  };
+
+  /**
+   * 本かスクラップの全体の一覧の1ページを読む。
+   * 続きがあれば、次のページを単位に足す。
+   */
+  async function readFeedPage(
+    kind: "books" | "scraps",
+    unitKind: string,
+    page: string,
+  ): Promise<Save> {
+    const { items, next } = await api.feed(kind, { page });
+    return () => {
+      feedSavers[kind](items);
+      if (next) addUnits(db, unitKind, [String(next)]);
+      return "done";
+    };
+  }
+
+  /**
+   * 執筆者の本かスクラップを、最後のページまで読む。
+   * ほかの人のものが混ざった応答は、すべて捨てる。
+   */
+  async function readFeedAuthor(kind: "books" | "scraps", username: string): Promise<Save> {
+    const found: ZennFeedItem[] = [];
+    for (let page: number | null = 1; page;) {
+      const { items, next } = await api.feed(kind, { username, page: String(page) });
+      if (!items.every((item) => matchesConditions(item, { username }))) {
+        return () => "unavailable";
+      }
+      found.push(...items);
+      page = next;
+    }
+    return () => {
+      feedSavers[kind](found);
+      return "done";
+    };
+  }
+
   /** 単位の種類ごとに、取得してから保存の処理を返す。 */
   const readers: Record<string, (name: string) => Promise<Save>> = {
     sitemap: async () => {
@@ -91,6 +141,7 @@ export async function crawlZenn({
         }
         addUnits(db, "author", sitemap.authors);
         addUnits(db, "publication", sitemap.publications);
+        addUnits(db, "book_author", sitemap.bookAuthors);
         return "done";
       };
     },
@@ -133,6 +184,18 @@ export async function crawlZenn({
         return "done";
       };
     },
+    profile: async (username) => {
+      const githubName = await api.githubName(username);
+      return () => {
+        if (githubName === undefined) return "unavailable";
+        saveAuthor(db, username, githubName);
+        return "done";
+      };
+    },
+    book_page: (page) => readFeedPage("books", "book_page", page),
+    scrap_page: (page) => readFeedPage("scraps", "scrap_page", page),
+    book_author: (name) => readFeedAuthor("books", name),
+    scrap_author: (name) => readFeedAuthor("scraps", name),
   };
 
   // --------------------------------------------------
@@ -179,6 +242,24 @@ export async function crawlZenn({
     missing.map((row) => row.url as string),
   );
   await run("Zennの記事1件", ["article", "author", "publication"]);
+
+  /** 保存した行にある執筆者の名前を返す。 */
+  const usernames = (table: "articles" | "books" | "scraps") =>
+    db
+      .prepare(`SELECT DISTINCT username FROM ${table} WHERE username IS NOT NULL`)
+      .all()
+      .map((row) => row.username as string);
+
+  // 4. 記事のある執筆者のGitHub名を読む。
+  addUnits(db, "profile", usernames("articles"));
+  await run("ZennのGitHub名", ["profile"]);
+
+  // 5. 本とスクラップを全体の一覧から読み、一覧に出ないものを執筆者ごとの一覧で補う。
+  for (const kind of ["book_page", "scrap_page"]) addUnits(db, kind, ["1"]);
+  await run("Zennの本とスクラップ", ["book_page", "scrap_page"]);
+  addUnits(db, "book_author", usernames("books"));
+  addUnits(db, "scrap_author", usernames("scraps"));
+  await run("Zennの執筆者の本とスクラップ", ["book_author", "scrap_author"]);
 
   if (failed.size > 0) {
     throw new CommandError(
