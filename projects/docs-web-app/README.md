@@ -11,4 +11,4 @@
 ## Overview
 
 - Repository that documents the specifications of Freeism
-- [English documentation](./src/freeism/freeism.en.md)
+- [English documentation](./src/freeism.en.md)
