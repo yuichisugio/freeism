@@ -153,6 +153,21 @@ describe("crawlChromeWebStore", () => {
     expect((await crawl(open(), {}, options)).error.message).toContain("--all");
   });
 
+  it("対象と月の両方を指定した読み直しでは、対象の拡張機能だけを読む", async () => {
+    const db = open();
+    await crawl(db, { items: [{ id: a }, { id: b }] }, { now: "2026-12-10T00:00:00Z" });
+    const { requests } = await crawl(
+      db,
+      { items: [{ id: a }, { id: b }] },
+      {
+        ids: [a],
+        months: { from: "2026-11", to: "2026-11" },
+        refreshBefore: "2026-12-30T00:00:00.000Z",
+      },
+    );
+    expect(readIds(requests)).toEqual([a]);
+  });
+
   it("月を指定した読み直しで見られなくなった拡張機能は、前の数を残す", async () => {
     const db = open();
     await crawl(db, { items: [{ id: a, users: 1 }] }, { now: "2026-12-10T00:00:00Z" });

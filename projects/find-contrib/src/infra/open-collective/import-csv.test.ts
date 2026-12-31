@@ -7,11 +7,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { createClient } from "../common/client.ts";
 import { openDatabase } from "../common/database.ts";
+import { target } from "../common/testing.ts";
 import type { Donation } from "./api.ts";
 import { crawlOpenCollective } from "./crawl.ts";
 import { importDonations } from "./import-csv.ts";
 import { donationCoverage } from "./source.ts";
-import { donation, fakeOpenCollective } from "./testing.ts";
+import { donation, fakeOpenCollective, recipient } from "./testing.ts";
 
 let folder: string;
 let db: DatabaseSync;
@@ -51,6 +52,7 @@ const row = (group: string, createdAt: string, changes: Record<string, string> =
 const ACCOUNTS = [
   { id: "hono-id", slug: "hono", links: "https://hono.dev https://github.com/honojs/hono" },
   { id: "erin-id", slug: "erin", links: "https://github.com/erin-gh" },
+  { id: "registered-id", slug: "guest-registered", links: "" },
 ];
 
 /** 行をCSVに書き、パスを返す。 */
@@ -114,6 +116,13 @@ describe("importDonations", () => {
     ]);
   });
 
+  it("名前がguest-から始まっていても、アカウントの一覧にある人は、登録した人とする", async () => {
+    await run([row("a", "2015-12-15T00:00:00Z", { opposite_slug: "guest-registered" })]);
+    expect(db.prepare("SELECT id, incognito, guest FROM donors").all()).toEqual([
+      { id: "registered-id", incognito: 0, guest: 0 },
+    ]);
+  });
+
   it("opensourceが預かる、返金でない寄付だけを取り込む", async () => {
     const at = "2015-12-15T00:00:00Z";
     await run([
@@ -164,16 +173,34 @@ describe("importDonations", () => {
     expect(missing()).toEqual([]);
   });
 
-  it("すでに終わっている月の寄付を、古い値で上書きしない", async () => {
+  it.each([
+    ["すべての寄付先", undefined],
+    ["名前を書いた寄付先", target({ openCollective: ["hono"] })],
+  ])("CSVより後に取得した%sの寄付を、古い値で上書きしない", async (_scope, scope) => {
     const at = "2015-12-15T00:00:00Z";
-    const { fetch } = fakeOpenCollective({ donations: [donation("a", at, { isRefunded: true })] });
+    const { fetch } = fakeOpenCollective({
+      donations: [donation("a", at, { isRefunded: true })],
+      recipients: [recipient("hono", [])],
+    });
     await crawlOpenCollective({
       db,
       client: createClient({ requestsPerSecond: 1e6, fetch }),
       period: { all: false, from: "2015-12", to: "2015-12" },
+      target: scope,
       now: () => new Date("2016-03-05T00:00:00Z"),
     });
     await run([row("a", at)]);
     expect(donations().map(({ refunded }) => refunded)).toEqual([1]);
+  });
+
+  it("途中で止まったら、確かめていない月を、取得の終わっていない期間に残す", async () => {
+    const rows = [
+      row("a", "2015-12-15T00:00:00Z"),
+      // レートのない通貨の寄付がある月で止まる。
+      row("b", "2016-01-15T00:00:00Z", { currency: "EUR" }),
+    ];
+    await expect(run(rows, { rates: {} })).rejects.toThrow("レートがありません");
+    expect(donationCoverage(db, null).all?.to).toBe("2016-01");
+    expect(missing()).toEqual(["2016-01", "2016-02"]);
   });
 });

@@ -142,7 +142,12 @@ export async function crawlQiita({
   // 2. 検索から漏れた記事を、サイトマップから見つけて読む。
   if (period.all) {
     addUnits(db, "sitemap", [to]);
-    await run("Qiitaの記事1件", () => unreadUnits(db, ["sitemap", "article"], round));
+    // 前の月までのサイトマップの単位は、読み直さない。
+    await run("Qiitaの記事1件", () =>
+      unreadUnits(db, ["sitemap", "article"], round).filter(
+        ({ kind, name }) => kind === "article" || name === to,
+      ),
+    );
   }
   printSummary(db, "Qiita");
 }

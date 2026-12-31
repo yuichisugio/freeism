@@ -118,7 +118,7 @@ node src/infra/open-collective/import.ts --transactions oc_transactions.csv --ac
 | Chromeウェブストア | 約20秒                               | 評価の前に、`node src/infra/chrome-web-store/fetch.ts --all`                         |
 | Open Collective    | 1か月につき1回の通信。全期間で約16分 | 飛ばした月と管理者を、`node src/infra/open-collective/fetch.ts --month {月}`         |
 
-- ZennとChromeウェブストアは、取得を始める前のデータベースにだけ取り込める。取得した分を捨ててよければ、`results`のファイルを消してから取り込む。
+- 取り込みは、`fetch.ts`で取得を始める前に行う。始めたあとは、Zennは取り込めず、ChromeウェブストアはCSVより後に始めた取得があると取り込めない。Qiitaは、途中まで読んだ月の数がCSVの古い数に戻る。取得した分を捨ててよければ、`results`のファイルを消してから取り込む。
 - 取り込む範囲と、CSVにない項目の扱いは、仕様書の[取得済みのデータの取り込み](../../docs/specification/v0.3/main.ja.md#取得済みのデータの取り込み)に書く。
 
 ## 取得が止まったとき

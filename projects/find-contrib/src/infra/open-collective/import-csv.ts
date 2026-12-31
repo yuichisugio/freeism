@@ -11,7 +11,7 @@ import { readCsv } from "../common/csv.ts";
 import { transaction, upsert } from "../common/database.ts";
 import { MISSING_TOLERANCE, type Row, saveRows } from "../common/import.ts";
 import { formatMonths, lastFinishedMonth, monthsBetween } from "../common/period.ts";
-import { finishedMonths, PROGRESS_INTERVAL_MS } from "../common/units.ts";
+import { addUnits, finishedMonths, PROGRESS_INTERVAL_MS } from "../common/units.ts";
 import { type Donation, HOST, readMonth } from "./api.ts";
 import { donationKind, FIRST_MONTH } from "./source.ts";
 import { saveDonations } from "./store.ts";
@@ -28,7 +28,7 @@ const isDonation = (row: Row) =>
 /** 取引の行を、APIの応答と同じ形にする。 */
 function toDonation(row: Row, accountOf: Map<string, Account>): Donation {
   const [donor, recipient] = [row.opposite_slug!, row.account_slug!];
-  const { id = donor, githubUrl } = accountOf.get(donor) ?? {};
+  const account = accountOf.get(donor);
   return {
     group: row.group!,
     createdAt: row.createdAt!,
@@ -39,12 +39,12 @@ function toDonation(row: Row, accountOf: Map<string, Account>): Donation {
     },
     host: { slug: HOST },
     fromAccount: {
-      id,
+      id: account?.id ?? donor,
       slug: donor,
       // 匿名の人と、登録せずに寄付した人は、アカウントのCSVにない。
-      isIncognito: donor.startsWith("incognito-"),
-      isGuest: donor.startsWith("guest-"),
-      socialLinks: githubUrl ? [{ type: "GITHUB", url: githubUrl }] : [],
+      isIncognito: !account && donor.startsWith("incognito-"),
+      isGuest: !account && donor.startsWith("guest-"),
+      socialLinks: account?.githubUrl ? [{ type: "GITHUB", url: account.githubUrl }] : [],
     },
     toAccount: {
       id: accountOf.get(recipient)?.id ?? recipient,
@@ -93,10 +93,13 @@ export async function importDonations({
   // ドル以外の寄付は、レートが分かるまで残しておく。
   const countOf = new Map<string, number>();
   const foreign = new Map<string, Donation[]>();
+  const findNewer = db.prepare("SELECT 1 FROM donations WHERE id = ? AND fetched_at > ?");
   await saveRows(db, transactions, (row) => {
     const month = row.createdAt!.slice(0, 7);
     if (!isDonation(row) || !candidates.has(month)) return;
     countOf.set(month, (countOf.get(month) ?? 0) + 1);
+    // 寄付先を指定して、CSVより後に読んだ寄付は、そのままにする。
+    if (findNewer.get(row.group!, time)) return;
     const donation = toDonation(row, accountOf);
     if (donation.amountInHostCurrency.currency === "USD") saveDonations(db, [donation], time);
     else foreign.set(month, [...(foreign.get(month) ?? []), donation]);
@@ -104,6 +107,8 @@ export async function importDonations({
 
   // 3. 月ごとに、件数がそろっているかを確かめて記録する。
   console.log(`${candidates.size}か月の件数を、APIで確かめます。`);
+  // 途中で止まったときに、確かめていない月を、終わったとみなさないようにする。
+  addUnits(db, kind, candidates);
   const lacking: string[] = [];
   let checkedCount = 0;
   const progress = setInterval(() => {

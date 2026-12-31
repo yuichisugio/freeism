@@ -34,7 +34,7 @@ type Save = (fetchedAt: string) => Status;
 /**
  * 公開中のアイテムを集める。
  * idsがあれば、そのアイテムだけを読み、全体の回には数えない。
- * monthsがあれば、データベースにある、その月に公開された拡張機能だけを読み直す。
+ * idsがなくmonthsがあれば、データベースにある、その月に公開された拡張機能だけを読み直す。
  * 失敗した単位があれば、一覧を書いたエラーを投げる。
  */
 export async function crawlChromeWebStore({
@@ -129,7 +129,11 @@ export async function crawlChromeWebStore({
     failed.push(...names);
   };
 
-  if (months) {
+  if (ids) {
+    const unread = unreadNamed(db, "item", ids, monthRound(now(), refreshBefore));
+    await run("Chromeウェブストアのアイテム", unread);
+    checkFailures(failed);
+  } else if (months) {
     const { since, until } = monthRange(months.from, months.to);
     const published = db
       .prepare(
@@ -143,10 +147,6 @@ export async function crawlChromeWebStore({
     }
     const unread = unreadNamed(db, "item", published, { startedAt: refreshBefore });
     await run("Chromeウェブストアの拡張機能", unread);
-    checkFailures(failed);
-  } else if (ids) {
-    const unread = unreadNamed(db, "item", ids, monthRound(now(), refreshBefore));
-    await run("Chromeウェブストアのアイテム", unread);
     checkFailures(failed);
   } else {
     const round = startRound(db, now(), refreshBefore);

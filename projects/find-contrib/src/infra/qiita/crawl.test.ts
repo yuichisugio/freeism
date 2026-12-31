@@ -259,6 +259,19 @@ describe("再開と読み直し", () => {
     expect(likes.all().map((row) => row.likes)).toEqual([5, 1]);
   });
 
+  it("全期間の読み直しでは、前の月に読んだサイトマップの単位を読まない", async () => {
+    const db = open();
+    const all: Period = { all: true };
+    await crawl(db, data, { period: all, now: new Date("2011-11-05T00:00:00Z") });
+    await crawl(db, data, { period: all, now: new Date("2011-12-05T00:00:00Z") });
+    const requests = await crawl(db, data, {
+      period: all,
+      now: new Date("2011-12-06T00:00:00Z"),
+      refreshBefore: "2011-12-05T12:00:00.000Z",
+    });
+    expect(requests.filter((url) => url.endsWith("/sitemap.xml.gz"))).toHaveLength(1);
+  });
+
   it("読み直した記事のタグが減っていたら、古いタグを残さない", async () => {
     const db = open();
     const at = "2011-10-15T00:00:00Z";
