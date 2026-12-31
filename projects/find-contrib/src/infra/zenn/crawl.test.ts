@@ -519,6 +519,17 @@ describe("crawlZenn", () => {
     expect(coveredMonth(db)).toBeUndefined();
   });
 
+  it("本とスクラップの応答の形が変わったら、エラーで終わる", async () => {
+    const db = open();
+    const zenn = fakeZenn(withSitemap({ articles: [article(1, "alice")] }));
+    const renamed: typeof fetch = async (input) =>
+      String(input).includes("/api/scraps")
+        ? new Response(JSON.stringify({ items: [], next_page: null }))
+        : zenn.fetch(input);
+    await expect(crawl(db, { fetch: renamed })).rejects.toThrow(TypeError);
+    expect(coveredMonth(db)).toBeUndefined();
+  });
+
   it("サイトマップから本の執筆者を読めなければ、エラーで終わる", async () => {
     const db = open();
     const data = withSitemap({ articles: [article(1, "alice")], sitemap: { book: [] } });

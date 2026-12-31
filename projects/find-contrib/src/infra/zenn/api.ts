@@ -218,9 +218,9 @@ export function createZennApi(client: Client): ZennApi {
   async function feed(kind: "books" | "scraps", conditions: Record<string, string>) {
     const query = new URLSearchParams({ order: "latest", count: String(PAGE_SIZE), ...conditions });
     const body = await client.json<
-      Partial<Record<typeof kind, ZennFeedItem[]>> & { next_page: number | null }
+      Record<typeof kind, ZennFeedItem[]> & { next_page: number | null }
     >(`${ORIGIN}/api/${kind}?${query}`, LIST_END_STATUSES);
-    return { items: body?.[kind] ?? [], next: body?.next_page ?? null };
+    return body ? { items: body[kind], next: body.next_page } : { items: [], next: null };
   }
 
   return { sitemap, topics, articles, article, githubName, feed };
