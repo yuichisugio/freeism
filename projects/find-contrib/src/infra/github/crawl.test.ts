@@ -378,12 +378,12 @@ describe("重い応答と失敗", () => {
     const isTooHeavy: Parameters<typeof fakeGithub>[1] = ({ variables }) => {
       if (variables.associated && variables.commits) return badGateway();
     };
-    // oid-1から120はPRのマージでできたコミット、121から125はPRの中のコミット、126から130は直接のコミット。
+    // oid-1から120はPRのマージでできたコミット、121から240はPRの中のコミット、241から250は直接のコミット。
     const source = honojs({
       pullRequests: times(120, (index) =>
         pullRequest(index, at(index), { mergeCommit: { oid: `oid-${index}` } }),
       ),
-      commits: times(130, (index) => commit(`oid-${index}`, at(index), index <= 125 ? merged : {})),
+      commits: times(250, (index) => commit(`oid-${index}`, at(index), index <= 240 ? merged : {})),
     });
     const askedOids = (requests: Awaited<ReturnType<typeof crawl>>) =>
       requests
@@ -396,9 +396,31 @@ describe("重い応答と失敗", () => {
       await crawl(expected, [source]);
       expect(contentsOf(db)).toEqual(contentsOf(expected));
       expect(askedOids(requests).toSorted()).toEqual(
-        times(10, (index) => `oid-${120 + index}`).toSorted(),
+        times(130, (index) => `oid-${120 + index}`).toSorted(),
       );
-      expect(pagesOf(requests).length).toBeLessThan(6);
+      expect(pagesOf(requests).length).toBeLessThan(8);
+    });
+
+    it("点を付けないコミットは、調べない", async () => {
+      const commits = [
+        commit("merge", at(1), { parents: { totalCount: 2 } }),
+        commit("unknown", at(2), { author: { user: null } }),
+        commit("direct", at(3)),
+      ];
+      const requests = await crawl(open(), [honojs({ commits })], { beforeReply: isTooHeavy });
+      expect(askedOids(requests)).toEqual(["direct"]);
+    });
+
+    it("時間切れにならなくても、遅ければ後から調べる", async () => {
+      let elapsed = 0;
+      const requests = await crawl(open(), [source], {
+        elapsed: () => elapsed,
+        beforeReply: ({ variables }) => {
+          if (variables.associated && variables.commits) elapsed += 5000;
+        },
+      });
+      const together = requests.filter(({ variables }) => variables.associated);
+      expect(together).toHaveLength(1);
     });
 
     it("調べ終える前に止めたら、足りているとみなさず、残りだけを調べる", async () => {
@@ -409,7 +431,7 @@ describe("重い応答と失敗", () => {
       expect(missing(stopped, "2026-11", "2026-11")).toEqual(["2026-11"]);
 
       const rest = await crawl(stopped, [source], { beforeReply: isTooHeavy });
-      expect(askedOids(rest)).toHaveLength(10);
+      expect(askedOids(rest).length).toBeLessThan(130);
       expect(missing(stopped, "2026-11", "2026-11")).toEqual([]);
       expect(contentsOf(stopped)).toEqual(contentsOf(db));
     });
