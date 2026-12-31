@@ -3,8 +3,10 @@
  * 本物で確かめた動きに合わせて答える。
  *
  * @see ./crawl.test.ts
+ * @see ./advisories.test.ts
  */
 import type { Actor, Commit, Discussion, Issue, PullRequest, Repository } from "./api.ts";
+import type { Advisory } from "./advisories.ts";
 import type { Connection } from "./progress.ts";
 
 // --------------------------------------------------
@@ -249,4 +251,50 @@ export function fakeGithub(
     return beforeReply(request, requests.length) ?? Response.json(answer(request));
   };
   return { fetch: send as typeof fetch, requests };
+}
+
+// --------------------------------------------------
+// 脆弱性の報告
+// --------------------------------------------------
+
+/** creditsは、名前と役割の組。 */
+export type FakeAdvisory = Omit<Advisory, "credits"> & { credits: [string, string][] };
+
+/** Honoの脆弱性の報告を作り、changesの項目を置き換える。 */
+export const advisory = (id: string, changes: Partial<FakeAdvisory> = {}): FakeAdvisory => ({
+  ghsa_id: id,
+  published_at: "2026-11-03T00:00:00Z",
+  withdrawn_at: null,
+  repository_advisory_url: null,
+  source_code_location: "https://github.com/honojs/hono",
+  credits: [],
+  ...changes,
+});
+
+/** 100件ずつ答える偽のfetchと、受けたURLの記録を返す。 */
+export function fakeAdvisories(advisories: FakeAdvisory[]): {
+  fetch: typeof fetch;
+  urls: string[];
+} {
+  const urls: string[] = [];
+  const send = async (input: string | URL | Request): Promise<Response> => {
+    const url = new URL(input as string);
+    urls.push(url.href);
+    const start = Number(url.searchParams.get("after"));
+    const body = advisories.slice(start, start + 100).map((source) => ({
+      ...source,
+      description: "捨てる説明",
+      credits: source.credits.map(([login, type]) => {
+        const { databaseId, __typename } = user(login);
+        return { user: { login, id: databaseId, type: __typename }, type };
+      }),
+    }));
+    const links = [`<${url.origin}${url.pathname}?before=0>; rel="prev"`];
+    if (advisories.length > start + 100) {
+      url.searchParams.set("after", String(start + 100));
+      links.push(`<${url.href}>; rel="next"`);
+    }
+    return Response.json(body, { headers: { link: links.join(", ") } });
+  };
+  return { fetch: send as typeof fetch, urls };
 }
