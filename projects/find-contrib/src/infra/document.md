@@ -12,18 +12,20 @@
   - Stack Overflowの質問と回答
   - Open Collectiveの寄付
   - Chromeウェブストアのアイテム
+  - GitHubのPR、レビュー、Issue、Discussionの回答、コミットと、公開された脆弱性の報告
 
 ## 必要なもの
 
 - Node.js 22.23以上
 - サービスのトークンかキー。環境変数に入れる。
 
-| 環境変数               | 要るとき                                                                            | なくても読める範囲     |
-| ---------------------- | ----------------------------------------------------------------------------------- | ---------------------- |
-| `QIITA_TOKEN`          | 全期間。権限は`read_qiita`だけでよい                                                | 1時間に60回まで        |
-| `DEV_TO_API_KEY`       | `--target`を付けず、すべての記事を読むとき                                          | タグを指定した記事     |
-| `STACK_EXCHANGE_KEY`   | 1日に300回より多く読むとき。`reactjs`のように、1年の質問が3万件を超えるタグには必須 | 1日に300回まで         |
-| `OPENCOLLECTIVE_TOKEN` | なくてもよい。あると、約7倍の速さで読める                                           | すべて。7秒に1回で読む |
+| 環境変数               | 要るとき                                                                                   | なくても読める範囲     |
+| ---------------------- | ------------------------------------------------------------------------------------------ | ---------------------- |
+| `GITHUB_TOKEN`         | いつも。権限は要らない。`gh`を使っていれば、`export GITHUB_TOKEN=$(gh auth token)`で渡せる | なし                   |
+| `QIITA_TOKEN`          | 全期間。権限は`read_qiita`だけでよい                                                       | 1時間に60回まで        |
+| `DEV_TO_API_KEY`       | `--target`を付けず、すべての記事を読むとき                                                 | タグを指定した記事     |
+| `STACK_EXCHANGE_KEY`   | 1日に300回より多く読むとき。`reactjs`のように、1年の質問が3万件を超えるタグには必須        | 1日に300回まで         |
+| `OPENCOLLECTIVE_TOKEN` | なくてもよい。あると、約7倍の速さで読める                                                  | すべて。7秒に1回で読む |
 
 ## 使い方
 
@@ -36,6 +38,8 @@
    - Stack Overflow：月ごとに読める。1か月分は約1分かかる。`--target`を付けると、期間によらず、`stackOverflowTags`のタグの全期間を読む。質問の少ないタグなら、1つで約20秒かかる。
    - Open Collective：月ごとに読める。1か月分は約2分、全期間は3〜4時間かかる。
    - Chromeウェブストア：`--all`だけを受け付ける。`--target`を付けると、`chromeExtensions`の拡張機能だけを読む。
+   - GitHub：`--target`を付けると、`repositories`と`translations`のリポジトリだけを読む。Honoなら、1か月分は約10秒、全期間は約2分かかる。`--min-stars`を付けると、その数以上のスターが付いたすべてのリポジトリを読む。時間は[スター数ごとの目安](../../docs/specification/v0.3/main.ja.md#スター数ごとの目安)を見て、大きい数から始める。
+   - GitHubの脆弱性の報告：引数はない。いつも全件を読み、約10分かかる。
 
    ```shell
    node src/infra/zenn/fetch.ts --all
@@ -48,6 +52,9 @@
    node src/infra/open-collective/fetch.ts --month 2026-11
    node src/infra/chrome-web-store/fetch.ts --all
    node src/infra/chrome-web-store/fetch.ts --all --target target.json
+   node src/infra/github/fetch.ts --month 2026-11 --target target.json
+   node src/infra/github/fetch.ts --month 2026-11 --min-stars 100000
+   node src/infra/github/fetch-advisories.ts
    ```
 
 2. 記事には、はてなブックマークの件数も取得する。記事の取得が終わってから動かす。dev.toのタグだけを取得したときは、同じ`--target`を付ける。
@@ -65,6 +72,9 @@
    - [Stack Overflowの回答](../calc-contrib/answer-stack-overflow/document.md)
    - [Open Collectiveの寄付](../calc-contrib/sponsor-open-collective/document.md)
    - [Chrome拡張機能](../calc-contrib/extension-chrome-web-store/document.md)
+   - [GitHubのコード](../calc-contrib/code-github/document.md)
+   - [GitHubの脆弱性の報告](../calc-contrib/vulnerability-github/document.md)
+   - [GitHubの翻訳](../calc-contrib/translation-github/document.md)
 
    ```shell
    node src/calc-contrib/article-zenn/main.ts --month 2026-11
@@ -73,6 +83,9 @@
    node src/calc-contrib/answer-stack-overflow/main.ts --month 2026-11
    node src/calc-contrib/sponsor-open-collective/main.ts --month 2026-11
    node src/calc-contrib/extension-chrome-web-store/main.ts --all
+   node src/calc-contrib/code-github/main.ts --month 2026-11 --target target.json
+   node src/calc-contrib/vulnerability-github/main.ts --month 2026-11
+   node src/calc-contrib/translation-github/main.ts --month 2026-11 --target target.json
    ```
 
 4. 必要なら、合算する。詳しくは、[合算の使い方](../calc-contrib/combine/document.md)に書く。
@@ -112,6 +125,7 @@ node src/infra/chrome-web-store/import.ts --items items_basic.csv --unavailable 
 `Ctrl+C`で止めたときと、エラーで終わったときのどちらも同じ。
 通信が切れたり、パソコンがスリープしたりすると止まるため、長く動かすときはスリープを止めておく。
 Qiitaで1時間の回数を使い切ると、続きを読める時刻を表示して、自動で待つ。
+GitHubで1時間の点数を使い切ったときも、戻る時刻まで自動で待つ。
 Stack Overflowで1日の回数を使い切ると、理由を表示して止まる。翌日に同じコマンドを動かすと、残りを読む。
 制限と失敗の扱いは、仕様書の[共通の決まり](../../docs/specification/v0.3/main.ja.md#共通の決まり)にある。
 
@@ -134,15 +148,16 @@ sqlite3 src/infra/zenn/results/zenn.db "UPDATE units SET status = NULL, fetched_
 
 データベースのファイルを消して、取得し直す。
 
-| 新しくする数                 | 消すファイル                                             |
-| ---------------------------- | -------------------------------------------------------- |
-| Zennのいいねなど             | `src/infra/zenn/results/zenn.db`                         |
-| Qiitaのいいねなど            | `src/infra/qiita/results/qiita.db`                       |
-| dev.toのリアクションなど     | `src/infra/dev-to/results/dev-to.db`                     |
-| Stack Overflowの票など       | `src/infra/stack-overflow/results/stack-overflow.db`     |
-| Open Collectiveの返金        | `src/infra/open-collective/results/open-collective.db`   |
-| はてなブックマークの件数     | `src/infra/hatena-bookmark/results/hatena-bookmark.db`   |
-| Chrome拡張機能の利用者数など | `src/infra/chrome-web-store/results/chrome-web-store.db` |
+| 新しくする数                                    | 消すファイル                                             |
+| ----------------------------------------------- | -------------------------------------------------------- |
+| Zennのいいねなど                                | `src/infra/zenn/results/zenn.db`                         |
+| Qiitaのいいねなど                               | `src/infra/qiita/results/qiita.db`                       |
+| dev.toのリアクションなど                        | `src/infra/dev-to/results/dev-to.db`                     |
+| Stack Overflowの票など                          | `src/infra/stack-overflow/results/stack-overflow.db`     |
+| Open Collectiveの返金                           | `src/infra/open-collective/results/open-collective.db`   |
+| はてなブックマークの件数                        | `src/infra/hatena-bookmark/results/hatena-bookmark.db`   |
+| Chrome拡張機能の利用者数など                    | `src/infra/chrome-web-store/results/chrome-web-store.db` |
+| GitHubの、開き直されたIssueと、取り消された回答 | `src/infra/github/results/github.db`                     |
 
 Zennは、最後まで終わった取得を始めた月（UTC）より後の月に同じコマンドを動かすと、ファイルを消さなくても全体（約6時間）を読み直す。
 Chromeウェブストアも同じで、全体（約8時間半）を読み直す。`--target`を付けたときは、今の月（UTC）にまだ読んでいない拡張機能だけを読む。
@@ -150,6 +165,7 @@ Chromeウェブストアも同じで、全体（約8時間半）を読み直す�
 dev.toとStack Overflowは、`--target`を付けると、今の月（UTC）にまだ読んでいないタグを読み直す。
 月を指定して読んだ分は、Qiita、dev.to、Stack Overflow、Open Collectiveのどれも、読み直さない。
 はてなブックマークは、件数のある記事を読み直さない。
+GitHubは、後の月を指定すると、前に読んだ時点からあとの分だけを読み足す。スター数の一覧と脆弱性の報告は、今の月（UTC）に読んでいなければ読み直す。
 
 ## クラウド環境で動かす
 
