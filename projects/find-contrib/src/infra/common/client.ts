@@ -1,0 +1,134 @@
+/**
+ * 外部サービスから取得するHTTPクライアント。
+ * 1つのサービスにつき1つ作り、並行して動く取得で共有する。
+ *
+ * @see ../../../docs/specification/v0.3/main.ja.md 「取得とデータベース」
+ * @see ./client.test.ts
+ */
+import { CommandError } from "./command.ts";
+
+const USER_AGENT = "find-contrib/0.3";
+/** 1つのURLを試す回数と、制限が続いたら止める回数。 */
+const MAX_ATTEMPTS = 5;
+const TIMEOUT_MS = 60_000;
+/** 応答に待つ時間の指示がないときに、最初に待つ時間。 */
+const FIRST_LIMIT_WAIT_MS = 60_000;
+const LIMIT_STATUSES = [403, 429, 503];
+
+export type Client = {
+  /** 本文を返す。goneに含まれる状態コードならundefinedを返す。goneの既定は[404]。 */
+  bytes(url: string, gone?: readonly number[]): Promise<Buffer | undefined>;
+  json<T>(url: string, gone?: readonly number[]): Promise<T | undefined>;
+};
+
+/** 1つのURLを5回試しても読めなかった。 */
+export class FetchError extends Error {}
+
+/** 制限が5回続いた。 */
+export class BlockedError extends CommandError {}
+
+/** クライアントを作る。 */
+export function createClient({
+  requestsPerSecond,
+  fetch: send = fetch,
+  now = Date.now,
+  sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
+}: {
+  requestsPerSecond: number;
+  fetch?: typeof fetch;
+  now?: () => number;
+  sleep?: (ms: number) => Promise<void>;
+}): Client {
+  // --------------------------------------------------
+  // 通信の間隔と制限
+  // --------------------------------------------------
+
+  /** 次に送れる時刻（ミリ秒）。 */
+  let nextAt = 0;
+  /** 続いている制限の回数。 */
+  let limitCount = 0;
+  /** 制限を数えて待ちを延ばした回数の通算。送ったあとに延びたかを見分ける。 */
+  let extensions = 0;
+
+  const blocked = (url: string) =>
+    new BlockedError(`制限の応答が${MAX_ATTEMPTS}回続いたため、止めます: ${url}`);
+
+  /** 送れる時刻まで待って、次の時刻を1回分進める。 */
+  async function waitForTurn(url: string) {
+    for (;;) {
+      if (limitCount >= MAX_ATTEMPTS) throw blocked(url);
+      const wait = nextAt - now();
+      if (wait <= 0) break;
+      // 待つ間にほかの応答で時刻が延びることがあるため、起きたら確かめ直す。
+      await sleep(wait);
+    }
+    nextAt = now() + 1000 / requestsPerSecond;
+  }
+
+  /**
+   * 制限の応答を受けて、すべての通信を止める時刻を延ばす。
+   * 延ばす前に送った通信の応答は、同じ制限とみなして数えない。
+   */
+  function noteLimit(sentExtensions: number, headers: Headers) {
+    const isNew = sentExtensions === extensions;
+    if (isNew) {
+      limitCount++;
+      extensions++;
+    }
+    // 日付の形式の指示は読まず、指示がないときと同じに扱う。
+    const seconds = Number.parseInt(headers.get("retry-after") ?? "", 10);
+    if (!Number.isNaN(seconds)) nextAt = Math.max(nextAt, now() + seconds * 1000);
+    else if (isNew) nextAt = Math.max(nextAt, now() + FIRST_LIMIT_WAIT_MS * 2 ** (limitCount - 1));
+  }
+
+  // --------------------------------------------------
+  // 取得と再試行
+  // --------------------------------------------------
+
+  /** 本文を読み終えるまでを1回として、成功するまで繰り返す。 */
+  async function request<T>(
+    url: string,
+    gone: readonly number[],
+    read: (response: Response) => Promise<T>,
+  ): Promise<T | undefined> {
+    for (let attempt = 1; ; attempt++) {
+      await waitForTurn(url);
+      const sentExtensions = extensions;
+      let reason: Error;
+      let limited = false;
+      try {
+        const response = await send(url, {
+          headers: { "User-Agent": USER_AGENT },
+          signal: AbortSignal.timeout(TIMEOUT_MS),
+        });
+        const isGone = gone.includes(response.status);
+        if (isGone || response.ok) limitCount = 0;
+        if (response.ok && !isGone) return await read(response);
+
+        // 読まない本文は、接続を空けるために捨てる。
+        await response.body?.cancel();
+        if (isGone) return undefined;
+
+        limited = LIMIT_STATUSES.includes(response.status);
+        if (limited) noteLimit(sentExtensions, response.headers);
+        reason = new Error(`状態コード ${response.status}`);
+      } catch (error) {
+        reason = error as Error;
+      }
+
+      if (attempt === MAX_ATTEMPTS) {
+        if (limitCount >= MAX_ATTEMPTS) throw blocked(url);
+        throw new FetchError(`${url} を取得できませんでした: ${reason.message}`, { cause: reason });
+      }
+      // 制限の待ちは、次に送る順番を待つときに行う。
+      if (!limited) await sleep(1000 * 2 ** (attempt - 1));
+    }
+  }
+
+  return {
+    bytes: (url, gone = [404]) =>
+      request(url, gone, async (response) => Buffer.from(await response.arrayBuffer())),
+    json: <T>(url: string, gone: readonly number[] = [404]) =>
+      request(url, gone, async (response) => (await response.json()) as T),
+  };
+}
