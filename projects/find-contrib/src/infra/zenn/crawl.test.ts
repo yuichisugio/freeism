@@ -112,6 +112,24 @@ describe("crawlZenn", () => {
     expect(articlesOf(db, "hidden").map((row) => row.id)).toEqual([1, 2]);
   });
 
+  it("1件ずつ読んで初めて分かった執筆者の記事も、同じ実行で最後まで読む", async () => {
+    const db = open();
+    // zoeの記事は、全体の一覧の上限より古くして、zoeの一覧でだけ読めるようにする。
+    const newer = articles(10_000, "busy", 1000).map((item) => ({
+      ...item,
+      published_at: "2026-12-01T00:00:00Z",
+    }));
+    const single = article(2, "zoe", { publication: { name: "team" } });
+    const data = withSitemap({
+      articles: [...newer, article(1, "zoe")],
+      unlisted: [single],
+      sitemap: { article: [urlOf(single)] },
+    });
+    await crawl(db, fakeZenn(data));
+    expect(articlesOf(db, "zoe").map((row) => row.id)).toEqual([1, 2]);
+    expect(rows(db, "SELECT kind, name FROM units WHERE fetched_at IS NULL")).toEqual([]);
+  });
+
   it("Publicationの記事は、執筆者の名前と、PublicationのURLで保存する", async () => {
     const db = open();
     const item = article(1, "alice", { publication: { name: "team" } });
@@ -308,7 +326,8 @@ describe("crawlZenn", () => {
       sitemap: { article: [article(3, "carol")].map(urlOf) },
       failing: ["https://zenn.dev/api/articles?order=latest&username=bob&count=100&page=1"],
     });
-    await expect(crawl(db, fakeZenn(data))).rejects.toThrow("author bob");
+    const error: unknown = await crawl(db, fakeZenn(data)).catch((reason) => reason);
+    expect(String(error).match(/author bob/g)).toHaveLength(1);
     expect(unit(db, "author", "alice")).toMatchObject({ status: "done" });
     expect(unit(db, "article", urlOf(article(3, "carol")))).toMatchObject({ status: "done" });
     expect(coveredMonth(db)).toBeUndefined();

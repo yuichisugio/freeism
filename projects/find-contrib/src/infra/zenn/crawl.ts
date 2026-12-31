@@ -140,20 +140,20 @@ export async function crawlZenn({
   // --------------------------------------------------
 
   const round = startRound(db, now());
-  const failed: string[] = [];
+  // 手順2で失敗した単位は手順3でも試すため、重なりを除いて集める。
+  const failed = new Set<string>();
   /** kindsの単位を読み、失敗した単位を集める。 */
   const run = async (label: string, kinds: string[]) => {
-    failed.push(
-      ...(await runUnits(db, {
-        label,
-        kinds,
-        round,
-        concurrency: CONCURRENCY,
-        now,
-        fetch: ({ kind, name }: Unit) => readers[kind]!(name),
-        save: (_unit, save, fetchedAt) => save(fetchedAt),
-      })),
-    );
+    const names = await runUnits(db, {
+      label,
+      kinds,
+      round,
+      concurrency: CONCURRENCY,
+      now,
+      fetch: ({ kind, name }: Unit) => readers[kind]!(name),
+      save: (_unit, save, fetchedAt) => save(fetchedAt),
+    });
+    for (const name of names) failed.add(name);
   };
 
   // 1. サイトマップと新着の一覧から、執筆者とPublicationの名前を集める。
@@ -169,6 +169,7 @@ export async function crawlZenn({
   await run("Zennの執筆者とPublication", ["author", "publication"]);
 
   // 3. サイトマップにあって、まだない記事を、1件ずつ読む。
+  // そこで初めて分かった執筆者とPublicationの一覧も読む。
   const missing = db
     .prepare("SELECT url FROM sitemap_articles WHERE url NOT IN (SELECT url FROM articles)")
     .all();
@@ -177,11 +178,11 @@ export async function crawlZenn({
     "article",
     missing.map((row) => row.url as string),
   );
-  await run("Zennの記事1件", ["article"]);
+  await run("Zennの記事1件", ["article", "author", "publication"]);
 
-  if (failed.length > 0) {
+  if (failed.size > 0) {
     throw new CommandError(
-      `読めない単位がありました。同じコマンドで、残りを読み直してください。\n${failed.join("\n")}`,
+      `読めない単位がありました。同じコマンドで、残りを読み直してください。\n${[...failed].join("\n")}`,
     );
   }
   finishRound(db, round, now());
