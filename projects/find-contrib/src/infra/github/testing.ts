@@ -275,8 +275,11 @@ export async function crawlFake(
 // 脆弱性の報告
 // --------------------------------------------------
 
-/** creditsは、名前と役割の組。 */
-export type FakeAdvisory = Omit<Advisory, "credits"> & { credits: [string, string][] };
+/**
+ * creditsは、名前と役割の組。
+ * 名前がnullなら、削除されたアカウントとする。
+ */
+export type FakeAdvisory = Omit<Advisory, "credits"> & { credits: [string | null, string][] };
 
 /** Honoの脆弱性の報告を作り、changesの項目を置き換える。 */
 export const advisory = (id: string, changes: Partial<FakeAdvisory> = {}): FakeAdvisory => ({
@@ -303,6 +306,7 @@ export function fakeAdvisories(advisories: FakeAdvisory[]): {
       ...source,
       description: "捨てる説明",
       credits: source.credits.map(([login, type]) => {
+        if (login === null) return { user: null, type };
         const { databaseId, __typename } = user(login);
         return { user: { login, id: databaseId, type: __typename }, type };
       }),

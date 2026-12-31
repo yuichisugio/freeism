@@ -27,7 +27,8 @@ export type Advisory = {
   withdrawn_at: string | null;
   repository_advisory_url: string | null;
   source_code_location: string | null;
-  credits: { user: { login: string; id: number; type: string }; type: string }[] | null;
+  /** 削除されたアカウントは、userがnullになる。 */
+  credits: { user: { login: string; id: number; type: string } | null; type: string }[] | null;
 };
 
 /** 使う項目だけを残す。 */
@@ -78,6 +79,7 @@ function saveAdvisories(db: DatabaseSync, advisories: Advisory[]): void {
       withdrawn_at: advisory.withdrawn_at,
     });
     for (const { user, type: role } of advisory.credits ?? []) {
+      if (!user) continue;
       upsert(db, "users", { id: user.id, login: user.login, type: user.type });
       upsert(db, "advisory_credits", { advisory_id: advisory.ghsa_id, user_id: user.id, role });
     }

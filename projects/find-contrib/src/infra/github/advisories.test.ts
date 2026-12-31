@@ -56,6 +56,17 @@ describe("脆弱性の報告の取得", () => {
     ]);
   });
 
+  it("削除されたアカウントを除いて保存する", async () => {
+    const db = open();
+    const credits: FakeAdvisory["credits"] = [
+      [null, "reporter"],
+      ["bob", "finder"],
+    ];
+    await crawl(db, [advisory("GHSA-1", { credits })]);
+    expect(rows(db, "advisory_credits").map(({ role }) => role)).toEqual(["finder"]);
+    expect(missing(db, "2026-11")).toEqual([]);
+  });
+
   it("続きのページを、最後まで読む", async () => {
     const db = open();
     const advisories = Array.from({ length: 250 }, (_, index) => advisory(`GHSA-${index}`));
