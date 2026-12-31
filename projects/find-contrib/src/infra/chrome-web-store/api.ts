@@ -114,22 +114,24 @@ export function parsePage(
 
 /** ストアの読み方を作る。 */
 export function createStoreApi(client: Client) {
+  /** サイトマップにあるURLを返す。 */
+  async function sitemapUrls(url: string) {
+    const urls = await sitemapLocations(client, url);
+    if (urls.length === 0) {
+      throw new CommandError(
+        `サイトマップからURLを読み取れませんでした。形が変わった可能性があります: ${url}`,
+      );
+    }
+    return urls;
+  }
+
   return {
-    /** サイトマップにある、すべてのアイテムのIDとURLを返す。 */
-    async sitemap(): Promise<{ id: string; url: string }[]> {
-      const items: { id: string; url: string }[] = [];
-      for (const file of await sitemapLocations(client, `${ORIGIN}/sitemap`)) {
-        for (const url of await sitemapLocations(client, file)) {
-          const id = /\/([a-p]{32})$/.exec(url)?.[1];
-          if (id) items.push({ id, url });
-        }
-      }
-      if (items.length === 0) {
-        throw new CommandError(
-          "サイトマップからアイテムを読み取れませんでした。形が変わった可能性があります。",
-        );
-      }
-      return items;
+    /** サイトマップのファイルのURLを返す。 */
+    sitemapFiles: () => sitemapUrls(`${ORIGIN}/sitemap`),
+
+    /** サイトマップの1ファイルにある、アイテムのIDとURLを返す。 */
+    async sitemapItems(file: string): Promise<{ id: string; url: string }[]> {
+      return (await sitemapUrls(file)).map((url) => ({ id: url.split("/").at(-1)!, url }));
     },
 
     /**

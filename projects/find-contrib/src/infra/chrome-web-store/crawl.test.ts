@@ -93,28 +93,33 @@ describe("crawlChromeWebStore", () => {
   });
 
   it("途中で止めても、続きから読み、止めなかったときと同じ中身になる", async () => {
-    const data = { items: [a, b, c, d].map((id) => ({ id })) };
+    const data = { items: [a, b, c, d].map((id) => ({ id })), files: 2 };
     const [stopped, whole] = [open(), open()];
-    // サイトマップの3回と、アイテムの2回だけを通す。
-    const first = await crawl(stopped, data, { limit: 5 });
-    expect(first.error).toBeInstanceOf(Error);
-    expect(roundCoverage(stopped).all).toBeUndefined();
-    const second = await crawl(stopped, data);
-    expect(readIds([...first.requests, ...second.requests])).toEqual([a, b, c, d]);
+    const requests: string[] = [];
+    // サイトマップの途中と、アイテムの途中で止める。
+    for (const limit of [2, 3, Infinity]) {
+      const result = await crawl(stopped, data, { limit });
+      requests.push(...result.requests);
+      expect(result.error === undefined).toBe(limit === Infinity);
+      expect(roundCoverage(stopped).all === undefined).toBe(limit !== Infinity);
+    }
+    expect(requests.filter((url) => url.includes("/sitemap"))).toHaveLength(3);
+    expect(readIds(requests)).toEqual([a, b, c, d]);
 
     await crawl(whole, data);
     const rows = (db: Database) => db.prepare("SELECT * FROM items ORDER BY id").all();
     expect(rows(stopped)).toEqual(rows(whole));
   });
 
-  it("次の回では、すべてを読み直し、削除されたアイテムを消す", async () => {
+  it("次の回では、サイトマップのファイルが減っても、すべてを読み直し、削除されたアイテムを消す", async () => {
     const db = open();
-    await crawl(db, { items: [{ id: a, users: 1 }, { id: b }] });
-    const { requests } = await crawl(
+    await crawl(db, { items: [{ id: a, users: 1 }, { id: b }], files: 2 });
+    const { requests, error } = await crawl(
       db,
       { items: [{ id: a, users: 2 }] },
       { now: "2027-01-05T00:00:00Z" },
     );
+    expect(error).toBeUndefined();
     expect(readIds(requests)).toEqual([a, b]);
     expect(db.prepare("SELECT id, users FROM items").all()).toEqual([{ id: a, users: 2 }]);
   });

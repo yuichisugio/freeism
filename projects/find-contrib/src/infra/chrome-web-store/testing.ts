@@ -28,6 +28,8 @@ export type FakeStore = {
   deleted?: string[];
   /** 500を返すアイテムのID。 */
   failing?: string[];
+  /** サイトマップのファイルの数。既定は1。 */
+  files?: number;
 };
 
 const ORIGIN = "https://chromewebstore.google.com";
@@ -96,6 +98,7 @@ export function page(data: unknown[]): string {
 export function fakeStore(data: FakeStore): { fetch: typeof fetch; requests: string[] } {
   const listed = data.items ?? [];
   const all = [...listed, ...(data.unlisted ?? [])];
+  const { files = 1 } = data;
   const requests: string[] = [];
 
   /** 言語ごとのURLも付けた、サイトマップの1ファイルを返す。 */
@@ -112,12 +115,17 @@ export function fakeStore(data: FakeStore): { fetch: typeof fetch; requests: str
     requests.push(url);
     const { pathname, search } = new URL(url);
     if (pathname === "/sitemap" && search === "") {
-      const locs = [0, 1].map((n) => `<sitemap><loc>${ORIGIN}/sitemap?shard=${n}</loc></sitemap>`);
+      const locs = Array.from(
+        { length: files },
+        (_, n) => `<sitemap><loc>${ORIGIN}/sitemap?shard=${n}</loc></sitemap>`,
+      );
       return new Response(`<sitemapindex>${locs.join("")}</sitemapindex>`);
     }
     if (pathname === "/sitemap") {
+      const file = Number(search.at(-1));
+      if (file >= files) return new Response(null, { status: 404 });
       const ids = [...listed.map(({ id }) => id), ...(data.deleted ?? [])];
-      return shard(ids.filter((_, index) => index % 2 === Number(search.at(-1))));
+      return shard(ids.filter((_, index) => index % files === file));
     }
     const id = pathname.split("/").at(-1)!;
     if (data.failing?.includes(id)) return new Response(null, { status: 500 });

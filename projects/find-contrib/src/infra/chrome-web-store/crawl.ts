@@ -49,9 +49,20 @@ export async function crawlChromeWebStore({
   // 単位の読み方
   // --------------------------------------------------
 
-  /** サイトマップにあるアイテムを、単位に足す。 */
+  /** サイトマップのファイルを、単位にする。 */
   async function readSitemap(): Promise<Save> {
-    const items = await api.sitemap();
+    const files = await api.sitemapFiles();
+    return () => {
+      // 前の回にだけあったファイルは404になるため、残さない。
+      db.exec("DELETE FROM units WHERE kind = 'sitemap_file'");
+      addUnits(db, "sitemap_file", files);
+      return "done";
+    };
+  }
+
+  /** サイトマップの1ファイルにあるアイテムを、単位に足す。 */
+  async function readSitemapFile(file: string): Promise<Save> {
+    const items = await api.sitemapItems(file);
     return () => {
       const insert = db.prepare("INSERT OR REPLACE INTO sitemap_items (id, url) VALUES (?, ?)");
       for (const { id, url } of items) insert.run(id, url);
@@ -84,6 +95,7 @@ export async function crawlChromeWebStore({
 
   const readers: Record<string, (name: string) => Promise<Save>> = {
     sitemap: readSitemap,
+    sitemap_file: readSitemapFile,
     item: readItem,
   };
 
@@ -91,17 +103,18 @@ export async function crawlChromeWebStore({
   // 手順
   // --------------------------------------------------
 
-  /** 単位を読み、失敗したものがあればエラーを投げる。 */
-  const run = async (unread: () => Unit[]) => {
-    const failed = await runUnits(db, {
-      label: "Chromeウェブストア",
+  const failed: string[] = [];
+  /** 単位を読み、失敗した単位を集める。 */
+  const run = async (label: string, unread: () => Unit[]) => {
+    const names = await runUnits(db, {
+      label,
       unread,
       concurrency: CONCURRENCY,
       now,
       fetch: ({ kind, name }) => readers[kind]!(name),
       save: (_unit, save, fetchedAt) => save(fetchedAt),
     });
-    checkFailures(failed);
+    failed.push(...names);
   };
 
   if (ids) {
@@ -109,13 +122,17 @@ export async function crawlChromeWebStore({
     const targets = new Set(ids);
     // 先月までの評価に使えるように、今月に読んでいないものを読む。
     const startedAt = `${now().toISOString().slice(0, 7)}-01T00:00:00.000Z`;
-    await run(() =>
+    await run("Chromeウェブストアのアイテム", () =>
       unreadUnits(db, ["item"], { startedAt }).filter(({ name }) => targets.has(name)),
     );
+    checkFailures(failed);
   } else {
     const round = startRound(db, now());
     addUnits(db, "sitemap", [""]);
-    await run(() => unreadUnits(db, ["sitemap", "item"], round));
+    await run("Chromeウェブストアのサイトマップの目次", () => unreadUnits(db, ["sitemap"], round));
+    await run("Chromeウェブストアのサイトマップ", () => unreadUnits(db, ["sitemap_file"], round));
+    await run("Chromeウェブストアのアイテム", () => unreadUnits(db, ["item"], round));
+    checkFailures(failed);
     finishRound(db, round, now());
   }
   printSummary(db, "Chromeウェブストア", { label: "公開中のアイテム", table: "items" });
