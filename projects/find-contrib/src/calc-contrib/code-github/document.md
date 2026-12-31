@@ -12,7 +12,7 @@
 
 ## 使い方
 
-1. GitHubのデータを取得する。Honoの1か月分は約10秒、全期間は約2分かかる。スター数ごとの時間は、仕様書の[サービスごとの取得](../../../docs/specification/v0.3/main.ja.md#サービスごとの取得)にある。
+1. GitHubのデータを取得する。Honoの1か月分は約10秒、全期間は約2分かかる。スター数ごとの時間は、仕様書の[スター数ごとの目安](../../../docs/specification/v0.3/main.ja.md#スター数ごとの目安)にある。
 
    ```shell
    export GITHUB_TOKEN=$(gh auth token)
@@ -30,6 +30,13 @@
 - `--criterion-id {ID}`：Pointsの評価軸のID
 
 `--min-stars 100`で取得したデータは、`--min-stars 1000`のように、より大きい数の評価にも使える。
+
+貢献が約300万件を超える期間を1回で評価すると、メモリの上限に達して`heap out of memory`で終わることがある。
+期間を分けるか、上限を上げて動かす。
+
+```shell
+node --max-old-space-size=16384 src/calc-contrib/code-github/main.ts --from 2026-01 --to 2026-11 --min-stars 1000
+```
 
 ## 式
 
