@@ -1,5 +1,5 @@
 /**
- * アイテムを保存する。
+ * 公開中のアイテムを保存し、なくなったものを消す。
  *
  * @see ./crawl.test.ts
  */
@@ -28,4 +28,12 @@ export function saveItem(db: DatabaseSync, item: StoreItem, fetchedAt: string): 
     official_site: item.officialSite,
     fetched_at: fetchedAt,
   });
+}
+
+/**
+ * 見られなくなったアイテムを消す。
+ * 前に読んだあとで削除されたものを、順位に残さないため。
+ */
+export function deleteItem(db: DatabaseSync, id: string): void {
+  db.prepare("DELETE FROM items WHERE id = ?").run(id);
 }

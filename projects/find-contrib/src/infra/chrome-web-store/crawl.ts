@@ -19,7 +19,7 @@ import {
   unreadUnits,
 } from "../common/units.ts";
 import { createStoreApi } from "./api.ts";
-import { saveItem } from "./store.ts";
+import { deleteItem, saveItem } from "./store.ts";
 
 /** 同時に読む単位の数。 */
 const CONCURRENCY = 12;
@@ -65,7 +65,6 @@ export async function crawlChromeWebStore({
   }
 
   const findUrl = db.prepare("SELECT url FROM sitemap_items WHERE id = ?");
-  const deleteItem = db.prepare("DELETE FROM items WHERE id = ?");
   /**
    * アイテムを1件読む。
    * サイトマップにないものも集めるため、関連アイテムを単位に足す。
@@ -74,8 +73,7 @@ export async function crawlChromeWebStore({
     const found = await api.item(id, findUrl.get(id)?.url as string | undefined);
     return (fetchedAt) => {
       if (!found) {
-        // 前に読んだあとで削除されたものを、順位に残さない。
-        deleteItem.run(id);
+        deleteItem(db, id);
         return "unavailable";
       }
       saveItem(db, found.item, fetchedAt);
