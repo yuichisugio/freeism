@@ -23,6 +23,8 @@ export type Client = {
    */
   bytes(url: string, gone?: readonly number[]): Promise<Buffer | undefined>;
   json<T>(url: string, gone?: readonly number[]): Promise<T | undefined>;
+  /** 応答のヘッダーも要るときに、本文と一緒に返す。 */
+  page<T>(url: string): Promise<{ body: T; headers: Headers }>;
 };
 
 /** 1つのURLを5回試しても読めなかった。 */
@@ -34,11 +36,20 @@ export class BlockedError extends CommandError {}
 /** クライアントを作る。 */
 export function createClient({
   requestsPerSecond,
+  headers = {},
+  resumeAt = () => undefined,
   fetch: send = fetch,
   now = Date.now,
   sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
 }: {
   requestsPerSecond: number;
+  /** すべての通信に付けるヘッダー。 */
+  headers?: Record<string, string>;
+  /**
+   * 応答のヘッダーから、次に送れる時刻（ミリ秒）を返す。
+   * 回数が残っていればundefinedを返す。
+   */
+  resumeAt?: (headers: Headers) => number | undefined;
   fetch?: typeof fetch;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
@@ -90,6 +101,16 @@ export function createClient({
     }
   }
 
+  /** 回数を使い切っていれば、回数が戻る時刻まで、すべての通信を止める。 */
+  function noteQuota(responseHeaders: Headers) {
+    const time = resumeAt(responseHeaders);
+    if (time === undefined || time <= nextAt) return;
+    nextAt = time;
+    console.log(
+      `回数の上限まで読んだため、${new Date(time).toLocaleTimeString("ja-JP")}まで待ちます`,
+    );
+  }
+
   // --------------------------------------------------
   // 取得と再試行
   // --------------------------------------------------
@@ -107,10 +128,11 @@ export function createClient({
       let limited = false;
       try {
         const response = await send(url, {
-          headers: { "User-Agent": USER_AGENT },
+          headers: { ...headers, "User-Agent": USER_AGENT },
           signal: AbortSignal.timeout(TIMEOUT_MS),
         });
         const isGone = gone.includes(response.status);
+        noteQuota(response.headers);
         // 延ばす前に送った通信の成功は、制限が解けた印にしない。
         if ((isGone || response.ok) && sentExtensions === extensions) limitCount = 0;
         if (response.ok && !isGone) return await read(response);
@@ -118,11 +140,15 @@ export function createClient({
         // 読まない本文は、接続を空けるために捨てる。
         await response.body?.cancel();
         if (isGone) return undefined;
+        if (response.status === 401) {
+          throw new CommandError(`トークンが正しくないため、止めます（状態コード 401）: ${url}`);
+        }
 
         limited = LIMIT_STATUSES.includes(response.status);
         if (limited) noteLimit(sentExtensions, response.headers);
         reason = new Error(`状態コード ${response.status}`);
       } catch (error) {
+        if (error instanceof CommandError) throw error;
         reason = error as Error;
       }
 
@@ -140,5 +166,10 @@ export function createClient({
       request(url, gone, async (response) => Buffer.from(await response.arrayBuffer())),
     json: <T>(url: string, gone: readonly number[] = [404]) =>
       request(url, gone, async (response) => (await response.json()) as T),
+    page: async <T>(url: string) =>
+      (await request(url, [], async (response) => ({
+        body: (await response.json()) as T,
+        headers: response.headers,
+      })))!,
   };
 }

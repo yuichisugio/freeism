@@ -8,22 +8,20 @@ import type { DatabaseSync } from "node:sqlite";
 
 import { CommandError } from "../../infra/common/command.ts";
 import { readDatabase } from "../../infra/common/database.ts";
-import { type Period, resolveRange, type TimeRange } from "../../infra/common/period.ts";
+import {
+  type Period,
+  periodArguments,
+  resolveRange,
+  type TimeRange,
+} from "../../infra/common/period.ts";
 import type { Target } from "../../infra/common/target.ts";
-import { coveredMonth, unfinishedUnits } from "../../infra/common/units.ts";
+import { roundCoverage, unfinishedUnits } from "../../infra/common/units.ts";
 import { ORIGIN } from "../../infra/zenn/api.ts";
 import { type Article, articleContributions } from "../common/article.ts";
 import type { Contribution } from "../common/contribution.ts";
 import config from "./config.json" with { type: "json" };
 
 const ZENN_COMMAND = "node src/infra/zenn/fetch.ts --all";
-
-/** 期間を、取得のコマンドの引数にする。 */
-function periodArguments(period: Period): string {
-  if (period.all) return "--all";
-  const { from, to } = period;
-  return from === to ? `--month ${from}` : `--from ${from} --to ${to}`;
-}
 
 // --------------------------------------------------
 // 始める前の確認
@@ -125,7 +123,7 @@ function* readArticles(
 // --------------------------------------------------
 
 /**
- * 期間に公開した記事の貢献と、使った最後の月を返す。
+ * 期間に公開した記事の貢献と、表示する期間を返す。
  * データが足りなければ、足りないものと取得のコマンドを表示するエラーを投げる。
  */
 export function evaluateZenn({
@@ -139,13 +137,12 @@ export function evaluateZenn({
   bookmarkDatabase: string | null;
   period: Period;
   target: Target | null;
-}): { contributions: Contribution[]; lastMonth: string } {
+}): { contributions: Contribution[]; label: string } {
   // targetがあれば、トピックも読むように、--targetを付けた取得を案内する。
   const command = target ? `${ZENN_COMMAND} --target {対象のファイル}` : ZENN_COMMAND;
   const db = readDatabase(zennDatabase, command);
   try {
-    const covered = coveredMonth(db);
-    const range = resolveRange(period, covered, command);
+    const { range, label } = resolveRange(period, roundCoverage(db), command);
     // 取得と同じく、トピックは小文字で比べる。
     const topics = target?.zennTopics.map((topic) => topic.toLowerCase()) ?? [];
     checkTopics(db, topics, command);
@@ -163,8 +160,7 @@ export function evaluateZenn({
         config: config.article,
         target,
       }),
-      // 全期間は、resolveRangeを通ればcoveredがある。
-      lastMonth: period.all ? covered! : period.to,
+      label,
     };
   } finally {
     db.close();

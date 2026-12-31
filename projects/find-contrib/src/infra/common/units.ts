@@ -10,6 +10,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { FetchError } from "./client.ts";
 import { CommandError } from "./command.ts";
 import { transaction } from "./database.ts";
+import { type Coverage, monthsBetween, nextMonth } from "./period.ts";
 
 /** 続けて失敗したら止める単位の数。 */
 export const MAX_FAILURES_IN_ROW = 5;
@@ -49,10 +50,19 @@ export function finishRound(db: DatabaseSync, round: Round, now: Date): void {
 const FINISHED_ROUND_STARTED_AT =
   "SELECT started_at FROM rounds WHERE finished_at IS NOT NULL ORDER BY id DESC LIMIT 1";
 
-/** 最後まで終わった回で足りる、最後の月（回を始めた月の前の月）を返す。 */
-export function coveredMonth(db: DatabaseSync): string | undefined {
+/**
+ * 最後まで終わった回で、取得が終わっている期間を返す。
+ * 回を始めた月の前の月までを、終わったとみなす。
+ */
+export function roundCoverage(db: DatabaseSync): Coverage {
   const row = db.prepare(FINISHED_ROUND_STARTED_AT).get();
-  return row && previousMonth(row.started_at as string);
+  if (!row) return { all: undefined, missing: monthsBetween };
+
+  const last = previousMonth(row.started_at as string);
+  return {
+    all: { from: "", to: last },
+    missing: (from, to) => monthsBetween(from > last ? from : nextMonth(last), to),
+  };
 }
 
 /** 日時（UTC）の前の月をYYYY-MMで返す。 */
@@ -81,6 +91,19 @@ export function addUnits(db: DatabaseSync, kind: string, names: Iterable<string>
   else transaction(db, insertAll);
 }
 
+/**
+ * kindsの単位のうち、まだ読んでいないものを返す。
+ * roundがあれば、その回より前に読んだものも含める。
+ */
+export function unreadUnits(db: DatabaseSync, kinds: string[], round?: Round): Unit[] {
+  return db
+    .prepare(
+      `SELECT kind, name FROM units
+       WHERE kind IN (${kinds.map(() => "?").join(", ")}) AND (fetched_at IS NULL OR fetched_at < ?)`,
+    )
+    .all(...kinds, round?.startedAt ?? "") as Unit[];
+}
+
 /** namesのうち、最後まで終わった回で読んでいないものを返す。 */
 export function unfinishedUnits(db: DatabaseSync, kind: string, names: string[]): string[] {
   const rows = db
@@ -107,7 +130,7 @@ export function unavailableCounts(db: DatabaseSync): { kind: string; count: numb
 // --------------------------------------------------
 
 /**
- * kindsの単位のうち、この回で読んでいないものを、途中で増えたものも含めて読む。
+ * unreadが返す単位を、途中で増えたものも含めて読む。
  * 1つの単位の保存と記録は、同じトランザクションにする。
  * FetchErrorになった単位は飛ばして、「種類 名前」で返す。
  * FetchErrorが5つ続くか、ほかのエラーが投げられたら、動いているものを待ってから投げる。
@@ -116,16 +139,15 @@ export async function runUnits<T>(
   db: DatabaseSync,
   {
     label,
-    kinds,
-    round,
+    unread,
     concurrency,
     now,
     fetch,
     save,
   }: {
     label: string;
-    kinds: string[];
-    round: Round;
+    /** まだ読んでいない単位を返す。 */
+    unread: () => Unit[];
     concurrency: number;
     now: () => Date;
     fetch: (unit: Unit) => Promise<T>;
@@ -133,11 +155,6 @@ export async function runUnits<T>(
     save: (unit: Unit, result: T, fetchedAt: string) => Status;
   },
 ): Promise<string[]> {
-  const selectUnread = db.prepare(
-    `SELECT kind, name FROM units
-     WHERE kind IN (${kinds.map(() => "?").join(", ")}) AND (fetched_at IS NULL OR fetched_at < ?)`,
-  );
-  const unread = () => selectUnread.all(...kinds, round.startedAt) as unknown as Unit[];
   const record = db.prepare(
     "UPDATE units SET status = ?, fetched_at = ? WHERE kind = ? AND name = ?",
   );

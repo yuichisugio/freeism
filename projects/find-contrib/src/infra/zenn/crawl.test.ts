@@ -2,9 +2,10 @@
 import type { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { createClient, type Client } from "../common/client.ts";
+import { createClient } from "../common/client.ts";
 import { openDatabase } from "../common/database.ts";
-import { coveredMonth } from "../common/units.ts";
+import { stopAfter } from "../common/testing.ts";
+import { roundCoverage } from "../common/units.ts";
 import type { ZennArticle, ZennBook, ZennScrap } from "./api.ts";
 import { crawlZenn } from "./crawl.ts";
 import { fakeZenn, type FakeZenn } from "./testing.ts";
@@ -248,7 +249,7 @@ describe("crawlZenn", () => {
       ],
     );
     expect(rows(db, "SELECT url FROM sitemap_articles")).toHaveLength(4);
-    expect(coveredMonth(db)).toBe("2026-11");
+    expect(roundCoverage(db).all?.to).toBe("2026-11");
   });
 
   it("取得が終わったら、記事の件数と、種類ごとの見られなかった単位の件数を表示する", async () => {
@@ -287,7 +288,7 @@ describe("crawlZenn", () => {
       sitemap: { article: [listed!, single!].map(urlOf) },
     });
     await crawl(db, fakeZenn({ ...data, forbidden: ["slug-2"], frozen: ["alice"] }));
-    expect(coveredMonth(db)).toBe("2026-11");
+    expect(roundCoverage(db).all?.to).toBe("2026-11");
 
     // src/infra/document.mdに書いた戻し方と同じSQL。
     db.exec(
@@ -365,7 +366,7 @@ describe("crawlZenn", () => {
   it("サイトマップの形が変わって何も取れなければ、エラーで終わる", async () => {
     const db = open();
     await expect(crawl(db, fakeZenn({}))).rejects.toThrow("サイトマップ");
-    expect(coveredMonth(db)).toBeUndefined();
+    expect(roundCoverage(db).all?.to).toBeUndefined();
   });
 
   it("途中で止めて動かし直すと、読み終えた単位を読まずに、止めないときと同じ中身になる", async () => {
@@ -441,7 +442,7 @@ describe("crawlZenn", () => {
     expect(String(error).match(/author bob/g)).toHaveLength(1);
     expect(unit(db, "author", "alice")).toMatchObject({ status: "done" });
     expect(unit(db, "article", urlOf(article(3, "carol")))).toMatchObject({ status: "done" });
-    expect(coveredMonth(db)).toBeUndefined();
+    expect(roundCoverage(db).all?.to).toBeUndefined();
   });
 
   it("記事のある執筆者のGitHub名を保存し、書いていなければnullにする", async () => {
@@ -561,7 +562,7 @@ describe("crawlZenn", () => {
       scraps: [scrap(1, "alice")],
     });
     await crawl(db, fakeZenn(data));
-    expect(coveredMonth(db)).toBe("2026-11");
+    expect(roundCoverage(db).all?.to).toBe("2026-11");
   });
 
   it("本の一覧が読めなければ、回は終わらせない", async () => {
@@ -571,7 +572,7 @@ describe("crawlZenn", () => {
       failing: ["https://zenn.dev/api/books?order=latest&count=100&page=1"],
     });
     await expect(crawl(db, fakeZenn(data))).rejects.toThrow("book_page 1");
-    expect(coveredMonth(db)).toBeUndefined();
+    expect(roundCoverage(db).all?.to).toBeUndefined();
   });
 
   it("本とスクラップの応答の形が変わったら、エラーで終わる", async () => {
@@ -582,7 +583,7 @@ describe("crawlZenn", () => {
         ? new Response(JSON.stringify({ items: [], next_page: null }))
         : zenn.fetch(input);
     await expect(crawl(db, { fetch: renamed })).rejects.toThrow(TypeError);
-    expect(coveredMonth(db)).toBeUndefined();
+    expect(roundCoverage(db).all?.to).toBeUndefined();
   });
 
   it("サイトマップから本の執筆者を読めなければ、エラーで終わる", async () => {
@@ -606,27 +607,6 @@ describe("crawlZenn", () => {
 // --------------------------------------------------
 // 中断の再現
 // --------------------------------------------------
-
-/**
- * limit回の通信のあとは、例外を投げる。
- * クライアントが再試行しないように、クライアントの外で投げる。
- */
-function stopAfter(client: Client, limit: number): Client {
-  let count = 0;
-  const guard = () => {
-    if (++count > limit) throw new Error("中断");
-  };
-  return {
-    bytes: async (url, gone) => {
-      guard();
-      return client.bytes(url, gone);
-    },
-    json: async <T>(url: string, gone?: readonly number[]) => {
-      guard();
-      return client.json<T>(url, gone);
-    },
-  };
-}
 
 /** URLを読む単位を、「種類 名前」で返す。 */
 function unitOf(url: string): string {

@@ -7,11 +7,12 @@ import { CommandError } from "./command.ts";
 import { openDatabase, upsert } from "./database.ts";
 import {
   addUnits,
-  coveredMonth,
   finishRound,
+  roundCoverage,
   runUnits,
   startRound,
   unfinishedUnits,
+  unreadUnits,
   type Round,
   type Status,
   type Unit,
@@ -45,15 +46,16 @@ function run(
   db: DatabaseSync,
   options: {
     round?: Round;
+    unread?: () => Unit[];
     concurrency?: number;
     fetch?: (unit: Unit) => Promise<unknown>;
     save?: (unit: Unit) => Status;
   } = {},
 ) {
+  const round = options.round ?? startRound(db, now());
   return runUnits(db, {
     label: "テスト",
-    kinds: ["author"],
-    round: options.round ?? startRound(db, now()),
+    unread: options.unread ?? (() => unreadUnits(db, ["author"], round)),
     concurrency: options.concurrency ?? 1,
     now,
     fetch: options.fetch ?? (async () => null),
@@ -77,7 +79,7 @@ describe("回", () => {
     const db = open();
     const round = startRound(db, at("2026-12-31T23:00:00Z"));
     finishRound(db, round, at("2027-01-01T03:00:00Z"));
-    expect(coveredMonth(db)).toBe("2026-11");
+    expect(roundCoverage(db).all).toEqual({ from: "", to: "2026-11" });
     expect(startRound(db, at("2027-01-01T04:00:00Z")).id).not.toBe(round.id);
   });
 
@@ -86,7 +88,7 @@ describe("回", () => {
     const round = startRound(db, at("2026-12-10T00:00:00Z"));
     expect(startRound(db, at("2027-01-10T00:00:00Z"))).toEqual(round);
     expect(startRound(db, at("2027-02-10T00:00:00Z"))).toEqual(round);
-    expect(coveredMonth(db)).toBeUndefined();
+    expect(roundCoverage(db).all).toBeUndefined();
   });
 
   it("終わった回は、同じ月なら続ける", () => {
@@ -103,7 +105,36 @@ describe("回", () => {
     const db = open();
     finishRound(db, startRound(db, at("2026-12-10T00:00:00Z")), at("2026-12-11T00:00:00Z"));
     startRound(db, at("2027-01-10T00:00:00Z"));
-    expect(coveredMonth(db)).toBe("2026-11");
+    expect(roundCoverage(db).all).toEqual({ from: "", to: "2026-11" });
+  });
+});
+
+describe("roundCoverage", () => {
+  it("回を始めた月より前の月を、終わったとみなす", () => {
+    const db = open();
+    finishRound(db, startRound(db, at("2026-12-10T00:00:00Z")), at("2026-12-11T00:00:00Z"));
+    const coverage = roundCoverage(db);
+    expect(coverage.missing("2026-10", "2026-11")).toEqual([]);
+    expect(coverage.missing("2026-10", "2027-01")).toEqual(["2026-12", "2027-01"]);
+    expect(coverage.missing("2027-02", "2027-03")).toEqual(["2027-02", "2027-03"]);
+  });
+
+  it("最後まで終わった回がなければ、すべての月が足りない", () => {
+    expect(roundCoverage(open()).missing("2026-10", "2026-11")).toEqual(["2026-10", "2026-11"]);
+  });
+});
+
+describe("unreadUnits", () => {
+  it("回がなければ一度も読んでいない単位だけを、あれば回より前に読んだ単位も返す", async () => {
+    const db = open();
+    addUnits(db, "author", ["a"]);
+    await run(db);
+    addUnits(db, "author", ["b"]);
+    addUnits(db, "topic", ["t"]);
+    const later = { id: 2, startedAt: "2027-01-01T00:00:00.000Z", finishedAt: null };
+    const names = (round?: Round) => unreadUnits(db, ["author"], round).map(({ name }) => name);
+    expect(names()).toEqual(["b"]);
+    expect(names(later)).toEqual(["a", "b"]);
   });
 });
 
@@ -151,6 +182,15 @@ describe("runUnits", () => {
       { name: "a", status: "unavailable" },
       { name: "t", status: null },
     ]);
+  });
+
+  it("unreadが返さない単位は読まない", async () => {
+    const db = open();
+    addUnits(db, "author", ["a", "b"]);
+    await run(db, {
+      unread: () => unreadUnits(db, ["author"]).filter(({ name }) => name === "b"),
+    });
+    expect(finished(db)).toEqual(["b"]);
   });
 
   it("保存に失敗した単位は、データも記録も残さずに投げる", async () => {

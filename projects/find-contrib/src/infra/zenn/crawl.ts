@@ -15,6 +15,7 @@ import {
   runUnits,
   startRound,
   unavailableCounts,
+  unreadUnits,
   type Status,
   type Unit,
 } from "../common/units.ts";
@@ -224,8 +225,7 @@ export async function crawlZenn({
   const run = async (label: string, kinds: string[]) => {
     const names = await runUnits(db, {
       label,
-      kinds,
-      round,
+      unread: () => unreadUnits(db, kinds, round),
       concurrency: CONCURRENCY,
       now,
       fetch: ({ kind, name }: Unit) => readers[kind]!(name),

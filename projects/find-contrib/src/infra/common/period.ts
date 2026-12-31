@@ -40,33 +40,80 @@ export function nextMonth(month: string): string {
 const monthStart = (month: string) => `${month}-01T00:00:00Z`;
 
 // --------------------------------------------------
+// 期間の表示
+// --------------------------------------------------
+
+/** fromからtoまでの月を、両端を含めて返す。 */
+export function monthsBetween(from: string, to: string): string[] {
+  const months: string[] = [];
+  for (let month = from; month <= to; month = nextMonth(month)) months.push(month);
+  return months;
+}
+
+/** 1か月か、最初の月と最後の月を表示する文字列にする。 */
+export const formatPeriod = (from: string, to: string) => (from === to ? from : `${from}〜${to}`);
+
+/**
+ * 月の並びを表示する文字列にする。
+ * 3か月以上続く月は、最初と最後だけにする。
+ */
+export function formatMonths(months: string[]): string {
+  const runs: string[][] = [];
+  for (const month of months) {
+    const last = runs.at(-1);
+    if (last && nextMonth(last.at(-1)!) === month) last.push(month);
+    else runs.push([month]);
+  }
+  return runs
+    .flatMap((run) => (run.length < 3 ? run : formatPeriod(run[0]!, run.at(-1)!)))
+    .join("、");
+}
+
+/** 期間を、取得のコマンドの引数にする。 */
+export function periodArguments(period: Period): string {
+  if (period.all) return "--all";
+  const { from, to } = period;
+  return from === to ? `--month ${from}` : `--from ${from} --to ${to}`;
+}
+
+// --------------------------------------------------
 // 期間が足りるかの確認
 // --------------------------------------------------
 
+/** サービスの取得が終わっている期間。 */
+export type Coverage = {
+  /**
+   * 全期間の評価で使う月。
+   * fromの空の文字列は、最初からを表す。
+   * 終わった月がなければundefined。
+   */
+  all: { from: string; to: string } | undefined;
+  /** fromからtoまでの、取得が終わっていない月を返す。 */
+  missing(from: string, to: string): string[];
+};
+
 /**
- * 期間を時刻の範囲にする。
- * coveredは、取得したデータが足りている最後の月。
- * 足りなければ、足りない月と、取得のcommandを表示するエラーを投げる。
+ * 期間を、時刻の範囲と、表示する文字列にする。
+ * 取得が足りなければ、足りない月と、取得のcommandを表示するエラーを投げる。
  */
 export function resolveRange(
   period: Period,
-  covered: string | undefined,
+  coverage: Coverage,
   command: string,
-): TimeRange {
+): { range: TimeRange; label: string } {
   const guide = `\n先に取得してください: ${command}`;
-  if (period.all) {
-    if (!covered) throw new CommandError(`全期間のデータがありません。${guide}`);
-    return { since: "", until: monthStart(nextMonth(covered)) };
-  }
+  const months = period.all ? coverage.all : period;
+  if (!months) throw new CommandError(`全期間のデータがありません。${guide}`);
 
-  const { from, to } = period;
-  if (!covered || covered < to) {
-    const missing: string[] = [];
-    let month = covered && covered >= from ? nextMonth(covered) : from;
-    for (; month <= to; month = nextMonth(month)) missing.push(month);
-    throw new CommandError(`データが足りない月があります: ${missing.join("、")}${guide}`);
+  const { from, to } = months;
+  const missing = coverage.missing(from, to);
+  if (missing.length > 0) {
+    throw new CommandError(`データが足りない月があります: ${formatMonths(missing)}${guide}`);
   }
-  return { since: monthStart(from), until: monthStart(nextMonth(to)) };
+  return {
+    range: { since: from && monthStart(from), until: monthStart(nextMonth(to)) },
+    label: period.all ? `全期間（〜${to}）` : formatPeriod(from, to),
+  };
 }
 
 // --------------------------------------------------

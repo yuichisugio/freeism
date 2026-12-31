@@ -11,7 +11,7 @@ import { createClient } from "../common/client.ts";
 import { runCommand } from "../common/command.ts";
 import { databasePath, openDatabase, readDatabase } from "../common/database.ts";
 import { parsePeriod, periodOptions, resolveRange } from "../common/period.ts";
-import { coveredMonth } from "../common/units.ts";
+import { roundCoverage } from "../common/units.ts";
 import { countBookmarks } from "./count.ts";
 
 await runCommand(async () => {
@@ -21,7 +21,7 @@ await runCommand(async () => {
   const command = "node src/infra/zenn/fetch.ts --all";
   const articleDatabase = databasePath("zenn");
   const articles = readDatabase(articleDatabase, command);
-  const range = resolveRange(period, coveredMonth(articles), command);
+  const { range } = resolveRange(period, roundCoverage(articles), command);
   articles.close();
 
   const count = await countBookmarks({

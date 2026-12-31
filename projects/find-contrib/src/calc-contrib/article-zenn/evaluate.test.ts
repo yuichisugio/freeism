@@ -210,12 +210,12 @@ describe("evaluateZenn", () => {
     expect(evaluate({ period: { all: true } })).toEqual(both);
   });
 
-  it("全期間なら取得が足りる最後の月を、月の指定なら指定の最後の月を返す", () => {
+  it("全期間なら取得が終わった最後の月を、月の指定なら指定した月を、表示する期間にする", () => {
     const later = new Date("2027-01-02T00:00:00Z");
     finishRound(zenn, startRound(zenn, later), later);
 
-    expect(run({ period: { all: true } }).lastMonth).toBe("2026-12");
-    expect(run().lastMonth).toBe("2026-11");
+    expect(run({ period: { all: true } }).label).toBe("全期間（〜2026-12）");
+    expect(run().label).toBe("2026-11");
   });
 
   it("記事が1件もないトピックがあれば表示して、評価は続ける", () => {

@@ -1,7 +1,8 @@
 /** @see ./client.ts */
-import { describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { BlockedError, createClient, FetchError } from "./client.ts";
+import { CommandError } from "./command.ts";
 
 const url = "https://zenn.dev/api/articles";
 
@@ -33,12 +34,21 @@ function createClock() {
  * 足りない分は最後の要素を使う。
  * sentには送った時刻を記録する。
  */
-function setup(responses: (() => Response)[], { requestsPerSecond = 10 } = {}) {
+function setup(
+  responses: (() => Response)[],
+  {
+    requestsPerSecond = 10,
+    ...options
+  }: Partial<
+    Pick<Parameters<typeof createClient>[0], "requestsPerSecond" | "headers" | "resumeAt">
+  > = {},
+) {
   const clock = createClock();
   const sent: number[] = [];
   const inits: RequestInit[] = [];
   const client = createClient({
     ...clock,
+    ...options,
     requestsPerSecond,
     fetch: async (_input, init) => {
       sent.push(clock.now());
@@ -128,6 +138,57 @@ describe("間隔と応答の扱い", () => {
     const { client, inits } = setup([ok]);
     await client.json(url);
     expect(new Headers(inits[0]!.headers).get("user-agent")).toBe("find-contrib/0.3");
+  });
+
+  it("指定したヘッダーを、User-Agentと一緒に送る", async () => {
+    const { client, inits } = setup([ok], { headers: { Authorization: "Bearer secret" } });
+    await client.json(url);
+    const headers = new Headers(inits[0]!.headers);
+    expect(headers.get("authorization")).toBe("Bearer secret");
+    expect(headers.get("user-agent")).toBe("find-contrib/0.3");
+  });
+
+  it("pageは、本文とヘッダーを返す", async () => {
+    const { client } = setup([reply('[{"a":1}]', 200, { "total-count": "457" })]);
+    const { body, headers } = await client.page<{ a: number }[]>(url);
+    expect(body).toEqual([{ a: 1 }]);
+    expect(headers.get("total-count")).toBe("457");
+  });
+
+  it("401は、やり直さずに止め、トークンを表示しない", async () => {
+    const { client, sent } = setup([reply("", 401)], { headers: { Authorization: "secret" } });
+    const error = await client.json(url).catch((reason: Error) => reason);
+    expect(error).toBeInstanceOf(CommandError);
+    expect((error as Error).message).toContain("トークン");
+    expect((error as Error).message).not.toContain("secret");
+    expect(sent).toHaveLength(1);
+  });
+});
+
+// --------------------------------------------------
+// 残りの回数
+// --------------------------------------------------
+
+describe("残りの回数", () => {
+  const resumeAt = (headers: Headers) => Number(headers.get("reset")) || undefined;
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("使い切ったら、回数が戻る時刻まで次を送らず、待つことを表示する", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const used = reply('{"a":1}', 200, { reset: "3600000" });
+    const { client, sent } = setup([used, ok, ok], { resumeAt });
+    for (let count = 0; count < 3; count++) await client.json(url);
+    expect(sent).toEqual([0, 3_600_000, 3_600_100]);
+    expect(log).toHaveBeenCalledOnce();
+  });
+
+  it("制限の応答が回数の戻る時刻を示したら、1分ではなくその時刻まで待つ", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const { client, sent } = setup([reply("", 403, { reset: "3600000" }), ok], { resumeAt });
+    await client.json(url);
+    expect(sent).toEqual([0, 3_600_000]);
   });
 });
 
