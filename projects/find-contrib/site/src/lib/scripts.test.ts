@@ -1,5 +1,5 @@
-import { access, constants, readdir, readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { access, constants, glob, readFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -7,9 +7,10 @@ import { promptOf } from "./prompt.ts";
 import { siteScripts, type Script } from "./scripts.ts";
 
 const packageRoot = fileURLToPath(new URL("../../../", import.meta.url));
-const folders = (await readdir(join(packageRoot, "src"), { withFileTypes: true }))
-  .filter((entry) => entry.isDirectory())
-  .map(({ name }) => name);
+/** script.jsonを置いたフォルダ。 */
+const folders = (
+  await Array.fromAsync(glob("*/script.json", { cwd: join(packageRoot, "src") }))
+).map((path) => dirname(path));
 
 const text = { ja: expect.stringMatching(/./), en: expect.stringMatching(/^[^ぁ-んァ-ヶ一-龠]+$/) };
 
