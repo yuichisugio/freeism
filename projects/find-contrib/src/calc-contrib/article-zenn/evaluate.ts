@@ -73,11 +73,7 @@ function attachBookmarks(
 /** 期間の記事を、公開した順に読む。 */
 function* readArticles(
   db: DatabaseSync,
-  {
-    range,
-    topics,
-    withBookmarks,
-  }: { range: TimeRange; topics: string[]; withBookmarks: boolean },
+  { range, topics, withBookmarks }: { range: TimeRange; topics: string[]; withBookmarks: boolean },
 ): Generator<Article> {
   const reactions = withBookmarks ? "a.liked_count + b.count" : "a.liked_count";
   const bookmarks = withBookmarks ? "LEFT JOIN hatena.bookmarks b ON b.url = a.url" : "";

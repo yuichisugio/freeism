@@ -23,7 +23,10 @@ beforeEach(() => {
   directory = mkdtempSync(join(tmpdir(), "hatena-"));
   articleDatabase = join(directory, "zenn.db");
   articles = openDatabase(articleDatabase, ZENN_SCHEMA);
-  db = openDatabase(join(directory, "hatena-bookmark.db"), new URL("./schema.sql", import.meta.url));
+  db = openDatabase(
+    join(directory, "hatena-bookmark.db"),
+    new URL("./schema.sql", import.meta.url),
+  );
 });
 afterEach(() => {
   vi.restoreAllMocks();
@@ -72,9 +75,7 @@ const serverError = () => new Response(null, { status: 500 });
  * 偽のはてなブックマークと、通信ごとに頼まれたURLの記録を返す。
  * respondは、何回目の通信かと頼まれたURLから応答を作る。
  */
-function fakeHatena(
-  respond = (_nth: number, urls: string[]): Response => countsOf(urls),
-) {
+function fakeHatena(respond = (_nth: number, urls: string[]): Response => countsOf(urls)) {
   const requests: string[][] = [];
   const client = createClient({
     requestsPerSecond: Infinity,
