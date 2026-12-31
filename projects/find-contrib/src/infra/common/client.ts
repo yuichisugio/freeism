@@ -14,6 +14,8 @@ const TIMEOUT_MS = 60_000;
 /** 応答に待つ時間の指示がないときに、最初に待つ時間。 */
 const FIRST_LIMIT_WAIT_MS = 60_000;
 const LIMIT_STATUSES = [403, 429, 503];
+/** 問い合わせが重くて、時間内に答えられなかったときの状態コード。 */
+const HEAVY_STATUSES = [502, 504];
 
 export type Client = {
   /**
@@ -28,17 +30,68 @@ export type Client = {
   /**
    * GraphQLの問い合わせを送り、dataを返す。
    * errorsが返ったら、読めなかったものとして取り直す。
+   * 制限を知らせるerrorsは、状態コードの403と同じに扱う。
    */
-  graphql<T>(url: string, query: string, variables: Record<string, unknown>): Promise<T>;
+  graphql<T>(
+    url: string,
+    query: string,
+    variables: Record<string, unknown>,
+    options?: GraphqlOptions,
+  ): Promise<T>;
   /** 本文に待つ指示があるサービスのために、次の通信まで、ms以上空ける。 */
   pause(ms: number): void;
+};
+
+export type GraphqlOptions = {
+  /**
+   * 許すerrorsの種類。
+   * これだけが返ったら、読めた分のdataを返す。
+   */
+  ignore?: readonly string[];
+  /** 重すぎて読めなければ、取り直さずにTooHeavyErrorを投げる。 */
+  splittable?: boolean;
 };
 
 /** 1つのURLを5回試しても読めなかった。 */
 export class FetchError extends Error {}
 
+/**
+ * 問い合わせが重すぎて、読めなかった。
+ * 件数を減らせば、読めるかもしれない。
+ */
+export class TooHeavyError extends FetchError {}
+
+/** 状態コードが200の応答の本文が、制限を知らせるものだった。 */
+class LimitedError extends Error {}
+
 /** 制限が5回続いた。 */
 export class BlockedError extends CommandError {}
+
+/**
+ * GraphQLの応答からdataを取り出す。
+ * errorsがあれば、その種類に合うエラーを投げる。
+ */
+async function readGraphql<T>(
+  response: Response,
+  ignore: readonly string[],
+  splittable: boolean,
+): Promise<T> {
+  const { data, errors = [] } = (await response.json()) as {
+    data: T;
+    errors?: { type?: string; message: string }[];
+  };
+  const failures = errors.filter(({ type = "" }) => !ignore.includes(type));
+  if (failures.length === 0) return data;
+
+  const message = failures.map((failure) => failure.message).join("、");
+  if (failures.some(({ type }) => type === "RATE_LIMITED") || /rate limit/i.test(message)) {
+    throw new LimitedError(message);
+  }
+  if (splittable && failures.some(({ type }) => type === "RESOURCE_LIMITS_EXCEEDED")) {
+    throw new TooHeavyError(message);
+  }
+  throw new Error(message);
+}
 
 /** クライアントを作る。 */
 export function createClient({
@@ -133,13 +186,21 @@ export function createClient({
     url: string,
     gone: readonly number[],
     read: (response: Response) => Promise<T>,
-    post: { method: "POST"; body: string } | undefined = undefined,
+    {
+      post,
+      splittable = false,
+    }: { post?: { method: "POST"; body: string }; splittable?: boolean } = {},
   ): Promise<T | undefined> {
     for (let attempt = 1; ; attempt++) {
       await waitForTurn(url);
       const sentExtensions = extensions;
       let reason: Error;
       let limited = false;
+      let responseHeaders = new Headers();
+      /** 延ばす前に送った通信の成功は、制限が解けた印にしない。 */
+      const noteSuccess = () => {
+        if (sentExtensions === extensions) limitCount = 0;
+      };
       try {
         const response = await send(url, {
           ...post,
@@ -150,28 +211,38 @@ export function createClient({
           },
           signal: AbortSignal.timeout(TIMEOUT_MS),
         });
+        responseHeaders = response.headers;
         const isGone = gone.includes(response.status);
-        noteQuota(response.headers);
-        // 延ばす前に送った通信の成功は、制限が解けた印にしない。
-        if ((isGone || response.ok) && sentExtensions === extensions) limitCount = 0;
-        if (response.ok && !isGone) return await read(response);
+        noteQuota(responseHeaders);
+        if (response.ok && !isGone) {
+          const result = await read(response);
+          noteSuccess();
+          return result;
+        }
 
         const stop = isGone ? undefined : await stopReason(response);
         // 読まない本文は、接続を空けるために捨てる。
         if (!response.bodyUsed) await response.body?.cancel();
-        if (isGone) return undefined;
+        if (isGone) {
+          noteSuccess();
+          return undefined;
+        }
+        if (splittable && HEAVY_STATUSES.includes(response.status)) {
+          throw new TooHeavyError(`状態コード ${response.status}`);
+        }
         if (stop !== undefined) throw new CommandError(stop);
         if (response.status === 401) {
           throw new CommandError(`トークンが正しくないため、止めます（状態コード 401）: ${url}`);
         }
 
         limited = LIMIT_STATUSES.includes(response.status);
-        if (limited) noteLimit(sentExtensions, response.headers);
         reason = new Error(`状態コード ${response.status}`);
       } catch (error) {
-        if (error instanceof CommandError) throw error;
+        if (error instanceof CommandError || error instanceof TooHeavyError) throw error;
+        limited = error instanceof LimitedError;
         reason = error as Error;
       }
+      if (limited) noteLimit(sentExtensions, responseHeaders);
 
       if (attempt === MAX_ATTEMPTS) {
         if (limitCount >= MAX_ATTEMPTS) throw blocked(url);
@@ -192,17 +263,15 @@ export function createClient({
         body: (await response.json()) as T,
         headers: response.headers,
       })))!,
-    graphql: async <T>(url: string, query: string, variables: Record<string, unknown>) => {
-      const read = async (response: Response) => {
-        const { data, errors } = (await response.json()) as {
-          data: T;
-          errors?: { message: string }[];
-        };
-        if (errors) throw new Error(errors.map(({ message }) => message).join("、"));
-        return data;
-      };
-      const body = JSON.stringify({ query, variables });
-      return (await request(url, [], read, { method: "POST", body }))!;
+    graphql: async <T>(
+      url: string,
+      query: string,
+      variables: Record<string, unknown>,
+      { ignore = [], splittable = false }: GraphqlOptions = {},
+    ) => {
+      const post = { method: "POST", body: JSON.stringify({ query, variables }) } as const;
+      const read = (response: Response) => readGraphql<T>(response, ignore, splittable);
+      return (await request(url, [], read, { post, splittable }))!;
     },
     pause: (ms) => {
       nextAt = Math.max(nextAt, now() + ms);

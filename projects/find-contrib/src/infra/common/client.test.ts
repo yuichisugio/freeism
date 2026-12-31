@@ -1,7 +1,7 @@
 /** @see ./client.ts */
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { BlockedError, createClient, FetchError } from "./client.ts";
+import { BlockedError, createClient, FetchError, TooHeavyError } from "./client.ts";
 import { CommandError } from "./command.ts";
 
 const url = "https://zenn.dev/api/articles";
@@ -123,6 +123,52 @@ describe("graphql", () => {
     const reading = setup([failed]).client.graphql(url, "", {});
     await expect(reading).rejects.toThrow(FetchError);
     await expect(reading).rejects.toThrow("時間切れ");
+  });
+
+  const errors = (...types: string[]) =>
+    reply(
+      JSON.stringify({
+        data: { node: null },
+        errors: types.map((type) => ({ type, message: `${type}の説明` })),
+      }),
+    );
+
+  it("ignoreの種類のerrorsだけなら、読めた分のdataを返す", async () => {
+    const ignore = ["NOT_FOUND", "FORBIDDEN"];
+    const { client, sent } = setup([errors("NOT_FOUND", "FORBIDDEN")]);
+    expect(await client.graphql(url, "", {}, { ignore })).toEqual({ node: null });
+    expect(sent).toHaveLength(1);
+
+    const mixed = setup([errors("NOT_FOUND", "INTERNAL"), reply('{"data":{"node":1}}')]);
+    expect(await mixed.client.graphql(url, "", {}, { ignore })).toEqual({ node: 1 });
+    expect(mixed.sent).toHaveLength(2);
+  });
+
+  it.each([
+    ["種類", { type: "RATE_LIMITED", message: "使い切りました" }],
+    ["文", { message: "You have exceeded a secondary rate limit." }],
+  ])("状態コードが200でも、制限と分かる%sなら、403と同じに待つ", async (_case, error) => {
+    const limited = reply(JSON.stringify({ errors: [error] }));
+    const { client, sent } = setup([limited, limited, reply('{"data":{"count":2}}')]);
+    expect(await client.graphql(url, "", {})).toEqual({ count: 2 });
+    expect(sent).toEqual([0, 60_000, 180_000]);
+
+    const reading = setup([limited]).client.graphql(url, "", {});
+    await expect(reading).rejects.toThrow(BlockedError);
+  });
+
+  it.each([
+    ["502", reply("<html>", 502)],
+    ["504", reply("<html>", 504)],
+    ["リソースの上限", errors("RESOURCE_LIMITS_EXCEEDED")],
+  ])("分けられる問い合わせは、%sなら取り直さずにTooHeavyErrorを投げる", async (_case, heavy) => {
+    const { client, sent } = setup([heavy, reply('{"data":{"count":2}}')]);
+    const reading = client.graphql(url, "", {}, { splittable: true });
+    await expect(reading).rejects.toThrow(TooHeavyError);
+    expect(sent).toHaveLength(1);
+
+    const whole = setup([heavy, reply('{"data":{"count":2}}')]);
+    expect(await whole.client.graphql(url, "", {})).toEqual({ count: 2 });
   });
 });
 

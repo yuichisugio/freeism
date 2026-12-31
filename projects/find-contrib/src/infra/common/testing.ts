@@ -41,9 +41,9 @@ export function stopAfter(client: Client, limit: number): Client {
       guard();
       return client.page<T>(url);
     },
-    graphql: async <T>(url: string, query: string, variables: Record<string, unknown>) => {
+    graphql: async <T>(...request: Parameters<Client["graphql"]>) => {
       guard();
-      return client.graphql<T>(url, query, variables);
+      return client.graphql<T>(...request);
     },
     pause: client.pause,
   };
