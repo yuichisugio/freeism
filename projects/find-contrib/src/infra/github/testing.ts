@@ -33,6 +33,8 @@ export type FakeCommit = Commit & { paths: string[] };
 export type FakeRepository = Repository & {
   pushedAt: string;
   oldNames: string[];
+  /** 規約違反などで、見られなくなっているか。 */
+  blocked: boolean;
   pullRequests: FakePullRequest[];
   issues: Issue[];
   discussions: Discussion[];
@@ -50,6 +52,7 @@ export const repository = (
   createdAt: "2021-12-14T00:00:00Z",
   pushedAt: "2026-11-20T00:00:00Z",
   oldNames: [],
+  blocked: false,
   pullRequests: [],
   issues: [],
   discussions: [],
@@ -204,6 +207,8 @@ const notFound = (field: string) => ({
   errors: [{ type: "NOT_FOUND", message: "Could not resolve" }],
 });
 
+const forbidden = { type: "FORBIDDEN", message: "Repository access blocked" };
+
 /** 検索の条件に合うリポジトリを、スター数の多い順に返す。 */
 function search(repositories: FakeRepository[], { search: query, size, after }: Variables) {
   const [, stars, since, until] = /stars:>=(\d+) created:(\S+)\.\.(\S+)/.exec(query)!;
@@ -213,16 +218,23 @@ function search(repositories: FakeRepository[], { search: query, size, after }: 
     .toSorted((a, b) => b.stargazerCount - a.stargazerCount);
   // 1つの条件で、1,000件までしか返さない。
   const page = numbered(found.slice(0, 1000), size, after);
-  const nodes = page.nodes.map(({ issues, discussions, ...rest }) => ({
-    id: rest.id,
-    nameWithOwner: rest.nameWithOwner,
-    stargazerCount: rest.stargazerCount,
-    createdAt: rest.createdAt,
-    pushedAt: rest.pushedAt,
-    issues: { nodes: newest(issues, 1, null).nodes },
-    discussions: { nodes: newest(discussions, 1, null).nodes },
-  }));
-  return { ...page, nodes, repositoryCount: found.length };
+  const nodes = page.nodes.map(({ issues, discussions, blocked, ...rest }) =>
+    blocked
+      ? null
+      : {
+          id: rest.id,
+          nameWithOwner: rest.nameWithOwner,
+          stargazerCount: rest.stargazerCount,
+          createdAt: rest.createdAt,
+          pushedAt: rest.pushedAt,
+          issues: { nodes: newest(issues, 1, null).nodes },
+          discussions: { nodes: newest(discussions, 1, null).nodes },
+        },
+  );
+  return {
+    data: { search: { ...page, nodes, repositoryCount: found.length } },
+    ...(nodes.includes(null) && { errors: [forbidden] }),
+  };
 }
 
 export type FakeRequest = { operation: string; query: string; variables: Variables };
@@ -237,7 +249,7 @@ export function fakeGithub(
 ): { fetch: typeof fetch; requests: FakeRequest[] } {
   const requests: FakeRequest[] = [];
   const answer = ({ operation, query, variables }: FakeRequest) => {
-    if (operation === "List") return { data: { search: search(repositories, variables) } };
+    if (operation === "List") return search(repositories, variables);
     if (operation === "Repository") {
       const name = `${variables.owner}/${variables.repo}`.toLowerCase();
       const found = repositories.find(({ nameWithOwner, oldNames }) =>
@@ -253,6 +265,7 @@ export function fakeGithub(
       return { data: { node: { reviews: reviewsOf(source, 100, variables.after) } } };
     }
     const found = repositories.find(({ id }) => id === variables.id);
+    if (found?.blocked) return { data: { node: null }, errors: [forbidden] };
     if (found && operation === "MergedCommits") {
       const asked = [...query.matchAll(/(\w+): object\(oid: "(.+?)"\)/g)];
       const commits = new Map(found.commits.map((source) => [source.oid, source]));

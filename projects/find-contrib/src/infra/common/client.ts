@@ -87,7 +87,10 @@ async function readGraphql<T>(
   if (failures.some(({ type }) => type === "RATE_LIMITED") || /rate limit/i.test(message)) {
     throw new LimitedError(message);
   }
-  if (splittable && failures.some(({ type }) => type === "RESOURCE_LIMITS_EXCEEDED")) {
+  // GitHubは、種類を付けずに、文だけで時間切れを知らせることがある。
+  const isTooHeavy =
+    failures.some(({ type }) => type === "RESOURCE_LIMITS_EXCEEDED") || /timeout/i.test(message);
+  if (splittable && isTooHeavy) {
     throw new TooHeavyError(message);
   }
   throw new Error(message);

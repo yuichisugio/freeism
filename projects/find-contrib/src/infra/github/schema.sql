@@ -62,8 +62,6 @@ CREATE TABLE IF NOT EXISTS pull_requests (
   PRIMARY KEY (repository_id, number)
 ) STRICT, WITHOUT ROWID;
 
-CREATE INDEX IF NOT EXISTS pull_requests_merged_at ON pull_requests (merged_at);
-
 -- マージされたPRを、レビューした人。
 CREATE TABLE IF NOT EXISTS reviews (
   repository_id TEXT NOT NULL,
@@ -81,8 +79,6 @@ CREATE TABLE IF NOT EXISTS issues (
   PRIMARY KEY (repository_id, number)
 ) STRICT, WITHOUT ROWID;
 
-CREATE INDEX IF NOT EXISTS issues_closed_at ON issues (closed_at);
-
 -- 解決として選ばれた回答。
 -- numberは、Discussionの番号。
 CREATE TABLE IF NOT EXISTS discussion_answers (
@@ -96,8 +92,6 @@ CREATE TABLE IF NOT EXISTS discussion_answers (
   PRIMARY KEY (repository_id, number)
 ) STRICT, WITHOUT ROWID;
 
-CREATE INDEX IF NOT EXISTS discussion_answers_chosen_at ON discussion_answers (chosen_at);
-
 -- 既定のブランチのコミット。
 CREATE TABLE IF NOT EXISTS commits (
   repository_id TEXT NOT NULL,
@@ -110,8 +104,6 @@ CREATE TABLE IF NOT EXISTS commits (
   via_pull_request INTEGER,
   PRIMARY KEY (repository_id, oid)
 ) STRICT, WITHOUT ROWID;
-
-CREATE INDEX IF NOT EXISTS commits_committed_at ON commits (committed_at);
 
 -- 翻訳のパスに入ったコミット。
 CREATE TABLE IF NOT EXISTS path_commits (

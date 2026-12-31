@@ -93,11 +93,16 @@ export function saveRead(
 /**
  * アカウントを保存して、IDを返す。
  * 削除されたアカウントなど、IDのないものはnullを返す。
+ * 同じアカウントが、PRではBot、コミットの作者ではUserとして返ることがあるため、User以外の種別を残す。
  */
-function saveUser(db: DatabaseSync, actor: Actor | null): number | null {
+export function saveUser(db: DatabaseSync, actor: Actor | null): number | null {
   if (!actor?.databaseId) return null;
   const { databaseId: id, login, __typename: type } = actor;
-  upsert(db, "users", { id, login, type });
+  db.prepare(
+    `INSERT INTO users (id, login, type) VALUES (?, ?, ?)
+     ON CONFLICT (id) DO UPDATE SET login = excluded.login, type = excluded.type
+       WHERE users.type = 'User' OR excluded.type <> 'User'`,
+  ).run(id, login, type);
   return id;
 }
 

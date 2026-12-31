@@ -17,6 +17,7 @@ import {
   startRound,
   unreadNamed,
 } from "../common/units.ts";
+import { saveUser } from "./store.ts";
 
 const FIRST_PAGE = "https://api.github.com/advisories?type=reviewed&per_page=100&sort=published";
 
@@ -80,7 +81,7 @@ function saveAdvisories(db: DatabaseSync, advisories: Advisory[]): void {
     });
     for (const { user, type: role } of advisory.credits ?? []) {
       if (!user) continue;
-      upsert(db, "users", { id: user.id, login: user.login, type: user.type });
+      saveUser(db, { databaseId: user.id, login: user.login, __typename: user.type });
       upsert(db, "advisory_credits", { advisory_id: advisory.ghsa_id, user_id: user.id, role });
     }
   }

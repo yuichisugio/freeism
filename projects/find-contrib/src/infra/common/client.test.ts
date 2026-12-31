@@ -161,6 +161,12 @@ describe("graphql", () => {
     ["502", reply("<html>", 502)],
     ["504", reply("<html>", 504)],
     ["リソースの上限", errors("RESOURCE_LIMITS_EXCEEDED")],
+    [
+      "種類のない時間切れ",
+      reply(
+        '{"data":null,"errors":[{"message":"Something went wrong while executing your query. This may be the result of a timeout, or it could be a GitHub bug."}]}',
+      ),
+    ],
   ])("分けられる問い合わせは、%sなら取り直さずにTooHeavyErrorを投げる", async (_case, heavy) => {
     const { client, sent } = setup([heavy, reply('{"data":{"count":2}}')]);
     const reading = client.graphql(url, "", {}, { splittable: true });

@@ -188,6 +188,17 @@ describe("リポジトリの取得", () => {
     ]);
   });
 
+  it("PRではBot、コミットではUserとして返る自動化のアカウントは、Botのままにする", async () => {
+    const db = open();
+    const bot = user("copilot-swe-agent", "Bot");
+    const asCommitter = { ...user("Copilot"), databaseId: bot.databaseId };
+    const commits = [commit("a", at(1), { author: { user: asCommitter } })];
+    await crawl(db, [honojs({ pullRequests: [pullRequest(1, at(1), { author: bot })], commits })]);
+    expect(rows(db, "users")).toEqual([
+      { id: bot.databaseId, login: "copilot-swe-agent", type: "Bot" },
+    ]);
+  });
+
   it("期間より前に更新されたものが出たら、次のページを読まない", async () => {
     const db = open();
     const old = times(200, (index) => pullRequest(index, "2026-10-05T00:00:00Z"));
@@ -586,6 +597,24 @@ describe("スター数の一覧の取得", () => {
     });
     expect(namesOf(db)).toEqual(["a/kept"]);
     expect(missing(db, "2026-11", "2026-11", scope)).toEqual([]);
+  });
+
+  it("見られないリポジトリを除き、残りを最後まで読む", async () => {
+    const db = open();
+    const repositories = ["a/listed", "b/blocked", "c/later"].map((name) =>
+      repository(name, { issues: [issue(1, at(1))] }),
+    );
+    repositories[1]!.blocked = true;
+    await crawl(db, repositories, {
+      scope,
+      beforeReply: ({ operation }) => {
+        // 一覧を読んだあとで、見られなくなる。
+        if (operation === "RepositoryPage") repositories[2]!.blocked = true;
+      },
+    });
+    expect(namesOf(db)).toEqual(["a/listed"]);
+    expect(missing(db, "2026-11", "2026-11", scope)).toEqual([]);
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining("c/later"));
   });
 
   it("一覧を最後まで読んでいなければ、評価で、取得のコマンドを表示する", async () => {

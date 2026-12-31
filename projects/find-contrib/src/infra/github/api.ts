@@ -16,8 +16,11 @@ const LIST_PAGE_SIZE = 50;
 const SEARCH_LIMIT = 1000;
 /** 点数の残りがこの数を切ったら、戻る時刻まで待つ。 */
 const MIN_REMAINING_POINTS = 10;
-/** 見られないものを知らせるerrorsの種類。 */
-const GONE = ["NOT_FOUND"];
+/**
+ * 見られないものを知らせるerrorsの種類。
+ * FORBIDDENは、規約違反などで止められたもの。
+ */
+const GONE = ["NOT_FOUND", "FORBIDDEN"];
 
 // --------------------------------------------------
 // クライアント
@@ -173,12 +176,14 @@ const LIST_QUERY = `
 `;
 
 type ListResponse = {
+  /** 見られないリポジトリは、null。 */
   search: Page<
-    Repository & {
-      pushedAt: string | null;
-      issues: { nodes: { updatedAt: string }[] };
-      discussions: { nodes: { updatedAt: string }[] };
-    }
+    | (Repository & {
+        pushedAt: string | null;
+        issues: { nodes: { updatedAt: string }[] };
+        discussions: { nodes: { updatedAt: string }[] };
+      })
+    | null
   > & { repositoryCount: number };
 };
 
@@ -198,11 +203,12 @@ export async function readList(
   const found = new Map<string, ListedRepository>();
   let after: string | null = null;
   do {
-    const { search: page }: ListResponse = await client.graphql<ListResponse>(API, LIST_QUERY, {
-      search,
-      size: LIST_PAGE_SIZE,
-      after,
-    });
+    const { search: page }: ListResponse = await client.graphql<ListResponse>(
+      API,
+      LIST_QUERY,
+      { search, size: LIST_PAGE_SIZE, after },
+      { ignore: GONE },
+    );
     if (page.repositoryCount > SEARCH_LIMIT) {
       const middle = Math.floor((since + until) / 2 / 1000) * 1000;
       return [
@@ -210,7 +216,9 @@ export async function readList(
         ...(await readList(client, minStars, { since: middle, until })),
       ];
     }
-    for (const { pushedAt, issues, discussions, ...repository } of page.nodes) {
+    for (const node of page.nodes) {
+      if (!node) continue;
+      const { pushedAt, issues, discussions, ...repository } = node;
       const times = [...issues.nodes, ...discussions.nodes].map(({ updatedAt }) => updatedAt);
       const activeAt = [pushedAt ?? "", ...times].reduce((a, b) => (a > b ? a : b));
       found.set(repository.id, { ...repository, activeAt });

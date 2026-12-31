@@ -266,6 +266,11 @@ async function crawlRepository(context: Context, unit: ReadUnit, months: Months)
   const { db, now } = context;
   const { id, path } = unit;
   const readPage = pageReader(context, unit);
+  /** 読めなくなったリポジトリを、対象から外す。 */
+  const drop = () => {
+    unlist(db, id);
+    console.error(`見られなくなったため、対象から外しました: ${unit.name}`);
+  };
   let { range, progress } = loadRead(db, id, path);
   // 途中の位置が、期間の最初の月まで届かなければ、始めから読み直す。
   if (progress && progress.from > months.from) progress = undefined;
@@ -274,7 +279,7 @@ async function crawlRepository(context: Context, unit: ReadUnit, months: Months)
     progress ??= startRead(range, months.from, now().toISOString());
     if (pendingConnections(progress, path).length > 0) {
       const page = await readPage(progress);
-      if (!page) return unlist(db, id);
+      if (!page) return drop();
       const next = advance(progress, cutPage(page, progress));
       transaction(db, () => {
         savePage(db, unit, page);
@@ -289,7 +294,7 @@ async function crawlRepository(context: Context, unit: ReadUnit, months: Months)
       progress = more;
       continue;
     }
-    if (path === "" && !(await checkCommits(context, id))) return unlist(db, id);
+    if (path === "" && !(await checkCommits(context, id))) return drop();
     range = { from: progress.from, readAt: progress.readAt };
     progress = undefined;
     saveRead(db, unit, { range, progress });
