@@ -113,7 +113,9 @@ export function createZennApi(client: Client): ZennApi {
   // サイトマップ
   // --------------------------------------------------
 
-  const locations = (url: string) => sitemapLocations(client, url);
+  /** サイトマップにあるURLを、言語の指定を除いて返す。 */
+  const locations = async (url: string) =>
+    (await sitemapLocations(client, url)).map((location) => location.split("?")[0]!);
 
   /** サイトマップから、記事のURLと、名前を集める。 */
   async function sitemap() {

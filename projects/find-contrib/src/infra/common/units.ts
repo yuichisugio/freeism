@@ -51,18 +51,23 @@ const FINISHED_ROUND_STARTED_AT =
   "SELECT started_at FROM rounds WHERE finished_at IS NOT NULL ORDER BY id DESC LIMIT 1";
 
 /**
- * 最後まで終わった回で、取得が終わっている期間を返す。
- * 回を始めた月の前の月までを、終わったとみなす。
+ * readAtに全体を読んだときに、取得が終わっている期間を返す。
+ * 読んだ月の前の月までを、終わったとみなす。
+ * 読み終えていなければ、readAtをundefinedにする。
  */
-export function roundCoverage(db: DatabaseSync): Coverage {
-  const row = db.prepare(FINISHED_ROUND_STARTED_AT).get();
-  if (!row) return { all: undefined, missing: monthsBetween };
+export function coverageAt(readAt: string | undefined): Coverage {
+  if (readAt === undefined) return { all: undefined, missing: monthsBetween };
 
-  const last = lastFinishedMonth(new Date(row.started_at as string));
+  const last = lastFinishedMonth(new Date(readAt));
   return {
     all: { from: "", to: last },
     missing: (from, to) => monthsBetween(from > last ? from : nextMonth(last), to),
   };
+}
+
+/** 最後まで終わった回で、取得が終わっている期間を返す。 */
+export function roundCoverage(db: DatabaseSync): Coverage {
+  return coverageAt(db.prepare(FINISHED_ROUND_STARTED_AT).get()?.started_at as string | undefined);
 }
 
 // --------------------------------------------------
@@ -87,7 +92,11 @@ export function addUnits(db: DatabaseSync, kind: string, names: Iterable<string>
  * kindsの単位のうち、まだ読んでいないものを返す。
  * roundがあれば、その回より前に読んだものも含める。
  */
-export function unreadUnits(db: DatabaseSync, kinds: string[], round?: Round): Unit[] {
+export function unreadUnits(
+  db: DatabaseSync,
+  kinds: string[],
+  round?: Pick<Round, "startedAt">,
+): Unit[] {
   return db
     .prepare(
       `SELECT kind, name FROM units
@@ -131,15 +140,18 @@ export function checkFailures(failed: Iterable<string>): void {
 }
 
 /**
- * 記事の件数と、種類ごとの見られなかった単位の件数を表示する。
+ * データベースにある件数と、種類ごとの見られなかった単位の件数を表示する。
  * 403で遮断されたものも見られないものになるため、欠けた量が分かるようにする。
+ * tableは、件数を数える表の名前。
  */
-export function printSummary(db: DatabaseSync, service: string): void {
-  const { articles } = db.prepare("SELECT COUNT(*) AS articles FROM articles").get() as {
-    articles: number;
-  };
+export function printSummary(
+  db: DatabaseSync,
+  service: string,
+  { label, table } = { label: "記事", table: "articles" },
+): void {
+  const { total } = db.prepare(`SELECT COUNT(*) AS total FROM ${table}`).get() as { total: number };
   const unavailable = unavailableCounts(db).map(({ kind, count }) => `${kind} ${count}件`);
-  const lines = [`${service}の取得が終わりました。記事: ${articles}件`];
+  const lines = [`${service}の取得が終わりました。${label}: ${total}件`];
   if (unavailable.length > 0) lines.push(`見られなかった単位: ${unavailable.join("、")}`);
   console.log(lines.join("\n"));
 }

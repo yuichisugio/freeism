@@ -24,6 +24,9 @@ const field = (value: string) => (/[",\r\n]/.test(value) ? quote(value) : value)
  */
 const asText = (name: string) => (/^[=+\-@\t\r\n]/.test(name) ? `'${name}` : name);
 
+/** 他人が付けた名前を、CSVの1つの値にする。 */
+export const textField = (name: string) => field(asText(name));
+
 /**
  * 1人1行のCSVにする。
  * 点は、小数第1位まで表示する。
@@ -38,7 +41,7 @@ export function rankingCsv(people: RankedPerson[], kinds: string[]): string {
   ];
   const rows = people.map((person) => [
     person.rank,
-    field(asText(person.name)),
+    textField(person.name),
     person.points.toFixed(1),
     ...kinds.flatMap((kind) => {
       const total = person.kinds.get(kind) ?? { points: 0, count: 0 };

@@ -7,11 +7,11 @@
 import type { DatabaseSync } from "node:sqlite";
 
 import type { Client } from "../common/client.ts";
+import { readCsv } from "../common/csv.ts";
 import { transaction, upsert } from "../common/database.ts";
 import { formatMonths, monthsBetween, nextMonth, toUtc } from "../common/period.ts";
 import { createQiitaApi, daysBetween, japaneseDate, type QiitaItem } from "./api.ts";
 import { dayUnits } from "./crawl.ts";
-import { readCsv } from "./csv.ts";
 import { finishedMonths, FIRST_MONTH } from "./source.ts";
 import { saveItems } from "./store.ts";
 

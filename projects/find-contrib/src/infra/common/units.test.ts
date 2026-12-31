@@ -7,6 +7,7 @@ import { CommandError } from "./command.ts";
 import { openDatabase, upsert } from "./database.ts";
 import {
   addUnits,
+  coverageAt,
   finishRound,
   roundCoverage,
   runUnits,
@@ -106,6 +107,20 @@ describe("回", () => {
     finishRound(db, startRound(db, at("2026-12-10T00:00:00Z")), at("2026-12-11T00:00:00Z"));
     startRound(db, at("2027-01-10T00:00:00Z"));
     expect(roundCoverage(db).all).toEqual({ from: "", to: "2026-11" });
+  });
+});
+
+describe("coverageAt", () => {
+  it("読んだ日時の前の月までを、終わったとみなす", () => {
+    const coverage = coverageAt("2026-12-31T00:00:00.000Z");
+    expect(coverage.all).toEqual({ from: "", to: "2026-11" });
+    expect(coverage.missing("2026-11", "2026-12")).toEqual(["2026-12"]);
+  });
+
+  it("読んだ日時がなければ、どの月も足りないとみなす", () => {
+    const coverage = coverageAt(undefined);
+    expect(coverage.all).toBeUndefined();
+    expect(coverage.missing("2026-10", "2026-11")).toEqual(["2026-10", "2026-11"]);
   });
 });
 
