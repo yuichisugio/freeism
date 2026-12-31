@@ -7,14 +7,9 @@
 import type { DatabaseSync } from "node:sqlite";
 
 import { CommandError } from "../common/command.ts";
-import {
-  type Coverage,
-  lastFinishedMonth,
-  monthsBetween,
-  type Period,
-  periodArguments,
-} from "../common/period.ts";
+import { type Coverage, monthsBetween, type Period, periodArguments } from "../common/period.ts";
 import type { Target } from "../common/target.ts";
+import { coverageAt } from "../common/units.ts";
 import { isCovered } from "./progress.ts";
 
 /** 読むか評価する、リポジトリの範囲。 */
@@ -118,10 +113,11 @@ export function coverage(db: DatabaseSync, reads: { id: string; path: string }[]
          JOIN reads r ON r.repository_id = j.value ->> 'id' AND r.path = j.value ->> 'path'`,
     )
     .get(JSON.stringify(reads)) as { count: number; from: string; readAt: string };
-  if (count < reads.length) return { all: undefined, missing: monthsBetween };
+  if (count < reads.length) return coverageAt(undefined);
+  if (from === "") return coverageAt(readAt);
 
   return {
-    all: from === "" ? { from, to: lastFinishedMonth(new Date(readAt)) } : undefined,
+    all: undefined,
     missing: (first, last) =>
       monthsBetween(first, last).filter(
         (month) => !isCovered({ from, readAt }, { from: month, to: month }),

@@ -243,6 +243,18 @@ describe("対象のリポジトリ", () => {
     );
   });
 
+  it("全期間は、最初から読んでいれば先月までを数え、月を指定した取得だけならエラーにする", async () => {
+    const pullRequests = [pullRequest(1, "2015-01-01T00:00:00Z"), pullRequest(2, AT)];
+    await add({ pullRequests });
+    expect(() => evaluate({ period: { all: true } })).toThrow(
+      "全期間のデータがありません。\n先に取得してください: node src/infra/github/fetch.ts --all --target {対象のファイル}",
+    );
+    await add({ pullRequests }, { all: true });
+    const { contributions, label } = evaluate({ period: { all: true } });
+    expect(contributions).toHaveLength(2);
+    expect(label).toBe("全期間（〜2026-11）");
+  });
+
   it("--targetと--min-starsの、どちらか1つが要る", () => {
     expect(() => evaluate({ target: null })).toThrow("どちらか1つ");
     expect(() => evaluate({ minStars: "100" })).toThrow("どちらか1つ");
