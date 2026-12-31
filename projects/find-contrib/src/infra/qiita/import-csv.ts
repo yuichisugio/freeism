@@ -92,9 +92,10 @@ export async function importQiita({
   }
 
   const alreadyFinished = new Set(finishedMonths(db));
-  const months = monthsBetween(FIRST_MONTH, lastMonth).filter(
-    (month) => nextMonth(month) <= fetchedAt.toISOString().slice(0, 7),
-  );
+  /** CSVの中身を取得した月。この月から後は、まだ終わっていなかった。 */
+  const fetchedMonth = fetchedAt.toISOString().slice(0, 7);
+  const csvMonths = monthsBetween(FIRST_MONTH, lastMonth);
+  const months = csvMonths.filter((month) => month < fetchedMonth);
   const candidates = months.filter(
     (month) => !alreadyFinished.has(month) && !unprofiled.has(month),
   );
@@ -152,6 +153,7 @@ export async function importQiita({
       months.filter((month) => !alreadyFinished.has(month) && unprofiled.has(month)),
     ],
     ["CSVの記事が足りない", candidates.filter((month) => !complete.has(month))],
+    ["取得した日時に終わっていなかった", csvMonths.filter((month) => month >= fetchedMonth)],
   ];
   for (const [reason, names] of skipped) {
     if (names.length > 0) console.log(`${reason}ため、飛ばした月: ${formatMonths(names)}`);

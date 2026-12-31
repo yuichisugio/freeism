@@ -129,6 +129,14 @@ describe("importQiita", () => {
     ]);
   });
 
+  it("1つのトランザクションに収まらない数の記事も、すべて保存する", async () => {
+    const items = Array.from({ length: 1001 }, (_, index) =>
+      item(String(index), "2011-09-20T00:00:00Z", { user: alice }),
+    );
+    await run(items);
+    expect(count("articles")).toBe(1001);
+  });
+
   it("プロフィールのない執筆者の記事がある月は飛ばし、取得のコマンドに読ませる", async () => {
     await run([
       // 並びは、公開した順とは限らない。
@@ -153,6 +161,9 @@ describe("importQiita", () => {
     );
     await run(items, { fetchedAt: "2011-10-31T23:59:59Z" });
     expect(finishedMonths(db)).toEqual(["2011-09"]);
+    expect(log.mock.calls.flat().join("\n")).toContain(
+      "取得した日時に終わっていなかったため、飛ばした月: 2011-10、2011-11",
+    );
   });
 
   it("すでに終わっている月の記事を、古い数で上書きしない", async () => {

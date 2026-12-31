@@ -17,7 +17,6 @@ CREATE TABLE IF NOT EXISTS articles (
   fetched_at TEXT NOT NULL
 ) STRICT;
 
-CREATE INDEX IF NOT EXISTS articles_username ON articles (username);
 CREATE INDEX IF NOT EXISTS articles_published_at ON articles (published_at);
 
 -- 記事とタグの対応。

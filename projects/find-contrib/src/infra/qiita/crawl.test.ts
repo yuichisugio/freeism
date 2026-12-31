@@ -306,7 +306,15 @@ describe("qiitaSource.coverage", () => {
     expect(coverage.missing("2011-09", "2011-12")).toEqual(["2011-10", "2011-12"]);
   });
 
-  it("終わった月がなければ、全期間の月を返さない", () => {
+  it("全期間の取得が途中なら、残りの月を足りないとみなす", async () => {
+    const db = open();
+    await crawl(db, {}, { period: { all: true }, limit: 40 });
+    const { all, missing } = qiitaSource.coverage(db);
+    expect(all).toEqual({ from: "2011-09", to: "2011-11" });
+    expect(missing(all!.from, all!.to)).toEqual(["2011-10", "2011-11"]);
+  });
+
+  it("取得を始めていなければ、全期間の月を返さない", () => {
     const coverage = qiitaSource.coverage(open());
     expect(coverage.all).toBeUndefined();
     expect(coverage.missing("2011-09", "2011-09")).toEqual(["2011-09"]);

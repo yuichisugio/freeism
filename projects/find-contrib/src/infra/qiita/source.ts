@@ -24,12 +24,17 @@ export function finishedMonths(db: DatabaseSync): string[] {
     .map((row) => row.month as string);
 }
 
-/** 月ごとに、すべての日を読み終えたかで、取得が終わっている期間を返す。 */
+/**
+ * 月ごとに、すべての日を読み終えたかで、取得が終わっている期間を返す。
+ * 全期間は、取得を始めた最後の月までとし、途中で止めた取得を終わったとみなさない。
+ */
 function coverage(db: DatabaseSync): Coverage {
   const finished = finishedMonths(db);
-  const last = finished.at(-1);
+  const { last } = db
+    .prepare("SELECT MAX(substr(name, 1, 7)) AS last FROM units WHERE kind = 'day'")
+    .get() as { last: string | null };
   return {
-    all: last === undefined ? undefined : { from: FIRST_MONTH, to: last },
+    all: last === null ? undefined : { from: FIRST_MONTH, to: last },
     missing: (from, to) => monthsBetween(from, to).filter((month) => !finished.includes(month)),
   };
 }
