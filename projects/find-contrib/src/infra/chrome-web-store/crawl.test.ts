@@ -133,6 +133,21 @@ describe("crawlChromeWebStore", () => {
     expect(roundCoverage(db).all).toBeUndefined();
   });
 
+  it("形の違うアイテムが1件あっても、ほかを読み終えてから、それを表示して終わる", async () => {
+    const db = open();
+    const { error } = await crawl(db, { items: [{ id: a, type: 9 }, { id: b }, { id: c }] });
+    expect(error.message).toContain(`item ${a}`);
+    expect(saved(db)).toEqual([b, c]);
+    expect(roundCoverage(db).all).toBeUndefined();
+  });
+
+  it("サイトマップが空なら、エラーにして回を終えない", async () => {
+    const db = open();
+    const { error } = await crawl(db, {});
+    expect(error).toBeInstanceOf(CommandError);
+    expect(roundCoverage(db).all).toBeUndefined();
+  });
+
   it("連絡先と説明文を保存しない", async () => {
     const db = open();
     await crawl(db, { items: [{ id: a }] });

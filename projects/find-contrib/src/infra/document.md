@@ -72,6 +72,7 @@ node src/infra/chrome-web-store/import.ts --items items_basic.csv --unavailable 
 ```
 
 取り込んだあとで`node src/infra/chrome-web-store/fetch.ts --all`を動かすと、残りのアイテムだけを読んで、取得が終わる。
+次の月に、CSVを取得した国とは別の国から読み直すと、約1.6%の拡張機能が順位から抜けることがある。
 
 ## 取得が止まったとき
 
@@ -83,10 +84,11 @@ Qiitaで1時間の回数を使い切ると、続きを読める時刻を表示�
 
 ## 見られなかった件数が多すぎるとき
 
-取得が最後まで終わると、記事の件数と、種類ごとの見られなかった単位の件数を表示する。
+取得が最後まで終わると、記事か公開中のアイテムの件数と、種類ごとの見られなかった単位の件数を表示する。
 Zennが403で遮断した分も見られなかった単位になるため、件数が多すぎるときは、未読に戻して読み直す。
 403で欠けるのは、記事1件（`article`）とGitHub名（`profile`）だけ。
 ほかの種類は、記事のない執筆者などで普通に出るため、戻さなくてよい。
+Chromeウェブストアのアイテム（`item`）も、削除されたものなどで、全件なら約5,700件が普通に出る。
 
 ```shell
 sqlite3 src/infra/zenn/results/zenn.db "UPDATE units SET status = NULL, fetched_at = NULL WHERE status = 'unavailable' AND kind IN ('article', 'profile')"

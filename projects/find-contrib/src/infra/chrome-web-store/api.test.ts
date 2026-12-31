@@ -2,7 +2,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { FetchError } from "../common/client.ts";
-import { CommandError } from "../common/command.ts";
 import { parsePage } from "./api.ts";
 import { detail, type FakeItem, page, storeId } from "./testing.ts";
 
@@ -76,7 +75,7 @@ describe("parsePage", () => {
     ["作者のIDなし", broken((data) => (data[10][10] = null))],
     ["文字列の更新日", broken((data) => (data[14] = "2026-12-01"))],
     ["別の長さのエラー", [8]],
-  ])("%sなら、形が変わったとみなしてCommandErrorにする", (_, data) => {
-    expect(() => parsePage(id, page(data))).toThrow(CommandError);
+  ])("%sなら、形が変わったとみなしてFetchErrorにする", (_, data) => {
+    expect(() => parsePage(id, page(data))).toThrow(FetchError);
   });
 });

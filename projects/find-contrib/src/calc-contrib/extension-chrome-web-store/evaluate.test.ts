@@ -158,6 +158,18 @@ describe("evaluateExtensions", () => {
     ]);
   });
 
+  it("表示名が同じ別の作者に、もう一方の拡張機能のURLを付けない", () => {
+    add("a", { publishedAt: "2020-01-01T00:00:00Z" });
+    add("b", { publisherId: "u2" });
+    finishAll();
+    const [extension] = evaluate().contributions;
+    expect(extension).toMatchObject({
+      user: "frank",
+      userId: "u2",
+      userUrl: "https://chromewebstore.google.com/detail/b",
+    });
+  });
+
   it("全体の取得が終わっていなければ、足りない月と取得のコマンドを表示する", () => {
     add("a");
     expect(() => evaluate()).toThrow(

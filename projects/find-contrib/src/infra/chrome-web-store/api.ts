@@ -84,7 +84,8 @@ export function parsePage(
     typeof updated?.[0] === "number" &&
     typeof publisherId === "string";
   if (!isExpected) {
-    throw new CommandError(
+    // 1件だけなら飛ばして進み、ストアの改修なら続けて失敗して止まる。
+    throw new FetchError(
       `${itemUrl(id)} のデータの並びが想定と違います。ストアの形が変わった可能性があります。`,
     );
   }

@@ -161,6 +161,12 @@ describe("importItems", () => {
     );
   });
 
+  it("前の回で読んだアイテムが、CSVで中身なしになっていれば消す", async () => {
+    await crawl([a, b], "2026-11-10T00:00:00Z");
+    await run([BASIC], { gone: [b] });
+    expect(rows()).toEqual([{ id: a, users: 9000 }]);
+  });
+
   it("CSVより後に始めた取得があれば、エラーにする", async () => {
     startRound(db, new Date("2026-12-31T00:00:00Z"));
     await expect(run([BASIC])).rejects.toThrow(CommandError);
