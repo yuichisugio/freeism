@@ -27,6 +27,26 @@ describe("rankingCsv", () => {
       'rank,name,points,url\n1,"a,""b""\nc",50.0,https://zenn.dev/alice_z\n',
     );
   });
+
+  it.each(["=", "+", "-", "@", "\t", "\r", "\n"])(
+    "計算式として読まれる文字（%j）で始まる名前は、先頭に「'」を付ける",
+    (start) => {
+      const people = rank([contribution({ user: `${start}SUM(A1)` })], accountPerson);
+      expect(rankingCsv(people, [])).toContain(`'${start}SUM(A1)`);
+    },
+  );
+
+  it("「'」を付けてから囲み、途中の「=」は変えない", () => {
+    const names = ["=a,b", "a=b"];
+    const people = rank(
+      names.map((user) => contribution({ user })),
+      accountPerson,
+    );
+    expect(rankingCsv(people, []).split("\n").slice(1, 3)).toEqual([
+      '1,"\'=a,b",50.0,https://zenn.dev/alice_z',
+      "1,a=b,50.0,https://zenn.dev/alice_z",
+    ]);
+  });
 });
 
 describe("pointsCsvs", () => {

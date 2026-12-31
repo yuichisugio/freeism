@@ -19,6 +19,12 @@ const quote = (value: string) => `"${value.replaceAll('"', '""')}"`;
 const field = (value: string) => (/[",\r\n]/.test(value) ? quote(value) : value);
 
 /**
+ * 表計算ソフトが計算式として読む名前は、先頭に「'」を付ける。
+ * 名前は、他人が自由に付けられるため。
+ */
+const asText = (name: string) => (/^[=+\-@\t\r\n]/.test(name) ? `'${name}` : name);
+
+/**
  * 1人1行のCSVにする。
  * 点は、小数第1位まで表示する。
  */
@@ -32,7 +38,7 @@ export function rankingCsv(people: RankedPerson[], kinds: string[]): string {
   ];
   const rows = people.map((person) => [
     person.rank,
-    field(person.name),
+    field(asText(person.name)),
     person.points.toFixed(1),
     ...kinds.flatMap((kind) => {
       const total = person.kinds.get(kind) ?? { points: 0, count: 0 };

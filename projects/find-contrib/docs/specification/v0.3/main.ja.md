@@ -521,6 +521,7 @@ Chrome拡張機能は、多く使われていて、評価も高いものを上�
 | `points-1.csv` | Pointsに登録するCSV。1,000行を超えたら`points-2.csv`から後に分ける   |
 
 `ranking.csv`の列は、`rank`、`name`、`points`、種類ごとの`{種類}_points`と`{種類}_count`、`url`の順とする。
+`name`が`=`、`+`、`-`、`@`、タブ、CR、LFで始まるときは、先頭に`'`を付ける。名前は他人が自由に付けられ、表計算ソフトで開くと計算式として読まれるため。
 
 `extension-chrome-web-store`は、拡張機能を1行ずつ点の順に並べた`extensions.csv`も出す。
 `ranking.csv`が作者の順位、`extensions.csv`が拡張機能の順位になる。

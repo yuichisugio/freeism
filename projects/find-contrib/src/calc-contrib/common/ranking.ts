@@ -57,7 +57,10 @@ export function rank(
   }
 
   const ranked = [...people.values()];
-  for (const person of ranked) person.points = trimError(person.points);
+  for (const person of ranked) {
+    person.points = trimError(person.points);
+    for (const kind of person.kinds.values()) kind.points = trimError(kind.points);
+  }
   ranked.sort((a, b) => b.points - a.points || (a.name < b.name ? -1 : Number(a.name > b.name)));
   ranked.forEach((person, index) => {
     const previous = ranked[index - 1];

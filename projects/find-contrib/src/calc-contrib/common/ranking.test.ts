@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { accountPerson, rank } from "./ranking.ts";
+import { degree } from "./score.ts";
 import { contribution } from "./testing.ts";
 
 /** [名前, 点]の組を順位にして、[順位, 名前]の組で返す。 */
@@ -55,6 +56,15 @@ describe("rank", () => {
         ["review", { points: 50, count: 2 }],
       ]),
     });
+  });
+
+  it("種類ごとの点も、足し算の誤差を落として、人の点とそろえる", () => {
+    // 基準値10で、反応が2、22、5の記事。
+    const [alice] = rank(
+      [2, 22, 5].map((count) => contribution({ points: 100 * degree(count, 10) })),
+      accountPerson,
+    );
+    expect(alice?.kinds.get("article")?.points).toBe(alice?.points);
   });
 });
 
