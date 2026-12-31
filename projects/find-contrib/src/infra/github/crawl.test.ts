@@ -412,6 +412,19 @@ describe("重い応答と失敗", () => {
       expect(pagesOf(requests).length).toBeLessThan(8);
     });
 
+    it("期間を広げる取得を途中で止めても、前に調べた結果を残す", async () => {
+      const db = open();
+      await crawl(db, [source], { beforeReply: isTooHeavy });
+      const november = rows(db, "commits");
+      await crawl(db, [source], {
+        period: month("2026-10", "2026-11"),
+        beforeReply: isTooHeavy,
+        limit: 4,
+      });
+      expect(missing(db, "2026-10", "2026-11")).toEqual(["2026-10"]);
+      expect(rows(db, "commits")).toEqual(november);
+    });
+
     it("点を付けないコミットは、調べない", async () => {
       const commits = [
         commit("merge", at(1), { parents: { totalCount: 2 } }),
@@ -614,6 +627,9 @@ describe("スター数の一覧の取得", () => {
     });
     expect(namesOf(db)).toEqual(["a/listed"]);
     expect(missing(db, "2026-11", "2026-11", scope)).toEqual([]);
+    expect(console.error).toHaveBeenCalledWith(
+      expect.stringContaining("一覧に入れませんでした: 1件"),
+    );
     expect(console.error).toHaveBeenCalledWith(expect.stringContaining("c/later"));
   });
 

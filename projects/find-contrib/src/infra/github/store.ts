@@ -145,23 +145,30 @@ export function savePage(
     });
   }
 
+  const saveCommit = db.prepare(
+    `INSERT INTO commits
+       (repository_id, oid, author_id, committed_at, parent_count, via_pull_request)
+     VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT DO UPDATE SET author_id = excluded.author_id,
+       via_pull_request = COALESCE(excluded.via_pull_request, via_pull_request)`,
+  );
   for (const commit of page.commits?.nodes ?? []) {
-    const row = {
-      repository_id: id,
-      oid: commit.oid,
-      author_id: saveUser(db, commit.author.user),
-      committed_at: commit.committedDate,
-    };
+    const { oid, committedDate: committed_at } = commit;
+    const author_id = saveUser(db, commit.author.user);
     if (path !== "") {
-      upsert(db, "path_commits", { ...row, path });
+      upsert(db, "path_commits", { repository_id: id, path, oid, author_id, committed_at });
       continue;
     }
     const merged = isMerged(commit);
-    upsert(db, "commits", {
-      ...row,
-      parent_count: commit.parents.totalCount,
-      via_pull_request: merged === undefined ? null : Number(merged),
-    });
+    // 関連するPRを読んでいなければ、前に調べた結果を残す。
+    saveCommit.run(
+      id,
+      oid,
+      author_id,
+      committed_at,
+      commit.parents.totalCount,
+      merged === undefined ? null : Number(merged),
+    );
   }
 }
 

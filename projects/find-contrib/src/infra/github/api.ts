@@ -201,6 +201,7 @@ export async function readList(
   const search = `is:public stars:>=${minStars} created:${created}`;
 
   const found = new Map<string, ListedRepository>();
+  let blocked = 0;
   let after: string | null = null;
   do {
     const { search: page }: ListResponse = await client.graphql<ListResponse>(
@@ -217,7 +218,10 @@ export async function readList(
       ];
     }
     for (const node of page.nodes) {
-      if (!node) continue;
+      if (!node) {
+        blocked++;
+        continue;
+      }
       const { pushedAt, issues, discussions, ...repository } = node;
       const times = [...issues.nodes, ...discussions.nodes].map(({ updatedAt }) => updatedAt);
       const activeAt = [pushedAt ?? "", ...times].reduce((a, b) => (a > b ? a : b));
@@ -225,6 +229,9 @@ export async function readList(
     }
     after = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
   } while (after !== null);
+  if (blocked > 0) {
+    console.error(`見られないリポジトリを、一覧に入れませんでした: ${blocked}件`);
+  }
   return [...found.values()];
 }
 
