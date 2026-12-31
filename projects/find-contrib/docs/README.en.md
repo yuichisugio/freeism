@@ -27,8 +27,8 @@ The v0.3 folders `src/infra/` and `src/calc-contrib/` separate fetching from eva
 | `src/dependencies-oss-contrib/` | Scores the OSS you develop with                                          | Supports the average of ratings given by people                                     |
 | `src/github-oss-contrib/`       | Scores widely used OSS                                                   | Supports npm and GitHub                                                             |
 | `src/software-dependencies/`    | Finds the OSS that a given OSS depends on                                | Supports the GitHub SBOM. Package files and package manager APIs are not implemented |
-| `src/infra/`                    | Fetches service data into SQLite                                         | Supports Zenn and Qiita articles and their Hatena Bookmark counts. Others are not implemented |
-| `src/calc-contrib/`             | Calculates contribution scores from the fetched data                     | Supports the Zenn and Qiita article evaluations and combining results. Others are not implemented |
+| `src/infra/`                    | Fetches service data into SQLite                                         | Supports Zenn and Qiita articles, their Hatena Bookmark counts, and the Chrome Web Store. Others are not implemented |
+| `src/calc-contrib/`             | Calculates contribution scores from the fetched data                     | Supports the Zenn and Qiita article evaluations, the Chrome extension evaluation, and combining results. Others are not implemented |
 | `site/`                         | Website that shows how the scripts calculate and what they produce       | Covers five scripts                                                                 |
 
 For the scripts up to v0.2, `script.json` in each folder holds its name, evaluation axis, required tools, steps and a summary of the formula.

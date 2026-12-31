@@ -25,8 +25,8 @@ v0.3の`src/infra/`と`src/calc-contrib/`は取得と評価に分け、その中
 | `src/dependencies-oss-contrib/` | 開発で使っているOSSの貢献度を算出する                | 人が付けた点の平均に対応                                                   |
 | `src/github-oss-contrib/`       | 広く使われているOSSの貢献度を算出する                | npmとGitHubに対応                                                          |
 | `src/software-dependencies/`    | 指定したOSSが依存するOSSを見つける                   | GitHub SBOMに対応。パッケージファイルとパッケージマネージャーのAPIは未実装 |
-| `src/infra/`                    | サービスのデータを取得してSQLiteに保存する           | ZennとQiitaの記事と、そのはてなブックマークの件数に対応。ほかは未実装     |
-| `src/calc-contrib/`             | 取得したデータから貢献度を算出する                   | ZennとQiitaの記事の評価と、合算に対応。ほかは未実装                       |
+| `src/infra/`                    | サービスのデータを取得してSQLiteに保存する           | ZennとQiitaの記事と、そのはてなブックマークの件数、Chromeウェブストアに対応。ほかは未実装     |
+| `src/calc-contrib/`             | 取得したデータから貢献度を算出する                   | ZennとQiitaの記事、Chrome拡張機能の評価と、合算に対応。ほかは未実装                       |
 | `site/`                         | スクリプトの計算方法と結果を見せるサイト             | 5つのスクリプトを載せる                                                   |
 
 v0.2までのスクリプトは、各フォルダの`script.json`に、名前、評価軸、必要な道具、手順、式の要約を書く。

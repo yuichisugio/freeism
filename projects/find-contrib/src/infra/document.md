@@ -4,7 +4,7 @@
 
 - サービスのデータを取得して、SQLiteのデータベースに保存する
 - 点と順位は、`src/calc-contrib`の評価がデータベースを読んで出す
-- 今あるのは、Zennの記事、本、スクラップの取得、Qiitaの記事の取得と、両方の記事のはてなブックマークの件数の取得
+- 今あるのは、Zennの記事、本、スクラップの取得、Qiitaの記事の取得、両方の記事のはてなブックマークの件数の取得、Chromeウェブストアのアイテムの取得
 
 ## 必要なもの
 
@@ -15,28 +15,32 @@
 
 コマンドは、`projects/find-contrib`で動かす。
 
-1. 記事を取得する。
+1. 記事か、Chromeウェブストアのアイテムを取得する。
    - Zenn：`--all`だけを受け付ける。特定のOSSを評価するときは、`--target`を付けて、`zennTopics`のトピックも読む。
    - Qiita：月ごとに読める。1か月分は、トークンがあれば約4分、なければ約3時間かかる。
+   - Chromeウェブストア：`--all`だけを受け付ける。`--target`を付けると、`chromeExtensions`の拡張機能だけを読む。
 
    ```shell
    node src/infra/zenn/fetch.ts --all
    node src/infra/zenn/fetch.ts --all --target target.json
    node src/infra/qiita/fetch.ts --month 2026-11
+   node src/infra/chrome-web-store/fetch.ts --all
+   node src/infra/chrome-web-store/fetch.ts --all --target target.json
    ```
 
-2. はてなブックマークの件数を取得する。記事の取得が終わってから動かす。
+2. 記事には、はてなブックマークの件数も取得する。記事の取得が終わってから動かす。
 
    ```shell
    node src/infra/hatena-bookmark/fetch.ts --service zenn --month 2026-11
    node src/infra/hatena-bookmark/fetch.ts --service qiita --month 2026-11
    ```
 
-3. 評価する。引数、式、出力は、[Zennの記事の評価](../calc-contrib/article-zenn/document.md)と[Qiitaの記事の評価](../calc-contrib/article-qiita/document.md)の使い方に書く。
+3. 評価する。引数、式、出力は、[Zennの記事の評価](../calc-contrib/article-zenn/document.md)、[Qiitaの記事の評価](../calc-contrib/article-qiita/document.md)、[Chrome拡張機能の評価](../calc-contrib/extension-chrome-web-store/document.md)の使い方に書く。
 
    ```shell
    node src/calc-contrib/article-zenn/main.ts --month 2026-11
    node src/calc-contrib/article-qiita/main.ts --month 2026-11
+   node src/calc-contrib/extension-chrome-web-store/main.ts --all
    ```
 
 4. 必要なら、合算する。詳しくは、[合算の使い方](../calc-contrib/combine/document.md)に書く。
@@ -49,8 +53,9 @@
 
 ## 取得済みのCSVを取り込む
 
-Qiitaの引き継ぎ資料のCSVを取り込むと、その分の取得を省ける。
-`--fetched-at`には、CSVの中身を取得した日時を渡す。
+引き継ぎ資料のCSVを取り込むと、その分の取得を省ける。
+
+Qiitaは、`--fetched-at`に、CSVの中身を取得した日時を渡す。
 
 ```shell
 node src/infra/qiita/import.ts --articles articles.csv --authors authors.csv --fetched-at 2026-12-31T00:00:00+09:00
@@ -58,6 +63,15 @@ node src/infra/qiita/import.ts --articles articles.csv --authors authors.csv --f
 
 取り込む月の件数を検索で確かめるため、1か月につき1回の通信をする。
 飛ばした月と理由を表示するので、残りは`node src/infra/qiita/fetch.ts --all`で読む。
+
+Chromeウェブストアは、`--fetched-at`に、CSVの中身の取得を始めた日時を渡す。
+この日時の前の月までを、評価できるようになる。
+
+```shell
+node src/infra/chrome-web-store/import.ts --items items_basic.csv --unavailable unavailable_ids.csv --fetched-at 2026-12-30T22:59:00+09:00
+```
+
+取り込んだあとで`node src/infra/chrome-web-store/fetch.ts --all`を動かすと、残りのアイテムだけを読んで、取得が終わる。
 
 ## 取得が止まったとき
 
@@ -85,18 +99,22 @@ sqlite3 src/infra/zenn/results/zenn.db "UPDATE units SET status = NULL, fetched_
 
 データベースのファイルを消して、取得し直す。
 
-| 新しくする数             | 消すファイル                                           |
-| ------------------------ | ------------------------------------------------------ |
-| Zennのいいねなど         | `src/infra/zenn/results/zenn.db`                       |
-| Qiitaのいいねなど        | `src/infra/qiita/results/qiita.db`                     |
-| はてなブックマークの件数 | `src/infra/hatena-bookmark/results/hatena-bookmark.db` |
+| 新しくする数                 | 消すファイル                                             |
+| ---------------------------- | -------------------------------------------------------- |
+| Zennのいいねなど             | `src/infra/zenn/results/zenn.db`                         |
+| Qiitaのいいねなど            | `src/infra/qiita/results/qiita.db`                       |
+| はてなブックマークの件数     | `src/infra/hatena-bookmark/results/hatena-bookmark.db`   |
+| Chrome拡張機能の利用者数など | `src/infra/chrome-web-store/results/chrome-web-store.db` |
 
 Zennは、最後まで終わった取得を始めた月（UTC）より後の月に同じコマンドを動かすと、ファイルを消さなくても全体（約6時間）を読み直す。
+Chromeウェブストアも同じで、全体（約8時間半）を読み直す。`--target`を付けたときは、今の月（UTC）にまだ読んでいない拡張機能だけを読む。
 月をまたいで終わった取得のあとに同じコマンドを動かしたときも、全体を読み直す。
 Qiitaは、終わった月を読み直さない。
 はてなブックマークは、件数のある記事を読み直さない。
 
 ## クラウド環境で動かす
 
-全件の取得は、Zennで約6時間、Qiitaで約16時間かかる。
+全件の取得は、Zennで約6時間、Qiitaで約16時間、Chromeウェブストアで約8時間半かかる。
+Chromeウェブストアは約58GBを読むため、回線の速さで時間が変わる。約8時間半は毎秒約2MBのときの時間で、毎秒約0.6MBでは約24時間になる。
+国を限って公開されているアイテムもあると考えられるため、全件の取得は、いつも同じ国から動かす。
 クラウド環境で動かすときは、仕様書の[クラウド環境での全件取得](../../docs/specification/v0.3/main.ja.md#クラウド環境での全件取得)に従う。
