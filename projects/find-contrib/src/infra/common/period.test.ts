@@ -10,6 +10,7 @@ import {
   monthsBetween,
   nextMonth,
   parsePeriod,
+  parseRefresh,
   type Period,
   periodArguments,
   periodOptions,
@@ -156,5 +157,20 @@ describe("parsePeriod", () => {
     { from: "2026-01", to: "2026-12" },
   ])("使えない期間はエラーにする: %o", (values) => {
     expect(() => parsePeriod(values, now)).toThrow(CommandError);
+  });
+});
+
+describe("parseRefresh", () => {
+  it("日付は手元の時刻の0時とみなし、時刻も受け付ける", () => {
+    expect(parseRefresh("2026-12-01", now)).toBe(new Date("2026-12-01T00:00").toISOString());
+    expect(parseRefresh("2026-12-01T15:30", now)).toBe(new Date("2026-12-01T15:30").toISOString());
+  });
+
+  it("省くと、空の文字列にする", () => {
+    expect(parseRefresh(undefined, now)).toBe("");
+  });
+
+  it.each(["", "2026-12", "2026-13-01", "昨日", "2099-01-01"])("%sは、エラーにする", (value) => {
+    expect(() => parseRefresh(value, now)).toThrow(CommandError);
   });
 });

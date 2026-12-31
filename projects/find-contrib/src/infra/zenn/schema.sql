@@ -1,5 +1,6 @@
 -- Zennの取得で作る表。
 -- 応答にある日時は、秒までのUTCで保存する。
+-- 記事のNULLにできる項目のうち、publicationとbody_updated_atのほかは、取り込んだCSVにない項目。
 
 -- サイトマップにある記事。
 CREATE TABLE IF NOT EXISTS sitemap_articles (
@@ -13,14 +14,14 @@ CREATE TABLE IF NOT EXISTS articles (
   title TEXT NOT NULL,
   article_type TEXT NOT NULL,
   username TEXT NOT NULL,
-  user_id INTEGER NOT NULL,
+  user_id INTEGER,
   publication TEXT,
   published_at TEXT NOT NULL,
   body_updated_at TEXT,
   liked_count INTEGER NOT NULL,
-  comments_count INTEGER NOT NULL,
-  bookmarked_count INTEGER NOT NULL,
-  body_letters_count INTEGER NOT NULL,
+  comments_count INTEGER,
+  bookmarked_count INTEGER,
+  body_letters_count INTEGER,
   fetched_at TEXT NOT NULL
 ) STRICT;
 

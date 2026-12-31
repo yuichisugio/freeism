@@ -22,12 +22,21 @@ const open = () => openDatabase(":memory:", new URL("./schema.sql", import.meta.
 async function crawl(
   db: DatabaseSync,
   advisories: FakeAdvisory[],
-  { now = "2026-12-05T00:00:00.000Z", limit = Infinity } = {},
+  {
+    now = "2026-12-05T00:00:00.000Z",
+    limit = Infinity,
+    refreshBefore = undefined as string | undefined,
+  } = {},
 ) {
   const { fetch, urls } = fakeAdvisories(advisories);
   const client = createClient({ requestsPerSecond: 1e6, fetch, sleep: async () => {} });
   try {
-    await crawlAdvisories({ db, client: stopAfter(client, limit), now: () => new Date(now) });
+    await crawlAdvisories({
+      db,
+      client: stopAfter(client, limit),
+      refreshBefore,
+      now: () => new Date(now),
+    });
   } catch (error) {
     if ((error as Error).message !== "中断") throw error;
   }
@@ -82,6 +91,18 @@ describe("脆弱性の報告の取得", () => {
     expect(missing(db, "2026-11")).toEqual(["2026-11"]);
     expect(await crawl(db, advisories)).toHaveLength(3);
     expect(rows(db, "advisories")).toHaveLength(250);
+  });
+
+  it("読み直しでは、今月に読み終えていても、もう一度読む", async () => {
+    const db = open();
+    await crawl(db, [advisory("GHSA-1")]);
+    const options = {
+      now: "2026-12-20T00:00:00.000Z",
+      refreshBefore: "2026-12-15T00:00:00.000Z",
+    };
+    expect(await crawl(db, [advisory("GHSA-1"), advisory("GHSA-2")], options)).toHaveLength(1);
+    expect(rows(db, "advisories")).toHaveLength(2);
+    expect(await crawl(db, [], options)).toEqual([]);
   });
 
   it("今月に読み終えていれば読まず、次の月は、取り下げと名前の変更を反映する", async () => {

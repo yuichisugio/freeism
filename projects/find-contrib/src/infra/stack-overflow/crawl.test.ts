@@ -30,7 +30,12 @@ const open = () => openDatabase(":memory:", new URL("./schema.sql", import.meta.
 async function crawl(
   db: DatabaseSync,
   data: FakeStackOverflow,
-  { tags, key, now = "2026-12-05T00:00:00Z" }: { tags?: string[]; key?: string; now?: string } = {},
+  {
+    tags,
+    key,
+    now = "2026-12-05T00:00:00Z",
+    refreshBefore,
+  }: { tags?: string[]; key?: string; now?: string; refreshBefore?: string } = {},
 ): Promise<{ requests: URL[]; waits: number[] }> {
   const { fetch, requests } = fakeStackOverflow(data);
   const waits: number[] = [];
@@ -50,6 +55,7 @@ async function crawl(
     client,
     scope: tags ? { tags } : month,
     key,
+    refreshBefore,
     now: () => new Date(now),
   });
   return { requests, waits };
@@ -116,6 +122,20 @@ describe("月のすべての回答", () => {
       },
     ]);
     expect(coverage(db).missing("2026-10", "2026-12")).toEqual(["2026-10", "2026-12"]);
+  });
+
+  it("読み直しでは、月の回答をもう一度読んで、票を新しくする", async () => {
+    const db = open();
+    const questions = (score: number) => [
+      question(10, "2026-11-01T00:00:00Z", {
+        answers: [answer(11, "2026-11-02T00:00:00Z", { score })],
+      }),
+    ];
+    await crawl(db, { questions: questions(1) });
+    const options = { now: "2026-12-20T00:00:00Z", refreshBefore: "2026-12-15T00:00:00.000Z" };
+    await crawl(db, { questions: questions(5) }, options);
+    expect(db.prepare("SELECT score FROM answers").all()).toEqual([{ score: 5 }]);
+    expect((await crawl(db, { questions: questions(9) }, options)).requests).toEqual([]);
   });
 
   it("1日に101件以上あっても、ページの番号を使わずにすべて読む", async () => {

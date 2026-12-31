@@ -8,13 +8,13 @@ import type { Donation, Recipient } from "./api.ts";
 
 /** 寄付を1件作る。 */
 export function donation(
-  id: string,
+  group: string,
   createdAt: string,
   changes: Partial<Donation> & { cents?: number } = {},
 ): Donation {
   const { cents = 2000, ...rest } = changes;
   return {
-    id,
+    group,
     createdAt,
     isRefunded: false,
     amountInHostCurrency: { valueInCents: cents, currency: "USD" },
@@ -74,6 +74,8 @@ export function fakeOpenCollective({
   rates?: Record<string, number>;
 }): { fetch: typeof fetch; requests: Request[] } {
   const requests: Request[] = [];
+  const ratesOf = (asked: { fromCurrency: string }[]) =>
+    asked.map(({ fromCurrency }) => ({ fromCurrency, value: rates[fromCurrency] }));
   const answers: Record<string, (variables: any) => unknown> = {
     Donations: ({ dateFrom, dateTo, host, account, offset, limit }) => ({
       transactions: {
@@ -87,12 +89,16 @@ export function fakeOpenCollective({
           .map((source) => ({ ...source, description: "捨てる説明" })),
       },
     }),
-    Rates: ({ requests: asked }) => ({
-      currencyExchangeRate: asked.map(({ fromCurrency }: { fromCurrency: string }) => ({
-        fromCurrency,
-        value: rates[fromCurrency],
-      })),
+    Month: ({ dateFrom, dateTo, host, requests: asked }) => ({
+      transactions: {
+        totalCount: donations.filter(
+          (one) =>
+            one.createdAt >= dateFrom && one.createdAt <= dateTo && one.host?.slug === host.slug,
+        ).length,
+      },
+      currencyExchangeRate: ratesOf(asked),
     }),
+    Rates: ({ requests: asked }) => ({ currencyExchangeRate: ratesOf(asked) }),
     Recipient: ({ slug }) => ({
       account: recipients.find((one) => one.slug === slug) ?? null,
     }),

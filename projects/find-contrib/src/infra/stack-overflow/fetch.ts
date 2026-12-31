@@ -11,14 +11,17 @@ import { parseArgs } from "node:util";
 import { createClient } from "../common/client.ts";
 import { CommandError, runCommand } from "../common/command.ts";
 import { databasePath, openDatabase } from "../common/database.ts";
-import { parsePeriod, periodOptions } from "../common/period.ts";
+import { parsePeriod, parseRefresh, periodOptions, refreshOptions } from "../common/period.ts";
 import { fetchScope, readTarget } from "../common/target.ts";
 import { stopReason } from "./api.ts";
 import { crawlStackOverflow } from "./crawl.ts";
 
 await runCommand(async () => {
-  const { values } = parseArgs({ options: { ...periodOptions, target: { type: "string" } } });
+  const { values } = parseArgs({
+    options: { ...periodOptions, ...refreshOptions, target: { type: "string" } },
+  });
   const period = parsePeriod(values, new Date());
+  const refreshBefore = parseRefresh(values.refresh, new Date());
   const target = values.target === undefined ? undefined : await readTarget(values.target);
   if (target?.stackOverflowTags.length === 0) {
     throw new CommandError("対象のファイルのstackOverflowTagsが空のため、読むものがありません。");
@@ -30,5 +33,6 @@ await runCommand(async () => {
     client: createClient({ requestsPerSecond: 1, stopReason }),
     scope,
     key: process.env.STACK_EXCHANGE_KEY,
+    refreshBefore,
   });
 });

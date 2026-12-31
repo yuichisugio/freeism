@@ -24,7 +24,8 @@ const RECIPIENTS_PAGE_SIZE = 100;
 type SocialLinks = { type: string; url: string }[];
 
 export type Donation = {
-  id: string;
+  /** 支援した側と受け取った側の取引の組。 */
+  group: string;
   createdAt: string;
   isRefunded: boolean;
   /** 預かり先の通貨の金額。 */
@@ -80,7 +81,7 @@ const DONATIONS = `
       orderBy: { field: CREATED_AT, direction: ASC }
     ) {
       nodes {
-        id
+        group
         createdAt
         isRefunded
         amountInHostCurrency { valueInCents currency }
@@ -89,6 +90,28 @@ const DONATIONS = `
         toAccount { id slug repositoryUrl }
       }
     }
+  }
+`;
+
+const MONTH = `
+  query Month(
+    $host: AccountReferenceInput
+    $dateFrom: DateTime!
+    $dateTo: DateTime!
+    $requests: [CurrencyExchangeRateRequest!]!
+  ) {
+    transactions(
+      host: $host
+      type: CREDIT
+      kind: [CONTRIBUTION]
+      isRefund: false
+      dateFrom: $dateFrom
+      dateTo: $dateTo
+      limit: 1
+    ) {
+      totalCount
+    }
+    currencyExchangeRate(requests: $requests) { fromCurrency value }
   }
 `;
 
@@ -154,19 +177,40 @@ async function readPages<T>(
   }
 }
 
-/** 通貨ごとの、日時dateにドルへ換算するレートを返す。 */
-async function readRates(
-  client: Client,
-  currencies: string[],
-  date: string,
-): Promise<Map<string, number>> {
-  if (currencies.length === 0) return new Map();
-  const { currencyExchangeRate } = await client.graphql<{
-    currencyExchangeRate: { fromCurrency: string; value: number }[];
-  }>(API, RATES, {
-    requests: currencies.map((fromCurrency) => ({ fromCurrency, toCurrency: "USD", date })),
+type Rates = { fromCurrency: string; value: number | null }[];
+
+/** 1か月（UTC）の、最初と最後の日時を返す。 */
+const monthDates = (month: string) => ({
+  dateFrom: `${month}-01T00:00:00.000Z`,
+  dateTo: new Date(Date.parse(`${nextMonth(month)}-01T00:00:00Z`) - 1).toISOString(),
+});
+
+/** 寄付にあるドル以外の通貨ごとに、dateのレートを頼む値を作る。 */
+function rateRequests(donations: Donation[], date: string) {
+  const currencies = new Set(donations.map((one) => one.amountInHostCurrency.currency));
+  currencies.delete("USD");
+  return [...currencies].map((fromCurrency) => ({ fromCurrency, toCurrency: "USD", date }));
+}
+
+/**
+ * 寄付の金額を、ドルに直して返す。
+ * レートの分からない通貨があれば、誤った金額を保存しないように、エラーを投げる。
+ */
+function toDollars(donations: Donation[], rates: Rates): Donation[] {
+  const rateOf = new Map(rates.map(({ fromCurrency, value }) => [fromCurrency, value]));
+  return donations.map((donation) => {
+    const { valueInCents, currency } = donation.amountInHostCurrency;
+    const rate = currency === "USD" ? 1 : rateOf.get(currency);
+    if (!rate) {
+      throw new CommandError(
+        `${donation.createdAt.slice(0, 7)}の、ドルへの換算のレートがありません: ${currency}`,
+      );
+    }
+    return {
+      ...donation,
+      amountInHostCurrency: { valueInCents: Math.round(valueInCents * rate), currency: "USD" },
+    };
   });
-  return new Map(currencyExchangeRate.map(({ fromCurrency, value }) => [fromCurrency, value]));
 }
 
 /**
@@ -180,29 +224,46 @@ export async function readDonations(
   slug?: string,
 ): Promise<Donation[]> {
   // 期間は、両端を含む。
-  const dateFrom = `${month}-01T00:00:00.000Z`;
-  const dateTo = new Date(Date.parse(`${nextMonth(month)}-01T00:00:00Z`) - 1).toISOString();
+  const dates = monthDates(month);
   const scope = slug === undefined ? { host: { slug: HOST } } : { account: [{ slug }] };
   const donations = await readPages(DONATIONS_PAGE_SIZE, async (page) => {
     const { transactions } = await client.graphql<{ transactions: { nodes: Donation[] } }>(
       API,
       DONATIONS,
-      { ...scope, dateFrom, dateTo, ...page },
+      { ...scope, ...dates, ...page },
     );
     return transactions.nodes;
   });
 
-  const currencies = new Set(donations.map((one) => one.amountInHostCurrency.currency));
-  currencies.delete("USD");
-  const rates = await readRates(client, [...currencies], dateFrom);
-  return donations.map((donation) => {
-    const { valueInCents, currency } = donation.amountInHostCurrency;
-    const rate = rates.get(currency) ?? 1;
-    return {
-      ...donation,
-      amountInHostCurrency: { valueInCents: Math.round(valueInCents * rate), currency: "USD" },
-    };
+  const requests = rateRequests(donations, dates.dateFrom);
+  if (requests.length === 0) return donations;
+  const { currencyExchangeRate } = await client.graphql<{ currencyExchangeRate: Rates }>(
+    API,
+    RATES,
+    { requests },
+  );
+  return toDollars(donations, currencyExchangeRate);
+}
+
+/** HOSTが預かる1か月（UTC）の寄付の件数と、donationsの金額をドルに直したものを、一緒に読む。 */
+export async function readMonth(
+  client: Client,
+  month: string,
+  donations: Donation[],
+): Promise<{ count: number; inDollars: Donation[] }> {
+  const dates = monthDates(month);
+  const { transactions, currencyExchangeRate } = await client.graphql<{
+    transactions: { totalCount: number };
+    currencyExchangeRate: Rates;
+  }>(API, MONTH, {
+    host: { slug: HOST },
+    ...dates,
+    requests: rateRequests(donations, dates.dateFrom),
   });
+  return {
+    count: transactions.totalCount,
+    inDollars: toDollars(donations, currencyExchangeRate),
+  };
 }
 
 /**

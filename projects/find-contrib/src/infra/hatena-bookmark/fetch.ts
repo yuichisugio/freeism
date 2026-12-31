@@ -12,7 +12,13 @@ import { parseArgs } from "node:util";
 import { createClient } from "../common/client.ts";
 import { CommandError, runCommand } from "../common/command.ts";
 import { databasePath, openDatabase, readDatabase } from "../common/database.ts";
-import { parsePeriod, periodOptions, resolveRange } from "../common/period.ts";
+import {
+  parsePeriod,
+  parseRefresh,
+  periodOptions,
+  refreshOptions,
+  resolveRange,
+} from "../common/period.ts";
 import { readTarget } from "../common/target.ts";
 import { devToSource } from "../dev-to/source.ts";
 import { qiitaSource } from "../qiita/source.ts";
@@ -23,7 +29,12 @@ const SOURCES = [zennSource, qiitaSource, devToSource];
 
 await runCommand(async () => {
   const { values } = parseArgs({
-    options: { ...periodOptions, service: { type: "string" }, target: { type: "string" } },
+    options: {
+      ...periodOptions,
+      ...refreshOptions,
+      service: { type: "string" },
+      target: { type: "string" },
+    },
   });
   const source = SOURCES.find(({ service }) => service === values.service);
   if (!source) {
@@ -31,6 +42,7 @@ await runCommand(async () => {
     throw new CommandError(`--serviceに、${names}のどれかを指定してください。`);
   }
   const period = parsePeriod(values, new Date());
+  const refreshBefore = parseRefresh(values.refresh, new Date());
   const target = values.target === undefined ? null : await readTarget(values.target);
 
   const command = source.fetchCommand(period, target);
@@ -44,6 +56,7 @@ await runCommand(async () => {
     articleDatabase,
     client: createClient({ requestsPerSecond: 1 }),
     range,
+    refreshBefore,
   });
   console.log(`はてなブックマーク: ${count}件の記事の件数を読みました`);
 });

@@ -60,8 +60,11 @@ export function daysInMonths(from: string, to: string): string[] {
   return daysBetween(`${from}-01`, `${nextMonth(to)}-01`).slice(0, -1);
 }
 
-/** 月の最初の時刻を返す。 */
-const monthStart = (month: string) => `${month}-01T00:00:00Z`;
+/** fromからtoまでの月の、時刻の範囲を返す。 */
+export const monthRange = (from: string, to: string): TimeRange => ({
+  since: from && `${from}-01T00:00:00Z`,
+  until: `${nextMonth(to)}-01T00:00:00Z`,
+});
 
 // --------------------------------------------------
 // 期間の表示
@@ -139,7 +142,7 @@ export function resolveRange(
     throw new CommandError(`データが足りない月があります: ${formatMonths(missing)}${guide}`);
   }
   return {
-    range: { since: from && monthStart(from), until: monthStart(nextMonth(to)) },
+    range: monthRange(from, to),
     label: period.all ? `全期間（〜${to}）` : formatPeriod(from, to),
   };
 }
@@ -188,4 +191,26 @@ export function parsePeriod(
     throw new CommandError(`終わっていない月は指定できません: ${to}`);
   }
   return { all: false, from, to };
+}
+
+/** parseArgsのoptionsに展開して使う。 */
+export const refreshOptions = { refresh: { type: "string" } } as const;
+
+const REFRESH_PATTERN = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/;
+
+/**
+ * --refreshを読み、読み直しを始める日時を返す。
+ * これより前に読んだ単位を読み直す。
+ * 省かれていれば、何も読み直さないように、空の文字列を返す。
+ */
+export function parseRefresh(value: string | undefined, now: Date): string {
+  if (value === undefined) return "";
+  // 日付だけだとUTCとみなされるため、手元の時刻の0時を付ける。
+  const date = new Date(value.includes("T") ? value : `${value}T00:00`);
+  if (!REFRESH_PATTERN.test(value) || Number.isNaN(date.getTime())) {
+    throw new CommandError(`--refreshは、YYYY-MM-DDかYYYY-MM-DDTHH:MMで指定してください: ${value}`);
+  }
+  // 先の日時にすると、読んだばかりの単位も読み直し、終わらない。
+  if (date > now) throw new CommandError(`--refreshに、先の日時は指定できません: ${value}`);
+  return date.toISOString();
 }

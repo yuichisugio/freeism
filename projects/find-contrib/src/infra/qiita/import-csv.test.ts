@@ -6,7 +6,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { createClient } from "../common/client.ts";
-import { openDatabase } from "../common/database.ts";
+import { openDatabase, upsert } from "../common/database.ts";
 import { finishedMonths } from "../common/units.ts";
 import type { QiitaItem } from "./api.ts";
 import { crawlQiita } from "./crawl.ts";
@@ -69,6 +69,7 @@ async function run(
       ["username", "permanent_id", "github_login_name", "profile_fetched"],
       ["alice", 1, "alice-gh", 1],
       ["bob", 2, "", 0],
+      ["carol", 3, "", 0],
     ]),
   );
   const client = createClient({
@@ -137,22 +138,23 @@ describe("importQiita", () => {
     expect(count("articles")).toBe(1001);
   });
 
-  it("プロフィールのない執筆者の記事がある月は飛ばし、取得のコマンドに読ませる", async () => {
+  it("プロフィールのない執筆者のGitHub名は、分かっていれば残し、なければ空にする", async () => {
+    // 並びは、公開した順とは限らない。
+    const carol = { id: "carol", permanent_id: 3, github_login_name: null };
+    upsert(db, "authors", { username: "bob", github_username: "bob-gh" });
     await run([
-      // 並びは、公開した順とは限らない。
-      item("c", "2011-11-20T00:00:00Z", { user: alice }),
+      item("c", "2011-11-20T00:00:00Z", { user: carol }),
       item("a", "2011-09-20T00:00:00Z", { user: alice }),
       item("b", "2011-10-20T00:00:00Z", { user: bob }),
     ]);
 
-    expect(finishedMonths(db)).toEqual(["2011-09", "2011-11"]);
-    expect(count("articles")).toBe(2);
-    expect(log.mock.calls.flat().join("\n")).toContain(
-      "プロフィールを読んでいない執筆者がいるため、飛ばした月: 2011-10",
-    );
-    // 2011-10の単位は、日本時間の11月1日まで読む。
-    expect(await crawledMonths("2011-09", "2011-11")).toEqual(["2011-10", "2011-11"]);
     expect(finishedMonths(db)).toEqual(["2011-09", "2011-10", "2011-11"]);
+    expect(await crawledMonths("2011-09", "2011-11")).toEqual([]);
+    expect(db.prepare("SELECT * FROM authors ORDER BY username").all()).toEqual([
+      { username: "alice", github_username: "alice-gh" },
+      { username: "bob", github_username: "bob-gh" },
+      { username: "carol", github_username: null },
+    ]);
   });
 
   it("取得した日時に終わっていなかった月は、終わったことにしない", async () => {

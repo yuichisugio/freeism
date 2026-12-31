@@ -142,7 +142,9 @@ describe("対象の寄付先", () => {
     const result = evaluate({ target: target({ repositories: ["honojs/hono"] }) });
     expect(slugsOf(result).toSorted()).toEqual(["by-git-url", "by-page-url", "by-url"]);
     expect(result.contributions[0]!.target).toBe("hono");
-    expect(log).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining("https://opencollective.com/by-git-url"),
+    );
   });
 
   it("openCollectiveに名前があれば、その名前だけを、預かり先を問わず数える", () => {

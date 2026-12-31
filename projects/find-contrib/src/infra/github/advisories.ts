@@ -89,18 +89,21 @@ function saveAdvisories(db: DatabaseSync, advisories: Advisory[]): void {
 
 /**
  * 公開された脆弱性の報告を、すべて集める。
- * 今月に読み終えていれば、読まない。
+ * 今月に読み終えていれば、refreshBeforeより前に読んだときだけ読み直す。
  */
 export async function crawlAdvisories({
   db,
   client,
+  refreshBefore = "",
   now = () => new Date(),
 }: {
   db: DatabaseSync;
   client: Client;
+  /** この日時より前に読んだものを読み直す。 */
+  refreshBefore?: string;
   now?: () => Date;
 }): Promise<void> {
-  const round = startRound(db, now());
+  const round = startRound(db, now(), refreshBefore);
   const failed = await runUnits(db, {
     label: "GitHubの脆弱性の報告",
     unread: unreadNamed(db, "advisories", ["all"], round),

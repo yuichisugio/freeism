@@ -17,7 +17,7 @@ const ENDPOINT = "https://bookmark.hatenaapis.com/count/entries";
 const BATCH_SIZE = 50;
 
 /**
- * articleDatabaseの記事のうち、rangeに公開され、件数のないものを読む。
+ * articleDatabaseの記事のうち、rangeに公開され、件数がないか、refreshBeforeより前に読んだものを読む。
  * 50件の1回分が取得できなければ飛ばし、残りを読んでからエラーを投げる。
  * 5回分が続けて取得できなければ、その場で止める。
  * 読んだ記事の数を返す。
@@ -27,6 +27,7 @@ export async function countBookmarks({
   articleDatabase,
   client,
   range,
+  refreshBefore = "",
   now = () => new Date(),
 }: {
   db: DatabaseSync;
@@ -34,9 +35,11 @@ export async function countBookmarks({
   articleDatabase: string;
   client: Client;
   range: TimeRange;
+  /** この日時より前に読んだものを読み直す。 */
+  refreshBefore?: string;
   now?: () => Date;
 }): Promise<number> {
-  const urls = unreadUrls(db, articleDatabase, range);
+  const urls = unreadUrls(db, articleDatabase, range, refreshBefore);
   let readCount = 0;
   let failedCount = 0;
   let failuresInRow = 0;
@@ -84,17 +87,23 @@ export async function countBookmarks({
   return readCount;
 }
 
-/** 件数のない記事のURLを、公開日の順に返す。 */
-function unreadUrls(db: DatabaseSync, articleDatabase: string, range: TimeRange): string[] {
+/** 件数がないか、refreshBeforeより前に読んだ記事のURLを、公開日の順に返す。 */
+function unreadUrls(
+  db: DatabaseSync,
+  articleDatabase: string,
+  range: TimeRange,
+  refreshBefore: string,
+): string[] {
   db.prepare("ATTACH DATABASE ? AS source").run(articleDatabase);
   try {
     return db
       .prepare(
         `SELECT url FROM source.articles
-         WHERE published_at >= ? AND published_at < ? AND url NOT IN (SELECT url FROM bookmarks)
+         WHERE published_at >= ? AND published_at < ?
+           AND url NOT IN (SELECT url FROM bookmarks WHERE fetched_at >= ?)
          ORDER BY published_at`,
       )
-      .all(range.since, range.until)
+      .all(range.since, range.until, refreshBefore)
       .map((row) => row.url as string);
   } finally {
     db.exec("DETACH DATABASE source");

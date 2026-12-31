@@ -40,7 +40,7 @@ export function dayUnits(month: string): string[] {
 }
 
 /**
- * 期間のうち、まだ終わっていない月の記事を集める。
+ * 期間のうち、まだ終わっていない月と、refreshBeforeより前に読んだ月の記事を集める。
  * 全期間なら、検索から漏れた記事もサイトマップから見つけて集める。
  * 失敗した単位があれば、一覧を書いたエラーを投げる。
  */
@@ -48,11 +48,14 @@ export async function crawlQiita({
   db,
   client,
   period,
+  refreshBefore = "",
   now = () => new Date(),
 }: {
   db: DatabaseSync;
   client: Client;
   period: Period;
+  /** この日時より前に読んだものを読み直す。 */
+  refreshBefore?: string;
   now?: () => Date;
 }): Promise<void> {
   const api = createQiitaApi(client);
@@ -126,16 +129,20 @@ export async function crawlQiita({
     checkFailures(failed);
   };
 
+  const round = { startedAt: refreshBefore };
+
   // 1. 月ごとに、すべての日を読む。
   const names = new Set(monthsBetween(from, to).flatMap(dayUnits));
   addUnits(db, "day", names);
   // 前に全期間を途中で止めていても、指定した月だけを読む。
-  await run("Qiitaの1日", () => unreadUnits(db, ["day"]).filter(({ name }) => names.has(name)));
+  await run("Qiitaの1日", () =>
+    unreadUnits(db, ["day"], round).filter(({ name }) => names.has(name)),
+  );
 
   // 2. 検索から漏れた記事を、サイトマップから見つけて読む。
   if (period.all) {
     addUnits(db, "sitemap", [to]);
-    await run("Qiitaの記事1件", () => unreadUnits(db, ["sitemap", "article"]));
+    await run("Qiitaの記事1件", () => unreadUnits(db, ["sitemap", "article"], round));
   }
   printSummary(db, "Qiita");
 }

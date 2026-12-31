@@ -29,10 +29,14 @@ async function crawl(
     ids,
     now = "2026-12-31T00:00:00Z",
     limit = Infinity,
+    months,
+    refreshBefore,
   }: {
     ids?: string[];
     now?: string;
     limit?: number;
+    months?: { from: string; to: string };
+    refreshBefore?: string;
   } = {},
 ) {
   const store = fakeStore(data);
@@ -45,6 +49,8 @@ async function crawl(
     db,
     client: stopAfter(client, limit),
     ids,
+    months,
+    refreshBefore,
     now: () => new Date(now),
   });
   return {
@@ -121,6 +127,56 @@ describe("crawlChromeWebStore", () => {
     expect(error).toBeUndefined();
     expect(readIds(requests)).toEqual([a, b]);
     expect(db.prepare("SELECT id, users FROM items").all()).toEqual([{ id: a, users: 2 }]);
+  });
+
+  it("月を指定した読み直しでは、その月に公開された拡張機能だけを読み、回には数えない", async () => {
+    const db = open();
+    const items = (users: number) => [
+      { id: a, users },
+      { id: b, users, publishedAt: "2026-10-03T00:00:00Z" },
+      { id: c, users, type: 2 },
+    ];
+    await crawl(db, { items: items(1) }, { now: "2026-12-10T00:00:00Z" });
+    const options = {
+      months: { from: "2026-11", to: "2026-11" },
+      refreshBefore: "2026-12-30T00:00:00.000Z",
+    };
+    const { requests } = await crawl(db, { items: items(5) }, options);
+    expect(requests).toHaveLength(1);
+    expect(readIds(requests)).toEqual([a]);
+    expect(db.prepare("SELECT users FROM items ORDER BY id").all()).toEqual([
+      { users: 5 },
+      { users: 1 },
+      { users: 1 },
+    ]);
+    expect((await crawl(db, { items: items(9) }, options)).requests).toEqual([]);
+    expect((await crawl(open(), {}, options)).error.message).toContain("--all");
+  });
+
+  it("月を指定した読み直しで見られなくなった拡張機能は、前の数を残す", async () => {
+    const db = open();
+    await crawl(db, { items: [{ id: a, users: 1 }] }, { now: "2026-12-10T00:00:00Z" });
+    const { requests } = await crawl(
+      db,
+      { items: [] },
+      {
+        months: { from: "2026-11", to: "2026-11" },
+        refreshBefore: "2026-12-30T00:00:00.000Z",
+      },
+    );
+    expect(readIds(requests)).toEqual([a]);
+    expect(db.prepare("SELECT id, users FROM items").all()).toEqual([{ id: a, users: 1 }]);
+  });
+
+  it("全体の読み直しは、同じ月でも新しい回を始める", async () => {
+    const db = open();
+    await crawl(db, { items: [{ id: a, users: 1 }] }, { now: "2026-12-10T00:00:00Z" });
+    await crawl(
+      db,
+      { items: [{ id: a, users: 5 }] },
+      { refreshBefore: "2026-12-30T00:00:00.000Z" },
+    );
+    expect(db.prepare("SELECT users FROM items").all()).toEqual([{ users: 5 }]);
   });
 
   it("読めないアイテムがあれば、ほかを読み終えてから、それを表示して終わる", async () => {

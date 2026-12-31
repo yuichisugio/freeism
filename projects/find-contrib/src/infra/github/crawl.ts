@@ -30,6 +30,7 @@ import {
   advance,
   catchUp,
   isCovered,
+  type Months,
   pendingConnections,
   type Progress,
   startRead,
@@ -61,7 +62,6 @@ const PAGE_SIZE_STEP = 10;
  */
 const FAST_MS = 4000;
 
-type Months = { from: string; to: string };
 /** 読むリポジトリか、翻訳のパス。 */
 type ReadUnit = Unit & { id: string; path: string };
 type Context = { db: DatabaseSync; client: Client; now: () => Date };
@@ -108,13 +108,17 @@ async function resolveTarget(
   return units;
 }
 
-/** スター数の一覧を、今月に読んでいない分だけ読む。 */
-async function crawlList({ db, client, now }: Context, minStars: number): Promise<void> {
+/** スター数の一覧を、今月に読んでいない分と、refreshBeforeより前に読んだ分だけ読む。 */
+async function crawlList(
+  { db, client, now }: Context,
+  minStars: number,
+  refreshBefore: string,
+): Promise<void> {
   const months = monthsBetween(FIRST_MONTH, now().toISOString().slice(0, 7));
   const names = months.map((month) => listUnit(minStars, month));
   const failed = await runUnits(db, {
     label: "GitHubの一覧",
-    unread: unreadNamed(db, "list", names, monthRound(now())),
+    unread: unreadNamed(db, "list", names, monthRound(now(), refreshBefore)),
     concurrency: CONCURRENCY,
     now,
     fetch: ({ name }) => {
@@ -309,6 +313,7 @@ async function crawlRepository(context: Context, unit: ReadUnit, months: Months)
 export async function crawlGithub({
   scope,
   period,
+  refreshBefore = "",
   now = () => new Date(),
   ...connection
 }: {
@@ -316,18 +321,23 @@ export async function crawlGithub({
   client: Client;
   scope: RepositoryScope;
   period: Period;
+  /** この日時より前に読んだものは、そのあとに変わった分を読む。 */
+  refreshBefore?: string;
   now?: () => Date;
 }): Promise<void> {
   const context = { ...connection, now };
   const { db } = context;
-  const months = period.all ? { from: "", to: lastFinishedMonth(now()) } : period;
+  const months: Months = {
+    ...(period.all ? { from: "", to: lastFinishedMonth(now()) } : period),
+    refreshBefore,
+  };
 
   let unread: () => ReadUnit[];
   if ("target" in scope) {
     const units = await resolveTarget(context, scope);
     unread = () => units.filter(({ id, path }) => !isCovered(loadRead(db, id, path).range, months));
   } else {
-    await crawlList(context, scope.minStars);
+    await crawlList(context, scope.minStars, refreshBefore);
     skipQuiet(db, scope.minStars, months);
     unread = () => [...unreadListed(db, scope.minStars, months)];
   }

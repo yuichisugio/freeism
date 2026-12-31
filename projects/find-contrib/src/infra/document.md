@@ -32,12 +32,12 @@
 コマンドは、`projects/find-contrib`で動かす。
 
 1. サービスのデータを取得する。
-   - Zenn：`--all`だけを受け付ける。特定のOSSを評価するときは、`--target`を付けて、`zennTopics`のトピックも読む。
+   - Zenn：最初は`--all`で読む。特定のOSSを評価するときは、`--target`を付けて、`zennTopics`のトピックも読む。
    - Qiita：月ごとに読める。1か月分は、トークンがあれば約4分、なければ約3時間かかる。
    - dev.to：月ごとに読める。1か月分は約5分かかる。`--target`を付けると、期間によらず、`devToTags`のタグの全期間を読む。
    - Stack Overflow：月ごとに読める。1か月分は約1分かかる。`--target`を付けると、期間によらず、`stackOverflowTags`のタグの全期間を読む。質問の少ないタグなら、1つで約20秒かかる。
    - Open Collective：月ごとに読める。1か月分は約5分、全期間は3〜4時間かかる。`--target`を付けると、`openCollective`の寄付先だけを読む。1つの寄付先の1か月分なら、約10秒で終わる。
-   - Chromeウェブストア：`--all`だけを受け付ける。`--target`を付けると、`chromeExtensions`の拡張機能だけを読む。拡張機能の公開者として登録している人は、動かす前にデベロッパー契約の4.4.2を確かめる。
+   - Chromeウェブストア：最初は`--all`で読む。`--target`を付けると、`chromeExtensions`の拡張機能だけを読む。拡張機能の公開者として登録している人は、動かす前にデベロッパー契約の4.4.2を確かめる。
    - GitHub：`--target`を付けると、`repositories`と`translations`のリポジトリだけを読む。Honoなら、1か月分は約15秒、全期間は約2分かかる。`--min-stars`を付けると、その数以上のスターが付いたすべてのリポジトリを読む。時間は[スター数ごとの目安](../../docs/specification/v0.3/main.ja.md#スター数ごとの目安)を見て、大きい数から始める。
    - GitHubの脆弱性の報告：引数はない。いつも全件を読み、約12分かかる。
 
@@ -101,27 +101,25 @@
 
 ## 取得済みのCSVを取り込む
 
-引き継ぎ資料のCSVを取り込むと、その分の取得を省ける。
-取り込みは、`fetch.ts`で取得を始める前に行う。始めたあとに取り込むと、Qiitaは、途中まで読んだ月の数がCSVの古い数に戻る。Chromeウェブストアは取り込めないため、取得した分を捨ててよければ、`src/infra/chrome-web-store/results/chrome-web-store.db`を消してから取り込む。
-
-Qiitaは、`--fetched-at`に、CSVの中身を取得した日時を渡す。
+ほかのスクリプトで途中まで取得したCSVがあれば、データベースに入れて、残りだけを取得できる。
+`--fetched-at`には、CSVの中身の取得を始めた日時を渡す。
 
 ```shell
-node src/infra/qiita/import.ts --articles articles.csv --authors authors.csv --fetched-at 2026-12-31T00:00:00+09:00
-```
-
-取り込む月の件数を検索で確かめるため、1か月につき1回の通信をする。
-飛ばした月と理由を表示するので、残りは`node src/infra/qiita/fetch.ts --all`で読む。
-
-Chromeウェブストアは、`--fetched-at`に、CSVの中身の取得を始めた日時を渡す。
-この日時の前の月までを、評価できるようになる。
-
-```shell
+node src/infra/zenn/import.ts --articles zenn_articles_all.csv --books zenn_books.csv --scraps zenn_scraps.csv --fetched-at 2026-12-30T10:54:00+09:00
+node src/infra/qiita/import.ts --articles articles.csv --authors authors.csv --fetched-at 2026-12-30T23:00:00+09:00
 node src/infra/chrome-web-store/import.ts --items items_basic.csv --unavailable unavailable_ids.csv --fetched-at 2026-12-30T22:59:00+09:00
+node src/infra/open-collective/import.ts --transactions oc_transactions.csv --accounts oc_accounts.csv --fetched-at 2026-12-31T20:17:00+09:00
 ```
 
-取り込んだあとで`node src/infra/chrome-web-store/fetch.ts --all`を動かすと、残りのアイテムだけを読んで、取得が終わる。
-次の月に、CSVを取得した国とは別の国から読み直すと、約1.6%の拡張機能が順位から抜けることがある。
+| サービス           | 取り込みの時間                       | 取り込んだあとの残りの読み方                                                         |
+| ------------------ | ------------------------------------ | ------------------------------------------------------------------------------------ |
+| Zenn               | 約15秒                               | 記事はそのまま評価できる。トピックとGitHub名は、`node src/infra/zenn/fetch.ts --all` |
+| Qiita              | 1か月につき1回の通信。51か月で約1分  | 飛ばした月と残りの月を、`node src/infra/qiita/fetch.ts --all`                        |
+| Chromeウェブストア | 約20秒                               | 評価の前に、`node src/infra/chrome-web-store/fetch.ts --all`                         |
+| Open Collective    | 1か月につき1回の通信。全期間で約16分 | 飛ばした月と管理者を、`node src/infra/open-collective/fetch.ts --month {月}`         |
+
+- ZennとChromeウェブストアは、取得を始める前のデータベースにだけ取り込める。取得した分を捨ててよければ、`results`のファイルを消してから取り込む。
+- 取り込む範囲と、CSVにない項目の扱いは、仕様書の[取得済みのデータの取り込み](../../docs/specification/v0.3/main.ja.md#取得済みのデータの取り込み)に書く。
 
 ## 取得が止まったとき
 
@@ -152,31 +150,29 @@ sqlite3 src/infra/zenn/results/zenn.db "UPDATE units SET status = NULL, fetched_
 
 ## 数を新しくしたいとき
 
-データベースのファイルを消して、取得し直す。
+取得のコマンドに`--refresh {日付}`を付けると、指定した期間のうち、その日付より前に読んだものだけを読み直す。
+全部を取り直す必要はない。途中で止めても、同じコマンドで残りを読む。
 
-| 新しくする数                                    | 消すファイル                                             |
-| ----------------------------------------------- | -------------------------------------------------------- |
-| Zennのいいねなど                                | `src/infra/zenn/results/zenn.db`                         |
-| Qiitaのいいねなど                               | `src/infra/qiita/results/qiita.db`                       |
-| dev.toのリアクションなど                        | `src/infra/dev-to/results/dev-to.db`                     |
-| Stack Overflowの票など                          | `src/infra/stack-overflow/results/stack-overflow.db`     |
-| Open Collectiveの返金                           | `src/infra/open-collective/results/open-collective.db`   |
-| はてなブックマークの件数                        | `src/infra/hatena-bookmark/results/hatena-bookmark.db`   |
-| Chrome拡張機能の利用者数など                    | `src/infra/chrome-web-store/results/chrome-web-store.db` |
-| GitHubの、開き直されたIssueと、取り消された回答 | `src/infra/github/results/github.db`                     |
+```shell
+node src/infra/zenn/fetch.ts --month 2026-11 --refresh 2027-01-05
+node src/infra/qiita/fetch.ts --month 2026-11 --refresh 2027-01-05
+node src/infra/hatena-bookmark/fetch.ts --service zenn --month 2026-11 --refresh 2027-01-05
+```
 
-Zennは、最後まで終わった取得を始めた月（UTC）より後の月に同じコマンドを動かすと、ファイルを消さなくても全体（約6時間）を読み直す。そのときも、消された記事と外されたトピックは残るため、除きたいときはファイルを消す。
-Chromeウェブストアも同じで、全体（約8時間半）を読み直す。`--target`を付けたときは、今の月（UTC）にまだ読んでいない拡張機能だけを読む。
-月をまたいで終わった取得のあとに同じコマンドを動かしたときも、全体を読み直す。
-dev.toとStack Overflowは、`--target`を付けると、今の月（UTC）にまだ読んでいないタグを読み直す。
-dev.toは、前に読んでから1日ほど空けて読み直す。同じURLの古い応答がしばらく返り、先月末の記事が抜けることがあるため。
-月を指定して読んだ分は、Qiita、dev.to、Stack Overflow、Open Collectiveのどれも、読み直さない。
-はてなブックマークは、件数のある記事を読み直さない。
-GitHubは、後の月を指定すると、前に読んだ時点からあとの分だけを読み足す。スター数の一覧と脆弱性の報告は、今の月（UTC）に読んでいなければ読み直す。
+かかる時間は、仕様書の[読み直しの時間](../../docs/specification/v0.3/main.ja.md#読み直しの時間)に、読み直す範囲は[数の読み直し](../../docs/specification/v0.3/main.ja.md#数の読み直し)に書く。
+
+- 消された記事などは、前の数のまま残る。除きたいときは、`results`のデータベースを消して取得し直す。
+- 同じ日に2回読み直すときは、`2027-01-05T15:00`のように時刻も書く。
+- dev.toは、前に読んでから1日ほど空ける。同じURLの古い応答がしばらく返り、記事が抜けることがあるため。
+- GitHubの、開き直されたIssueと、取り消された回答は、読み直しても残る。除きたいときは、`src/infra/github/results/github.db`を消す。
+
+ZennとChromeウェブストアは、`--refresh`を付けずに`--all`で動かしても、最後まで終わった取得を始めた月（UTC）より後の月なら、全体を読み直す。
+`--target`を付けたdev.to、Stack Overflow、Chromeウェブストアは、今の月（UTC）にまだ読んでいないタグと拡張機能を読み直す。
+GitHubは、後の月を指定すると、前に読んだ時点からあとの分を読み足す。
 
 ## クラウド環境で動かす
 
 全件の取得は、Zennで約6時間、Qiitaで約16時間、Chromeウェブストアで約8時間半かかる。
 Chromeウェブストアは約58GBを読むため、回線の速さで時間が変わる。約8時間半は毎秒約2MBのときの時間で、毎秒約0.6MBでは約24時間になる。
-国を限って公開されているアイテムもあると考えられるため、全件の取得は、いつも同じ国から動かす。
+国を限って公開されているアイテムもあると考えられるため、Chromeウェブストアの全件の取得は、いつも同じ国から動かす。
 クラウド環境で動かすときは、仕様書の[クラウド環境での全件取得](../../docs/specification/v0.3/main.ja.md#クラウド環境での全件取得)に従う。

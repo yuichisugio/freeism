@@ -2,6 +2,7 @@
 -- 応答にある日時は、秒までのUTCで保存する。
 
 CREATE TABLE IF NOT EXISTS donations (
+  -- 取引の組。
   id TEXT PRIMARY KEY,
   created_at TEXT NOT NULL,
   -- ドルのセント。

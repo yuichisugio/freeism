@@ -48,10 +48,12 @@ async function crawl(
     elapsed = () => 0,
     limit = Infinity,
     beforeReply,
+    refreshBefore,
   }: {
     scope?: RepositoryScope;
     period?: Period;
     now?: string;
+    refreshBefore?: string;
     /** 始めてからたった時間（ミリ秒）を返す。 */
     elapsed?: () => number;
     limit?: number;
@@ -66,6 +68,7 @@ async function crawl(
       client: stopAfter(client, limit),
       scope,
       period,
+      refreshBefore,
       now: () => new Date(Date.parse(now) + elapsed()),
     });
   } catch (error) {
@@ -365,6 +368,20 @@ describe("続きの取得", () => {
     const db = open();
     await crawl(db, [honojs({})]);
     expect(pagesOf(await crawl(db, [honojs({})]))).toEqual([]);
+  });
+
+  it("読み直しでは、前に読んだあとに更新された分だけを読む", async () => {
+    const db = open();
+    const before = times(120, (index) => pullRequest(index, at(index)));
+    await crawl(db, [honojs({ pullRequests: before })]);
+
+    const updatedAt = "2026-12-10T00:00:00Z";
+    const reviewed = pullRequest(1, at(1), { updatedAt, reviewers: [user("bob")] });
+    const after = honojs({ pullRequests: [reviewed, ...before.slice(1)] });
+    const options = { now: "2026-12-20T00:00:00.000Z", refreshBefore: "2026-12-15T00:00:00.000Z" };
+    expect(pagesOf(await crawl(db, [after], options))).toHaveLength(1);
+    expect(rows(db, "reviews")).toHaveLength(1);
+    expect(pagesOf(await crawl(db, [after], options))).toEqual([]);
   });
 
   it("次の月は、前に読んだ時点からの分だけを読み、間の月も足りる", async () => {
@@ -692,6 +709,23 @@ describe("スター数の一覧の取得", () => {
     const read = pagesOf(requests).map(({ variables }) => variables.id);
     expect(read.toSorted()).toEqual(["R_a/answered", "R_a/closed", "R_a/pushed"]);
     expect(missing(db, "2026-10", "2026-11", scope)).toEqual(["2026-10"]);
+  });
+
+  it("読み直しでは、一覧と、動きのあったリポジトリだけを読む", async () => {
+    const db = open();
+    const quiet = repository("a/quiet", { issues: [issue(1, at(1))] });
+    const active = repository("a/active", { issues: [issue(2, at(2))] });
+    await crawl(db, [quiet, active], { scope });
+
+    active.pushedAt = "2026-12-10T00:00:00Z";
+    const options = {
+      scope,
+      now: "2026-12-20T00:00:00.000Z",
+      refreshBefore: "2026-12-15T00:00:00.000Z",
+    };
+    const requests = await crawl(db, [quiet, active], options);
+    expect(pagesOf(requests).map(({ variables }) => variables.id)).toEqual(["R_a/active"]);
+    expect(await crawl(db, [quiet, active], options)).toEqual([]);
   });
 
   it("次の月は一覧を読み直し、外れたものを対象から外して、データは残す", async () => {

@@ -23,20 +23,28 @@ export async function crawlStackOverflow({
   client,
   scope,
   key,
+  refreshBefore = "",
   now = () => new Date(),
 }: {
   db: DatabaseSync;
   client: Client;
   scope: FetchScope;
   key: string | undefined;
+  /** この日時より前に読んだものを読み直す。 */
+  refreshBefore?: string;
   now?: () => Date;
 }): Promise<void> {
   const api = createStackOverflowApi(client, key);
   const failed = await runUnits(db, {
     label: scope.tags ? "Stack Overflowのタグと年" : "Stack Overflowの日",
     unread: scope.tags
-      ? unreadNamed(db, "tag", tagUnits(scope.tags, now().getUTCFullYear()), monthRound(now()))
-      : unreadNamed(db, "day", daysInMonths(scope.from, scope.to)),
+      ? unreadNamed(
+          db,
+          "tag",
+          tagUnits(scope.tags, now().getUTCFullYear()),
+          monthRound(now(), refreshBefore),
+        )
+      : unreadNamed(db, "day", daysInMonths(scope.from, scope.to), { startedAt: refreshBefore }),
     concurrency: 1,
     now,
     fetch: ({ kind, name }) => {

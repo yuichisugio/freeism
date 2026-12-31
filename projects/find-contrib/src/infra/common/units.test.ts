@@ -108,6 +108,15 @@ describe("回", () => {
     });
   });
 
+  it("読み直しを始める日時より前に始めた回は、終わっていなくても、新しい回にする", () => {
+    const db = open();
+    const first = startRound(db, at("2026-12-10T00:00:00Z"));
+    const refreshBefore = "2026-12-20T00:00:00.000Z";
+    const second = startRound(db, at("2026-12-20T09:00:00Z"), refreshBefore);
+    expect(second.id).not.toBe(first.id);
+    expect(startRound(db, at("2026-12-21T00:00:00Z"), refreshBefore)).toEqual(second);
+  });
+
   it("新しい回の途中でも、前の回で足りる月を返す", () => {
     const db = open();
     finishRound(db, startRound(db, at("2026-12-10T00:00:00Z")), at("2026-12-11T00:00:00Z"));
@@ -217,6 +226,13 @@ describe("monthRound", () => {
     addRead(db, "tag", { a: "2026-11-30T23:59:59.999Z", b: "2026-12-01T00:00:00.000Z" });
     const names = unreadUnits(db, ["tag"], monthRound(now())).map(({ name }) => name);
     expect(names).toEqual(["a"]);
+  });
+
+  it("読み直しを始める日時が今月なら、それより前に読んだものも読み直す", () => {
+    expect(monthRound(now(), "2026-12-05T00:00:00.000Z").startedAt).toBe(
+      "2026-12-05T00:00:00.000Z",
+    );
+    expect(monthRound(now(), "2026-11-05T00:00:00.000Z")).toEqual(monthRound(now()));
   });
 });
 

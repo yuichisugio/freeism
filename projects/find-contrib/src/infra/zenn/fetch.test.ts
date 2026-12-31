@@ -13,5 +13,6 @@ describe("fetch.ts", () => {
     const { status, stderr } = run("--month", "2020-01");
     expect(status).toBe(1);
     expect(stderr).toContain("--all");
+    expect(stderr).toContain("--refresh");
   });
 });

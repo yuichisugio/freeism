@@ -1,23 +1,17 @@
 /**
  * 取得済みのアイテムのCSVを、読み終えた単位として取り込む。
  *
- * @see ../../../docs/specification/v0.3/main.ja.md 「クラウド環境での全件取得」
+ * @see ../../../docs/specification/v0.3/main.ja.md 「取得済みのデータの取り込み」
  * @see ./import-csv.test.ts
  */
 import type { DatabaseSync } from "node:sqlite";
 
 import { CommandError } from "../common/command.ts";
-import { readCsv } from "../common/csv.ts";
-import { databasePath, transaction, upsert } from "../common/database.ts";
+import { databasePath, upsert } from "../common/database.ts";
+import { type Row, saveRows } from "../common/import.ts";
 import { startRound, type Status } from "../common/units.ts";
 import type { StoreItem } from "./api.ts";
 import { deleteItem, saveItem } from "./store.ts";
-
-/** 1つのトランザクションで保存する行の数。 */
-const BATCH_SIZE = 1000;
-
-/** CSVの1行。 */
-type Row = Record<string, string>;
 
 /** 空欄をnullにして、数を読む。 */
 const toNumber = (value: string) => (value === "" ? null : Number(value));
@@ -75,25 +69,13 @@ export async function importItems({
   /** まだ読んでいない行を、単位の記録と一緒に保存し、その件数を返す。 */
   async function importRows(path: string, status: Status, save: (row: Row) => void) {
     let count = 0;
-    let batch: Row[] = [];
-    /** たまった行を保存する。 */
-    const flush = () => {
-      transaction(db, () => {
-        for (const row of batch) {
-          const name = row.item_id!;
-          if (isRead.get(name, startedAt)) continue;
-          save(row);
-          upsert(db, "units", { kind: "item", name, status, fetched_at: time });
-          count++;
-        }
-      });
-      batch = [];
-    };
-    for await (const row of readCsv(path)) {
-      batch.push(row);
-      if (batch.length === BATCH_SIZE) flush();
-    }
-    flush();
+    await saveRows(db, path, (row) => {
+      const name = row.item_id!;
+      if (isRead.get(name, startedAt)) return;
+      save(row);
+      upsert(db, "units", { kind: "item", name, status, fetched_at: time });
+      count++;
+    });
     return count;
   }
 

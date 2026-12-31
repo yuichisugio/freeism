@@ -7,7 +7,9 @@
 import type { DatabaseSync } from "node:sqlite";
 
 import type { Client } from "../common/client.ts";
+import { CommandError } from "../common/command.ts";
 import { upsert } from "../common/database.ts";
+import { monthRange } from "../common/period.ts";
 import {
   addUnits,
   checkFailures,
@@ -15,6 +17,7 @@ import {
   printSummary,
   runUnits,
   startRound,
+  unreadNamed,
   unreadUnits,
   type Status,
   type Unit,
@@ -40,6 +43,7 @@ type Save = (fetchedAt: string) => Status;
 
 /**
  * Zennの記事、本、スクラップと、執筆者のGitHub名を集める。
+ * monthsがあれば、データベースにあるその月の記事の執筆者だけを読み直し、回には数えない。
  * 失敗した単位があれば、一覧を書いたエラーを投げ、回を終わらせない。
  */
 export async function crawlZenn({
@@ -47,6 +51,8 @@ export async function crawlZenn({
   client,
   topics,
   topicCount = 1500,
+  months,
+  refreshBefore = "",
   now = () => new Date(),
 }: {
   db: DatabaseSync;
@@ -54,6 +60,10 @@ export async function crawlZenn({
   /** 記事の多い順の上位に加えて読むトピック。 */
   topics: string[];
   topicCount?: number;
+  /** 数を読み直す月。両端を含む。 */
+  months?: { from: string; to: string };
+  /** この日時より前に読んだものを読み直す。 */
+  refreshBefore?: string;
   now?: () => Date;
 }): Promise<void> {
   const api = createZennApi(client);
@@ -204,16 +214,15 @@ export async function crawlZenn({
   // 手順
   // --------------------------------------------------
 
-  const round = startRound(db, now());
   const failed = new Set<string>();
   /**
    * kindsの単位を読み、失敗した単位を集める。
    * 前の手順で失敗した同じ種類の単位も読み直すため、その分は今回の結果に置き換える。
    */
-  const run = async (label: string, kinds: string[]) => {
+  const run = async (label: string, kinds: string[], unread: () => Unit[]) => {
     const names = await runUnits(db, {
       label,
-      unread: () => unreadUnits(db, kinds, round),
+      unread,
       concurrency: CONCURRENCY,
       now,
       fetch: ({ kind, name }: Unit) => readers[kind]!(name),
@@ -225,6 +234,29 @@ export async function crawlZenn({
     for (const name of names) failed.add(name);
   };
 
+  if (months) {
+    const { since, until } = monthRange(months.from, months.to);
+    const writers = db
+      .prepare(
+        "SELECT DISTINCT username FROM articles WHERE published_at >= ? AND published_at < ?",
+      )
+      .all(since, until)
+      .map((row) => row.username as string);
+    if (writers.length === 0) {
+      throw new CommandError("この期間の記事がありません。先に、--allで取得してください。");
+    }
+    const unread = unreadNamed(db, "author", writers, { startedAt: refreshBefore });
+    await run("Zennの執筆者", ["author"], unread);
+    checkFailures(failed);
+    printSummary(db, "Zenn");
+    return;
+  }
+
+  const round = startRound(db, now(), refreshBefore);
+  /** kindsの単位のうち、この回で読んでいないものを読む。 */
+  const runRound = (label: string, kinds: string[]) =>
+    run(label, kinds, () => unreadUnits(db, kinds, round));
+
   // 1. サイトマップと新着の一覧から、執筆者とPublicationの名前を集める。
   for (const kind of ["sitemap", "topics", "feed"]) addUnits(db, kind, [""]);
   addUnits(
@@ -232,10 +264,10 @@ export async function crawlZenn({
     "topic",
     topics.map((topic) => topic.toLowerCase()),
   );
-  await run("Zennの名前集め", ["sitemap", "topics", "feed", "topic"]);
+  await runRound("Zennの名前集め", ["sitemap", "topics", "feed", "topic"]);
 
   // 2. 執筆者とPublicationごとに、記事の一覧を読む。
-  await run("Zennの執筆者とPublication", ["author", "publication"]);
+  await runRound("Zennの執筆者とPublication", ["author", "publication"]);
 
   // 3. サイトマップにあって、まだない記事を、1件ずつ読む。
   // そこで初めて分かった執筆者とPublicationの一覧も読む。
@@ -247,7 +279,7 @@ export async function crawlZenn({
     "article",
     missing.map((row) => row.url as string),
   );
-  await run("Zennの記事1件", ["article", "author", "publication"]);
+  await runRound("Zennの記事1件", ["article", "author", "publication"]);
 
   /** 保存した行にある執筆者の名前を返す。 */
   const usernames = (table: "articles" | "books" | "scraps") =>
@@ -258,14 +290,14 @@ export async function crawlZenn({
 
   // 4. 記事のある執筆者のGitHub名を読む。
   addUnits(db, "profile", usernames("articles"));
-  await run("ZennのGitHub名", ["profile"]);
+  await runRound("ZennのGitHub名", ["profile"]);
 
   // 5. 本とスクラップを全体の一覧から読み、一覧に出ないものを執筆者ごとの一覧で補う。
   for (const kind of ["book_page", "scrap_page"]) addUnits(db, kind, ["1"]);
-  await run("Zennの本とスクラップ", ["book_page", "scrap_page"]);
+  await runRound("Zennの本とスクラップ", ["book_page", "scrap_page"]);
   addUnits(db, "book_author", usernames("books"));
   addUnits(db, "scrap_author", usernames("scraps"));
-  await run("Zennの執筆者の本とスクラップ", ["book_author", "scrap_author"]);
+  await runRound("Zennの執筆者の本とスクラップ", ["book_author", "scrap_author"]);
 
   checkFailures(failed);
   finishRound(db, round, now());

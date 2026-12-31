@@ -7,6 +7,8 @@
 import type { DatabaseSync } from "node:sqlite";
 
 import type { Client } from "../common/client.ts";
+import { CommandError } from "../common/command.ts";
+import { monthRange } from "../common/period.ts";
 import {
   addUnits,
   checkFailures,
@@ -32,17 +34,24 @@ type Save = (fetchedAt: string) => Status;
 /**
  * 公開中のアイテムを集める。
  * idsがあれば、そのアイテムだけを読み、全体の回には数えない。
+ * monthsがあれば、データベースにある、その月に公開された拡張機能だけを読み直す。
  * 失敗した単位があれば、一覧を書いたエラーを投げる。
  */
 export async function crawlChromeWebStore({
   db,
   client,
   ids,
+  months,
+  refreshBefore = "",
   now = () => new Date(),
 }: {
   db: DatabaseSync;
   client: Client;
   ids?: string[];
+  /** 数を読み直す月。両端を含む。 */
+  months?: { from: string; to: string };
+  /** この日時より前に読んだものを読み直す。 */
+  refreshBefore?: string;
   now?: () => Date;
 }): Promise<void> {
   const api = createStoreApi(client);
@@ -86,7 +95,8 @@ export async function crawlChromeWebStore({
     const found = await api.item(id, findUrl.get(id)?.url as string | undefined);
     return (fetchedAt) => {
       if (!found) {
-        deleteItem(db, id);
+        // 読む国によって見られないだけのこともあるため、一部の読み直しでは、前の数を残す。
+        if (!months) deleteItem(db, id);
         return "unavailable";
       }
       saveItem(db, found.item, fetchedAt);
@@ -119,12 +129,27 @@ export async function crawlChromeWebStore({
     failed.push(...names);
   };
 
-  if (ids) {
-    const unread = unreadNamed(db, "item", ids, monthRound(now()));
+  if (months) {
+    const { since, until } = monthRange(months.from, months.to);
+    const published = db
+      .prepare(
+        `SELECT id FROM items
+         WHERE type = 'extension' AND published_at >= ? AND published_at < ? ORDER BY id`,
+      )
+      .all(since, until)
+      .map((row) => row.id as string);
+    if (published.length === 0) {
+      throw new CommandError("この期間の拡張機能がありません。先に、--allで取得してください。");
+    }
+    const unread = unreadNamed(db, "item", published, { startedAt: refreshBefore });
+    await run("Chromeウェブストアの拡張機能", unread);
+    checkFailures(failed);
+  } else if (ids) {
+    const unread = unreadNamed(db, "item", ids, monthRound(now(), refreshBefore));
     await run("Chromeウェブストアのアイテム", unread);
     checkFailures(failed);
   } else {
-    const round = startRound(db, now());
+    const round = startRound(db, now(), refreshBefore);
     addUnits(db, "sitemap", [""]);
     await run("Chromeウェブストアのサイトマップの目次", () => unreadUnits(db, ["sitemap"], round));
     await run("Chromeウェブストアのサイトマップ", () => unreadUnits(db, ["sitemap_file"], round));

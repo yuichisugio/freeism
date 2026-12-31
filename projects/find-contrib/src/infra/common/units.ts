@@ -29,13 +29,17 @@ const ROUND_COLUMNS = "id, started_at AS startedAt, finished_at AS finishedAt";
 /**
  * 今の回を返す。
  * 最後の回が終わっていて、今の月がその回を始めた月より後なら、新しい回を作る。
+ * 最後の回を始めたのがrefreshBeforeより前なら、終わっていなくても、新しい回を作る。
  */
-export function startRound(db: DatabaseSync, now: Date): Round {
+export function startRound(db: DatabaseSync, now: Date, refreshBefore = ""): Round {
   const startedAt = now.toISOString();
   const last = db.prepare(`SELECT ${ROUND_COLUMNS} FROM rounds ORDER BY id DESC LIMIT 1`).get() as
     | Round
     | undefined;
-  if (last && !(last.finishedAt && startedAt.slice(0, 7) > last.startedAt.slice(0, 7))) return last;
+  if (last && last.startedAt >= refreshBefore) {
+    const isPastMonth = startedAt.slice(0, 7) > last.startedAt.slice(0, 7);
+    if (!last.finishedAt || !isPastMonth) return last;
+  }
   return db
     .prepare(`INSERT INTO rounds (started_at) VALUES (?) RETURNING ${ROUND_COLUMNS}`)
     .get(startedAt) as Round;
@@ -49,9 +53,11 @@ export function finishRound(db: DatabaseSync, round: Round, now: Date): void {
 /**
  * 名前で指定した単位を読み直すかを決める、基準の回を返す。
  * 先月までの評価に使えるように、今月に読んでいないものを読む。
+ * refreshBeforeのほうが遅ければ、それより前に読んだものも読む。
  */
-export function monthRound(now: Date): Pick<Round, "startedAt"> {
-  return { startedAt: `${now.toISOString().slice(0, 7)}-01T00:00:00.000Z` };
+export function monthRound(now: Date, refreshBefore = ""): Pick<Round, "startedAt"> {
+  const monthStart = `${now.toISOString().slice(0, 7)}-01T00:00:00.000Z`;
+  return { startedAt: refreshBefore > monthStart ? refreshBefore : monthStart };
 }
 
 /** 最後まで終わった回の、最後のものを始めた日時。 */

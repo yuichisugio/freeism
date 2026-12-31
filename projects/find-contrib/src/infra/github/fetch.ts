@@ -11,7 +11,7 @@ import { parseArgs } from "node:util";
 import { createClient } from "../common/client.ts";
 import { CommandError, runCommand } from "../common/command.ts";
 import { databasePath, openDatabase } from "../common/database.ts";
-import { parsePeriod, periodOptions } from "../common/period.ts";
+import { parsePeriod, parseRefresh, periodOptions, refreshOptions } from "../common/period.ts";
 import { readTarget } from "../common/target.ts";
 import { clientOptions } from "./api.ts";
 import { crawlGithub } from "./crawl.ts";
@@ -19,9 +19,15 @@ import { parseScope } from "./source.ts";
 
 await runCommand(async () => {
   const { values } = parseArgs({
-    options: { ...periodOptions, target: { type: "string" }, "min-stars": { type: "string" } },
+    options: {
+      ...periodOptions,
+      ...refreshOptions,
+      target: { type: "string" },
+      "min-stars": { type: "string" },
+    },
   });
   const period = parsePeriod(values, new Date());
+  const refreshBefore = parseRefresh(values.refresh, new Date());
   const target = values.target === undefined ? null : await readTarget(values.target);
   if (target?.repositories.length === 0 && target.translations.length === 0) {
     throw new CommandError(
@@ -35,5 +41,6 @@ await runCommand(async () => {
     client: createClient(clientOptions(process.env.GITHUB_TOKEN, 10)),
     db: openDatabase(databasePath("github"), new URL("./schema.sql", import.meta.url)),
     period,
+    refreshBefore,
   });
 });

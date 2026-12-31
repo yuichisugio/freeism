@@ -78,13 +78,14 @@ function githubPath(url: string | null): string | undefined {
 
 /**
  * 登録されたURLが、対象のリポジトリのものである寄付先のIDを返す。
+ * URLは寄付先が自分で登録するため、数える寄付先を表示して、確かめられるようにする。
  * 所有者のURLだけの寄付先は、ほかのOSSのものかもしれないため、数えずに名前を表示する。
  */
 function findByRepository(db: DatabaseSync, target: Target): string[] {
   const repositories = new Set(target.repositories.map((name) => name.toLowerCase()));
   const owners = new Set([...repositories].map((name) => name.split("/")[0]!));
 
-  const found: string[] = [];
+  const found: { id: string; slug: string }[] = [];
   const sameOwner: string[] = [];
   const rows = db.prepare("SELECT id, slug, repository_url AS url FROM recipients ORDER BY slug");
   for (const { id, slug, url } of rows.all() as {
@@ -93,7 +94,7 @@ function findByRepository(db: DatabaseSync, target: Target): string[] {
     url: string | null;
   }[]) {
     const path = githubPath(url);
-    if (path && repositories.has(path)) found.push(id);
+    if (path && repositories.has(path)) found.push({ id, slug });
     else if (path && owners.has(path)) sameOwner.push(slug);
   }
 
@@ -105,7 +106,12 @@ function findByRepository(db: DatabaseSync, target: Target): string[] {
     );
   }
   if (found.length === 0) console.log("対象のOSSの寄付先が、見つかりませんでした。");
-  return found;
+  else {
+    console.log(
+      `登録されたリポジトリのURLで見つけた寄付先: ${found.map(({ slug }) => `${ORIGIN}/${slug}`).join("、")}`,
+    );
+  }
+  return found.map(({ id }) => id);
 }
 
 /**

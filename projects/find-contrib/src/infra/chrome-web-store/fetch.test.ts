@@ -24,6 +24,7 @@ describe("fetch.ts", () => {
     const { status, stderr } = run("--month", "2020-01");
     expect(status).toBe(1);
     expect(stderr).toContain("--all");
+    expect(stderr).toContain("--refresh");
   });
 
   it("対象のファイルにIDでないものがあれば、それを表示して終了コード1で終わる", () => {

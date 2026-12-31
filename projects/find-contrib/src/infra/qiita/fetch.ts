@@ -11,13 +11,16 @@ import { parseArgs } from "node:util";
 import { createClient } from "../common/client.ts";
 import { CommandError, runCommand } from "../common/command.ts";
 import { databasePath, openDatabase } from "../common/database.ts";
-import { parsePeriod, periodOptions } from "../common/period.ts";
+import { parsePeriod, parseRefresh, periodOptions, refreshOptions } from "../common/period.ts";
 import { authorization, quotaResetAt } from "./api.ts";
 import { crawlQiita } from "./crawl.ts";
 
 await runCommand(async () => {
-  const { values } = parseArgs({ options: { ...periodOptions, target: { type: "string" } } });
+  const { values } = parseArgs({
+    options: { ...periodOptions, ...refreshOptions, target: { type: "string" } },
+  });
   const period = parsePeriod(values, new Date());
+  const refreshBefore = parseRefresh(values.refresh, new Date());
   const token = process.env.QIITA_TOKEN;
   if (period.all && !token) {
     throw new CommandError("全期間を読むには、環境変数のQIITA_TOKENが必要です。");
@@ -31,5 +34,6 @@ await runCommand(async () => {
       resumeAt: quotaResetAt,
     }),
     period,
+    refreshBefore,
   });
 });

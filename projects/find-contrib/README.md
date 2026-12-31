@@ -6,27 +6,27 @@
 
 ## 仕様
 
-| 版   | 内容                                           | 文書                                                                                       |
-| ---- | ---------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| v0.1 | 1つのOSSの依存関係と貢献度を調べるCLI          | [貢献の発見](docs/specification/v0.1/find.ja.md)、[貢献度の算出](docs/specification/v0.1/calc.ja.md) |
-| v0.2 | スクリプト集とサイト、主要なOSSの貢献者を網羅的に評価するランキング | [スクリプト集とサイト](docs/specification/v0.2/scripts-and-site.ja.md)、[OSS貢献ランキング](docs/specification/v0.2/main.ja.md) |
-| v0.3 | サービスのデータをSQLiteに集め、貢献の方法ごとに共通の式で採点するCLI | [貢献のデータベースと共通の採点](docs/specification/v0.3/main.ja.md) |
+| 版   | 内容                                                                  | 文書                                                                                                                            |
+| ---- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| v0.1 | 1つのOSSの依存関係と貢献度を調べるCLI                                 | [貢献の発見](docs/specification/v0.1/find.ja.md)、[貢献度の算出](docs/specification/v0.1/calc.ja.md)                            |
+| v0.2 | スクリプト集とサイト、主要なOSSの貢献者を網羅的に評価するランキング   | [スクリプト集とサイト](docs/specification/v0.2/scripts-and-site.ja.md)、[OSS貢献ランキング](docs/specification/v0.2/main.ja.md) |
+| v0.3 | サービスのデータをSQLiteに集め、貢献の方法ごとに共通の式で採点するCLI | [貢献のデータベースと共通の採点](docs/specification/v0.3/main.ja.md)                                                            |
 
 ## フォルダ構造
 
 `src/`の1フォルダを、1つのスクリプトとする。
 v0.3の`src/infra/`と`src/calc-contrib/`は取得と評価に分け、その中のフォルダ1つを1つの取得か評価とする。
 
-| フォルダ                        | 役割                                                 | 状態                                                                       |
-| ------------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------- |
-| `src/github-developer-contrib/` | 特定のOSSの開発者の活動を、種類ごとに詳しく調べる    | GitHubに対応                                                               |
-| `src/oss-contributor-ranking/`  | OSS全体の貢献者の貢献度を算出し、ランキングを作る    | 取得、計算、確認に対応                                                     |
-| `src/dependencies-oss-contrib/` | 開発で使っているOSSの貢献度を算出する                | 人が付けた点の平均に対応                                                   |
-| `src/github-oss-contrib/`       | 広く使われているOSSの貢献度を算出する                | npmとGitHubに対応                                                          |
-| `src/software-dependencies/`    | 指定したOSSが依存するOSSを見つける                   | GitHub SBOMに対応。パッケージファイルとパッケージマネージャーのAPIは未実装 |
-| `src/infra/`                    | サービスのデータを取得してSQLiteに保存する           | Zenn、Qiita、dev.toの記事と、そのはてなブックマークの件数、Stack Overflow、Open Collective、Chromeウェブストア、GitHubに対応 |
-| `src/calc-contrib/`             | 取得したデータから貢献度を算出する                   | Zenn、Qiita、dev.toの記事、Stack Overflowの回答、Open Collectiveの寄付と管理者、Chrome拡張機能、GitHubのコード、脆弱性の報告、翻訳の評価と、合算に対応 |
-| `site/`                         | スクリプトの計算方法と結果を見せるサイト             | 10の評価と、3つのスクリプトを載せる                                       |
+| フォルダ                        | 役割                                              | 状態                                                                                                                                                   |
+| ------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/github-developer-contrib/` | 特定のOSSの開発者の活動を、種類ごとに詳しく調べる | GitHubに対応                                                                                                                                           |
+| `src/oss-contributor-ranking/`  | OSS全体の貢献者の貢献度を算出し、ランキングを作る | 取得、計算、確認に対応                                                                                                                                 |
+| `src/dependencies-oss-contrib/` | 開発で使っているOSSの貢献度を算出する             | 人が付けた点の平均に対応                                                                                                                               |
+| `src/github-oss-contrib/`       | 広く使われているOSSの貢献度を算出する             | npmとGitHubに対応                                                                                                                                      |
+| `src/software-dependencies/`    | 指定したOSSが依存するOSSを見つける                | GitHub SBOMに対応。パッケージファイルとパッケージマネージャーのAPIは未実装                                                                             |
+| `src/infra/`                    | サービスのデータを取得してSQLiteに保存する        | Zenn、Qiita、dev.toの記事と、そのはてなブックマークの件数、Stack Overflow、Open Collective、Chromeウェブストア、GitHubに対応                           |
+| `src/calc-contrib/`             | 取得したデータから貢献度を算出する                | Zenn、Qiita、dev.toの記事、Stack Overflowの回答、Open Collectiveの寄付と管理者、Chrome拡張機能、GitHubのコード、脆弱性の報告、翻訳の評価と、合算に対応 |
+| `site/`                         | スクリプトの計算方法と結果を見せるサイト          | 10の評価と、3つのスクリプトを載せる                                                                                                                    |
 
 スクリプトと`src/calc-contrib/`の10の評価は、各フォルダの`script.json`に、名前、評価軸、必要な道具、手順、式の要約を書く。
 
@@ -60,7 +60,7 @@ node src/calc-contrib/code-github/main.ts --month 2026-11 --target target.json
 ```
 
 順位と、Pointsに登録するCSVが、`src/calc-contrib/code-github/results/`に入る。
-ほかの評価の取得の手順は、[Infra](src/infra/document.md)に書く。
+ほかの評価の取得の手順、取得済みのCSVの取り込み、数の読み直しは、[Infra](src/infra/document.md)に書く。
 スクリプトの動かし方は、各フォルダの`document.md`に書く。
 
 ### OSS貢献ランキング

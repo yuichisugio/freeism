@@ -53,10 +53,22 @@ const CLOCK_MARGIN_MS = 60 * 1000;
 
 const before = (time: string, ms: number) => toUtc(new Date(Date.parse(time) - ms).toISOString());
 
-/** 期間の最初の月から、期間の終わりより後までを、読み終えているか。 */
-export function isCovered(range: Range | undefined, period: { from: string; to: string }): boolean {
+/**
+ * 読みたい期間。
+ * refreshBeforeがあれば、それより後の時点までを読む。
+ */
+export type Months = { from: string; to: string; refreshBefore?: string };
+
+/** 期間の最初の月から、期間の終わりとrefreshBeforeより後までを、読み終えているか。 */
+export function isCovered(
+  range: Range | undefined,
+  { from, to, refreshBefore = "" }: Months,
+): boolean {
   return (
-    range !== undefined && range.from <= period.from && `${nextMonth(period.to)}-01` <= range.readAt
+    range !== undefined &&
+    range.from <= from &&
+    `${nextMonth(to)}-01` <= range.readAt &&
+    refreshBefore <= range.readAt
   );
 }
 

@@ -22,19 +22,24 @@ export async function crawlDevTo({
   db,
   client,
   scope,
+  refreshBefore = "",
   now = () => new Date(),
 }: {
   db: DatabaseSync;
   client: Client;
   scope: FetchScope;
+  /** この日時より前に読んだものを読み直す。 */
+  refreshBefore?: string;
   now?: () => Date;
 }): Promise<void> {
   const api = createDevToApi(client);
   const failed = await runUnits(db, {
     label: scope.tags ? "dev.toのタグ" : "dev.toの日",
     unread: scope.tags
-      ? unreadNamed(db, "tag", scope.tags, monthRound(now()))
-      : unreadNamed(db, "day", daysInMonths(scope.from, scope.to).toReversed()),
+      ? unreadNamed(db, "tag", scope.tags, monthRound(now(), refreshBefore))
+      : unreadNamed(db, "day", daysInMonths(scope.from, scope.to).toReversed(), {
+          startedAt: refreshBefore,
+        }),
     concurrency: 1,
     now,
     fetch: ({ kind, name }) => (kind === "tag" ? api.tagged(name) : api.day(name)),

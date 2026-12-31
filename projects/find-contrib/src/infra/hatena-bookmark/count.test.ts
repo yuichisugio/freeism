@@ -93,8 +93,18 @@ function fakeHatena(respond = (_nth: number, urls: string[]): Response => counts
   return { client, requests };
 }
 
-const count = (hatena: ReturnType<typeof fakeHatena>) =>
-  countBookmarks({ db, articleDatabase, client: hatena.client, range: RANGE, now: () => NOW });
+const count = (
+  hatena: ReturnType<typeof fakeHatena>,
+  { now = NOW, refreshBefore }: { now?: Date; refreshBefore?: string } = {},
+) =>
+  countBookmarks({
+    db,
+    articleDatabase,
+    client: hatena.client,
+    range: RANGE,
+    refreshBefore,
+    now: () => now,
+  });
 
 const saved = () =>
   db
@@ -107,6 +117,20 @@ const saved = () =>
 // --------------------------------------------------
 
 describe("countBookmarks", () => {
+  it("読み直しでは、日時より前に読んだ件数だけを、もう一度読む", async () => {
+    addArticle(1);
+    await count(fakeHatena());
+    const options = {
+      now: new Date("2027-01-10T00:00:00Z"),
+      refreshBefore: "2027-01-05T00:00:00.000Z",
+    };
+    const more = (_nth: number, urls: string[]) =>
+      Response.json(Object.fromEntries(urls.map((url) => [url, 8])));
+    expect(await count(fakeHatena(more), options)).toBe(1);
+    expect(saved()).toMatchObject([{ count: 8 }]);
+    expect(await count(fakeHatena(more), options)).toBe(0);
+  });
+
   it("期間の記事を50件ずつ読み、件数を保存する", async () => {
     addArticle(1, RANGE.since);
     for (let id = 2; id <= 51; id++) addArticle(id);

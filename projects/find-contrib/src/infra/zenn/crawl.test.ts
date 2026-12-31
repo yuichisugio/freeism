@@ -108,14 +108,23 @@ const clientOf = (zenn: { fetch: typeof fetch }) =>
 async function crawl(
   db: DatabaseSync,
   zenn: { fetch: typeof fetch },
-  { topics = [] as string[], topicCount = 1500, client = clientOf(zenn) } = {},
+  {
+    topics = [] as string[],
+    topicCount = 1500,
+    client = clientOf(zenn),
+    now = "2026-12-31T00:00:00Z",
+    months = undefined as { from: string; to: string } | undefined,
+    refreshBefore = undefined as string | undefined,
+  } = {},
 ) {
   await crawlZenn({
     db,
     client,
     topics,
     topicCount,
-    now: () => new Date("2026-12-31T00:00:00Z"),
+    months,
+    refreshBefore,
+    now: () => new Date(now),
   });
 }
 
@@ -654,3 +663,49 @@ function unitOf(url: string): string {
 /** 単位の行を、unitOfと同じ形にする。 */
 unitOf.label = ({ kind, name }: Record<string, unknown>) =>
   `${kind} ${kind === "article" ? String(name).split("/").at(-1) : name}`;
+
+describe("数の読み直し", () => {
+  const october = "2026-10-15T00:00:00Z";
+  const liked = (likes: number) => [
+    article(1, "alice", { liked_count: likes }),
+    article(2, "alice", { liked_count: likes, published_at: october }),
+    article(3, "bob", { liked_count: likes, published_at: october }),
+  ];
+  const likesOf = (db: DatabaseSync) =>
+    rows(db, "SELECT liked_count FROM articles ORDER BY id").map((row) => row.liked_count);
+  const november = {
+    months: { from: "2026-11", to: "2026-11" },
+    now: "2027-01-05T00:00:00Z",
+    refreshBefore: "2027-01-04T00:00:00.000Z",
+  };
+
+  it("月を指定すると、その月に書いた執筆者の記事だけを読み、回には数えない", async () => {
+    const db = open();
+    await crawl(db, fakeZenn(withSitemap({ articles: liked(1) })));
+    const coverage = roundCoverage(db).all;
+
+    const zenn = fakeZenn(withSitemap({ articles: liked(5) }));
+    await crawl(db, zenn, november);
+    expect(zenn.requests).toHaveLength(1);
+    expect(zenn.requests[0]).toContain("username=alice");
+    expect(likesOf(db)).toEqual([5, 5, 1]);
+    expect(roundCoverage(db).all).toEqual(coverage);
+
+    const again = fakeZenn(withSitemap({ articles: liked(9) }));
+    await crawl(db, again, november);
+    expect(again.requests).toEqual([]);
+  });
+
+  it("その月の記事がデータベースになければ、エラーで止まる", async () => {
+    await expect(crawl(open(), fakeZenn({}), november)).rejects.toThrow("--all");
+  });
+
+  it("全体では、同じ月でも新しい回を始めて、すべてを読み直す", async () => {
+    const db = open();
+    const now = "2026-12-20T00:00:00Z";
+    await crawl(db, fakeZenn(withSitemap({ articles: liked(1) })), { now });
+    const options = { refreshBefore: "2026-12-30T00:00:00.000Z" };
+    await crawl(db, fakeZenn(withSitemap({ articles: liked(5) })), options);
+    expect(likesOf(db)).toEqual([5, 5, 5]);
+  });
+});

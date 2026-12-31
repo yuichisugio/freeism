@@ -178,6 +178,8 @@ describe("対象の寄付先", () => {
     ]);
     const babel = target({ repositories: ["babel/babel"] });
     expect(summaryOf(evaluate({ target: babel }))).toEqual(["2026-11 grace babel"]);
+    // URLは寄付先が自分で登録するため、別のOSSのものでないかを確かめられるようにする。
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("https://opencollective.com/babel"));
   });
 
   it("名前もリポジトリも空なら、データベースがなくても、その旨を表示して0件にする", () => {

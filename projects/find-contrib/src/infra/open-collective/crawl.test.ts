@@ -37,7 +37,14 @@ async function crawlAll(
     limit = Infinity,
     names = [],
     now = "2026-12-05T00:00:00Z",
-  }: { period?: Period; limit?: number; names?: string[]; now?: string } = {},
+    refreshBefore,
+  }: {
+    period?: Period;
+    limit?: number;
+    names?: string[];
+    now?: string;
+    refreshBefore?: string;
+  } = {},
 ) {
   const { fetch, requests } = fakeOpenCollective(data);
   const client = createClient({ requestsPerSecond: 1e6, fetch, sleep: async () => {} });
@@ -47,6 +54,7 @@ async function crawlAll(
       client: stopAfter(client, limit),
       period,
       target: names.length > 0 ? target({ openCollective: names }) : undefined,
+      refreshBefore,
       now: () => new Date(now),
     });
   } catch (error) {
@@ -121,7 +129,10 @@ describe("月ごとの取得", () => {
     ]);
     expect(idsOf(db)).toEqual(["first", "last"]);
     expect(requests).toHaveLength(1);
-    expect(donationCoverage(db, null).missing("2026-10", "2026-12")).toEqual(["2026-10", "2026-12"]);
+    expect(donationCoverage(db, null).missing("2026-10", "2026-12")).toEqual([
+      "2026-10",
+      "2026-12",
+    ]);
   });
 
   it("1か月に1,001件以上あれば、続きを読む", async () => {
@@ -142,6 +153,21 @@ describe("月ごとの取得", () => {
     expect(donationCoverage(db, null).missing("2026-09", "2026-11")).toHaveLength(1);
     expect(await crawl(db, donations, { period })).toHaveLength(1);
     expect(idsOf(db)).toEqual(["09", "10", "11"]);
+  });
+
+  it("読み直しでは、指定した月の寄付と、今の管理者だけを読む", async () => {
+    const db = open();
+    const donations = (isRefunded: boolean) => [
+      donation("a", "2026-10-03T00:00:00Z", { isRefunded }),
+      donation("b", "2026-11-03T00:00:00Z", { isRefunded }),
+    ];
+    await crawlAll(db, { donations: donations(false) }, { period: month("2026-10", "2026-11") });
+    const options = { now: "2026-12-20T00:00:00Z", refreshBefore: "2026-12-15T00:00:00.000Z" };
+    const requests = await crawlAll(db, { donations: donations(true) }, options);
+    expect(requests.map(({ name }) => name)).toEqual(["Recipients", "Donations"]);
+    const refunded = db.prepare("SELECT refunded FROM donations ORDER BY id").all();
+    expect(refunded.map((row) => row.refunded)).toEqual([0, 1]);
+    expect(await crawlAll(db, { donations: donations(true) }, options)).toEqual([]);
   });
 
   it("全期間は、最初の寄付がある月から、終わった最後の月まで読む", async () => {
@@ -186,13 +212,21 @@ describe("寄付先を指定した取得", () => {
     const requests = await crawlAll(db, data, { names: ["nixos"] });
     expect(variablesOf(requests, "Rates")).toEqual([
       {
-        requests: [
-          { fromCurrency: "EUR", toCurrency: "USD", date: "2026-11-01T00:00:00.000Z" },
-        ],
+        requests: [{ fromCurrency: "EUR", toCurrency: "USD", date: "2026-11-01T00:00:00.000Z" }],
       },
     ]);
     const cents = db.prepare("SELECT amount_cents AS cents FROM donations ORDER BY created_at");
     expect(cents.all().map((row) => row.cents)).toEqual([1120, 373, 500]);
+  });
+
+  it("レートが分からない通貨があれば、その月を保存せずに止まる", async () => {
+    const db = open();
+    const donations = [toNixos("yen", "2026-11-03T00:00:00Z", 1000, "JPY")];
+    const crawling = crawlAll(db, { donations, recipients: [nixos] }, { names: ["nixos"] });
+    await expect(crawling).rejects.toThrow("JPY");
+    expect(idsOf(db)).toEqual([]);
+    const missing = donationCoverage(db, target({ openCollective: ["nixos"] })).missing;
+    expect(missing("2026-11", "2026-11")).toEqual(["2026-11"]);
   });
 
   it("ない名前があれば、寄付を読む前に、名前を表示して止まる", async () => {
@@ -289,7 +323,12 @@ describe("管理者の取得", () => {
 
   it("読み直していなくなった人を、最後に確かめた月とともに残す", async () => {
     const db = open();
-    const before = [recipient("babel", [["grace", since], ["heidi", since]])];
+    const before = [
+      recipient("babel", [
+        ["grace", since],
+        ["heidi", since],
+      ]),
+    ];
     await crawlAll(db, { recipients: before }, { names: ["babel"] });
     const after = [recipient("babel", [["heidi", "2026-12-20T00:00:00.000Z"]])];
     await crawlAll(db, { recipients: after }, { names: ["babel"], now: "2027-01-05T00:00:00Z" });

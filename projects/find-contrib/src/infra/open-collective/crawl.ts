@@ -24,12 +24,15 @@ export async function crawlOpenCollective({
   client,
   period,
   target,
+  refreshBefore = "",
   now = () => new Date(),
 }: {
   db: DatabaseSync;
   client: Client;
   period: Period;
   target?: Target;
+  /** この日時より前に読んだものを読み直す。 */
+  refreshBefore?: string;
   now?: () => Date;
 }): Promise<void> {
   const names = recipientNames(target);
@@ -39,7 +42,7 @@ export async function crawlOpenCollective({
   const admins = adminUnits(names);
   const failed = await runUnits(db, {
     label: "Open Collectiveの管理者",
-    unread: unreadNamed(db, admins.kind, admins.names, monthRound(now())),
+    unread: unreadNamed(db, admins.kind, admins.names, monthRound(now(), refreshBefore)),
     concurrency: 1,
     now,
     fetch: async ({ name }) =>
@@ -55,7 +58,9 @@ export async function crawlOpenCollective({
   for (const slug of names.length > 0 ? names : [undefined]) {
     const failedMonths = await runUnits(db, {
       label: `Open Collectiveの月${slug ? `（${slug}）` : ""}`,
-      unread: unreadNamed(db, donationKind(slug), monthsBetween(from, to)),
+      unread: unreadNamed(db, donationKind(slug), monthsBetween(from, to), {
+        startedAt: refreshBefore,
+      }),
       concurrency: 1,
       now,
       fetch: ({ name }) => readDonations(client, name, slug),

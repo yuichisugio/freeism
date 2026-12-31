@@ -45,10 +45,12 @@ async function crawl(
     tags,
     limit = Infinity,
     now = "2026-12-05T00:00:00Z",
+    refreshBefore,
   }: {
     tags?: string[];
     limit?: number;
     now?: string;
+    refreshBefore?: string;
   } = {},
 ): Promise<string[]> {
   const { fetch, requests } = fakeDevTo(data);
@@ -58,6 +60,7 @@ async function crawl(
       db,
       client: stopAfter(client, limit),
       scope: tags ? { tags } : month,
+      refreshBefore,
       now: () => new Date(now),
     });
   } catch (error) {
@@ -104,6 +107,17 @@ describe("月のすべての記事", () => {
     expect(idsOf(db)).toHaveLength(30 * 144);
     expect(devToSource.coverage(db).missing("2026-11", "2026-11")).toEqual([]);
     expect(await crawl(db, data)).toEqual([]);
+  });
+
+  it("読み直しでは、月の記事をもう一度読んで、数を新しくする", async () => {
+    const db = open();
+    const articles = (reactions: number) =>
+      manyArticles().map((one) => ({ ...one, public_reactions_count: reactions }));
+    await crawl(db, { articles: articles(1) });
+    const options = { now: "2026-12-05T12:00:00Z", refreshBefore: "2026-12-05T06:00:00.000Z" };
+    await crawl(db, { articles: articles(5) }, options);
+    expect(db.prepare("SELECT * FROM articles").get()).toMatchObject({ liked_count: 5 });
+    expect(await crawl(db, { articles: articles(9) }, options)).toEqual([]);
   });
 
   it("使う項目だけを保存し、説明と表示名を残さない", async () => {
@@ -179,6 +193,10 @@ describe("タグの記事", () => {
     expect(await crawl(db, { articles }, { tags })).toEqual([]);
     const next = await crawl(db, { articles }, { tags, now: "2027-01-01T00:00:00Z" });
     expect(next).toHaveLength(1);
+    const refreshBefore = "2027-01-02T00:00:00.000Z";
+    const refreshed = { tags, now: "2027-01-03T00:00:00Z", refreshBefore };
+    expect(await crawl(db, { articles }, refreshed)).toHaveLength(1);
+    expect(await crawl(db, { articles }, refreshed)).toEqual([]);
   });
 
   it("使えない文字を含むタグは、記事のないタグとして読み終える", async () => {

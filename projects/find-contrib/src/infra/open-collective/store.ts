@@ -30,7 +30,7 @@ export function saveDonations(db: DatabaseSync, donations: Donation[], fetchedAt
   for (const donation of donations) {
     const { fromAccount: donor, toAccount: recipient } = donation;
     upsert(db, "donations", {
-      id: donation.id,
+      id: donation.group,
       created_at: toUtc(donation.createdAt),
       amount_cents: donation.amountInHostCurrency.valueInCents,
       refunded: Number(donation.isRefunded),

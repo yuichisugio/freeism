@@ -1,7 +1,7 @@
 /**
  * 引き継ぎ資料の記事と執筆者のCSVを、そろっている月だけ取り込む。
  *
- * @see ../../../docs/specification/v0.3/main.ja.md 「クラウド環境での全件取得」
+ * @see ../../../docs/specification/v0.3/main.ja.md 「取得済みのデータの取り込み」
  * @see ./import-csv.test.ts
  */
 import type { DatabaseSync } from "node:sqlite";
@@ -9,6 +9,7 @@ import type { DatabaseSync } from "node:sqlite";
 import type { Client } from "../common/client.ts";
 import { readCsv } from "../common/csv.ts";
 import { transaction, upsert } from "../common/database.ts";
+import { MISSING_TOLERANCE, type Row } from "../common/import.ts";
 import { daysBetween, formatMonths, monthsBetween, nextMonth, toUtc } from "../common/period.ts";
 import { finishedMonths } from "../common/units.ts";
 import { createQiitaApi, japaneseDate, type QiitaItem } from "./api.ts";
@@ -16,19 +17,14 @@ import { dayUnits } from "./crawl.ts";
 import { FIRST_MONTH } from "./source.ts";
 import { saveItems } from "./store.ts";
 
-/** 検索の件数より少なくてもよい割合。 */
-const MISSING_TOLERANCE = 0.01;
 /** 1つのトランザクションで保存する記事の数。 */
 const BATCH_SIZE = 1000;
-
-/** CSVの1行。 */
-type Row = Record<string, string>;
 
 /** 記事が、UTCで公開された月を返す。 */
 const monthOf = (article: Row) => toUtc(article.created_at!).slice(0, 7);
 
 /** 記事と執筆者の行を、APIの応答と同じ形にする。 */
-function toItem(article: Row, author: Row): QiitaItem {
+function toItem(article: Row, author: Row, githubName: string | null): QiitaItem {
   return {
     id: article.article_id!,
     url: article.url!,
@@ -47,7 +43,7 @@ function toItem(article: Row, author: Row): QiitaItem {
     user: {
       id: article.username!,
       permanent_id: Number(author.permanent_id),
-      github_login_name: author.github_login_name!,
+      github_login_name: githubName,
     },
   };
 }
@@ -81,15 +77,12 @@ export async function importQiita({
 
   /** 日本時間の日ごとの記事の数。 */
   const countOf = new Map<string, number>();
-  /** プロフィールを読んでいない執筆者の記事がある月。 */
-  const unprofiled = new Set<string>();
   let lastMonth = "";
   for await (const article of readCsv(articles)) {
     const day = japaneseDate(new Date(article.created_at!));
     countOf.set(day, (countOf.get(day) ?? 0) + 1);
     const month = monthOf(article);
     if (month > lastMonth) lastMonth = month;
-    if (authorOf.get(article.username!)?.profile_fetched !== "1") unprofiled.add(month);
   }
 
   const alreadyFinished = new Set(finishedMonths(db));
@@ -97,9 +90,7 @@ export async function importQiita({
   const fetchedMonth = fetchedAt.toISOString().slice(0, 7);
   const csvMonths = monthsBetween(FIRST_MONTH, lastMonth);
   const months = csvMonths.filter((month) => month < fetchedMonth);
-  const candidates = months.filter(
-    (month) => !alreadyFinished.has(month) && !unprofiled.has(month),
-  );
+  const candidates = months.filter((month) => !alreadyFinished.has(month));
 
   /** CSVの件数が、検索の件数に足りているかを返す。 */
   const api = createQiitaApi(client);
@@ -128,9 +119,15 @@ export async function importQiita({
     savedCount += batch.length;
     batch = [];
   };
+  const findGithubName = db.prepare(
+    "SELECT github_username AS name FROM authors WHERE username = ?",
+  );
   for await (const article of readCsv(articles)) {
     if (!complete.has(monthOf(article))) continue;
-    batch.push(toItem(article, authorOf.get(article.username!)!));
+    const author = authorOf.get(article.username!)!;
+    // プロフィールを読んでいない執筆者は、取得のコマンドで分かった名前を消さない。
+    const saved = findGithubName.get(article.username!)?.name as string | null | undefined;
+    batch.push(toItem(article, author, author.github_login_name || (saved ?? null)));
     if (batch.length === BATCH_SIZE) flush();
   }
   flush();
@@ -149,10 +146,6 @@ export async function importQiita({
   console.log(`${savedCount}件の記事を取り込みました。${imported}`);
   const skipped: [string, string[]][] = [
     ["すでに終わっている", months.filter((month) => alreadyFinished.has(month))],
-    [
-      "プロフィールを読んでいない執筆者がいる",
-      months.filter((month) => !alreadyFinished.has(month) && unprofiled.has(month)),
-    ],
     ["CSVの記事が足りない", candidates.filter((month) => !complete.has(month))],
     ["取得した日時に終わっていなかった", csvMonths.filter((month) => month >= fetchedMonth)],
   ];

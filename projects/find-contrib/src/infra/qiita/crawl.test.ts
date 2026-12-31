@@ -35,12 +35,23 @@ const open = () => openDatabase(":memory:", new URL("./schema.sql", import.meta.
 async function crawl(
   db: DatabaseSync,
   data: FakeQiita,
-  { period = month("2011-10"), limit = Infinity }: { period?: Period; limit?: number } = {},
+  {
+    period = month("2011-10"),
+    limit = Infinity,
+    now = NOW,
+    refreshBefore,
+  }: { period?: Period; limit?: number; now?: Date; refreshBefore?: string } = {},
 ): Promise<string[]> {
   const { fetch, requests } = fakeQiita(data);
   const client = createClient({ requestsPerSecond: 1e6, fetch, sleep: async () => {} });
   try {
-    await crawlQiita({ db, client: stopAfter(client, limit), period, now: () => NOW });
+    await crawlQiita({
+      db,
+      client: stopAfter(client, limit),
+      period,
+      refreshBefore,
+      now: () => now,
+    });
   } catch (error) {
     if ((error as Error).message !== "中断") throw error;
   }
@@ -223,6 +234,29 @@ describe("再開と読み直し", () => {
     const db = open();
     await crawl(db, data);
     expect(await crawl(db, data)).toEqual([]);
+  });
+
+  it("読み直しでは、指定した月だけを、途中で止めても続きから読み、数を新しくする", async () => {
+    const db = open();
+    const at = ["2011-10-15T00:00:00Z", "2011-11-15T00:00:00Z"];
+    const items = (likes: number) =>
+      at.map((time, index) => item(String(index), time, { likes_count: likes }));
+    const both = month("2011-10", "2011-11");
+    await crawl(db, { items: items(1) }, { period: both });
+
+    const options = {
+      period: month("2011-10"),
+      now: new Date("2011-12-20T00:00:00Z"),
+      refreshBefore: "2011-12-15T00:00:00.000Z",
+    };
+    const requests = [
+      ...(await crawl(db, { items: items(5) }, { ...options, limit: 10 })),
+      ...(await crawl(db, { items: items(5) }, options)),
+    ];
+    expect(searchedDays(requests)).toEqual(dayUnits("2011-10").map((name) => name.slice(8)));
+    expect(await crawl(db, { items: items(9) }, options)).toEqual([]);
+    const likes = db.prepare("SELECT liked_count AS likes FROM articles ORDER BY published_at");
+    expect(likes.all().map((row) => row.likes)).toEqual([5, 1]);
   });
 
   it("読み直した記事のタグが減っていたら、古いタグを残さない", async () => {
