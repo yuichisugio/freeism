@@ -47,6 +47,21 @@ export function readDatabase(path: string, command: string): DatabaseSync {
 }
 
 // --------------------------------------------------
+// 読む
+// --------------------------------------------------
+
+/**
+ * namesのうち、queryの結果にないものを返す。
+ * queryは、名前の列を1つだけ返すSELECTで、コードに書いたものを渡す。
+ */
+export function namesNotIn(db: DatabaseSync, names: string[], query: string): string[] {
+  return db
+    .prepare(`SELECT value FROM json_each(?) WHERE value NOT IN (${query})`)
+    .all(JSON.stringify(names))
+    .map((row) => row.value as string);
+}
+
+// --------------------------------------------------
 // 書き込む
 // --------------------------------------------------
 

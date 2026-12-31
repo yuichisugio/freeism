@@ -8,7 +8,7 @@ import type { DatabaseSync } from "node:sqlite";
 
 import { itemUrl } from "../../infra/chrome-web-store/api.ts";
 import { fetchCommand } from "../../infra/chrome-web-store/source.ts";
-import { readDatabase } from "../../infra/common/database.ts";
+import { namesNotIn, readDatabase } from "../../infra/common/database.ts";
 import {
   type Period,
   periodLabel,
@@ -96,13 +96,7 @@ function* readExtensions(
  * 削除されたものもあるため、止めない。
  */
 function warnMissingExtensions(db: DatabaseSync, ids: string[]): void {
-  const missing = db
-    .prepare(
-      `SELECT value FROM json_each(?)
-       WHERE value NOT IN (SELECT id FROM items WHERE type = 'extension')`,
-    )
-    .all(JSON.stringify(ids))
-    .map((row) => row.value as string);
+  const missing = namesNotIn(db, ids, "SELECT id FROM items WHERE type = 'extension'");
   if (missing.length === 0) return;
   console.log(`chromeExtensionsに、公開中の拡張機能ではないIDがあります: ${missing.join("、")}`);
 }

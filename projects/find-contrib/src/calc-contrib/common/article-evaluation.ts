@@ -13,7 +13,7 @@ import { parseArgs } from "node:util";
 
 import type { ArticleSource } from "../../infra/common/article-source.ts";
 import { CommandError } from "../../infra/common/command.ts";
-import { databasePath, readDatabase } from "../../infra/common/database.ts";
+import { databasePath, namesNotIn, readDatabase } from "../../infra/common/database.ts";
 import {
   parsePeriod,
   type Period,
@@ -51,10 +51,7 @@ export type ArticleEvaluation = {
  * 名前の間違いに気づけるようにするもので、本当に0件のこともあるため、止めない。
  */
 function warnEmptyTopics(db: DatabaseSync, topics: string[], topicItem: string): void {
-  const empty = db
-    .prepare("SELECT value FROM json_each(?) WHERE value NOT IN (SELECT topic FROM article_topics)")
-    .all(JSON.stringify(topics))
-    .map((row) => row.value as string);
+  const empty = namesNotIn(db, topics, "SELECT topic FROM article_topics");
   if (empty.length === 0) return;
   console.log(`${topicItem}に、記事が1件もない名前があります: ${empty.join("、")}`);
 }
