@@ -20,6 +20,7 @@ import { namedCoverage, roundCoverage } from "../../infra/common/units.ts";
 import type { Contribution } from "../common/contribution.ts";
 import { degree } from "../common/score.ts";
 import config from "./config.json" with { type: "json" };
+import { ratingRatio } from "./rating.ts";
 
 /**
  * 拡張機能1件の貢献。
@@ -30,15 +31,6 @@ export type ExtensionContribution = Contribution & {
   ratingAverage: number | null;
   ratingCount: number;
 };
-
-/**
- * 星の平均を、0から1の割合にする。
- * 評価が少ないうちは、決めた星の数に近い値にする。
- */
-function ratingRatio(average: number, count: number): number {
-  const { rating, ratingCount } = config.extension;
-  return (average * count + rating * ratingCount) / (count + ratingCount) / 5;
-}
 
 /** 期間に公開された拡張機能を、公開した順に読む。 */
 function* readExtensions(

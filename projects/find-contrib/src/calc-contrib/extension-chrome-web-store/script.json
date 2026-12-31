@@ -1,0 +1,80 @@
+{
+  "kind": "score",
+  "target": "people",
+  "name": {
+    "ja": "Chrome拡張機能の作者",
+    "en": "Authors of Chrome extensions"
+  },
+  "summary": {
+    "ja": "拡張機能の利用者と、星の平均",
+    "en": "Users and average rating of extensions"
+  },
+  "axis": {
+    "ja": "指定OSSの発展",
+    "en": "Growth of a specific OSS"
+  },
+  "tools": ["node"],
+  "pointsCsv": true,
+  "ask": {
+    "ja": "評価する拡張機能のID（ChromeウェブストアのURLの末尾にある32文字）",
+    "en": "the IDs of the extensions to evaluate (the 32 characters at the end of the Chrome Web Store URL)"
+  },
+  "steps": [
+    {
+      "name": {
+        "ja": "取得する",
+        "en": "Get the code"
+      },
+      "command": "git clone https://github.com/yuichisugio/freeism.git"
+    },
+    {
+      "name": {
+        "ja": "フォルダを開く",
+        "en": "Open the folder"
+      },
+      "command": "cd freeism/projects/find-contrib"
+    },
+    {
+      "name": {
+        "ja": "道具を入れる",
+        "en": "Install the tools"
+      },
+      "command": "brew install node"
+    },
+    {
+      "name": {
+        "ja": "対象を用意する",
+        "en": "Set the target"
+      },
+      "command": "echo '{\"name\":\"react\",\"chromeExtensions\":[\"fmkadmapgofadopljbjfkapdkoienihi\"]}' > target.json"
+    },
+    {
+      "name": {
+        "ja": "拡張機能を集める",
+        "en": "Collect the extensions"
+      },
+      "command": "node src/infra/chrome-web-store/fetch.ts --all --target target.json"
+    },
+    {
+      "name": {
+        "ja": "計算する",
+        "en": "Calculate"
+      },
+      "command": "node src/calc-contrib/extension-chrome-web-store/main.ts --all --target target.json"
+    }
+  ],
+  "rules": [
+    {
+      "ja": "拡張機能1つの点は、100 × 利用者 ÷ (利用者 + 1,000) × 評価の割合。全部足すと、その作者の点",
+      "en": "Points for one extension = 100 × users ÷ (users + 1,000) × rating ratio. Their sum is the author’s points"
+    },
+    {
+      "ja": "評価の割合：(星の平均 × 評価の件数 + 4 × 10) ÷ (評価の件数 + 10) ÷ 5。評価が少ないうちは、星4に近い値になる",
+      "en": "Rating ratio: (average stars × number of ratings + 4 × 10) ÷ (number of ratings + 10) ÷ 5. With few ratings, it stays close to 4 stars"
+    },
+    {
+      "ja": "公開中の拡張機能だけを数える",
+      "en": "Only published extensions are counted"
+    }
+  ]
+}

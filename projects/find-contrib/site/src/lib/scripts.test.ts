@@ -1,5 +1,5 @@
 import { access, constants, glob, readFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -7,10 +7,12 @@ import { promptOf } from "./prompt.ts";
 import { siteScripts, type Script } from "./scripts.ts";
 
 const packageRoot = fileURLToPath(new URL("../../../", import.meta.url));
-/** script.jsonを置いたフォルダ。 */
+/** script.jsonを置いたフォルダの、src/からのパス。 */
 const folders = (
-  await Array.fromAsync(glob("*/script.json", { cwd: join(packageRoot, "src") }))
+  await Array.fromAsync(glob("{*,calc-contrib/*}/script.json", { cwd: join(packageRoot, "src") }))
 ).map((path) => dirname(path));
+/** 共通の式で採点する評価のフォルダ。 */
+const evaluations = folders.filter((folder) => folder.startsWith("calc-contrib/"));
 
 const text = { ja: expect.stringMatching(/./), en: expect.stringMatching(/^[^ぁ-んァ-ヶ一-龠]+$/) };
 
@@ -18,14 +20,22 @@ const text = { ja: expect.stringMatching(/./), en: expect.stringMatching(/^[^ぁ
 const readScript = async (folder: string) =>
   JSON.parse(await readFile(join(packageRoot, "src", folder, "script.json"), "utf8")) as Script;
 
-describe("src/の直下のスクリプト", () => {
-  it("算出する5つと、発見する1つを置く", async () => {
+describe("script.json", () => {
+  it("算出する12と、詳しく調べる1つ、発見する1つを置く", async () => {
     const kinds = await Promise.all(folders.map(async (folder) => [folder, (await readScript(folder)).kind]));
 
     expect(Object.fromEntries(kinds)).toEqual({
-      "article-writer-contrib": "score",
+      "calc-contrib/answer-stack-overflow": "score",
+      "calc-contrib/article-dev-to": "score",
+      "calc-contrib/article-qiita": "score",
+      "calc-contrib/article-zenn": "score",
+      "calc-contrib/code-github": "score",
+      "calc-contrib/extension-chrome-web-store": "score",
+      "calc-contrib/sponsor-open-collective": "score",
+      "calc-contrib/translation-github": "score",
+      "calc-contrib/vulnerability-github": "score",
       "dependencies-oss-contrib": "score",
-      "github-developer-contrib": "score",
+      "github-developer-contrib": "analyze",
       "github-oss-contrib": "score",
       "oss-contributor-ranking": "score",
       "software-dependencies": "find",
@@ -47,7 +57,7 @@ describe("src/の直下のスクリプト", () => {
       steps: script.steps.map(() => ({ name: text, command: expect.stringMatching(/./) })),
       rules: script.rules.map(() => text),
     });
-    expect(script.rules.length > 0).toBe(script.kind === "score");
+    expect(script.rules.length > 0).toBe(script.kind !== "find");
   });
 
   it.each(folders)("%sの手順は、あるフォルダを開き、あるファイルを動かす", async (folder) => {
@@ -56,16 +66,46 @@ describe("src/の直下のスクリプト", () => {
     const directory = join(packageRoot, opened.replace("cd freeism/projects/find-contrib", ""));
 
     await access(join(packageRoot, "src", folder, "document.md"));
-    const files = commands.flatMap((command) => command.match(/(?<=^| )(\.\/)?[\w-]+\.(sh|json)\b/g) ?? []);
+    const created = commands.flatMap((command) => command.match(/(?<=> )[\w-]+\.json/g) ?? []);
+    const files = commands.flatMap((command) => command.match(/(?<=^| )[\w./-]+\.(sh|json|ts)\b/g) ?? []);
     for (const file of files) {
+      if (created.includes(file)) continue;
       await access(join(directory, file), file.endsWith(".sh") ? constants.X_OK : constants.R_OK);
+    }
+  });
+
+  it.each(evaluations)("%sは、対象のファイルを作り、最後に自分のmain.tsを動かす", async (folder) => {
+    const commands = (await readScript(folder)).steps.map(({ command }) => command);
+
+    expect(commands).toContain("cd freeism/projects/find-contrib");
+    expect(commands.at(-1)).toMatch(new RegExp(`^node src/${folder}/main\\.ts --`));
+    for (const [index, command] of commands.entries()) {
+      if (!command.includes("--target ")) continue;
+      expect(commands.slice(0, index).join("\n")).toContain("> target.json");
+    }
+  });
+
+  it.each(evaluations)("%sの式の要約は、config.jsonの値をすべて使う", async (folder) => {
+    const { rules } = await readScript(folder);
+    const config = JSON.parse(await readFile(join(packageRoot, "src", folder, "config.json"), "utf8")) as Record<
+      string,
+      Record<string, number>
+    >;
+
+    for (const locale of ["ja", "en"] as const) {
+      const numbers = rules.flatMap((rule) => rule[locale].replaceAll(",", "").match(/\d+/g) ?? []);
+      for (const value of Object.values(config).flatMap((one) => Object.values(one))) {
+        expect(numbers, locale).toContain(String(value));
+      }
     }
   });
 });
 
 describe("サイトに載せるスクリプト", () => {
   it("算出するスクリプトを、すべて載せる", async () => {
-    const scripts = await Promise.all(folders.map(async (folder) => ({ folder, ...(await readScript(folder)) })));
+    const scripts = await Promise.all(
+      folders.map(async (folder) => ({ folder: basename(folder), ...(await readScript(folder)) })),
+    );
     const scoring = scripts.filter(({ kind }) => kind === "score");
 
     expect(siteScripts.map(({ folder }) => folder).toSorted()).toEqual(

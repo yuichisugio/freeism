@@ -66,7 +66,7 @@ export function createView(locale: Locale) {
         )}</div></div>`;
       }
       const limit = Math.max(input.limit, Number(value));
-      return html`<div class="field"><label for="${input.key}">${input.label}</label><span class="number"><input id="${input.key}" type="number" inputmode="decimal" min="0" max="${limit}" step="any" value="${value}" data-key="${input.key}"><span>${input.unit}</span></span><input type="range" min="0" max="${limit}" step="${Number.isInteger(value) ? 1 : "any"}" value="${value}" style="--fill:${(Number(value) / limit) * 100}%" data-key="${input.key}" aria-label="${input.label}"></div>`;
+      return html`<div class="field"><label for="${input.key}">${input.label}</label><span class="number"><input id="${input.key}" type="number" inputmode="decimal" min="0" max="${limit}" step="any" value="${value}" data-key="${input.key}"><span>${input.unit}</span></span><input type="range" min="0" max="${limit}" step="${input.step ?? (Number.isInteger(value) ? 1 : "any")}" value="${value}" style="--fill:${(Number(value) / limit) * 100}%" data-key="${input.key}" aria-label="${input.label}"></div>`;
     })}`;
 
   const total = (kind: KindId, values: Values) =>

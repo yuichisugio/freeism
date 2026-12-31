@@ -4,7 +4,7 @@ import type { KindId, Values } from "../lib/kinds.ts";
 import { measure } from "../lib/kinds.ts";
 import { pagePath } from "../lib/links.ts";
 import { speaker, type Locale } from "../lib/locale.ts";
-import type { SiteScript } from "../lib/scripts.ts";
+import { evaluations, SCORING_ID, type SiteScript } from "../lib/scripts.ts";
 import { createView } from "../lib/view.ts";
 
 type Props = { locale: Locale; script: SiteScript; values: Values };
@@ -14,6 +14,7 @@ const say = speaker(locale);
 const view = createView(locale);
 const kind = script.kinds[0] as KindId;
 const { rows } = measure(view.kinds[kind], values);
+const method = evaluations.includes(script) ? SCORING_ID : script.folder;
 ---
 
 {
@@ -33,7 +34,7 @@ const { rows } = measure(view.kinds[kind], values);
   <div class="calc" set:html={String(view.calculation(rows))} />
 </div>
 <p class="rules">
-  <a href={`${pagePath(locale, "method")}#${script.folder}`}
+  <a href={`${pagePath(locale, "method")}#${method}`}
     >{say("計算方法をすべて見る", "See the full method")}</a
   >
 </p>

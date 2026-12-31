@@ -1,26 +1,34 @@
 /**
  * サイトに載せるスクリプトの一覧。
  * 名前と使い方は各フォルダのscript.jsonから読み、ここにはサイトだけで使うものを書く。
+ * @see ../../../docs/specification/v0.3/main.ja.md 載せる評価
  * @see ../../../docs/specification/v0.2/scripts-and-site.ja.md script.json
  * @see ./scripts.test.ts
  */
-import articleWriter from "../../../src/article-writer-contrib/script.json" with { type: "json" };
+import answerStackOverflow from "../../../src/calc-contrib/answer-stack-overflow/script.json" with { type: "json" };
+import articleDevTo from "../../../src/calc-contrib/article-dev-to/script.json" with { type: "json" };
+import articleQiita from "../../../src/calc-contrib/article-qiita/script.json" with { type: "json" };
+import articleZenn from "../../../src/calc-contrib/article-zenn/script.json" with { type: "json" };
+import codeGithub from "../../../src/calc-contrib/code-github/script.json" with { type: "json" };
+import extensionChrome from "../../../src/calc-contrib/extension-chrome-web-store/script.json" with { type: "json" };
+import sponsorOpenCollective from "../../../src/calc-contrib/sponsor-open-collective/script.json" with { type: "json" };
+import translationGithub from "../../../src/calc-contrib/translation-github/script.json" with { type: "json" };
+import vulnerabilityGithub from "../../../src/calc-contrib/vulnerability-github/script.json" with { type: "json" };
 import dependencies from "../../../src/dependencies-oss-contrib/script.json" with { type: "json" };
-import githubDeveloper from "../../../src/github-developer-contrib/script.json" with { type: "json" };
 import githubOss from "../../../src/github-oss-contrib/script.json" with { type: "json" };
 import contributorRanking from "../../../src/oss-contributor-ranking/script.json" with { type: "json" };
 import type { KindId, Values } from "./kinds.ts";
 import type { Text } from "./locale.ts";
 
-/** src/{フォルダ}/script.jsonの形。 */
+/** 各フォルダのscript.jsonの形。 */
 export interface Script {
-  /** 算出か発見。サイトには算出だけを載せる。 */
-  kind: "score" | "find";
+  /** 算出、活動の調査、発見のどれか。サイトには算出だけを載せる。 */
+  kind: "score" | "analyze" | "find";
   target: "people" | "oss";
   name: Text;
   /** 一覧に出す、使う記録。 */
   summary: Text;
-  /** 評価軸の名前。発見のスクリプトにはない。 */
+  /** 評価軸の名前。算出するスクリプトだけが持つ。 */
   axis?: Text;
   tools: string[];
   /** Pointsに登録するCSVを出すか。 */
@@ -49,53 +57,142 @@ export type SiteScript = Script & {
 /** 実際の結果を見せるスクリプトのフォルダ。 */
 export const RANKING_FOLDER = "oss-contributor-ranking";
 
+/** 計算方法のページの、共通の式の見出しのid。 */
+export const SCORING_ID = "scoring";
+
 /** 読み込んだJSONを、script.jsonの形として扱う。 */
 const load = (script: unknown) => script as Script;
 
-/** 一覧に並べる順の、サイトに載せるスクリプト。 */
-export const siteScripts: SiteScript[] = [
+const articleIcon = '<path d="M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19zM13.5 7l3.5 3.5"/>';
+
+/** 共通の式で採点する評価。src/calc-contrib/に置く。 */
+export const evaluations: SiteScript[] = [
   {
-    ...load(githubDeveloper),
-    folder: "github-developer-contrib",
+    ...load(codeGithub),
+    folder: "code-github",
     icon: '<circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 7.5v9M18 10.5c0 4-6 3-11 6.5"/>',
-    kinds: ["commit", "pull", "review", "issue", "star", "sponsor"],
+    kinds: ["pull_request", "direct_commit", "review", "completed_issue", "discussion_answer"],
     examples: [
+      {
+        name: "alice",
+        deeds: [
+          { kind: "pull_request", values: { count: 3 } },
+          { kind: "direct_commit", values: { count: 1 } },
+        ],
+      },
       {
         name: "bob",
         deeds: [
-          { kind: "issue", values: { letters: 200, good: 5, state: "CLOSED_COMPLETED", day: 240 } },
-          { kind: "review", values: { letters: 100, lines: 20, good: 1, wait: 1, day: 251 } },
+          { kind: "review", values: { count: 4 } },
+          { kind: "completed_issue", values: { count: 1 } },
         ],
       },
-      {
-        name: "alice",
-        deeds: [
-          { kind: "commit", values: { letters: 40, lines: 30, day: 249 } },
-          { kind: "pull", values: { letters: 60, good: 3, day: 250 } },
-        ],
-      },
-      { name: "carol", deeds: [{ kind: "star", values: { day: 260 } }] },
+      { name: "carol", deeds: [{ kind: "discussion_answer", values: { count: 2 } }] },
     ],
   },
   {
-    ...load(articleWriter),
-    folder: "article-writer-contrib",
-    icon: '<path d="M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19zM13.5 7l3.5 3.5"/>',
-    kinds: ["article"],
+    ...load(translationGithub),
+    folder: "translation-github",
+    icon: '<path d="M4 6h9M8.5 4v2M11 6c-1 4-3.5 6.5-7 8M6 9c1 2.5 3 4 5.5 5M12.5 20l4-9l4 9M14 17h5"/>',
+    kinds: ["translation"],
+    examples: [
+      { name: "erin", deeds: [{ kind: "translation", values: { count: 4 } }] },
+      { name: "alice", deeds: [{ kind: "translation", values: { count: 1 } }] },
+    ],
+  },
+  {
+    ...load(vulnerabilityGithub),
+    folder: "vulnerability-github",
+    icon: '<path d="M12 3l7.5 3v5.5c0 4.5-3 8-7.5 9.5c-4.5-1.5-7.5-5-7.5-9.5V6zM9 12l2.2 2.2L15 10"/>',
+    kinds: ["vulnerability"],
+    examples: [
+      { name: "bob", deeds: [{ kind: "vulnerability", values: { count: 2 } }] },
+      { name: "dave", deeds: [{ kind: "vulnerability", values: { count: 1 } }] },
+    ],
+  },
+  {
+    ...load(articleZenn),
+    folder: "article-zenn",
+    icon: articleIcon,
+    kinds: ["articleZenn"],
     examples: [
       {
         name: "alice",
         deeds: [
-          { kind: "article", values: { likes: 10, marks: 4, letters: 3000, day: 250 } },
-          { kind: "article", values: { likes: 4, marks: 2, letters: 1200, day: 256 } },
+          { kind: "articleZenn", values: { likes: 22, marks: 8 } },
+          { kind: "articleZenn", values: { likes: 4, marks: 2 } },
         ],
       },
-      {
-        name: "erin",
-        deeds: [{ kind: "article", values: { likes: 6, marks: 3, letters: 5000, day: 245 } }],
-      },
+      { name: "erin", deeds: [{ kind: "articleZenn", values: { likes: 8, marks: 2 } }] },
     ],
   },
+  {
+    ...load(articleQiita),
+    folder: "article-qiita",
+    icon: articleIcon,
+    kinds: ["articleQiita"],
+    examples: [
+      {
+        name: "alice",
+        deeds: [
+          { kind: "articleQiita", values: { likes: 7, marks: 2 } },
+          { kind: "articleQiita", values: { likes: 1, marks: 0 } },
+        ],
+      },
+      { name: "carol", deeds: [{ kind: "articleQiita", values: { likes: 3, marks: 3 } }] },
+    ],
+  },
+  {
+    ...load(articleDevTo),
+    folder: "article-dev-to",
+    icon: articleIcon,
+    kinds: ["articleDevTo"],
+    examples: [
+      { name: "erin", deeds: [{ kind: "articleDevTo", values: { likes: 25, marks: 2 } }] },
+      { name: "bob", deeds: [{ kind: "articleDevTo", values: { likes: 3, marks: 0 } }] },
+    ],
+  },
+  {
+    ...load(answerStackOverflow),
+    folder: "answer-stack-overflow",
+    icon: '<path d="M4 5h16v11h-9l-4 4v-4H4zM8 9h8M8 12h5"/>',
+    kinds: ["answer"],
+    examples: [
+      {
+        name: "carol",
+        deeds: [
+          { kind: "answer", values: { votes: 5, accepted: "no" } },
+          { kind: "answer", values: { votes: 2, accepted: "yes" } },
+        ],
+      },
+      { name: "bob", deeds: [{ kind: "answer", values: { votes: 15, accepted: "no" } }] },
+    ],
+  },
+  {
+    ...load(sponsorOpenCollective),
+    folder: "sponsor-open-collective",
+    icon: '<path d="M12 20c-5-3.5-8.5-6.8-8.5-10.8a4.6 4.6 0 0 1 8.5-2.4a4.6 4.6 0 0 1 8.5 2.4c0 4-3.5 7.3-8.5 10.8z"/>',
+    kinds: ["sponsorship"],
+    examples: [
+      { name: "dave", deeds: [{ kind: "sponsorship", values: { dollars: 80 } }] },
+      { name: "erin", deeds: [{ kind: "sponsorship", values: { dollars: 5 } }] },
+    ],
+  },
+  {
+    ...load(extensionChrome),
+    folder: "extension-chrome-web-store",
+    icon: '<path d="M4 8h4.4a2.4 2.4 0 1 1 3.8 0H17v4.4a2.4 2.4 0 1 1 0 3.8V20H4z"/>',
+    kinds: ["extension"],
+    examples: [
+      { name: "alice", deeds: [{ kind: "extension", values: { users: 9000, stars: 4.5, ratings: 90 } }] },
+      { name: "carol", deeds: [{ kind: "extension", values: { users: 1000, stars: 3.2, ratings: 5 } }] },
+    ],
+  },
+];
+
+/** 一覧に並べる順の、サイトに載せるスクリプト。 */
+export const siteScripts: SiteScript[] = [
+  ...evaluations,
   {
     ...load(contributorRanking),
     folder: RANKING_FOLDER,
@@ -137,15 +234,10 @@ export const scriptGroups = [
   { target: "oss", label: { ja: "OSS", en: "OSS" } },
 ].map((group) => ({ ...group, scripts: siteScripts.filter(({ target }) => target === group.target) }));
 
-/**
- * 作業の種類を選んだときに、計算を試すところへ入れる量。
- * 例のない種類は、作られてからの日数だけを使うものなので、決まった日数にする。
- */
+/** 作業の種類を選んだときに、計算を試すところへ入れる量。結果の例から選ぶ。 */
 export function startValues(kind: KindId): Values {
   if (kind === "share") return { commits: 120, pullRequests: 30, issues: 20, ossPoints: 500, activity: 4000 };
-  const example = siteScripts
+  return siteScripts
     .flatMap(({ examples }) => examples.flatMap(({ deeds }) => deeds))
-    .find((deed) => deed.kind === kind);
-
-  return example?.values ?? { day: 260 };
+    .find((deed) => deed.kind === kind)!.values;
 }

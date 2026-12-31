@@ -10,7 +10,8 @@ import { calculate } from "../../src/oss-contributor-ranking/commands/calculate.
 import { exportSite } from "../../src/oss-contributor-ranking/commands/export-site.ts";
 import { formula, noOverrides } from "../../src/oss-contributor-ranking/core/testing.ts";
 import { sampleSnapshot } from "../../src/oss-contributor-ranking/snapshot/sample.ts";
-import { siteScripts } from "./lib/scripts.ts";
+import { scoring } from "./lib/kinds.ts";
+import { evaluations, siteScripts } from "./lib/scripts.ts";
 import { weaknesses } from "./lib/weaknesses.ts";
 
 const execFileAsync = promisify(execFile);
@@ -137,8 +138,29 @@ describe("計算方法", () => {
         expect(en).toContain(weakness.en.title);
       }
       expect(idsOf(en)).toEqual(idsOf(ja));
-      expect(idsOf(ja)).toEqual(expect.arrayContaining(siteScripts.map(({ folder }) => folder)));
       expect(ja).toContain("CC BY-SA 4.0");
+    }
+  });
+
+  it("どのスクリプトのページからも、計算方法の、ある見出しへ行ける", () => {
+    for (const prefix of ["", "en/"]) {
+      const ids = idsOf(html.get(`${prefix}method/index.html`)!);
+      for (const path of scriptPaths) {
+        const link = new RegExp(`href="/${prefix}method/#([^"]+)"`);
+        expect(ids, path).toContain(link.exec(html.get(`${prefix}${path}index.html`)!)?.[1]);
+      }
+    }
+  });
+
+  it("共通の式の表に、9つの評価の満点と基準値と、試すところへのリンクを出す", () => {
+    const table = /<section[^>]*>\s*<h2 id="scoring".*?<\/section>/s.exec(html.get("method/index.html")!)![0];
+    const cells = [...table.matchAll(/<td>([\d,]+)<\/td>/g)].map(([, value]) => Number(value!.replaceAll(",", "")));
+    for (const { folder, kinds } of evaluations) {
+      expect(table).toContain(`href="/scripts/${folder}/"`);
+      for (const id of kinds) {
+        const kind: { max: number; half?: number } = scoring[id as keyof typeof scoring];
+        expect(cells).toEqual(expect.arrayContaining(kind.half ? [kind.max, kind.half] : [kind.max]));
+      }
     }
   });
 

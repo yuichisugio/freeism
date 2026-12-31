@@ -2,12 +2,15 @@
 import Layout from "../../layouts/Layout.astro";
 import { localePaths, pagePath, POINTS_URL } from "../../lib/links.ts";
 import { speaker } from "../../lib/locale.ts";
+import { SCORING_ID } from "../../lib/scripts.ts";
 
 export const getStaticPaths = localePaths;
 
 const { locale } = Astro.props;
 const say = speaker(locale);
-const weaknesses = `${pagePath(locale, "method")}#weaknesses`;
+const method = pagePath(locale, "method");
+const weaknesses = `${method}#weaknesses`;
+const scoring = `${method}#${SCORING_ID}`;
 const cards = [
   {
     title: say("find-contribの役割", "What find-contrib does"),
@@ -26,8 +29,8 @@ const cards = [
   {
     title: say("点の見方", "How to read the points"),
     body: say(
-      `無料主義では、1つの作業を、いくつもの視点から評価します。ここにあるスクリプトは、それぞれが1つの視点です。点の低さは、貢献の小ささを意味しません。違うスクリプトの点は、式が違うので比べられません。粗い部分は、<a href="${weaknesses}">既知の弱点</a>にまとめています。`,
-      `In Freeism, one piece of work is evaluated from many viewpoints. Each script here is one of them. A low score does not mean a small contribution. Points from different scripts cannot be compared, because the formulas differ. The rough parts are listed under <a href="${weaknesses}">known weaknesses</a>.`,
+      `無料主義では、1つの作業を、いくつもの視点から評価します。ここにあるスクリプトは、それぞれが1つの視点です。点の低さは、貢献の小ささを意味しません。<a href="${scoring}">共通の式</a>で採点する評価の点は、足し合わせられます。それ以外のスクリプトの点は、式が違うので比べられません。粗い部分は、<a href="${weaknesses}">既知の弱点</a>にまとめています。`,
+      `In Freeism, one piece of work is evaluated from many viewpoints. Each script here is one of them. A low score does not mean a small contribution. Points from the evaluations with the <a href="${scoring}">shared formula</a> can be added together. Points from the other scripts cannot be compared, because their formulas differ. The rough parts are listed under <a href="${weaknesses}">known weaknesses</a>.`,
     ),
   },
   {

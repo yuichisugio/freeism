@@ -1,5 +1,5 @@
 {
-  "kind": "score",
+  "kind": "analyze",
   "target": "people",
   "name": {
     "ja": "特定のOSSの開発者",
@@ -9,15 +9,11 @@
     "ja": "コミット、レビュー、Issue、スターなど",
     "en": "Commits, reviews, issues, stars, and more"
   },
-  "axis": {
-    "ja": "指定OSSの発展",
-    "en": "Growth of a specific OSS"
-  },
   "tools": [
     "gh",
     "jq"
   ],
-  "pointsCsv": true,
+  "pointsCsv": false,
   "ask": {
     "ja": "評価するリポジトリのURLと、評価する月",
     "en": "the URL of the repository to evaluate and the month"

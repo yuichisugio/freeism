@@ -36,10 +36,10 @@ const answers = [
   },
 ];
 
-/** 流れの例に使う、記事の執筆者の結果。 */
+/** 流れの例に使う、Zennの執筆者の結果。 */
 const kinds = kindsOf(locale);
 const people = siteScripts
-  .find(({ folder }) => folder === "article-writer-contrib")!
+  .find(({ folder }) => folder === "article-zenn")!
   .examples.map(({ name, deeds }) => ({
     name,
     articles: deeds.map(({ kind, values }) => measure(kinds[kind], values)),
@@ -72,10 +72,7 @@ const article = people[0]!.articles[0]!;
               <span>
                 {say(`${name}の記事`, `Article by ${name}`)}
                 <small>
-                  {rows
-                    .slice(0, 3)
-                    .map(({ label, seen }) => say(`${label}${seen}`, `${label} ${seen}`))
-                    .join(say("、", ", "))}
+                  {rows.map(({ seen }) => seen)}
                 </small>
               </span>
             </div>
@@ -86,10 +83,10 @@ const article = people[0]!.articles[0]!;
     <li>
       <h2>{say("2. 点を計算する", "2. Calculate points")}</h2>
       {
-        article.rows.map(({ label, seen, value, sign }) => (
+        article.rows.map(({ label, work, value, sign }) => (
           <div class="line">
             <span>
-              {label} {seen}
+              {label} {work}
             </span>
             <b>
               {sign} {formatNumber(value)}

@@ -1,0 +1,80 @@
+{
+  "kind": "score",
+  "target": "people",
+  "name": {
+    "ja": "Stack Overflowの回答者",
+    "en": "Answerers on Stack Overflow"
+  },
+  "summary": {
+    "ja": "回答の票と、採用されたか",
+    "en": "Votes on answers and whether they were accepted"
+  },
+  "axis": {
+    "ja": "指定OSSの発展",
+    "en": "Growth of a specific OSS"
+  },
+  "tools": ["node"],
+  "pointsCsv": true,
+  "ask": {
+    "ja": "評価するOSSのStack Overflowでのタグ（例：hono）と、評価する月",
+    "en": "the tag of the OSS to evaluate on Stack Overflow (for example, hono) and the month"
+  },
+  "steps": [
+    {
+      "name": {
+        "ja": "取得する",
+        "en": "Get the code"
+      },
+      "command": "git clone https://github.com/yuichisugio/freeism.git"
+    },
+    {
+      "name": {
+        "ja": "フォルダを開く",
+        "en": "Open the folder"
+      },
+      "command": "cd freeism/projects/find-contrib"
+    },
+    {
+      "name": {
+        "ja": "道具を入れる",
+        "en": "Install the tools"
+      },
+      "command": "brew install node"
+    },
+    {
+      "name": {
+        "ja": "対象を用意する",
+        "en": "Set the target"
+      },
+      "command": "echo '{\"name\":\"hono\",\"stackOverflowTags\":[\"hono\"]}' > target.json"
+    },
+    {
+      "name": {
+        "ja": "回答を集める",
+        "en": "Collect the answers"
+      },
+      "command": "node src/infra/stack-overflow/fetch.ts --month 2026-11 --target target.json"
+    },
+    {
+      "name": {
+        "ja": "計算する",
+        "en": "Calculate"
+      },
+      "command": "node src/calc-contrib/answer-stack-overflow/main.ts --month 2026-11 --target target.json"
+    }
+  ],
+  "rules": [
+    {
+      "ja": "採用された回答は50点。ほかの回答は、50 × 票 ÷ (票 + 5)。全部足すと、その人の点",
+      "en": "An accepted answer gets 50 points. Other answers get 50 × votes ÷ (votes + 5). Their sum is the person’s points"
+    },
+    {
+      "ja": "票がマイナスの回答は0点",
+      "en": "An answer with negative votes gets 0 points"
+    },
+    {
+      "ja": "自分の質問への回答は数えない",
+      "en": "Answers to one’s own questions are not counted"
+    }
+  ]
+}

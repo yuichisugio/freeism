@@ -1,0 +1,95 @@
+{
+  "kind": "score",
+  "target": "people",
+  "name": {
+    "ja": "GitHubの開発者",
+    "en": "Developers on GitHub"
+  },
+  "summary": {
+    "ja": "プルリクエスト、レビュー、Issueなど",
+    "en": "Pull requests, reviews, issues, and more"
+  },
+  "axis": {
+    "ja": "指定OSSの発展",
+    "en": "Growth of a specific OSS"
+  },
+  "tools": ["node", "gh"],
+  "pointsCsv": true,
+  "ask": {
+    "ja": "評価するリポジトリ（例：honojs/hono）と、評価する月",
+    "en": "the repository to evaluate (for example, honojs/hono) and the month"
+  },
+  "steps": [
+    {
+      "name": {
+        "ja": "取得する",
+        "en": "Get the code"
+      },
+      "command": "git clone https://github.com/yuichisugio/freeism.git"
+    },
+    {
+      "name": {
+        "ja": "フォルダを開く",
+        "en": "Open the folder"
+      },
+      "command": "cd freeism/projects/find-contrib"
+    },
+    {
+      "name": {
+        "ja": "道具を入れる",
+        "en": "Install the tools"
+      },
+      "command": "brew install node gh"
+    },
+    {
+      "name": {
+        "ja": "ログインする",
+        "en": "Log in"
+      },
+      "command": "gh auth login && export GITHUB_TOKEN=\"$(gh auth token)\""
+    },
+    {
+      "name": {
+        "ja": "対象を用意する",
+        "en": "Set the target"
+      },
+      "command": "echo '{\"name\":\"hono\",\"repositories\":[\"honojs/hono\"]}' > target.json"
+    },
+    {
+      "name": {
+        "ja": "記録を集める",
+        "en": "Collect the records"
+      },
+      "command": "node src/infra/github/fetch.ts --month 2026-11 --target target.json"
+    },
+    {
+      "name": {
+        "ja": "計算する",
+        "en": "Calculate"
+      },
+      "command": "node src/calc-contrib/code-github/main.ts --month 2026-11 --target target.json"
+    }
+  ],
+  "rules": [
+    {
+      "ja": "貢献1件の点は、種類ごとに決まった満点。全部足すと、その人の点",
+      "en": "Each contribution gets the full points of its type. Their sum is the person’s points"
+    },
+    {
+      "ja": "満点：マージされたプルリクエスト100、直接コミット100、レビュー50、完了したIssue30、選ばれた回答30",
+      "en": "Full points: merged pull request 100, direct commit 100, review 50, completed issue 30, chosen answer 30"
+    },
+    {
+      "ja": "直接コミットは、プルリクエストを通らないもの。1人につき、1日を1件とする",
+      "en": "A direct commit is one that did not go through a pull request. One person’s commits in a day count as one"
+    },
+    {
+      "ja": "レビューは、マージされたプルリクエスト1つにつき、1人1件とする",
+      "en": "Reviews count once per person for each merged pull request"
+    },
+    {
+      "ja": "Bot、自分のプルリクエストへのレビュー、自分の質問への回答は数えない",
+      "en": "Bots, reviews of one’s own pull requests, and answers to one’s own questions are not counted"
+    }
+  ]
+}

@@ -1,0 +1,80 @@
+{
+  "kind": "score",
+  "target": "people",
+  "name": {
+    "ja": "Open Collectiveで寄付した人",
+    "en": "Donors on Open Collective"
+  },
+  "summary": {
+    "ja": "1か月に寄付した金額",
+    "en": "The amount donated in a month"
+  },
+  "axis": {
+    "ja": "指定OSSの発展",
+    "en": "Growth of a specific OSS"
+  },
+  "tools": ["node"],
+  "pointsCsv": true,
+  "ask": {
+    "ja": "評価するOSSのOpen Collectiveでの名前（例：babel）と、評価する月",
+    "en": "the name of the OSS to evaluate on Open Collective (for example, babel) and the month"
+  },
+  "steps": [
+    {
+      "name": {
+        "ja": "取得する",
+        "en": "Get the code"
+      },
+      "command": "git clone https://github.com/yuichisugio/freeism.git"
+    },
+    {
+      "name": {
+        "ja": "フォルダを開く",
+        "en": "Open the folder"
+      },
+      "command": "cd freeism/projects/find-contrib"
+    },
+    {
+      "name": {
+        "ja": "道具を入れる",
+        "en": "Install the tools"
+      },
+      "command": "brew install node"
+    },
+    {
+      "name": {
+        "ja": "対象を用意する",
+        "en": "Set the target"
+      },
+      "command": "echo '{\"name\":\"babel\",\"openCollective\":[\"babel\"]}' > target.json"
+    },
+    {
+      "name": {
+        "ja": "寄付を集める（約2分）",
+        "en": "Collect the donations (about 2 minutes)"
+      },
+      "command": "node src/infra/open-collective/fetch.ts --month 2026-11"
+    },
+    {
+      "name": {
+        "ja": "計算する",
+        "en": "Calculate"
+      },
+      "command": "node src/calc-contrib/sponsor-open-collective/main.ts --month 2026-11 --target target.json"
+    }
+  ],
+  "rules": [
+    {
+      "ja": "寄付1件の点は、100 × ドル ÷ (ドル + 20)。全部足すと、その人の点",
+      "en": "Points for one donation = 100 × dollars ÷ (dollars + 20). Their sum is the person’s points"
+    },
+    {
+      "ja": "同じ人から同じ寄付先への、1か月の合計を1件とする",
+      "en": "One person’s donations to the same recipient in a month count as one"
+    },
+    {
+      "ja": "匿名の寄付、登録していない人の寄付、返金された寄付は数えない",
+      "en": "Anonymous donations, donations by unregistered people, and refunded donations are not counted"
+    }
+  ]
+}
