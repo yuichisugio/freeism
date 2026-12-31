@@ -1,0 +1,7 @@
+{
+  "pull_request": { "max": 100 },
+  "direct_commit": { "max": 100 },
+  "review": { "max": 50 },
+  "completed_issue": { "max": 30 },
+  "discussion_answer": { "max": 30 }
+}

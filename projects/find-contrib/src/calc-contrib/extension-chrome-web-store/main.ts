@@ -16,7 +16,7 @@ import { evaluateExtensions } from "./evaluate.ts";
 await runCommand(async () => {
   const { contributions, output } = await runEvaluation(
     new URL("./results/", import.meta.url),
-    { folder: "extension-chrome-web-store", kind: "extension", service: "chrome-web-store" },
+    { folder: "extension-chrome-web-store", kinds: ["extension"], service: "chrome-web-store" },
     evaluateExtensions,
   );
   await writeFile(join(output, "extensions.csv"), extensionsCsv(contributions));

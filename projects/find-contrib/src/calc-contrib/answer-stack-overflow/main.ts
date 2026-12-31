@@ -12,7 +12,7 @@ import { evaluateAnswers } from "./evaluate.ts";
 await runCommand(async () => {
   await runEvaluation(
     new URL("./results/", import.meta.url),
-    { folder: "answer-stack-overflow", kind: "answer", service: "stack-overflow" },
+    { folder: "answer-stack-overflow", kinds: ["answer"], service: "stack-overflow" },
     evaluateAnswers,
   );
 });

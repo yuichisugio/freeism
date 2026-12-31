@@ -12,7 +12,7 @@ import { evaluateSponsorships } from "./evaluate.ts";
 await runCommand(async () => {
   await runEvaluation(
     new URL("./results/", import.meta.url),
-    { folder: "sponsor-open-collective", kind: "sponsorship", service: "open-collective" },
+    { folder: "sponsor-open-collective", kinds: ["sponsorship"], service: "open-collective" },
     evaluateSponsorships,
   );
 });

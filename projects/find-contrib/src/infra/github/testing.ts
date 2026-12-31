@@ -6,8 +6,14 @@
  * @see ./advisories.test.ts
  */
 import type { Actor, Commit, Discussion, Issue, PullRequest, Repository } from "./api.ts";
+import type { DatabaseSync } from "node:sqlite";
+
+import { createClient } from "../common/client.ts";
+import type { Period } from "../common/period.ts";
 import type { Advisory } from "./advisories.ts";
+import { crawlGithub } from "./crawl.ts";
 import type { Connection } from "./progress.ts";
+import type { RepositoryScope } from "./source.ts";
 
 // --------------------------------------------------
 // データの見本
@@ -251,6 +257,18 @@ export function fakeGithub(
     return beforeReply(request, requests.length) ?? Response.json(answer(request));
   };
   return { fetch: send as typeof fetch, requests };
+}
+
+/** 偽のGitHubから、2026年12月5日に、範囲と期間のデータを読む。 */
+export async function crawlFake(
+  db: DatabaseSync,
+  repositories: FakeRepository[],
+  scope: RepositoryScope,
+  period: Period = { all: false, from: "2026-11", to: "2026-11" },
+): Promise<void> {
+  const { fetch } = fakeGithub(repositories);
+  const client = createClient({ requestsPerSecond: 1e6, fetch, sleep: async () => {} });
+  await crawlGithub({ db, client, scope, period, now: () => new Date("2026-12-05T00:00:00Z") });
 }
 
 // --------------------------------------------------
