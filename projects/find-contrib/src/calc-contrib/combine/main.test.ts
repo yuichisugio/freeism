@@ -35,6 +35,13 @@ describe("main.ts", () => {
     expect(run(path)).toEqual({ status: 1, stderr: `${path}がありません。` });
   });
 
+  it("フォルダなら、中のファイルを指定するように案内して終了コード1で終わる", () => {
+    expect(run(directory)).toEqual({
+      status: 1,
+      stderr: `${directory}はフォルダです。中のresult.jsonlを指定してください。`,
+    });
+  });
+
   it("JSONとして読めない行があれば、そのパスを表示して終了コード1で終わる", () => {
     const path = join(directory, "result.jsonl");
     writeFileSync(path, "壊れた行\n");

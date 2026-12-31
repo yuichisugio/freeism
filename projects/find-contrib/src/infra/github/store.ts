@@ -10,6 +10,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { upsert } from "../common/database.ts";
 import {
   type Actor,
+  changesPath,
   isMerged,
   type ListedRepository,
   type Repository,
@@ -106,18 +107,26 @@ export function saveUser(db: DatabaseSync, actor: Actor | null): number | null {
   return id;
 }
 
-/** リポジトリの1ページ分の貢献を保存する。 */
+/**
+ * リポジトリの1ページ分の貢献を保存する。
+ * 翻訳のパスでは、パスのファイルを変えたPRだけを保存する。
+ */
 export function savePage(
   db: DatabaseSync,
   { id, path }: { id: string; path: string },
   page: RepositoryPage,
 ): void {
-  for (const { number, author, mergedAt, mergeCommit, reviews } of page.pullRequests?.nodes ?? []) {
+  for (const pullRequest of page.pullRequests?.nodes ?? []) {
+    const { number, author, mergedAt, mergeCommit, reviews } = pullRequest;
     const key = { repository_id: id, number };
+    if (path !== "") {
+      if (!changesPath(pullRequest, path)) continue;
+      upsert(db, "path_pull_requests", { ...key, path });
+    }
     const author_id = saveUser(db, author);
     const merge_commit_oid = mergeCommit?.oid ?? null;
     upsert(db, "pull_requests", { ...key, author_id, merged_at: mergedAt, merge_commit_oid });
-    for (const review of reviews.nodes) {
+    for (const review of reviews?.nodes ?? []) {
       const reviewer_id = saveUser(db, review.author);
       if (reviewer_id !== null) upsert(db, "reviews", { ...key, reviewer_id });
     }
@@ -135,6 +144,8 @@ export function savePage(
   }
 
   for (const { number, author, answer, answerChosenAt } of page.discussions?.nodes ?? []) {
+    // どの月の点にするかを決められない。
+    if (answerChosenAt === null) continue;
     upsert(db, "discussion_answers", {
       repository_id: id,
       number,
@@ -153,19 +164,13 @@ export function savePage(
        via_pull_request = COALESCE(excluded.via_pull_request, via_pull_request)`,
   );
   for (const commit of page.commits?.nodes ?? []) {
-    const { oid, committedDate: committed_at } = commit;
-    const author_id = saveUser(db, commit.author.user);
-    if (path !== "") {
-      upsert(db, "path_commits", { repository_id: id, path, oid, author_id, committed_at });
-      continue;
-    }
-    const merged = isMerged(commit);
+    const merged = isMerged(commit, page.defaultBranch);
     // 関連するPRを読んでいなければ、前に調べた結果を残す。
     saveCommit.run(
       id,
-      oid,
-      author_id,
-      committed_at,
+      commit.oid,
+      saveUser(db, commit.author.user),
+      commit.committedDate,
       commit.parents.totalCount,
       merged === undefined ? null : Number(merged),
     );
@@ -173,13 +178,14 @@ export function savePage(
 }
 
 /**
- * PRを通ったかを調べていないコミットのうち、PRのマージでできたものに印を付け、残りを返す。
+ * PRのマージでできたコミットに印を付け、PRを通ったかを調べていない残りを返す。
+ * 作成者のアカウントが消えたPRなどは、コミットに関連するPRに出ないため、調べ終えたものにも付ける。
  * 点を付けない、マージコミットと、作者の分からないコミットは返さない。
  */
 export function markMergeCommits(db: DatabaseSync, id: string): string[] {
   db.prepare(
     `UPDATE commits SET via_pull_request = 1
-     WHERE repository_id = ? AND via_pull_request IS NULL
+     WHERE repository_id = ?
        AND oid IN (SELECT merge_commit_oid FROM pull_requests WHERE repository_id = ?)`,
   ).run(id, id);
   return db

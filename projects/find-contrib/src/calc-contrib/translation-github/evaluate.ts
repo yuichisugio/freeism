@@ -1,5 +1,5 @@
 /**
- * github.dbを読んで、翻訳のパスに入ったコミットの点を付ける。
+ * github.dbを読んで、翻訳のパスのファイルを変えたPRを、1人1日1件にまとめて点を付ける。
  *
  * @see ../../../docs/specification/v0.3/main.ja.md 「計算式」「出力」
  * @see ./evaluate.test.ts
@@ -10,13 +10,17 @@ import { type Period, periodLabel, resolveRange } from "../../infra/common/perio
 import type { Target } from "../../infra/common/target.ts";
 import { coverage, fetchCommand, findNamed } from "../../infra/github/source.ts";
 import type { Contribution } from "../common/contribution.ts";
-import { firstCommitOfDay, readRepositoryContributions } from "../common/github.ts";
+import { firstOfDay, readRepositoryContributions } from "../common/github.ts";
 import config from "./config.json" with { type: "json" };
 
-/** 同じ日に2つのパスを変えても1件にするため、パスでは分けない。 */
-const SELECT = firstCommitOfDay(`
-  path_commits WHERE (repository_id, path) IN (
-    SELECT value ->> 'id', value ->> 'path' FROM json_each(:reads)
+const SELECT = firstOfDay(`
+  SELECT repository_id, author_id AS user_id, 'pull/' || number AS path, merged_at AS date
+  FROM pull_requests
+  WHERE merged_at >= :since AND merged_at < :until AND (repository_id, number) IN (
+    SELECT repository_id, number FROM path_pull_requests
+    WHERE (repository_id, path) IN (
+      SELECT value ->> 'id', value ->> 'path' FROM json_each(:reads)
+    )
   )
 `);
 

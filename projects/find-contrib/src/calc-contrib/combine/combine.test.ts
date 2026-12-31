@@ -121,8 +121,8 @@ describe("PointsのCSV", () => {
     );
 
     expect(csv?.trimEnd().split("\n").slice(1)).toEqual([
-      '"https://zenn.example/alice_z","","","","","","",50,"2026-11","calc-contrib"',
-      '"https://qiita.example/alice_q","","","","","","",25,"2026-11","calc-contrib"',
+      '"","","","zenn","","alice_z","",50,"2026-11","calc-contrib"',
+      '"","","","qiita","","alice_q","",25,"2026-11","calc-contrib"',
     ]);
   });
 });

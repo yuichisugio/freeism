@@ -194,7 +194,11 @@ function createKinds(locale: Locale) {
       scoring.discussion_answer,
       say("回答が選ばれた", "Gave the chosen answer"),
     ),
-    translation: approved(scoring.translation, say("翻訳した", "Translated"), dayInput),
+    translation: approved(
+      scoring.translation,
+      say("翻訳のプルリクエストがマージされた", "Got translation pull requests merged"),
+      dayInput,
+    ),
     vulnerability: approved(scoring.vulnerability, say("脆弱性を報告した", "Reported a vulnerability")),
 
     articleZenn: article(scoring.articleZenn, say("いいね", "Likes")),

@@ -24,8 +24,10 @@ async function readAll(paths: string[]): Promise<Contribution[]> {
       if (error instanceof SyntaxError) {
         throw new CommandError(`${path}に、JSONとして読めない行があります。`);
       }
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-        throw new CommandError(`${path}がありません。`);
+      const { code } = error as NodeJS.ErrnoException;
+      if (code === "ENOENT") throw new CommandError(`${path}がありません。`);
+      if (code === "EISDIR") {
+        throw new CommandError(`${path}はフォルダです。中のresult.jsonlを指定してください。`);
       }
       throw error;
     }

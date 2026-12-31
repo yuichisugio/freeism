@@ -9,7 +9,7 @@ import { type Period, periodLabel, resolveRange } from "../../infra/common/perio
 import type { Target } from "../../infra/common/target.ts";
 import { coverage, fetchCommand, findRepositories, parseScope } from "../../infra/github/source.ts";
 import type { Contribution } from "../common/contribution.ts";
-import { firstCommitOfDay, readRepositoryContributions } from "../common/github.ts";
+import { firstOfDay, readRepositoryContributions } from "../common/github.ts";
 import config from "./config.json" with { type: "json" };
 
 type Kind = keyof typeof config;
@@ -25,9 +25,11 @@ const SELECTS: Record<Kind, string> = {
     SELECT repository_id, author_id AS user_id, 'pull/' || number AS path, merged_at AS date
     FROM pull_requests WHERE ${IN_SCOPE} AND ${during("merged_at")}
   `,
-  direct_commit: firstCommitOfDay(
-    `commits WHERE ${IN_SCOPE} AND via_pull_request = 0 AND parent_count < 2`,
-  ),
+  direct_commit: firstOfDay(`
+    SELECT repository_id, author_id AS user_id, 'commit/' || oid AS path, committed_at AS date
+    FROM commits
+    WHERE ${IN_SCOPE} AND ${during("committed_at")} AND via_pull_request = 0 AND parent_count < 2
+  `),
   // 自分のPRへのレビューを除く。
   review: `
     SELECT repository_id, reviewer_id AS user_id, 'pull/' || number AS path, merged_at AS date

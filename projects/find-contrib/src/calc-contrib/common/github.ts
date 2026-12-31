@@ -53,6 +53,21 @@ export function githubContribution({
 }
 
 /**
+ * 1人、1リポジトリ、1日の最初の1件だけにするSELECTを作る。
+ * selectは、readRepositoryContributionsに渡すものと同じ列を返すSELECT。
+ */
+export const firstOfDay = (select: string) => `
+  SELECT repository_id, user_id, path, date
+  FROM (
+    SELECT *, ROW_NUMBER() OVER (
+      PARTITION BY repository_id, user_id, substr(date, 1, 10) ORDER BY date, path
+    ) AS position
+    FROM (${select})
+  )
+  WHERE position = 1
+`;
+
+/**
  * リポジトリの中の貢献を、日時の順に読む。
  * selectは、repository_id、user_id、path（リポジトリのURLに続く部分）、dateを返すSELECT。
  * 対象のファイルがなければ、targetをリポジトリの名前にする。
@@ -96,20 +111,3 @@ export function* readRepositoryContributions(
     });
   }
 }
-
-/**
- * 1人、1リポジトリ、1日の最初のコミットだけにするSELECTを作る。
- * fromは、コミットの表と、絞る条件。
- */
-export const firstCommitOfDay = (from: string) => `
-  SELECT repository_id, author_id AS user_id, 'commit/' || oid AS path, committed_at AS date
-  FROM (
-    SELECT *, ROW_NUMBER() OVER (
-      PARTITION BY repository_id, author_id, substr(committed_at, 1, 10)
-      ORDER BY committed_at, oid
-    ) AS position
-    FROM ${from}
-      AND author_id IS NOT NULL AND committed_at >= :since AND committed_at < :until
-  )
-  WHERE position = 1
-`;

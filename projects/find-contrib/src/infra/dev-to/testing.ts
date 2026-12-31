@@ -16,6 +16,8 @@ export type FakeDevTo = {
   staleness?: (size: number, page: number) => number;
   /** 500を返すタグ。 */
   failing?: string[];
+  /** 使えない文字を含むため、404を返すタグ。 */
+  invalid?: string[];
 };
 
 /** 記事を1件作る。 */
@@ -72,6 +74,8 @@ export function fakeDevTo(data: FakeDevTo): { fetch: typeof fetch; requests: str
     const { pathname, searchParams } = new URL(url);
     if (data.failing?.includes(searchParams.get("tag")!))
       return new Response(null, { status: 500 });
+    if (data.invalid?.includes(searchParams.get("tag")!))
+      return new Response(null, { status: 404 });
     if (!copies.has(url)) copies.set(url, list(searchParams, pathname));
     return Response.json(copies.get(url)!.map(withPrivateFields));
   };

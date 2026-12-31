@@ -80,8 +80,8 @@
       "en": "Full points: merged pull request 100, direct commit 100, review 50, completed issue 30, chosen answer 30"
     },
     {
-      "ja": "直接コミットは、プルリクエストを通らないもの。1人につき、1日を1件とする",
-      "en": "A direct commit is one that did not go through a pull request. One person’s commits in a day count as one"
+      "ja": "直接コミットは、プルリクエストを通らないもの。1人につき、1つのリポジトリの1日を1件とする",
+      "en": "A direct commit is one that did not go through a pull request. One person’s commits to one repository in a day count as one"
     },
     {
       "ja": "レビューは、マージされたプルリクエスト1つにつき、1人1件とする",

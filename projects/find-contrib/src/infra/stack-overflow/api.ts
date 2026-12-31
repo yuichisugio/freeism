@@ -6,6 +6,7 @@
  * @see ./crawl.test.ts
  */
 import type { Client } from "../common/client.ts";
+import { CommandError } from "../common/command.ts";
 import { nextDay } from "../common/period.ts";
 
 const API = "https://api.stackexchange.com/2.3";
@@ -63,6 +64,22 @@ export async function stopReason(response: Response): Promise<string | undefined
     "時間をおいて同じコマンドを動かすと、続きから読みます。\n" +
     "環境変数のSTACK_EXCHANGE_KEYにキーを入れると、1日に10,000回まで読めます。\n" +
     "1年の質問が3万件を超えるタグは、キーがないと、1日の回数では読み終わりません。"
+  );
+}
+
+/**
+ * 別名のタグなら、質問に付いている正式な名前を示すエラーを投げる。
+ * APIは、別名を正式な名前に読み替えて質問を返す。
+ */
+function rejectSynonym(tag: string, questions: Question[]): void {
+  const [first] = questions;
+  if (!first || questions.some(({ tags }) => tags.some((name) => name.toLowerCase() === tag))) {
+    return;
+  }
+  const names = first.tags.filter((name) => questions.every(({ tags }) => tags.includes(name)));
+  throw new CommandError(
+    `Stack Overflowの「${tag}」は、別名のタグです。` +
+      `stackOverflowTagsには、質問に付いている次の名前のうち、正式な名前を書いてください: ${names.join("、")}`,
   );
 }
 
@@ -124,14 +141,19 @@ export function createStackOverflowApi(client: Client, key: string | undefined) 
       return questions;
     },
 
-    /** タグの付いた、その年（UTC）の質問を、すべての回答と一緒に返す。 */
+    /**
+     * タグの付いた、その年（UTC）の質問を、すべての回答と一緒に返す。
+     * tagは、小文字で渡す。
+     */
     async tagged(tag: string, year: number): Promise<Question[]> {
       const range = { from: `${year}-01-01`, to: `${year + 1}-01-01` };
       const questions = new Map<number, Question>();
       for await (const question of listCreated<Question>("/questions", { ...range, tagged: tag })) {
         questions.set(question.question_id, question);
       }
-      return [...questions.values()];
+      const found = [...questions.values()];
+      rejectSynonym(tag, found);
+      return found;
     },
   };
 }

@@ -1,5 +1,5 @@
 /**
- * GitHubの翻訳のパスに入ったコミットを評価するコマンド。
+ * GitHubの翻訳のパスのファイルを変えたPRを評価するコマンド。
  * node src/calc-contrib/translation-github/main.ts --month 2026-11 --target target.json
  *
  * @see ../../../docs/specification/v0.3/main.ja.md 「共通の引数」「出力」

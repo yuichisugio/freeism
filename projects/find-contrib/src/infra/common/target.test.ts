@@ -38,6 +38,13 @@ describe("readTarget", () => {
     },
   );
 
+  it("知らない項目があれば、その名前と使える項目を示してエラーにする", async () => {
+    write('{"name":"hono","keywords":["Hono"],"qiitaTopics":["hono"]}');
+    const reading = readTarget(path);
+    await expect(reading).rejects.toThrow(CommandError);
+    await expect(reading).rejects.toThrow(/知らない項目があります: qiitaTopics\n.*qiitaTags/);
+  });
+
   it.each([
     ["keywords", '[""]'],
     ["zennTopics", '["hono"," \\t　"]'],
@@ -47,6 +54,16 @@ describe("readTarget", () => {
     await expect(reading).rejects.toThrow(CommandError);
     await expect(reading).rejects.toThrow(`${item}に空の文字列があります`);
   });
+
+  it.each(['{"repository":"a/b"}', '{"repository":"a/b","path":" "}', '{"path":"src"}'])(
+    "translationsにrepositoryかpathがなければ、書き方を示してエラーにする: %s",
+    async (translation) => {
+      write(`{"name":"vue","translations":[${translation}]}`);
+      const reading = readTarget(path);
+      await expect(reading).rejects.toThrow(CommandError);
+      await expect(reading).rejects.toThrow("translationsには、repositoryとpathを書いてください");
+    },
+  );
 
   it("JSONとして読めないファイルと、ないファイルはエラーにする", async () => {
     write('{"name":"hono",}');

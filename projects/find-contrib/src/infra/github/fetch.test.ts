@@ -41,6 +41,19 @@ describe("fetch.ts", () => {
   });
 });
 
+describe("fetch-advisories.ts", () => {
+  it("引数を付けると、取得を始めずに終了コード1で終わる", () => {
+    const { GITHUB_TOKEN: _, ...env } = process.env;
+    const advisories = fileURLToPath(new URL("./fetch-advisories.ts", import.meta.url));
+    const { status, stderr } = spawnSync(process.execPath, [advisories, "--month", "2026-11"], {
+      encoding: "utf8",
+      env,
+    });
+    expect(status).toBe(1);
+    expect(stderr).toContain("--month");
+  });
+});
+
 describe("clientOptions", () => {
   const { headers, resumeAt } = clientOptions("test-token", 10);
 

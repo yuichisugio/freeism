@@ -78,6 +78,8 @@
 
 ## Points に登録する
 
+登録する前に、dev.toの規約で認められるかを、運営元へ確認する。
+
 1. `points-1.csv`を、Pointsの直接評価のCSVとして登録する。
 2. `--criterion-id`を省いたときは、登録の前に`evaluationCriterionId`の列へ評価軸のIDを書き入れる。
 

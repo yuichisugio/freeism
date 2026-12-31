@@ -9,6 +9,7 @@ import { stopAfter, target } from "../common/testing.ts";
 import { crawlGithub } from "./crawl.ts";
 import { coverage, findRepositories, type RepositoryScope } from "./source.ts";
 import {
+  associated,
   commit,
   discussion,
   fakeGithub,
@@ -85,7 +86,15 @@ const numbersOf = (db: DatabaseSync, table: string) =>
 
 /** 取得した中身を、すべて返す。 */
 const contentsOf = (db: DatabaseSync) =>
-  ["pull_requests", "reviews", "issues", "discussion_answers", "commits", "path_commits", "users"]
+  [
+    "pull_requests",
+    "reviews",
+    "issues",
+    "discussion_answers",
+    "commits",
+    "path_pull_requests",
+    "users",
+  ]
     .map((table) => rows(db, table))
     .flat();
 
@@ -120,10 +129,8 @@ describe("リポジトリの取得", () => {
         issues: [issue(4, at(4)), issue(5, at(5), { stateReason: "NOT_PLANNED" })],
         discussions: [discussion(6, at(6))],
         commits: [
-          commit("a", at(7), {
-            associatedPullRequests: { nodes: [{ state: "CLOSED" }, { state: "MERGED" }] },
-          }),
-          commit("b", at(8), { associatedPullRequests: { nodes: [{ state: "CLOSED" }] } }),
+          commit("a", at(7), associated("MERGED")),
+          commit("b", at(8), associated("CLOSED")),
           commit("c", at(9), { parents: { totalCount: 2 }, author: { user: null } }),
         ],
       }),
@@ -199,6 +206,23 @@ describe("リポジトリの取得", () => {
     ]);
   });
 
+  it("選ばれた日時のない回答があっても、残りを保存して読み終える", async () => {
+    const db = open();
+    const unknown = discussion(1, at(1), { answerChosenAt: null });
+    await crawl(db, [honojs({ discussions: [unknown, discussion(2, at(2))] })]);
+    expect(numbersOf(db, "discussion_answers")).toEqual([2]);
+    expect(missing(db, "2026-11", "2026-11")).toEqual([]);
+  });
+
+  it("更新の順に並んでいないDiscussionの一覧も、抜けなく読む", async () => {
+    const db = open();
+    const discussions = times(60, (index) => discussion(index, at(index)));
+    const old = "2026-10-05T00:00:00Z";
+    discussions.push(discussion(61, old, { sortedAt: at(61) }));
+    await crawl(db, [honojs({ discussions })]);
+    expect(numbersOf(db, "discussion_answers")).toEqual(times(60, (index) => index));
+  });
+
   it("期間より前に更新されたものが出たら、次のページを読まない", async () => {
     const db = open();
     const old = times(200, (index) => pullRequest(index, "2026-10-05T00:00:00Z"));
@@ -250,31 +274,85 @@ describe("リポジトリの取得", () => {
     await expect(crawling).rejects.toThrow("honojs/none、hono");
     expect(rows(db, "reads")).toEqual([]);
   });
+});
 
-  it("翻訳のパスは、そのパスのコミットだけを読む", async () => {
+// --------------------------------------------------
+// 翻訳のパス
+// --------------------------------------------------
+
+describe("翻訳のパスの取得", () => {
+  const docsWith = (pullRequests: FakeRepository["pullRequests"]) =>
+    repository("vuejs-translations/docs-ja", { pullRequests, commits: [commit("a", at(1))] });
+  const pathScope = (path: string) => ({
+    target: target({ translations: [{ repository: "vuejs-translations/docs-ja", path }] }),
+  });
+
+  it("マージされたPRのうち、パスのファイルを変えたものだけを保存する", async () => {
     const db = open();
-    const docs = repository("vuejs-translations/docs-ja", {
-      pullRequests: [pullRequest(1, at(1))],
-      commits: [
-        commit("a", at(1)),
-        commit("b", at(2), { paths: [".github"] }),
-        commit("c", "2026-10-31T00:00:00Z"),
-      ],
-    });
-    const translations = [{ repository: docs.nameWithOwner, path: "src" }];
-    await crawl(db, [docs], { scope: { target: target({ translations }) } });
-    expect(rows(db, "path_commits")).toEqual([
+    const docs = docsWith([
+      pullRequest(1, at(1), { files: ["package.json", "src/guide/index.md"] }),
+      pullRequest(2, at(2), { files: ["src-old/index.md", "docs/src/index.md"] }),
+      pullRequest(3, "2026-10-05T00:00:00Z"),
+    ]);
+    await crawl(db, [docs], { scope: pathScope("src") });
+    expect(rows(db, "path_pull_requests")).toEqual([
+      { repository_id: docs.id, path: "src", number: 1 },
+    ]);
+    expect(rows(db, "pull_requests")).toEqual([
       {
         repository_id: docs.id,
-        path: "src",
-        oid: "a",
+        number: 1,
         author_id: id("alice"),
-        committed_at: at(1),
+        merged_at: at(1),
+        merge_commit_oid: "merge-1",
       },
     ]);
-    expect([...rows(db, "pull_requests"), ...rows(db, "commits")]).toEqual([]);
+    expect(rows(db, "commits")).toEqual([]);
     expect(coverage(db, [{ id: docs.id, path: "src" }]).missing("2026-11", "2026-11")).toEqual([]);
     expect(coverage(db, [{ id: docs.id, path: "" }]).missing("2026-11", "2026-11")).toHaveLength(1);
+  });
+
+  it("パスには、ファイル、末尾に/のあるフォルダ、リポジトリの全体も書ける", async () => {
+    const docs = docsWith([
+      pullRequest(1, at(1), { files: ["src/index.md"] }),
+      pullRequest(2, at(2), { files: ["src/guide.md"] }),
+      pullRequest(3, at(3), { files: [".github/ci.yml"] }),
+    ]);
+    const found = async (path: string) => {
+      const db = open();
+      await crawl(db, [docs], { scope: pathScope(path) });
+      return numbersOf(db, "path_pull_requests");
+    };
+    expect(await found("src/index.md")).toEqual([1]);
+    expect(await found("src/")).toEqual([1, 2]);
+    expect(await found(".")).toEqual([1, 2, 3]);
+  });
+
+  it("変えたファイルが100件を超えるPRは、パスのファイルが見つかるまで続きを読む", async () => {
+    const db = open();
+    const others = times(150, (index) => `.github/${index}.yml`);
+    const docs = docsWith([
+      pullRequest(1, at(1), { files: [...others, "src/index.md", ...others] }),
+      pullRequest(2, at(2), { files: others }),
+    ]);
+    const requests = await crawl(db, [docs], { scope: pathScope("src") });
+    expect(numbersOf(db, "path_pull_requests")).toEqual([1]);
+    expect(requests.filter(({ operation }) => operation === "Files")).toHaveLength(2);
+  });
+
+  it("読んでいる間に更新されて先頭へ移ったPRも、保存する", async () => {
+    const db = open();
+    const docs = docsWith(times(120, (index) => pullRequest(index, at(index))));
+    await crawl(db, [docs], {
+      scope: pathScope("src"),
+      beforeReply: ({ operation }, count) => {
+        // 2ページ目の先頭になるはずのPRが、更新される。
+        if (operation === "RepositoryPage" && count === 3) {
+          docs.pullRequests[69]!.updatedAt = "2026-12-05T00:00:01Z";
+        }
+      },
+    });
+    expect(numbersOf(db, "path_pull_requests")).toHaveLength(120);
   });
 });
 
@@ -385,7 +463,7 @@ describe("重い応答と失敗", () => {
   const badGateway = () => new Response("<html>", { status: 502 });
 
   describe("コミットに関連するPRを読むと、時間切れになるリポジトリ", () => {
-    const merged = { associatedPullRequests: { nodes: [{ state: "MERGED" }] } };
+    const merged = associated("MERGED");
     const isTooHeavy: Parameters<typeof fakeGithub>[1] = ({ variables }) => {
       if (variables.associated && variables.commits) return badGateway();
     };
@@ -423,6 +501,41 @@ describe("重い応答と失敗", () => {
       });
       expect(missing(db, "2026-10", "2026-11")).toEqual(["2026-10"]);
       expect(rows(db, "commits")).toEqual(november);
+    });
+
+    it("既定のブランチから別のブランチへ出したPRだけを通ったコミットは、直接のコミットとする", async () => {
+      const commits = [
+        commit("released", at(1), associated("MERGED", "dev")),
+        commit("from-fork", at(2), associated("MERGED", "dev", true)),
+        commit("from-branch", at(3), associated("MERGED", "fix")),
+      ];
+      for (const beforeReply of [undefined, isTooHeavy]) {
+        const db = open();
+        await crawl(db, [honojs({ defaultBranch: "dev", commits })], { beforeReply });
+        expect(rows(db, "commits").filter((row) => row.via_pull_request === 0)).toMatchObject([
+          { oid: "released" },
+        ]);
+      }
+    });
+
+    it("関連するPRから分からなくても、PRのマージでできたコミットは、PRを通ったものとする", async () => {
+      const pullRequests = times(2, (index) =>
+        pullRequest(index, at(index), { mergeCommit: { oid: `oid-${index}` } }),
+      );
+      const commits = [
+        // 作成者のアカウントが消えたPRは、関連するPRに出ない。
+        commit("oid-1", at(1)),
+        // devからmasterへまとめて入れたコミットを、devへ戻したもの。
+        commit("oid-2", at(2), associated("MERGED", "dev")),
+        commit("direct", at(3)),
+      ];
+      for (const beforeReply of [undefined, isTooHeavy]) {
+        const db = open();
+        await crawl(db, [honojs({ defaultBranch: "dev", pullRequests, commits })], { beforeReply });
+        expect(rows(db, "commits").filter((row) => row.via_pull_request === 0)).toMatchObject([
+          { oid: "direct" },
+        ]);
+      }
     });
 
     it("点を付けないコミットは、調べない", async () => {

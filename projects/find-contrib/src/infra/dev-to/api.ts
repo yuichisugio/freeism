@@ -138,15 +138,16 @@ export function createDevToApi(client: Client) {
       return [...found.values()];
     },
 
-    /** タグの付いた記事を、全期間から返す。 */
+    /**
+     * タグの付いた記事を、全期間から返す。
+     * 使えない文字を含むタグは404になるため、記事がないものとする。
+     */
     async tagged(tag: string): Promise<DevToArticle[]> {
       const found = new Map<number, DevToArticle>();
       for (let page = 1; ; page++) {
         const query = `tag=${encodeURIComponent(tag)}&per_page=${TAG_PAGE_SIZE}&page=${page}`;
-        const articles = (await client.json<DevToArticle[]>(
-          `${ORIGIN}/api/articles?${query}`,
-          [],
-        ))!;
+        const articles =
+          (await client.json<DevToArticle[]>(`${ORIGIN}/api/articles?${query}`)) ?? [];
         for (const article of articles) found.set(article.id, article);
         if (articles.length < TAG_PAGE_SIZE) return [...found.values()];
       }

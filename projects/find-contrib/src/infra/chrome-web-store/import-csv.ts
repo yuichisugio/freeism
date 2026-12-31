@@ -8,7 +8,7 @@ import type { DatabaseSync } from "node:sqlite";
 
 import { CommandError } from "../common/command.ts";
 import { readCsv } from "../common/csv.ts";
-import { transaction, upsert } from "../common/database.ts";
+import { databasePath, transaction, upsert } from "../common/database.ts";
 import { startRound, type Status } from "../common/units.ts";
 import type { StoreItem } from "./api.ts";
 import { deleteItem, saveItem } from "./store.ts";
@@ -63,7 +63,9 @@ export async function importItems({
   const { startedAt } = startRound(db, fetchedAt);
   if (startedAt > time) {
     throw new CommandError(
-      `CSVより後に始めた取得があるため、取り込みません: ${startedAt}\nfetch.tsで続きを取得してください。`,
+      `CSVより後に始めた取得があるため、取り込みません: ${startedAt}\n` +
+        "fetch.tsで続きを取得してください。\n" +
+        `取得した分を捨ててよければ、次のファイルを消すと取り込めます: ${databasePath("chrome-web-store")}`,
     );
   }
 

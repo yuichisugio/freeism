@@ -445,6 +445,21 @@ describe("crawlZenn", () => {
     expect(roundCoverage(db).all?.to).toBeUndefined();
   });
 
+  it("読めなかった執筆者を、あとの手順で読めれば、回を終える", async () => {
+    const db = open();
+    const zenn = fakeZenn(withSitemap({ articles: [article(1, "alice"), article(2, "bob")] }));
+    let failures = 0;
+    const fetch: typeof globalThis.fetch = async (input, init) => {
+      // 1回目に読むときは、取り直しても失敗し続ける。
+      const isFailing = String(input).includes("username=bob&") && ++failures <= 5;
+      return isFailing ? new Response(null, { status: 500 }) : zenn.fetch(input, init);
+    };
+    await crawl(db, { fetch });
+    expect(failures).toBeGreaterThan(5);
+    expect(unit(db, "author", "bob")).toMatchObject({ status: "done" });
+    expect(roundCoverage(db).all?.to).toBe("2026-11");
+  });
+
   it("記事のある執筆者のGitHub名を保存し、書いていなければnullにする", async () => {
     const db = open();
     const names = ["alice", "bob", "carol", "frozen", "gone"];

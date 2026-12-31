@@ -29,7 +29,7 @@ export type Progress = Range & {
   /** 今読んでいる分を始めた日時。 */
   startedAt: string;
   /**
-   * これより前に更新されたものが出たら止める日時。
+   * この日時より前に更新されたものは、保存しない。
    * 空の文字列なら、最後まで読む。
    */
   updatedSince: string;
@@ -99,9 +99,12 @@ export function catchUp(progress: Progress, now: string): Progress | undefined {
   };
 }
 
-/** 読み終えていない一覧を返す。 */
+/**
+ * 読み終えていない一覧を返す。
+ * 翻訳のパスでは、PRだけを読む。
+ */
 export function pendingConnections(progress: Progress, path: string): Connection[] {
-  const wanted: readonly Connection[] = path === "" ? CONNECTIONS : ["commits"];
+  const wanted: readonly Connection[] = path === "" ? CONNECTIONS : ["pullRequests"];
   return wanted.filter((name) => progress.cursors[name] !== null);
 }
 

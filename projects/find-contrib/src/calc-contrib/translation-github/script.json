@@ -6,8 +6,8 @@
     "en": "Translators of OSS"
   },
   "summary": {
-    "ja": "GitHubの翻訳のフォルダに入ったコミット",
-    "en": "Commits to translation folders on GitHub"
+    "ja": "GitHubの翻訳のフォルダを変えた、マージされたプルリクエスト",
+    "en": "Merged pull requests that change translation folders on GitHub"
   },
   "axis": {
     "ja": "指定OSSの発展",
@@ -72,8 +72,8 @@
   ],
   "rules": [
     {
-      "ja": "1人が1日に入れた翻訳のコミットを1件とし、50点を付ける。全部足すと、その人の点",
-      "en": "One person’s translation commits in a day count as one contribution and get 50 points. Their sum is the person’s points"
+      "ja": "1つのリポジトリで、翻訳のフォルダを変えたプルリクエストがマージされた1日を1件とし、作成者に50点を付ける。全部足すと、その人の点",
+      "en": "Each day on which pull requests that change a translation folder are merged in one repository counts as one contribution, and their author gets 50 points. Their sum is the person’s points"
     },
     {
       "ja": "Botは数えない",

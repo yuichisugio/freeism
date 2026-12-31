@@ -22,14 +22,22 @@ const likes = say("いいね + ブックマーク", "Likes + bookmarks");
 const counted: Record<keyof typeof scoring, [one: string, count?: string]> = {
   pull_request: [say("マージされたプルリクエスト1つ", "One merged pull request")],
   direct_commit: [
-    say("プルリクエストを通さずにコミットした1日", "One day with commits made without a pull request"),
+    say(
+      "1つのリポジトリへ、プルリクエストを通さずにコミットした1日",
+      "One day with commits made to one repository without a pull request",
+    ),
   ],
   review: [
     say("マージされたプルリクエスト1つへのレビュー", "Reviews of one merged pull request"),
   ],
   completed_issue: [say("完了として閉じたIssue1つ", "One issue closed as completed")],
   discussion_answer: [say("解決として選ばれた回答1つ", "One answer chosen as the solution")],
-  translation: [say("翻訳をコミットした1日", "One day with translation commits")],
+  translation: [
+    say(
+      "1つのリポジトリで、翻訳のファイルを変えたプルリクエストがマージされた1日",
+      "One day with merged pull requests that change translation files in one repository",
+    ),
+  ],
   vulnerability: [say("公開された脆弱性の報告1つ", "One published vulnerability report")],
   articleZenn: [oneArticle, likes],
   articleQiita: [oneArticle, likes],
@@ -99,16 +107,16 @@ const rows = evaluations.flatMap(({ folder, kinds, name }) =>
 <p>
   {
     say(
-      "Bot、匿名の寄付、自分のプルリクエストへのレビュー、自分の質問への回答は数えません。",
-      "Bots, anonymous donations, reviews of one’s own pull requests, and answers to one’s own questions are not counted.",
+      "Bot、匿名の寄付、Open Collectiveに登録していない人の寄付、返金された寄付、自分のプルリクエストへのレビュー、自分の質問への回答は数えません。",
+      "Bots, anonymous donations, donations from people not registered on Open Collective, refunded donations, reviews of one’s own pull requests, and answers to one’s own questions are not counted.",
     )
   }
 </p>
 <p>
   {
     say(
-      "点をPointsに登録したり、人の順位を公開したりする前に、Zenn、Qiita、Googleの規約で認められるかを、運営元へ確かめてください。",
-      "Before you register the points in Points or publish a ranking of people, ask Zenn, Qiita and Google whether their terms allow it.",
+      "点をPointsに登録したり、人の順位を公開したりする前に、GitHub、Zenn、Qiita、dev.to、Open Collective、Googleの規約で認められるかを、運営元へ確かめてください。",
+      "Before you register the points in Points or publish a ranking of people, ask GitHub, Zenn, Qiita, dev.to, Open Collective and Google whether their terms allow it.",
     )
   }
 </p>

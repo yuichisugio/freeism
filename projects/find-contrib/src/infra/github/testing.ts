@@ -28,17 +28,29 @@ export function user(login: string, __typename = "User"): Actor {
   return { __typename, login, databaseId };
 }
 
-export type FakePullRequest = Omit<PullRequest, "id" | "reviews"> & { reviewers: (Actor | null)[] };
-export type FakeCommit = Commit & { paths: string[] };
+export type FakePullRequest = Omit<PullRequest, "id" | "reviews" | "files"> & {
+  reviewers: (Actor | null)[];
+  /** 変えたファイルのパス。 */
+  files: string[];
+};
+export type FakeDiscussion = Discussion & {
+  /**
+   * 一覧の並びに使う日時。
+   * 本物の一覧は、更新の日時の順に並んでいないことがある。
+   */
+  sortedAt?: string;
+};
 export type FakeRepository = Repository & {
+  /** 既定のブランチの名前。 */
+  defaultBranch: string;
   pushedAt: string;
   oldNames: string[];
   /** 規約違反などで、見られなくなっているか。 */
   blocked: boolean;
   pullRequests: FakePullRequest[];
   issues: Issue[];
-  discussions: Discussion[];
-  commits: FakeCommit[];
+  discussions: FakeDiscussion[];
+  commits: Commit[];
 };
 
 /** 貢献のないリポジトリを作り、changesの項目を置き換える。 */
@@ -50,6 +62,7 @@ export const repository = (
   nameWithOwner,
   stargazerCount: 100,
   createdAt: "2021-12-14T00:00:00Z",
+  defaultBranch: "main",
   pushedAt: "2026-11-20T00:00:00Z",
   oldNames: [],
   blocked: false,
@@ -72,6 +85,7 @@ export const pullRequest = (
   mergeCommit: { oid: `merge-${number}` },
   author: user("alice"),
   reviewers: [],
+  files: ["src/index.md"],
   ...changes,
 });
 
@@ -89,8 +103,8 @@ export const issue = (number: number, closedAt: string, changes: Partial<Issue> 
 export const discussion = (
   number: number,
   answerChosenAt: string,
-  changes: Partial<Discussion> = {},
-): Discussion => ({
+  changes: Partial<FakeDiscussion> = {},
+): FakeDiscussion => ({
   number,
   answerChosenAt,
   updatedAt: answerChosenAt,
@@ -99,18 +113,22 @@ export const discussion = (
   ...changes,
 });
 
+/** 同じリポジトリのブランチから出した、コミットに関連するPRを作る。 */
+export const associated = (state: string, headRefName = "fix", isCrossRepository = false) => ({
+  associatedPullRequests: { nodes: [{ state, headRefName, isCrossRepository }] },
+});
+
 /** PRを通らないコミットを作る。 */
 export const commit = (
   oid: string,
   committedDate: string,
-  changes: Partial<FakeCommit> = {},
-): FakeCommit => ({
+  changes: Partial<Commit> = {},
+): Commit => ({
   oid,
   committedDate,
   parents: { totalCount: 1 },
   author: { user: user("alice") },
   associatedPullRequests: { nodes: [] },
-  paths: ["src"],
   ...changes,
 });
 
@@ -119,12 +137,13 @@ export const commit = (
 // --------------------------------------------------
 
 /** 新しい順に並べ、afterの続きからsize件を返す。 */
-function newest<T extends { number: number; updatedAt: string }>(
+function newest<T extends { number: number; updatedAt: string; sortedAt?: string }>(
   items: T[],
   size: number,
   after: string | null,
 ) {
-  const key = ({ updatedAt, number }: T) => `${updatedAt} ${String(number).padStart(9, "0")}`;
+  const key = ({ updatedAt, sortedAt = updatedAt, number }: T) =>
+    `${sortedAt} ${String(number).padStart(9, "0")}`;
   const rest = items
     .toSorted((a, b) => key(b).localeCompare(key(a)))
     .filter((item) => after === null || key(item) < after);
@@ -151,7 +170,8 @@ type Variables = ConnectionVariables & {
   search: string;
   size: number;
   after: string | null;
-  path: string | null;
+  /** レビューの代わりに、変えたファイルを読むか。 */
+  files: boolean;
   committedSince: string | null;
   associated: boolean;
 };
@@ -163,10 +183,16 @@ const reviewsOf = (source: FakePullRequest, size: number, after: string | null) 
     after,
   );
 
+const filesOf = (source: FakePullRequest, after: string | null) =>
+  numbered(
+    source.files.map((path) => ({ path, additions: 1 })),
+    100,
+    after,
+  );
+
 function repositoryPage(source: FakeRepository, variables: Variables) {
-  const { size, committedSince, path } = variables;
+  const { size, committedSince } = variables;
   const commits = source.commits
-    .filter(({ paths }) => path === null || paths.includes(path))
     .filter(({ committedDate }) => committedSince === null || committedDate >= committedSince)
     .toSorted((a, b) => b.committedDate.localeCompare(a.committedDate))
     .map(({ associatedPullRequests, ...rest }) =>
@@ -175,16 +201,17 @@ function repositoryPage(source: FakeRepository, variables: Variables) {
   return {
     ...(variables.pullRequests && {
       pullRequests: newest(
-        source.pullRequests.map(({ reviewers: _, ...rest }) => ({
-          ...rest,
-          id: `${source.id} ${rest.number}`,
-          reviews: reviewsOf(
-            source.pullRequests.find((pr) => pr.number === rest.number)!,
-            50,
-            null,
-          ),
-          title: "捨てる題名",
-        })),
+        source.pullRequests.map((pullRequest) => {
+          const { reviewers: _, files: __, ...rest } = pullRequest;
+          return {
+            ...rest,
+            id: `${source.id} ${rest.number}`,
+            ...(variables.files
+              ? { files: filesOf(pullRequest, null) }
+              : { reviews: reviewsOf(pullRequest, 50, null) }),
+            title: "捨てる題名",
+          };
+        }),
         size,
         variables.pullRequestsAfter,
       ),
@@ -197,7 +224,10 @@ function repositoryPage(source: FakeRepository, variables: Variables) {
       defaultBranchRef:
         source.commits.length === 0
           ? null
-          : { target: { history: numbered(commits, size, variables.commitsAfter) } },
+          : {
+              name: source.defaultBranch,
+              target: { history: numbered(commits, size, variables.commitsAfter) },
+            },
     }),
   };
 }
@@ -257,12 +287,19 @@ export function fakeGithub(
       );
       return found ? { data: { repository: found } } : notFound("repository");
     }
-    if (operation === "Reviews") {
+    if (operation === "Reviews" || operation === "Files") {
       const [id, number] = variables.id.split(" ");
       const source = repositories
         .find((candidate) => candidate.id === id)!
         .pullRequests.find((candidate) => candidate.number === Number(number))!;
-      return { data: { node: { reviews: reviewsOf(source, 100, variables.after) } } };
+      return {
+        data: {
+          node:
+            operation === "Files"
+              ? { files: filesOf(source, variables.after) }
+              : { reviews: reviewsOf(source, 100, variables.after) },
+        },
+      };
     }
     const found = repositories.find(({ id }) => id === variables.id);
     if (found?.blocked) return { data: { node: null }, errors: [forbidden] };
@@ -270,7 +307,12 @@ export function fakeGithub(
       const asked = [...query.matchAll(/(\w+): object\(oid: "(.+?)"\)/g)];
       const commits = new Map(found.commits.map((source) => [source.oid, source]));
       return {
-        data: { node: Object.fromEntries(asked.map(([, key, oid]) => [key, commits.get(oid!)])) },
+        data: {
+          node: {
+            defaultBranchRef: { name: found.defaultBranch },
+            ...Object.fromEntries(asked.map(([, key, oid]) => [key, commits.get(oid!)])),
+          },
+        },
       };
     }
     return found ? { data: { node: repositoryPage(found, variables) } } : notFound("node");

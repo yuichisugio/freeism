@@ -76,10 +76,19 @@ const POINTS_HEADER = [
 const pointsLine = (values: (string | number)[]) =>
   `${values.map((value) => (typeof value === "number" ? value : quote(value))).join(",")}\n`;
 
-/** 受取人を指定する、先頭の6列を返す。 */
-function recipientColumns({ service, userId, userUrl }: Contribution): string[] {
+/** Accountsが、ZennとQiitaのプロフィールのURLから読み取れるユーザー名の形。 */
+const READABLE_USERNAME = /^\w[\w.-]*$/;
+
+/**
+ * 受取人を指定する、先頭の6列を返す。
+ * URLは末尾の「/」や大文字だけの違いでも一致しないため、できるだけIDかユーザー名で指定する。
+ */
+function recipientColumns({ service, user, userId, userUrl }: Contribution): string[] {
   if (service === "github") return ["", "", "", "github", userId ?? "", ""];
   if (service === "stack-overflow") return ["", "", "", "stackoverflow", "", userId ?? ""];
+  if ((service === "zenn" || service === "qiita") && READABLE_USERNAME.test(user)) {
+    return ["", "", "", service, "", user];
+  }
   return [userUrl, "", "", "", "", ""];
 }
 

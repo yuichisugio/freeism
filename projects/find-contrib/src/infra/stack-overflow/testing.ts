@@ -8,6 +8,8 @@ import type { Answer, Question } from "./api.ts";
 
 export type FakeStackOverflow = {
   questions: Question[];
+  /** 別名のタグと、正式な名前。 */
+  synonyms?: Record<string, string>;
   /** 1日に使える回数。使い切ると、400を返す。 */
   quota?: number;
   /** 応答に付ける、次の通信まで待つ秒数。 */
@@ -92,7 +94,8 @@ export function fakeStackOverflow(data: FakeStackOverflow): {
       return Response.json({ ...page(answers, params), ...backoff });
     }
     const ids = /^\/2\.3\/questions\/([\d;]+)$/.exec(pathname)?.[1]?.split(";").map(Number);
-    const tag = params.get("tagged");
+    const written = params.get("tagged");
+    const tag = data.synonyms?.[written!] ?? written;
     const found = data.questions.filter((source) =>
       ids ? ids.includes(source.question_id) : source.tags.includes(tag!),
     );

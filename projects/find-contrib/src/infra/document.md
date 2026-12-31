@@ -99,6 +99,7 @@
 ## 取得済みのCSVを取り込む
 
 引き継ぎ資料のCSVを取り込むと、その分の取得を省ける。
+取り込みは、`fetch.ts`で取得を始める前に行う。始めたあとに取り込むと、Qiitaは、途中まで読んだ月の数がCSVの古い数に戻る。Chromeウェブストアは取り込めないため、取得した分を捨ててよければ、`src/infra/chrome-web-store/results/chrome-web-store.db`を消してから取り込む。
 
 Qiitaは、`--fetched-at`に、CSVの中身を取得した日時を渡す。
 
@@ -127,6 +128,8 @@ node src/infra/chrome-web-store/import.ts --items items_basic.csv --unavailable 
 Qiitaで1時間の回数を使い切ると、続きを読める時刻を表示して、自動で待つ。
 GitHubで1時間の点数を使い切ったときも、戻る時刻まで自動で待つ。
 Stack Overflowで1日の回数を使い切ると、理由を表示して止まる。翌日に同じコマンドを動かすと、残りを読む。
+失敗の表示には`STACK_EXCHANGE_KEY`の値が入ることがあるため、Issueなどに貼るときは消す。
+大きな書き込みの途中で強制終了すると、評価が`attempt to write a readonly database`で終わることがある。同じ取得のコマンドを動かすと直る。
 制限と失敗の扱いは、仕様書の[共通の決まり](../../docs/specification/v0.3/main.ja.md#共通の決まり)にある。
 
 ## 見られなかった件数が多すぎるとき
@@ -159,10 +162,11 @@ sqlite3 src/infra/zenn/results/zenn.db "UPDATE units SET status = NULL, fetched_
 | Chrome拡張機能の利用者数など                    | `src/infra/chrome-web-store/results/chrome-web-store.db` |
 | GitHubの、開き直されたIssueと、取り消された回答 | `src/infra/github/results/github.db`                     |
 
-Zennは、最後まで終わった取得を始めた月（UTC）より後の月に同じコマンドを動かすと、ファイルを消さなくても全体（約6時間）を読み直す。
+Zennは、最後まで終わった取得を始めた月（UTC）より後の月に同じコマンドを動かすと、ファイルを消さなくても全体（約6時間）を読み直す。そのときも、消された記事と外されたトピックは残るため、除きたいときはファイルを消す。
 Chromeウェブストアも同じで、全体（約8時間半）を読み直す。`--target`を付けたときは、今の月（UTC）にまだ読んでいない拡張機能だけを読む。
 月をまたいで終わった取得のあとに同じコマンドを動かしたときも、全体を読み直す。
 dev.toとStack Overflowは、`--target`を付けると、今の月（UTC）にまだ読んでいないタグを読み直す。
+dev.toは、前に読んでから1日ほど空けて読み直す。同じURLの古い応答がしばらく返り、先月末の記事が抜けることがあるため。
 月を指定して読んだ分は、Qiita、dev.to、Stack Overflow、Open Collectiveのどれも、読み直さない。
 はてなブックマークは、件数のある記事を読み直さない。
 GitHubは、後の月を指定すると、前に読んだ時点からあとの分だけを読み足す。スター数の一覧と脆弱性の報告は、今の月（UTC）に読んでいなければ読み直す。

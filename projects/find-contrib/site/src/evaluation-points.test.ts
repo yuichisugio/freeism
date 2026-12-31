@@ -78,12 +78,13 @@ const datesOf = ({ values }: Person) =>
     (_, index) => `2026-11-${String(index + 1).padStart(2, "0")}T01:00:00Z`,
   );
 
-/** 1日に2回ずつコミットする。 */
+/** 1日に2回ずつの日時を返す。 */
+const twiceADay = (person: Person) =>
+  datesOf(person).flatMap((date) => [date, date.replace("T01", "T02")]);
+
 const commitsOf = (person: Person) =>
-  datesOf(person).flatMap((date) =>
-    [date, date.replace("T01", "T02")].map((time) =>
-      commit(`${person.name}-${time}`, time, { author: { user: user(person.name) } }),
-    ),
+  twiceADay(person).map((time) =>
+    commit(`${person.name}-${time}`, time, { author: { user: user(person.name) } }),
   );
 
 /** 保存した記事に、はてなブックマークの数を付ける。 */
@@ -132,13 +133,12 @@ const seeds: Record<string, Seed> = {
 
   "translation-github": ({ open, people }) => {
     const docs = { repository: "vuejs-translations/docs-ja", path: "src" };
-    return crawlFake(
-      open("github"),
-      [repository(docs.repository, { commits: people.flatMap(commitsOf) })],
-      {
-        target: target({ translations: [docs] }),
-      },
-    );
+    const pullRequests = people
+      .flatMap((person) => twiceADay(person).map((date) => ({ date, author: user(person.name) })))
+      .map(({ date, author }, index) => pullRequest(index + 1, date, { author }));
+    return crawlFake(open("github"), [repository(docs.repository, { pullRequests })], {
+      target: target({ translations: [docs] }),
+    });
   },
 
   "vulnerability-github": ({ open, people }) => {

@@ -11,7 +11,8 @@ import { target } from "../../infra/common/testing.ts";
 import {
   commit,
   crawlFake,
-  type FakeCommit,
+  type FakePullRequest,
+  pullRequest,
   repository,
   user,
 } from "../../infra/github/testing.ts";
@@ -40,25 +41,41 @@ const translationsIn = (...paths: string[]) =>
   target({ name: "vue", translations: paths.map((path) => ({ repository: docs, path })) });
 const vue = translationsIn("src");
 
-const add = (commits: FakeCommit[], scope = vue) =>
-  crawlFake(db, [repository(docs, { commits })], { target: scope });
+const add = (pullRequests: FakePullRequest[], scope = vue) =>
+  crawlFake(
+    db,
+    [
+      repository(docs, {
+        pullRequests,
+        // 原文から取り込んだコミットと、PRをマージしたコミット。
+        commits: [
+          commit("upstream", "2026-11-02T00:00:00Z", { author: { user: user("evan") } }),
+          commit("merge", "2026-11-03T00:00:00Z", {
+            parents: { totalCount: 2 },
+            author: { user: user("maintainer") },
+          }),
+        ],
+      }),
+    ],
+    { target: scope },
+  );
 const evaluate = (changes: Partial<Parameters<typeof evaluateTranslations>[0]> = {}) =>
   evaluateTranslations({ database, period: november, target: vue, ...changes });
-const oidsOf = ({ contributions }: ReturnType<typeof evaluate>) =>
-  contributions.map(({ url }) => url.split("/").at(-1));
+const numbersOf = ({ contributions }: ReturnType<typeof evaluate>) =>
+  contributions.map(({ url }) => Number(url.split("/").at(-1)));
 
 describe("翻訳の評価", () => {
-  it("翻訳のパスのコミットを、1人1日1件、50点とする", async () => {
-    const merged = { associatedPullRequests: { nodes: [{ state: "MERGED" }] } };
+  it("翻訳のパスのファイルを変えたPRを、マージされた1日ごとに1人1件、50点とする", async () => {
     await add([
-      commit("second", "2026-11-03T02:00:00Z"),
-      commit("first", "2026-11-03T01:00:00Z", merged),
-      commit("next", "2026-11-04T01:00:00Z"),
-      commit("other-path", "2026-11-05T01:00:00Z", { paths: [".github"] }),
-      commit("bot", "2026-11-05T01:00:00Z", { author: { user: user("renovate[bot]") } }),
+      pullRequest(1, "2026-11-03T01:00:00Z"),
+      pullRequest(2, "2026-11-03T02:00:00Z"),
+      pullRequest(3, "2026-11-03T03:00:00Z", { author: user("bob") }),
+      pullRequest(4, "2026-11-04T00:00:00Z", { files: [".github/ci.yml"] }),
+      pullRequest(5, "2026-11-05T00:00:00Z", { author: user("Copilot", "Bot") }),
+      pullRequest(6, "2026-12-01T00:00:00Z"),
     ]);
     const result = evaluate();
-    expect(oidsOf(result)).toEqual(["first", "next"]);
+    expect(numbersOf(result)).toEqual([1, 3]);
     expect(result.label).toBe("2026-11");
     expect(result.contributions[0]).toEqual({
       kind: "translation",
@@ -68,7 +85,7 @@ describe("翻訳の評価", () => {
       userId: String(user("alice").databaseId),
       userUrl: "https://github.com/alice",
       github: "alice",
-      url: "https://github.com/vuejs-translations/docs-ja/commit/first",
+      url: "https://github.com/vuejs-translations/docs-ja/pull/1",
       date: "2026-11-03T01:00:00Z",
       count: null,
       max: 50,
@@ -77,18 +94,47 @@ describe("翻訳の評価", () => {
     });
   });
 
-  it("同じ日に2つのパスを変えても、1件にする", async () => {
+  it("urlとdateは、その日に最初にマージされた、翻訳のPRのものにする", async () => {
+    await add([
+      pullRequest(1, "2026-11-03T23:59:59Z"),
+      pullRequest(2, "2026-11-03T02:00:00Z"),
+      pullRequest(3, "2026-11-03T01:00:00Z", { files: [".github/ci.yml"] }),
+      pullRequest(4, "2026-11-04T00:00:00Z"),
+    ]);
+    const result = evaluate();
+    expect(numbersOf(result)).toEqual([2, 4]);
+    expect(result.contributions[0]!.date).toBe("2026-11-03T02:00:00Z");
+  });
+
+  it("同じ日でも、リポジトリが違えば別の1件にする", async () => {
+    const both = target({
+      name: "vue",
+      translations: [docs, "vuejs-translations/docs-ko"].map((repository) => ({
+        repository,
+        path: "src",
+      })),
+    });
+    await crawlFake(
+      db,
+      both.translations.map(({ repository: name }, index) =>
+        repository(name, { pullRequests: [pullRequest(index + 1, "2026-11-03T01:00:00Z")] }),
+      ),
+      { target: both },
+    );
+    expect(numbersOf(evaluate({ target: both }))).toEqual([1, 2]);
+  });
+
+  it("2つのパスのファイルを変えたPRも、1件にする", async () => {
     const both = translationsIn("src", "guide");
     await add(
       [
-        commit("both", "2026-11-03T01:00:00Z", { paths: ["src", "guide"] }),
-        commit("guide", "2026-11-03T02:00:00Z", { paths: ["guide"] }),
-        commit("guide-next", "2026-11-04T02:00:00Z", { paths: ["guide"] }),
+        pullRequest(1, "2026-11-03T01:00:00Z", { files: ["src/index.md", "guide/index.md"] }),
+        pullRequest(2, "2026-11-04T01:00:00Z", { files: ["guide/index.md"] }),
       ],
       both,
     );
-    expect(oidsOf(evaluate({ target: both }))).toEqual(["both", "guide-next"]);
-    expect(oidsOf(evaluate())).toEqual(["both"]);
+    expect(numbersOf(evaluate({ target: both }))).toEqual([1, 2]);
+    expect(numbersOf(evaluate())).toEqual([1]);
   });
 
   it("読んでいないパスがあれば、取得のコマンドを表示する", async () => {

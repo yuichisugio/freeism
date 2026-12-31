@@ -205,6 +205,24 @@ describe("タグの回答", () => {
     expect(coverage(db, tagged("bun")).all).toEqual({ from: "", to: "2026-12" });
   });
 
+  it("別名のタグなら、何も保存せずに、質問に付いている名前を示して止まる", async () => {
+    const db = open();
+    const next = [
+      question(40, "2026-01-01T00:00:00Z", { tags: ["next.js", "hono"] }),
+      question(41, "2026-01-02T00:00:00Z", { tags: ["bun", "next.js"] }),
+    ];
+    const crawling = crawl(
+      db,
+      { questions: next, synonyms: { nextjs: "next.js" } },
+      { tags: ["nextjs"] },
+    );
+    await expect(crawling).rejects.toThrow(CommandError);
+    await expect(crawling).rejects.toThrow(
+      /「nextjs」は、別名のタグです。.*正式な名前.*: next\.js$/s,
+    );
+    expect(db.prepare("SELECT * FROM questions").all()).toEqual([]);
+  });
+
   it("ほかのタグの名前が前に付くタグと、混ざらない", async () => {
     const db = open();
     await crawl(db, { questions }, { tags: ["hono"] });

@@ -56,8 +56,8 @@ const sections = Object.entries(rankingSections).filter(([id]) => id !== "lists"
       <p>
         {
           say(
-            "画面の点は、100を超えると整数に、それ以下は小数2桁に丸めています。Pointsに登録するCSVでは、1人の合計を四捨五入して整数にします。",
-            "On screen, points above 100 are rounded to whole numbers and the rest to two decimal places. In the CSV for Points, each person’s total is rounded to a whole number.",
+            "画面の点は、100を超えると整数に、それ以下は小数2桁に丸めています。Pointsに登録するCSVでは、1人の、月と対象ごとの合計を四捨五入して整数にし、0点の行は出しません。",
+            "On screen, points above 100 are rounded to whole numbers and the rest to two decimal places. In the CSV for Points, each person’s total for each month and target is rounded to a whole number, and rows with 0 points are left out.",
           )
         }
       </p>

@@ -105,14 +105,13 @@ CREATE TABLE IF NOT EXISTS commits (
   PRIMARY KEY (repository_id, oid)
 ) STRICT, WITHOUT ROWID;
 
--- 翻訳のパスに入ったコミット。
-CREATE TABLE IF NOT EXISTS path_commits (
+-- 翻訳のパスのファイルを変えたPR。
+-- 作成者とマージした日時は、pull_requestsに入れる。
+CREATE TABLE IF NOT EXISTS path_pull_requests (
   repository_id TEXT NOT NULL,
   path TEXT NOT NULL,
-  oid TEXT NOT NULL,
-  author_id INTEGER,
-  committed_at TEXT NOT NULL,
-  PRIMARY KEY (repository_id, path, oid)
+  number INTEGER NOT NULL,
+  PRIMARY KEY (repository_id, path, number)
 ) STRICT, WITHOUT ROWID;
 
 -- 公開された脆弱性の報告。

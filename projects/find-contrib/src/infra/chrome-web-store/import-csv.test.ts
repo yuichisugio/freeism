@@ -167,9 +167,11 @@ describe("importItems", () => {
     expect(rows()).toEqual([{ id: a, users: 9000 }]);
   });
 
-  it("CSVより後に始めた取得があれば、エラーにする", async () => {
+  it("CSVより後に始めた取得があれば、続け方を示してエラーにする", async () => {
     startRound(db, new Date("2026-12-31T00:00:00Z"));
-    await expect(run([BASIC])).rejects.toThrow(CommandError);
+    const importing = run([BASIC]);
+    await expect(importing).rejects.toThrow(CommandError);
+    await expect(importing).rejects.toThrow(/fetch\.ts.*chrome-web-store\.db/s);
     expect(rows()).toEqual([]);
   });
 });

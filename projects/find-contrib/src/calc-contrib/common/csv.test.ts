@@ -57,7 +57,7 @@ describe("pointsCsvs", () => {
     });
     expect(csv).toBe(
       '"recipientProfileUrl","recipientAccountsOrigin","recipientAccountsUserId","recipientProvider","recipientProviderAccountId","recipientProviderUsername","evaluationCriterionId","amount","evaluationAt","memo"\n' +
-        '"https://zenn.dev/alice_z","","","","","","axis",50,"2026-11","article-zenn hono"\n',
+        '"","","","zenn","","alice_z","axis",50,"2026-11","article-zenn hono"\n',
     );
   });
 
@@ -71,9 +71,9 @@ describe("pointsCsvs", () => {
         contribution({ points: 0.4, user: "bob" }),
       ]),
     ).toEqual([
-      '"https://zenn.dev/alice_z","","","","","","",51,"2026-11","article-zenn"',
-      '"https://zenn.dev/alice_z","","","","","","",7,"2026-10","article-zenn"',
-      '"https://zenn.dev/alice_z","","","","","","",8,"2026-11","article-zenn hono"',
+      '"","","","zenn","","alice_z","",51,"2026-11","article-zenn"',
+      '"","","","zenn","","alice_z","",7,"2026-10","article-zenn"',
+      '"","","","zenn","","alice_z","",8,"2026-11","article-zenn hono"',
     ]);
   });
 
@@ -92,6 +92,24 @@ describe("pointsCsvs", () => {
     ).toEqual([
       '"","","","github","123","","",50,"2026-11","article-zenn"',
       '"","","","stackoverflow","","456","",50,"2026-11","article-zenn"',
+    ]);
+  });
+
+  it("ZennとQiitaはユーザー名で、「@」を含むQiitaの名前とほかのサービスはURLで指定する", () => {
+    const user = (service: string, name: string) =>
+      contribution({ service, user: name, userUrl: `https://example.com/${name}` });
+    expect(
+      rows([
+        user("zenn", "alice_z"),
+        user("qiita", "Alice-1"),
+        user("qiita", "alice@github"),
+        user("dev-to", "alice"),
+      ]).map((row) => row.split(",").slice(0, 6).join(",")),
+    ).toEqual([
+      '"","","","zenn","","alice_z"',
+      '"","","","qiita","","Alice-1"',
+      '"https://example.com/alice@github","","","","",""',
+      '"https://example.com/alice","","","","",""',
     ]);
   });
 

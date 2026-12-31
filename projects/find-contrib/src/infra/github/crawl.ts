@@ -205,7 +205,7 @@ function sizedReader(now: () => Date) {
  */
 function pageReader({ client, now }: Context, unit: ReadUnit) {
   const readSized = sizedReader(now);
-  let associated = unit.path === "";
+  let associated = true;
   return (progress: Progress): Promise<RepositoryPage | undefined> => {
     const connections = pendingConnections(progress, unit.path);
     return readSized(
@@ -222,6 +222,7 @@ function pageReader({ client, now }: Context, unit: ReadUnit) {
 /**
  * 読む範囲より前に更新されたものを除き、続きの位置を返す。
  * 除いたものがあれば、その一覧は読み終えたものとする。
+ * Discussionの一覧は、更新の順に並んでいないことがあるため、ページのすべてを除くまで続ける。
  */
 function cutPage(page: RepositoryPage, { updatedSince }: Progress) {
   const cursors: Progress["cursors"] = { commits: null };
@@ -234,8 +235,8 @@ function cutPage(page: RepositoryPage, { updatedSince }: Progress) {
       ({ updatedAt }) => updatedAt >= updatedSince,
     );
     list.nodes = nodes as typeof list.nodes;
-    cursors[name] =
-      nodes.length === count && list.pageInfo.hasNextPage ? list.pageInfo.endCursor : null;
+    const isEnd = name === "discussions" ? nodes.length === 0 : nodes.length < count;
+    cursors[name] = !isEnd && list.pageInfo.hasNextPage ? list.pageInfo.endCursor : null;
   }
   if (page.commits?.pageInfo.hasNextPage) cursors.commits = page.commits.pageInfo.endCursor;
   return cursors;
@@ -289,7 +290,7 @@ async function crawlRepository(context: Context, unit: ReadUnit, months: Months)
       continue;
     }
 
-    const more = path === "" ? catchUp(progress, now().toISOString()) : undefined;
+    const more = catchUp(progress, now().toISOString());
     if (more) {
       progress = more;
       continue;

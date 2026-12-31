@@ -181,6 +181,14 @@ describe("タグの記事", () => {
     expect(next).toHaveLength(1);
   });
 
+  it("使えない文字を含むタグは、記事のないタグとして読み終える", async () => {
+    const db = open();
+    const tags = ["next.js", "hono"];
+    await crawl(db, { articles, invalid: ["next.js"] }, { tags });
+    expect(idsOf(db)).toEqual([1, 2]);
+    expect(await crawl(db, { articles, invalid: ["next.js"] }, { tags })).toEqual([]);
+  });
+
   it("読めないタグがあっても、ほかを読み終えてから、名前を表示して終わる", async () => {
     const db = open();
     const crawling = crawl(db, { articles, failing: ["react"] }, { tags: ["react", "hono"] });

@@ -205,9 +205,11 @@ export async function crawlZenn({
   // --------------------------------------------------
 
   const round = startRound(db, now());
-  // 手順2で失敗した単位は手順3でも試すため、重なりを除いて集める。
   const failed = new Set<string>();
-  /** kindsの単位を読み、失敗した単位を集める。 */
+  /**
+   * kindsの単位を読み、失敗した単位を集める。
+   * 前の手順で失敗した同じ種類の単位も読み直すため、その分は今回の結果に置き換える。
+   */
   const run = async (label: string, kinds: string[]) => {
     const names = await runUnits(db, {
       label,
@@ -217,6 +219,9 @@ export async function crawlZenn({
       fetch: ({ kind, name }: Unit) => readers[kind]!(name),
       save: (_unit, save, fetchedAt) => save(fetchedAt),
     });
+    for (const name of failed) {
+      if (kinds.includes(name.split(" ")[0]!)) failed.delete(name);
+    }
     for (const name of names) failed.add(name);
   };
 

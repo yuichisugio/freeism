@@ -9,6 +9,7 @@ import { openDatabase } from "../../infra/common/database.ts";
 import type { Period } from "../../infra/common/period.ts";
 import { target } from "../../infra/common/testing.ts";
 import {
+  associated,
   commit,
   crawlFake,
   discussion,
@@ -60,7 +61,7 @@ const summary = ({ contributions }: ReturnType<typeof evaluate>) =>
     url.replace("https://github.com/honojs/hono/", ""),
   ]);
 
-const merged = { associatedPullRequests: { nodes: [{ state: "MERGED" }] } };
+const merged = associated("MERGED");
 const by = (login: string, type?: string) => ({ author: user(login, type) });
 
 // --------------------------------------------------
