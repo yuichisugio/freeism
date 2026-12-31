@@ -5,6 +5,7 @@
  * @see ../../../docs/specification/v0.3/main.ja.md 「取得とデータベース」「評価」
  * @see ../article-zenn/evaluate.test.ts
  * @see ../article-qiita/evaluate.test.ts
+ * @see ../article-dev-to/evaluate.test.ts
  */
 import type { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
@@ -17,6 +18,7 @@ import {
   parsePeriod,
   type Period,
   periodArguments,
+  periodLabel,
   periodOptions,
   resolveRange,
   type TimeRange,
@@ -31,7 +33,7 @@ import { accountPerson } from "./ranking.ts";
 export type ArticleEvaluation = {
   source: ArticleSource;
   /** 対象のファイルの、トピックかタグの項目。 */
-  topicItem: "zennTopics" | "qiitaTags";
+  topicItem: "zennTopics" | "qiitaTags" | "devToTags";
   config: { max: number; half: number };
   /**
    * まだ読んでいないトピックを返す。
@@ -153,11 +155,16 @@ export function evaluateArticles(
     target: Target | null;
   },
 ): { contributions: Contribution[]; label: string } {
+  if (target && target[topicItem].length === 0 && target.keywords.length === 0) {
+    console.log(`対象のファイルの${topicItem}とkeywordsが空のため、0件になります。`);
+    return { contributions: [], label: periodLabel(period) };
+  }
+
   const { service, origin } = source;
-  const command = source.fetchCommand(period, { hasTarget: target !== null });
+  const command = source.fetchCommand(period, target);
   const db = readDatabase(database, command);
   try {
-    const { range, label } = resolveRange(period, source.coverage(db), command);
+    const { range, label } = resolveRange(period, source.coverage(db, target), command);
     // 取得と同じく、トピックとタグは小文字で比べる。
     const topics = target?.[topicItem].map((topic) => topic.toLowerCase()) ?? [];
     const unread = unreadTopics(db, topics);
@@ -168,7 +175,8 @@ export function evaluateArticles(
     }
     warnEmptyTopics(db, topics, topicItem);
     if (bookmarkDatabase !== null) {
-      const options = `--service ${service} ${periodArguments(period)}`;
+      const targetOption = target ? " --target {対象のファイル}" : "";
+      const options = `--service ${service} ${periodArguments(period)}${targetOption}`;
       const bookmarkCommand = `node src/infra/hatena-bookmark/fetch.ts ${options}`;
       attachBookmarks(db, bookmarkDatabase, range, bookmarkCommand);
     }
@@ -186,7 +194,7 @@ export async function runArticleEvaluation(
   evaluation: ArticleEvaluation,
   results: URL,
 ): Promise<void> {
-  const { source, topicItem } = evaluation;
+  const { source } = evaluation;
   const { values } = parseArgs({
     options: {
       ...periodOptions,
@@ -195,19 +203,12 @@ export async function runArticleEvaluation(
       "without-bookmarks": { type: "boolean" },
     },
   });
-  const period = parsePeriod(values, new Date());
-  const target = values.target === undefined ? null : await readTarget(values.target);
-
   const { contributions, label } = evaluateArticles(evaluation, {
     database: databasePath(source.service),
     bookmarkDatabase: values["without-bookmarks"] ? null : databasePath("hatena-bookmark"),
-    period,
-    target,
+    period: parsePeriod(values, new Date()),
+    target: values.target === undefined ? null : await readTarget(values.target),
   });
-  if (target && target[topicItem].length === 0 && target.keywords.length === 0) {
-    console.log(`対象のファイルの${topicItem}とkeywordsが空のため、0件になります。`);
-  }
-
   await writeResults(fileURLToPath(results), contributions, {
     folder: `article-${source.service}`,
     kinds: ["article"],

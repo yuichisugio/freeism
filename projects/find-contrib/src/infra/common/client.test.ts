@@ -40,7 +40,10 @@ function setup(
     requestsPerSecond = 10,
     ...options
   }: Partial<
-    Pick<Parameters<typeof createClient>[0], "requestsPerSecond" | "headers" | "resumeAt">
+    Pick<
+      Parameters<typeof createClient>[0],
+      "requestsPerSecond" | "headers" | "resumeAt" | "stopReason"
+    >
   > = {},
 ) {
   const clock = createClock();
@@ -92,6 +95,64 @@ async function run(responses: (() => Response)[]) {
   await client.json(url);
   return { sent };
 }
+
+// --------------------------------------------------
+// GraphQLと、サービスごとの指示
+// --------------------------------------------------
+
+describe("graphql", () => {
+  it("問い合わせと変数をPOSTで送り、dataを返す", async () => {
+    const { client, inits } = setup([reply('{"data":{"count":2}}')]);
+    expect(await client.graphql(url, "query { count }", { month: "2026-11" })).toEqual({
+      count: 2,
+    });
+    expect(inits[0]!.method).toBe("POST");
+    expect(new Headers(inits[0]!.headers).get("content-type")).toBe("application/json");
+    expect(JSON.parse(inits[0]!.body as string)).toEqual({
+      query: "query { count }",
+      variables: { month: "2026-11" },
+    });
+  });
+
+  it("errorsが返ったら取り直し、5回続いたら理由を書いたFetchErrorを投げる", async () => {
+    const failed = reply('{"data":null,"errors":[{"message":"時間切れ"}]}');
+    const { client, sent } = setup([failed, reply('{"data":{"count":2}}')]);
+    expect(await client.graphql(url, "", {})).toEqual({ count: 2 });
+    expect(sent).toEqual([0, 1000]);
+
+    const reading = setup([failed]).client.graphql(url, "", {});
+    await expect(reading).rejects.toThrow(FetchError);
+    await expect(reading).rejects.toThrow("時間切れ");
+  });
+});
+
+describe("サービスごとの指示", () => {
+  it("pauseのあとは、指定した時間だけ次を送らない", async () => {
+    const { client, sent } = setup([ok]);
+    await client.json(url);
+    client.pause(10_000);
+    await client.json(url);
+    expect(sent).toEqual([0, 10_000]);
+  });
+
+  it("stopReasonが理由を返したら、取り直さずに、その文で止まる", async () => {
+    const { client, sent } = setup([reply('{"reason":"使い切りました"}', 400)], {
+      stopReason: async (response) => ((await response.json()) as { reason: string }).reason,
+    });
+    const reading = client.json(url);
+    await expect(reading).rejects.toThrow(CommandError);
+    await expect(reading).rejects.toThrow("使い切りました");
+    expect(sent).toHaveLength(1);
+  });
+
+  it("stopReasonが本文を読んでも、理由を返さなければ取り直す", async () => {
+    const { client, sent } = setup([reply("{}", 400), ok], {
+      stopReason: async (response) => void (await response.json()),
+    });
+    expect(await client.json(url)).toEqual({ a: 1 });
+    expect(sent).toHaveLength(2);
+  });
+});
 
 // --------------------------------------------------
 // 間隔と応答の扱い

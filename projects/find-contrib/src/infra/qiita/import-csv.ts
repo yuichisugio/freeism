@@ -10,9 +10,10 @@ import type { Client } from "../common/client.ts";
 import { readCsv } from "../common/csv.ts";
 import { transaction, upsert } from "../common/database.ts";
 import { formatMonths, monthsBetween, nextMonth, toUtc } from "../common/period.ts";
+import { finishedMonths } from "../common/units.ts";
 import { createQiitaApi, daysBetween, japaneseDate, type QiitaItem } from "./api.ts";
 import { dayUnits } from "./crawl.ts";
-import { finishedMonths, FIRST_MONTH } from "./source.ts";
+import { FIRST_MONTH } from "./source.ts";
 import { saveItems } from "./store.ts";
 
 /** 検索の件数より少なくてもよい割合。 */

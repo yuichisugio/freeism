@@ -5,6 +5,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { CommandError } from "./command.ts";
 import {
   type Coverage,
+  eitherCoverage,
   formatMonths,
   monthsBetween,
   nextMonth,
@@ -108,6 +109,16 @@ describe("resolveRange", () => {
 
   it("終わった月が1つもなければ、全期間の取得を案内する", () => {
     expect(() => resolveRange({ all: true }, finishedMonths(), command)).toThrow(/fetch\.ts/);
+  });
+});
+
+describe("eitherCoverage", () => {
+  it("どちらかで終わった月を足りるとみなし、全期間はタグのものを使う", () => {
+    const tags = finishedMonths("2026-08", "2026-09");
+    const { all, missing } = eitherCoverage(tags, finishedMonths("2026-09", "2026-11"));
+    expect(missing("2026-08", "2026-11")).toEqual(["2026-10"]);
+    expect(all).toEqual({ from: "2026-08", to: "2026-09" });
+    expect(eitherCoverage(finishedMonths(), tags).all).toBeUndefined();
   });
 });
 

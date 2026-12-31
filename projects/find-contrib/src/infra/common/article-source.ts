@@ -4,17 +4,19 @@
  *
  * @see ../zenn/source.ts
  * @see ../qiita/source.ts
+ * @see ../dev-to/source.ts
  */
 import type { DatabaseSync } from "node:sqlite";
 
 import type { Coverage, Period } from "./period.ts";
+import type { Target } from "./target.ts";
 
 export type ArticleSource = {
-  service: "zenn" | "qiita";
+  service: "zenn" | "qiita" | "dev-to";
   /** 執筆者のページは、{origin}/{執筆者の名前}になる。 */
   origin: string;
-  /** 期間の記事を取得するコマンドを返す。 */
-  fetchCommand(period: Period, options?: { hasTarget: boolean }): string;
+  /** 期間と対象の評価に要る記事を、取得するコマンドを返す。 */
+  fetchCommand(period: Period, target?: Target | null): string;
   /** 取得が終わっている期間を返す。 */
-  coverage(db: DatabaseSync): Coverage;
+  coverage(db: DatabaseSync, target?: Target | null): Coverage;
 };

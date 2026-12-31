@@ -7,10 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { createClient } from "../common/client.ts";
 import { openDatabase } from "../common/database.ts";
+import { finishedMonths } from "../common/units.ts";
 import type { QiitaItem } from "./api.ts";
 import { crawlQiita } from "./crawl.ts";
 import { importQiita } from "./import-csv.ts";
-import { finishedMonths } from "./source.ts";
 import { fakeQiita, item } from "./testing.ts";
 
 let directory: string;

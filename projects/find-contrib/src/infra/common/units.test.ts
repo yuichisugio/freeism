@@ -8,7 +8,11 @@ import { openDatabase, upsert } from "./database.ts";
 import {
   addUnits,
   coverageAt,
+  finishedMonths,
   finishRound,
+  monthlyCoverage,
+  monthRound,
+  namedCoverage,
   roundCoverage,
   runUnits,
   startRound,
@@ -136,6 +140,58 @@ describe("roundCoverage", () => {
 
   it("最後まで終わった回がなければ、すべての月が足りない", () => {
     expect(roundCoverage(open()).missing("2026-10", "2026-11")).toEqual(["2026-10", "2026-11"]);
+  });
+});
+
+/** 単位を、読んだ日時と一緒に足す。 */
+function addRead(db: DatabaseSync, kind: string, units: Record<string, string | null>) {
+  for (const [name, fetchedAt] of Object.entries(units)) {
+    upsert(db, "units", { kind, name, status: fetchedAt && "done", fetched_at: fetchedAt });
+  }
+}
+
+describe("namedCoverage", () => {
+  it("すべて読んでいれば、いちばん古く読んだ日時の前の月までを、終わったとみなす", () => {
+    const db = open();
+    addRead(db, "tag", { a: "2026-12-03T00:00:00.000Z", b: "2026-11-03T00:00:00.000Z" });
+    expect(namedCoverage(db, "tag", ["a", "b"]).all).toEqual({ from: "", to: "2026-10" });
+    expect(namedCoverage(db, "tag", ["a", "a"]).all).toEqual({ from: "", to: "2026-11" });
+  });
+
+  it("読んでいない名前があるか、名前が1つもなければ、どの月も足りない", () => {
+    const db = open();
+    addRead(db, "tag", { a: "2026-12-03T00:00:00.000Z", b: null });
+    addRead(db, "item", { c: "2026-12-03T00:00:00.000Z" });
+    for (const names of [["a", "b"], ["a", "c"], []]) {
+      expect(namedCoverage(db, "tag", names).all).toBeUndefined();
+      expect(namedCoverage(db, "tag", names).missing("2026-10", "2026-10")).toEqual(["2026-10"]);
+    }
+  });
+});
+
+describe("monthlyCoverage", () => {
+  it("その月の単位をすべて読んだ月だけを、終わったとみなす", () => {
+    const db = open();
+    const readAt = "2026-12-03T00:00:00.000Z";
+    addRead(db, "day", { "2026-09-01": readAt, "2026-09-02": readAt });
+    addRead(db, "day", { "2026-10-01": readAt, "2026-10-02": null });
+    addRead(db, "month", { "2026-11": readAt });
+    expect(finishedMonths(db)).toEqual(["2026-09"]);
+    expect(finishedMonths(db, "month")).toEqual(["2026-11"]);
+
+    const { all, missing } = monthlyCoverage(db, "day", "2011-09");
+    expect(all).toEqual({ from: "2011-09", to: "2026-10" });
+    expect(missing("2026-08", "2026-10")).toEqual(["2026-08", "2026-10"]);
+    expect(monthlyCoverage(open(), "day", "2011-09").all).toBeUndefined();
+  });
+});
+
+describe("monthRound", () => {
+  it("今月に読んだものは残し、先月までに読んだものを読み直す", () => {
+    const db = open();
+    addRead(db, "tag", { a: "2026-11-30T23:59:59.999Z", b: "2026-12-01T00:00:00.000Z" });
+    const names = unreadUnits(db, ["tag"], monthRound(now())).map(({ name }) => name);
+    expect(names).toEqual(["a"]);
   });
 });
 

@@ -1,7 +1,8 @@
 /**
  * 選んだサービスの記事の、はてなブックマークの件数を取得するコマンド。
  * node src/infra/hatena-bookmark/fetch.ts --service qiita --month 2026-11
- * --targetを付けても、読む範囲は同じ。
+ * --targetを付けると、対象の記事だけを取得したデータベースでも動く。
+ * 読む範囲は、どちらもデータベースにある期間の記事すべて。
  *
  * @see ../../../docs/specification/v0.3/main.ja.md 「共通の引数」
  * @see ./fetch.test.ts
@@ -12,6 +13,7 @@ import { createClient } from "../common/client.ts";
 import { CommandError, runCommand } from "../common/command.ts";
 import { databasePath, openDatabase, readDatabase } from "../common/database.ts";
 import { parsePeriod, periodOptions, resolveRange } from "../common/period.ts";
+import { readTarget } from "../common/target.ts";
 import { qiitaSource } from "../qiita/source.ts";
 import { zennSource } from "../zenn/source.ts";
 import { countBookmarks } from "./count.ts";
@@ -28,11 +30,12 @@ await runCommand(async () => {
     throw new CommandError(`--serviceに、${names}のどれかを指定してください。`);
   }
   const period = parsePeriod(values, new Date());
+  const target = values.target === undefined ? null : await readTarget(values.target);
 
-  const command = source.fetchCommand(period);
+  const command = source.fetchCommand(period, target);
   const articleDatabase = databasePath(source.service);
   const articles = readDatabase(articleDatabase, command);
-  const { range } = resolveRange(period, source.coverage(articles), command);
+  const { range } = resolveRange(period, source.coverage(articles, target), command);
   articles.close();
 
   const count = await countBookmarks({

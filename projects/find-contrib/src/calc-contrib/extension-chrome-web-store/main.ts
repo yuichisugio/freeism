@@ -7,39 +7,17 @@
  */
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { parseArgs } from "node:util";
 
 import { runCommand } from "../../infra/common/command.ts";
-import { databasePath } from "../../infra/common/database.ts";
-import { parsePeriod, periodOptions } from "../../infra/common/period.ts";
-import { readTarget } from "../../infra/common/target.ts";
-import { writeResults } from "../common/output.ts";
-import { accountPerson } from "../common/ranking.ts";
+import { runEvaluation } from "../common/run.ts";
 import { extensionsCsv } from "./csv.ts";
 import { evaluateExtensions } from "./evaluate.ts";
 
 await runCommand(async () => {
-  const { values } = parseArgs({
-    options: {
-      ...periodOptions,
-      target: { type: "string" },
-      "criterion-id": { type: "string" },
-    },
-  });
-  const { contributions, label } = evaluateExtensions({
-    database: databasePath("chrome-web-store"),
-    period: parsePeriod(values, new Date()),
-    target: values.target === undefined ? null : await readTarget(values.target),
-  });
-
-  const results = fileURLToPath(new URL("./results/", import.meta.url));
-  const output = await writeResults(results, contributions, {
-    folder: "extension-chrome-web-store",
-    kinds: ["extension"],
-    personOf: accountPerson,
-    criterionId: values["criterion-id"],
-    period: label,
-  });
+  const { contributions, output } = await runEvaluation(
+    new URL("./results/", import.meta.url),
+    { folder: "extension-chrome-web-store", kind: "extension", service: "chrome-web-store" },
+    evaluateExtensions,
+  );
   await writeFile(join(output, "extensions.csv"), extensionsCsv(contributions));
 });

@@ -12,7 +12,7 @@ export const zennSource: ArticleSource = {
   origin: ORIGIN,
   // 月を指定して読めないため、いつも全期間を読む。
   // 対象があれば、そのトピックも読む。
-  fetchCommand: (_period, { hasTarget } = { hasTarget: false }) =>
-    `node src/infra/zenn/fetch.ts --all${hasTarget ? " --target {対象のファイル}" : ""}`,
+  fetchCommand: (_period, target) =>
+    `node src/infra/zenn/fetch.ts --all${target ? " --target {対象のファイル}" : ""}`,
   coverage: roundCoverage,
 };

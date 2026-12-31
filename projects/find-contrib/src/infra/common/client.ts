@@ -25,6 +25,13 @@ export type Client = {
   json<T>(url: string, gone?: readonly number[]): Promise<T | undefined>;
   /** 応答のヘッダーも要るときに、本文と一緒に返す。 */
   page<T>(url: string): Promise<{ body: T; headers: Headers }>;
+  /**
+   * GraphQLの問い合わせを送り、dataを返す。
+   * errorsが返ったら、読めなかったものとして取り直す。
+   */
+  graphql<T>(url: string, query: string, variables: Record<string, unknown>): Promise<T>;
+  /** 本文に待つ指示があるサービスのために、次の通信まで、ms以上空ける。 */
+  pause(ms: number): void;
 };
 
 /** 1つのURLを5回試しても読めなかった。 */
@@ -38,6 +45,7 @@ export function createClient({
   requestsPerSecond,
   headers = () => ({}),
   resumeAt = () => undefined,
+  stopReason = async () => undefined,
   fetch: send = fetch,
   now = Date.now,
   sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
@@ -50,6 +58,11 @@ export function createClient({
    * 回数が残っていればundefinedを返す。
    */
   resumeAt?: (headers: Headers) => number | undefined;
+  /**
+   * 失敗の応答から、取り直しても直らない理由を返す。
+   * 取り直すものは、undefinedを返す。
+   */
+  stopReason?: (response: Response) => Promise<string | undefined>;
   fetch?: typeof fetch;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
@@ -120,6 +133,7 @@ export function createClient({
     url: string,
     gone: readonly number[],
     read: (response: Response) => Promise<T>,
+    post: { method: "POST"; body: string } | undefined = undefined,
   ): Promise<T | undefined> {
     for (let attempt = 1; ; attempt++) {
       await waitForTurn(url);
@@ -128,7 +142,12 @@ export function createClient({
       let limited = false;
       try {
         const response = await send(url, {
-          headers: { ...headers(url), "User-Agent": USER_AGENT },
+          ...post,
+          headers: {
+            ...(post && { "Content-Type": "application/json" }),
+            ...headers(url),
+            "User-Agent": USER_AGENT,
+          },
           signal: AbortSignal.timeout(TIMEOUT_MS),
         });
         const isGone = gone.includes(response.status);
@@ -137,9 +156,11 @@ export function createClient({
         if ((isGone || response.ok) && sentExtensions === extensions) limitCount = 0;
         if (response.ok && !isGone) return await read(response);
 
+        const stop = isGone ? undefined : await stopReason(response);
         // 読まない本文は、接続を空けるために捨てる。
-        await response.body?.cancel();
+        if (!response.bodyUsed) await response.body?.cancel();
         if (isGone) return undefined;
+        if (stop !== undefined) throw new CommandError(stop);
         if (response.status === 401) {
           throw new CommandError(`トークンが正しくないため、止めます（状態コード 401）: ${url}`);
         }
@@ -171,5 +192,20 @@ export function createClient({
         body: (await response.json()) as T,
         headers: response.headers,
       })))!,
+    graphql: async <T>(url: string, query: string, variables: Record<string, unknown>) => {
+      const read = async (response: Response) => {
+        const { data, errors } = (await response.json()) as {
+          data: T;
+          errors?: { message: string }[];
+        };
+        if (errors) throw new Error(errors.map(({ message }) => message).join("、"));
+        return data;
+      };
+      const body = JSON.stringify({ query, variables });
+      return (await request(url, [], read, { method: "POST", body }))!;
+    },
+    pause: (ms) => {
+      nextAt = Math.max(nextAt, now() + ms);
+    },
   };
 }

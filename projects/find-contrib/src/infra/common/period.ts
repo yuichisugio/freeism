@@ -58,6 +58,10 @@ export function monthsBetween(from: string, to: string): string[] {
 /** 1か月か、最初の月と最後の月を表示する文字列にする。 */
 export const formatPeriod = (from: string, to: string) => (from === to ? from : `${from}〜${to}`);
 
+/** データを読まずに0件にするときの、期間の表示。 */
+export const periodLabel = (period: Period) =>
+  period.all ? "全期間" : formatPeriod(period.from, period.to);
+
 /**
  * 月の並びを表示する文字列にする。
  * 3か月以上続く月は、最初と最後だけにする。
@@ -96,6 +100,20 @@ export type Coverage = {
   /** fromからtoまでの、取得が終わっていない月を返す。 */
   missing(from: string, to: string): string[];
 };
+
+/**
+ * タグごとの取得か、月ごとのすべての取得の、どちらかで終わっている期間を返す。
+ * 月ごとの取得は最初の月までさかのぼらないため、全期間はタグのものを使う。
+ */
+export function eitherCoverage(tags: Coverage, months: Coverage): Coverage {
+  return {
+    all: tags.all,
+    missing: (from, to) => {
+      const missingMonths = months.missing(from, to);
+      return tags.missing(from, to).filter((month) => missingMonths.includes(month));
+    },
+  };
+}
 
 /**
  * 期間を、時刻の範囲と、表示する文字列にする。

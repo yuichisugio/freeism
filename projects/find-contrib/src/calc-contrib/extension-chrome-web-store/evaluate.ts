@@ -7,16 +7,16 @@
 import type { DatabaseSync } from "node:sqlite";
 
 import { itemUrl } from "../../infra/chrome-web-store/api.ts";
-import { fetchCommand, targetCoverage } from "../../infra/chrome-web-store/source.ts";
+import { fetchCommand } from "../../infra/chrome-web-store/source.ts";
 import { readDatabase } from "../../infra/common/database.ts";
 import {
-  formatPeriod,
   type Period,
+  periodLabel,
   resolveRange,
   type TimeRange,
 } from "../../infra/common/period.ts";
 import type { Target } from "../../infra/common/target.ts";
-import { roundCoverage } from "../../infra/common/units.ts";
+import { namedCoverage, roundCoverage } from "../../infra/common/units.ts";
 import type { Contribution } from "../common/contribution.ts";
 import { degree } from "../common/score.ts";
 import config from "./config.json" with { type: "json" };
@@ -123,16 +123,13 @@ export function evaluateExtensions({
   const ids = target?.chromeExtensions;
   if (ids?.length === 0) {
     console.log("対象のファイルのchromeExtensionsが空のため、0件になります。");
-    return {
-      contributions: [],
-      label: period.all ? "全期間" : formatPeriod(period.from, period.to),
-    };
+    return { contributions: [], label: periodLabel(period) };
   }
 
   const command = fetchCommand(target !== null);
   const db = readDatabase(database, command);
   try {
-    const coverage = ids ? targetCoverage(db, ids) : roundCoverage(db);
+    const coverage = ids ? namedCoverage(db, "item", ids) : roundCoverage(db);
     const { range, label } = resolveRange(period, coverage, command);
     if (ids) warnMissingExtensions(db, ids);
     return { contributions: [...readExtensions(db, { range, target })], label };

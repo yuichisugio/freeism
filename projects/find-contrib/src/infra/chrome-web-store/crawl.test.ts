@@ -5,9 +5,8 @@ import { type Client, createClient } from "../common/client.ts";
 import { CommandError } from "../common/command.ts";
 import { openDatabase } from "../common/database.ts";
 import { stopAfter } from "../common/testing.ts";
-import { roundCoverage } from "../common/units.ts";
+import { namedCoverage, roundCoverage } from "../common/units.ts";
 import { crawlChromeWebStore } from "./crawl.ts";
-import { targetCoverage } from "./source.ts";
 import { type FakeStore, fakeStore, storeId } from "./testing.ts";
 
 const [a, b, c, d] = ["a", "b", "c", "d"].map(storeId) as [string, string, string, string];
@@ -189,14 +188,14 @@ describe("crawlChromeWebStore", () => {
   });
 });
 
-describe("targetCoverage", () => {
+describe("指定したアイテムの、取得が終わっている期間", () => {
   it("すべて読んでいれば、いちばん古く読んだ日の前の月までを、終わったとみなす", async () => {
     const db = open();
     const data = { items: [{ id: a }], deleted: [b] };
     await crawl(db, data, { ids: [a], now: "2026-11-30T00:00:00Z" });
-    expect(targetCoverage(db, [a, b]).all).toBeUndefined();
+    expect(namedCoverage(db, "item", [a, b]).all).toBeUndefined();
     await crawl(db, data, { ids: [b], now: "2026-12-31T00:00:00Z" });
-    expect(targetCoverage(db, [a, b]).all).toEqual({ from: "", to: "2026-10" });
-    expect(targetCoverage(db, [b, b]).all).toEqual({ from: "", to: "2026-11" });
+    expect(namedCoverage(db, "item", [a, b]).all).toEqual({ from: "", to: "2026-10" });
+    expect(namedCoverage(db, "item", [b, b]).all).toEqual({ from: "", to: "2026-11" });
   });
 });

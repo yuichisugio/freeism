@@ -11,6 +11,7 @@ import {
   addUnits,
   checkFailures,
   finishRound,
+  monthRound,
   printSummary,
   runUnits,
   startRound,
@@ -120,10 +121,9 @@ export async function crawlChromeWebStore({
   if (ids) {
     addUnits(db, "item", ids);
     const targets = new Set(ids);
-    // 先月までの評価に使えるように、今月に読んでいないものを読む。
-    const startedAt = `${now().toISOString().slice(0, 7)}-01T00:00:00.000Z`;
+    const round = monthRound(now());
     await run("Chromeウェブストアのアイテム", () =>
-      unreadUnits(db, ["item"], { startedAt }).filter(({ name }) => targets.has(name)),
+      unreadUnits(db, ["item"], round).filter(({ name }) => targets.has(name)),
     );
     checkFailures(failed);
   } else {

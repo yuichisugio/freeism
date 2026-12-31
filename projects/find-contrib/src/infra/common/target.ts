@@ -7,6 +7,7 @@
 import { readFile } from "node:fs/promises";
 
 import { CommandError } from "./command.ts";
+import type { Period } from "./period.ts";
 
 export type Target = {
   name: string;
@@ -55,4 +56,24 @@ export async function readTarget(path: string): Promise<Target> {
     translations: [],
     ...written,
   };
+}
+
+/**
+ * タグで絞って読めるサービスの、読むタグを小文字で返す。
+ * タグがなければ、期間のすべてを読むことを表すundefinedを返す。
+ * すべての全期間は量が多く読み終わらないため、エラーにする。
+ */
+export function tagsToFetch(
+  target: Target | null | undefined,
+  item: "devToTags" | "stackOverflowTags",
+  period: Period,
+): string[] | undefined {
+  const tags = target?.[item].map((tag) => tag.toLowerCase()) ?? [];
+  if (tags.length > 0) return [...new Set(tags)];
+  if (period.all) {
+    throw new CommandError(
+      `--allを使えるのは、--targetのファイルに${item}を書いたときだけです。--monthなどで期間を指定してください。`,
+    );
+  }
+  return undefined;
 }

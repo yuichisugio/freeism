@@ -21,7 +21,7 @@ export type Status = "done" | "unavailable";
 export type Round = { id: number; startedAt: string; finishedAt: string | null };
 
 // --------------------------------------------------
-// 回
+// 回と、取得が終わっている期間
 // --------------------------------------------------
 
 const ROUND_COLUMNS = "id, started_at AS startedAt, finished_at AS finishedAt";
@@ -46,6 +46,14 @@ export function finishRound(db: DatabaseSync, round: Round, now: Date): void {
   db.prepare("UPDATE rounds SET finished_at = ? WHERE id = ?").run(now.toISOString(), round.id);
 }
 
+/**
+ * 名前で指定した単位を読み直すかを決める、基準の回を返す。
+ * 先月までの評価に使えるように、今月に読んでいないものを読む。
+ */
+export function monthRound(now: Date): Pick<Round, "startedAt"> {
+  return { startedAt: `${now.toISOString().slice(0, 7)}-01T00:00:00.000Z` };
+}
+
 /** 最後まで終わった回の、最後のものを始めた日時。 */
 const FINISHED_ROUND_STARTED_AT =
   "SELECT started_at FROM rounds WHERE finished_at IS NOT NULL ORDER BY id DESC LIMIT 1";
@@ -68,6 +76,49 @@ export function coverageAt(readAt: string | undefined): Coverage {
 /** 最後まで終わった回で、取得が終わっている期間を返す。 */
 export function roundCoverage(db: DatabaseSync): Coverage {
   return coverageAt(db.prepare(FINISHED_ROUND_STARTED_AT).get()?.started_at as string | undefined);
+}
+
+/**
+ * 名前で指定した単位の、取得が終わっている期間を返す。
+ * いちばん古く読んだ月の前の月までを、終わったとみなす。
+ */
+export function namedCoverage(db: DatabaseSync, kind: string, names: string[]): Coverage {
+  const { count, oldest } = db
+    .prepare(
+      `SELECT COUNT(fetched_at) AS count, MIN(fetched_at) AS oldest FROM units
+       WHERE kind = ? AND name IN (SELECT value FROM json_each(?))`,
+    )
+    .get(kind, JSON.stringify(names)) as { count: number; oldest: string | null };
+  return coverageAt((count === new Set(names).size && oldest) || undefined);
+}
+
+/**
+ * すべての単位を読み終えた月を返す。
+ * 単位の名前は、YYYY-MMから始まる。
+ */
+export function finishedMonths(db: DatabaseSync, kind = "day"): string[] {
+  return db
+    .prepare(
+      `SELECT substr(name, 1, 7) AS month FROM units WHERE kind = ?
+       GROUP BY month HAVING COUNT(*) = COUNT(fetched_at) ORDER BY month`,
+    )
+    .all(kind)
+    .map((row) => row.month as string);
+}
+
+/**
+ * 月ごとに、すべての単位を読み終えたかで、取得が終わっている期間を返す。
+ * 全期間は、取得を始めた最後の月までとし、途中で止めた取得を終わったとみなさない。
+ */
+export function monthlyCoverage(db: DatabaseSync, kind: string, firstMonth: string): Coverage {
+  const finished = finishedMonths(db, kind);
+  const { last } = db
+    .prepare("SELECT MAX(substr(name, 1, 7)) AS last FROM units WHERE kind = ?")
+    .get(kind) as { last: string | null };
+  return {
+    all: last === null ? undefined : { from: firstMonth, to: last },
+    missing: (from, to) => monthsBetween(from, to).filter((month) => !finished.includes(month)),
+  };
 }
 
 // --------------------------------------------------
