@@ -24,8 +24,11 @@ These instructions apply to everything under `projects/find-contrib/`.
 - `./src/github-developer-contrib/main.sh --ratelimit` prints the GitHub API quota.
 - `node src/infra/zenn/fetch.ts --all` fetches Zenn into its database. It calls external services and runs for hours.
 - `node src/infra/qiita/fetch.ts --month 2026-11` fetches one month of Qiita into its database. It calls external services and needs `QIITA_TOKEN` to finish within the hour.
+- `node src/infra/dev-to/fetch.ts --month 2026-11` fetches one month of dev.to into its database. It calls external services and needs `DEV_TO_API_KEY`, unless `--target` names the tags to fetch.
+- `node src/infra/stack-overflow/fetch.ts --month 2026-11` and `node src/infra/open-collective/fetch.ts --month 2026-11` fetch one month into their databases in a few minutes. They call external services.
 - `node src/infra/chrome-web-store/fetch.ts --all` fetches the Chrome Web Store into its database. It calls external services and runs for hours.
-- `node src/calc-contrib/article-zenn/main.ts --month 2026-11` and `node src/calc-contrib/article-qiita/main.ts --month 2026-11` score the articles from the databases.
+- `node src/calc-contrib/article-zenn/main.ts --month 2026-11` scores the articles from the databases. `article-qiita` and `article-dev-to` take the same arguments.
+- `node src/calc-contrib/answer-stack-overflow/main.ts --month 2026-11` and `node src/calc-contrib/sponsor-open-collective/main.ts --month 2026-11` score the answers and the donations from the databases.
 - `node src/calc-contrib/extension-chrome-web-store/main.ts --all` ranks Chrome extensions and their authors from the database.
 - `pnpm test`, `pnpm check` and `pnpm site:check` test and type-check the scripts, the ranking and its site.
 - `pnpm ranking <command>` runs the ranking CLI (`fetch`, `calculate`, `compare`, `redact`, `check`, `export-site`). `fetch` calls external services and needs `GITHUB_TOKEN`.

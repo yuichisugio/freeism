@@ -4,42 +4,74 @@
 
 - サービスのデータを取得して、SQLiteのデータベースに保存する
 - 点と順位は、`src/calc-contrib`の評価がデータベースを読んで出す
-- 今あるのは、Zennの記事、本、スクラップの取得、Qiitaの記事の取得、両方の記事のはてなブックマークの件数の取得、Chromeウェブストアのアイテムの取得
+- 今あるのは、次の取得
+  - Zennの記事、本、スクラップ
+  - Qiitaの記事
+  - dev.toの記事
+  - 3つのサービスの記事の、はてなブックマークの件数
+  - Stack Overflowの質問と回答
+  - Open Collectiveの寄付
+  - Chromeウェブストアのアイテム
 
 ## 必要なもの
 
 - Node.js 22.23以上
-- Qiitaの全期間を取得するときは、Qiitaのトークン。環境変数の`QIITA_TOKEN`に入れる。権限は`read_qiita`だけでよい。
+- サービスのトークンかキー。環境変数に入れる。
+
+| 環境変数               | 要るとき                                   | なくても読める範囲     |
+| ---------------------- | ------------------------------------------ | ---------------------- |
+| `QIITA_TOKEN`          | 全期間。権限は`read_qiita`だけでよい       | 1時間に60回まで        |
+| `DEV_TO_API_KEY`       | `--target`を付けず、すべての記事を読むとき | タグを指定した記事     |
+| `STACK_EXCHANGE_KEY`   | 1日に300回より多く読むとき                 | 1日に300回まで         |
+| `OPENCOLLECTIVE_TOKEN` | なくてもよい。あると、約7倍の速さで読める  | すべて。7秒に1回で読む |
 
 ## 使い方
 
 コマンドは、`projects/find-contrib`で動かす。
 
-1. 記事か、Chromeウェブストアのアイテムを取得する。
+1. サービスのデータを取得する。
    - Zenn：`--all`だけを受け付ける。特定のOSSを評価するときは、`--target`を付けて、`zennTopics`のトピックも読む。
    - Qiita：月ごとに読める。1か月分は、トークンがあれば約4分、なければ約3時間かかる。
+   - dev.to：月ごとに読める。1か月分は約5分かかる。`--target`を付けると、期間によらず、`devToTags`のタグの全期間を読む。
+   - Stack Overflow：月ごとに読める。1か月分は約1分かかる。`--target`を付けると、期間によらず、`stackOverflowTags`のタグの全期間を読む。1つのタグで約20秒かかる。
+   - Open Collective：月ごとに読める。1か月分は約2分、全期間は3〜4時間かかる。
    - Chromeウェブストア：`--all`だけを受け付ける。`--target`を付けると、`chromeExtensions`の拡張機能だけを読む。
 
    ```shell
    node src/infra/zenn/fetch.ts --all
    node src/infra/zenn/fetch.ts --all --target target.json
    node src/infra/qiita/fetch.ts --month 2026-11
+   node src/infra/dev-to/fetch.ts --month 2026-11
+   node src/infra/dev-to/fetch.ts --month 2026-11 --target target.json
+   node src/infra/stack-overflow/fetch.ts --month 2026-11
+   node src/infra/stack-overflow/fetch.ts --month 2026-11 --target target.json
+   node src/infra/open-collective/fetch.ts --month 2026-11
    node src/infra/chrome-web-store/fetch.ts --all
    node src/infra/chrome-web-store/fetch.ts --all --target target.json
    ```
 
-2. 記事には、はてなブックマークの件数も取得する。記事の取得が終わってから動かす。
+2. 記事には、はてなブックマークの件数も取得する。記事の取得が終わってから動かす。dev.toのタグだけを取得したときは、同じ`--target`を付ける。
 
    ```shell
    node src/infra/hatena-bookmark/fetch.ts --service zenn --month 2026-11
    node src/infra/hatena-bookmark/fetch.ts --service qiita --month 2026-11
+   node src/infra/hatena-bookmark/fetch.ts --service dev-to --month 2026-11 --target target.json
    ```
 
-3. 評価する。引数、式、出力は、[Zennの記事の評価](../calc-contrib/article-zenn/document.md)、[Qiitaの記事の評価](../calc-contrib/article-qiita/document.md)、[Chrome拡張機能の評価](../calc-contrib/extension-chrome-web-store/document.md)の使い方に書く。
+3. 評価する。引数、式、出力は、評価ごとの文書に書く。
+   - [Zennの記事](../calc-contrib/article-zenn/document.md)
+   - [Qiitaの記事](../calc-contrib/article-qiita/document.md)
+   - [dev.toの記事](../calc-contrib/article-dev-to/document.md)
+   - [Stack Overflowの回答](../calc-contrib/answer-stack-overflow/document.md)
+   - [Open Collectiveの寄付](../calc-contrib/sponsor-open-collective/document.md)
+   - [Chrome拡張機能](../calc-contrib/extension-chrome-web-store/document.md)
 
    ```shell
    node src/calc-contrib/article-zenn/main.ts --month 2026-11
    node src/calc-contrib/article-qiita/main.ts --month 2026-11
+   node src/calc-contrib/article-dev-to/main.ts --month 2026-11 --target target.json
+   node src/calc-contrib/answer-stack-overflow/main.ts --month 2026-11
+   node src/calc-contrib/sponsor-open-collective/main.ts --month 2026-11
    node src/calc-contrib/extension-chrome-web-store/main.ts --all
    ```
 
@@ -80,6 +112,7 @@ node src/infra/chrome-web-store/import.ts --items items_basic.csv --unavailable 
 `Ctrl+C`で止めたときと、エラーで終わったときのどちらも同じ。
 通信が切れたり、パソコンがスリープしたりすると止まるため、長く動かすときはスリープを止めておく。
 Qiitaで1時間の回数を使い切ると、続きを読める時刻を表示して、自動で待つ。
+Stack Overflowで1日の回数を使い切ると、理由を表示して止まる。翌日に同じコマンドを動かすと、残りを読む。
 制限と失敗の扱いは、仕様書の[共通の決まり](../../docs/specification/v0.3/main.ja.md#共通の決まり)にある。
 
 ## 見られなかった件数が多すぎるとき
@@ -105,13 +138,17 @@ sqlite3 src/infra/zenn/results/zenn.db "UPDATE units SET status = NULL, fetched_
 | ---------------------------- | -------------------------------------------------------- |
 | Zennのいいねなど             | `src/infra/zenn/results/zenn.db`                         |
 | Qiitaのいいねなど            | `src/infra/qiita/results/qiita.db`                       |
+| dev.toのリアクションなど     | `src/infra/dev-to/results/dev-to.db`                     |
+| Stack Overflowの票など       | `src/infra/stack-overflow/results/stack-overflow.db`     |
+| Open Collectiveの返金        | `src/infra/open-collective/results/open-collective.db`   |
 | はてなブックマークの件数     | `src/infra/hatena-bookmark/results/hatena-bookmark.db`   |
 | Chrome拡張機能の利用者数など | `src/infra/chrome-web-store/results/chrome-web-store.db` |
 
 Zennは、最後まで終わった取得を始めた月（UTC）より後の月に同じコマンドを動かすと、ファイルを消さなくても全体（約6時間）を読み直す。
 Chromeウェブストアも同じで、全体（約8時間半）を読み直す。`--target`を付けたときは、今の月（UTC）にまだ読んでいない拡張機能だけを読む。
 月をまたいで終わった取得のあとに同じコマンドを動かしたときも、全体を読み直す。
-Qiitaは、終わった月を読み直さない。
+dev.toとStack Overflowは、`--target`を付けると、今の月（UTC）にまだ読んでいないタグを読み直す。
+月を指定して読んだ分は、Qiita、dev.to、Stack Overflow、Open Collectiveのどれも、読み直さない。
 はてなブックマークは、件数のある記事を読み直さない。
 
 ## クラウド環境で動かす
