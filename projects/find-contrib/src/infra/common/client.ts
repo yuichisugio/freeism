@@ -36,15 +36,15 @@ export class BlockedError extends CommandError {}
 /** クライアントを作る。 */
 export function createClient({
   requestsPerSecond,
-  headers = {},
+  headers = () => ({}),
   resumeAt = () => undefined,
   fetch: send = fetch,
   now = Date.now,
   sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
 }: {
   requestsPerSecond: number;
-  /** すべての通信に付けるヘッダー。 */
-  headers?: Record<string, string>;
+  /** URLごとに、付けるヘッダーを返す。 */
+  headers?: (url: string) => Record<string, string>;
   /**
    * 応答のヘッダーから、次に送れる時刻（ミリ秒）を返す。
    * 回数が残っていればundefinedを返す。
@@ -128,7 +128,7 @@ export function createClient({
       let limited = false;
       try {
         const response = await send(url, {
-          headers: { ...headers, "User-Agent": USER_AGENT },
+          headers: { ...headers(url), "User-Agent": USER_AGENT },
           signal: AbortSignal.timeout(TIMEOUT_MS),
         });
         const isGone = gone.includes(response.status);

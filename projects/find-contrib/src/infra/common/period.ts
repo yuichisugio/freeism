@@ -36,6 +36,11 @@ export function nextMonth(month: string): string {
   return date.toISOString().slice(0, 7);
 }
 
+/** nowまでに終わった、最後の月を返す。 */
+export function lastFinishedMonth(now: Date): string {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1)).toISOString().slice(0, 7);
+}
+
 /** 月の最初の時刻を返す。 */
 const monthStart = (month: string) => `${month}-01T00:00:00Z`;
 

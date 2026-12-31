@@ -140,11 +140,11 @@ describe("間隔と応答の扱い", () => {
     expect(new Headers(inits[0]!.headers).get("user-agent")).toBe("find-contrib/0.3");
   });
 
-  it("指定したヘッダーを、User-Agentと一緒に送る", async () => {
-    const { client, inits } = setup([ok], { headers: { Authorization: "Bearer secret" } });
+  it("URLごとに決めたヘッダーを、User-Agentと一緒に送る", async () => {
+    const { client, inits } = setup([ok], { headers: (target) => ({ "X-Url": target }) });
     await client.json(url);
     const headers = new Headers(inits[0]!.headers);
-    expect(headers.get("authorization")).toBe("Bearer secret");
+    expect(headers.get("x-url")).toBe(url);
     expect(headers.get("user-agent")).toBe("find-contrib/0.3");
   });
 
@@ -156,7 +156,9 @@ describe("間隔と応答の扱い", () => {
   });
 
   it("401は、やり直さずに止め、トークンを表示しない", async () => {
-    const { client, sent } = setup([reply("", 401)], { headers: { Authorization: "secret" } });
+    const { client, sent } = setup([reply("", 401)], {
+      headers: () => ({ Authorization: "secret" }),
+    });
     const error = await client.json(url).catch((reason: Error) => reason);
     expect(error).toBeInstanceOf(CommandError);
     expect((error as Error).message).toContain("トークン");

@@ -7,14 +7,14 @@
 import type { DatabaseSync } from "node:sqlite";
 
 import type { Client } from "../common/client.ts";
-import { CommandError } from "../common/command.ts";
 import { upsert } from "../common/database.ts";
 import {
   addUnits,
+  checkFailures,
   finishRound,
+  printSummary,
   runUnits,
   startRound,
-  unavailableCounts,
   unreadUnits,
   type Status,
   type Unit,
@@ -37,20 +37,6 @@ const NEARLY_MAX_ARTICLES = MAX_ARTICLES * 0.95;
 
 /** 単位の保存の処理。 */
 type Save = (fetchedAt: string) => Status;
-
-/**
- * 記事の件数と、種類ごとの見られなかった単位の件数を表示する。
- * 403で遮断されたものも見られないものになるため、欠けた量が分かるようにする。
- */
-function printSummary(db: DatabaseSync): void {
-  const { articles } = db.prepare("SELECT COUNT(*) AS articles FROM articles").get() as {
-    articles: number;
-  };
-  const unavailable = unavailableCounts(db).map(({ kind, count }) => `${kind} ${count}件`);
-  const lines = [`Zennの取得が終わりました。記事: ${articles}件`];
-  if (unavailable.length > 0) lines.push(`見られなかった単位: ${unavailable.join("、")}`);
-  console.log(lines.join("\n"));
-}
 
 /**
  * Zennの記事、本、スクラップと、執筆者のGitHub名を集める。
@@ -276,11 +262,7 @@ export async function crawlZenn({
   addUnits(db, "scrap_author", usernames("scraps"));
   await run("Zennの執筆者の本とスクラップ", ["book_author", "scrap_author"]);
 
-  if (failed.size > 0) {
-    throw new CommandError(
-      `読めない単位がありました。同じコマンドで、残りを読み直してください。\n${[...failed].join("\n")}`,
-    );
-  }
+  checkFailures(failed);
   finishRound(db, round, now());
-  printSummary(db);
+  printSummary(db, "Zenn");
 }

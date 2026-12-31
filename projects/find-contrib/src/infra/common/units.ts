@@ -10,7 +10,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { FetchError } from "./client.ts";
 import { CommandError } from "./command.ts";
 import { transaction } from "./database.ts";
-import { type Coverage, monthsBetween, nextMonth } from "./period.ts";
+import { type Coverage, lastFinishedMonth, monthsBetween, nextMonth } from "./period.ts";
 
 /** 続けて失敗したら止める単位の数。 */
 export const MAX_FAILURES_IN_ROW = 5;
@@ -58,19 +58,11 @@ export function roundCoverage(db: DatabaseSync): Coverage {
   const row = db.prepare(FINISHED_ROUND_STARTED_AT).get();
   if (!row) return { all: undefined, missing: monthsBetween };
 
-  const last = previousMonth(row.started_at as string);
+  const last = lastFinishedMonth(new Date(row.started_at as string));
   return {
     all: { from: "", to: last },
     missing: (from, to) => monthsBetween(from > last ? from : nextMonth(last), to),
   };
-}
-
-/** 日時（UTC）の前の月をYYYY-MMで返す。 */
-function previousMonth(time: string): string {
-  const date = new Date(time);
-  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() - 1))
-    .toISOString()
-    .slice(0, 7);
 }
 
 // --------------------------------------------------
@@ -116,13 +108,40 @@ export function unfinishedUnits(db: DatabaseSync, kind: string, names: string[])
 }
 
 /** 見られなかった単位の数を、種類の名前の順に返す。 */
-export function unavailableCounts(db: DatabaseSync): { kind: string; count: number }[] {
+function unavailableCounts(db: DatabaseSync): { kind: string; count: number }[] {
   return db
     .prepare(
       `SELECT kind, COUNT(*) AS count FROM units
        WHERE status = 'unavailable' GROUP BY kind ORDER BY kind`,
     )
     .all() as { kind: string; count: number }[];
+}
+
+// --------------------------------------------------
+// 取得の結果
+// --------------------------------------------------
+
+/** 読めなかった単位があれば、一覧を書いたエラーを投げる。 */
+export function checkFailures(failed: Iterable<string>): void {
+  const names = [...failed];
+  if (names.length === 0) return;
+  throw new CommandError(
+    `読めない単位がありました。同じコマンドで、残りを読み直してください。\n${names.join("\n")}`,
+  );
+}
+
+/**
+ * 記事の件数と、種類ごとの見られなかった単位の件数を表示する。
+ * 403で遮断されたものも見られないものになるため、欠けた量が分かるようにする。
+ */
+export function printSummary(db: DatabaseSync, service: string): void {
+  const { articles } = db.prepare("SELECT COUNT(*) AS articles FROM articles").get() as {
+    articles: number;
+  };
+  const unavailable = unavailableCounts(db).map(({ kind, count }) => `${kind} ${count}件`);
+  const lines = [`${service}の取得が終わりました。記事: ${articles}件`];
+  if (unavailable.length > 0) lines.push(`見られなかった単位: ${unavailable.join("、")}`);
+  console.log(lines.join("\n"));
 }
 
 // --------------------------------------------------

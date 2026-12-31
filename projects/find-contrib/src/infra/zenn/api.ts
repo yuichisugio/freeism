@@ -5,10 +5,9 @@
  * @see ../../../docs/specification/v0.3/main.ja.md 「Zenn」
  * @see ./crawl.test.ts
  */
-import { gunzipSync } from "node:zlib";
-
 import type { Client } from "../common/client.ts";
 import { CommandError } from "../common/command.ts";
+import { sitemapLocations } from "../common/sitemap.ts";
 
 export const ORIGIN = "https://zenn.dev";
 /** 1ページの件数の上限。 */
@@ -114,13 +113,7 @@ export function createZennApi(client: Client): ZennApi {
   // サイトマップ
   // --------------------------------------------------
 
-  /** サイトマップにあるURLを、言語の指定を除いて返す。 */
-  async function locations(url: string): Promise<string[]> {
-    const body = (await client.bytes(url, []))!;
-    const isGzip = body[0] === 0x1f && body[1] === 0x8b;
-    const xml = (isGzip ? gunzipSync(body) : body).toString("utf8");
-    return Array.from(xml.matchAll(/<loc>([^<]*)<\/loc>/g), (match) => match[1]!.split("?")[0]!);
-  }
+  const locations = (url: string) => sitemapLocations(client, url);
 
   /** サイトマップから、記事のURLと、名前を集める。 */
   async function sitemap() {
