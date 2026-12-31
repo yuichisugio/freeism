@@ -7,7 +7,8 @@ These instructions apply to everything under `projects/find-contrib/`.
 ## Project Structure
 
 - Each folder directly under `src/` is one independent script. Deleting one must not break the others. Put only working scripts there.
-- Every script has `script.json` (name, evaluation axis, tools, steps and rules for the site) and `document.md` (requirements, procedure, formula, input and output). Shell scripts start from `main.sh`, split into `scripts/{get-data,process-data,calc-contrib,utils}/` where needed.
+- `src/infra/` and `src/calc-contrib/` are exceptions to the rule above. `src/infra/` fetches data and stores it in SQLite databases. `src/calc-contrib/` calculates contribution scores from those databases, and its evaluation folders are independent of each other.
+- Every script outside `src/infra/` and `src/calc-contrib/` has `script.json` (name, evaluation axis, tools, steps and rules for the site). Scripts have `document.md` (requirements, procedure, formula, input and output); `src/infra/` has one for the whole folder, and each folder in `src/calc-contrib/` except `common/` has its own. Shell scripts start from `main.sh`, split into `scripts/{get-data,process-data,calc-contrib,utils}/` where needed.
 - `src/github-developer-contrib/`, `src/article-writer-contrib/`, `src/dependencies-oss-contrib/` and `src/github-oss-contrib/` calculate contribution scores. `src/software-dependencies/` finds the software that a given OSS depends on.
 - `src/oss-contributor-ranking/` ranks the contributors of major OSS in TypeScript. `cli.ts` and `commands/` are the entry points, `core/` is the calculation, `fetch/` calls external services, `snapshot/` reads and writes files, and `config/` holds the formulas and overrides.
 - `site/` is the Astro site. `pnpm ranking export-site` writes its data to `site/public/data/`.
@@ -21,6 +22,8 @@ These instructions apply to everything under `projects/find-contrib/`.
 - `./src/github-developer-contrib/main.sh -u https://github.com/OWNER/REPO -s 2024-01-01 -un 2024-03-31 -t pull-request,star` runs a full analysis.
 - `./src/github-developer-contrib/main.sh -u https://github.com/OWNER/REPO --month 2024-01` also writes the CSV for Points.
 - `./src/github-developer-contrib/main.sh --ratelimit` prints the GitHub API quota.
+- `node src/infra/zenn/fetch.ts --all` fetches Zenn into its database. It calls external services and runs for hours.
+- `node src/calc-contrib/article-zenn/main.ts --month 2026-11` scores Zenn articles from the databases.
 - `pnpm test`, `pnpm check` and `pnpm site:check` test and type-check the scripts, the ranking and its site.
 - `pnpm ranking <command>` runs the ranking CLI (`fetch`, `calculate`, `compare`, `redact`, `check`, `export-site`). `fetch` calls external services and needs `GITHUB_TOKEN`.
 - `main.sh --help` shows the flags of the scripts that take arguments. Running a script without arguments starts a real run with its default target.
