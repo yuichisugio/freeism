@@ -24,7 +24,10 @@ export function databasePath(service: string): string {
   return fileURLToPath(new URL(`../${service}/results/${service}.db`, import.meta.url));
 }
 
-/** 取得のために開く。フォルダを作り、共通の表とschemaの表を用意する。 */
+/**
+ * 取得のために開く。
+ * フォルダを作り、共通の表とschemaの表を用意する。
+ */
 export function openDatabase(path: string, schema: URL): DatabaseSync {
   mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path, OPTIONS);
@@ -32,7 +35,10 @@ export function openDatabase(path: string, schema: URL): DatabaseSync {
   return db;
 }
 
-/** 評価のために読み取り専用で開く。データベースがなければ、取得のcommandを案内する。 */
+/**
+ * 評価のために読み取り専用で開く。
+ * データベースがなければ、取得のcommandを案内する。
+ */
 export function readDatabase(path: string, command: string): DatabaseSync {
   if (!existsSync(path)) {
     throw new CommandError(`データベースがありません: ${path}\n先に取得してください: ${command}`);
@@ -62,7 +68,10 @@ export function transaction<T>(db: DatabaseSync, run: () => T): T {
   }
 }
 
-/** 行を保存し、同じ主キーの行があれば置き換える。表と列の名前は、コードに書いたものを渡す。 */
+/**
+ * 行を保存し、同じ主キーの行があれば置き換える。
+ * 表と列の名前は、コードに書いたものを渡す。
+ */
 export function upsert(db: DatabaseSync, table: string, row: Record<string, SQLInputValue>): void {
   const columns = Object.keys(row);
   db.prepare(

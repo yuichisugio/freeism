@@ -12,7 +12,10 @@ function reply(body: string, status = 200, headers: Record<string, string> = {})
 
 const ok = reply('{"a":1}');
 
-/** sleepで待った分だけ進む時計を作る。並行して待っても、二重には進まない。 */
+/**
+ * sleepで待った分だけ進む時計を作る。
+ * 並行して待っても、二重には進まない。
+ */
 function createClock() {
   let time = 0;
   return {
@@ -26,7 +29,8 @@ function createClock() {
 }
 
 /**
- * responsesを呼び出し順に返すクライアントを作る。足りない分は最後の要素を使う。
+ * responsesを呼び出し順に返すクライアントを作る。
+ * 足りない分は最後の要素を使う。
  * sentには送った時刻を記録する。
  */
 function setup(responses: (() => Response)[], { requestsPerSecond = 10 } = {}) {

@@ -16,7 +16,11 @@ const FIRST_LIMIT_WAIT_MS = 60_000;
 const LIMIT_STATUSES = [403, 429, 503];
 
 export type Client = {
-  /** 本文を返す。goneに含まれる状態コードならundefinedを返す。goneの既定は[404]。 */
+  /**
+   * 本文を返す。
+   * goneに含まれる状態コードならundefinedを返す。
+   * goneの既定は[404]。
+   */
   bytes(url: string, gone?: readonly number[]): Promise<Buffer | undefined>;
   json<T>(url: string, gone?: readonly number[]): Promise<T | undefined>;
 };
@@ -47,7 +51,10 @@ export function createClient({
   let nextAt = 0;
   /** 続いている制限の回数。 */
   let limitCount = 0;
-  /** 制限を数えて待ちを延ばした回数の通算。送ったあとに延びたかを見分ける。 */
+  /**
+   * 制限を数えて待ちを延ばした回数の通算。
+   * 送ったあとに延びたかを見分ける。
+   */
   let extensions = 0;
 
   const blocked = (url: string) =>

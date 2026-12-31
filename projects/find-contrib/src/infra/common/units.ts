@@ -67,7 +67,10 @@ function previousMonth(time: string): string {
 // 単位
 // --------------------------------------------------
 
-/** 未読の単位を足す。ある単位はそのままにする。 */
+/**
+ * 未読の単位を足す。
+ * ある単位はそのままにする。
+ */
 export function addUnits(db: DatabaseSync, kind: string, names: Iterable<string>): void {
   const insert = db.prepare("INSERT OR IGNORE INTO units (kind, name) VALUES (?, ?)");
   const insertAll = () => {
@@ -129,11 +132,17 @@ export async function runUnits<T>(
     "UPDATE units SET status = ?, fetched_at = ? WHERE kind = ? AND name = ?",
   );
 
-  /** 読み始めた単位。失敗した単位を、同じ実行で取り出し直さない。 */
+  /**
+   * 読み始めた単位。
+   * 失敗した単位を、同じ実行で取り出し直さない。
+   */
   const taken = new Set<string>();
   let queue: Unit[] = [];
   let position = 0;
-  /** 次に読む単位を取り出す。並びを使い切ったら、増えた単位を読み直す。 */
+  /**
+   * 次に読む単位を取り出す。
+   * 並びを使い切ったら、増えた単位を読み直す。
+   */
   const take = (): Unit | undefined => {
     if (position >= queue.length) {
       queue = unread().filter((unit) => !taken.has(`${unit.kind} ${unit.name}`));
@@ -150,7 +159,10 @@ export async function runUnits<T>(
   /** 新しい単位を始めるのをやめる理由。 */
   let fatal: { error: unknown } | undefined;
 
-  /** 1つの単位を取得して保存し、結果を数える。投げない。 */
+  /**
+   * 1つの単位を取得して保存し、結果を数える。
+   * 投げない。
+   */
   async function read(unit: Unit) {
     try {
       const result = await fetch(unit);
@@ -167,6 +179,7 @@ export async function runUnits<T>(
         return;
       }
       failed.push(`${unit.kind} ${unit.name}`);
+      console.error(`${label}: ${unit.kind} ${unit.name}を飛ばします: ${error.message}`);
       if (++failuresInRow >= MAX_FAILURES_IN_ROW) {
         fatal ??= {
           error: new CommandError(

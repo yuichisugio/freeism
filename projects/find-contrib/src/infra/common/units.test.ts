@@ -1,6 +1,6 @@
 /** @see ./units.ts */
 import type { DatabaseSync } from "node:sqlite";
-import { describe, expect, it } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { FetchError } from "./client.ts";
 import { CommandError } from "./command.ts";
@@ -20,6 +20,14 @@ import {
 const at = (text: string) => new Date(text);
 const open = () => openDatabase(":memory:", new URL("./schema.sql", import.meta.url));
 const now = () => at("2026-12-10T00:00:00Z");
+
+// 飛ばした単位の行が、テストの出力に混ざらないようにする。
+beforeEach(() => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 /** 読み終えた単位の名前を返す。 */
 function finished(db: DatabaseSync) {
@@ -162,6 +170,9 @@ describe("runUnits", () => {
     const db = open();
     expect(await runAll(db, ["a", "bad", "c"])).toEqual(["author bad"]);
     expect(finished(db)).toEqual(["a", "c"]);
+    expect(console.error).toHaveBeenCalledExactlyOnceWith(
+      "テスト: author badを飛ばします: badを取得できませんでした",
+    );
   });
 
   it("5つ続けてFetchErrorになったら止まる", async () => {
