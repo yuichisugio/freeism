@@ -1,0 +1,154 @@
+/**
+ * 応答から残す項目を選んで保存する。
+ * どの関数も、トランザクションの中で呼ぶ。
+ *
+ * @see ../../../docs/specification/v0.3/main.ja.md 「保存する内容」
+ * @see ./crawl.test.ts
+ */
+import type { DatabaseSync } from "node:sqlite";
+
+import { upsert } from "../common/database.ts";
+import type { Actor, ListedRepository, Repository, RepositoryPage } from "./api.ts";
+import type { Progress, Range } from "./progress.ts";
+
+// --------------------------------------------------
+// リポジトリ
+// --------------------------------------------------
+
+/** リポジトリの今の名前とスター数を保存する。 */
+export function saveRepository(db: DatabaseSync, repository: Repository): void {
+  db.prepare(
+    `INSERT INTO repositories (id, name, stars, created_at) VALUES (?, ?, ?, ?)
+     ON CONFLICT (id) DO UPDATE SET name = excluded.name, stars = excluded.stars`,
+  ).run(repository.id, repository.nameWithOwner, repository.stargazerCount, repository.createdAt);
+}
+
+/**
+ * monthに作られた、スター数がminStars以上のリポジトリの一覧を保存する。
+ * 一覧から外れたリポジトリには、外れた印を付ける。
+ */
+export function saveList(
+  db: DatabaseSync,
+  { minStars, month }: { minStars: number; month: string },
+  repositories: ListedRepository[],
+  listedAt: string,
+): void {
+  db.prepare(
+    `UPDATE repositories SET listed_at = NULL WHERE substr(created_at, 1, 7) = ? AND stars >= ?`,
+  ).run(month, minStars);
+  const list = db.prepare("UPDATE repositories SET active_at = ?, listed_at = ? WHERE id = ?");
+  for (const repository of repositories) {
+    saveRepository(db, repository);
+    list.run(repository.activeAt, listedAt, repository.id);
+  }
+}
+
+/** なくなったリポジトリを、一覧から外す。 */
+export function unlist(db: DatabaseSync, id: string): void {
+  db.prepare("UPDATE repositories SET listed_at = NULL WHERE id = ?").run(id);
+}
+
+// --------------------------------------------------
+// 読んだ範囲
+// --------------------------------------------------
+
+export type Read = { range: Range | undefined; progress: Progress | undefined };
+
+/** 読んだ範囲の行を、型に直す。 */
+export function toRead(row: Record<string, unknown> | undefined): Read {
+  const { from_month: from, read_at: readAt, progress } = row ?? {};
+  return {
+    range: readAt ? { from: from as string, readAt: readAt as string } : undefined,
+    progress: progress ? (JSON.parse(progress as string) as Progress) : undefined,
+  };
+}
+
+export const loadRead = (db: DatabaseSync, id: string, path: string): Read =>
+  toRead(db.prepare("SELECT * FROM reads WHERE repository_id = ? AND path = ?").get(id, path));
+
+export function saveRead(
+  db: DatabaseSync,
+  { id, path }: { id: string; path: string },
+  { range, progress }: Read,
+): void {
+  upsert(db, "reads", {
+    repository_id: id,
+    path,
+    from_month: range?.from ?? null,
+    read_at: range?.readAt ?? null,
+    progress: progress ? JSON.stringify(progress) : null,
+  });
+}
+
+// --------------------------------------------------
+// 貢献
+// --------------------------------------------------
+
+/**
+ * アカウントを保存して、IDを返す。
+ * 削除されたアカウントなど、IDのないものはnullを返す。
+ */
+function saveUser(db: DatabaseSync, actor: Actor | null): number | null {
+  if (!actor?.databaseId) return null;
+  const { databaseId: id, login, __typename: type } = actor;
+  upsert(db, "users", { id, login, type });
+  return id;
+}
+
+/** リポジトリの1ページ分の貢献を保存する。 */
+export function savePage(
+  db: DatabaseSync,
+  { id, path }: { id: string; path: string },
+  page: RepositoryPage,
+): void {
+  for (const { number, author, mergedAt, reviews } of page.pullRequests?.nodes ?? []) {
+    const key = { repository_id: id, number };
+    const author_id = saveUser(db, author);
+    upsert(db, "pull_requests", { ...key, author_id, merged_at: mergedAt });
+    for (const review of reviews.nodes) {
+      const reviewer_id = saveUser(db, review.author);
+      if (reviewer_id !== null) upsert(db, "reviews", { ...key, reviewer_id });
+    }
+  }
+
+  const deleteIssue = db.prepare("DELETE FROM issues WHERE repository_id = ? AND number = ?");
+  for (const { number, author, closedAt, stateReason } of page.issues?.nodes ?? []) {
+    if (stateReason === "COMPLETED") {
+      const author_id = saveUser(db, author);
+      upsert(db, "issues", { repository_id: id, number, author_id, closed_at: closedAt });
+    } else {
+      // 前に読んだときは、完了だったかもしれない。
+      deleteIssue.run(id, number);
+    }
+  }
+
+  for (const { number, author, answer, answerChosenAt } of page.discussions?.nodes ?? []) {
+    upsert(db, "discussion_answers", {
+      repository_id: id,
+      number,
+      comment_id: answer.databaseId,
+      asker_id: saveUser(db, author),
+      author_id: saveUser(db, answer.author),
+      chosen_at: answerChosenAt,
+    });
+  }
+
+  for (const commit of page.commits?.nodes ?? []) {
+    const row = {
+      repository_id: id,
+      oid: commit.oid,
+      author_id: saveUser(db, commit.author.user),
+      committed_at: commit.committedDate,
+    };
+    if (path !== "") {
+      upsert(db, "path_commits", { ...row, path });
+      continue;
+    }
+    const states = commit.associatedPullRequests!.nodes.map(({ state }) => state);
+    upsert(db, "commits", {
+      ...row,
+      parent_count: commit.parents.totalCount,
+      via_pull_request: Number(states.includes("MERGED")),
+    });
+  }
+}

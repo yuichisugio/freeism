@@ -1,0 +1,252 @@
+/**
+ * テスト用の偽のGitHub。
+ * 本物で確かめた動きに合わせて答える。
+ *
+ * @see ./crawl.test.ts
+ */
+import type { Actor, Commit, Discussion, Issue, PullRequest, Repository } from "./api.ts";
+import type { Connection } from "./progress.ts";
+
+// --------------------------------------------------
+// データの見本
+// --------------------------------------------------
+
+/** 名前ごとに、いつも同じ番号のアカウントを作る。 */
+export function user(login: string, __typename = "User"): Actor {
+  const databaseId = [...login].reduce(
+    (hash, letter) => (hash * 31 + letter.charCodeAt(0)) % 1e9,
+    7,
+  );
+  return { __typename, login, databaseId };
+}
+
+export type FakePullRequest = Omit<PullRequest, "id" | "reviews"> & { reviewers: (Actor | null)[] };
+export type FakeCommit = Commit & { paths: string[] };
+export type FakeRepository = Repository & {
+  pushedAt: string;
+  oldNames: string[];
+  pullRequests: FakePullRequest[];
+  issues: Issue[];
+  discussions: Discussion[];
+  commits: FakeCommit[];
+};
+
+/** 貢献のないリポジトリを作り、changesの項目を置き換える。 */
+export const repository = (
+  nameWithOwner: string,
+  changes: Partial<FakeRepository> = {},
+): FakeRepository => ({
+  id: `R_${nameWithOwner}`,
+  nameWithOwner,
+  stargazerCount: 100,
+  createdAt: "2021-12-14T00:00:00Z",
+  pushedAt: "2026-11-20T00:00:00Z",
+  oldNames: [],
+  pullRequests: [],
+  issues: [],
+  discussions: [],
+  commits: [],
+  ...changes,
+});
+
+/** マージされたPRを作る。 */
+export const pullRequest = (
+  number: number,
+  mergedAt: string,
+  changes: Partial<FakePullRequest> = {},
+): FakePullRequest => ({
+  number,
+  mergedAt,
+  updatedAt: mergedAt,
+  author: user("alice"),
+  reviewers: [],
+  ...changes,
+});
+
+/** 完了として閉じたIssueを作る。 */
+export const issue = (number: number, closedAt: string, changes: Partial<Issue> = {}): Issue => ({
+  number,
+  closedAt,
+  updatedAt: closedAt,
+  stateReason: "COMPLETED",
+  author: user("alice"),
+  ...changes,
+});
+
+/** bobの回答が選ばれた、aliceの質問を作る。 */
+export const discussion = (
+  number: number,
+  answerChosenAt: string,
+  changes: Partial<Discussion> = {},
+): Discussion => ({
+  number,
+  answerChosenAt,
+  updatedAt: answerChosenAt,
+  author: user("alice"),
+  answer: { databaseId: number * 1000, author: user("bob") },
+  ...changes,
+});
+
+/** PRを通らないコミットを作る。 */
+export const commit = (
+  oid: string,
+  committedDate: string,
+  changes: Partial<FakeCommit> = {},
+): FakeCommit => ({
+  oid,
+  committedDate,
+  parents: { totalCount: 1 },
+  author: { user: user("alice") },
+  associatedPullRequests: { nodes: [] },
+  paths: ["src"],
+  ...changes,
+});
+
+// --------------------------------------------------
+// 応答
+// --------------------------------------------------
+
+/** 新しい順に並べ、afterの続きからsize件を返す。 */
+function newest<T extends { number: number; updatedAt: string }>(
+  items: T[],
+  size: number,
+  after: string | null,
+) {
+  const key = ({ updatedAt, number }: T) => `${updatedAt} ${String(number).padStart(9, "0")}`;
+  const rest = items
+    .toSorted((a, b) => key(b).localeCompare(key(a)))
+    .filter((item) => after === null || key(item) < after);
+  const nodes = rest.slice(0, size);
+  const endCursor = nodes.length > 0 ? key(nodes.at(-1)!) : null;
+  return { pageInfo: { hasNextPage: rest.length > size, endCursor }, nodes };
+}
+
+/** 番号の位置で続きを読む一覧を返す。 */
+function numbered<T>(items: T[], size: number, after: string | null) {
+  const start = after === null ? 0 : Number(after) + 1;
+  const nodes = items.slice(start, start + size);
+  const endCursor = nodes.length > 0 ? String(start + nodes.length - 1) : null;
+  return { pageInfo: { hasNextPage: items.length > start + size, endCursor }, nodes };
+}
+
+/** 一覧ごとの、読むかどうかと、続きの位置。 */
+type ConnectionVariables = Record<Connection, boolean> &
+  Record<`${Connection}After`, string | null>;
+type Variables = ConnectionVariables & {
+  id: string;
+  owner: string;
+  repo: string;
+  search: string;
+  size: number;
+  after: string | null;
+  path: string | null;
+  committedSince: string | null;
+};
+
+const reviewsOf = (source: FakePullRequest, size: number, after: string | null) =>
+  numbered(
+    source.reviewers.map((author) => ({ author, body: "捨てる本文" })),
+    size,
+    after,
+  );
+
+function repositoryPage(source: FakeRepository, variables: Variables) {
+  const { size, committedSince, path } = variables;
+  const commits = source.commits
+    .filter(({ paths }) => path === null || paths.includes(path))
+    .filter(({ committedDate }) => committedSince === null || committedDate >= committedSince)
+    .toSorted((a, b) => b.committedDate.localeCompare(a.committedDate));
+  return {
+    ...(variables.pullRequests && {
+      pullRequests: newest(
+        source.pullRequests.map(({ reviewers: _, ...rest }) => ({
+          ...rest,
+          id: `${source.id} ${rest.number}`,
+          reviews: reviewsOf(
+            source.pullRequests.find((pr) => pr.number === rest.number)!,
+            50,
+            null,
+          ),
+          title: "捨てる題名",
+        })),
+        size,
+        variables.pullRequestsAfter,
+      ),
+    }),
+    ...(variables.issues && { issues: newest(source.issues, size, variables.issuesAfter) }),
+    ...(variables.discussions && {
+      discussions: newest(source.discussions, size, variables.discussionsAfter),
+    }),
+    ...(variables.commits && {
+      defaultBranchRef:
+        source.commits.length === 0
+          ? null
+          : { target: { history: numbered(commits, size, variables.commitsAfter) } },
+    }),
+  };
+}
+
+const notFound = (field: string) => ({
+  data: { [field]: null },
+  errors: [{ type: "NOT_FOUND", message: "Could not resolve" }],
+});
+
+/** 検索の条件に合うリポジトリを、スター数の多い順に返す。 */
+function search(repositories: FakeRepository[], { search: query, size, after }: Variables) {
+  const [, stars, since, until] = /stars:>=(\d+) created:(\S+)\.\.(\S+)/.exec(query)!;
+  const found = repositories
+    .filter(({ stargazerCount }) => stargazerCount >= Number(stars))
+    .filter(({ createdAt }) => createdAt >= since! && createdAt <= until!)
+    .toSorted((a, b) => b.stargazerCount - a.stargazerCount);
+  // 1つの条件で、1,000件までしか返さない。
+  const page = numbered(found.slice(0, 1000), size, after);
+  const nodes = page.nodes.map(({ issues, discussions, ...rest }) => ({
+    id: rest.id,
+    nameWithOwner: rest.nameWithOwner,
+    stargazerCount: rest.stargazerCount,
+    createdAt: rest.createdAt,
+    pushedAt: rest.pushedAt,
+    issues: { nodes: newest(issues, 1, null).nodes },
+    discussions: { nodes: newest(discussions, 1, null).nodes },
+  }));
+  return { ...page, nodes, repositoryCount: found.length };
+}
+
+export type FakeRequest = { operation: string; variables: Variables };
+
+/**
+ * 偽のfetchと、受けた問い合わせの記録を返す。
+ * beforeReplyで、応答の前にデータを変えたり、エラーの応答に替えたりできる。
+ */
+export function fakeGithub(
+  repositories: FakeRepository[],
+  beforeReply: (request: FakeRequest, count: number) => Response | void = () => {},
+): { fetch: typeof fetch; requests: FakeRequest[] } {
+  const requests: FakeRequest[] = [];
+  const answer = ({ operation, variables }: FakeRequest) => {
+    if (operation === "List") return { data: { search: search(repositories, variables) } };
+    if (operation === "Repository") {
+      const name = `${variables.owner}/${variables.repo}`.toLowerCase();
+      const found = repositories.find(({ nameWithOwner, oldNames }) =>
+        [nameWithOwner, ...oldNames].some((candidate) => candidate.toLowerCase() === name),
+      );
+      return found ? { data: { repository: found } } : notFound("repository");
+    }
+    if (operation === "Reviews") {
+      const [id, number] = variables.id.split(" ");
+      const source = repositories
+        .find((candidate) => candidate.id === id)!
+        .pullRequests.find((candidate) => candidate.number === Number(number))!;
+      return { data: { node: { reviews: reviewsOf(source, 100, variables.after) } } };
+    }
+    const found = repositories.find(({ id }) => id === variables.id);
+    return found ? { data: { node: repositoryPage(found, variables) } } : notFound("node");
+  };
+  const send = async (_input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+    const { query, variables } = JSON.parse(init!.body as string);
+    const request = { operation: /query (\w+)/.exec(query)![1]!, variables };
+    requests.push(request);
+    return beforeReply(request, requests.length) ?? Response.json(answer(request));
+  };
+  return { fetch: send as typeof fetch, requests };
+}

@@ -242,47 +242,35 @@ export function printSummary(
 // --------------------------------------------------
 
 /**
- * unreadが返す単位を、途中で増えたものも含めて読む。
- * 1つの単位の保存と記録は、同じトランザクションにする。
+ * unreadが返す単位を、途中で増えたものも含めて、readに渡す。
  * FetchErrorになった単位は飛ばして、「種類 名前」で返す。
  * FetchErrorが5つ続くか、ほかのエラーが投げられたら、動いているものを待ってから投げる。
  */
-export async function runUnits<T>(
-  db: DatabaseSync,
-  {
-    label,
-    unread,
-    concurrency,
-    now,
-    fetch,
-    save,
-  }: {
-    label: string;
-    /** まだ読んでいない単位を返す。 */
-    unread: () => Unit[];
-    concurrency: number;
-    now: () => Date;
-    fetch: (unit: Unit) => Promise<T>;
-    /** runUnitsのトランザクションの中で呼ぶ。 */
-    save: (unit: Unit, result: T, fetchedAt: string) => Status;
-  },
-): Promise<string[]> {
-  const record = db.prepare(
-    "UPDATE units SET status = ?, fetched_at = ? WHERE kind = ? AND name = ?",
-  );
-
+export async function readAll<U extends Unit>({
+  label,
+  unread,
+  concurrency,
+  read,
+}: {
+  label: string;
+  /** まだ読んでいない単位を返す。 */
+  unread: () => U[];
+  concurrency: number;
+  /** 単位を読んで、保存と記録まで行う。 */
+  read: (unit: U) => Promise<void>;
+}): Promise<string[]> {
   /**
    * 読み始めた単位。
    * 失敗した単位を、同じ実行で取り出し直さない。
    */
   const taken = new Set<string>();
-  let queue: Unit[] = [];
+  let queue: U[] = [];
   let position = 0;
   /**
    * 次に読む単位を取り出す。
    * 並びを使い切ったら、増えた単位を読み直す。
    */
-  const take = (): Unit | undefined => {
+  const take = (): U | undefined => {
     if (position >= queue.length) {
       queue = unread().filter((unit) => !taken.has(`${unit.kind} ${unit.name}`));
       position = 0;
@@ -299,17 +287,12 @@ export async function runUnits<T>(
   let fatal: { error: unknown } | undefined;
 
   /**
-   * 1つの単位を取得して保存し、結果を数える。
+   * 1つの単位を読み、結果を数える。
    * 投げない。
    */
-  async function read(unit: Unit) {
+  async function run(unit: U) {
     try {
-      const result = await fetch(unit);
-      const fetchedAt = now().toISOString();
-      transaction(db, () => {
-        const status = save(unit, result, fetchedAt);
-        record.run(status, fetchedAt, unit.kind, unit.name);
-      });
+      await read(unit);
       readCount++;
       failuresInRow = 0;
     } catch (error) {
@@ -339,7 +322,7 @@ export async function runUnits<T>(
       while (!fatal && running.size < concurrency) {
         const unit = take();
         if (!unit) break;
-        const task: Promise<void> = read(unit).finally(() => running.delete(task));
+        const task: Promise<void> = run(unit).finally(() => running.delete(task));
         running.add(task);
       }
       if (running.size === 0) break;
@@ -350,4 +333,46 @@ export async function runUnits<T>(
   }
   if (fatal) throw fatal.error;
   return failed;
+}
+
+/**
+ * unitsの表の単位を、readAllで読む。
+ * 1つの単位の保存と記録は、同じトランザクションにする。
+ */
+export function runUnits<T>(
+  db: DatabaseSync,
+  {
+    label,
+    unread,
+    concurrency,
+    now,
+    fetch,
+    save,
+  }: {
+    label: string;
+    /** まだ読んでいない単位を返す。 */
+    unread: () => Unit[];
+    concurrency: number;
+    now: () => Date;
+    fetch: (unit: Unit) => Promise<T>;
+    /** runUnitsのトランザクションの中で呼ぶ。 */
+    save: (unit: Unit, result: T, fetchedAt: string) => Status;
+  },
+): Promise<string[]> {
+  const record = db.prepare(
+    "UPDATE units SET status = ?, fetched_at = ? WHERE kind = ? AND name = ?",
+  );
+  return readAll({
+    label,
+    unread,
+    concurrency,
+    read: async (unit) => {
+      const result = await fetch(unit);
+      const fetchedAt = now().toISOString();
+      transaction(db, () => {
+        const status = save(unit, result, fetchedAt);
+        record.run(status, fetchedAt, unit.kind, unit.name);
+      });
+    },
+  });
 }
