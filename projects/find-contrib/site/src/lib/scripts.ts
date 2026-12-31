@@ -120,7 +120,7 @@ export const evaluations: SiteScript[] = [
         name: "alice",
         deeds: [
           { kind: "articleZenn", values: { likes: 22, marks: 8 } },
-          { kind: "articleZenn", values: { likes: 4, marks: 2 } },
+          { kind: "articleZenn", values: { likes: 11, marks: 4 } },
         ],
       },
       { name: "erin", deeds: [{ kind: "articleZenn", values: { likes: 8, marks: 2 } }] },

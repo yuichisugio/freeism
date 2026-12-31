@@ -131,9 +131,9 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 4px s
 .total { grid-area: total; padding: 24px 28px 8px; border-radius: 0 var(--round-l) 0 0; background: var(--green); color: var(--on-green); }
 .total output { display: block; font-size: var(--text-score); font-weight: 800; line-height: 1.2; white-space: nowrap; }
 .calc { grid-area: calc; padding: 8px 18px 20px; border-radius: 0 0 var(--round-l); background: var(--green); color: var(--on-green); }
-.calc li { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(5.2em, max-content); gap: 12px; align-items: baseline; padding: 11px 10px; }
+.calc li { display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(5.2em, max-content); gap: 12px; align-items: baseline; padding: 11px 10px; }
 .calc li + li { border-top: 1px solid var(--green-line); }
-.calc span + span { color: var(--green-soft); font-size: var(--text-s); }
+.calc span + span { color: var(--green-soft); font-size: var(--text-s); text-align: right; }
 .calc b { font-size: var(--text-l); text-align: right; white-space: nowrap; }
 .calc .changed { animation: changed 0.6s; }
 @keyframes changed { from { background: var(--green-light); } }

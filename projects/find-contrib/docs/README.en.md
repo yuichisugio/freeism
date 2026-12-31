@@ -12,7 +12,7 @@ The specifications are written in Japanese.
 | ------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | v0.1    | CLI that examines the dependencies and contributions of one OSS | [Finding contributions](specification/v0.1/find.ja.md), [Calculating contribution scores](specification/v0.1/calc.ja.md) |
 | v0.2    | Collection of scripts, website, and a ranking that broadly evaluates contributors of major OSS | [Scripts and website](specification/v0.2/scripts-and-site.ja.md), [OSS contributor ranking](specification/v0.2/main.ja.md) |
-| v0.3 (partly implemented) | CLI that collects service data into SQLite and scores each kind of contribution with a shared formula | [Contribution database and shared scoring](specification/v0.3/main.ja.md) |
+| v0.3 | CLI that collects service data into SQLite and scores each kind of contribution with a shared formula | [Contribution database and shared scoring](specification/v0.3/main.ja.md) |
 
 ## Folder Structure
 
@@ -21,17 +21,16 @@ The v0.3 folders `src/infra/` and `src/calc-contrib/` separate fetching from eva
 
 | Folder                          | Role                                                                     | Status                                                                              |
 | ------------------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
-| `src/github-developer-contrib/` | Scores the developers of a specific OSS                                  | Supports GitHub                                                                     |
-| `src/article-writer-contrib/`   | Scores the authors of articles about OSS                                 | Supports Zenn                                                                       |
+| `src/github-developer-contrib/` | Examines the activities of a specific OSS’s developers by type           | Supports GitHub                                                                     |
 | `src/oss-contributor-ranking/`  | Scores contributors across OSS and builds a ranking                      | Supports fetching, calculation and checks                                           |
 | `src/dependencies-oss-contrib/` | Scores the OSS you develop with                                          | Supports the average of ratings given by people                                     |
 | `src/github-oss-contrib/`       | Scores widely used OSS                                                   | Supports npm and GitHub                                                             |
 | `src/software-dependencies/`    | Finds the OSS that a given OSS depends on                                | Supports the GitHub SBOM. Package files and package manager APIs are not implemented |
 | `src/infra/`                    | Fetches service data into SQLite                                         | Supports Zenn, Qiita and dev.to articles, their Hatena Bookmark counts, Stack Overflow, Open Collective, the Chrome Web Store, and GitHub |
 | `src/calc-contrib/`             | Calculates contribution scores from the fetched data                     | Supports the evaluations of Zenn, Qiita and dev.to articles, Stack Overflow answers, Open Collective donations, Chrome extensions, and GitHub code, vulnerability reports and translations, and combining results |
-| `site/`                         | Website that shows how the scripts calculate and what they produce       | Covers five scripts                                                                 |
+| `site/`                         | Website that shows how the scripts calculate and what they produce       | Covers nine evaluations and three scripts                                           |
 
-For the scripts up to v0.2, `script.json` in each folder holds its name, evaluation axis, required tools, steps and a summary of the formula.
+For the scripts and the nine evaluations in `src/calc-contrib/`, `script.json` in each folder holds its name, evaluation axis, required tools, steps and a summary of the formula.
 
 ## Prerequisites
 
@@ -56,13 +55,15 @@ The result is written to `src/software-dependencies/results/{timestamp}/result.j
 Calculate each developer's contribution to a designated OSS.
 
 ```shell
-./src/github-developer-contrib/main.sh -u https://github.com/ryoppippi/ccusage -s 2024-01-01 -un 2024-03-31
+export GITHUB_TOKEN="$(gh auth token)"
+echo '{"name":"hono","repositories":["honojs/hono"]}' > target.json
+node src/infra/github/fetch.ts --month 2026-11 --target target.json
+node src/calc-contrib/code-github/main.ts --month 2026-11 --target target.json
 ```
 
-The result is written to `results/` in that folder.
-To calculate one month and write the CSV for Points, pass `--month 2024-01` instead of the period.
-`document.md` in each folder describes how to run the other scripts.
-[Infra](../src/infra/document.md) (Japanese) describes the v0.3 fetching and evaluation steps.
+The ranking and the CSV for Points are written to `src/calc-contrib/code-github/results/`.
+[Infra](../src/infra/document.md) (Japanese) describes the fetching steps of the other evaluations.
+`document.md` in each folder describes how to run the scripts.
 
 ### OSS contributor ranking
 

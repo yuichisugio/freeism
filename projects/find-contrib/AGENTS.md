@@ -8,10 +8,10 @@ These instructions apply to everything under `projects/find-contrib/`.
 
 - Each folder directly under `src/` is one independent script. Deleting one must not break the others. Put only working scripts there.
 - `src/infra/` and `src/calc-contrib/` are exceptions to the rule above. `src/infra/` fetches data and stores it in SQLite databases. `src/calc-contrib/` calculates contribution scores from those databases, and its evaluation folders are independent of each other.
-- Every script outside `src/infra/` and `src/calc-contrib/` has `script.json` (name, evaluation axis, tools, steps and rules for the site). Scripts have `document.md` (requirements, procedure, formula, input and output); `src/infra/` has one for the whole folder, and each folder in `src/calc-contrib/` except `common/` has its own. Shell scripts start from `main.sh`, split into `scripts/{get-data,process-data,calc-contrib,utils}/` where needed.
-- `src/github-developer-contrib/`, `src/article-writer-contrib/`, `src/dependencies-oss-contrib/` and `src/github-oss-contrib/` calculate contribution scores. `src/software-dependencies/` finds the software that a given OSS depends on.
+- Every script outside `src/infra/` and `src/calc-contrib/`, and every evaluation folder in `src/calc-contrib/`, has `script.json` (name, evaluation axis, tools, steps and rules for the site). `common/` and `combine/` do not. Scripts have `document.md` (requirements, procedure, formula, input and output); `src/infra/` has one for the whole folder, and each folder in `src/calc-contrib/` except `common/` has its own. Shell scripts start from `main.sh`, split into `scripts/{get-data,process-data,calc-contrib,utils}/` where needed.
+- `src/dependencies-oss-contrib/` and `src/github-oss-contrib/` calculate contribution scores. `src/github-developer-contrib/` examines the activities of an OSS's developers in detail. `src/software-dependencies/` finds the software that a given OSS depends on.
 - `src/oss-contributor-ranking/` ranks the contributors of major OSS in TypeScript. `cli.ts` and `commands/` are the entry points, `core/` is the calculation, `fetch/` calls external services, `snapshot/` reads and writes files, and `config/` holds the formulas and overrides.
-- `site/` is the Astro site. `pnpm ranking export-site` writes its data to `site/public/data/`.
+- `site/` is the Astro site. It shows the nine evaluations and the three scripts whose `script.json` has the kind `score`, and reads the numbers of the formulas from their configuration files. `pnpm ranking export-site` writes its data to `site/public/data/`.
 - `docs/specification/<version>/` holds the specification of each version.
 - `archive/` holds sample output and `document/` holds background references.
 - Generated output is written under `results/` directories. Do not commit it unless the task explicitly asks for it.
@@ -50,7 +50,7 @@ These instructions apply to everything under `projects/find-contrib/`.
 ## TypeScript Style
 
 - Use ES modules and include the `.ts` extension in relative imports. Do not add dependencies without a need.
-- Keep `core/` free of network, file, clock and random access. Put calculation numbers in `config/formulas/`, not in code.
+- Keep `core/` free of network, file, clock and random access. Put calculation numbers in `config/formulas/` of the ranking or in `config.json` of each evaluation, not in code.
 - Give each function a short Japanese JSDoc, one sentence per line, and separate sections with `// ` followed by 50 `-`.
 - Write tests next to the code as `*.test.ts`, importing `describe`, `it` and `expect` from `vite-plus/test`.
 

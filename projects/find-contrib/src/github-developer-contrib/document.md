@@ -126,6 +126,10 @@
 
 ### Points に登録する
 
+OSS の開発者の貢献度は、[code-github](../calc-contrib/code-github/document.md)の点を登録する。
+このスクリプトの点は式も桁も違うため、同じ月に両方を登録しない。
+このスクリプトの点を選ぶときは、次のとおりに登録する。
+
 1. 月が終わってから、`--month`を付けて計算する。
 2. `results/{実行ごとのフォルダ}/points-1.csv`を、Points の直接評価の CSV として登録する。1,000 人を超えると、`points-2.csv`から後にも分かれる。
 3. `--criterion-id`を省いたときは、登録の前に`evaluationCriterionId`の列へ評価軸の ID を書き入れる。
