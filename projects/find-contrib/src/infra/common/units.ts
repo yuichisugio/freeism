@@ -12,8 +12,8 @@ import { CommandError } from "./command.ts";
 import { transaction } from "./database.ts";
 
 /** 続けて失敗したら止める単位の数。 */
-const MAX_FAILURES_IN_ROW = 5;
-const PROGRESS_INTERVAL_MS = 30_000;
+export const MAX_FAILURES_IN_ROW = 5;
+export const PROGRESS_INTERVAL_MS = 30_000;
 
 export type Unit = { kind: string; name: string };
 export type Status = "done" | "unavailable";

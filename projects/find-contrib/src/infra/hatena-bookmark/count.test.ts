@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { createClient } from "../common/client.ts";
 import { openDatabase, upsert } from "../common/database.ts";
@@ -19,12 +19,14 @@ let articles: DatabaseSync;
 let db: DatabaseSync;
 
 beforeEach(() => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
   directory = mkdtempSync(join(tmpdir(), "hatena-"));
   articleDatabase = join(directory, "zenn.db");
   articles = openDatabase(articleDatabase, ZENN_SCHEMA);
   db = openDatabase(join(directory, "hatena-bookmark.db"), new URL("./schema.sql", import.meta.url));
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   articles.close();
   db.close();
   rmSync(directory, { recursive: true });
@@ -56,13 +58,22 @@ function addArticle(id: number, publishedAt = "2026-11-15T00:00:00Z") {
   });
 }
 
+/** 公開日の順がIDの順になる記事を、1からlengthまで足す。 */
+function addOrderedArticles(length: number) {
+  for (let id = 1; id <= length; id++) {
+    addArticle(id, new Date(Date.UTC(2026, 10, 1, 0, 0, id)).toISOString().replace(".000", ""));
+  }
+}
+
+const countsOf = (urls: string[]) => Response.json(Object.fromEntries(urls.map((url) => [url, 3])));
+const serverError = () => new Response(null, { status: 500 });
+
 /**
  * 偽のはてなブックマークと、通信ごとに頼まれたURLの記録を返す。
  * respondは、何回目の通信かと頼まれたURLから応答を作る。
  */
 function fakeHatena(
-  respond = (_nth: number, urls: string[]): Response =>
-    Response.json(Object.fromEntries(urls.map((url) => [url, 3]))),
+  respond = (_nth: number, urls: string[]): Response => countsOf(urls),
 ) {
   const requests: string[][] = [];
   const client = createClient({
@@ -94,7 +105,8 @@ const saved = () =>
 
 describe("countBookmarks", () => {
   it("期間の記事を50件ずつ読み、件数を保存する", async () => {
-    for (let id = 1; id <= 51; id++) addArticle(id);
+    addArticle(1, RANGE.since);
+    for (let id = 2; id <= 51; id++) addArticle(id);
     addArticle(100, "2026-10-31T23:59:59Z");
     addArticle(101, "2026-12-01T00:00:00Z");
     const hatena = fakeHatena();
@@ -117,22 +129,32 @@ describe("countBookmarks", () => {
     expect(hatena.requests).toEqual([[urlOf(2)]]);
   });
 
-  it("途中で止まったあとに動かすと、残りだけを読む", async () => {
-    // 公開日の順を、IDの順にする。
-    for (let id = 1; id <= 51; id++) {
-      addArticle(id, `2026-11-01T00:00:${String(id).padStart(2, "0")}Z`);
-    }
-    const broken = fakeHatena((nth, urls) =>
-      nth === 1
-        ? Response.json(Object.fromEntries(urls.map((url) => [url, 3])))
-        : new Response(null, { status: 500 }),
+  it("読めない50件は飛ばして残りを保存し、もう一度動かすと飛ばした分だけを読む", async () => {
+    addOrderedArticles(101);
+    const broken = fakeHatena((_nth, urls) =>
+      urls.includes(urlOf(51)) ? serverError() : countsOf(urls),
     );
-    await expect(count(broken)).rejects.toThrow("500");
-    expect(saved()).toHaveLength(50);
-    const hatena = fakeHatena();
 
-    await count(hatena);
-    expect(hatena.requests).toEqual([[urlOf(51)]]);
+    await expect(count(broken)).rejects.toThrow("同じコマンド");
+    expect(saved()).toHaveLength(51);
+    expect(console.error).toHaveBeenCalledOnce();
+    const message = String(vi.mocked(console.error).mock.calls[0]);
+    expect(message).toContain("51〜100件目");
+    expect(message).toContain("500");
+    expect(message.length).toBeLessThan(200);
+
+    const hatena = fakeHatena();
+    expect(await count(hatena)).toBe(50);
+    expect(hatena.requests).toHaveLength(1);
+    expect(hatena.requests[0]![0]).toBe(urlOf(51));
+  });
+
+  it("5回分が続けて読めなければ、そこで止まる", async () => {
+    addOrderedArticles(301);
+    const broken = fakeHatena(serverError);
+
+    await expect(count(broken)).rejects.toThrow("続けて");
+    expect(new Set(broken.requests.map((urls) => urls[0])).size).toBe(5);
   });
 
   it("応答に頼んだURLがなければ、0件とみなさずにエラーで終わる", async () => {
