@@ -116,8 +116,6 @@ const canonical = data.config.site
 </style>
 
 <script>
-  import { normalizeMermaidSource } from "../normalize-mermaid-source";
-
   // サイト内リンクでの移動ではページ全体を読み直さないため、ページを表示するたびに変換する。
   document.addEventListener("astro:page-load", () => {
     for (const codeBlock of document.querySelectorAll<HTMLPreElement>(".prose pre[data-language]")) {
@@ -132,7 +130,7 @@ const canonical = data.config.site
 
       const diagram = document.createElement("blume-mermaid");
       diagram.className = "canonical-mermaid not-prose my-6 flex overflow-x-auto";
-      diagram.dataset.source = normalizeMermaidSource(source);
+      diagram.dataset.source = source;
       codeBlock.replaceWith(diagram);
     }
   });

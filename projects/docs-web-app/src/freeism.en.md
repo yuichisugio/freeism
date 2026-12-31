@@ -434,7 +434,7 @@ flowchart TB
   F5 --> F6
   F5 -.->|Parallel as activity in the same community| F10D
   F10B --> F11
-  F10D -.->|Phase 11 may be omitted (example Y)| F12
+  F10D -.->|"Phase 11 may be omitted (example Y)"| F12
 ```
 
 #### Summary Table
