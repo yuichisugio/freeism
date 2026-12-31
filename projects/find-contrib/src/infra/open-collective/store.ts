@@ -42,6 +42,7 @@ export function saveDonations(db: DatabaseSync, donations: Donation[], fetchedAt
       id: donor.id,
       slug: donor.slug,
       incognito: Number(donor.isIncognito),
+      guest: Number(donor.isGuest ?? false),
       github_username: githubUsername(donor.socialLinks),
     });
     upsert(db, "recipients", {

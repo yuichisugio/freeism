@@ -106,8 +106,9 @@ describe("寄付の評価", () => {
     ]);
   });
 
-  it("匿名の寄付と、返金された寄付は数えない", () => {
+  it("匿名の寄付、登録していない人の寄付、返金された寄付は数えない", () => {
     add(AT, from("incognito-1", { isIncognito: true }));
+    add(AT, from("guest-0123abcd", { isGuest: true }));
     add(AT, { isRefunded: true });
     expect(evaluate().contributions).toEqual([]);
   });
@@ -128,13 +129,14 @@ describe("対象の寄付先", () => {
     add(AT, to("by-name", null));
     add(AT, to("by-url", "https://github.com/HonoJS/Hono/"));
     add(AT, to("by-git-url", "http://www.github.com/honojs/hono.git"));
+    add(AT, to("by-page-url", "https://github.com/honojs/hono/discussions"));
     add(AT, to("other-repo", "https://github.com/honojs/honox"));
     add(AT, to("other-host", "https://gitlab.com/honojs/hono"));
     add(AT, to("no-url", null));
 
     const hono = target({ openCollective: ["By-Name"], repositories: ["honojs/hono"] });
     const result = evaluate({ target: hono });
-    expect(slugsOf(result).toSorted()).toEqual(["by-git-url", "by-name", "by-url"]);
+    expect(slugsOf(result).toSorted()).toEqual(["by-git-url", "by-name", "by-page-url", "by-url"]);
     expect(result.contributions[0]!.target).toBe("hono");
     expect(log).not.toHaveBeenCalled();
   });

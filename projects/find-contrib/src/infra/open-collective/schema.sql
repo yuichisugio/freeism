@@ -21,6 +21,8 @@ CREATE TABLE IF NOT EXISTS donors (
   -- URLの末尾の名前。
   slug TEXT NOT NULL,
   incognito INTEGER NOT NULL,
+  -- 登録せずに寄付した人か。
+  guest INTEGER NOT NULL,
   github_username TEXT
 ) STRICT;
 

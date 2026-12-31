@@ -18,7 +18,13 @@ export function donation(
     createdAt,
     isRefunded: false,
     amountInHostCurrency: { valueInCents: cents, currency: "USD" },
-    fromAccount: { id: "erin-id", slug: "erin", isIncognito: false, socialLinks: [] },
+    fromAccount: {
+      id: "erin-id",
+      slug: "erin",
+      isIncognito: false,
+      isGuest: false,
+      socialLinks: [],
+    },
     toAccount: { id: "hono-id", slug: "hono", repositoryUrl: "https://github.com/honojs/hono" },
     ...rest,
   };

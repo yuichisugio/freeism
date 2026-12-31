@@ -61,7 +61,8 @@ export async function stopReason(response: Response): Promise<string | undefined
   return (
     `Stack Overflowの回数を使い切りました: ${message}\n` +
     "時間をおいて同じコマンドを動かすと、続きから読みます。\n" +
-    "環境変数のSTACK_EXCHANGE_KEYにキーを入れると、1日に10,000回まで読めます。"
+    "環境変数のSTACK_EXCHANGE_KEYにキーを入れると、1日に10,000回まで読めます。\n" +
+    "1年の質問が3万件を超えるタグは、キーがないと、1日の回数では読み終わりません。"
   );
 }
 

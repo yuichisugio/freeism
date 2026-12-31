@@ -29,9 +29,14 @@ export function fetchCommand(period: Period, target: Target | null): string {
 /** 取得が終わっている期間を返す。 */
 export function coverage(db: DatabaseSync, target: Target | null = null): Coverage {
   const tags = target?.stackOverflowTags.map((tag) => tag.toLowerCase()) ?? [];
-  // 取得した年までの単位をすべて足しているため、いちばん新しい年は、データベースから分かる。
-  const { lastYear } = db
-    .prepare("SELECT MAX(substr(name, -4)) AS lastYear FROM units WHERE kind = 'tag'")
-    .get() as { lastYear: string | null };
-  return tagOrDayCoverage(db, tagUnits(tags, Number(lastYear ?? FIRST_YEAR)));
+  // 取得は、その年までの単位をすべて足す。
+  // 読んだ年はタグごとに違うため、いちばん新しい年を、タグごとに調べる。
+  const lastYear = db.prepare(
+    `SELECT MAX(substr(name, -4)) AS year FROM units
+     WHERE kind = 'tag' AND substr(name, 1, length(name) - 5) = ?`,
+  );
+  const names = tags.flatMap((tag) =>
+    tagUnits([tag], Number(lastYear.get(tag)!.year ?? FIRST_YEAR)),
+  );
+  return tagOrDayCoverage(db, names);
 }

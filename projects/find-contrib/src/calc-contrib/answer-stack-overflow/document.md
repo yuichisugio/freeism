@@ -13,13 +13,16 @@
 ## 使い方
 
 1. 質問と回答を取得する。
-   - 特定のOSS：対象のファイルの`stackOverflowTags`のタグが付いた質問を、全期間から読む。1つのタグで約20秒かかる。
+   - 特定のOSS：対象のファイルの`stackOverflowTags`のタグが付いた質問を、全期間から読む。質問の少ないタグなら、1つで約20秒かかる。
    - すべての回答：1か月分は約1分かかる。
 
    ```shell
    node src/infra/stack-overflow/fetch.ts --month 2026-11 --target target.json
    node src/infra/stack-overflow/fetch.ts --month 2026-11
    ```
+
+   キーがなくても、1日に300回まで読める。使い切ると止まるため、翌日に同じコマンドを動かす。
+   `reactjs`のように、1年の質問が3万件を超えるタグには、キーが要る。環境変数の`STACK_EXCHANGE_KEY`に入れる。
 
 2. 評価する。
 

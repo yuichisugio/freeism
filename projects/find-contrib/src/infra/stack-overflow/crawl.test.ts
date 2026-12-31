@@ -196,6 +196,15 @@ describe("タグの回答", () => {
     expect(coverage(db, tagged("hono")).all).toEqual({ from: "", to: "2026-12" });
   });
 
+  it("年が明けてからほかのタグだけを読んでも、前に読んだタグの月は足りるとみなす", async () => {
+    const db = open();
+    await crawl(db, { questions }, { tags: ["hono"] });
+    await crawl(db, { questions }, { tags: ["bun"], now: "2027-01-05T00:00:00Z" });
+    expect(coverage(db, tagged("hono")).all).toEqual({ from: "", to: "2026-11" });
+    expect(coverage(db, tagged("hono", "bun")).all).toEqual({ from: "", to: "2026-11" });
+    expect(coverage(db, tagged("bun")).all).toEqual({ from: "", to: "2026-12" });
+  });
+
   it("ほかのタグの名前が前に付くタグと、混ざらない", async () => {
     const db = open();
     await crawl(db, { questions }, { tags: ["hono"] });
@@ -216,6 +225,7 @@ describe("回数と待ち", () => {
     const crawling = crawl(db, { questions, quota: 10 }, { tags: ["hono"] });
     await expect(crawling).rejects.toThrow(CommandError);
     await expect(crawling).rejects.toThrow(/回数を使い切りました.*STACK_EXCHANGE_KEY/s);
+    await expect(crawling).rejects.toThrow("1年の質問が3万件を超えるタグ");
     expect(finishedCount(db)).toBe(10);
 
     const { requests } = await crawl(db, { questions }, { tags: ["hono"] });

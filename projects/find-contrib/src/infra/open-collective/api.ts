@@ -23,6 +23,8 @@ export type Donation = {
     id: string;
     slug: string;
     isIncognito: boolean;
+    /** 登録せずに寄付した人か。団体には、項目がない。 */
+    isGuest?: boolean;
     socialLinks: { type: string; url: string }[];
   };
   toAccount: { id: string; slug: string; repositoryUrl: string | null };
@@ -46,7 +48,7 @@ const QUERY = `
         createdAt
         isRefunded
         amountInHostCurrency { valueInCents currency }
-        fromAccount { id slug isIncognito socialLinks { type url } }
+        fromAccount { id slug isIncognito socialLinks { type url } ... on Individual { isGuest } }
         toAccount { id slug repositoryUrl }
       }
     }

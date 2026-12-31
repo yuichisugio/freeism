@@ -25,12 +25,15 @@ const ORIGIN = "https://opencollective.com";
 // 対象の寄付先
 // --------------------------------------------------
 
-/** GitHubのURLから、{owner}か{owner}/{repo}を小文字で取り出す。 */
+/**
+ * GitHubのURLから、{owner}か{owner}/{repo}を小文字で取り出す。
+ * リポジトリの下のページのURLも、そのリポジトリとみなす。
+ */
 function githubPath(url: string | null): string | undefined {
-  const path = /^https?:\/\/(?:www\.)?github\.com\/([^?#]+)/i.exec(url ?? "")?.[1];
-  return path
-    ?.replace(/\/+$/, "")
-    .replace(/\.git$/i, "")
+  const pattern = /^https?:\/\/(?:www\.)?github\.com\/([^/?#]+(?:\/[^/?#]+)?)/i;
+  return pattern
+    .exec(url ?? "")?.[1]
+    ?.replace(/\.git$/i, "")
     .toLowerCase();
 }
 
@@ -76,7 +79,7 @@ function findRecipients(db: DatabaseSync, target: Target): string[] {
 
 /**
  * 期間の寄付を、月、寄付した人、寄付先ごとに合計して読む。
- * 匿名のものと、返金されたものは除く。
+ * 匿名のもの、登録していない人のもの、返金されたものは除く。
  * recipientsがあれば、その寄付先だけにする。
  */
 function* readSponsorships(
@@ -96,7 +99,8 @@ function* readSponsorships(
        FROM donations d
          JOIN donors ON donors.id = d.donor_id
          JOIN recipients ON recipients.id = d.recipient_id
-       WHERE d.created_at >= ? AND d.created_at < ? AND d.refunded = 0 AND donors.incognito = 0
+       WHERE d.created_at >= ? AND d.created_at < ? AND d.refunded = 0
+         AND donors.incognito = 0 AND donors.guest = 0
          ${recipients ? "AND recipients.id IN (SELECT value FROM json_each(?))" : ""}
        GROUP BY month, donors.id, recipients.id
        ORDER BY month, donor, recipient`,

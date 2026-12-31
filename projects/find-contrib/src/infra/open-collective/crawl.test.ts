@@ -84,7 +84,7 @@ describe("月ごとの取得", () => {
       },
     ]);
     expect(db.prepare("SELECT * FROM donors").all()).toEqual([
-      { id: "erin-id", slug: "erin", incognito: 1, github_username: "erin-gh" },
+      { id: "erin-id", slug: "erin", incognito: 1, guest: 0, github_username: "erin-gh" },
     ]);
     expect(db.prepare("SELECT * FROM recipients").all()).toEqual([
       { id: "hono-id", slug: "hono", repository_url: "https://github.com/honojs/hono" },
@@ -139,6 +139,19 @@ describe("月ごとの取得", () => {
     const crawling = crawl(db, [donation("a", "2026-11-03T00:00:00Z", euro)]);
     await expect(crawling).rejects.toThrow("EUR");
     expect(idsOf(db)).toEqual([]);
+  });
+});
+
+describe("寄付した人の種類", () => {
+  it.each([
+    ["登録せずに寄付した人", { isGuest: true }, 1],
+    ["登録した人", { isGuest: false }, 0],
+    ["項目のない団体", {}, 0],
+  ])("%sを見分けられる", async (_case, changes, guest) => {
+    const db = open();
+    const fromAccount = account("someone", changes);
+    await crawl(db, [donation("a", "2026-11-03T00:00:00Z", { fromAccount })]);
+    expect(db.prepare("SELECT guest FROM donors").get()).toEqual({ guest });
   });
 });
 
