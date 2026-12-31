@@ -20,12 +20,12 @@ Use Markdown for canonical content and TypeScript/Astro for the site implementat
 
 ## Testing Guidelines
 
-Vitest contract tests verify canonical source integrity and the production route/search output. For documentation-site changes, run `pnpm --filter docs-web-app test`, `lint`, `check`, and `build` before committing.
+Vitest tests verify the canonical document structure, the Cloudflare configuration, and the staging Basic authentication. For documentation-site changes, run `pnpm --filter docs-web-app test`, `lint`, `check`, and `build` before committing.
 
 ## Commit & Pull Request Guidelines
 
-The existing Git history is minimal and uses short messages such as `update`; prefer a slightly more descriptive imperative summary, for example `Update Japanese Freeism doc`. Pull requests should describe the changed documents, list the commands run, and note whether PDF output changed. Include screenshots or a PDF sample when layout, tables, or slide content changes. Link related issues when available.
+The existing Git history is minimal and uses short messages such as `update`; prefer a slightly more descriptive imperative summary, for example `Update Japanese Freeism doc`. Pull requests should describe the changed documents and list the commands run. Include screenshots when the layout, tables, or diagrams change. Link related issues when available.
 
 ## Security & Configuration Tips
 
-Do not commit generated release artifacts unless the workflow or maintainer asks for them. Keep workflow secrets out of the repository; the release workflow relies on GitHub-provided `GITHUB_TOKEN`.
+Do not commit generated output such as `dist/` and `.blume/`. Keep workflow secrets out of the repository; the deploy workflows read the Cloudflare credentials from GitHub Actions secrets.
