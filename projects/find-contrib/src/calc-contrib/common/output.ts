@@ -1,0 +1,72 @@
+/**
+ * 評価の結果をresults/{実行日時}/に書いて、終わりを表示する。
+ *
+ * @see ../../../docs/specification/v0.3/main.ja.md 「出力」
+ * @see ./output.test.ts
+ */
+import { createWriteStream } from "node:fs";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+
+import type { Contribution } from "./contribution.ts";
+import { pointsCsvs, rankingCsv } from "./csv.ts";
+import { type Person, rank } from "./ranking.ts";
+
+/** パソコンの時刻を、YYYY-MM-DD-HH:MM:SSにする。 */
+function folderName(now: Date): string {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  const date = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(pad).join("-");
+  const time = [now.getHours(), now.getMinutes(), now.getSeconds()].map(pad).join(":");
+  return `${date}-${time}`;
+}
+
+/**
+ * result.jsonlの行を順に返す。
+ * U+2028とU+2029は、読むときに行の区切りになるため、エスケープする。
+ */
+function* jsonLines(contributions: Contribution[]): Generator<string> {
+  for (const contribution of contributions) {
+    const json = JSON.stringify(contribution)
+      .replaceAll("\u2028", "\\u2028")
+      .replaceAll("\u2029", "\\u2029");
+    yield `${json}\n`;
+  }
+}
+
+/**
+ * result.jsonl、ranking.csv、points-{番号}.csvを書き、書いたフォルダを返す。
+ * periodは、終わりに表示する対象の期間。
+ */
+export async function writeResults(
+  directory: string,
+  contributions: Contribution[],
+  options: {
+    folder: string;
+    kinds: string[];
+    personOf: (contribution: Contribution) => Person;
+    criterionId?: string;
+    period: string;
+    now?: Date;
+  },
+): Promise<string> {
+  const output = join(directory, folderName(options.now ?? new Date()));
+  await mkdir(output, { recursive: true });
+
+  // 全体を1つの文字列にすると長さの上限を超えるため、1行ずつ書く。
+  await pipeline(
+    Readable.from(jsonLines(contributions)),
+    createWriteStream(join(output, "result.jsonl")),
+  );
+  const people = rank(contributions, options.personOf);
+  await writeFile(join(output, "ranking.csv"), rankingCsv(people, options.kinds));
+  for (const [index, csv] of pointsCsvs(contributions, options).entries()) {
+    await writeFile(join(output, `points-${index + 1}.csv`), csv);
+  }
+
+  console.log(
+    `件数: ${contributions.length}、人数: ${people.length}、期間: ${options.period}\n出力: ${output}`,
+  );
+  return output;
+}

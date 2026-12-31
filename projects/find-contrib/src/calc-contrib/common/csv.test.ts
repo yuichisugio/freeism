@@ -1,0 +1,88 @@
+/** @see ./csv.ts */
+import { describe, expect, it } from "vite-plus/test";
+
+import type { Contribution } from "./contribution.ts";
+import { pointsCsvs, rankingCsv } from "./csv.ts";
+import { accountPerson, rank } from "./ranking.ts";
+import { contribution } from "./testing.ts";
+
+/** PointsのCSVの、見出しを除いた行を返す。 */
+const rows = (contributions: Contribution[]) =>
+  pointsCsvs(contributions, { folder: "article-zenn" }).flatMap((csv) =>
+    csv.trimEnd().split("\n").slice(1),
+  );
+
+describe("rankingCsv", () => {
+  it("種類ごとの点と件数の列を付け、点は小数第1位まで表示する", () => {
+    const people = rank([contribution({ points: 12.345 })], accountPerson);
+    expect(rankingCsv(people, ["article", "answer"])).toBe(
+      "rank,name,points,article_points,article_count,answer_points,answer_count,url\n" +
+        "1,alice_z,12.3,12.3,1,0.0,0,https://zenn.dev/alice_z\n",
+    );
+  });
+
+  it('「,」「"」、改行のある名前を囲む', () => {
+    const people = rank([contribution({ user: 'a,"b"\nc' })], accountPerson);
+    expect(rankingCsv(people, [])).toBe(
+      'rank,name,points,url\n1,"a,""b""\nc",50.0,https://zenn.dev/alice_z\n',
+    );
+  });
+});
+
+describe("pointsCsvs", () => {
+  it("見出しと引用符を、points-csv.shと同じにする", () => {
+    const [csv] = pointsCsvs([contribution({ target: "hono" })], {
+      folder: "article-zenn",
+      criterionId: "axis",
+    });
+    expect(csv).toBe(
+      '"recipientProfileUrl","recipientAccountsOrigin","recipientAccountsUserId","recipientProvider","recipientProviderAccountId","recipientProviderUsername","evaluationCriterionId","amount","evaluationAt","memo"\n' +
+        '"https://zenn.dev/alice_z","","","","","","axis",50,"2026-11","article-zenn hono"\n',
+    );
+  });
+
+  it("アカウント、月、targetの組ごとに1行にし、四捨五入して0の行を出さない", () => {
+    expect(
+      rows([
+        contribution({ points: 30.4 }),
+        contribution({ points: 20.2 }),
+        contribution({ points: 7, date: "2026-10-01T00:00:00Z" }),
+        contribution({ points: 8, target: "hono" }),
+        contribution({ points: 0.4, user: "bob" }),
+      ]),
+    ).toEqual([
+      '"https://zenn.dev/alice_z","","","","","","",51,"2026-11","article-zenn"',
+      '"https://zenn.dev/alice_z","","","","","","",7,"2026-10","article-zenn"',
+      '"https://zenn.dev/alice_z","","","","","","",8,"2026-11","article-zenn hono"',
+    ]);
+  });
+
+  it("足し算の誤差で、四捨五入の結果を変えない", () => {
+    // そのまま足すと1.4999999999999998になる。
+    const points = [0.7, 0.7, 0.1];
+    expect(rows(points.map((value) => contribution({ points: value })))[0]).toContain(",2,");
+  });
+
+  it("GitHubは数値のID、Stack OverflowはユーザーIDをユーザー名の列に入れる", () => {
+    expect(
+      rows([
+        contribution({ service: "github", userId: "123" }),
+        contribution({ service: "stack-overflow", userId: "456" }),
+      ]),
+    ).toEqual([
+      '"","","","github","123","","",50,"2026-11","article-zenn"',
+      '"","","","stackoverflow","","456","",50,"2026-11","article-zenn"',
+    ]);
+  });
+
+  it("targetがnullなら、memoはフォルダ名だけにする", () => {
+    expect(rows([contribution()])[0]).toMatch(/,"article-zenn"$/);
+  });
+
+  it("1,001行なら2つに分け、どちらにも見出しを付ける", () => {
+    const many = Array.from({ length: 1001 }, (_, index) => contribution({ user: `u${index}` }));
+    const csvs = pointsCsvs(many, { folder: "article-zenn" });
+    expect(csvs.map((csv) => csv.trimEnd().split("\n").length)).toEqual([1001, 2]);
+    expect(csvs.every((csv) => csv.startsWith('"recipientProfileUrl",'))).toBe(true);
+  });
+});
