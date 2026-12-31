@@ -104,33 +104,36 @@ const canonical = data.config.site
   }
 
   .canonical-mermaid > div {
-    min-width: 100%;
+    width: 100%;
   }
 
   .canonical-mermaid svg {
     display: block;
-    width: 125% !important;
-    max-width: none !important;
+    max-width: 100%;
     height: auto;
+    margin-inline: auto;
   }
 </style>
 
 <script>
   import { normalizeMermaidSource } from "../normalize-mermaid-source";
 
-  for (const codeBlock of document.querySelectorAll<HTMLPreElement>(".prose pre[data-language]")) {
-    if (codeBlock.dataset.language?.toLowerCase() !== "mermaid") {
-      continue;
-    }
+  // サイト内リンクでの移動ではページ全体を読み直さないため、ページを表示するたびに変換する。
+  document.addEventListener("astro:page-load", () => {
+    for (const codeBlock of document.querySelectorAll<HTMLPreElement>(".prose pre[data-language]")) {
+      if (codeBlock.dataset.language?.toLowerCase() !== "mermaid") {
+        continue;
+      }
 
-    const source = codeBlock.querySelector("code")?.textContent;
-    if (!source) {
-      continue;
-    }
+      const source = codeBlock.querySelector("code")?.textContent;
+      if (!source) {
+        continue;
+      }
 
-    const diagram = document.createElement("blume-mermaid");
-    diagram.className = "canonical-mermaid not-prose my-6 flex justify-center overflow-x-auto";
-    diagram.dataset.source = normalizeMermaidSource(source);
-    codeBlock.replaceWith(diagram);
-  }
+      const diagram = document.createElement("blume-mermaid");
+      diagram.className = "canonical-mermaid not-prose my-6 flex overflow-x-auto";
+      diagram.dataset.source = normalizeMermaidSource(source);
+      codeBlock.replaceWith(diagram);
+    }
+  });
 </script>
