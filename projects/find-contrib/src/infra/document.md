@@ -4,49 +4,67 @@
 
 - サービスのデータを取得して、SQLiteのデータベースに保存する
 - 点と順位は、`src/calc-contrib`の評価がデータベースを読んで出す
-- 今あるのは、Zennの記事、本、スクラップの取得と、Zennの記事のはてなブックマークの件数の取得
+- 今あるのは、Zennの記事、本、スクラップの取得、Qiitaの記事の取得と、両方の記事のはてなブックマークの件数の取得
 
 ## 必要なもの
 
 - Node.js 22.23以上
+- Qiitaの全期間を取得するときは、Qiitaのトークン。環境変数の`QIITA_TOKEN`に入れる。権限は`read_qiita`だけでよい。
 
 ## 使い方
 
 コマンドは、`projects/find-contrib`で動かす。
 
-1. Zennを取得する。特定のOSSを評価するときは、`--target`を付けて、`zennTopics`のトピックも読む。
+1. 記事を取得する。
+   - Zenn：`--all`だけを受け付ける。特定のOSSを評価するときは、`--target`を付けて、`zennTopics`のトピックも読む。
+   - Qiita：月ごとに読める。1か月分は、トークンがあれば約4分、なければ約3時間かかる。
 
    ```shell
    node src/infra/zenn/fetch.ts --all
    node src/infra/zenn/fetch.ts --all --target target.json
+   node src/infra/qiita/fetch.ts --month 2026-11
    ```
 
-2. はてなブックマークの件数を取得する。Zennの取得が最後まで終わってから動かす。
+2. はてなブックマークの件数を取得する。記事の取得が終わってから動かす。
 
    ```shell
-   node src/infra/hatena-bookmark/fetch.ts --month 2026-11
+   node src/infra/hatena-bookmark/fetch.ts --service zenn --month 2026-11
+   node src/infra/hatena-bookmark/fetch.ts --service qiita --month 2026-11
    ```
 
-3. 評価する。引数、式、出力は、[記事の評価の使い方](../calc-contrib/article-zenn/document.md)に書く。
+3. 評価する。引数、式、出力は、[Zennの記事の評価](../calc-contrib/article-zenn/document.md)と[Qiitaの記事の評価](../calc-contrib/article-qiita/document.md)の使い方に書く。
 
    ```shell
    node src/calc-contrib/article-zenn/main.ts --month 2026-11
+   node src/calc-contrib/article-qiita/main.ts --month 2026-11
    ```
 
 4. 必要なら、合算する。詳しくは、[合算の使い方](../calc-contrib/combine/document.md)に書く。
 
    ```shell
-   node src/calc-contrib/combine/main.ts src/calc-contrib/article-zenn/results/{実行日時}/result.jsonl
+   node src/calc-contrib/combine/main.ts src/calc-contrib/article-zenn/results/{実行日時}/result.jsonl src/calc-contrib/article-qiita/results/{実行日時}/result.jsonl
    ```
 
 期間と対象のファイルの書き方は、仕様書の[共通の引数](../../docs/specification/v0.3/main.ja.md#共通の引数)と[対象の指定](../../docs/specification/v0.3/main.ja.md#対象の指定)にある。
-Zennの取得は、`--all`だけを受け付ける。
+
+## 取得済みのCSVを取り込む
+
+Qiitaの引き継ぎ資料のCSVを取り込むと、その分の取得を省ける。
+`--fetched-at`には、CSVの中身を取得した日時を渡す。
+
+```shell
+node src/infra/qiita/import.ts --articles articles.csv --authors authors.csv --fetched-at 2026-12-31T00:00:00+09:00
+```
+
+取り込む月の件数を検索で確かめるため、1か月につき1回の通信をする。
+飛ばした月と理由を表示するので、残りは`node src/infra/qiita/fetch.ts --all`で読む。
 
 ## 取得が止まったとき
 
 同じコマンドを動かすと、残りを読む。
 `Ctrl+C`で止めたときと、エラーで終わったときのどちらも同じ。
 通信が切れたり、パソコンがスリープしたりすると止まるため、長く動かすときはスリープを止めておく。
+Qiitaで1時間の回数を使い切ると、続きを読める時刻を表示して、自動で待つ。
 制限と失敗の扱いは、仕様書の[共通の決まり](../../docs/specification/v0.3/main.ja.md#共通の決まり)にある。
 
 ## 見られなかった件数が多すぎるとき
@@ -70,13 +88,15 @@ sqlite3 src/infra/zenn/results/zenn.db "UPDATE units SET status = NULL, fetched_
 | 新しくする数             | 消すファイル                                           |
 | ------------------------ | ------------------------------------------------------ |
 | Zennのいいねなど         | `src/infra/zenn/results/zenn.db`                       |
+| Qiitaのいいねなど        | `src/infra/qiita/results/qiita.db`                     |
 | はてなブックマークの件数 | `src/infra/hatena-bookmark/results/hatena-bookmark.db` |
 
 Zennは、最後まで終わった取得を始めた月（UTC）より後の月に同じコマンドを動かすと、ファイルを消さなくても全体（約6時間）を読み直す。
 月をまたいで終わった取得のあとに同じコマンドを動かしたときも、全体を読み直す。
+Qiitaは、終わった月を読み直さない。
 はてなブックマークは、件数のある記事を読み直さない。
 
 ## クラウド環境で動かす
 
-Zennの全件の取得は、数時間かかる。
+全件の取得は、Zennで約6時間、Qiitaで約16時間かかる。
 クラウド環境で動かすときは、仕様書の[クラウド環境での全件取得](../../docs/specification/v0.3/main.ja.md#クラウド環境での全件取得)に従う。

@@ -23,7 +23,8 @@ These instructions apply to everything under `projects/find-contrib/`.
 - `./src/github-developer-contrib/main.sh -u https://github.com/OWNER/REPO --month 2024-01` also writes the CSV for Points.
 - `./src/github-developer-contrib/main.sh --ratelimit` prints the GitHub API quota.
 - `node src/infra/zenn/fetch.ts --all` fetches Zenn into its database. It calls external services and runs for hours.
-- `node src/calc-contrib/article-zenn/main.ts --month 2026-11` scores Zenn articles from the databases.
+- `node src/infra/qiita/fetch.ts --month 2026-11` fetches one month of Qiita into its database. It calls external services and needs `QIITA_TOKEN` to finish within the hour.
+- `node src/calc-contrib/article-zenn/main.ts --month 2026-11` and `node src/calc-contrib/article-qiita/main.ts --month 2026-11` score the articles from the databases.
 - `pnpm test`, `pnpm check` and `pnpm site:check` test and type-check the scripts, the ranking and its site.
 - `pnpm ranking <command>` runs the ranking CLI (`fetch`, `calculate`, `compare`, `redact`, `check`, `export-site`). `fetch` calls external services and needs `GITHUB_TOKEN`.
 - `main.sh --help` shows the flags of the scripts that take arguments. Running a script without arguments starts a real run with its default target.
