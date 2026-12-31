@@ -1,0 +1,32 @@
+-- Open Collectiveの取得で作る表。
+-- 応答にある日時は、秒までのUTCで保存する。
+
+CREATE TABLE IF NOT EXISTS donations (
+  id TEXT PRIMARY KEY,
+  created_at TEXT NOT NULL,
+  -- ドルのセント。
+  amount_cents INTEGER NOT NULL,
+  -- あとで返金されたか。
+  refunded INTEGER NOT NULL,
+  donor_id TEXT NOT NULL,
+  recipient_id TEXT NOT NULL,
+  fetched_at TEXT NOT NULL
+) STRICT;
+
+CREATE INDEX IF NOT EXISTS donations_created_at ON donations (created_at);
+
+-- 寄付した人か団体。
+CREATE TABLE IF NOT EXISTS donors (
+  id TEXT PRIMARY KEY,
+  -- URLの末尾の名前。
+  slug TEXT NOT NULL,
+  incognito INTEGER NOT NULL,
+  github_username TEXT
+) STRICT;
+
+-- 寄付先。
+CREATE TABLE IF NOT EXISTS recipients (
+  id TEXT PRIMARY KEY,
+  slug TEXT NOT NULL,
+  repository_url TEXT
+) STRICT;
