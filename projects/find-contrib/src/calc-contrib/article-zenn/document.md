@@ -22,7 +22,7 @@
 2. はてなブックマークの件数を取得する。
 
    ```shell
-   node src/infra/hatena-bookmark/fetch.ts --month 2026-11
+   node src/infra/hatena-bookmark/fetch.ts --service zenn --month 2026-11
    ```
 
 3. 評価する。

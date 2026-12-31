@@ -4,6 +4,7 @@
  *
  * @see ../../../docs/specification/v0.3/main.ja.md 「合算」「Pointsに登録するCSV」
  * @see ./combine.test.ts
+ * @see ./main.test.ts
  */
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -11,7 +12,7 @@ import { parseArgs } from "node:util";
 import { CommandError, runCommand } from "../../infra/common/command.ts";
 import { type Contribution, readContributions } from "../common/contribution.ts";
 import { writeResults } from "../common/output.ts";
-import { combinedPerson, mergeDuplicates } from "./combine.ts";
+import { combinedPerson, mergeDuplicates, periodOf } from "./combine.ts";
 
 /** すべてのファイルの貢献を読む。 */
 async function readAll(paths: string[]): Promise<Contribution[]> {
@@ -30,19 +31,6 @@ async function readAll(paths: string[]): Promise<Contribution[]> {
     }
   }
   return contributions;
-}
-
-/** 貢献の最初の月から最後の月までを、表示する文字列にする。 */
-function periodOf(contributions: Contribution[]): string {
-  let from = "";
-  let to = "";
-  for (const { date } of contributions) {
-    const month = date.slice(0, 7);
-    if (from === "" || month < from) from = month;
-    if (month > to) to = month;
-  }
-  if (from === "") return "なし";
-  return from === to ? from : `${from}〜${to}`;
 }
 
 await runCommand(async () => {

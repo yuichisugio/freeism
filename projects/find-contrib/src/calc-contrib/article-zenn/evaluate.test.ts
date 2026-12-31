@@ -10,7 +10,8 @@ import type { Period } from "../../infra/common/period.ts";
 import type { Target } from "../../infra/common/target.ts";
 import { finishRound, startRound } from "../../infra/common/units.ts";
 import { saveArticles, saveAuthor } from "../../infra/zenn/store.ts";
-import { evaluateZenn } from "./evaluate.ts";
+import { evaluateArticles } from "../common/article-evaluation.ts";
+import { zennEvaluation } from "./evaluate.ts";
 
 const ZENN_SCHEMA = new URL("../../infra/zenn/schema.sql", import.meta.url);
 const BOOKMARK_SCHEMA = new URL("../../infra/hatena-bookmark/schema.sql", import.meta.url);
@@ -121,9 +122,9 @@ function target(changes: Partial<Target> = {}): Target {
 }
 
 /** 作ったデータベースを評価する。 */
-const run = (changes: Partial<Parameters<typeof evaluateZenn>[0]> = {}) =>
-  evaluateZenn({
-    zennDatabase,
+const run = (changes: Partial<Parameters<typeof evaluateArticles>[1]> = {}) =>
+  evaluateArticles(zennEvaluation, {
+    database: zennDatabase,
     bookmarkDatabase,
     period: NOVEMBER,
     target: null,
@@ -135,7 +136,7 @@ const evaluate = (changes: Parameters<typeof run>[0] = {}) => run(changes).contr
 
 const urlsOf = (contributions: { url: string }[]) => contributions.map(({ url }) => url);
 
-describe("evaluateZenn", () => {
+describe("Zennの記事の評価", () => {
   // --------------------------------------------------
   // 点と絞り込み
   // --------------------------------------------------
@@ -227,7 +228,7 @@ describe("evaluateZenn", () => {
 
     expect(urlsOf(contributions)).toEqual([url]);
     expect(log).toHaveBeenCalledExactlyOnceWith(
-      "記事が1件もないトピックがあります: next.js、rare。名前を確かめてください。",
+      "zennTopicsに、記事が1件もない名前があります: next.js、rare",
     );
   });
 
@@ -243,7 +244,7 @@ describe("evaluateZenn", () => {
 
   it.each([
     ["期間が足りない", { period: { all: false, from: "2026-12", to: "2026-12" } as const }],
-    ["データベースがない", { zennDatabase: "none.db" }],
+    ["データベースがない", { database: "none.db" }],
   ])("targetがあり%sときは、--targetを付けた取得のコマンドを表示する", (_case, changes) => {
     expect(() => evaluate({ ...changes, target: target() })).toThrow(
       "先に取得してください: node src/infra/zenn/fetch.ts --all --target {対象のファイル}",

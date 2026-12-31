@@ -1,9 +1,10 @@
 /**
- * 複数の評価の貢献から重なりを除き、人ごとにまとめる単位を決める。
+ * 複数の評価の貢献から重なりを除き、人ごとにまとめる単位と、表示する期間を決める。
  *
  * @see ../../../docs/specification/v0.3/main.ja.md 「合算」
  * @see ./combine.test.ts
  */
+import { formatPeriod } from "../../infra/common/period.ts";
 import type { Contribution } from "../common/contribution.ts";
 import { accountPerson, type Person } from "../common/ranking.ts";
 
@@ -34,4 +35,10 @@ export function combinedPerson(contribution: Contribution): Person {
     name: github,
     url: `https://github.com/${github}`,
   };
+}
+
+/** 貢献の最初の月から最後の月までを、表示する文字列にする。 */
+export function periodOf(contributions: Contribution[]): string {
+  const months = [...new Set(contributions.map(({ date }) => date.slice(0, 7)))].sort();
+  return months.length === 0 ? "なし" : formatPeriod(months[0]!, months.at(-1)!);
 }

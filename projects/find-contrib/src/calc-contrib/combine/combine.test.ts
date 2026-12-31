@@ -5,7 +5,7 @@ import type { Contribution } from "../common/contribution.ts";
 import { pointsCsvs } from "../common/csv.ts";
 import { rank } from "../common/ranking.ts";
 import { contribution } from "../common/testing.ts";
-import { combinedPerson, mergeDuplicates } from "./combine.ts";
+import { combinedPerson, mergeDuplicates, periodOf } from "./combine.ts";
 
 /** 重なりを除いてから、合算の順位にする。 */
 const combine = (contributions: Contribution[]) =>
@@ -22,6 +22,18 @@ const row = (service: string, user: string, points: number, changes: Partial<Con
     points,
     ...changes,
   });
+
+describe("periodOf", () => {
+  const period = (...dates: string[]) => periodOf(dates.map((date) => contribution({ date })));
+
+  it("貢献の最初の月から最後の月までを、並びに関係なく返す", () => {
+    expect(period("2027-01-01T00:00:00Z", "2026-11-03T00:00:00Z", "2026-12-31T23:59:59Z")).toBe(
+      "2026-11〜2027-01",
+    );
+    expect(period("2026-11-03T00:00:00Z", "2026-11-30T23:59:59Z")).toBe("2026-11");
+    expect(period()).toBe("なし");
+  });
+});
 
 describe("合算", () => {
   it("仕様書の計算例の順位になる", () => {
