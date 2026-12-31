@@ -67,18 +67,20 @@ export function createClient({
 
   /**
    * 制限の応答を受けて、すべての通信を止める時刻を延ばす。
-   * 延ばす前に送った通信の応答は、同じ制限とみなして数えない。
+   * 続いた回数に応じて、応答の指示か1分から始めて待ちを倍にする。
+   * 延ばす前に送った通信の応答は、同じ制限とみなして数えず、指示の時刻までだけ延ばす。
    */
   function noteLimit(sentExtensions: number, headers: Headers) {
-    const isNew = sentExtensions === extensions;
-    if (isNew) {
+    // 日付の形式の指示と0は、指示がないときと同じに扱う。
+    const instructedWait = Number.parseInt(headers.get("retry-after") ?? "", 10) * 1000;
+    if (sentExtensions === extensions) {
       limitCount++;
       extensions++;
+      const wait = (instructedWait || FIRST_LIMIT_WAIT_MS) * 2 ** (limitCount - 1);
+      nextAt = Math.max(nextAt, now() + wait);
+    } else if (instructedWait) {
+      nextAt = Math.max(nextAt, now() + instructedWait);
     }
-    // 日付の形式の指示は読まず、指示がないときと同じに扱う。
-    const seconds = Number.parseInt(headers.get("retry-after") ?? "", 10);
-    if (!Number.isNaN(seconds)) nextAt = Math.max(nextAt, now() + seconds * 1000);
-    else if (isNew) nextAt = Math.max(nextAt, now() + FIRST_LIMIT_WAIT_MS * 2 ** (limitCount - 1));
   }
 
   // --------------------------------------------------
@@ -102,7 +104,8 @@ export function createClient({
           signal: AbortSignal.timeout(TIMEOUT_MS),
         });
         const isGone = gone.includes(response.status);
-        if (isGone || response.ok) limitCount = 0;
+        // 延ばす前に送った通信の成功は、制限が解けた印にしない。
+        if ((isGone || response.ok) && sentExtensions === extensions) limitCount = 0;
         if (response.ok && !isGone) return await read(response);
 
         // 読まない本文は、接続を空けるために捨てる。

@@ -137,6 +137,40 @@ describe("制限への対応", () => {
     expect((await run([reply("", 503), reply("", 403), ok])).sent).toEqual([0, 60_000, 180_000]);
   });
 
+  it("応答の指示が同じでも、続いた制限は待ちを延ばす", async () => {
+    const limited = reply("", 429, { "retry-after": "120" });
+    expect((await run([limited, limited, ok])).sent).toEqual([0, 120_000, 360_000]);
+  });
+
+  it("延ばす前に送った通信の成功が遅れて届いても、制限を数え直さない", async () => {
+    const clock = createClock();
+    const sent: number[] = [];
+    const held = Promise.withResolvers<void>();
+    let early: Promise<unknown>;
+    const client = createClient({
+      ...clock,
+      requestsPerSecond: 10,
+      fetch: async () => {
+        sent.push(clock.now());
+        if (sent.length === 1) {
+          await held.promise;
+          return ok();
+        }
+        if (sent.length === 2) return reply("", 429)();
+        if (sent.length === 3) {
+          // 先に送った1件目の200を届けてから、2回目の制限を返す。
+          held.resolve();
+          await early;
+          return reply("", 429)();
+        }
+        return ok();
+      },
+    });
+    early = client.json(url);
+    await Promise.all([early, client.json(url)]);
+    expect(sent[3]! - sent[2]!).toBe(120_000);
+  });
+
   it("制限が5回続いたらBlockedErrorを投げる", async () => {
     await expect(setup([reply("", 429)]).client.json(url)).rejects.toThrow(BlockedError);
   });
