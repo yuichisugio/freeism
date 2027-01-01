@@ -7,10 +7,10 @@ export const commonSteps: Script["steps"] = [
     name: { ja: "取得する", en: "Get the code" },
     command: "git clone https://github.com/yuichisugio/freeism.git",
   },
-  { name: { ja: "フォルダを開く", en: "Open the folder" }, command: "cd freeism/projects/find-contrib/src" },
-  { name: { ja: "道具を入れる", en: "Install the tools" }, command: "brew install gh jq" },
+  { name: { ja: "フォルダを開く", en: "Open the folder" }, command: "cd freeism/projects/find-contrib" },
+  { name: { ja: "道具を入れる", en: "Install the tools" }, command: "brew install node gh" },
   { name: { ja: "ログインする", en: "Log in" }, command: "gh auth login" },
-  { name: { ja: "スクリプトを選ぶ", en: "Choose a script" }, command: "ls" },
+  { name: { ja: "スクリプトを選ぶ", en: "Choose a script" }, command: "ls src src/calc-contrib" },
 ];
 
 /**

@@ -1,14 +1,13 @@
 ---
-import ArticleMethod from "../../components/method/ArticleMethod.astro";
-import DeveloperMethod from "../../components/method/DeveloperMethod.astro";
+import DistributionMethod from "../../components/method/DistributionMethod.astro";
 import RankingMethod from "../../components/method/RankingMethod.astro";
-import RatingMethod from "../../components/method/RatingMethod.astro";
+import ScoringMethod from "../../components/method/ScoringMethod.astro";
 import UsageMethod from "../../components/method/UsageMethod.astro";
 import Layout from "../../layouts/Layout.astro";
 import { localePaths, pagePath } from "../../lib/links.ts";
 import { speaker } from "../../lib/locale.ts";
 import { rankingSections } from "../../lib/ranking-sections.ts";
-import { RANKING_FOLDER, siteScripts } from "../../lib/scripts.ts";
+import { evaluations, RANKING_FOLDER, SCORING_ID, siteScripts } from "../../lib/scripts.ts";
 import { readLists, readSummary } from "../../lib/site-data.ts";
 
 export const getStaticPaths = localePaths;
@@ -16,6 +15,9 @@ export const getStaticPaths = localePaths;
 const { locale } = Astro.props;
 const say = speaker(locale);
 const title = say("計算方法", "Method");
+const scoringTitle = say("共通の式で採点する評価", "Evaluations with the shared formula");
+/** 共通の式ではなく、自分の式で計算するスクリプト。 */
+const others = siteScripts.filter((script) => !evaluations.includes(script));
 const summary = await readSummary();
 const lists = summary && (await readLists());
 /** 除外と統合の節は、一覧があるときだけ目次に出す。 */
@@ -28,8 +30,11 @@ const sections = Object.entries(rankingSections).filter(([id]) => id !== "lists"
     <nav class="side" aria-label={say("目次", "Contents")}>
       <div>
         <ul>
+          <li>
+            <a href={`#${SCORING_ID}`}>{scoringTitle}</a>
+          </li>
           {
-            siteScripts.map(({ folder, name }) => (
+            others.map(({ folder, name }) => (
               <li>
                 <a href={`#${folder}`}>{name[locale]}</a>
                 {folder === RANKING_FOLDER && (
@@ -51,20 +56,22 @@ const sections = Object.entries(rankingSections).filter(([id]) => id !== "lists"
       <p>
         {
           say(
-            "画面の点は、100を超えると整数に、それ以下は小数2桁に丸めています。Pointsに登録するCSVでは、1人の合計を四捨五入して整数にします。",
-            "On screen, points above 100 are rounded to whole numbers and the rest to two decimal places. In the CSV for Points, each person’s total is rounded to a whole number.",
+            "画面の点は、100を超えると整数に、それ以下は小数2桁に丸めています。Pointsに登録するCSVでは、1人の、月と対象ごとの合計を四捨五入して整数にし、0点の行は出しません。",
+            "On screen, points above 100 are rounded to whole numbers and the rest to two decimal places. In the CSV for Points, each person’s total for each month and target is rounded to a whole number, and rows with 0 points are left out.",
           )
         }
       </p>
+      <section>
+        <h2 id={SCORING_ID}>{scoringTitle}</h2>
+        <ScoringMethod locale={locale} />
+      </section>
       {
-        siteScripts.map(({ folder, name }) => (
+        others.map(({ folder, name }) => (
           <section>
             <h2 id={folder}>{name[locale]}</h2>
-            {folder === "github-developer-contrib" && <DeveloperMethod locale={locale} />}
-            {folder === "article-writer-contrib" && <ArticleMethod locale={locale} />}
             {folder === RANKING_FOLDER && <RankingMethod locale={locale} summary={summary} lists={lists} />}
-            {folder === "dependencies-oss-contrib" && <RatingMethod locale={locale} />}
             {folder === "github-oss-contrib" && <UsageMethod locale={locale} />}
+            {folder === "software-dependencies" && <DistributionMethod locale={locale} />}
             <p>
               <a href={pagePath(locale, `scripts/${folder}`)}>
                 {say("数字を動かして試す", "Try it with your own numbers")}

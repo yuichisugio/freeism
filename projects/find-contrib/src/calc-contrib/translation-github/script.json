@@ -1,0 +1,83 @@
+{
+  "kind": "score",
+  "target": "people",
+  "name": {
+    "ja": "OSSの翻訳者",
+    "en": "Translators of OSS"
+  },
+  "summary": {
+    "ja": "GitHubの翻訳のフォルダを変えた、マージされたプルリクエスト",
+    "en": "Merged pull requests that change translation folders on GitHub"
+  },
+  "axis": {
+    "ja": "指定OSSの発展",
+    "en": "Growth of a specific OSS"
+  },
+  "tools": ["node", "gh"],
+  "pointsCsv": true,
+  "ask": {
+    "ja": "翻訳を置くリポジトリとフォルダ（例：vuejs-translations/docs-jaのsrc）と、評価する月",
+    "en": "the repository and folder that hold the translation (for example, src in vuejs-translations/docs-ja) and the month"
+  },
+  "steps": [
+    {
+      "name": {
+        "ja": "取得する",
+        "en": "Get the code"
+      },
+      "command": "git clone https://github.com/yuichisugio/freeism.git"
+    },
+    {
+      "name": {
+        "ja": "フォルダを開く",
+        "en": "Open the folder"
+      },
+      "command": "cd freeism/projects/find-contrib"
+    },
+    {
+      "name": {
+        "ja": "道具を入れる",
+        "en": "Install the tools"
+      },
+      "command": "brew install node gh"
+    },
+    {
+      "name": {
+        "ja": "ログインする",
+        "en": "Log in"
+      },
+      "command": "gh auth login"
+    },
+    {
+      "name": {
+        "ja": "対象を用意する",
+        "en": "Set the target"
+      },
+      "command": "echo '{\"name\":\"vue\",\"translations\":[{\"repository\":\"vuejs-translations/docs-ja\",\"path\":\"src\"}]}' > target.json"
+    },
+    {
+      "name": {
+        "ja": "記録を集める",
+        "en": "Collect the records"
+      },
+      "command": "GITHUB_TOKEN=\"$(gh auth token)\" node src/infra/github/fetch.ts --month 2026-11 --target target.json"
+    },
+    {
+      "name": {
+        "ja": "計算する",
+        "en": "Calculate"
+      },
+      "command": "node src/calc-contrib/translation-github/main.ts --month 2026-11 --target target.json"
+    }
+  ],
+  "rules": [
+    {
+      "ja": "1つのリポジトリで、翻訳のフォルダを変えたプルリクエストがマージされた1日を1件とし、作成者に50点を付ける。全部足すと、その人の点",
+      "en": "Each day on which pull requests that change a translation folder are merged in one repository counts as one contribution, and their author gets 50 points. Their sum is the person’s points"
+    },
+    {
+      "ja": "Botは数えない",
+      "en": "Bots are not counted"
+    }
+  ]
+}

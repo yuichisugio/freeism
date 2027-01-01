@@ -1,0 +1,46 @@
+---
+/**
+ * ライブラリの点を、依存しているOSSへ分ける式。
+ * @see ../../../../docs/specification/v0.3/main.ja.md ライブラリの点
+ */
+import config from "../../../../src/software-dependencies/config.json" with { type: "json" };
+import { speaker, type Locale } from "../../lib/locale.ts";
+
+type Props = { locale: Locale };
+
+const { locale } = Astro.props;
+const say = speaker(locale);
+---
+
+<p>
+  {say(
+    "ライブラリの点を、本体と、そのライブラリが直接使っているOSSに分けます。",
+    "A library’s points are divided between the library and the OSS it uses directly.",
+  )}
+</p>
+<div class="formula">
+  <p>
+    {say(
+      "本体の点 = ライブラリの点 × 本体に残す割合",
+      "Library’s own points = library points × share the library keeps",
+    )}
+  </p>
+  <p>
+    {say(
+      "依存先の点 = ライブラリの点 × (1 − 本体に残す割合) × その依存先の重み ÷ 重みの合計",
+      "Dependency’s points = library points × (1 − share the library keeps) × its weight ÷ total weight",
+    )}
+  </p>
+</div>
+<p>
+  {say(
+    `本体に残す割合は${config.own}、重みは${config.weight}から始め、重みのファイルで変えられます。`,
+    `The share starts at ${config.own} and each weight at ${config.weight}. Both can be changed in the weights file.`,
+  )}
+</p>
+<p>
+  {say(
+    "依存先は、リポジトリごとに1つにまとめます。開発用の依存も数えます。依存先がないか、重みの合計が0なら、すべてを本体の点にします。",
+    "Dependencies are grouped by repository, and development dependencies count too. If there are none, or the total weight is 0, the library keeps all the points.",
+  )}
+</p>

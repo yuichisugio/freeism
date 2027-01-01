@@ -2,26 +2,22 @@
   "kind": "score",
   "target": "oss",
   "name": {
-    "ja": "広く使われているOSS",
-    "en": "Widely used OSS"
+    "ja": "ライブラリの点",
+    "en": "Library score"
   },
   "summary": {
-    "ja": "npmの利用数、GitHubのスター",
-    "en": "npm downloads and GitHub stars"
+    "ja": "パッケージのダウンロード数、GitHubのスター",
+    "en": "Package downloads and GitHub stars"
   },
   "axis": {
     "ja": "OSS業界全体の発展",
     "en": "Growth of the OSS industry"
   },
-  "tools": [
-    "gh",
-    "jq",
-    "curl"
-  ],
+  "tools": ["node", "gh"],
   "pointsCsv": false,
   "ask": {
-    "ja": "評価するOSSの名前",
-    "en": "the name of the OSS to evaluate"
+    "ja": "評価するOSSのリポジトリ（例：honojs/hono）、配っているパッケージ（例：npm:hono）と、評価する月",
+    "en": "the repository of the OSS to evaluate (for example, honojs/hono), its packages (for example, npm:hono), and the month"
   },
   "steps": [
     {
@@ -36,14 +32,14 @@
         "ja": "フォルダを開く",
         "en": "Open the folder"
       },
-      "command": "cd freeism/projects/find-contrib/src/github-oss-contrib"
+      "command": "cd freeism/projects/find-contrib"
     },
     {
       "name": {
         "ja": "道具を入れる",
         "en": "Install the tools"
       },
-      "command": "brew install gh jq"
+      "command": "brew install node gh"
     },
     {
       "name": {
@@ -57,20 +53,38 @@
         "ja": "対象を用意する",
         "en": "Set the target"
       },
-      "command": "open config.json"
+      "command": "echo '{\"name\":\"hono\",\"repositories\":[\"honojs/hono\"],\"packages\":[\"npm:hono\"]}' > target.json"
+    },
+    {
+      "name": {
+        "ja": "スター数を集める",
+        "en": "Collect the stars"
+      },
+      "command": "GITHUB_TOKEN=\"$(gh auth token)\" node src/infra/github-dependencies/fetch.ts --target target.json"
+    },
+    {
+      "name": {
+        "ja": "ダウンロード数を集める",
+        "en": "Collect the downloads"
+      },
+      "command": "node src/infra/package-registry/fetch.ts --month 2026-11 --target target.json"
     },
     {
       "name": {
         "ja": "計算する",
         "en": "Calculate"
       },
-      "command": "./main.sh && ls results"
+      "command": "node src/github-oss-contrib/main.ts --month 2026-11 --target target.json"
     }
   ],
   "rules": [
     {
-      "ja": "npmの利用1回につき1、GitHubのスター1つにつき2。足すと、そのOSSの点",
-      "en": "1 per npm download and 2 per GitHub star. Their sum is the project’s points"
+      "ja": "使われ方は、パッケージごとの月のダウンロード数を、管理ツールの基準値（npmは1,000,000）で割った合計",
+      "en": "Usage is the sum of each package’s monthly downloads divided by the baseline of its registry (1,000,000 for npm)"
+    },
+    {
+      "ja": "点は、100 × 使われ方 ÷ (使われ方 + 1) + 30 × スター数 ÷ (スター数 + 10,000)",
+      "en": "Points = 100 × usage ÷ (usage + 1) + 30 × stars ÷ (stars + 10,000)"
     }
   ]
 }

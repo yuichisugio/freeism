@@ -2,88 +2,99 @@
 
 ## 概要
 
-- 指定した GitHub リポジトリと npm パッケージに基づき、OSS 業界への貢献度を数値化する CLI。
-- 取得（GitHub: Star、npm: ダウンロード）、加工、重み付け集計、CSV/JSON 出力まで自動化。
+- ライブラリそのものに、月のダウンロード数とスター数で点を付ける
+- 人の点とは足さない。同じ活動を、`code-github`と二重に数えるため
+- 点を依存先へ分けるのは、`src/software-dependencies`
 
-## 仕様
+## 必要なもの
 
-- 期間指定は実装していない
-- データソース
-  - GitHub GraphQL API（`gh api graphql`）: `stargazerCount`
-  - npm Downloads API（`/downloads/range/`）: 日次ダウンロードの全期間合算
-- 設定ファイル: `config.json`
-  - `search_names.github.{owner,repo}` と `search_names.npm.name`
-  - `weighting`: `npm_download_count.per_install`, `github_star_count.per_star`
-- 依存コマンド: `gh`（認証必須）, `jq`, `curl`
-- 出力ディレクトリ: `results/<YYYY-MM-DD-HH:MM:SS>/`
-  - `get-data/`, `processed-data/`, `calc-contrib/`
+- Node.js 22.23以上
+- `src/infra/github-dependencies`で取得した`github-dependencies.db`（スター数）
+- `src/infra/package-registry`で取得した`package-registry.db`（ダウンロード数）
+- スター数の取得には、環境変数の`GITHUB_TOKEN`
 
-## 使い方（UI: CLI）
+## 使い方
 
-1. 依存の準備
+コマンドは、`projects/find-contrib`で動かす。
 
-```bash
-gh auth login
+1. 対象のファイル（`target.json`）を書く。
+
+   ```json
+   { "name": "hono", "repositories": ["honojs/hono"], "packages": ["npm:hono"] }
+   ```
+
+2. スター数とダウンロード数を取得する。
+
+   ```shell
+   node src/infra/github-dependencies/fetch.ts --target target.json
+   node src/infra/package-registry/fetch.ts --month 2026-11 --target target.json
+   ```
+
+3. 点を付ける。
+
+   ```shell
+   node src/github-oss-contrib/main.ts --month 2026-11 --target target.json
+   ```
+
+- `--month YYYY-MM`：評価する月。UTCで区切り、終わった月だけを指定できる。
+- `--target {ファイル}`：対象のOSS。必須。
+- `--refresh {日付}`（`package-registry`の取得）：この日付より前に読んだものを読み直す。
+
+## パッケージの書き方
+
+`packages`は、`{管理ツール}:{名前}`と書く。
+通信は、管理ツールごとに毎秒1回まで。
+
+| 管理ツール  | 名前の例                   | 数え方            | `basis`   |
+| ----------- | -------------------------- | ----------------- | --------- |
+| `npm`       | `@hono/node-server`        | 指定した月の合計  | `month`   |
+| `jsr`       | `@hono/hono`               | 指定した月の合計  | `month`   |
+| `pypi`      | `requests`                 | 指定した月の合計  | `month`   |
+| `crates`    | `serde`                    | 指定した月の合計  | `month`   |
+| `packagist` | `monolog/monolog`          | 指定した月の合計  | `month`   |
+| `cran`      | `ggplot2`（大文字を区別）  | 指定した月の合計  | `month`   |
+| `homebrew`  | `jq`、`cask/firefox`       | 直近30日          | `recent`  |
+| `pub`       | `http`                     | 直近30日          | `recent`  |
+| `hex`       | `jason`                    | 直近90日 ÷ 3      | `recent`  |
+| `rubygems`  | `rails`                    | 累計の1か月の平均 | `average` |
+| `nuget`     | `Newtonsoft.Json`          | 累計の1か月の平均 | `average` |
+| `docker`    | `nginx`、`grafana/grafana` | 累計の1か月の平均 | `average` |
+| `conda`     | `numpy`（conda-forge）     | 累計の1か月の平均 | `average` |
+
+- `recent`と`average`は、取得した時点の値を、指定した月の値とみなす。
+- 累計の1か月の平均は、累計を、最初に公開してから取得するまでの月数で割る。公開から1か月に満たなければ、1か月とする。
+- 指定した月の合計を読む管理ツールは、月が終わって1日たってから読める。最後の日の数が、翌日に公開されるため。CRANは、さらに遅れることがある。
+- PyPIは180日、crates.ioとJSRは90日より前を読めない。指定した月の全体を読めなければ、エラーで終わる。
+- 同じパッケージは、2回書いても1回だけ数える。
+- 見つからないパッケージがあれば、名前を表示してエラーで終わる。
+
+## 式
+
+```text
+使われ方 = パッケージごとの、月のダウンロード数 ÷ その管理ツールの基準値 の合計
+点       = 100 × 使われ方 ÷ (使われ方 + 1) + 30 × スター数 ÷ (スター数 + 10,000)
 ```
 
-2. 設定の確認/変更（`config.json`）
+- 満点と基準値は、`config.json`。`downloads`の`max`と`baselines`、`stars`の`max`と`half`。
+- スター数は、`repositories`の中でいちばん多いものとする。評価する月が終わってから取得したものだけを使う。
+- `packages`が空なら、スター数だけで点を付ける。
+
+## 出力
+
+このフォルダの`results/{実行日時}/result.json`に出す。
 
 ```json
 {
-	"search_names": {
-		"github": { "owner": "ryoppippi", "repo": "ccusage" },
-		"npm": { "name": "ccusage" }
-	},
-	"weighting": {
-		"npm_download_count": { "per_install": 1 },
-		"github_star_count": { "per_star": 2 }
-	}
+  "name": "hono",
+  "month": "2026-11",
+  "repositories": ["honojs/hono"],
+  "points": 122.931082,
+  "usage": 461.953725,
+  "stars": 33777,
+  "packages": [
+    { "package": "npm:hono", "downloads": 461953725, "basis": "month", "baseline": 1000000 }
+  ]
 }
 ```
 
-3. 実行
-
-```bash
-bash src/github-oss-contrib/main.sh
-```
-
-4. 出力確認
-
-- JSON: `.../calc-contrib/result.json`
-- CSV: `.../calc-contrib/result.csv`
-
----
-
-## ロジック（Step by Step）
-
-1. 初期化（`main.sh`）
-   - `SCRIPT_DIR` に固定し、`utils.sh` を読込
-   - `parse_args` で `config.json` から `GITHUB_OWNER`/`GITHUB_REPO`/`NPM_NAME` を取得
-   - `require_tools` で `gh jq curl` と `gh auth status` を検証
-   - 出力ルート `results/<timestamp>` を生成
-2. データ取得（`scripts/get-data/integration.sh`）
-   - `get_github_star`（`github-star.sh`）
-     - GraphQL で `stargazerCount` を `get-data/github-star.json` へ
-   - `get_npm_downloads`（`npm-downloads.sh`）
-     - 18 ヶ月制限を考慮して 17 ヶ月刻みで 2015-01-10 から今日まで反復取得し、`get-data/npm-downloads.json` に連結
-3. データ加工（`scripts/process-data/integration.sh`）
-   - `process_npm_downloads`
-     - 全日次を合算し `processed-data/npm-downloads.json`（`{ npm_download_count: <sum> }`）
-   - `process_github_star`
-     - `stargazerCount` を抽出し `processed-data/github-star.json`（`{ github_star_count: <value> }`）
-   - 加工結果の統合を `processed-data/integrated-processed-data.json` に出力（`meta` と `data` を整形）
-4. 貢献度算出（`scripts/calc-contrib/integration.sh`）
-   - `contribution_point = npm_download_count * per_install + github_star_count * per_star`
-   - JSON を `calc-contrib/result.json`、CSV を `calc-contrib/result.csv` に出力
-   - CSV ヘッダ:
-     - `contribution_point,npm_download_value,npm_download_point,github_star_value,github_star_point`
-
----
-
-## 注意事項/制限
-
-- 期間指定は未実装（全期間）。必要に応じて加工層で期間フィルタを追加。
-- GitHub は `gh` の認証が必要で、レート制限に留意。
-- npm API の区間上限により分割取得。区間の境目で重なる日は、加工時に1つにする。
-  - 1 回のクエリで 18 か月分しか取得できない
-  - 漏れないように 17 ヶ月ごとに日付をイテレートして取得する。
+`repositories`は、GitHubの今の名前。

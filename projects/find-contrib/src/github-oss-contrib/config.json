@@ -1,19 +1,21 @@
 {
-	"search_names": {
-		"github": {
-			"owner": "ryoppippi",
-			"repo": "ccusage"
-		},
-		"npm": {
-			"name": "ccusage"
-		}
-	},
-	"weighting": {
-		"npm_download_count": {
-			"per_install": 1
-		},
-		"github_star_count": {
-			"per_star": 2
-		}
-	}
+  "downloads": {
+    "max": 100,
+    "baselines": {
+      "npm": 1000000,
+      "jsr": 100000,
+      "pypi": 1500000,
+      "crates": 5000000,
+      "packagist": 250000,
+      "cran": 500000,
+      "homebrew": 200000,
+      "pub": 1500000,
+      "hex": 500000,
+      "rubygems": 500000,
+      "nuget": 100000,
+      "docker": 20000,
+      "conda": 1000000
+    }
+  },
+  "stars": { "max": 30, "half": 10000 }
 }

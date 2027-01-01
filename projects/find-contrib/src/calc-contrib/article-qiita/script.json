@@ -1,0 +1,87 @@
+{
+  "kind": "score",
+  "target": "people",
+  "name": {
+    "ja": "Qiitaの執筆者",
+    "en": "Authors on Qiita"
+  },
+  "summary": {
+    "ja": "記事のいいねとブックマーク",
+    "en": "Likes and bookmarks on articles"
+  },
+  "axis": {
+    "ja": "指定OSSの発展",
+    "en": "Growth of a specific OSS"
+  },
+  "tools": ["node"],
+  "pointsCsv": true,
+  "ask": {
+    "ja": "評価するOSSの名前、Qiitaでのタグ（例：Hono）、評価する月",
+    "en": "the name of the OSS to evaluate, its tag on Qiita (for example, Hono), and the month"
+  },
+  "steps": [
+    {
+      "name": {
+        "ja": "取得する",
+        "en": "Get the code"
+      },
+      "command": "git clone https://github.com/yuichisugio/freeism.git"
+    },
+    {
+      "name": {
+        "ja": "フォルダを開く",
+        "en": "Open the folder"
+      },
+      "command": "cd freeism/projects/find-contrib"
+    },
+    {
+      "name": {
+        "ja": "道具を入れる",
+        "en": "Install the tools"
+      },
+      "command": "brew install node"
+    },
+    {
+      "name": {
+        "ja": "対象を用意する",
+        "en": "Set the target"
+      },
+      "command": "echo '{\"name\":\"hono\",\"keywords\":[\"Hono\"],\"qiitaTags\":[\"Hono\"]}' > target.json"
+    },
+    {
+      "name": {
+        "ja": "記事を集める（約3時間。QIITA_TOKENがあれば約4分）",
+        "en": "Collect the articles (about 3 hours, or 4 minutes with QIITA_TOKEN)"
+      },
+      "command": "node src/infra/qiita/fetch.ts --month 2026-11"
+    },
+    {
+      "name": {
+        "ja": "ブックマークの数を集める（約6分）",
+        "en": "Collect the bookmark counts (about 6 minutes)"
+      },
+      "command": "node src/infra/hatena-bookmark/fetch.ts --service qiita --month 2026-11"
+    },
+    {
+      "name": {
+        "ja": "計算する",
+        "en": "Calculate"
+      },
+      "command": "node src/calc-contrib/article-qiita/main.ts --month 2026-11 --target target.json"
+    }
+  ],
+  "rules": [
+    {
+      "ja": "記事1本の点は、100 × 数 ÷ (数 + 3)。全部足すと、その人の点",
+      "en": "Points for one article = 100 × count ÷ (count + 3). Their sum is the person’s points"
+    },
+    {
+      "ja": "数：いいねと、はてなブックマークの合計",
+      "en": "Count: likes plus Hatena bookmarks"
+    },
+    {
+      "ja": "反応のない記事は0点。反応がどれだけ多くても、100点を超えない",
+      "en": "An article without reactions gets 0 points. No number of reactions takes it above 100"
+    }
+  ]
+}

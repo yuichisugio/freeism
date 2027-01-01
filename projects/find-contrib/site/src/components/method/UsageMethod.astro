@@ -1,38 +1,86 @@
 ---
-/** 広く使われているOSSの、式と重み。 */
-import { usageConfig } from "../../lib/kinds.ts";
+/**
+ * 広く使われているOSSの、式と基準値。
+ * @see ../../../../docs/specification/v0.3/main.ja.md ライブラリの点
+ */
+import { formatNumber } from "../../lib/format.ts";
+import { html } from "../../lib/html.ts";
+import { libraryConfig, registries } from "../../lib/kinds.ts";
 import { speaker, type Locale } from "../../lib/locale.ts";
+import Table from "../Table.astro";
 
 type Props = { locale: Locale };
+type Registry = keyof typeof registries;
 
 const { locale } = Astro.props;
 const say = speaker(locale);
-const { npm_download_count: npm, github_star_count: stars } = usageConfig.weighting;
+const { downloads, stars } = libraryConfig;
+const starHalf = formatNumber(stars.half);
+
+const month = say("評価する月の合計", "Total for the month evaluated");
+const recent = say("直近30日", "Last 30 days");
+const average = say("累計の1か月の平均", "Monthly average of the all-time total");
+/** 管理ツールごとの、月のダウンロード数の数え方。 */
+const counting: Record<Registry, string> = {
+  npm: month,
+  jsr: month,
+  pypi: month,
+  crates: month,
+  packagist: month,
+  cran: month,
+  homebrew: recent,
+  pub: recent,
+  hex: say("直近90日 ÷ 3", "Last 90 days ÷ 3"),
+  rubygems: average,
+  nuget: average,
+  docker: average,
+  conda: average,
+};
+const rows = Object.entries(downloads.baselines).map(([id, baseline]) => [
+  html`${registries[id as Registry]}`,
+  counting[id as Registry],
+  formatNumber(baseline),
+]);
 ---
 
 <p>
-  {
-    say(
-      "どれだけ使われているかを、npmとGitHubの数で比べます。",
-      "How widely an OSS is used, compared by its numbers on npm and GitHub.",
-    )
-  }
+  {say(
+    "どれだけ使われているかを、パッケージのダウンロード数と、GitHubのスター数で比べます。",
+    "How widely an OSS is used, compared by its package downloads and GitHub stars.",
+  )}
 </p>
 <div class="formula">
   <p>
-    {
-      say(
-        `OSSの点 = npmの利用数 × ${npm.per_install} + スター × ${stars.per_star}`,
-        `Project points = npm downloads × ${npm.per_install} + stars × ${stars.per_star}`,
-      )
-    }
+    {say(
+      "使われ方 = パッケージごとの、月のダウンロード数 ÷ 基準値 の合計",
+      "Usage = sum of each package’s downloads in a month ÷ base",
+    )}
+  </p>
+  <p>
+    {say(
+      `ライブラリの点 = ${downloads.max} × 使われ方 ÷ (使われ方 + 1) + ${stars.max} × スター数 ÷ (スター数 + ${starHalf})`,
+      `Library points = ${downloads.max} × usage ÷ (usage + 1) + ${stars.max} × stars ÷ (stars + ${starHalf})`,
+    )}
   </p>
 </div>
 <p>
-  {
-    say(
-      "npmの利用数は、2015年1月10日から計算した日までのダウンロード数の合計です。重みは、設定ファイルで変えられます。",
-      "npm downloads are the total from January 10, 2015 to the day of the calculation. The weights can be changed in the configuration file.",
-    )
-  }
+  {say(
+    "スター数は、いちばん多いリポジトリのものを使います。同じ活動を2回数えないように、人の点とは足しません。",
+    "Stars are those of the repository with the most. These points are not added to people’s points, so that the same activity is not counted twice.",
+  )}
+</p>
+<Table
+  label={say("管理ツールごとの基準値", "Base by registry")}
+  heads={[
+    say("管理ツール", "Registry"),
+    say("月のダウンロード数", "Downloads in a month"),
+    say("基準値", "Base"),
+  ]}
+  rows={rows}
+/>
+<p>
+  {say(
+    "満点と基準値は、試作のための仮の値です。設定ファイルで変えられます。",
+    "The full points and bases are provisional values for this prototype. They can be changed in the configuration file.",
+  )}
 </p>

@@ -1,0 +1,119 @@
+{
+  "kind": "score",
+  "target": "people",
+  "name": {
+    "ja": "GitHubの開発者",
+    "en": "Developers on GitHub"
+  },
+  "summary": {
+    "ja": "プルリクエスト、レビュー、Issue、コメントなど、19種類の活動",
+    "en": "19 kinds of activity, such as pull requests, reviews, issues, and comments"
+  },
+  "axis": {
+    "ja": "指定OSSの発展",
+    "en": "Growth of a specific OSS"
+  },
+  "tools": ["node", "gh"],
+  "pointsCsv": true,
+  "ask": {
+    "ja": "評価するリポジトリ（例：honojs/hono）と、評価する月",
+    "en": "the repository to evaluate (for example, honojs/hono) and the month"
+  },
+  "steps": [
+    {
+      "name": {
+        "ja": "取得する",
+        "en": "Get the code"
+      },
+      "command": "git clone https://github.com/yuichisugio/freeism.git"
+    },
+    {
+      "name": {
+        "ja": "フォルダを開く",
+        "en": "Open the folder"
+      },
+      "command": "cd freeism/projects/find-contrib"
+    },
+    {
+      "name": {
+        "ja": "道具を入れる",
+        "en": "Install the tools"
+      },
+      "command": "brew install node gh"
+    },
+    {
+      "name": {
+        "ja": "ログインする",
+        "en": "Log in"
+      },
+      "command": "gh auth login"
+    },
+    {
+      "name": {
+        "ja": "対象を用意する",
+        "en": "Set the target"
+      },
+      "command": "echo '{\"name\":\"hono\",\"repositories\":[\"honojs/hono\"]}' > target.json"
+    },
+    {
+      "name": {
+        "ja": "記録を集める",
+        "en": "Collect the records"
+      },
+      "command": "GITHUB_TOKEN=\"$(gh auth token)\" node src/infra/github/fetch.ts --month 2026-11 --target target.json"
+    },
+    {
+      "name": {
+        "ja": "計算する",
+        "en": "Calculate"
+      },
+      "command": "node src/calc-contrib/code-github/main.ts --month 2026-11 --target target.json"
+    }
+  ],
+  "rules": [
+    {
+      "ja": "貢献1件の点は、基本の点 × 作業量 × 反応 × 速さ × 時期 × 状態。全部足すと、その人の点。どの倍率も、1が普通",
+      "en": "Points for one contribution = base points × work × reaction × speed × period × state. Their sum is the person’s points. Every factor is normally 1"
+    },
+    {
+      "ja": "基本の点：マージされたプルリクエスト100、共同作者50、直接コミット100、作ったプルリクエスト10、レビュー50、プルリクエストを閉じる20、作ったIssue10、完了したIssue30、Issueを閉じる10、作ったDiscussion10、選ばれた回答30、リリース50、コメント5、ラベル2、担当の割り当て2、リアクション1、フォーク1、スター1、ウォッチ1",
+      "en": "Base points: merged pull request 100, co-author 50, direct commit 100, opened pull request 10, review 50, closing a pull request 20, opened issue 10, completed issue 30, closing an issue 10, opened discussion 10, chosen answer 30, release 50, comment 5, label 2, assignment 2, reaction 1, fork 1, star 1, watch 1"
+    },
+    {
+      "ja": "作業量は、0.5 + 量 ÷ (量 + 基準の量)。量は、変えた行数と文字数で、20字を1行とみなす",
+      "en": "Work = 0.5 + amount ÷ (amount + base amount). The amount is lines changed plus text, where 20 characters count as 1 line"
+    },
+    {
+      "ja": "基準の量（行）：マージされたプルリクエスト100、共同作者100、直接コミット100、作ったプルリクエスト25、レビュー100、プルリクエストを閉じる100、作ったIssue100、完了したIssue100、Issueを閉じる100、作ったDiscussion100、選ばれた回答50、リリース100、コメント10",
+      "en": "Base amount in lines: merged pull request 100, co-author 100, direct commit 100, opened pull request 25, review 100, closing a pull request 100, opened issue 100, completed issue 100, closing an issue 100, opened discussion 100, chosen answer 50, release 100, comment 10"
+    },
+    {
+      "ja": "反応は、1 + 0.5 × 良い数 ÷ (良い数 + 5) − 1.5 × 悪い数 ÷ (悪い数 + 5)。👎が悪い数で、多いと点はマイナスになる",
+      "en": "Reaction = 1 + 0.5 × good ÷ (good + 5) − 1.5 × bad ÷ (bad + 5). A thumbs-down is bad, and many of them make the points negative"
+    },
+    {
+      "ja": "速さは、1 + 0.5 × max(0, 1 − 対応までの日数 ÷ 期間)。期間（日）：レビュー30、プルリクエストを閉じる30、Issueを閉じる30、選ばれた回答30、コメント3、ラベル3、担当の割り当て3、リアクション5",
+      "en": "Speed = 1 + 0.5 × max(0, 1 − days to respond ÷ limit). Limit in days: review 30, closing a pull request 30, closing an issue 30, chosen answer 30, comment 3, label 3, assignment 3, reaction 5"
+    },
+    {
+      "ja": "時期は、1 + 0.5 × max(0, 1 − リポジトリが作られてからの日数 ÷ 3,650)。ウォッチには掛けない",
+      "en": "Period = 1 + 0.5 × max(0, 1 − days since the repository was created ÷ 3,650). It does not apply to watches"
+    },
+    {
+      "ja": "状態は、作ったプルリクエスト、作ったIssue、作ったDiscussionに掛け、今はどの状態も1",
+      "en": "State applies to opened pull requests, issues, and discussions. Every state is 1 for now"
+    },
+    {
+      "ja": "レビューは、1つのプルリクエストにつき、1人1件。直接コミット、リリース、Botのプルリクエストへのレビューと閉じることは、1人、1リポジトリ、1日を1件とする",
+      "en": "Reviews count once per person for each pull request. Direct commits, releases, and reviewing or closing a bot’s pull requests count once per person, repository, and day"
+    },
+    {
+      "ja": "Botと自動化のアカウント、自分のプルリクエストへのレビュー、自分のプルリクエストやIssueを閉じること、自分の質問への回答、自分へのリアクションは数えない",
+      "en": "Bots and automation accounts, reviews of one’s own pull requests, closing one’s own pull requests or issues, answers to one’s own questions, and reactions to oneself are not counted"
+    },
+    {
+      "ja": "スターは、自分が管理するリポジトリだけ、ウォッチは、全期間の評価だけで数える",
+      "en": "Stars count only for repositories you manage, and watches count only when all months are evaluated"
+    }
+  ]
+}
