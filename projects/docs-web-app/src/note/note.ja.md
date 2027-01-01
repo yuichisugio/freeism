@@ -19,7 +19,7 @@
     %% 項目変数名と表示名
     Platform["<b>アプリ</b><br/><br/>プラットフォーム"]
     Demand["<b>需要者</b><br/><br/>商品を購入する人"]
-    Supply["<b>供給側</b><br/><br/>商品を提供する人"]
+    Supply["<b>供給者</b><br/><br/>商品を提供する人"]
     Review["<b>評価者</b><br/><br/>評価を行う人"]
 
     %% スタイルを指定
@@ -131,19 +131,19 @@ flowchart LR
   group-2["<b>グループ-2</b>"]
   group-1-product-1["<b>「グループ-1」の「商材-1」</b>"]
   group-1-product-2["<b>「グループ-1」の「商材-2」</b>"]
-  group-2-product-1["<b>「グループ-1」の「商材-1」</b>"]
-  group-2-product-2["<b>「グループ-1」の「商材-2」</b>"]
+  group-2-product-1["<b>「グループ-2」の「商材-1」</b>"]
+  group-2-product-2["<b>「グループ-2」の「商材-2」</b>"]
   group-1-product-1-official-package-1["<b>「グループ-1」の「商材-1」の「公式パッケージ-1」</b>"]
   group-1-product-1-official-package-2["<b>「グループ-1」の「商材-1」の「公式パッケージ-2」</b>"]
   group-1-product-1-unofficial-package-1["<b>「グループ-1」の「商材-1」の「非公式パッケージ-1」</b>"]
   group-1-product-1-unofficial-package-2["<b>「グループ-1」の「商材-1」の「非公式パッケージ-2」</b>"]
   group-1-product-1-unofficial-package-3["<b>「グループ-1」の「商材-1」の「非公式パッケージ-3」</b>"]
-  a-official-review["<b>aの公式評価軸</b>"]
+  a-official-review["<b>Aの公式評価軸</b>"]
   a-review-1["<b>Aの評価軸-1</b>"]
   a-review-2["<b>Aの評価軸-2</b>"]
   a-review-3["<b>Aの評価軸-3</b>"]
   a-review-1-contributor-1["<b>Aの評価軸-1の評価者-1</b>"]
-  a-review-1-contributor-2["<b>Aの評価軸-1の評価者-1</b>"]
+  a-review-1-contributor-2["<b>Aの評価軸-1の評価者-2</b>"]
   a-contributor-2["<b>Aの貢献者-2</b>"]
   a-Reviewer["<b>評価者</b><br/><br/>評価を行う人"]
 
