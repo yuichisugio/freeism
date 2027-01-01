@@ -2482,7 +2482,7 @@ Points などの連携サービスは、この仕様に従って Accounts の情
 **PGP / Keyoxide など**
 
 - **仕組み**
-  - 自分の公開鍵で「私は B:@name の所有者である」という声明に署名し、A と B の両方に配置
+  - 自分の秘密鍵で「私は B:@name の所有者である」という声明に署名し、A と B の両方に配置
   - 閲覧者はツール（Keyoxide 等）で検証できる
 
 - **長所**
@@ -6793,7 +6793,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
     - 参考
       - [デジタル資産の監査・認証プロバイダー事業「SuperAudit」](https://prtimes.jp/main/html/rd/p/000000024.000082733.html)
     - 説明
-      - モノハンドル株式会社の SuperAudit を参考にしているか検知する仕組みの参考にしたい
+      - モノバンドル株式会社の SuperAudit を参考にしているか検知する仕組みの参考にしたい
 
 61. YouTube のコンテンツ ID の仕組み
     - 説明
@@ -7093,7 +7093,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
      - 説明
        - 二次流通売上の一定％を作者に自動送金。ただし単一アドレスしか指定できず、複数分割には拡張実装が必要
 
-106. Royalty-Friendly Token-Level Smart Contracts(RM-TLSC)
+106. Royalty Management Token-Level Smart Contract(RM-TLSC)
 
 107. RetroPGF（Optimism）
 
@@ -8169,7 +8169,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
        - [https://mashable.com/article/ces-2023-why-is-my-baby-crying](https://mashable.com/article/ces-2023-why-is-my-baby-crying)
        - [https://twitter.com/christianna_j/status/1610735317262139416](https://twitter.com/christianna_j/status/1610735317262139416)
      - 説明
-       - 赤ちゃんの泣き声を分析し、「不快指数」から 4 つのニーズ（空腹、汚れたおむつ、眠気、眠気）のいずれかを判断する AI プロダクト
+       - 赤ちゃんの泣き声を分析し、「不快指数」から 4 つのニーズ（空腹、汚れたおむつ、眠気、安心感）のいずれかを判断する AI プロダクト
        - CES 2023: The device that tells you why your baby is crying
 
 79.  うつ病を定量化して分析
