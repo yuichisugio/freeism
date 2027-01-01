@@ -1,0 +1,87 @@
+{
+  "kind": "score",
+  "target": "people",
+  "name": {
+    "ja": "GitHub Sponsorsで支援した人",
+    "en": "Sponsors on GitHub Sponsors"
+  },
+  "summary": {
+    "ja": "支援した月の数",
+    "en": "The number of months sponsored"
+  },
+  "axis": {
+    "ja": "指定OSSの発展",
+    "en": "Growth of a specific OSS"
+  },
+  "tools": ["node", "gh"],
+  "pointsCsv": true,
+  "ask": {
+    "ja": "評価するOSSのリポジトリ（例：honojs/hono）と、評価する月",
+    "en": "the repository of the OSS to evaluate (for example, honojs/hono) and the month"
+  },
+  "steps": [
+    {
+      "name": {
+        "ja": "取得する",
+        "en": "Get the code"
+      },
+      "command": "git clone https://github.com/yuichisugio/freeism.git"
+    },
+    {
+      "name": {
+        "ja": "フォルダを開く",
+        "en": "Open the folder"
+      },
+      "command": "cd freeism/projects/find-contrib"
+    },
+    {
+      "name": {
+        "ja": "道具を入れる",
+        "en": "Install the tools"
+      },
+      "command": "brew install node gh"
+    },
+    {
+      "name": {
+        "ja": "GitHubにログインする",
+        "en": "Log in to GitHub"
+      },
+      "command": "gh auth login && export GITHUB_TOKEN=$(gh auth token)"
+    },
+    {
+      "name": {
+        "ja": "対象を用意する",
+        "en": "Set the target"
+      },
+      "command": "echo '{\"name\":\"hono\",\"repositories\":[\"honojs/hono\"]}' > target.json"
+    },
+    {
+      "name": {
+        "ja": "支援を集める",
+        "en": "Collect the sponsorships"
+      },
+      "command": "node src/infra/github-sponsors/fetch.ts --target target.json"
+    },
+    {
+      "name": {
+        "ja": "計算する",
+        "en": "Calculate"
+      },
+      "command": "node src/calc-contrib/sponsor-github/main.ts --month 2026-11 --target target.json"
+    }
+  ],
+  "rules": [
+    {
+      "ja": "1人が1つの支援先を1か月支援すると20点。全部足すと、その人の点",
+      "en": "20 points for each month a person sponsors one account. Their sum is the person’s points"
+    },
+    {
+      "ja": "金額は公開されないため、金額による差はない",
+      "en": "Amounts are not public, so they make no difference"
+    },
+    {
+      "ja": "非公開の支援と、自分自身への支援は数えない",
+      "en": "Private sponsorships and self-sponsorships are not counted"
+    }
+  ]
+}
