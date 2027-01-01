@@ -1,17 +1,14 @@
 /**
- * GitHubのGraphQL APIの問い合わせと、応答の型。
+ * GitHubのGraphQL APIの設定と、リポジトリの名前と一覧の問い合わせ。
  *
  * @see ../../../docs/specification/v0.3/main.ja.md 「GitHub」
  * @see https://docs.github.com/en/graphql
  * @see ./crawl.test.ts
  */
-import { posix } from "node:path";
-
 import type { Client, createClient } from "../common/client.ts";
 import { CommandError } from "../common/command.ts";
-import type { Connection, Progress } from "./progress.ts";
 
-const API = "https://api.github.com/graphql";
+export const API = "https://api.github.com/graphql";
 /** 一覧で、1回に読むリポジトリの数。 */
 const LIST_PAGE_SIZE = 50;
 /** 1つの検索の条件で読める件数の上限。 */
@@ -22,7 +19,7 @@ const MIN_REMAINING_POINTS = 10;
  * 見られないものを知らせるerrorsの種類。
  * FORBIDDENは、規約違反などで止められたもの。
  */
-const GONE = ["NOT_FOUND", "FORBIDDEN"];
+export const GONE = ["NOT_FOUND", "FORBIDDEN"];
 
 // --------------------------------------------------
 // クライアント
@@ -59,65 +56,8 @@ export function clientOptions(
 /** 数値のIDがない種類のアカウントもある。 */
 export type Actor = { __typename: string; login: string; databaseId?: number | null };
 
-type Page<T> = { pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: T[] };
-
-type Reviews = Page<{ author: Actor | null }>;
-type Files = Page<{ path: string }>;
-
-export type PullRequest = {
-  id: string;
-  number: number;
-  updatedAt: string;
-  mergedAt: string;
-  mergeCommit: { oid: string } | null;
-  author: Actor | null;
-  /** リポジトリの全体を読むときだけ、項目がある。 */
-  reviews?: Reviews;
-  /** 翻訳のパスを読むときだけ、項目がある。 */
-  files?: Files | null;
-};
-
-export type Issue = {
-  number: number;
-  updatedAt: string;
-  closedAt: string;
-  stateReason: string | null;
-  author: Actor | null;
-};
-
-export type Discussion = {
-  number: number;
-  updatedAt: string;
-  /** ほかのリポジトリから移されたものなど、日時が分からなければnull。 */
-  answerChosenAt: string | null;
-  author: Actor | null;
-  answer: { databaseId: number; author: Actor | null };
-};
-
-export type Commit = {
-  oid: string;
-  committedDate: string;
-  parents: { totalCount: number };
-  author: { user: Actor | null };
-  /** 読まなければ、項目がない。 */
-  associatedPullRequests?: {
-    nodes: { state: string; headRefName: string; isCrossRepository: boolean }[];
-  };
-};
-
-/**
- * マージされたPRを通って、既定のブランチに入ったコミットかを返す。
- * 既定のブランチから別のブランチへ出したPRには、直接のコミットも入るため、数えない。
- * 関連するPRを読んでいなければ、undefinedを返す。
- */
-export const isMerged = (
-  { associatedPullRequests }: Pick<Commit, "associatedPullRequests">,
-  defaultBranch: string | undefined,
-) =>
-  associatedPullRequests?.nodes.some(
-    ({ state, headRefName, isCrossRepository }) =>
-      state === "MERGED" && (isCrossRepository || headRefName !== defaultBranch),
-  );
+export type PageInfo = { hasNextPage: boolean; endCursor: string | null };
+export type Page<T> = { pageInfo: PageInfo; nodes: T[] };
 
 export type Repository = {
   id: string;
@@ -131,24 +71,13 @@ export type ListedRepository = Repository & {
   activeAt: string;
 };
 
-/**
- * リポジトリの1ページ分。
- * 読まなかった一覧は、項目がない。
- */
-export type RepositoryPage = {
-  pullRequests?: Page<PullRequest>;
-  issues?: Page<Issue>;
-  discussions?: Page<Discussion>;
-  commits?: Page<Commit>;
-  /** 既定のブランチの名前。 */
-  defaultBranch?: string;
-};
-
 // --------------------------------------------------
 // リポジトリの名前と一覧
 // --------------------------------------------------
 
 const REPOSITORY_FIELDS = "id nameWithOwner stargazerCount createdAt";
+/** 更新の新しい順。 */
+export const NEWEST = "orderBy: { field: UPDATED_AT, direction: DESC }";
 
 /**
  * {owner}/{repo}の名前から、今のリポジトリを返す。
@@ -181,12 +110,9 @@ const LIST_QUERY = `
         ... on Repository {
           ${REPOSITORY_FIELDS}
           pushedAt
-          issues(first: 1, states: CLOSED, orderBy: { field: UPDATED_AT, direction: DESC }) {
-            nodes { updatedAt }
-          }
-          discussions(first: 1, answered: true, orderBy: { field: UPDATED_AT, direction: DESC }) {
-            nodes { updatedAt }
-          }
+          pullRequests(first: 1, ${NEWEST}) { nodes { updatedAt } }
+          issues(first: 1, ${NEWEST}) { nodes { updatedAt } }
+          discussions(first: 1, ${NEWEST}) { nodes { updatedAt } }
         }
       }
     }
@@ -198,9 +124,7 @@ type ListResponse = {
   search: Page<
     | (Repository & {
         pushedAt: string | null;
-        issues: { nodes: { updatedAt: string }[] };
-        discussions: { nodes: { updatedAt: string }[] };
-      })
+      } & Record<"pullRequests" | "issues" | "discussions", { nodes: { updatedAt: string }[] }>)
     | null
   > & { repositoryCount: number };
 };
@@ -240,8 +164,10 @@ export async function readList(
         blocked++;
         continue;
       }
-      const { pushedAt, issues, discussions, ...repository } = node;
-      const times = [...issues.nodes, ...discussions.nodes].map(({ updatedAt }) => updatedAt);
+      const { pushedAt, pullRequests, issues, discussions, ...repository } = node;
+      const times = [pullRequests, issues, discussions].flatMap(({ nodes }) =>
+        nodes.map(({ updatedAt }) => updatedAt),
+      );
       const activeAt = [pushedAt ?? "", ...times].reduce((a, b) => (a > b ? a : b));
       found.set(repository.id, { ...repository, activeAt });
     }
@@ -251,222 +177,4 @@ export async function readList(
     console.error(`見られないリポジトリを、一覧に入れませんでした: ${blocked}件`);
   }
   return [...found.values()];
-}
-
-// --------------------------------------------------
-// リポジトリの中身
-// --------------------------------------------------
-
-const ACTOR = `
-  __typename
-  login
-  ... on User { databaseId }
-  ... on Bot { databaseId }
-  ... on Organization { databaseId }
-  ... on Mannequin { databaseId }
-`;
-const PAGE_INFO = "pageInfo { hasNextPage endCursor }";
-const ASSOCIATED = "nodes { state headRefName isCrossRepository }";
-const NEWEST = "orderBy: { field: UPDATED_AT, direction: DESC }";
-/** 書いた本人にだけ見える、送る前のレビューを除く。 */
-const REVIEW_STATES = "states: [APPROVED, CHANGES_REQUESTED, COMMENTED, DISMISSED]";
-
-const PAGE_QUERY = `
-  query RepositoryPage(
-    $id: ID!, $size: Int!, $files: Boolean!, $committedSince: GitTimestamp
-    $pullRequests: Boolean!, $pullRequestsAfter: String
-    $issues: Boolean!, $issuesAfter: String
-    $discussions: Boolean!, $discussionsAfter: String
-    $commits: Boolean!, $commitsAfter: String, $associated: Boolean!
-  ) {
-    node(id: $id) {
-      ... on Repository {
-        pullRequests(states: MERGED, first: $size, after: $pullRequestsAfter, ${NEWEST})
-          @include(if: $pullRequests) {
-          ${PAGE_INFO}
-          nodes {
-            id number updatedAt mergedAt mergeCommit { oid }
-            author { ${ACTOR} }
-            reviews(first: 50, ${REVIEW_STATES}) @skip(if: $files) {
-              ${PAGE_INFO} nodes { author { ${ACTOR} } }
-            }
-            files(first: 100) @include(if: $files) { ${PAGE_INFO} nodes { path } }
-          }
-        }
-        issues(states: CLOSED, first: $size, after: $issuesAfter, ${NEWEST})
-          @include(if: $issues) {
-          ${PAGE_INFO}
-          nodes { number updatedAt closedAt stateReason author { ${ACTOR} } }
-        }
-        discussions(answered: true, first: $size, after: $discussionsAfter, ${NEWEST})
-          @include(if: $discussions) {
-          ${PAGE_INFO}
-          nodes {
-            number updatedAt answerChosenAt
-            author { ${ACTOR} }
-            answer { databaseId author { ${ACTOR} } }
-          }
-        }
-        defaultBranchRef @include(if: $commits) {
-          name
-          target {
-            ... on Commit {
-              history(first: $size, after: $commitsAfter, since: $committedSince) {
-                ${PAGE_INFO}
-                nodes {
-                  oid committedDate
-                  parents { totalCount }
-                  author { user { __typename login databaseId } }
-                  associatedPullRequests(first: 5) @include(if: $associated) { ${ASSOCIATED} }
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-  }
-`;
-
-const REVIEWS_QUERY = `
-  query Reviews($id: ID!, $after: String) {
-    node(id: $id) {
-      ... on PullRequest {
-        reviews(first: 100, after: $after, ${REVIEW_STATES}) {
-          ${PAGE_INFO} nodes { author { ${ACTOR} } }
-        }
-      }
-    }
-  }
-`;
-
-const FILES_QUERY = `
-  query Files($id: ID!, $after: String) {
-    node(id: $id) {
-      ... on PullRequest { files(first: 100, after: $after) { ${PAGE_INFO} nodes { path } } }
-    }
-  }
-`;
-
-/** 1回で読めなかった、残りのレビューを足す。 */
-async function readRestReviews(client: Client, { id, reviews }: PullRequest): Promise<void> {
-  while (reviews?.pageInfo.hasNextPage) {
-    const { node } = await client.graphql<{ node: { reviews: Reviews } }>(API, REVIEWS_QUERY, {
-      id,
-      after: reviews.pageInfo.endCursor,
-    });
-    reviews.nodes.push(...node.reviews.nodes);
-    reviews.pageInfo = node.reviews.pageInfo;
-  }
-}
-
-/**
- * pathのファイルを変えたPRかを返す。
- * pathには、フォルダもファイルも書ける。
- */
-export const changesPath = ({ files }: Pick<PullRequest, "files">, path: string): boolean =>
-  files?.nodes.some((file) => !posix.relative(path, file.path).startsWith("..")) ?? false;
-
-/** 1回で読めなかった、残りのファイルを、pathのファイルが見つかるまで足す。 */
-async function readRestFiles(
-  client: Client,
-  pullRequest: PullRequest,
-  path: string,
-): Promise<void> {
-  const { id, files } = pullRequest;
-  while (files?.pageInfo.hasNextPage && !changesPath(pullRequest, path)) {
-    const { node } = await client.graphql<{ node: { files: Files } }>(API, FILES_QUERY, {
-      id,
-      after: files.pageInfo.endCursor,
-    });
-    files.nodes.push(...node.files.nodes);
-    files.pageInfo = node.files.pageInfo;
-  }
-}
-
-/**
- * connectionsの一覧を、progressの続きの位置からsize件ずつ読む。
- * pathがあれば、PRのレビューの代わりに、変えたファイルを読む。
- * associatedなら、コミットに関連するPRも読む。
- * リポジトリがなくなっていれば、undefinedを返す。
- * 重すぎれば、TooHeavyErrorを投げる。
- */
-export async function readRepositoryPage(
-  client: Client,
-  { id, path }: { id: string; path: string },
-  {
-    connections,
-    progress,
-    size,
-    associated,
-  }: { connections: Connection[]; progress: Progress; size: number; associated: boolean },
-): Promise<RepositoryPage | undefined> {
-  const variables: Record<string, unknown> = {
-    id,
-    size,
-    files: path !== "",
-    committedSince: progress.committedSince || null,
-    associated,
-  };
-  for (const name of ["pullRequests", "issues", "discussions", "commits"] as const) {
-    variables[name] = connections.includes(name);
-    variables[`${name}After`] = progress.cursors[name] ?? null;
-  }
-  const { node } = await client.graphql<{
-    node:
-      | (Omit<RepositoryPage, "commits" | "defaultBranch"> & {
-          /** 空のリポジトリでは、null。 */
-          defaultBranchRef?: { name: string; target: { history: Page<Commit> } } | null;
-        })
-      | null;
-  }>(API, PAGE_QUERY, variables, { ignore: GONE, splittable: size > 1 });
-  if (!node) return undefined;
-
-  const { defaultBranchRef, ...page } = node;
-  for (const pullRequest of page.pullRequests?.nodes ?? []) {
-    // 読む範囲より前に更新されたものは、保存しない。
-    if (pullRequest.updatedAt < progress.updatedSince) break;
-    await readRestReviews(client, pullRequest);
-    await readRestFiles(client, pullRequest, path);
-  }
-  return {
-    ...page,
-    commits: defaultBranchRef?.target.history,
-    defaultBranch: defaultBranchRef?.name,
-  };
-}
-
-/**
- * リポジトリのコミットのうち、マージされたPRを通ったものを返す。
- * リポジトリがなくなっていれば、undefinedを返す。
- * 重すぎれば、TooHeavyErrorを投げる。
- */
-export async function findMergedCommits(
-  client: Client,
-  id: string,
-  oids: string[],
-): Promise<Set<string> | undefined> {
-  const fields = oids.map(
-    (oid, index) => `
-      commit${index}: object(oid: "${oid}") {
-        ... on Commit { associatedPullRequests(first: 5) { ${ASSOCIATED} } }
-      }`,
-  );
-  const { node } = await client.graphql<{
-    node:
-      | (Record<string, Pick<Commit, "associatedPullRequests"> | null> & {
-          defaultBranchRef: { name: string } | null;
-        })
-      | null;
-  }>(
-    API,
-    `query MergedCommits($id: ID!) { node(id: $id) { ... on Repository {
-      defaultBranchRef { name }${fields.join("")}
-    } } }`,
-    { id },
-    { ignore: GONE, splittable: oids.length > 1 },
-  );
-  if (!node) return undefined;
-  const defaultBranch = node.defaultBranchRef?.name;
-  return new Set(oids.filter((_, index) => isMerged(node[`commit${index}`] ?? {}, defaultBranch)));
 }

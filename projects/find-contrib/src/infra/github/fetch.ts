@@ -1,5 +1,5 @@
 /**
- * GitHubのPR、レビュー、Issue、回答、コミットを取得するコマンド。
+ * GitHubのPR、Issue、Discussion、コミットと、ほかの活動を取得するコマンド。
  * GITHUB_TOKEN=... node src/infra/github/fetch.ts --month 2026-11 --target target.json
  * GITHUB_TOKEN=... node src/infra/github/fetch.ts --month 2026-11 --min-stars 10000
  *

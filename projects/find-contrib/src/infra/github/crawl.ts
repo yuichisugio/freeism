@@ -1,5 +1,5 @@
 /**
- * GitHubのリポジトリの一覧と、PR、レビュー、Issue、回答、コミットを集める。
+ * GitHubのリポジトリの一覧と、リポジトリごとのPR、Issue、Discussion、コミット、ほかの活動を集める。
  *
  * @see ../../../docs/specification/v0.3/main.ja.md 「GitHub」
  * @see ./crawl.test.ts
@@ -19,20 +19,17 @@ import {
   type Unit,
   unreadNamed,
 } from "../common/units.ts";
-import {
-  findMergedCommits,
-  readList,
-  readRepository,
-  readRepositoryPage,
-  type RepositoryPage,
-} from "./api.ts";
+import { readList, readRepository } from "./api.ts";
+import { findMergedNumbers, readRepositoryPage, readRest, type RepositoryPage } from "./page.ts";
 import {
   advance,
   catchUp,
+  type Connection,
   isCovered,
   type Months,
   pendingConnections,
   type Progress,
+  sinceOf,
   startRead,
 } from "./progress.ts";
 import { listUnit, type RepositoryScope } from "./source.ts";
@@ -40,7 +37,7 @@ import {
   loadRead,
   markMergeCommits,
   saveList,
-  saveMerged,
+  saveMergedNumbers,
   savePage,
   saveRead,
   saveRepository,
@@ -52,7 +49,12 @@ import {
 const CONCURRENCY = 4;
 /** GitHubで最初のリポジトリが作られた月。 */
 const FIRST_MONTH = "2007-10";
-const FIRST_PAGE_SIZE = 50;
+/**
+ * 1ページで、最初に読む一覧ごとの件数。
+ * すべての一覧をまとめると、20件でも時間切れになることがある。
+ */
+const FIRST_PAGE_SIZE = 10;
+/** コメントなどの続きと、コミットの通ったPRで、1回にまとめる件数の上限。 */
 const MAX_PAGE_SIZE = 100;
 /** 速く読めたら増やす件数。 */
 const PAGE_SIZE_STEP = 10;
@@ -64,7 +66,13 @@ const FAST_MS = 4000;
 
 /** 読むリポジトリか、翻訳のパス。 */
 type ReadUnit = Unit & { id: string; path: string };
-type Context = { db: DatabaseSync; client: Client; now: () => Date };
+type Context = {
+  db: DatabaseSync;
+  client: Client;
+  now: () => Date;
+  /** スターの数はあるのに、付けた人の一覧が見られなかったリポジトリのID。 */
+  hiddenStars: Set<string>;
+};
 
 // --------------------------------------------------
 // 読むリポジトリ
@@ -181,12 +189,11 @@ function skipQuiet(db: DatabaseSync, minStars: number, months: Months): void {
 // --------------------------------------------------
 
 /**
- * 1回に読む件数を変えながら読む関数を作る。
+ * 1回に読む件数を、sizeから始めて、変えながら読む関数を作る。
  * 速く読めたら少しずつ増やし、時間切れなら半分にする。
  * 遅いか時間切れのときにlightenがtrueを返せば、軽くした読み方で、件数を変えずに続ける。
  */
-function sizedReader(now: () => Date) {
-  let size = FIRST_PAGE_SIZE;
+function sizedReader(now: () => Date, size: number) {
   return async <T>(read: (size: number) => Promise<T>, lighten = () => false): Promise<T> => {
     for (;;) {
       const sentAt = now().getTime();
@@ -204,15 +211,46 @@ function sizedReader(now: () => Date) {
 }
 
 /**
- * リポジトリを1ページずつ読む関数を作る。
+ * 読む範囲より前のものを、ページから除く。
+ * 除いたものがあれば、その一覧は読み終えたものとする。
+ * Discussionの一覧は、更新の順に並んでいないことがあるため、ページのすべてを除くまで続ける。
+ * コミットは、読む範囲を指定して読み、ウォッチは日時がないため、除かない。
+ */
+function cutPage(page: RepositoryPage, progress: Progress): void {
+  const cut = <T extends { createdAt: string; updatedAt?: string }>(
+    name: Connection,
+    list: { nodes: T[]; pageInfo: { hasNextPage: boolean } } | undefined,
+  ) => {
+    if (!list) return;
+    const since = sinceOf(progress, name);
+    const nodes = list.nodes.filter(({ createdAt, updatedAt = createdAt }) => updatedAt >= since);
+    const isEnd = name === "discussions" ? nodes.length === 0 : nodes.length < list.nodes.length;
+    list.nodes = nodes;
+    if (isEnd) list.pageInfo.hasNextPage = false;
+  };
+  cut("pullRequests", page.pullRequests);
+  cut("issues", page.issues);
+  cut("discussions", page.discussions);
+  cut("releases", page.releases);
+  cut("forks", page.forks);
+  cut("stargazers", page.stargazers);
+  cut("commitComments", page.commitComments);
+}
+
+/**
+ * リポジトリを1ページずつ、コメントなどの続きを含めて読む関数を作る。
  * 遅いか時間切れなら、コミットに関連するPRを読まずに続ける。
+ * 関数は、ページと、次に読む位置を返し、リポジトリがなくなっていれば、undefinedを返す。
  */
 function pageReader({ client, now }: Context, unit: ReadUnit) {
-  const readSized = sizedReader(now);
+  const readSized = sizedReader(now, FIRST_PAGE_SIZE);
+  const readRestSized = sizedReader(now, MAX_PAGE_SIZE);
   let associated = true;
-  return (progress: Progress): Promise<RepositoryPage | undefined> => {
+  return async (
+    progress: Progress,
+  ): Promise<{ page: RepositoryPage; cursors: Progress["cursors"] } | undefined> => {
     const connections = pendingConnections(progress, unit.path);
-    return readSized(
+    const page = await readSized(
       (size) => readRepositoryPage(client, unit, { connections, progress, size, associated }),
       () => {
         if (!associated || !connections.includes("commits")) return false;
@@ -220,30 +258,18 @@ function pageReader({ client, now }: Context, unit: ReadUnit) {
         return true;
       },
     );
-  };
-}
+    if (!page) return undefined;
 
-/**
- * 読む範囲より前に更新されたものを除き、続きの位置を返す。
- * 除いたものがあれば、その一覧は読み終えたものとする。
- * Discussionの一覧は、更新の順に並んでいないことがあるため、ページのすべてを除くまで続ける。
- */
-function cutPage(page: RepositoryPage, { updatedSince }: Progress) {
-  const cursors: Progress["cursors"] = { commits: null };
-  for (const name of ["pullRequests", "issues", "discussions"] as const) {
-    const list = page[name];
-    if (!list) continue;
-    const count = list.nodes.length;
-    // 3つの一覧の要素は、どれも更新の日時を持つ。
-    const nodes = (list.nodes as { updatedAt: string }[]).filter(
-      ({ updatedAt }) => updatedAt >= updatedSince,
+    cutPage(page, progress);
+    while (await readRestSized((count) => readRest(client, unit, page, count)));
+    const cursors = Object.fromEntries(
+      connections.map((name) => {
+        const info = page[name]?.pageInfo;
+        return [name, info?.hasNextPage ? info.endCursor : null];
+      }),
     );
-    list.nodes = nodes as typeof list.nodes;
-    const isEnd = name === "discussions" ? nodes.length === 0 : nodes.length < count;
-    cursors[name] = !isEnd && list.pageInfo.hasNextPage ? list.pageInfo.endCursor : null;
-  }
-  if (page.commits?.pageInfo.hasNextPage) cursors.commits = page.commits.pageInfo.endCursor;
-  return cursors;
+    return { page, cursors };
+  };
 }
 
 /**
@@ -252,25 +278,23 @@ function cutPage(page: RepositoryPage, { updatedSince }: Progress) {
  */
 async function checkCommits({ db, client, now }: Context, id: string): Promise<boolean> {
   const oids = transaction(db, () => markMergeCommits(db, id));
-  const readSized = sizedReader(now);
+  const readSized = sizedReader(now, FIRST_PAGE_SIZE);
   for (let start = 0; start < oids.length;) {
-    const checked = await readSized(async (size) => {
-      const part = oids.slice(start, start + size);
-      return { part, merged: await findMergedCommits(client, id, part) };
-    });
-    const { part, merged } = checked;
-    if (!merged) return false;
-    transaction(db, () => saveMerged(db, id, part, merged));
-    start += part.length;
+    const numbers = await readSized((size) =>
+      findMergedNumbers(client, id, oids.slice(start, start + size)),
+    );
+    if (!numbers) return false;
+    transaction(db, () => saveMergedNumbers(db, id, numbers));
+    start += numbers.size;
   }
   return true;
 }
 
 /** 1つのリポジトリかパスを、期間に足りるまで読む。 */
 async function crawlRepository(context: Context, unit: ReadUnit, months: Months): Promise<void> {
-  const { db, now } = context;
+  const { db, now, hiddenStars } = context;
   const { id, path } = unit;
-  const readPage = pageReader(context, unit);
+  let readPage = pageReader(context, unit);
   /** 読めなくなったリポジトリを、対象から外す。 */
   const drop = () => {
     unlist(db, id);
@@ -283,9 +307,11 @@ async function crawlRepository(context: Context, unit: ReadUnit, months: Months)
   while (!isCovered(range, months)) {
     progress ??= startRead(range, months.from, now().toISOString());
     if (pendingConnections(progress, path).length > 0) {
-      const page = await readPage(progress);
-      if (!page) return drop();
-      const next = advance(progress, cutPage(page, progress));
+      const read = await readPage(progress);
+      if (!read) return drop();
+      const { page, cursors } = read;
+      if (page.stargazers?.totalCount === 0 && page.stargazerCount > 0) hiddenStars.add(id);
+      const next = advance(progress, cursors);
       transaction(db, () => {
         savePage(db, unit, page);
         saveRead(db, unit, { range, progress: next });
@@ -297,6 +323,8 @@ async function crawlRepository(context: Context, unit: ReadUnit, months: Months)
     const more = catchUp(progress, now().toISOString());
     if (more) {
       progress = more;
+      // 軽い一覧だけを読んで増えた件数のままでは、重すぎる。
+      readPage = pageReader(context, unit);
       continue;
     }
     if (path === "" && !(await checkCommits(context, id))) return drop();
@@ -307,7 +335,7 @@ async function crawlRepository(context: Context, unit: ReadUnit, months: Months)
 }
 
 /**
- * 範囲のリポジトリの、期間の貢献を集める。
+ * 範囲のリポジトリの、期間の活動を集める。
  * 失敗したものがあれば、一覧を書いたエラーを投げる。
  */
 export async function crawlGithub({
@@ -325,8 +353,8 @@ export async function crawlGithub({
   refreshBefore?: string;
   now?: () => Date;
 }): Promise<void> {
-  const context = { ...connection, now };
-  const { db } = context;
+  const context: Context = { ...connection, now, hiddenStars: new Set() };
+  const { db, hiddenStars } = context;
   const months: Months = {
     ...(period.all ? { from: "", to: lastFinishedMonth(now()) } : period),
     refreshBefore,
@@ -348,6 +376,11 @@ export async function crawlGithub({
     concurrency: CONCURRENCY,
     read: (unit) => crawlRepository(context, unit, months),
   });
+  if (hiddenStars.size > 0) {
+    console.log(
+      `スターを付けた人の一覧は、トークンの持ち主が管理するリポジトリでだけ見られます。見られなかったリポジトリ: ${hiddenStars.size}件`,
+    );
+  }
   checkFailures(failed);
-  printSummary(db, "GitHub", { label: "マージされたPR", table: "pull_requests" });
+  printSummary(db, "GitHub", { label: "PR", table: "pull_requests" });
 }

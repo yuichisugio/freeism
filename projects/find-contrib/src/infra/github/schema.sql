@@ -51,44 +51,70 @@ CREATE TABLE IF NOT EXISTS users (
 
 -- 以下の表の人の列は、削除されたアカウントならNULL。
 
--- マージされたPR。
+-- 良い反応（good）は、THUMBS_DOWN以外のリアクションと、Discussionの賛成票の数。
+-- 悪い反応（bad）は、THUMBS_DOWNの数。
+-- 文字数（characters）は、題名と本文の合計。
+
+-- PR。
 CREATE TABLE IF NOT EXISTS pull_requests (
   repository_id TEXT NOT NULL,
   number INTEGER NOT NULL,
   author_id INTEGER,
-  merged_at TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  -- OPEN、CLOSED、MERGED。
+  state TEXT NOT NULL,
+  merged_at TEXT,
   -- マージでできたコミット。
   merge_commit_oid TEXT,
+  -- マージされたものを含む。
+  closed_at TEXT,
+  closer_id INTEGER,
+  -- 足した行と消した行の合計。
+  lines INTEGER NOT NULL,
+  characters INTEGER NOT NULL,
+  good INTEGER NOT NULL,
+  bad INTEGER NOT NULL,
   PRIMARY KEY (repository_id, number)
 ) STRICT, WITHOUT ROWID;
 
--- マージされたPRを、レビューした人。
-CREATE TABLE IF NOT EXISTS reviews (
-  repository_id TEXT NOT NULL,
-  number INTEGER NOT NULL,
-  reviewer_id INTEGER NOT NULL,
-  PRIMARY KEY (repository_id, number, reviewer_id)
-) STRICT, WITHOUT ROWID;
-
--- 完了として閉じたIssue。
 CREATE TABLE IF NOT EXISTS issues (
   repository_id TEXT NOT NULL,
   number INTEGER NOT NULL,
   author_id INTEGER,
-  closed_at TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  -- OPENか、閉じた理由（COMPLETED、NOT_PLANNED、DUPLICATE）。
+  state TEXT NOT NULL,
+  -- 開き直されたらNULL。
+  closed_at TEXT,
+  closer_id INTEGER,
+  -- PRのマージかコミットで閉じたら1。
+  closed_automatically INTEGER NOT NULL,
+  characters INTEGER NOT NULL,
+  good INTEGER NOT NULL,
+  bad INTEGER NOT NULL,
   PRIMARY KEY (repository_id, number)
 ) STRICT, WITHOUT ROWID;
 
--- 解決として選ばれた回答。
--- numberは、Discussionの番号。
-CREATE TABLE IF NOT EXISTS discussion_answers (
+CREATE TABLE IF NOT EXISTS discussions (
   repository_id TEXT NOT NULL,
   number INTEGER NOT NULL,
-  -- URLに使う、回答の番号。
-  comment_id INTEGER NOT NULL,
-  asker_id INTEGER,
   author_id INTEGER,
-  chosen_at TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  -- OPENか、閉じた理由（RESOLVED、OUTDATED、DUPLICATE）。
+  state TEXT NOT NULL,
+  characters INTEGER NOT NULL,
+  good INTEGER NOT NULL,
+  bad INTEGER NOT NULL,
+  -- 以下は、解決として選ばれた回答。
+  -- 回答がないか、選ばれた日時が分からなければNULL。
+  -- answer_idは、URLに使う番号。
+  answer_id INTEGER,
+  answerer_id INTEGER,
+  answered_at TEXT,
+  chosen_at TEXT,
+  answer_characters INTEGER,
+  answer_good INTEGER,
+  answer_bad INTEGER,
   PRIMARY KEY (repository_id, number)
 ) STRICT, WITHOUT ROWID;
 
@@ -96,14 +122,57 @@ CREATE TABLE IF NOT EXISTS discussion_answers (
 CREATE TABLE IF NOT EXISTS commits (
   repository_id TEXT NOT NULL,
   oid TEXT NOT NULL,
-  author_id INTEGER,
   committed_at TEXT NOT NULL,
+  authored_at TEXT NOT NULL,
   parent_count INTEGER NOT NULL,
-  -- マージされたPRを通ったか。
-  -- 調べていなければNULL。
-  via_pull_request INTEGER,
+  lines INTEGER NOT NULL,
+  characters INTEGER NOT NULL,
+  -- 通ったマージ済みのPRの番号。
+  -- PRを通っていなければ0、調べていなければNULL。
+  pull_request_number INTEGER,
   PRIMARY KEY (repository_id, oid)
 ) STRICT, WITHOUT ROWID;
+
+-- コミットの作者の全員。
+-- アカウントの分からない作者は入れない。
+CREATE TABLE IF NOT EXISTS commit_authors (
+  repository_id TEXT NOT NULL,
+  oid TEXT NOT NULL,
+  author_id INTEGER NOT NULL,
+  PRIMARY KEY (repository_id, oid, author_id)
+) STRICT, WITHOUT ROWID;
+
+-- ほかの活動。
+CREATE TABLE IF NOT EXISTS activities (
+  repository_id TEXT NOT NULL,
+  -- 活動のあった件の、URLのリポジトリに続く部分。
+  -- pull/{番号}、issues/{番号}、discussions/{番号}、releases/tag/{タグ}、commit/{oid}。
+  -- フォーク、スター、ウォッチは空の文字列。
+  subject TEXT NOT NULL,
+  -- review、comment、reaction、label、assign、release、fork、star、watch。
+  kind TEXT NOT NULL,
+  -- 件と種類の中で、行を区別する文字列。
+  id TEXT NOT NULL,
+  -- 活動した人。
+  actor_id INTEGER,
+  -- 活動した日時。
+  -- ウォッチはNULL。
+  acted_at TEXT,
+  -- 活動そのもののURLの、リポジトリに続く部分。
+  path TEXT NOT NULL,
+  -- リアクションを付けられたものを書いた人。
+  -- リアクションのほかはNULL。
+  author_id INTEGER,
+  -- 件が作られた日時。
+  -- フォーク、スター、ウォッチ、リリースはNULL。
+  subject_created_at TEXT,
+  characters INTEGER NOT NULL DEFAULT 0,
+  good INTEGER NOT NULL DEFAULT 0,
+  bad INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (repository_id, subject, kind, id)
+) STRICT, WITHOUT ROWID;
+
+CREATE INDEX IF NOT EXISTS activities_acted_at ON activities (repository_id, kind, acted_at);
 
 -- 翻訳のパスのファイルを変えたPR。
 -- 作成者とマージした日時は、pull_requestsに入れる。

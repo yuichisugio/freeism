@@ -5,13 +5,14 @@
  * @see ./crawl.test.ts
  * @see ./advisories.test.ts
  */
-import type { Actor, Commit, Discussion, Issue, PullRequest, Repository } from "./api.ts";
 import type { DatabaseSync } from "node:sqlite";
 
 import { createClient } from "../common/client.ts";
 import type { Period } from "../common/period.ts";
 import type { Advisory } from "./advisories.ts";
+import type { Actor, Repository } from "./api.ts";
 import { crawlGithub } from "./crawl.ts";
+import type { Commit, Discussion, Event, Issue, PullRequest, Reaction, Release } from "./page.ts";
 import type { Connection } from "./progress.ts";
 import type { RepositoryScope } from "./source.ts";
 
@@ -28,18 +29,57 @@ export function user(login: string, __typename = "User"): Actor {
   return { __typename, login, databaseId };
 }
 
-export type FakePullRequest = Omit<PullRequest, "id" | "reviews" | "files"> & {
-  reviewers: (Actor | null)[];
-  /** 変えたファイルのパス。 */
-  files: string[];
+export type FakeReaction = Omit<Reaction, "id">;
+/** コメント、返信、レビュー。 */
+export type FakeText = {
+  databaseId: number;
+  createdAt: string;
+  bodyText: string;
+  author: Actor | null;
+  reactions: FakeReaction[];
+  /** Discussionのコメントだけにある。 */
+  upvoteCount?: number;
+  replies?: FakeText[];
 };
-export type FakeDiscussion = Discussion & {
-  /**
-   * 一覧の並びに使う日時。
-   * 本物の一覧は、更新の日時の順に並んでいないことがある。
-   */
-  sortedAt?: string;
-};
+/** 一覧を、配列に替えたもの。 */
+type Faked<T, Lists> = Omit<T, "id" | "reactions" | keyof Lists> & {
+  reactions: FakeReaction[];
+} & Lists;
+
+export type FakePullRequest = Faked<
+  PullRequest,
+  {
+    reviews: FakeText[];
+    /** 行へのコメントの、やりとりごとの並び。 */
+    reviewThreads: FakeText[][];
+    comments: FakeText[];
+    timelineItems: Event[];
+    /** 今付いているラベルの名前。 */
+    labels: string[];
+    assignedActors: Actor[];
+    /** 変えたファイルのパス。 */
+    files: string[];
+  }
+>;
+export type FakeIssue = Faked<
+  Issue,
+  Pick<FakePullRequest, "comments" | "timelineItems" | "labels" | "assignedActors">
+>;
+export type FakeDiscussion = Faked<
+  Discussion,
+  {
+    comments: FakeText[];
+    /** 選ばれた回答の番号。 */
+    answer: number | null;
+    /**
+     * 一覧の並びに使う日時。
+     * 本物の一覧は、更新の日時の順に並んでいないことがある。
+     */
+    sortedAt?: string;
+  }
+>;
+export type FakeCommit = Omit<Commit, "id" | "authors"> & { authors: (Actor | null)[] };
+export type FakeRelease = Faked<Omit<Release, "resourcePath">, { tag: string }>;
 export type FakeRepository = Repository & {
   /** 既定のブランチの名前。 */
   defaultBranch: string;
@@ -48,9 +88,19 @@ export type FakeRepository = Repository & {
   /** 規約違反などで、見られなくなっているか。 */
   blocked: boolean;
   pullRequests: FakePullRequest[];
-  issues: Issue[];
+  issues: FakeIssue[];
   discussions: FakeDiscussion[];
-  commits: Commit[];
+  commits: FakeCommit[];
+  releases: FakeRelease[];
+  /** フォークした人と日時。 */
+  forks: [Actor, string][];
+  /**
+   * スターを付けた人と日時。
+   * nullなら、トークンの持ち主が管理していないリポジトリとする。
+   */
+  stargazers: [Actor, string][] | null;
+  watchers: Actor[];
+  commitComments: (FakeText & { oid: string; committedDate: string })[];
 };
 
 /** 貢献のないリポジトリを作り、changesの項目を置き換える。 */
@@ -70,70 +120,163 @@ export const repository = (
   issues: [],
   discussions: [],
   commits: [],
+  releases: [],
+  forks: [],
+  stargazers: null,
+  watchers: [],
+  commitComments: [],
   ...changes,
 });
 
-/** マージされたPRを作る。 */
+/** loginが付けたリアクションを作る。 */
+export const reaction = (login: string, createdAt: string, content = "HEART"): FakeReaction => ({
+  content,
+  createdAt,
+  user: user(login),
+});
+
+/** bobが書いた、コメント、返信、レビューのどれかを作る。 */
+export const text = (
+  databaseId: number,
+  createdAt: string,
+  changes: Partial<FakeText> = {},
+): FakeText => ({
+  databaseId,
+  createdAt,
+  bodyText: "",
+  author: user("bob"),
+  reactions: [],
+  ...changes,
+});
+
+/** loginが起こした、PRかIssueの出来事を作る。 */
+export const event = (
+  __typename: Event["__typename"],
+  login: string,
+  createdAt: string,
+  changes: Partial<Event> = {},
+): Event => ({ __typename, actor: user(login), createdAt, ...changes });
+
+/** aliceが作ってすぐに、マージされたPRを作る。 */
 export const pullRequest = (
   number: number,
   mergedAt: string,
   changes: Partial<FakePullRequest> = {},
 ): FakePullRequest => ({
   number,
-  mergedAt,
+  state: "MERGED",
+  createdAt: mergedAt,
   updatedAt: mergedAt,
+  mergedAt,
+  closedAt: mergedAt,
+  title: "",
+  bodyText: "",
+  additions: 0,
+  deletions: 0,
   mergeCommit: { oid: `merge-${number}` },
   author: user("alice"),
-  reviewers: [],
+  reactions: [],
+  reviews: [],
+  reviewThreads: [],
+  comments: [],
+  timelineItems: [],
+  labels: [],
+  assignedActors: [],
   files: ["src/index.md"],
   ...changes,
 });
 
-/** 完了として閉じたIssueを作る。 */
-export const issue = (number: number, closedAt: string, changes: Partial<Issue> = {}): Issue => ({
+/** aliceが作ってすぐに、完了として閉じられたIssueを作る。 */
+export const issue = (
+  number: number,
+  closedAt: string,
+  changes: Partial<FakeIssue> = {},
+): FakeIssue => ({
   number,
-  closedAt,
+  createdAt: closedAt,
   updatedAt: closedAt,
+  closedAt,
   stateReason: "COMPLETED",
+  title: "",
+  bodyText: "",
   author: user("alice"),
+  reactions: [],
+  comments: [],
+  timelineItems: [],
+  labels: [],
+  assignedActors: [],
   ...changes,
 });
 
-/** bobの回答が選ばれた、aliceの質問を作る。 */
+/** aliceが作った、まだ回答のないDiscussionを作る。 */
 export const discussion = (
   number: number,
-  answerChosenAt: string,
+  createdAt: string,
   changes: Partial<FakeDiscussion> = {},
 ): FakeDiscussion => ({
   number,
-  answerChosenAt,
-  updatedAt: answerChosenAt,
+  createdAt,
+  updatedAt: createdAt,
+  closed: false,
+  stateReason: null,
+  title: "",
+  bodyText: "",
   author: user("alice"),
-  answer: { databaseId: number * 1000, author: user("bob") },
+  upvoteCount: 1,
+  reactions: [],
+  comments: [],
+  answer: null,
+  answerChosenAt: null,
   ...changes,
 });
 
 /** 同じリポジトリのブランチから出した、コミットに関連するPRを作る。 */
-export const associated = (state: string, headRefName = "fix", isCrossRepository = false) => ({
-  associatedPullRequests: { nodes: [{ state, headRefName, isCrossRepository }] },
+export const associated = (
+  state: string,
+  headRefName = "fix",
+  isCrossRepository = false,
+  number = 999,
+) => ({
+  associatedPullRequests: { nodes: [{ number, state, headRefName, isCrossRepository }] },
 });
 
-/** PRを通らないコミットを作る。 */
+/** aliceが書いた、PRを通らないコミットを作る。 */
 export const commit = (
   oid: string,
   committedDate: string,
-  changes: Partial<Commit> = {},
-): Commit => ({
+  changes: Partial<FakeCommit> = {},
+): FakeCommit => ({
   oid,
   committedDate,
+  authoredDate: committedDate,
+  message: "",
+  additions: 0,
+  deletions: 0,
   parents: { totalCount: 1 },
-  author: { user: user("alice") },
+  authors: [user("alice")],
   associatedPullRequests: { nodes: [] },
   ...changes,
 });
 
+/** aliceが作ってすぐに公開したリリースを作る。 */
+export const release = (
+  tag: string,
+  publishedAt: string,
+  changes: Partial<FakeRelease> = {},
+): FakeRelease => ({
+  tag,
+  createdAt: publishedAt,
+  publishedAt,
+  isDraft: false,
+  name: "",
+  description: "",
+  author: user("alice"),
+  reactions: [],
+  ...changes,
+});
+
 // --------------------------------------------------
-// 応答
+// 一覧
 // --------------------------------------------------
 
 /** 新しい順に並べ、afterの続きからsize件を返す。 */
@@ -153,12 +296,186 @@ function newest<T extends { number: number; updatedAt: string; sortedAt?: string
 }
 
 /** 番号の位置で続きを読む一覧を返す。 */
-function numbered<T>(items: T[], size: number, after: string | null) {
+function numbered<T>(items: T[], size: number, after: string | null = null) {
   const start = after === null ? 0 : Number(after) + 1;
   const nodes = items.slice(start, start + size);
   const endCursor = nodes.length > 0 ? String(start + nodes.length - 1) : null;
   return { pageInfo: { hasNextPage: items.length > start + size, endCursor }, nodes };
 }
+
+/** 作られた日時の新しい順に並べる。 */
+const newestFirst = <T extends { createdAt: string }>(items: T[]) =>
+  items.toSorted((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+// --------------------------------------------------
+// リポジトリの中身
+// --------------------------------------------------
+
+/**
+ * リポジトリの中身を、応答の形にする。
+ * listsは、PRのコメントなどの、件の中の一覧。
+ * 持ち主のIDと、項目の名前から引ける。
+ */
+function render(source: FakeRepository) {
+  const lists = new Map<string, unknown[]>();
+  /** 続きを読めるように覚えて、数だけを返す。 */
+  const count = (id: string, field: string, items: unknown[]) => {
+    lists.set(`${id} ${field}`, items);
+    return { totalCount: items.length };
+  };
+  /** 続きを読めるように覚えて、最初のsize件を返す。 */
+  const first = (id: string, field: string, size: number, items: unknown[]) => {
+    lists.set(`${id} ${field}`, items);
+    return numbered(items, size);
+  };
+  const reactionsOf = (id: string, reactions: FakeReaction[]) => ({
+    reactions: count(
+      id,
+      "reactions",
+      reactions.map((found, index) => ({ ...found, id: `${id} ${index}` })),
+    ),
+  });
+  const textIn = (path: string, { databaseId, reactions, replies, ...rest }: FakeText): object => {
+    const resourcePath = `/${source.nameWithOwner}/${path}${databaseId}`;
+    return {
+      ...rest,
+      id: resourcePath,
+      resourcePath,
+      ...reactionsOf(resourcePath, reactions),
+      ...(replies && {
+        replies: count(
+          resourcePath,
+          "replies",
+          replies.map((reply) => textIn(path, reply)),
+        ),
+      }),
+    };
+  };
+  const named = (names: string[]) => ({ nodes: names.map((id) => ({ id })) });
+
+  const pullRequests = source.pullRequests.map(({ files, ...found }) => {
+    const path = `pull/${found.number}`;
+    const id = `${source.id} ${path}`;
+    const threads = found.reviewThreads.map((comments, index) => ({
+      id: `${id} ${index}`,
+      comments: count(
+        `${id} ${index}`,
+        "comments",
+        comments.map((comment) => textIn(`${path}#discussion_r`, comment)),
+      ),
+    }));
+    return {
+      ...found,
+      id,
+      ...reactionsOf(id, found.reactions),
+      reviews: first(
+        id,
+        "reviews",
+        30,
+        found.reviews.map((review) => textIn(`${path}#pullrequestreview-`, review)),
+      ),
+      reviewThreads: first(id, "reviewThreads", 30, threads),
+      comments: first(
+        id,
+        "comments",
+        30,
+        found.comments.map((comment) => textIn(`${path}#issuecomment-`, comment)),
+      ),
+      timelineItems: first(id, "timelineItems", 50, found.timelineItems),
+      labels: named(found.labels),
+      assignedActors: named(found.assignedActors.map(({ login }) => login)),
+      files: first(
+        id,
+        "files",
+        100,
+        files.map((file) => ({ path: file })),
+      ),
+    };
+  });
+  const issues = source.issues.map((found) => {
+    const path = `issues/${found.number}`;
+    const id = `${source.id} ${path}`;
+    return {
+      ...found,
+      id,
+      ...reactionsOf(id, found.reactions),
+      comments: first(
+        id,
+        "comments",
+        30,
+        found.comments.map((comment) => textIn(`${path}#issuecomment-`, comment)),
+      ),
+      timelineItems: first(id, "timelineItems", 50, found.timelineItems),
+      labels: named(found.labels),
+      assignedActors: named(found.assignedActors.map(({ login }) => login)),
+    };
+  });
+  const discussions = source.discussions.map(({ answer, ...found }) => {
+    const path = `discussions/${found.number}#discussioncomment-`;
+    const id = `${source.id} ${path}`;
+    return {
+      ...found,
+      id,
+      ...reactionsOf(id, found.reactions),
+      comments: first(
+        id,
+        "comments",
+        30,
+        found.comments.map((comment) => textIn(path, { upvoteCount: 1, replies: [], ...comment })),
+      ),
+      answer: answer && { id: `/${source.nameWithOwner}/${path}${answer}`, databaseId: answer },
+    };
+  });
+  const commits = source.commits
+    .toSorted((a, b) => b.committedDate.localeCompare(a.committedDate))
+    .map(({ authors, ...found }) => ({
+      ...found,
+      id: `${source.id} ${found.oid}`,
+      authors: first(
+        `${source.id} ${found.oid}`,
+        "authors",
+        10,
+        authors.map((author) => ({ user: author })),
+      ),
+    }));
+  const releases = newestFirst(source.releases).map(({ tag, ...found }) => {
+    const resourcePath = `/${source.nameWithOwner}/releases/tag/${tag.split("/").map(encodeURIComponent).join("/")}`;
+    return {
+      ...found,
+      id: resourcePath,
+      resourcePath,
+      ...reactionsOf(resourcePath, found.reactions),
+    };
+  });
+  const forks = newestFirst(
+    source.forks.map(([owner, createdAt], index) => ({ databaseId: index + 1, owner, createdAt })),
+  );
+  const stargazers = newestFirst(
+    (source.stargazers ?? []).map(([found, createdAt]) => ({ user: found, createdAt })),
+  );
+  const commitComments = newestFirst(source.commitComments).map(
+    ({ oid, committedDate, ...comment }) => ({
+      ...textIn(`commit/${oid}#commitcomment-`, comment),
+      commit: { committedDate },
+    }),
+  );
+  lists.set(`${source.id} watchers`, source.watchers);
+  return {
+    lists,
+    pullRequests,
+    issues,
+    discussions,
+    commits,
+    releases,
+    forks,
+    stargazers,
+    commitComments,
+  };
+}
+
+// --------------------------------------------------
+// 応答
+// --------------------------------------------------
 
 /** 一覧ごとの、読むかどうかと、続きの位置。 */
 type ConnectionVariables = Record<Connection, boolean> &
@@ -170,56 +487,58 @@ type Variables = ConnectionVariables & {
   search: string;
   size: number;
   after: string | null;
-  /** レビューの代わりに、変えたファイルを読むか。 */
+  /** コメントなどの代わりに、変えたファイルを読むか。 */
   files: boolean;
+  /** 読むPRの状態。 */
+  states: string[];
   committedSince: string | null;
   associated: boolean;
 };
 
-const reviewsOf = (source: FakePullRequest, size: number, after: string | null) =>
-  numbered(
-    source.reviewers.map((author) => ({ author, body: "捨てる本文" })),
-    size,
-    after,
-  );
-
-const filesOf = (source: FakePullRequest, after: string | null) =>
-  numbered(
-    source.files.map((path) => ({ path, additions: 1 })),
-    100,
-    after,
-  );
+/** コメントなどか、変えたファイルの、読まないほうを除く。 */
+function withoutUnread(
+  found: ReturnType<typeof render>["pullRequests"][number],
+  { files }: Variables,
+) {
+  const unread = files
+    ? ["reviews", "reviewThreads", "comments", "labels", "assignedActors"]
+    : ["files"];
+  return Object.fromEntries(Object.entries(found).filter(([name]) => !unread.includes(name)));
+}
 
 function repositoryPage(source: FakeRepository, variables: Variables) {
   const { size, committedSince } = variables;
-  const commits = source.commits
+  const all = render(source);
+  const pullRequests = all.pullRequests.filter(({ state }) => variables.states.includes(state));
+  const commits = all.commits
     .filter(({ committedDate }) => committedSince === null || committedDate >= committedSince)
-    .toSorted((a, b) => b.committedDate.localeCompare(a.committedDate))
     .map(({ associatedPullRequests, ...rest }) =>
       variables.associated ? { ...rest, associatedPullRequests } : rest,
     );
+  const { releases, forks, stargazers, commitComments } = all;
+  const lists = {
+    pullRequests: () => {
+      const { pageInfo, nodes } = newest(pullRequests, size, variables.pullRequestsAfter);
+      return { pageInfo, nodes: nodes.map((found) => withoutUnread(found, variables)) };
+    },
+    issues: () => newest(all.issues, size, variables.issuesAfter),
+    discussions: () => newest(all.discussions, size, variables.discussionsAfter),
+    releases: () => numbered(releases, size, variables.releasesAfter),
+    forks: () => numbered(forks, size, variables.forksAfter),
+    stargazers: () => ({
+      ...numbered(stargazers, size, variables.stargazersAfter),
+      totalCount: stargazers.length,
+    }),
+    commitComments: () => numbered(commitComments, size, variables.commitCommentsAfter),
+    watchers: () => numbered(source.watchers, size, variables.watchersAfter),
+  };
   return {
-    ...(variables.pullRequests && {
-      pullRequests: newest(
-        source.pullRequests.map((pullRequest) => {
-          const { reviewers: _, files: __, ...rest } = pullRequest;
-          return {
-            ...rest,
-            id: `${source.id} ${rest.number}`,
-            ...(variables.files
-              ? { files: filesOf(pullRequest, null) }
-              : { reviews: reviewsOf(pullRequest, 50, null) }),
-            title: "捨てる題名",
-          };
-        }),
-        size,
-        variables.pullRequestsAfter,
-      ),
-    }),
-    ...(variables.issues && { issues: newest(source.issues, size, variables.issuesAfter) }),
-    ...(variables.discussions && {
-      discussions: newest(source.discussions, size, variables.discussionsAfter),
-    }),
+    stargazerCount: source.stargazerCount,
+    ...Object.fromEntries(
+      Object.entries(lists)
+        .filter(([name]) => variables[name as Connection])
+        .map(([name, read]) => [name, read()]),
+    ),
     ...(variables.commits && {
       defaultBranchRef:
         source.commits.length === 0
@@ -230,6 +549,27 @@ function repositoryPage(source: FakeRepository, variables: Variables) {
             },
     }),
   };
+}
+
+/** 持ち主のIDを並べた問い合わせに、件の中の一覧の続きを返す。 */
+function rest(repositories: FakeRepository[], query: string) {
+  const lists = repositories.flatMap((source) => [...render(source).lists]);
+  const found = new Map(lists);
+  const pattern =
+    /(\w+): node\(id: "(.+?)"\) \{ \.\.\. on \w+ \{ page: (\w+)\(first: 100([^)]*)\) \{/g;
+  const errors: object[] = [];
+  const data = Object.fromEntries(
+    [...query.matchAll(pattern)].map(([, key, id, field, options]) => {
+      const items = found.get(`${id} ${field}`);
+      if (!items) {
+        errors.push({ type: "NOT_FOUND", message: "Could not resolve" });
+        return [key, null];
+      }
+      const after = /after: "(.+?)"/.exec(options!)?.[1];
+      return [key, { page: numbered(items, 100, after) }];
+    }),
+  );
+  return { data, ...(errors.length > 0 && { errors }) };
 }
 
 const notFound = (field: string) => ({
@@ -248,17 +588,21 @@ function search(repositories: FakeRepository[], { search: query, size, after }: 
     .toSorted((a, b) => b.stargazerCount - a.stargazerCount);
   // 1つの条件で、1,000件までしか返さない。
   const page = numbered(found.slice(0, 1000), size, after);
-  const nodes = page.nodes.map(({ issues, discussions, blocked, ...rest }) =>
-    blocked
+  const last = (items: Parameters<typeof newest>[0]) => ({
+    nodes: newest(items, 1, null).nodes.map(({ updatedAt }) => ({ updatedAt })),
+  });
+  const nodes = page.nodes.map((source) =>
+    source.blocked
       ? null
       : {
-          id: rest.id,
-          nameWithOwner: rest.nameWithOwner,
-          stargazerCount: rest.stargazerCount,
-          createdAt: rest.createdAt,
-          pushedAt: rest.pushedAt,
-          issues: { nodes: newest(issues, 1, null).nodes },
-          discussions: { nodes: newest(discussions, 1, null).nodes },
+          id: source.id,
+          nameWithOwner: source.nameWithOwner,
+          stargazerCount: source.stargazerCount,
+          createdAt: source.createdAt,
+          pushedAt: source.pushedAt,
+          pullRequests: last(source.pullRequests),
+          issues: last(source.issues),
+          discussions: last(source.discussions),
         },
   );
   return {
@@ -280,26 +624,13 @@ export function fakeGithub(
   const requests: FakeRequest[] = [];
   const answer = ({ operation, query, variables }: FakeRequest) => {
     if (operation === "List") return search(repositories, variables);
+    if (operation === "Rest") return rest(repositories, query);
     if (operation === "Repository") {
       const name = `${variables.owner}/${variables.repo}`.toLowerCase();
       const found = repositories.find(({ nameWithOwner, oldNames }) =>
         [nameWithOwner, ...oldNames].some((candidate) => candidate.toLowerCase() === name),
       );
       return found ? { data: { repository: found } } : notFound("repository");
-    }
-    if (operation === "Reviews" || operation === "Files") {
-      const [id, number] = variables.id.split(" ");
-      const source = repositories
-        .find((candidate) => candidate.id === id)!
-        .pullRequests.find((candidate) => candidate.number === Number(number))!;
-      return {
-        data: {
-          node:
-            operation === "Files"
-              ? { files: filesOf(source, variables.after) }
-              : { reviews: reviewsOf(source, 100, variables.after) },
-        },
-      };
     }
     const found = repositories.find(({ id }) => id === variables.id);
     if (found?.blocked) return { data: { node: null }, errors: [forbidden] };

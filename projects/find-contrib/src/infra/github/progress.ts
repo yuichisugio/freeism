@@ -17,8 +17,12 @@ export type Range = {
   readAt: string;
 };
 
+/** 更新されると、先頭へ移る一覧。 */
+const UPDATED = ["pullRequests", "issues", "discussions"] as const;
+/** 増えた分が、先頭に入る一覧。 */
+const ADDED = ["commits", "releases", "forks", "stargazers", "commitComments", "watchers"] as const;
 /** 一緒に読む一覧。 */
-export const CONNECTIONS = ["pullRequests", "issues", "discussions", "commits"] as const;
+export const CONNECTIONS = [...UPDATED, ...ADDED] as const;
 export type Connection = (typeof CONNECTIONS)[number];
 
 /**
@@ -46,8 +50,11 @@ export type Progress = Range & {
 const HOUR_MS = 60 * 60 * 1000;
 /** 回答を選んだ日時より、更新の日時が1秒古いことがある。 */
 const UPDATE_MARGIN_MS = HOUR_MS;
-/** コミットは、作った日時より後にpushされる。 */
-const COMMIT_MARGIN_MS = 31 * 24 * HOUR_MS;
+/**
+ * コミットは、作った日時より後にpushされる。
+ * リリースは、作った日時より後に公開される。
+ */
+const DELAY_MARGIN_MS = 31 * 24 * HOUR_MS;
 /** 手元の時計とGitHubの時計のずれ。 */
 const CLOCK_MARGIN_MS = 60 * 1000;
 
@@ -83,7 +90,7 @@ export function startRead(range: Range | undefined, from: string, now: string): 
       ...common,
       from: range.from,
       updatedSince: before(range.readAt, UPDATE_MARGIN_MS),
-      committedSince: before(range.readAt, COMMIT_MARGIN_MS),
+      committedSince: before(range.readAt, DELAY_MARGIN_MS),
     };
   }
   const start = from && `${from}-01T00:00:00Z`;
@@ -96,18 +103,29 @@ export function startRead(range: Range | undefined, from: string, now: string): 
 }
 
 /**
+ * nameの一覧で、読むのをやめる日時を返す。
+ * リリースの一覧は、公開した順ではなく、作った順に並んでいる。
+ */
+export const sinceOf = ({ updatedSince }: Progress, name: Connection): string =>
+  name === "releases" ? updatedSince && before(updatedSince, DELAY_MARGIN_MS) : updatedSince;
+
+/**
  * 読んでいる間に更新されて、一覧の先頭へ移ったものを、読み足す分を返す。
  * 1ページで読み終えていれば、抜けがないためundefinedを返す。
- * コミットは、始めた時点の先頭からの位置で読むため、抜けない。
+ * いつも更新されているリポジトリでも終わるように、読み足しが1分以内に済んだときも、undefinedを返す。
+ * 増えるだけの一覧は、始めた時点の先頭からの位置で読むため、抜けない。
  */
 export function catchUp(progress: Progress, now: string): Progress | undefined {
-  if (progress.pages < 2) return undefined;
+  const { startedAt, readAt } = progress;
+  const isCatchingUp = startedAt !== readAt;
+  const isShort = Date.parse(now) - Date.parse(startedAt) < CLOCK_MARGIN_MS;
+  if (progress.pages < 2 || (isCatchingUp && isShort)) return undefined;
   return {
     ...progress,
     startedAt: now,
-    updatedSince: before(progress.startedAt, CLOCK_MARGIN_MS),
+    updatedSince: before(startedAt, CLOCK_MARGIN_MS),
     pages: 0,
-    cursors: { commits: null },
+    cursors: Object.fromEntries(ADDED.map((name) => [name, null])),
   };
 }
 

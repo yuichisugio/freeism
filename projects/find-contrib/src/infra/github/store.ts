@@ -8,14 +8,21 @@
 import type { DatabaseSync } from "node:sqlite";
 
 import { upsert } from "../common/database.ts";
+import type { Actor, ListedRepository, Repository } from "./api.ts";
 import {
-  type Actor,
   changesPath,
-  isMerged,
-  type ListedRepository,
-  type Repository,
+  type Commit,
+  type Discussion,
+  type Event,
+  type Issue,
+  mergedNumber,
+  type PullRequest,
+  type Reactable,
+  type Release,
   type RepositoryPage,
-} from "./api.ts";
+  type Text,
+  type Workable,
+} from "./page.ts";
 import type { Progress, Range } from "./progress.ts";
 
 // --------------------------------------------------
@@ -88,7 +95,7 @@ export function saveRead(
 }
 
 // --------------------------------------------------
-// 貢献
+// アカウント
 // --------------------------------------------------
 
 /**
@@ -107,8 +114,360 @@ export function saveUser(db: DatabaseSync, actor: Actor | null): number | null {
   return id;
 }
 
+// --------------------------------------------------
+// 活動
+// --------------------------------------------------
+
+/** 保存先のデータベースと、リポジトリのID。 */
+type Store = { db: DatabaseSync; id: string };
+/** 活動のあった件。 */
+type Subject = {
+  /** URLの、リポジトリに続く部分。 */
+  path: string;
+  createdAt: string | null;
+};
+
+/** /{owner}/{repo}/から始まるURLのパスの、リポジトリに続く部分を返す。 */
+const pathIn = (resourcePath: string) => resourcePath.split("/").slice(3).join("/");
+
 /**
- * リポジトリの1ページ分の貢献を保存する。
+ * 良い反応と悪い反応の数を返す。
+ * upvoteCountは、書いた人自身の1票を含むため、除く。
+ * 自動化のアカウントは自分に投票せず、自分の票は取り消せるため、0のこともある。
+ */
+function countReactions({ reactions, upvoteCount = 0 }: Reactable): { good: number; bad: number } {
+  const found = reactions.nodes ?? [];
+  const bad = found.filter(({ content }) => content === "THUMBS_DOWN").length;
+  return { good: found.length - bad + Math.max(0, upvoteCount - 1), bad };
+}
+
+/** 件の活動を、1件保存する。 */
+function saveActivity(
+  { db, id }: Store,
+  subject: Subject,
+  activity: {
+    kind: string;
+    id: string;
+    actor_id: number | null;
+    acted_at: string | null;
+    path: string;
+    author_id?: number | null;
+    characters?: number;
+    good?: number;
+    bad?: number;
+  },
+): void {
+  upsert(db, "activities", {
+    repository_id: id,
+    subject: subject.path,
+    subject_created_at: subject.createdAt,
+    ...activity,
+  });
+}
+
+/** 前に読んだときの、件の活動をすべて消す。 */
+function clearActivities({ db, id }: Store, { path }: Subject): void {
+  db.prepare("DELETE FROM activities WHERE repository_id = ? AND subject = ?").run(id, path);
+}
+
+/** pathにあるものに付いたリアクションを、書いた人と一緒に保存する。 */
+function saveReactions(
+  store: Store,
+  subject: Subject,
+  { reactions }: Reactable,
+  { path, author_id }: { path: string; author_id: number | null },
+): void {
+  for (const { id, user, createdAt } of reactions.nodes ?? []) {
+    saveActivity(store, subject, {
+      kind: "reaction",
+      id,
+      actor_id: saveUser(store.db, user),
+      acted_at: createdAt,
+      path,
+      author_id,
+    });
+  }
+}
+
+/** コメントかレビューと、そのリアクションを保存する。 */
+function saveText(store: Store, subject: Subject, kind: "comment" | "review", text: Text): void {
+  const path = pathIn(text.resourcePath);
+  const author_id = saveUser(store.db, text.author);
+  saveActivity(store, subject, {
+    kind,
+    // 同じPRの中で、コメントとレビューの番号が重なっても区別できるように、種類の名前を含む。
+    id: path.split("#")[1]!,
+    actor_id: author_id,
+    acted_at: text.createdAt,
+    path,
+    characters: text.bodyText.length,
+    ...countReactions(text),
+  });
+  saveReactions(store, subject, text, { path, author_id });
+}
+
+// --------------------------------------------------
+// PRとIssue
+// --------------------------------------------------
+
+/** keyOfの値ごとに、最後の出来事を返す。 */
+const lastBy = (events: Event[], keyOf: (event: Event) => string | undefined) =>
+  new Map(events.map((event) => [keyOf(event), event]));
+
+/** 取り消していないレビューの依頼の、相手ごとの最後のものを返す。 */
+const reviewRequests = (events: Event[]): [string, Event][] =>
+  [
+    ...lastBy(
+      events.filter(({ requestedReviewer }) => requestedReviewer !== undefined),
+      ({ requestedReviewer }) => requestedReviewer?.id ?? "",
+    ),
+  ].flatMap(([reviewer, event]) =>
+    event.__typename === "ReviewRequestedEvent" ? [[`reviewer ${reviewer}`, event]] : [],
+  );
+
+/** 今付いているラベル、今の担当者、レビューの依頼を、付けた人の活動として保存する。 */
+function saveAssignments(store: Store, subject: Subject, item: Workable): void {
+  const events = item.timelineItems.nodes ?? [];
+  const labeled = lastBy(events, ({ label }) => label?.id);
+  const assigned = lastBy(events, ({ assignee }) => assignee?.id);
+  const found: [string, string, Event | undefined][] = [
+    ...item.labels!.nodes.map(({ id }): [string, string, Event | undefined] => [
+      "label",
+      id,
+      labeled.get(id),
+    ]),
+    ...item.assignedActors!.nodes.map(({ id }): [string, string, Event | undefined] => [
+      "assign",
+      `assignee ${id}`,
+      assigned.get(id),
+    ]),
+    ...reviewRequests(events).map(([id, event]): [string, string, Event] => ["assign", id, event]),
+  ];
+  for (const [kind, id, event] of found) {
+    // 付けた出来事の残っていないものは、付けた人が分からない。
+    if (!event) continue;
+    saveActivity(store, subject, {
+      kind,
+      id,
+      actor_id: saveUser(store.db, event.actor),
+      acted_at: event.createdAt,
+      path: subject.path,
+    });
+  }
+}
+
+/** PRとIssueに共通の列を作る。 */
+function workableColumns({ db, id }: Store, item: Workable) {
+  const closing = (item.timelineItems.nodes ?? []).findLast(
+    ({ __typename }) => __typename === "ClosedEvent",
+  );
+  // 開き直されたものは、閉じた人を残さない。
+  const closed = item.closedAt === null ? undefined : closing;
+  return {
+    closed,
+    columns: {
+      repository_id: id,
+      number: item.number,
+      author_id: saveUser(db, item.author),
+      created_at: item.createdAt,
+      closed_at: item.closedAt,
+      closer_id: saveUser(db, closed?.actor ?? null),
+      characters: item.title.length + item.bodyText.length,
+      ...countReactions(item),
+    },
+  };
+}
+
+/** PRかIssueの、コメント、リアクション、ラベル、担当を保存する。 */
+function saveWorkableActivities(
+  store: Store,
+  subject: Subject,
+  item: Workable,
+  author_id: number | null,
+): void {
+  clearActivities(store, subject);
+  saveReactions(store, subject, item, { path: subject.path, author_id });
+  saveAssignments(store, subject, item);
+  for (const comment of item.comments?.nodes ?? []) saveText(store, subject, "comment", comment);
+}
+
+/**
+ * PRを保存する。
+ * 翻訳のパスでは、コメントなどを読まないため、活動を変えない。
+ */
+function savePullRequest(store: Store, path: string, pullRequest: PullRequest): void {
+  const { number, createdAt, reviews, reviewThreads } = pullRequest;
+  if (path !== "") {
+    if (!changesPath(pullRequest, path)) return;
+    upsert(store.db, "path_pull_requests", { repository_id: store.id, path, number });
+  }
+  const { columns } = workableColumns(store, pullRequest);
+  upsert(store.db, "pull_requests", {
+    ...columns,
+    state: pullRequest.state,
+    merged_at: pullRequest.mergedAt,
+    merge_commit_oid: pullRequest.mergeCommit?.oid ?? null,
+    lines: pullRequest.additions + pullRequest.deletions,
+  });
+  if (path !== "") return;
+
+  const subject = { path: `pull/${number}`, createdAt };
+  saveWorkableActivities(store, subject, pullRequest, columns.author_id);
+  for (const review of reviews?.nodes ?? []) saveText(store, subject, "review", review);
+  for (const { comments } of reviewThreads?.nodes ?? []) {
+    for (const comment of comments.nodes ?? []) saveText(store, subject, "comment", comment);
+  }
+}
+
+function saveIssue(store: Store, issue: Issue): void {
+  const { closed, columns } = workableColumns(store, issue);
+  upsert(store.db, "issues", {
+    ...columns,
+    state: issue.closedAt === null ? "OPEN" : issue.stateReason,
+    closed_automatically: Number(closed?.closer?.__typename !== undefined),
+  });
+  const subject = { path: `issues/${issue.number}`, createdAt: issue.createdAt };
+  saveWorkableActivities(store, subject, issue, columns.author_id);
+}
+
+// --------------------------------------------------
+// Discussion
+// --------------------------------------------------
+
+/** 選ばれた回答の列を作る。 */
+function answerColumns({ db }: Store, discussion: Discussion, answer: Text | undefined) {
+  const { good = null, bad = null } = answer ? countReactions(answer) : {};
+  return {
+    answer_id: answer ? discussion.answer!.databaseId : null,
+    answerer_id: saveUser(db, answer?.author ?? null),
+    answered_at: answer?.createdAt ?? null,
+    chosen_at: discussion.answerChosenAt,
+    answer_characters: answer?.bodyText.length ?? null,
+    answer_good: good,
+    answer_bad: bad,
+  };
+}
+
+/** Discussionと、そのコメントを保存する。 */
+function saveDiscussion(store: Store, discussion: Discussion): void {
+  const { number, createdAt, title, bodyText, closed, stateReason } = discussion;
+  const author_id = saveUser(store.db, discussion.author);
+  const comments = (discussion.comments.nodes ?? []).flatMap((comment) => [
+    comment,
+    ...(comment.replies?.nodes ?? []),
+  ]);
+  // 選ばれた日時が分からなければ、どの月の点にするかを決められないため、ほかのコメントと同じに扱う。
+  const answer =
+    discussion.answerChosenAt === null
+      ? undefined
+      : comments.find(({ id }) => id === discussion.answer?.id);
+  upsert(store.db, "discussions", {
+    repository_id: store.id,
+    number,
+    author_id,
+    created_at: createdAt,
+    state: closed ? stateReason : "OPEN",
+    characters: title.length + bodyText.length,
+    ...countReactions(discussion),
+    ...answerColumns(store, discussion, answer),
+  });
+
+  const subject = { path: `discussions/${number}`, createdAt };
+  clearActivities(store, subject);
+  saveReactions(store, subject, discussion, { path: subject.path, author_id });
+  for (const comment of comments) {
+    if (comment !== answer) {
+      saveText(store, subject, "comment", comment);
+      continue;
+    }
+    saveReactions(store, subject, comment, {
+      path: pathIn(comment.resourcePath),
+      author_id: saveUser(store.db, comment.author),
+    });
+  }
+}
+
+// --------------------------------------------------
+// コミット、リリース、フォーク、スター、ウォッチ
+// --------------------------------------------------
+
+/** コミットと、作者の全員を保存する。 */
+function saveCommit({ db, id }: Store, commit: Commit, defaultBranch: string | undefined): void {
+  const { oid } = commit;
+  // 関連するPRを読んでいなければ、前に調べた結果を残す。
+  db.prepare(
+    `INSERT INTO commits
+       (repository_id, oid, committed_at, authored_at, parent_count, lines, characters,
+        pull_request_number)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT DO UPDATE SET
+       pull_request_number = COALESCE(excluded.pull_request_number, pull_request_number)`,
+  ).run(
+    id,
+    oid,
+    commit.committedDate,
+    commit.authoredDate,
+    commit.parents.totalCount,
+    commit.additions + commit.deletions,
+    commit.message.length,
+    mergedNumber(commit, defaultBranch) ?? null,
+  );
+  for (const { user } of commit.authors.nodes ?? []) {
+    const author_id = saveUser(db, user);
+    if (author_id !== null) upsert(db, "commit_authors", { repository_id: id, oid, author_id });
+  }
+}
+
+/** 公開されたリリースと、そのリアクションを保存する。 */
+function saveRelease(store: Store, release: Release): void {
+  if (release.isDraft) return;
+  const { name, description, publishedAt } = release;
+  const path = pathIn(release.resourcePath);
+  const author_id = saveUser(store.db, release.author);
+  clearActivities(store, { path, createdAt: null });
+  saveActivity(
+    store,
+    { path, createdAt: null },
+    {
+      kind: "release",
+      id: "",
+      actor_id: author_id,
+      acted_at: publishedAt,
+      path,
+      characters: (name ?? "").length + (description ?? "").length,
+      ...countReactions(release),
+    },
+  );
+  saveReactions(store, { path, createdAt: publishedAt }, release, { path, author_id });
+}
+
+/** リポジトリの全体への活動の、件。 */
+const WHOLE: Subject = { path: "", createdAt: null };
+
+/** ウォッチしている人を、今の全員に入れ替える。 */
+function saveWatchers(store: Store, watchers: Actor[]): void {
+  const { db, id } = store;
+  db.prepare(
+    "DELETE FROM activities WHERE repository_id = ? AND subject = '' AND kind = 'watch'",
+  ).run(id);
+  for (const watcher of watchers) {
+    const actor_id = saveUser(db, watcher);
+    saveActivity(store, WHOLE, {
+      kind: "watch",
+      id: String(actor_id),
+      actor_id,
+      acted_at: null,
+      path: "watchers",
+    });
+  }
+}
+
+// --------------------------------------------------
+// 1ページ分
+// --------------------------------------------------
+
+/**
+ * リポジトリの1ページ分を保存する。
  * 翻訳のパスでは、パスのファイルを変えたPRだけを保存する。
  */
 export function savePage(
@@ -116,97 +475,73 @@ export function savePage(
   { id, path }: { id: string; path: string },
   page: RepositoryPage,
 ): void {
-  for (const pullRequest of page.pullRequests?.nodes ?? []) {
-    const { number, author, mergedAt, mergeCommit, reviews } = pullRequest;
-    const key = { repository_id: id, number };
-    if (path !== "") {
-      if (!changesPath(pullRequest, path)) continue;
-      upsert(db, "path_pull_requests", { ...key, path });
-    }
-    const author_id = saveUser(db, author);
-    const merge_commit_oid = mergeCommit?.oid ?? null;
-    upsert(db, "pull_requests", { ...key, author_id, merged_at: mergedAt, merge_commit_oid });
-    for (const review of reviews?.nodes ?? []) {
-      const reviewer_id = saveUser(db, review.author);
-      if (reviewer_id !== null) upsert(db, "reviews", { ...key, reviewer_id });
-    }
-  }
-
-  const deleteIssue = db.prepare("DELETE FROM issues WHERE repository_id = ? AND number = ?");
-  for (const { number, author, closedAt, stateReason } of page.issues?.nodes ?? []) {
-    if (stateReason === "COMPLETED") {
-      const author_id = saveUser(db, author);
-      upsert(db, "issues", { repository_id: id, number, author_id, closed_at: closedAt });
-    } else {
-      // 前に読んだときは、完了だったかもしれない。
-      deleteIssue.run(id, number);
-    }
-  }
-
-  for (const { number, author, answer, answerChosenAt } of page.discussions?.nodes ?? []) {
-    // どの月の点にするかを決められない。
-    if (answerChosenAt === null) continue;
-    upsert(db, "discussion_answers", {
-      repository_id: id,
-      number,
-      comment_id: answer.databaseId,
-      asker_id: saveUser(db, author),
-      author_id: saveUser(db, answer.author),
-      chosen_at: answerChosenAt,
+  const store = { db, id };
+  for (const found of page.pullRequests?.nodes ?? []) savePullRequest(store, path, found);
+  for (const found of page.issues?.nodes ?? []) saveIssue(store, found);
+  for (const found of page.discussions?.nodes ?? []) saveDiscussion(store, found);
+  for (const found of page.commits?.nodes ?? []) saveCommit(store, found, page.defaultBranch);
+  for (const found of page.releases?.nodes ?? []) saveRelease(store, found);
+  for (const { databaseId, createdAt, owner } of page.forks?.nodes ?? []) {
+    saveActivity(store, WHOLE, {
+      kind: "fork",
+      id: String(databaseId),
+      actor_id: saveUser(db, owner),
+      acted_at: createdAt,
+      path: "forks",
     });
   }
-
-  const saveCommit = db.prepare(
-    `INSERT INTO commits
-       (repository_id, oid, author_id, committed_at, parent_count, via_pull_request)
-     VALUES (?, ?, ?, ?, ?, ?)
-     ON CONFLICT DO UPDATE SET author_id = excluded.author_id,
-       via_pull_request = COALESCE(excluded.via_pull_request, via_pull_request)`,
-  );
-  for (const commit of page.commits?.nodes ?? []) {
-    const merged = isMerged(commit, page.defaultBranch);
-    // 関連するPRを読んでいなければ、前に調べた結果を残す。
-    saveCommit.run(
-      id,
-      commit.oid,
-      saveUser(db, commit.author.user),
-      commit.committedDate,
-      commit.parents.totalCount,
-      merged === undefined ? null : Number(merged),
-    );
+  for (const { createdAt, user } of page.stargazers?.nodes ?? []) {
+    const actor_id = saveUser(db, user);
+    saveActivity(store, WHOLE, {
+      kind: "star",
+      id: String(actor_id),
+      actor_id,
+      acted_at: createdAt,
+      path: "stargazers",
+    });
   }
+  for (const comment of page.commitComments?.nodes ?? []) {
+    const [commitPath] = pathIn(comment.resourcePath).split("#");
+    const subject = { path: commitPath!, createdAt: comment.commit?.committedDate ?? null };
+    saveText(store, subject, "comment", comment);
+  }
+  if (page.watchers) saveWatchers(store, page.watchers.nodes);
 }
 
+// --------------------------------------------------
+// コミットの通ったPR
+// --------------------------------------------------
+
 /**
- * PRのマージでできたコミットに印を付け、PRを通ったかを調べていない残りを返す。
+ * PRのマージでできたコミットにPRの番号を付け、PRを通ったかを調べていない残りを返す。
  * 作成者のアカウントが消えたPRなどは、コミットに関連するPRに出ないため、調べ終えたものにも付ける。
  * 点を付けない、マージコミットと、作者の分からないコミットは返さない。
  */
 export function markMergeCommits(db: DatabaseSync, id: string): string[] {
   db.prepare(
-    `UPDATE commits SET via_pull_request = 1
-     WHERE repository_id = ?
-       AND oid IN (SELECT merge_commit_oid FROM pull_requests WHERE repository_id = ?)`,
+    `UPDATE commits SET pull_request_number = number
+     FROM pull_requests
+     WHERE commits.repository_id = ? AND pull_requests.repository_id = ?
+       AND commits.oid = merge_commit_oid`,
   ).run(id, id);
   return db
     .prepare(
       `SELECT oid FROM commits
-       WHERE repository_id = ? AND via_pull_request IS NULL
-         AND parent_count < 2 AND author_id IS NOT NULL`,
+       WHERE repository_id = ? AND pull_request_number IS NULL AND parent_count < 2
+         AND (repository_id, oid) IN (SELECT repository_id, oid FROM commit_authors)`,
     )
     .all(id)
     .map(({ oid }) => oid as string);
 }
 
-/** コミットごとに、mergedにあるかを、PRを通ったかとして保存する。 */
-export function saveMerged(
+/** コミットごとに、通ったPRの番号を保存する。 */
+export function saveMergedNumbers(
   db: DatabaseSync,
   id: string,
-  oids: string[],
-  merged: Set<string>,
+  numbers: Map<string, number>,
 ): void {
   const update = db.prepare(
-    "UPDATE commits SET via_pull_request = ? WHERE repository_id = ? AND oid = ?",
+    "UPDATE commits SET pull_request_number = ? WHERE repository_id = ? AND oid = ?",
   );
-  for (const oid of oids) update.run(Number(merged.has(oid)), id, oid);
+  for (const [oid, number] of numbers) update.run(number, id, oid);
 }
