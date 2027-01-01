@@ -128,6 +128,7 @@ node src/infra/stack-overflow/import.ts --archive stackoverflow.com.7z --fetched
 | Qiita              | 1か月につき1回の通信。51か月で約1分  | 飛ばした月と残りの月を、`node src/infra/qiita/fetch.ts --all`                        |
 | Chromeウェブストア | 約20秒                               | 評価の前に、`node src/infra/chrome-web-store/fetch.ts --all`                         |
 | Open Collective    | 1か月につき1回の通信。全期間で約16分 | 飛ばした月と管理者を、`node src/infra/open-collective/fetch.ts --month {月}`         |
+| Stack Overflow     | 約35分。メモリを約5GB使う            | ダンプより後の月を、`node src/infra/stack-overflow/fetch.ts --from {月} --to {月}`   |
 
 - Stack Overflowを除いて、取り込みは、`fetch.ts`で取得を始める前に行う。始めたあとは、Zennは取り込めず、ChromeウェブストアはCSVより後に始めた取得があると取り込めない。Qiitaは、途中まで読んだ月の数がCSVの古い数に戻る。取得した分を捨ててよければ、`results`のファイルを消してから取り込む。
 - 取り込む範囲と、CSVにない項目の扱いは、仕様書の[取得済みのデータの取り込み](../../docs/specification/v0.3/main.ja.md#取得済みのデータの取り込み)に書く。
@@ -191,10 +192,12 @@ read -rs QIITA_TOKEN && export QIITA_TOKEN
    caffeinate -i node src/infra/stack-overflow/import.ts --archive ~/Downloads/stackoverflow.com.7z --fetched-at 2026-10-06
    ```
 
-5. ダンプより後の月を取得する。キーは要らない。最初の月は、取り込みの終わりに表示される。
+   約35分かかり、データベースは約8GBになる。途中で止めると、次は最初から読む。終わったら、ダンプのファイルは消してよい。
+
+5. ダンプの最後の日から後を取得する。キーは要らない。最初の月は、取り込みの終わりに表示される。
 
    ```shell
-   node src/infra/stack-overflow/fetch.ts --from 2026-10 --to 2026-12
+   node src/infra/stack-overflow/fetch.ts --from 2026-09 --to 2026-12
    ```
 
 ## 取得が止まったとき

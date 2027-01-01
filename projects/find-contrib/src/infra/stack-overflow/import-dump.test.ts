@@ -22,11 +22,14 @@ beforeEach(() => {
 // 偽のダンプ
 // --------------------------------------------------
 
-/** ダンプの1行を作る。 */
+/**
+ * ダンプの1行を作る。
+ * 本物の行は、CRLFで終わる。
+ */
 const row = (attributes: Record<string, string | number>) =>
   `  <row ${Object.entries(attributes)
     .map(([name, value]) => `${name}="${value}"`)
-    .join(" ")} />`;
+    .join(" ")} />\r`;
 
 const post = (id: number, type: number, createdAt: string, rest: Record<string, string | number>) =>
   row({
@@ -38,7 +41,7 @@ const post = (id: number, type: number, createdAt: string, rest: Record<string, 
     ...rest,
   });
 const questionRow = (id: number, createdAt: string, rest: Record<string, string | number> = {}) =>
-  post(id, 1, createdAt, { OwnerUserId: 1, Tags: "|hono|", AnswerCount: 1, ...rest });
+  post(id, 1, createdAt, { OwnerUserId: 1, Tags: "&lt;hono&gt;", AnswerCount: 1, ...rest });
 const answerRow = (
   id: number,
   parent: number,
@@ -54,9 +57,9 @@ async function load(posts: Iterable<string>, users: string[] = [], dumpedAt = DU
     fetchedAt: dumpedAt,
     // eslint-disable-next-line @typescript-eslint/require-await
     readLines: async function* (name) {
-      yield* ['<?xml version="1.0" encoding="utf-8"?>', `<${name}>`];
+      yield* ['\ufeff<?xml version="1.0" encoding="utf-8"?>\r', "<!--\r", "  -->\r", "<posts>\r"];
       yield* files[name]!;
-      yield "</>";
+      yield "</posts>";
     },
   });
 }
@@ -77,7 +80,7 @@ describe("importDump", () => {
       [
         questionRow(4, "2008-07-31T21:42:52", {
           AcceptedAnswerId: 7,
-          Tags: "|C#|floating-point|",
+          Tags: "&lt;C#&gt;&lt;floating-point&gt;",
           AnswerCount: 2,
         }),
         questionRow(5, "2008-07-31T22:00:00", { AnswerCount: 0 }),
@@ -197,34 +200,38 @@ describe("importDump", () => {
     expect(rows("answers")).toMatchObject([{ id: 2, score: 5, accepted: 1 }]);
   });
 
-  it("新しいダンプを途中で止めても、前に取り込んだ採用の印を残す", async () => {
+  it("途中で止めても、前の内容を変えない", async () => {
     const posts = [
       questionRow(1, "2026-08-01T00:00:00", { AcceptedAnswerId: 2 }),
       answerRow(2, 1, "2026-08-02T00:00:00"),
     ];
     await load(posts);
+    const before = ["questions", "answers", "units"].map(rows);
     const stopped = function* () {
       // 1つのトランザクションで保存する行の数だけ読んだあとに止める。
-      yield* posts;
-      for (let id = 3; id <= 10_000; id++) yield post(id, 5, "2026-08-03T00:00:00", {});
+      yield answerRow(2, 1, "2026-08-02T00:00:00", { Score: 9 });
+      for (let id = 3; id <= 10_001; id++) yield answerRow(id, 1, "2026-08-03T00:00:00");
       throw new Error("止める");
     };
     await expect(load(stopped(), [], new Date("2027-01-06T00:00:00Z"))).rejects.toThrow("止める");
-    expect(rows("answers")).toMatchObject([
-      { id: 2, accepted: 1, fetched_at: "2027-01-06T00:00:00.000Z" },
-    ]);
+    expect(["questions", "answers", "units"].map(rows)).toEqual(before);
   });
 
-  it("番号の最後の投稿が古い日時でも、いちばん新しい投稿の前の日までを終わったものとする", async () => {
+  it("投稿が番号の順に並んでいなくても、同じ内容になり、いちばん新しい投稿の前の日までを終わったものとする", async () => {
     await load([
-      questionRow(1, "2026-08-31T00:00:00"),
-      answerRow(2, 1, "2026-09-30T12:00:00"),
-      answerRow(1_000_000_001, 1, "2026-07-01T00:00:00"),
+      answerRow(3, 1, "2026-09-30T12:00:00"),
+      answerRow(2, 1, "2026-09-01T00:00:00", { Score: 4 }),
+      questionRow(1, "2026-08-31T00:00:00", { AcceptedAnswerId: 2 }),
     ]);
+    expect(rows("answers")).toMatchObject([
+      { id: 2, score: 4, accepted: 1 },
+      { id: 3, score: 0, accepted: 0 },
+    ]);
+    expect(rows("questions")).toHaveLength(1);
     expect(coverage(db).missing("2008-07", "2026-10")).toEqual(["2026-09", "2026-10"]);
   });
 
-  it("投稿が1件もなければ、エラーにする", async () => {
+  it("回答が1件もなければ、エラーにする", async () => {
     await expect(load([])).rejects.toThrow(/Posts\.xml/);
   });
 });
