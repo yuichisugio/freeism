@@ -1300,7 +1300,7 @@ Benefits related to improving social mechanisms for a better society are explain
 
 50. **One can avoid choosing the middle and becoming half-hearted**
     - In freeism, compromising to the middle of two choices and becoming half-hearted, when choosing either would be better but the worst happens, is easier to avoid
-    - [https://vitalik.ca/general/2020/11/08/concave.html](https://vitalik.ca/general/2020/11/08/concave.html)
+    - [https://vitalik.eth.limo/general/2020/11/08/concave.html](https://vitalik.eth.limo/general/2020/11/08/concave.html)
     - [https://vitalik.eth.limo/general/2022/09/20/daos.html](https://vitalik.eth.limo/general/2022/09/20/daos.html)
 
 51. **Stakeholders can be protected more**
@@ -1376,7 +1376,7 @@ Benefits related to reducing opportunities to feel negative emotions and living 
 
 1. **Society without interference and society separated by ideology**
    1. Through the "non-interference mechanism," realize a society where there is no need to interact with people one does not want to interact with
-   - Examples: "A gathering of people who want to promote science and technology," "A gathering of people who want to favor the elderly"
+      - Examples: "A gathering of people who want to promote science and technology," "A gathering of people who want to favor the elderly"
    2. Even if indifferent to others' actions, the idea of not wanting interference with oneself becomes easier to realize than today
       - Example: Regardless of elderly driving itself, it becomes easier to separate so they do not drive within one's living area
    3. We want to avoid needing compromise solutions among people in conflict
@@ -2192,23 +2192,25 @@ This section explains the mechanisms that make freeism work.
 4. Purchase-method mechanism
 5. Contribution-calculation mechanism
    1. Contribution-detection mechanism
-      1. Evaluation-axis detection mechanism
-      2. Intermediate-goods detection mechanism
-      3. Reference detection mechanism
-      4. Similarity mechanism
-      5. Clustering mechanism
+      1. Name-based detection mechanism
+      2. Evaluation-axis detection mechanism
+      3. Intermediate-goods detection mechanism
+      4. Reference detection mechanism
+      5. Similarity mechanism
+      6. Clustering mechanism
    2. Contribution-reward mechanism
       1. Necessity mechanism
-      2. Official-package mechanism
+      2. Mechanism to verify high evaluation accuracy
+      3. Official-package mechanism
    3. Substitutability mechanism
 6. Package mechanism
 7. Non-interference mechanism
-8. Quota mechanism
-9. General-law mechanism
+8. General-law mechanism
+9. Quota mechanism
 10. Limited-auction mechanism
-11. Always-deposit mechanism
-12. freeism app compatibility mechanism
-13. Forking mechanism
+11. freeism app compatibility mechanism
+12. Forking mechanism
+13. Always-deposit mechanism
 14. How to run campaigns and discounts
 15. Selling at a higher price
 
@@ -4780,7 +4782,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
      - Hide content that gives adverse impact above a certain level to each evaluation axis, or hide individually by naming
   3. Live in different places
   4. A society where recipients process
-  - A society where each person processes so recipients can contribute to the "right to non-interference"
+     - A society where each person processes so recipients can contribute to the "right to non-interference"
   5. Protect safety without deleting content
      - Mechanism to realize it
        - Through the "mechanism to change show/hide per evaluation-axis mechanism one belongs to," show or hide content suited to the ideology of the evaluation-axis mechanism one belongs to without deleting content or posts themselves
@@ -4847,11 +4849,11 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 - Reasons it is necessary
   1. Inequality can be adjusted afterward instantly
-  - Evaluation-axis points granted are effective only for correcting inequality at the time of grant
-  - With "quota," inequality can be narrowed flexibly afterward
+     - Evaluation-axis points granted are effective only for correcting inequality at the time of grant
+     - With "quota," inequality can be narrowed flexibly afterward
   2.  Game-like quality
       - Separating into "evaluation-axis points" and "quota" gives the fun of earning evaluation-axis points like raising rank in a game, while for purchasing power the number from the "quota mechanism" can be used to reduce inequality
-  - Quota is prepared so that if obtainable contribution points diminish, desire to earn evaluation-axis points does not disappear
+      - Quota is prepared so that if obtainable contribution points diminish, desire to earn evaluation-axis points does not disappear
 
 - Types of processing
   1. Weight held points
@@ -5065,15 +5067,13 @@ A society in which everyone can live a highly satisfying life even if they stumb
      - Unless the exchange rate between this "derivative-detection evaluation axis" and one's own evaluation axis is raised, reference detection is not prioritized. Investigation is deferred
      - Therefore, incentives can be created to properly raise the exchange rate with evaluation-axis points of this evaluation axis
 10. Town development
-
-- Explanation
-  - Live comfortably and raise the asset value of the town as a whole
-- Evaluation criteria
-  1.  Do not produce noise
-  2.  Inflow count
-  3.  Outflow count
-  4.  Average age
-
+    - Explanation
+      - Live comfortably and raise the asset value of the town as a whole
+    - Evaluation criteria
+      1.  Do not produce noise
+      2.  Inflow count
+      3.  Outflow count
+      4.  Average age
 11. Evaluation axis for going open
     - Explanation
       - An evaluation axis in which sharing as open source rather than monopolizing increases rewards
@@ -9537,10 +9537,10 @@ A society in which everyone can live a highly satisfying life even if they stumb
     - Explanation
       - Identifies contributors and analyzes influence in specific industries and fields
       - Research is also conducted to identify central persons in information transmission within organizations and key persons, and to analyze centrality in inter-company networks to reveal influential companies and individuals within an industry. Centrality indicators provide a theoretical foundation when identifying contributors and influential persons within an industry
-    - 1. Co-authorship network analysis
-    - 2. Gephi: network creation and analysis
-    - 3. Cytoscape: visualization of bioinformatics and complex networks
-    - 4. Python libraries (NetworkX, igraph, Graph-tool): network construction in code
+    - Co-authorship network analysis
+    - Gephi: network creation and analysis
+    - Cytoscape: visualization of bioinformatics and complex networks
+    - Python libraries (NetworkX, igraph, Graph-tool): network construction in code
     - Contributor Network Analysis
       - Explanation
         - Models relationships within a project (for example, issue discussion, code review) as a graph. Calculates importance (for example, centrality indicators) for each node (contributor)
@@ -10459,13 +10459,13 @@ We want to draw on the methods below as references for the "right to non-interfe
      - "CommunityRule," which modularizes rules useful for self-governing communities and organizations so they can be combined easily
 
 10. Dataiku
-   - Reference
-     - [Dataiku](https://www.dataiku.com/ja/)
-     - [Link to an introductory article on Dataiku](https://techblitz.com/dataiku/)
-   - Explanation
-     - We want to use this as a reference for methods that let anyone perform data analysis
-     - A DX platform that brings AI and machine learning closer (headquartered in New York State, USA) — an all-in-one enterprise product operable with low-code / no-code
-     - Advocates "Everyday AI" and converts data scientists' knowledge and know-how into explicit knowledge. A distinguishing feature is that even people without a technical background can easily analyze data with low-code / no-code
+    - Reference
+      - [Dataiku](https://www.dataiku.com/ja/)
+      - [Link to an introductory article on Dataiku](https://techblitz.com/dataiku/)
+    - Explanation
+      - We want to use this as a reference for methods that let anyone perform data analysis
+      - A DX platform that brings AI and machine learning closer (headquartered in New York State, USA) — an all-in-one enterprise product operable with low-code / no-code
+      - Advocates "Everyday AI" and converts data scientists' knowledge and know-how into explicit knowledge. A distinguishing feature is that even people without a technical background can easily analyze data with low-code / no-code
 
 11. Alteryx
     - Explanation
@@ -10496,7 +10496,7 @@ We want to draw on the methods below as references for the "right to non-interfe
 - Initial targets
   1. Zero marginal cost businesses
   2. Software-related
-  - OSS development
+     - OSS development
   3. Occupations whose prices are set by administration rather than market evaluation
 
 - Strategy

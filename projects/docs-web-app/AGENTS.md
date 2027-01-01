@@ -8,7 +8,7 @@ This project contains the Freeism documentation site. Canonical Markdown sources
 
 - `pnpm install`: install dependencies for the root workspace, including this documentation package.
 - `pnpm --filter docs-web-app lint`: run textlint with the project's `.textlintrc` rules.
-- `pnpm --filter docs-web-app check`: run Astro and TypeScript diagnostics.
+- `pnpm --filter docs-web-app check`: run Astro and TypeScript diagnostics, and validate internal links.
 - `pnpm --filter docs-web-app test`: run the package's current test entry point.
 - `pnpm --filter docs-web-app build`: build the static documentation site.
 
@@ -24,8 +24,24 @@ Vitest tests verify the canonical document structure, the Cloudflare configurati
 
 ## Commit & Pull Request Guidelines
 
-The existing Git history is minimal and uses short messages such as `update`; prefer a slightly more descriptive imperative summary, for example `Update Japanese Freeism doc`. Pull requests should describe the changed documents and list the commands run. Include screenshots when the layout, tables, or diagrams change. Link related issues when available.
+Write commit messages in Japanese as `type(docs): summary`, for example `docs(docs): freeism.ja.mdの誤字を直す`. Use `docs` for the canonical text, and `feat`, `fix`, `refactor`, or `chore` for the site. Pull requests should describe the changed documents and list the commands run. Include screenshots when the layout, tables, or diagrams change. Link related issues when available.
 
 ## Security & Configuration Tips
 
 Do not commit generated output such as `dist/` and `.blume/`. Keep workflow secrets out of the repository; the deploy workflows read the Cloudflare credentials from GitHub Actions secrets.
+
+## Staging Basic Authentication
+
+`https://staging.docs.freeism.app/` requires Basic authentication for every request. The credentials are the `BASIC_AUTH_USERNAME` and `BASIC_AUTH_PASSWORD` secrets of the `docs-web-app-staging` Worker, and later deployments keep them. Register them before the first automatic deployment from a `test/*` branch. To register or change them, run the following in zsh from `projects/docs-web-app`:
+
+```bash
+SECRETS=$(mktemp)
+read -r "BASIC_AUTH_USERNAME?Basic auth username: "
+read -rs "BASIC_AUTH_PASSWORD?Basic auth password: "
+export BASIC_AUTH_USERNAME BASIC_AUTH_PASSWORD
+jq -n '{BASIC_AUTH_USERNAME: env.BASIC_AUTH_USERNAME, BASIC_AUTH_PASSWORD: env.BASIC_AUTH_PASSWORD}' > "$SECRETS"
+unset BASIC_AUTH_USERNAME BASIC_AUTH_PASSWORD
+pnpm build
+pnpm deploy:staging --secrets-file "$SECRETS"
+rm "$SECRETS"
+```
