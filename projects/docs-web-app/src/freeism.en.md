@@ -3274,7 +3274,7 @@ evaluation-criteria-s -->|"3"| contributor-u
     - Package (R)
       - A package incorporating only evaluation axis (S)
     - Evaluation axis (S)
-      - An evaluation axis that evaluates "development of contributor (N)"
+      - An evaluation axis that evaluates "development of contributor (N)," composing official package (R) of contributor (N)
     - Contributor (T)
       - A person who contributes to evaluation axis (S) composing package (R)
     - Contributor (U)
