@@ -217,6 +217,14 @@ describe("tagOrDayCoverage", () => {
     addRead(db, "day", { "2026-08-01": readAt, "2026-09-01": readAt, "2026-11-01": readAt });
     expect(of(db, ["hono"])).toMatchObject({ all: { from: "2026-08", to: "2026-09" } });
   });
+
+  it("前に読んだタグの次の月から、日ごとの取得が続いていれば、その最後の月までを全期間とする", () => {
+    const db = open();
+    addRead(db, "tag", { hono: "2026-10-03T00:00:00.000Z" });
+    const readAt = "2027-01-03T00:00:00.000Z";
+    addRead(db, "day", { "2026-10-01": readAt, "2026-11-01": readAt });
+    expect(of(db, ["hono"]).all).toEqual({ from: "", to: "2026-11" });
+  });
 });
 
 describe("unreadNamed", () => {

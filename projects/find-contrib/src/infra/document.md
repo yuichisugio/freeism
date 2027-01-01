@@ -112,7 +112,7 @@
 ## 取得済みのデータを取り込む
 
 ほかのスクリプトで途中まで取得したCSVや、Stack Overflowの公式のデータダンプがあれば、データベースに入れて、残りだけを取得できる。
-`--fetched-at`には、CSVの中身の取得を始めた日時か、ダンプが作られた日を渡す。
+`--fetched-at`には、CSVの中身の取得を始めた日時か、ダンプが公開された日を渡す。
 
 ```shell
 node src/infra/zenn/import.ts --articles zenn_articles_all.csv --books zenn_books.csv --scraps zenn_scraps.csv --fetched-at 2026-12-30T10:54:00+09:00

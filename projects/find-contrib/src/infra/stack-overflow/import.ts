@@ -18,12 +18,14 @@ import { importDump, splitLines } from "./import-dump.ts";
  * 展開すると、100 GBを超えるため。
  */
 async function* readArchive(archive: string, name: string): AsyncGenerator<string> {
-  const child = spawn("bsdtar", ["-xOf", archive, name], { stdio: ["ignore", "pipe", "inherit"] });
-  const closed = once(child, "close").catch((error: NodeJS.ErrnoException) => {
+  // qを付けると、見つけたファイルを読み終えたところで止まり、書庫の残りを読まない。
+  const child = spawn("bsdtar", ["-xqOf", archive, name], { stdio: ["ignore", "pipe", "inherit"] });
+  await once(child, "spawn").catch((error: NodeJS.ErrnoException) => {
     throw new CommandError(
       `bsdtarを動かせません。macOSには入っています。Linuxではlibarchive-toolsを入れてください: ${error.message}`,
     );
   });
+  const closed = once(child, "close");
   yield* splitLines(child.stdout.setEncoding("utf8"));
   const [code] = (await closed) as [number | null];
   if (code !== 0) throw new CommandError(`書庫の${name}を読めません: ${archive}`);

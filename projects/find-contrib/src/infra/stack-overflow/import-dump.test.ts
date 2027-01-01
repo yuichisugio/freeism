@@ -47,14 +47,16 @@ const answerRow = (
 ) => post(id, 2, createdAt, { ParentId: parent, OwnerUserId: 7, ...rest });
 
 /** ダンプを取り込む。 */
-async function load(posts: string[], users: string[] = [], dumpedAt = DUMPED_AT) {
-  const files: Record<string, string[]> = { "Posts.xml": posts, "Users.xml": users };
+async function load(posts: Iterable<string>, users: string[] = [], dumpedAt = DUMPED_AT) {
+  const files: Record<string, Iterable<string>> = { "Posts.xml": posts, "Users.xml": users };
   await importDump({
     db,
     fetchedAt: dumpedAt,
     // eslint-disable-next-line @typescript-eslint/require-await
     readLines: async function* (name) {
-      yield* ['<?xml version="1.0" encoding="utf-8"?>', `<${name}>`, ...files[name]!, "</>"];
+      yield* ['<?xml version="1.0" encoding="utf-8"?>', `<${name}>`];
+      yield* files[name]!;
+      yield "</>";
     },
   });
 }
@@ -193,6 +195,33 @@ describe("importDump", () => {
     await load(posts(1));
     await load(posts(5), [], new Date("2027-01-06T00:00:00Z"));
     expect(rows("answers")).toMatchObject([{ id: 2, score: 5, accepted: 1 }]);
+  });
+
+  it("新しいダンプを途中で止めても、前に取り込んだ採用の印を残す", async () => {
+    const posts = [
+      questionRow(1, "2026-08-01T00:00:00", { AcceptedAnswerId: 2 }),
+      answerRow(2, 1, "2026-08-02T00:00:00"),
+    ];
+    await load(posts);
+    const stopped = function* () {
+      // 1つのトランザクションで保存する行の数だけ読んだあとに止める。
+      yield* posts;
+      for (let id = 3; id <= 10_000; id++) yield post(id, 5, "2026-08-03T00:00:00", {});
+      throw new Error("止める");
+    };
+    await expect(load(stopped(), [], new Date("2027-01-06T00:00:00Z"))).rejects.toThrow("止める");
+    expect(rows("answers")).toMatchObject([
+      { id: 2, accepted: 1, fetched_at: "2027-01-06T00:00:00.000Z" },
+    ]);
+  });
+
+  it("番号の最後の投稿が古い日時でも、いちばん新しい投稿の前の日までを終わったものとする", async () => {
+    await load([
+      questionRow(1, "2026-08-31T00:00:00"),
+      answerRow(2, 1, "2026-09-30T12:00:00"),
+      answerRow(1_000_000_001, 1, "2026-07-01T00:00:00"),
+    ]);
+    expect(coverage(db).missing("2008-07", "2026-10")).toEqual(["2026-09", "2026-10"]);
   });
 
   it("投稿が1件もなければ、エラーにする", async () => {

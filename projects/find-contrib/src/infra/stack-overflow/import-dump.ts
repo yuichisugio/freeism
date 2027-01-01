@@ -58,13 +58,19 @@ function attribute(row: string, name: string): string | undefined {
   return decode(row.slice(from, row.indexOf('"', from)));
 }
 
-/** 数の項目の値を返す。なければnull。 */
+/**
+ * 数の項目の値を返す。
+ * なければnull。
+ */
 function numberIn(row: string, name: string): number | null {
   const value = attribute(row, name);
   return value === undefined ? null : Number(value);
 }
 
-/** 投稿の日時を返す。UTCだが、「Z」が付いていない。 */
+/**
+ * 投稿の日時を返す。
+ * ダンプの日時はUTCだが、「Z」が付いていない。
+ */
 const createdAt = (row: string) => `${attribute(row, "CreationDate")!.slice(0, 19)}Z`;
 
 /** ファイルの行のうち、1件ずつのデータの行を、まとめて返す。 */
@@ -100,7 +106,7 @@ function createSavePost(db: DatabaseSync, fetchedAt: string): (row: string) => v
      VALUES (?, ?, ?, ?, ?, 0, ?, ?)
      ON CONFLICT (id) DO UPDATE SET
        question_id = excluded.question_id, user_id = excluded.user_id, user_name = excluded.user_name,
-       score = excluded.score, accepted = excluded.accepted, fetched_at = excluded.fetched_at
+       score = excluded.score, fetched_at = excluded.fetched_at
      WHERE excluded.fetched_at > answers.fetched_at`,
   );
 
@@ -145,7 +151,7 @@ export async function importDump({
 }: {
   db: DatabaseSync;
   readLines: ReadLines;
-  /** ダンプが作られた日時。 */
+  /** ダンプが公開された日時。 */
   fetchedAt: Date;
 }): Promise<void> {
   const dumpedAt = fetchedAt.toISOString();
@@ -153,11 +159,6 @@ export async function importDump({
     CREATE TEMP TABLE dump_names (id INTEGER PRIMARY KEY, name TEXT NOT NULL) STRICT;
     CREATE TEMP TABLE dump_accepted (id INTEGER PRIMARY KEY) STRICT;
   `);
-  // 質問の番号の索引は、並びがばらばらの番号を1件ずつ足すと遅いため、最後に作る。
-  const { sql: createIndex } = db
-    .prepare("SELECT sql FROM sqlite_schema WHERE name = 'answers_question_id'")
-    .get() as { sql: string };
-  db.exec("DROP INDEX answers_question_id");
 
   // --------------------------------------------------
   // 名前と投稿
@@ -172,13 +173,20 @@ export async function importDump({
     });
   }
 
+  // 質問の番号の索引は、並びがばらばらの番号を1件ずつ足すと遅いため、最後に作る。
+  const { sql: createIndex } = db
+    .prepare("SELECT sql FROM sqlite_schema WHERE name = 'answers_question_id'")
+    .get() as { sql: string };
+  db.exec("DROP INDEX answers_question_id");
+
   const savePost = createSavePost(db, dumpedAt);
   let lastPostAt = "";
   let count = 0;
   let reportedAt = Date.now();
   for await (const batch of batches(readLines("Posts.xml"))) {
     transaction(db, () => batch.forEach(savePost));
-    lastPostAt = createdAt(batch.at(-1)!);
+    // 番号の最後の投稿が、いちばん新しいとは限らない。
+    lastPostAt = batch.map(createdAt).reduce((a, b) => (a > b ? a : b), lastPostAt);
     count += batch.length;
     if (Date.now() - reportedAt < PROGRESS_INTERVAL_MS) continue;
     reportedAt = Date.now();
@@ -195,8 +203,8 @@ export async function importDump({
   transaction(db, () => {
     // 採用された回答の番号は質問にあり、回答より後に出てくることがある。
     db.prepare(
-      `UPDATE answers SET accepted = 1
-       WHERE id IN (SELECT id FROM dump_accepted) AND fetched_at = ?`,
+      `UPDATE answers SET accepted = NOT accepted
+       WHERE fetched_at = ? AND accepted <> (id IN (SELECT id FROM dump_accepted))`,
     ).run(dumpedAt);
     db.prepare(
       `UPDATE units SET status = 'done', fetched_at = $dumpedAt

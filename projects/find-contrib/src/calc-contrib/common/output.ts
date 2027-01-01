@@ -39,6 +39,23 @@ function* jsonLines(contributions: Iterable<Contribution>): Generator<string> {
 }
 
 /**
+ * 順位のCSVを書き、件数と人数を返す。
+ * 人の一覧は大きくなるため、書き終えたら手放す。
+ */
+async function writeRanking(
+  path: string,
+  contributions: Iterable<Contribution>,
+  { kinds, personOf }: { kinds: string[]; personOf: (contribution: Contribution) => Person },
+): Promise<{ count: number; people: number }> {
+  const people = rank(contributions, personOf);
+  await writeFile(path, rankingCsv(people, kinds));
+  const count = people
+    .flatMap((person) => [...person.kinds.values()])
+    .reduce((total, kind) => total + kind.count, 0);
+  return { count, people: people.length };
+}
+
+/**
  * result.jsonl、ranking.csv、points-{番号}.csvを書き、書いたフォルダを返す。
  * contributionsは、ファイルごとに最初から読む。
  * periodは、終わりに表示する対象の期間。
@@ -63,16 +80,12 @@ export async function writeResults(
     Readable.from(jsonLines(contributions)),
     createWriteStream(join(output, "result.jsonl")),
   );
-  const people = rank(contributions, options.personOf);
-  await writeFile(join(output, "ranking.csv"), rankingCsv(people, options.kinds));
+  const { count, people } = await writeRanking(join(output, "ranking.csv"), contributions, options);
   let number = 1;
   for (const csv of pointsCsvs(contributions, options)) {
     await writeFile(join(output, `points-${number++}.csv`), csv);
   }
 
-  const count = people
-    .flatMap(({ kinds }) => [...kinds.values()])
-    .reduce((total, kind) => total + kind.count, 0);
-  console.log(`件数: ${count}、人数: ${people.length}、期間: ${options.period}\n出力: ${output}`);
+  console.log(`件数: ${count}、人数: ${people}、期間: ${options.period}\n出力: ${output}`);
   return output;
 }

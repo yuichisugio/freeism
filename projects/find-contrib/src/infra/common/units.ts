@@ -129,7 +129,8 @@ export function monthlyCoverage(db: DatabaseSync, kind: string, firstMonth: stri
 
 /**
  * 名前で指定したタグか、日ごとのすべての取得の、どちらかで終わっている期間を返す。
- * タグの取得がなければ、日ごとの取得がfirstMonthから続いている月までを、全期間とする。
+ * 全期間は、タグを読み終えた月の次の月から、日ごとの取得が続いている月までとする。
+ * タグの取得がなければ、firstMonthから数える。
  */
 export function tagOrDayCoverage(
   db: DatabaseSync,
@@ -138,10 +139,11 @@ export function tagOrDayCoverage(
 ): Coverage {
   const { all, missing } = namedCoverage(db, "tag", tagUnits);
   const finished = finishedMonths(db, "day");
-  let last: string | undefined;
-  for (let month = firstMonth; finished.includes(month); month = nextMonth(month)) last = month;
+  let last = all?.to;
+  let month = last === undefined ? firstMonth : nextMonth(last);
+  for (; finished.includes(month); month = nextMonth(month)) last = month;
   return {
-    all: all ?? (last === undefined ? undefined : { from: firstMonth, to: last }),
+    all: last === undefined ? undefined : { from: all?.from ?? firstMonth, to: last },
     missing: (from, to) => missing(from, to).filter((month) => !finished.includes(month)),
   };
 }
