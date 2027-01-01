@@ -131,12 +131,18 @@ type Subject = {
 const pathIn = (resourcePath: string) => resourcePath.split("/").slice(3).join("/");
 
 /**
- * 良い反応と悪い反応の数を返す。
+ * ほかの人からの、良い反応と悪い反応の数を返す。
  * upvoteCountは、書いた人自身の1票を含むため、除く。
  * 自動化のアカウントは自分に投票せず、自分の票は取り消せるため、0のこともある。
  */
-function countReactions({ reactions, upvoteCount = 0 }: Reactable): { good: number; bad: number } {
-  const found = reactions.nodes ?? [];
+function countReactions({
+  author,
+  reactions,
+  upvoteCount = 0,
+}: Reactable & { author: Actor | null }): { good: number; bad: number } {
+  const found = (reactions.nodes ?? []).filter(
+    ({ user }) => user === null || user.databaseId !== author?.databaseId,
+  );
   const bad = found.filter(({ content }) => content === "THUMBS_DOWN").length;
   return { good: found.length - bad + Math.max(0, upvoteCount - 1), bad };
 }
@@ -170,22 +176,26 @@ function clearActivities({ db, id }: Store, { path }: Subject): void {
   db.prepare("DELETE FROM activities WHERE repository_id = ? AND subject = ?").run(id, path);
 }
 
-/** pathにあるものに付いたリアクションを、書いた人と一緒に保存する。 */
+/** pathにあるものに付いたリアクションを、書いた人と、書いた日時と一緒に保存する。 */
 function saveReactions(
   store: Store,
   subject: Subject,
   { reactions }: Reactable,
-  { path, author_id }: { path: string; author_id: number | null },
+  { path, author_id, createdAt }: Subject & { author_id: number | null },
 ): void {
-  for (const { id, user, createdAt } of reactions.nodes ?? []) {
-    saveActivity(store, subject, {
-      kind: "reaction",
-      id,
-      actor_id: saveUser(store.db, user),
-      acted_at: createdAt,
-      path,
-      author_id,
-    });
+  for (const reaction of reactions.nodes ?? []) {
+    saveActivity(
+      store,
+      { path: subject.path, createdAt },
+      {
+        kind: "reaction",
+        id: reaction.id,
+        actor_id: saveUser(store.db, reaction.user),
+        acted_at: reaction.createdAt,
+        path,
+        author_id,
+      },
+    );
   }
 }
 
@@ -203,7 +213,7 @@ function saveText(store: Store, subject: Subject, kind: "comment" | "review", te
     characters: text.bodyText.length,
     ...countReactions(text),
   });
-  saveReactions(store, subject, text, { path, author_id });
+  saveReactions(store, subject, text, { path, author_id, createdAt: text.createdAt });
 }
 
 // --------------------------------------------------
@@ -286,7 +296,7 @@ function saveWorkableActivities(
   author_id: number | null,
 ): void {
   clearActivities(store, subject);
-  saveReactions(store, subject, item, { path: subject.path, author_id });
+  saveReactions(store, subject, item, { ...subject, author_id });
   saveAssignments(store, subject, item);
   for (const comment of item.comments?.nodes ?? []) saveText(store, subject, "comment", comment);
 }
@@ -374,7 +384,7 @@ function saveDiscussion(store: Store, discussion: Discussion): void {
 
   const subject = { path: `discussions/${number}`, createdAt };
   clearActivities(store, subject);
-  saveReactions(store, subject, discussion, { path: subject.path, author_id });
+  saveReactions(store, subject, discussion, { ...subject, author_id });
   for (const comment of comments) {
     if (comment !== answer) {
       saveText(store, subject, "comment", comment);
@@ -383,6 +393,7 @@ function saveDiscussion(store: Store, discussion: Discussion): void {
     saveReactions(store, subject, comment, {
       path: pathIn(comment.resourcePath),
       author_id: saveUser(store.db, comment.author),
+      createdAt: comment.createdAt,
     });
   }
 }
@@ -424,21 +435,18 @@ function saveRelease(store: Store, release: Release): void {
   const { name, description, publishedAt } = release;
   const path = pathIn(release.resourcePath);
   const author_id = saveUser(store.db, release.author);
-  clearActivities(store, { path, createdAt: null });
-  saveActivity(
-    store,
-    { path, createdAt: null },
-    {
-      kind: "release",
-      id: "",
-      actor_id: author_id,
-      acted_at: publishedAt,
-      path,
-      characters: (name ?? "").length + (description ?? "").length,
-      ...countReactions(release),
-    },
-  );
-  saveReactions(store, { path, createdAt: publishedAt }, release, { path, author_id });
+  const subject = { path, createdAt: null };
+  clearActivities(store, subject);
+  saveActivity(store, subject, {
+    kind: "release",
+    id: "",
+    actor_id: author_id,
+    acted_at: publishedAt,
+    path,
+    characters: (name ?? "").length + (description ?? "").length,
+    ...countReactions(release),
+  });
+  saveReactions(store, subject, release, { path, author_id, createdAt: publishedAt });
 }
 
 /** リポジトリの全体への活動の、件。 */

@@ -50,11 +50,13 @@ export type Progress = Range & {
 const HOUR_MS = 60 * 60 * 1000;
 /** 回答を選んだ日時より、更新の日時が1秒古いことがある。 */
 const UPDATE_MARGIN_MS = HOUR_MS;
+/** コミットは、作った日時より後に、pushやマージで既定のブランチへ入る。 */
+const COMMIT_MARGIN_MS = 31 * 24 * HOUR_MS;
 /**
- * コミットは、作った日時より後に、pushやマージで既定のブランチへ入る。
- * リリースは、作った日時より後に公開される。
+ * リリースの作った日時は、タグかコミットの日時になる。
+ * 古いコミットに付けて公開されることがあるため、長くさかのぼる。
  */
-const DELAY_MARGIN_MS = 31 * 24 * HOUR_MS;
+const RELEASE_MARGIN_MS = 365 * 24 * HOUR_MS;
 /** 手元の時計とGitHubの時計のずれ。 */
 const CLOCK_MARGIN_MS = 60 * 1000;
 
@@ -90,7 +92,7 @@ export function startRead(range: Range | undefined, from: string, now: string): 
       ...common,
       from: range.from,
       updatedSince: before(range.readAt, UPDATE_MARGIN_MS),
-      committedSince: before(range.readAt, DELAY_MARGIN_MS),
+      committedSince: before(range.readAt, COMMIT_MARGIN_MS),
     };
   }
   const start = from && `${from}-01T00:00:00Z`;
@@ -98,7 +100,7 @@ export function startRead(range: Range | undefined, from: string, now: string): 
     ...common,
     from,
     updatedSince: start && before(start, UPDATE_MARGIN_MS),
-    committedSince: start && before(start, DELAY_MARGIN_MS),
+    committedSince: start && before(start, COMMIT_MARGIN_MS),
   };
 }
 
@@ -107,7 +109,7 @@ export function startRead(range: Range | undefined, from: string, now: string): 
  * リリースの一覧は、公開した順ではなく、作った順に並んでいる。
  */
 export const sinceOf = ({ updatedSince }: Progress, name: Connection): string =>
-  name === "releases" ? updatedSince && before(updatedSince, DELAY_MARGIN_MS) : updatedSince;
+  name === "releases" ? updatedSince && before(updatedSince, RELEASE_MARGIN_MS) : updatedSince;
 
 /**
  * 読んでいる間に更新されて、一覧の先頭へ移ったものを、読み足す分を返す。

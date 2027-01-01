@@ -238,6 +238,8 @@ describe("保存する内容", () => {
               additions: 30,
               deletions: 5,
               reactions: [
+                // 書いた人自身のリアクションは、数に入れない。
+                reaction("alice", at(2)),
                 reaction("bob", at(2)),
                 reaction("carol", at(2), "THUMBS_UP"),
                 reaction("dave", at(2), "THUMBS_DOWN"),
@@ -525,7 +527,7 @@ describe("保存する内容", () => {
     ]);
   });
 
-  it("リアクションを、付けられたものを書いた人と一緒に、1件ずつ保存する", async () => {
+  it("リアクションを、付けられたものの書いた人と日時と一緒に、1件ずつ保存する", async () => {
     const db = open();
     const by = (login: string) => ({ author: user(login), reactions: [reaction("zoe", at(8))] });
     await crawl(db, [
@@ -552,20 +554,24 @@ describe("保存する内容", () => {
         commitComments: [{ ...text(7, at(2), by("erin")), oid: "a", committedDate: at(1) }],
       }),
     ]);
-    const found = activities(db, "reaction").map((row) => [row.path, row.author_id]);
+    const found = activities(db, "reaction").map((row) => [
+      row.path,
+      row.author_id,
+      row.subject_created_at,
+    ]);
     expect(found.toSorted()).toEqual(
       [
-        ["commit/a#commitcomment-7", id("erin")],
-        ["discussions/3", id("alice")],
-        ["discussions/3#discussioncomment-5", id("bob")],
-        ["discussions/3#discussioncomment-6", id("carol")],
-        ["issues/2", id("alice")],
-        ["issues/2#issuecomment-4", id("bob")],
-        ["pull/1", id("alice")],
-        ["pull/1#discussion_r3", id("dave")],
-        ["pull/1#issuecomment-2", id("carol")],
-        ["pull/1#pullrequestreview-1", id("bob")],
-        ["releases/tag/v1.0.0", id("dave")],
+        ["commit/a#commitcomment-7", id("erin"), at(2)],
+        ["discussions/3", id("alice"), at(1)],
+        ["discussions/3#discussioncomment-5", id("bob"), at(2)],
+        ["discussions/3#discussioncomment-6", id("carol"), at(3)],
+        ["issues/2", id("alice"), at(9)],
+        ["issues/2#issuecomment-4", id("bob"), at(2)],
+        ["pull/1", id("alice"), at(1)],
+        ["pull/1#discussion_r3", id("dave"), at(2)],
+        ["pull/1#issuecomment-2", id("carol"), at(2)],
+        ["pull/1#pullrequestreview-1", id("bob"), at(2)],
+        ["releases/tag/v1.0.0", id("dave"), at(7)],
       ].toSorted(),
     );
     expect(activities(db, "reaction")).toContainEqual(
@@ -983,7 +989,7 @@ describe("続きの取得", () => {
 
   it("リリース、フォーク、スター、コミットへのコメントは、前に読んだ時点まで読み、前の分を残す", async () => {
     const db = open();
-    const old = "2026-09-01T00:00:00Z";
+    const old = "2025-09-01T00:00:00Z";
     const source = (count: number, make: (index: number) => string) => {
       const dates = times(count, make);
       return {
@@ -1029,7 +1035,7 @@ describe("続きの取得", () => {
   it("作ってから時間がたって公開されたリリースも読む", async () => {
     const db = open();
     const releases = [
-      release("late", at(1), { createdAt: "2026-10-10T00:00:00Z" }),
+      release("late", at(1), { createdAt: "2026-02-10T00:00:00Z" }),
       ...times(3, (index) => release(`v${index}`, `2026-10-2${index}T00:00:00Z`)),
     ];
     await crawl(db, [honojs({ releases })]);

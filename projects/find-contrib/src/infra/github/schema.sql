@@ -164,6 +164,7 @@ CREATE TABLE IF NOT EXISTS activities (
   -- リアクションのほかはNULL。
   author_id INTEGER,
   -- 件が作られた日時。
+  -- リアクションでは、付けられたコメントなどが書かれた日時。
   -- フォーク、スター、ウォッチ、リリースはNULL。
   subject_created_at TEXT,
   characters INTEGER NOT NULL DEFAULT 0,

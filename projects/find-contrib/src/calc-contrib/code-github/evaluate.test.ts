@@ -300,7 +300,7 @@ describe("数える人", () => {
 
   it("config.jsonに書いた自動化のアカウントを、大文字と小文字を区別せずに除く", () => {
     merged(1, AT, { author_id: person("Claude") });
-    commit("abc", AT, ["Claude", "bob"], { pull_request_number: 1 });
+    commit("abc", AT, ["Claude", "Copilot", "bob"], { pull_request_number: 1 });
     expect(summary(evaluateKind("co_author"))).toEqual([["bob", "pull/1"]]);
     expect(evaluateKind("pull_request")).toEqual([]);
   });
