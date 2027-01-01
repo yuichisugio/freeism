@@ -589,10 +589,10 @@ This section explains the mechanisms that compose freeism.<br>
 
 12. **Negative evaluation**
     - An evaluation result when one performs an act with negative impact
-    - Depending on the evaluation axis, a negative evaluation results in confiscation of evaluation-axis points
+    - Depending on the evaluation axis, evaluation-axis points may be confiscated (for the conditions, see "Penalties and fines from negative evaluation")
 
 13. **Penalties and fines from negative evaluation**
-    - In freeism, when one goes against the direction of an evaluation axis, the result is negative evaluation, and instead of "granting points," there is "confiscation of points"
+    - In freeism, when one goes against the direction of an evaluation axis, the result is negative evaluation. Performing an act already judged negatively in the past is subject to penalties such as "confiscation of points"
 
 14. **Project**
     - A mechanism that replaces today's joint-stock companies
@@ -969,7 +969,7 @@ Benefits related to openness and sharing are explained in a little more detail b
     - Incentives to open all information such as which workplace and which department has power harassment
       - Basically open information and publish values taken by systems as-is to prevent circulation of falsehoods
       - For presence of power harassment, analyze logs from Slack, Zoom, metaverse, and so on without exporting externally, and publish only automatically calculated indicators
-      - In companies that publish indicators, when employees earn evaluation-axis points, the whole is weighted and contribution points increase more easily, so workplace asymmetry thins
+      - In companies that publish indicators, when employees earn evaluation-axis points, the whole company is weighted and contribution points increase more easily, so information asymmetry in the workplace thins
 
 30. **All property information becomes easier to appear**
     - Rural properties are often handled through word-of-mouth referrals and so on, and do not appear on the net
@@ -1356,7 +1356,7 @@ Benefits related to improving social mechanisms for a better society are explain
 
 61. **A society where rewards are given directly for achieving respective goals**
     - Currently, service design is often difficult, such as achieving both "raising well-being" and "earning money," or goals become only earning money while ignoring well-being
-      - Incentives can be created for selfish acts without morality or charity to provide services that raise well-being
+      - Even without a spirit of morality or charity, people can be given an incentive to provide services that raise well-being out of self-interest
 
 62. **freeism slightly solves the lemon market**
     - For contribution to evaluation axes, information is opened without hiding, thinning information asymmetry
@@ -1947,7 +1947,7 @@ The disadvantages and concerns summarized so far are explained in detail below.
 - Rules
   1. Purchase method (auction (+ buy-it-now price), or first come first served with consumption, or first come first served without consumption)
      - For now, only "auction (+ buy-it-now price)" is selectable
-  2. Point method (deposit, consume, or no consumption)
+  2. Point method (deposit, consume, no consumption, or transfer to suppliers and other parties)
      - For now, only "consumption" is selectable
   3. When using buy-it-now price together with package bidding, follow settings of constituent evaluation axes
      - "Buy-it-now price" can be used only when every evaluation axis in the package allows it
@@ -2726,8 +2726,8 @@ Client services such as Points use Accounts information according to that specif
        - When contribution degree is managed per task (task ID), checking which task IDs have already been evaluated is burdensome
      - Solution
        1. Divide by task execution period
-          - Instead of managing per task ID, calculate contribution degree in units of task execution period such as three months or one month
-          - Without period boundaries, additions can be made infinitely many times
+          - Instead of managing per task ID, calculate contribution degree in monthly units based on when the task was executed
+          - Without period boundaries, points can be granted repeatedly for the same task
 
 - Use cases
   1. Evaluation axis A has already evaluated task B. Meanwhile, evaluation axis C has a backlog of tasks and has not yet evaluated task B
@@ -2783,6 +2783,7 @@ Client services such as Points use Accounts information according to that specif
   1. Consumption
   2. No consumption
   3. Deposit for a fixed period and return
+  4. Transfer to suppliers and other parties
 
 - **About "consumption"**
   - At confirmation of winning or acquisition, deduct the corresponding points from holdings
@@ -2798,6 +2799,10 @@ Client services such as Points use Accounts information according to that specif
   - For **only the deposit period** defined by the evaluation axis (or platform), the corresponding points are bound in a state where they cannot be reused
   - After maturity, they return to a state where **ownership is maintained and they can circulate again**
   - This is different from "consumption," in which points permanently leave the economic sphere
+
+- **About "transfer to suppliers and other parties"**
+  - At confirmation of winning or acquisition, hand the corresponding points over to suppliers or other parties
+  - The points handed over remain in the economic sphere, so this is different from "consumption," in which they permanently leave
 
 #### Purchase Methods
 
@@ -2832,7 +2837,7 @@ Client services such as Points use Accounts information according to that specif
 - **Winning bid price**
   - Within the quantity that "was not won" (including the remaining desired quantity of people who won only part of it), the person with "the highest bid amount" and "the earliest bid time" is called the "barely-out bidder"
   - Winning bidders whose bid date and time are **earlier** than the "barely-out bidder" pay the same amount as the "barely-out bidder"
-  - Winning bidders whose bid date and time are **later** than the "barely-out bidder" pay the "barely-out bidder's" bid amount plus one minimum unit defined by the evaluation axis
+  - Winning bidders whose bid date and time are **later** than the "barely-out bidder" pay the "barely-out bidder's" bid amount plus one minimum unit defined by the evaluation axis (for bids combining multiple evaluation axes, the smallest increment that can be split according to their ratios)
   - A "barely-out bidder" who won only part of the desired quantity also pays the same amount as the "barely-out bidder's" bid
   - People who "won" pay the **price** determined according to the above
     - **What is paid is not the bid amount**
@@ -4506,7 +4511,7 @@ evaluation-criteria-s -->|"3"| contributor-u
 
 - **Handling when deviating from the "answer"**
   1. Make an adjustment that automatically reduces reward when deviating from the answer
-     - "Answer with high trust" × "degree of deviation" = "increase or decrease in reward"
+     - Determine the "increase or decrease in reward" from the "degree of deviation" from the "answer with high trust"
      - When the value is `10` apart, there is no "increase or decrease in reward"
      - When closer than that, reward is multiplied by 1.3
      - When farther than that, reward is multiplied by 0.8
@@ -4789,7 +4794,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
        - Through the "mechanism to change show/hide per evaluation-axis mechanism one belongs to," show or hide content suited to the ideology of the evaluation-axis mechanism one belongs to without deleting content or posts themselves
      - What can be realized
        - Content is not canceled by arbitrary opinions of one community, nor deleted by stakeholders due to one ideology
-       - Globally, no defamation is regulated or deleted. But in some evaluation-axis mechanisms it is only hidden
+       - Globally, defamation of any kind is not uniformly regulated or deleted. But in some evaluation-axis mechanisms, it may be hidden, or receive negative evaluation and be subject to penalties
 
 - **Incentives to realize it**
   1. Each evaluation axis works incentives not to interfere so one can contribute to the "right to non-interference," an evaluation axis of the freeism app
@@ -5287,7 +5292,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 
 #### Acceptability Over Accuracy
 
-- For all indicators such as happiness, if acceptability is high, absolute accuracy is OK for the time being and it can stand
+- For all indicators such as happiness, high acceptability matters more than absolute accuracy; if acceptability is high, that is OK for the time being and the indicator can work
 - Evaluation axes become competition to raise both "accuracy" and "acceptability"
 
 #### Preventing Block Economies
@@ -5528,7 +5533,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - When viewing without processing, AI automatically applies mosaic
       - Move toward interfaces where racial discrimination is less likely to occur
     - As everyone comes to process how they view others, people who view others without processing will be disliked, because they see the other person's real appearance
-      - Friction similar to peer pressure that forces someone with mask-related circumstances to submit an unmasked face
+      - They will be seen like people who use peer pressure to make someone show their unmasked face, even though that person wears a mask because they have reasons for not wanting to be seen
     - Until now, Instagram has centered on processing by posters, but we want an era in which viewers use technologies such as deepfakes to reprocess other people's face photos to their liking
 
 - **Purpose**
@@ -5842,7 +5847,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
   8. Memo apps
      - Memo migration is difficult
   9. EC, flea markets, and auctions
-     - Mercari, Rakuma, Yahoo! Auctions, Amazon — do not implement network effects
+     - Prevent Mercari, Rakuma, Yahoo! Auctions, and Amazon from building in network effects
 
 - **Elements that intensify competition**
   1. Reduce lock-in through network effects
@@ -6029,7 +6034,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 
 - **Mechanisms to create incentives to make decisions that benefit the whole more**
   - In decision-making positions, compensation cannot be obtained unless one acts for overall benefit
-  - On the other hand, load thicker compensation onto activities that contribute to overall benefit than in one's individual activity period
+  - On the other hand, if they act for overall benefit, let them earn more compensation than they did from their own individual activities until then
 
 - **Methods to select decision makers**
   - Create a mechanism that can select people who make correct and rational decisions while preventing foolish human decisions
@@ -6204,7 +6209,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 - **In freeism, eliminate "legal but ethically NG." A society of "ethically NG = illegal"**
   - Ethics differ by person, and content ethically repulsive is basically hidden
   - Reduce scenes in which differences in ethical standards directly become conflict
-    - Leave only a self-responsibility disclosure frame and lock reactions to posts
+    - If someone still chooses to display it, that is at their own risk, and after displaying it, should they be unable to comment on that post?
     - Steer toward flows in which arbitrary arguments are hard to start
     - A society in which, among "ethically OK," "ethically NG," "legal," and "illegal," nothing is both "legal" and "ethically NG"
   - There is no punishment, but too many things are considered immoral
@@ -6614,7 +6619,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - A community around an app called eBird, similar to iNaturalist, has also built a database that contributed to hundreds of peer-reviewed scientific papers. In data donation, small contributions can have large impact
       - Movements to create new organizations are appearing here and there that are highly trusted as data storage destinations and in which providers have a choice regarding how their data is used. Examples are new forms of organization such as cooperatives that use provided data, civic trusts, and open collectives
       - In 2015, Apple announced "ResearchKit," a software framework that optionally lets users share smartphone data with medical researchers
-      - The nonprofit Mozilla Foundation recently announced a new website tool called Rally, through which you can provide data to research you are interested in directly from the Firefox browser. In other words, the provider's own choice and control are central
+      - The nonprofit Mozilla Foundation announced in 2021 a new website tool called Rally, through which you could provide data to research you were interested in directly from the Firefox browser (it appears to have since been discontinued). In other words, the provider's own choice and control were central
 
 28. The Graph
 
@@ -6697,7 +6702,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 
 38. `OpenSourceContributo.rs`
     - Explanation
-      - A search engine that searches a user's contributions on GitHub
+      - A search engine that searches a user's contributions on GitHub (the site has closed; the code is available at `tenex/opensourcecontributors`)
       - Enter a username and it lists **which public repositories that person contributed to and with what kinds of events** (event-based: Issues, PRs, pushes, comments, etc.)
 
 39. `apache/kibble`
@@ -7267,7 +7272,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
      - Explanation
        - "datagusto," which enables anyone to perform advanced data analysis
        - "What time should I call to reach the person in charge?" "Which users are likely to cancel?" — With templates called "recipes," AI handles even future prediction
-       - It is provided as the AI data analysis tool "datagusto"
+       - It was provided as the AI data analysis tool "datagusto" (datagusto is now a product for AI agent safety)
 
 127. Federated Learning with PoW, Semantic Annotation
      - References
@@ -7867,7 +7872,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - [https://zenn.dev/mizuiro\_\_sakura/articles/7e8373a759ef1b](https://zenn.dev/mizuiro__sakura/articles/7e8373a759ef1b)
       - [https://www.aozora.gr.jp/](https://www.aozora.gr.jp/)
     - Explanation
-      - Each word is annotated with 48 emotions and can be used to identify the dominant emotion in a sentence
+      - About 2,000 expressions are annotated with 49 emotion categories and can be used to identify the dominant emotion in a sentence
       - Memo: plan to try this with Natsume Soseki's "Kokoro" from Aozora Bunko
 
 38. Tohoku University: Japanese Sentiment Polarity Dictionary (open resource)
@@ -7883,7 +7888,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       1. Sentiment Analysis
          - Positive / negative / neutral classification (NLP). For happiness-oriented analysis, positive expressions, subjective well-being (SWB), and life-satisfaction keywords are emphasized; VADER, TextBlob, and similar tools are also used
       2. Lexicon-based Analysis
-         - Emotion dictionaries (SentiWordNet, AFINN). For happiness, "happiness index" dictionaries such as ANEW and Hedonometer
+         - Emotion dictionaries (SentiWordNet, AFINN, EmoLex, LIWC). For happiness, "happiness index" dictionaries such as ANEW and Hedonometer
       3. Machine Learning-based Analysis
          - Emotion classification through machine learning such as SVM and random forests. Requires large-scale training data
       4. Deep Learning-based Analysis
@@ -7895,7 +7900,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       7. Valence Arousal Dominance (VAD) Models
          - Analyzes emotion in three dimensions—valence, arousal, and dominance—and captures subtle emotional nuance in text
       8. Emotion Annotated Corpus Analysis
-         - Emotion prediction using emotion-annotated corpora such as EmoLex, GoEmotions, and LIWC. Also used for classification with happiness-annotated datasets
+         - Emotion prediction using emotion-annotated corpora such as GoEmotions. Also used for classification with happiness-annotated datasets
       9. Cognitive Appraisal Theory Analysis
          - Structurally evaluates emotion in text based on cognitive appraisal theory. Also used to identify descriptions related to happiness
       10. Pragmatic Analysis / Hedonic Tone
@@ -8068,7 +8073,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
     - References
       - [https://www.techno-edge.net/article/2023/09/19/1944.html](https://www.techno-edge.net/article/2023/09/19/1944.html)
     - Explanation
-      - Rumors say Google Pixel Watch 2 adds Fitbit stress management and skin-temperature sensors and strengthens emergency SOS
+      - Google Pixel Watch 2 (released in October 2023) has a continuous electrodermal activity (cEDA) sensor used for stress management, as well as a skin-temperature sensor
       - Engraving on the metal part includes "IP68," "Water Resistant 50m," and "SPO2," along with "EDA." This is probably Fitbit's electrodermal activity (EDA) feature. In short, it is used for stress management and recording
       - Another feature inherited from Fitbit Sense 2 is the addition of a skin-temperature sensor. Users can manually check skin temperature, and past measurements can be viewed in the Fitbit mobile app. Sense 2 could track only nighttime body-temperature changes, so this goes beyond that
 
@@ -8256,7 +8261,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
     - References
       - [https://gigazine.net/news/20220929-amazon-halo-rise-bedside-sleep-tracker/](https://gigazine.net/news/20220929-amazon-halo-rise-bedside-sleep-tracker/)
     - Explanation
-      - On September 28, 2022 local time, Amazon announced the contactless sleep tracker "**Halo Rise**." Halo Rise is a sleep tracker placed beside the bed rather than worn on the body. It uses radar to detect the movements and breathing of a sleeping person and tracks timing of falling asleep and sleep stages based on machine-learning algorithms trained on clinical data
+      - On September 28, 2022 local time, Amazon announced the contactless sleep tracker "**Halo Rise**." Halo Rise is a sleep tracker placed beside the bed rather than worn on the body. It uses radar to detect the movements and breathing of a sleeping person and tracks timing of falling asleep and sleep stages based on machine-learning algorithms trained on clinical data (support ended at the end of July 2023)
       - It also collects data that affects sleep, such as ambient brightness and indoor temperature and humidity, and provides users with scientifically grounded sleep advice
 
 84. Concerns when using questionnaire surveys to calculate emotion
@@ -8528,8 +8533,8 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - References
         - [https://forbesjapan.com/articles/detail/48530/2/1/1](https://forbesjapan.com/articles/detail/48530/2/1/1)
       - Explanation
-        - Research in 2018 found that face recognition technology such as Face++ and Microsoft AI can analyze applicants' emotional and personality characteristics
-        - As a caution, Black men were assigned more negative evaluations than White men
+        - Research in 2018 analyzed emotions in photos of NBA players' faces with face recognition technology from Face++ and Microsoft, and found racial bias
+        - Black players were assigned negative emotions more often than White players
 
 118.  Indicators for measuring "a fulfilling life"
       - References
@@ -8721,7 +8726,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - Explanation
         - Recently it came to light that Apple, strengthening healthcare-related functions, obtained a patent for a device called a "sleep mask." It is equipped with multiple sensors such as touch sensors, audio sensors, proximity sensors, and optical sensors, and is envisioned to confirm health status using muscle-activity sensors that measure contraction of eye muscles, electrocardiogram sensors, electroencephalograph sensors, and the like
         - Sensors that detect pressure on the user's temples during sleep, and sensors that detect humidity and temperature, can also grasp bedroom conditions
-        - Apple is expected to incorporate heart-rate and body-temperature measurement functions into future AirPods
+        - The AirPods Pro 3, released in 2025, added heart-rate measurement
 
 144.  Pain indicators
       - References
@@ -9043,7 +9048,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - [https://forbesjapan.com/articles/detail/67114](https://forbesjapan.com/articles/detail/67114)
       - Explanation
         - We want to refer to this for calculating emotions
-        - Apple intends to equip the next Apple Watch with sensors that detect sleep apnea and blood-pressure rise
+        - Apple Watch offers notifications of possible sleep apnea (since 2024) and possible hypertension (since 2025)
         - As a future function of the Apple Watch series, the possibility of blood-pressure measurement using near-infrared spectroscopy has been discussed for some time
         - On the other hand, sleep apnea can be identified by analyzing elements such as blood oxygen concentration, activity level, respiration rate, snoring, and heart rate
 
@@ -9210,7 +9215,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - [https://sechack365.nict.go.jp/achievement/2020/pdf/2020_28.pdf](https://sechack365.nict.go.jp/achievement/2020/pdf/2020_28.pdf)
 28. Moss
     - Explanation
-      - Moss (Measure of Software Similarity) is used to detect cheating and plagiarism in programming assignments. It compares source code submitted by students with a database of other sources and can produce useful reports in only a few seconds
+      - Moss (Measure of Software Similarity) is used to detect cheating and plagiarism in programming assignments. It compares the source files that users submit with one another and reports pairs of programs with similar code
 29. Sider Scan
     - Reference
       - [https://qiita.com/official-columns/interview/202206-sider/](https://qiita.com/official-columns/interview/202206-sider/)
@@ -9239,7 +9244,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 35. Graph Neural Networks (GNNs)
     - Explanation
       - Represents ASTs and PDGs as graphs and analyzes them with neural networks
-36. OpenAI Codex and CodeBERT
+36. CodeBERT
     - Explanation
       - Performs multimodal embedding of natural language and source code and evaluates similarity between code and text
 37. Cosine similarity
@@ -9299,7 +9304,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
      - [http://depsy.org/](http://depsy.org/)
      - [https://deepwiki.com/ourresearch/depsy](https://deepwiki.com/ourresearch/depsy)
    - Explanation
-     - Software that calculates "impact of research software"
+     - Software that calculates "impact of research software" (development has ended)
      - A mechanism that collects not only paper citations but also mentions of software names in paper bodies, reuse from other software (dependencies), download counts, and so on, and allocates credit to packages and contributors (people)
 10. Gitee Index
     - Explanation
@@ -9328,7 +9333,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 
 13. OpenSSF Scorecard
     - Explanation
-      - Data source is the GitHub API
+      - Data sources include the GitHub API and the GitLab API
       - Data acquisition logic is also implemented
       - Software that calculates scores based on security indicators
       - Each check item is assigned a score from 0 to 10
@@ -9404,7 +9409,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
     - Explanation
       - A change-risk indicator combining complexity and uncovered rate
       - (CRAP(m)=CC²×U³+CC)
-41. SonarCloud
+41. SonarQube Cloud (formerly SonarCloud)
 42. Static analysis
     - Explanation
       - ESLint / Pylint / Checkstyle / PMD / Detekt / RuboCop / SpotBugs, and so on
@@ -9424,9 +9429,6 @@ A society in which everyone can live a highly satisfying life even if they stumb
 1. `Altmetrics`
    - Explanation
      - An indicator that calculates impact from reactions on SNS and so on
-     - Citation count per author
-     - Co-authorship network analysis
-     - Evaluates roles based on specific policies (for example, ICMJE or Contributor Roles Taxonomy (CRediT))
    - Tools
      1. `PyAltmetric`
         - A Python library that fetches `Altmetrics` data
@@ -9438,7 +9440,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
      - Contributor Roles Taxonomy
      - An international standard for clearly defining what role each participant played
      - The following are the 14 roles defined in CRediT:
-       1. **Conceptualization**: Origin of research or project ideas, methodology design
+       1. **Conceptualization**: Research or project ideas and setting of overall goals and aims
        2. **Data Curation**: Collection, organization, and maintenance of data
        3. **Formal Analysis**: Data analysis, application of statistical methods
        4. **Funding Acquisition**: Fundraising, securing research funds
@@ -9727,7 +9729,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
    - Explanation
      - An automated check tool provided by CNCF OSPO
      - Periodically scans repositories and outputs pass/fail and scores from perspectives such as **Documentation / License / Best practices / Security / Legal**
-7. CII Best Practices Badge (Linux Foundation)
+7. OpenSSF Best Practices Badge (formerly CII Best Practices Badge)
    - Explanation
      - Clearing more than 140 checklist items earns one of three badge levels — **Passing / Silver / Gold** — with signed releases and presence of vulnerability reporting processes among review targets
    - Reference
@@ -9780,7 +9782,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
     - Explanation
       - Gitcoin is a platform for financially supporting developers and contributors of open-source software
       - Has a quadratic-funding mechanism
-      - Bounty system
+      - Bounty system (now taken over by Buidlbox)
         - Rewards are set for specific tasks, and developers earn rewards by solving them
 21. Coordinape
     - Explanation
@@ -9798,7 +9800,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
     - Explanation
       - Colony provides a framework for DAOs to manage contribution and provide token rewards based on activity within a project
       - Members evaluate completion of tasks and deliverables
-      - Rewards are distributed in forms such as Colony tokens (CLNY)
+      - Rewards are distributed in tokens chosen by each DAO (CLNY is the token of the Colony Network itself)
 25. **Dework**
     - Explanation
       - Dework is a platform that manages tasks in DAOs and decentralized projects and provides contribution-based rewards
@@ -9806,7 +9808,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - Rewards set for each task are paid to contributors
 26. Karma
     - Explanation
-      - Karma is a mechanism that records DAO members' activity and contributions and uses them in evaluating rewards and roles
+      - Karma is a mechanism that records DAO members' activity and contributions and uses them in evaluating rewards and roles (the current official site presents it as software that supports running grants and similar programs)
 
 27. **GitInspector**
     - Explanation
@@ -9948,7 +9950,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - [https://www.reddit.com/r/rust/comments/1g49n8h/introducing_gitstatistic_a_simple_fast_git/](https://www.reddit.com/r/rust/comments/1g49n8h/introducing_gitstatistic_a_simple_fast_git/)
 54. GitClear Gallery
     - Explanation
-      - Screenshots and comparison tables for 40+ free tools
+      - Introduces the features and screenshots of eight free git statistics tools
     - Reference
       - [https://www.gitclear.com/gallery_of_free_git_stats_screenshots_examples](https://www.gitclear.com/gallery_of_free_git_stats_screenshots_examples)
 55. GrimoireLab
@@ -10029,7 +10031,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - [https://blog.frankzhao.cn/hypertrons_overview/ (archived)](https://web.archive.org/web/20251108040433/https://blog.frankzhao.cn/hypertrons_overview/)
 67. `amzn/oss-contribution-tracker`
     - Explanation
-      - Software that collects cross-OSS contribution data for specified members and displays it on a dashboard
+      - Software with which members of an organization record contributions to external OSS and CLAs and manage them in a list (development has ended)
     - Reference
       - [https://github.com/amzn/oss-contribution-tracker](https://github.com/amzn/oss-contribution-tracker)
 68. `adobe/oss-contributors`
@@ -10192,7 +10194,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
    - API of an international nonprofit organization that assigns and manages Digital Object Identifiers (DOIs) for scholarly publications (papers, datasets, and so on)
 2. Names mentioned in papers
 3. CRediT
-   - CRediT API
+   - CRediT role information included in paper metadata (Crossref, etc.)
    - Used for classifying author contributions
 4. PubMed
 5. Google Scholar
@@ -10587,7 +10589,7 @@ We want to draw on the methods below as references for the "right to non-interfe
    - Explanation
      - We want it to be completely loosely coupled with `points.freeism.app` and treated the same as an external e-commerce site
      - Shows examples of how points can be used
-     - Goods are listed and acquired using earned points
+     - Goods are listed, and earned points are used to acquire them
 6. External account integration service
    - Domain
      - [https://accounts.freeism.app/](https://accounts.freeism.app/)

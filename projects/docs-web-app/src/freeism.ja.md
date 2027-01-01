@@ -592,10 +592,10 @@ flowchart TB
 
 12. **マイナス評価**
     - マイナス影響になる行為を行ったときの評価結果のこと
-    - 評価軸によっては、マイナス評価になると、評価軸ポイントが没収される
+    - 評価軸によっては、評価軸ポイントが没収される場合もある（条件は「マイナス評価による罰金・罰則」を参照）
 
 13. **マイナス評価による罰金・罰則**
-    - 無料主義では、評価軸の方向性と逆行する場合は、マイナス評価になり、「ポイント付与」ではなく「ポイント没収」になります
+    - 無料主義では、評価軸の方向性と逆行する場合は、マイナス評価になります。過去にマイナス評価と判定された行動をした場合は、「ポイント没収」などの罰の対象になります
 
 14. **プロジェクト**
     - 現在の株式会社の代わりの仕組みのこと
@@ -1958,7 +1958,7 @@ flowchart TB
      - オークション(+即決価格) or 消費ありの先着順 or 消費なしの先着順
      - いったんは、「オークション(+即決価格)」のみ選択可能
   2. ポイント方式
-     - 預ける or 消費 or 消費なし
+     - 預ける or 消費 or 消費なし or 供給者などへ譲渡
      - いったんは、「消費」のみ選択可能
   3. 即決価格の扱い
      - 「即決価格」は、パッケージに含まれるすべての評価軸が「即決価格」を認める場合のみ使用できる
@@ -2733,8 +2733,8 @@ Points などの連携サービスは、この仕様に従って Accounts の情
        - タスク（タスク ID）ごとに貢献度を管理する場合では、どのタスク ID が評価済みかチェックする管理が大変
      - 解決策
        1. タスク実行時期で区切る
-          - タスク ID ごとに管理せず、3 か月や一ヶ月単位のタスク実行時期で貢献度を算出する
-          - 期間を区切らないと無限に何度も追加できてしまう
+          - タスク ID ごとに管理せず、一ヶ月単位のタスク実行時期で貢献度を算出する
+          - 期間を区切らないと、同じタスクに何度も二重に付与できてしまう
 
 - 「貢献評価を代用する仕組み」の類似度を算出する方法
   1. ベクトルのコサイン類似度
@@ -2788,6 +2788,7 @@ Points などの連携サービスは、この仕様に従って Accounts の情
   1. 消費
   2. 消費なし
   3. 一定期間預けて還元
+  4. 供給者などへ譲渡
 
 - **「消費」について**
   - 落札・取得の確定時に、当該分のポイントを保有から差し引く
@@ -2803,6 +2804,10 @@ Points などの連携サービスは、この仕様に従って Accounts の情
   - 評価軸（またはプラットフォーム）が定める**預け期間のあいだだけ**、当該分のポイントは再利用できない状態へ拘束する
   - 満了後は**保有を維持したまま、再び流通へ回せる**状態に戻る
   - 経済圏から恒久的になくなる「消費」とは別もの
+
+- **「供給者などへ譲渡」について**
+  - 落札・取得の確定時に、当該分のポイントを供給者などの他者へ渡す
+  - 渡したポイントは経済圏に残るので、恒久的になくなる「消費」とは別もの
 
 #### 購入方式
 
@@ -2837,7 +2842,7 @@ Points などの連携サービスは、この仕様に従って Accounts の情
 - **落札価格**
   - 「落札できなかった数量」（一部だけ落札できた人の、残りの希望数量も含む）の中で、「もっとも入札額が高い人」の中で「入札時期が一番早い」者を「ギリギリ落選者」と呼ぶ
   - 「ギリギリ落選者」よりも「入札日時が**前**の落札者」は、「ギリギリ落選者」と同じ額を支払う
-  - 「ギリギリ落選者」よりも「入札日時が**後**の落札者」は、「ギリギリ落選者」の入札額に評価軸が定める最小単位を 1 つだけ加算した額を支払う
+  - 「ギリギリ落選者」よりも「入札日時が**後**の落札者」は、「ギリギリ落選者」の入札額に評価軸が定める最小単位（複数の評価軸を組み合わせた入札では、割合どおりに分けられる最小の刻み）を 1 つだけ加算した額を支払う
   - 一部だけ落札できた「ギリギリ落選者」自身も、「ギリギリ落選者」の入札額と同じ額を支払う
   - 「落札できた人」は、上記に従い決定した**価格**を支払う
     - **支払うのは入札額ではない**
@@ -4499,7 +4504,7 @@ evaluation-criteria-s -->|"3"| contributor-u
 
 - **「答え」から外れているときの対処法**
   1. 解答から外れているときに、報酬を減らす調節が自動で行われるようにする
-     - 「信頼度が高い答え」×「乖離度合い」＝「報酬の増減」
+     - 「信頼度が高い答え」との「乖離度合い」から、「報酬の増減」を決める
      - 数値が`10`離れている場合は、「報酬の増減」は無し
      - それより近い場合は、報酬を 1.3 倍にする
      - それより遠い場合は、報酬を 0.8 倍にする
@@ -4783,7 +4788,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
        - 「所属する評価軸の仕組みごとに表示・非表示を変える仕組み」により、コンテンツや投稿自体は削除せずに、評価軸の仕組みに所属している思想性に合ったコンテンツを表示・非表示にする
      - 実現できること
        - ある界隈による勝手な意見でキャンセルされたり、ある思想により利害関係者に削除されることがなくなる
-       - 世界全体としてはどんな誹謗中傷も規制されないし削除されない。でも 一部の評価軸の仕組みでは非表示になるだけ
+       - 世界全体としてはどんな誹謗中傷も一律には規制されないし削除されない。でも、一部の評価軸の仕組みでは、非表示になったり、マイナス評価として罰の対象になったりする
 
 - **実現させるインセンティブ**
   1. 無料主義アプリの評価軸である「非干渉の権利」に貢献できるように、各評価軸が干渉しないインセンティブを働かせる
@@ -6594,7 +6599,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
       - iNaturalist によく似た eBird というアプリのコミュニティも、何百もの査読付き科学論文に貢献したデータベースを構築している。データの寄付においては、小さな貢献が大きなインパクトをもたらすのです
       - いま、データ保管先としての信頼性が高く、データの使用法に関する選択権を提供者が持つような、新しい組織を生み出そうとする動きがあちこちで現れている。たとえば、提供されたデータを活用する協同組合、シビックトラスト、オープンコレクティブといった新形態の組織だ
       - 2015 年にアップルは、任意でスマートフォンのデータを医療研究者に共有することを可能にするソフトウェアフレームワーク「ResearchKit」を発表した
-      - 非営利団体のモジラ財団は最近、Rally という名の新たなウェブサイトツールを発表したが、これを使えば Firefox のブラウザから直接、関心のある調査研究にデータを提供できる。つまり、提供者自身の選択権とコントロール権が中心に据えられているのです
+      - 非営利団体のモジラ財団は 2021 年に、Rally という名の新たなウェブサイトツールを発表したが、これを使えば Firefox のブラウザから直接、関心のある調査研究にデータを提供できた（現在は終了したと見られる）。つまり、提供者自身の選択権とコントロール権が中心に据えられていたのです
 
 28. The Graph
 
@@ -6676,7 +6681,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 38. `OpenSourceContributo.rs`
     - 説明
-      - ユーザーごとの GitHub への貢献を検索する検索エンジン
+      - ユーザーごとの GitHub への貢献を検索する検索エンジン（サイトは終了。コードは `tenex/opensourcecontributors` で公開）
       - ユーザー名を入れると、その人が**どの公開リポジトリにどんなイベントで貢献したか**を一覧化（Issues/PR/Push/コメント等のイベントベース）
 
 39. `apache/kibble`
@@ -7238,7 +7243,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
        - [https://signal.diamond.jp/articles/-/1324](https://signal.diamond.jp/articles/-/1324)
      - 説明
        - 誰もが高度なデータ分析を実現できる「datagusto」
-       - 「何時に架電すれば担当者につながるのか」「どのユーザーが解約しそうなのか」──“レシピ”と呼ばれるデータ分析テンプレートを利用するだけで、AI による未来の予測ができるデータ分析 AI ツールが「datagusto（データグスト）」だ
+       - 「何時に架電すれば担当者につながるのか」「どのユーザーが解約しそうなのか」──“レシピ”と呼ばれるデータ分析テンプレートを利用するだけで、AI による未来の予測ができるデータ分析 AI ツールが「datagusto（データグスト）」だった（現在の datagusto は AI エージェントの安全性を扱う製品）
 
 127. Federated Learning with PoW、Semantic Annotation
      - 参考
@@ -7821,7 +7826,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
        - [https://zenn.dev/mizuiro\_\_sakura/articles/7e8373a759ef1b](https://zenn.dev/mizuiro__sakura/articles/7e8373a759ef1b)
        - [https://www.aozora.gr.jp/](https://www.aozora.gr.jp/)
      - 説明
-       - 単語ごとに 48 感情の注釈があり、文の主感情の特定に使える
+       - 約 2,000 の表現に 49 分類の感情の注釈があり、文の主感情の特定に使える
        - メモ： 夏目漱石「こころ」× 青空文庫で試す想定
 
 38.  東北大： 日本語極性辞書（公開リソース）
@@ -7837,7 +7842,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
        1. Sentiment Analysis
           - ポジ／ネガ／ニュートラル分類（NLP）。幸福度寄りではポジティブ表現・主観的幸福感（SWB）・生活満足度キーワードを重視し、VADER・TextBlob 等も
        2. Lexicon-based Analysis
-          - 感情辞書（SentiWordNet、AFINN）。幸福度は ANEW、Hedonometer 等の「幸福指数」辞書
+          - 感情辞書（SentiWordNet、AFINN、EmoLex、LIWC）。幸福度は ANEW、Hedonometer 等の「幸福指数」辞書
        3. Machine Learning-based Analysis
           - SVM、ランダムフォレスト等の機械学習による感情分類。大規模なトレーニングデータが必要
        4. Deep Learning-based Analysis
@@ -7849,7 +7854,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
        7. Valence Arousal Dominance (VAD) Models
           - 評価・覚醒・支配の 3 次元で感情を分析し、テキストの微細な感情ニュアンスを捉える
        8. Emotion Annotated Corpus Analysis
-          - EmoLex、GoEmotions、LIWC 等の感情注釈コーパスによる感情予測。幸福感の注釈データセットでの分類にも
+          - GoEmotions 等の感情注釈コーパスによる感情予測。幸福感の注釈データセットでの分類にも
        9. Cognitive Appraisal Theory Analysis
           - 認知評価理論に基づき文章中の感情を構造的に評価。幸福に関する記述の特定にも
        10. Pragmatic Analysis / Hedonic Tone
@@ -8022,7 +8027,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
      - 参考
        - [https://www.techno-edge.net/article/2023/09/19/1944.html](https://www.techno-edge.net/article/2023/09/19/1944.html)
      - 説明
-       - Google Pixel Watch 2 は Fitbit のストレス管理や皮膚温センサ追加、緊急 SOS 機能も強化のうわさ
+       - Google Pixel Watch 2（2023 年 10 月発売）は、ストレス管理に使う皮膚電気活動（cEDA）センサーと皮膚温センサーを搭載
        - 金属部分への刻印には「IP68」や「Water Resistant 50m」「SPO2」に混じって「EDA」も確認できますが、おそらく Fitbit にあった皮膚電気活動（EDA）機能のこと。要は、ストレス管理や記録に使われるものです
        - Fitbit Sense 2 から引き継がれるもう 1 つの機能は、皮膚温センサーの追加。ユーザーは皮膚温を手動でチェックできるようになり、過去の測定記録は Fitbit モバイルアプリで確認できるそうです。Sense 2 は夜間の体温変化のみを追跡できるため、それを超えるものです
 
@@ -8210,7 +8215,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
      - 参考
        - [https://gigazine.net/news/20220929-amazon-halo-rise-bedside-sleep-tracker/](https://gigazine.net/news/20220929-amazon-halo-rise-bedside-sleep-tracker/)
      - 説明
-       - Amazon が現地時間の 2022 年 9 月 28 日、非接触型の睡眠トラッカー「**Halo Rise**」を発表しました。Halo Rise は体に装着するのではなくベッドの脇に設置するタイプの睡眠トラッカーであり、レーダーを使って寝ている人の動きや呼吸を検知し、臨床データで訓練された機械学習アルゴリズムに基づいて入眠のタイミングや睡眠段階を追跡するとのことです
+       - Amazon が現地時間の 2022 年 9 月 28 日、非接触型の睡眠トラッカー「**Halo Rise**」を発表しました。Halo Rise は体に装着するのではなくベッドの脇に設置するタイプの睡眠トラッカーであり、レーダーを使って寝ている人の動きや呼吸を検知し、臨床データで訓練された機械学習アルゴリズムに基づいて入眠のタイミングや睡眠段階を追跡するとのことです（2023 年 7 月末にサポート終了）
        - 周囲の明るさや室内温度、湿度といった睡眠に影響するデータも収集し、ユーザーに科学的裏付けのある睡眠アドバイスを提供する
 
 84.  感情の算出にアンケート調査を使う場合の懸念点
@@ -8501,8 +8506,8 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
      - 参考
        - [https://forbesjapan.com/articles/detail/48530/2/1/1](https://forbesjapan.com/articles/detail/48530/2/1/1)
      - 説明
-       - 2018 年の研究では、Face++や Microsoft AI などの顔認識技術が、応募者の感情や性格の特徴を分析できることがわかった
-       - でも注意点として、黒人男性には白人男性よりもネガティブな評価が多く割り当てられていた
+       - 2018 年の研究では、Face++や Microsoft の顔認識技術で NBA 選手の顔写真の感情を分析し、人種による偏りがあることがわかった
+       - 黒人の選手には、白人の選手よりもネガティブな感情が多く割り当てられていた
 
 118. 「充実した人生」を測る指標
 
@@ -8711,7 +8716,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
       - 説明
         - 近年、ヘルスケア関連の機能を強化するアップルが、「スリープマスク（sleep mask）」と呼ばれるデバイス向けの特許を取得したことが明るみに出た。タッチセンサーやオーディオセンサー、近接センサー、光学センサーなどの複数のセンサーが搭載され、目の筋肉の収縮を測定する筋肉活動センサーや、心電図センサー、脳波計センサーなどを用いて、健康状態を確認することが想定されている
         - また、睡眠中のユーザーの側頭部にかかる圧力を検出するセンサーや、湿度や温度を検出するセンサーを通じて、ベッドルームの状況を把握できる
-        - アップルは将来の AirPods に心拍数や体温の測定機能を盛り込むと予想されている
+        - 2025 年の AirPods Pro 3 には、心拍数の測定機能が入った
 
 144.  痛みの指標
       - 参考
@@ -9033,7 +9038,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
         - [https://forbesjapan.com/articles/detail/67114](https://forbesjapan.com/articles/detail/67114)
       - 説明
         - 感情の算出の参考にしたい
-        - 睡眠時無呼吸症候群と血圧上昇を検知するセンサーを次期 Apple Watch に搭載するつもりだという
+        - Apple Watch には、睡眠時無呼吸の兆候の通知（2024 年〜）と高血圧の兆候の通知（2025 年〜）がある
         - Apple Watch シリーズの将来的な機能として、近赤外線分光法を用いた血圧測定の可能性が以前から議論されてきた
         - 一方、睡眠時無呼吸症候群は血中酸素濃度、運動量、呼吸数、いびき、心拍数などの要素を分析することで特定できる
 
@@ -9200,7 +9205,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
       - [https://sechack365.nict.go.jp/achievement/2020/pdf/2020_28.pdf](https://sechack365.nict.go.jp/achievement/2020/pdf/2020_28.pdf)
 28. Moss
     - 説明
-      - Moss（ソフトウェア類似性の尺度）は、プログラミング課題における不正行為や盗作を検出するために使用されます。学生が提出したソースコードを他のソースのデータベースと比較し、わずか数秒で有用なレポートを作成できます
+      - Moss（ソフトウェア類似性の尺度）は、プログラミング課題における不正行為や盗作を検出するために使用されます。利用者が送ったソースコードどうしを比較し、似たコードを持つプログラムの組をレポートで示します
 29. Sider Scan
     - 参考
       - [https://qiita.com/official-columns/interview/202206-sider/](https://qiita.com/official-columns/interview/202206-sider/)
@@ -9229,7 +9234,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 35. Graph Neural Networks (GNNs)
     - 説明
       - AST や PDG をグラフとして表現し、それをニューラルネットワークで解析
-36. OpenAI Codex や CodeBERT
+36. CodeBERT
     - 説明
       - 自然言語とソースコードのマルチモーダル埋め込みを行い、コードとテキスト間の類似性を評価
 37. コサイン類似度
@@ -9289,7 +9294,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
      - [http://depsy.org/](http://depsy.org/)
      - [https://deepwiki.com/ourresearch/depsy](https://deepwiki.com/ourresearch/depsy)
    - 説明
-     - 「研究ソフトウェアの影響力」を算出するソフトウェア
+     - 「研究ソフトウェアの影響力」を算出するソフトウェア（開発は終了）
      - 論文の被引用だけでなく、論文本文中でのソフト名の言及や他ソフトからの再利用（依存関係）、ダウンロード数などを集めて、パッケージと貢献者（人）にクレジットを割り振る仕組み
 10. Gitee Index
     - 説明
@@ -9318,7 +9323,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 13. OpenSSF Scorecard
     - 説明
-      - データ取得元は、GitHub API
+      - データ取得元は、GitHub API や GitLab API など
       - データ取得ロジックも実装されている
       - セキュリティ指標に基づいてスコアを算出するソフトウェア
       - 各チェック項目には 0～10 のスコアが付与される
@@ -9394,7 +9399,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
     - 説明
       - 複雑度と未カバー率を組み合わせた変更リスク指標
       - （CRAP(m)=CC²×U³+CC）
-41. SonarCloud
+41. SonarQube Cloud（旧 SonarCloud）
 42. 静的解析
     - 説明
       - ESLint / Pylint / Checkstyle / PMD / Detekt / RuboCop / SpotBugs など
@@ -9414,9 +9419,6 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 1. `Altmetrics`
    - 説明
      - SNS などの反応から影響度を算出する指標
-     - 著者ごとの引用数
-     - 共著ネットワーク分析
-     - 特定のポリシー（例： ICMJE や Contributor Roles Taxonomy (CRediT)）に基づいて役割を評価
    - ツール
      1. `PyAltmetric`
         - `Altmetrics`のデータを取得する Python ライブラリ
@@ -9428,7 +9430,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
      - Contributor Roles Taxonomy
      - 各参加者がどのような役割を果たしたのかを明確に定義するための国際的な基準
      - 以下が CRediT で定義される 14 の役割です：
-       1. **Conceptualization**: 研究やプロジェクトのアイデアの出発点、方法論設計
+       1. **Conceptualization**: 研究やプロジェクトのアイデア、全体の目標・目的の設定
        2. **Data Curation**: データの収集、整理、メンテナンス
        3. **Formal Analysis**: データ解析、統計手法の適用
        4. **Funding Acquisition**: 資金調達、研究資金の確保
@@ -9716,7 +9718,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
    - 説明
      - CNCF の OSPO が提供する自動チェックツール
      - リポジトリを定期スキャンし、**Documentation／License／Best practices／Security／Legal**といった観点で合否・スコアを出します
-7. CII Best Practices Badge（Linux Foundation）
+7. OpenSSF Best Practices Badge（旧 CII Best Practices Badge）
    - 説明
      - 140 項目超のチェックリストをクリアすると **Passing / Silver / Gold** の 3 段階バッジを取得でき、署名付きリリースや脆弱性報告プロセスの有無が審査対象です
    - 参考
@@ -9769,7 +9771,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
     - 説明
       - Gitcoin は、オープンソースソフトウェアの開発者や貢献者を資金的に支援するためのプラットフォーム
       - クワドラティックファンディングの仕組みがある
-      - バウンティ制度
+      - バウンティ制度（現在は Buidlbox へ引き継ぎ）
         - 特定のタスクに報酬が設定され、開発者がそれを解決することで報酬を獲得
 21. Coordinape
     - 説明
@@ -9787,7 +9789,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
     - 説明
       - Colony は、DAO が貢献を管理し、プロジェクト内の活動に基づいてトークン報酬を提供するためのフレームワークを提供します
       - タスクの完了や成果物に対してメンバーが評価を行う
-      - 報酬は Colony トークン（CLNY）などの形式で分配
+      - 報酬は各 DAO が選んだトークンなどで分配（CLNY は Colony Network 自体のトークン）
 25. **Dework**
     - 説明
       - Dework は、DAO や分散型プロジェクトでのタスク管理を行い、貢献に基づく報酬を提供するプラットフォームです
@@ -9795,7 +9797,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
       - 各タスクに設定された報酬が貢献者に支払われる
 26. Karma
     - 説明
-      - Karma は、DAO メンバーの活動や貢献を記録し、報酬や役職の評価に活用する仕組みです
+      - Karma は、DAO メンバーの活動や貢献を記録し、報酬や役職の評価に活用する仕組みです（現在の公式サイトでは、助成金の運営などを支援するソフトウェアとして案内されています）
 
 27. **GitInspector**
     - 説明
@@ -9937,7 +9939,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
       - [https://www.reddit.com/r/rust/comments/1g49n8h/introducing_gitstatistic_a_simple_fast_git/](https://www.reddit.com/r/rust/comments/1g49n8h/introducing_gitstatistic_a_simple_fast_git/)
 54. GitClear Gallery
     - 説明
-      - 40 以上の無償ツールのスクリーンショット＆比較表
+      - 無償の git 統計ツール 8 個の特徴とスクリーンショットの紹介
     - 参考
       - [https://www.gitclear.com/gallery_of_free_git_stats_screenshots_examples](https://www.gitclear.com/gallery_of_free_git_stats_screenshots_examples)
 55. GrimoireLab
@@ -10018,7 +10020,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
       - [https://blog.frankzhao.cn/hypertrons_overview/（アーカイブ）](https://web.archive.org/web/20251108040433/https://blog.frankzhao.cn/hypertrons_overview/)
 67. `amzn/oss-contribution-tracker`
     - 説明
-      - 指定したメンバーの OSS 横断的に貢献したデータを収集して dashboard に表示するソフトウェア
+      - 組織のメンバーが社外の OSS への貢献と CLA を記録し、一覧で管理するソフトウェア（開発は終了）
     - 参考
       - [https://github.com/amzn/oss-contribution-tracker](https://github.com/amzn/oss-contribution-tracker)
 68. `adobe/oss-contributors`
@@ -10181,7 +10183,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
    - 学術出版物（論文、データセット等）にデジタルオブジェクト識別子（DOI）を付与・管理する国際的な非営利組織の API
 2. 論文の中で言及されている名前
 3. CRediT
-   - CRediT API
+   - 論文のメタデータに含まれる CRediT の役割情報（Crossref など）
    - 著者の貢献分類に活用
 4. PubMed
 5. Google Scholar
@@ -10575,7 +10577,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
    - 説明
      - 完全に`points.freeism.app`とは疎結合で、外部 EC と同じ扱いにしたい
      - ポイントの使い道の例を示す
-     - 得たポイントを使用して商材の出品・獲得を行う
+     - 商材を出品し、得たポイントを使用して獲得する
 6. 外部アカウントの統合サービス
    - ドメイン
      - [https://accounts.freeism.app/](https://accounts.freeism.app/)
