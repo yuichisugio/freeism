@@ -46,21 +46,21 @@
         "ja": "ログインする",
         "en": "Log in"
       },
-      "command": "gh auth login && export GITHUB_TOKEN=$(gh auth token)"
+      "command": "gh auth login"
     },
     {
       "name": {
         "ja": "対象を用意する",
         "en": "Set the target"
       },
-      "command": "echo '{\"name\":\"hono\",\"repositories\":[\"honojs/hono\"],\"packages\":[\"npm:hono\",\"jsr:@hono/hono\"]}' > target.json"
+      "command": "echo '{\"name\":\"hono\",\"repositories\":[\"honojs/hono\"],\"packages\":[\"npm:hono\"]}' > target.json"
     },
     {
       "name": {
         "ja": "依存とスター数を集める",
         "en": "Collect the dependencies and the stars"
       },
-      "command": "node src/infra/github-dependencies/fetch.ts --target target.json"
+      "command": "GITHUB_TOKEN=\"$(gh auth token)\" node src/infra/github-dependencies/fetch.ts --target target.json"
     },
     {
       "name": {
@@ -88,7 +88,7 @@
         "ja": "分ける",
         "en": "Divide"
       },
-      "command": "node src/software-dependencies/main.ts --points src/github-oss-contrib/results/{result folder}/result.json --weights weights.json"
+      "command": "node src/software-dependencies/main.ts --points \"$(ls -d src/github-oss-contrib/results/* | tail -1)/result.json\" --weights weights.json"
     }
   ],
   "rules": [

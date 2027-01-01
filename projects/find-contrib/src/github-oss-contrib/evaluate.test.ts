@@ -49,6 +49,10 @@ describe("evaluateLibrary", () => {
     });
   });
 
+  it("同じパッケージを2回書いても、1回だけ足す", () => {
+    expect(evaluate(["npm:hono", "npm:hono"], [])).toMatchObject({ usage: 1, points: 50 });
+  });
+
   it("packagesが空なら、ダウンロード数を読まずに、スター数だけで点を付ける", () => {
     const result = evaluateLibrary({
       database: join(directory, "none.db"),

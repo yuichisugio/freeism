@@ -44,8 +44,8 @@ export function evaluateLibrary({
   target: Target;
   repositories: { name: string; stars: number }[];
 }): LibraryResult {
-  const downloads =
-    target.packages.length > 0 ? readDownloads(database, target.packages, month) : [];
+  const names = [...new Set(target.packages)];
+  const downloads = names.length > 0 ? readDownloads(database, names, month) : [];
   const packages = downloads.map((one) => ({ ...one, baseline: baselineOf(one.package) }));
   const stars = Math.max(0, ...repositories.map((repository) => repository.stars));
   const { usage, points } = libraryScore({ packages, stars });

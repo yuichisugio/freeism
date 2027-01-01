@@ -20,7 +20,7 @@
 1. 対象のファイル（`target.json`）を書く。
 
    ```json
-   { "name": "hono", "repositories": ["honojs/hono"], "packages": ["npm:hono", "jsr:@hono/hono"] }
+   { "name": "hono", "repositories": ["honojs/hono"], "packages": ["npm:hono"] }
    ```
 
 2. スター数とダウンロード数を取得する。
@@ -63,7 +63,9 @@
 
 - `recent`と`average`は、取得した時点の値を、指定した月の値とみなす。
 - 累計の1か月の平均は、累計を、最初に公開してから取得するまでの月数で割る。公開から1か月に満たなければ、1か月とする。
+- 指定した月の合計を読む管理ツールは、月が終わって1日たってから読める。最後の日の数が、翌日に公開されるため。CRANは、さらに遅れることがある。
 - PyPIは180日、crates.ioとJSRは90日より前を読めない。指定した月の全体を読めなければ、エラーで終わる。
+- 同じパッケージは、2回書いても1回だけ数える。
 - 見つからないパッケージがあれば、名前を表示してエラーで終わる。
 
 ## 式
@@ -74,7 +76,7 @@
 ```
 
 - 満点と基準値は、`config.json`。`downloads`の`max`と`baselines`、`stars`の`max`と`half`。
-- スター数は、`repositories`の中でいちばん多いものとする。
+- スター数は、`repositories`の中でいちばん多いものとする。評価する月が終わってから取得したものだけを使う。
 - `packages`が空なら、スター数だけで点を付ける。
 
 ## 出力
@@ -86,12 +88,11 @@
   "name": "hono",
   "month": "2026-11",
   "repositories": ["honojs/hono"],
-  "points": 122.931831,
-  "usage": 463.563475,
+  "points": 122.931082,
+  "usage": 461.953725,
   "stars": 33777,
   "packages": [
-    { "package": "npm:hono", "downloads": 461953725, "basis": "month", "baseline": 1000000 },
-    { "package": "jsr:@hono/hono", "downloads": 160975, "basis": "month", "baseline": 100000 }
+    { "package": "npm:hono", "downloads": 461953725, "basis": "month", "baseline": 1000000 }
   ]
 }
 ```

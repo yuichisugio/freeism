@@ -5,8 +5,10 @@
  * @see ../../docs/specification/v0.3/main.ja.md 「ライブラリの点」
  * @see ./score.test.ts
  */
-import { degree, trimError } from "../calc-contrib/common/score.ts";
 import config from "./config.json" with { type: "json" };
+
+/** 足し算の誤差を、小数第6位で丸めて落とす。 */
+const trimError = (value: number) => Math.round(value * 1e6) / 1e6;
 
 /**
  * パッケージごとの月のダウンロード数と基準値、スター数から、点と内訳を返す。
@@ -23,7 +25,7 @@ export function libraryScore({
     packages.reduce((total, { downloads, baseline }) => total + downloads / baseline, 0),
   );
   // 使われ方は基準値で割ってあるため、1で点が半分になる。
-  const downloadPoints = config.downloads.max * degree(usage, 1);
-  const starPoints = config.stars.max * degree(stars, config.stars.half);
+  const downloadPoints = (config.downloads.max * usage) / (usage + 1);
+  const starPoints = (config.stars.max * stars) / (stars + config.stars.half);
   return { usage, downloadPoints, starPoints, points: trimError(downloadPoints + starPoints) };
 }

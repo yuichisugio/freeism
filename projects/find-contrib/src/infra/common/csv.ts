@@ -1,9 +1,32 @@
 /**
- * 取得済みのCSVを、少しずつ読む。
+ * CSVの値を書き、取得済みのCSVを少しずつ読む。
  *
  * @see ./csv.test.ts
  */
 import { createReadStream } from "node:fs";
+
+// --------------------------------------------------
+// 書く
+// --------------------------------------------------
+
+/** 値を二重引用符で囲む。 */
+export const quote = (value: string) => `"${value.replaceAll('"', '""')}"`;
+
+/** 区切りの文字や改行のある値だけを囲む。 */
+export const quoteIfNeeded = (value: string) => (/[",\r\n]/.test(value) ? quote(value) : value);
+
+/**
+ * 表計算ソフトが計算式として読む名前は、先頭に「'」を付ける。
+ * 名前は、他人が自由に付けられるため。
+ */
+const asText = (name: string) => (/^[=+\-@\t\r\n]/.test(name) ? `'${name}` : name);
+
+/** 他人が付けた名前を、CSVの1つの値にする。 */
+export const textField = (name: string) => quoteIfNeeded(asText(name));
+
+// --------------------------------------------------
+// 読む
+// --------------------------------------------------
 
 /**
  * CSVを1行ずつ、見出しを項目の名前にして返す。

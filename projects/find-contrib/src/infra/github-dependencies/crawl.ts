@@ -79,6 +79,8 @@ export async function crawlGithubDependencies({
   }
 
   if (missing.length > 0) {
-    throw new CommandError(`見つからないリポジトリがあります: ${missing.join("、")}`);
+    throw new CommandError(
+      `見つからないか、このトークンで見られないリポジトリがあります: ${missing.join("、")}`,
+    );
   }
 }

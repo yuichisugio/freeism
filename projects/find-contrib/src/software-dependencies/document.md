@@ -8,6 +8,7 @@
 ## 必要なもの
 
 - Node.js 22.23以上
+- 環境変数の`GITHUB_TOKEN`。依存の取得に使う。権限は要らない。`gh`を使っていれば、`export GITHUB_TOKEN=$(gh auth token)`で渡せる
 - `src/infra/github-dependencies`で取得した`github-dependencies.db`
 - `src/github-oss-contrib`が出した`result.json`
 

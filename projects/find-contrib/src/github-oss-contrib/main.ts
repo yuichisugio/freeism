@@ -36,7 +36,7 @@ await runCommand(async () => {
     target,
     repositories:
       target.repositories.length > 0
-        ? readRepositories(databasePath("github-dependencies"), target)
+        ? readRepositories(databasePath("github-dependencies"), target, values.month)
         : [],
   });
 

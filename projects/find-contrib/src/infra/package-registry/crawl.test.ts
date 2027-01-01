@@ -185,6 +185,11 @@ describe("指定した月を読めない管理ツール", () => {
     await expect(read("pub:http", answers)).resolves.toEqual({ downloads: 55, basis: "recent" });
   });
 
+  it("pub.devに公開したばかりで、数がまだなければ、0とする", async () => {
+    const answers = { "https://pub.dev/api/packages/new/score": { downloadCount30Days: null } };
+    await expect(read("pub:new", answers)).resolves.toEqual({ downloads: 0, basis: "recent" });
+  });
+
   it("Hexは、直近90日の数を3で割る", async () => {
     const answers = { "https://hex.pm/api/packages/jason": { downloads: { recent: 100 } } };
     await expect(read("hex:jason", answers)).resolves.toEqual({ downloads: 33, basis: "recent" });
@@ -323,8 +328,26 @@ describe("エラー", () => {
     ["pypi", "requests", "2027-05-05"],
   ])("%sは、月の全体を読めなければエラーにする", async (registry, name, today) => {
     await expect(crawl([`${registry}:${name}`], {}, { now: new Date(today) })).rejects.toThrow(
-      /2026-11の全体を読めません/,
+      `${registry}:${name}の2026-11の全体を読めません`,
     );
+  });
+
+  it.each(["npm", "jsr", "pypi", "crates", "packagist", "cran"])(
+    "%sは、月が終わって1日たつまで、最後の日の数がそろわないため、エラーにする",
+    async (registry) => {
+      const now = new Date("2026-12-01T23:59:59Z");
+      await expect(crawl([`${registry}:@scope/name`], {}, { now })).rejects.toThrow(
+        /2026-11の最後の日の数は、まだそろっていないことがあります.*2026-12-02/,
+      );
+    },
+  );
+
+  it("直近の値と累計を読む管理ツールは、月が終わった日から読める", async () => {
+    const answers = { "https://pub.dev/api/packages/http/score": { downloadCount30Days: 55 } };
+    const now = new Date("2026-12-01T00:00:00Z");
+    await expect(crawl(["pub:http"], answers, { now })).resolves.toMatchObject({
+      rows: [{ downloads: 55 }],
+    });
   });
 });
 

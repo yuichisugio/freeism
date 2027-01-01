@@ -4,7 +4,7 @@
  * @see ../../../docs/specification/v0.3/main.ja.md 「出力」
  * @see ./csv.test.ts
  */
-import { textField } from "../common/csv.ts";
+import { textField } from "../../infra/common/csv.ts";
 import { rank } from "../common/ranking.ts";
 import type { ExtensionContribution } from "./evaluate.ts";
 

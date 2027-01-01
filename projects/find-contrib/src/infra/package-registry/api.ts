@@ -6,7 +6,7 @@
  */
 import type { Client } from "../common/client.ts";
 import { CommandError } from "../common/command.ts";
-import { daysInMonths } from "../common/period.ts";
+import { daysInMonths, nextMonth } from "../common/period.ts";
 
 export type Downloads = {
   downloads: number;
@@ -46,22 +46,49 @@ function average(total: number, firstPublished: string, now: Date): Downloads {
   return { downloads: Math.round(total / Math.max(months, 1)), basis: "average" };
 }
 
-/**
- * 直近のdays日分しか読めないAPIで、monthの全体を読めなければ、エラーを投げる。
- * 新しいパッケージは応答の始めの日が遅いため、応答ではなく今の日付で確かめる。
- */
-function requireWholeMonth(month: string, days: number, now: Date): void {
-  const oldest = new Date(now.getTime() - days * DAY_MS).toISOString().slice(0, 10);
-  if (`${month}-01` < oldest) {
-    throw new CommandError(
-      `${month}の全体を読めません。この管理ツールで読めるのは、${oldest}以降だけです。`,
-    );
-  }
-}
-
 // --------------------------------------------------
 // 指定した月を読める管理ツール
 // --------------------------------------------------
+
+/**
+ * 指定した月を読める管理ツールで、今日からさかのぼって読める日数。
+ * 制限がなければnull。
+ */
+const READABLE_DAYS: Record<string, number | null> = {
+  npm: null,
+  jsr: 89,
+  pypi: 180,
+  crates: 89,
+  packagist: null,
+  cran: null,
+};
+
+/**
+ * 指定した月を読める管理ツールで、monthの全体を読めなければ、エラーを投げる。
+ * 前の日の数は、翌日に少しずつ公開され、公開の前は0件と区別できない。
+ * 新しいパッケージは応答の始めの日が遅いため、応答ではなく今の日付で確かめる。
+ */
+export function requireWholeMonth(
+  { registry, label }: { registry: string; label: string },
+  month: string,
+  now: Date,
+): void {
+  const days = READABLE_DAYS[registry];
+  if (days === undefined) return;
+  const ready = `${nextMonth(month)}-02`;
+  if (now.toISOString() < ready) {
+    throw new CommandError(
+      `${label}の${month}の最後の日の数は、まだそろっていないことがあります。${ready}（UTC）以降に読んでください。`,
+    );
+  }
+  if (days === null) return;
+  const oldest = new Date(now.getTime() - days * DAY_MS).toISOString().slice(0, 10);
+  if (`${month}-01` < oldest) {
+    throw new CommandError(
+      `${label}の${month}の全体を読めません。この管理ツールで読めるのは、${oldest}以降だけです。`,
+    );
+  }
+}
 
 const npm: Read = async ({ client, name, month }) => {
   const days = daysInMonths(month, month);
@@ -71,9 +98,7 @@ const npm: Read = async ({ client, name, month }) => {
   return found && monthTotal(found.downloads);
 };
 
-const jsr: Read = async ({ client, name, month, now }) => {
-  // 今日を含めて90日分を返す。
-  requireWholeMonth(month, 89, now);
+const jsr: Read = async ({ client, name, month }) => {
   const [, scope, packageName] = /^@([^/]+)\/([^/]+)$/.exec(name) ?? [];
   if (!scope) return undefined;
   const found = await client.json<{ total: { timeBucket: string; count: number }[] }>(
@@ -83,8 +108,7 @@ const jsr: Read = async ({ client, name, month, now }) => {
   return days && monthTotal(sumMonth(days, month));
 };
 
-const pypi: Read = async ({ client, name, month, now }) => {
-  requireWholeMonth(month, 180, now);
+const pypi: Read = async ({ client, name, month }) => {
   // 大文字を含む名前には404を返す。
   const found = await client.json<{ data: Day[] }>(
     `https://pypistats.org/api/packages/${name.toLowerCase()}/overall?mirrors=false`,
@@ -92,8 +116,7 @@ const pypi: Read = async ({ client, name, month, now }) => {
   return found && monthTotal(sumMonth(found.data, month));
 };
 
-const crates: Read = async ({ client, name, month, now }) => {
-  requireWholeMonth(month, 89, now);
+const crates: Read = async ({ client, name, month }) => {
   const found = await client.json<{
     version_downloads: Day[];
     meta: { extra_downloads: Day[] };
@@ -152,10 +175,11 @@ const homebrew: Read = async ({ client, name }) => {
 };
 
 const pub: Read = async ({ client, name }) => {
-  const found = await client.json<{ downloadCount30Days: number }>(
+  // 公開したばかりのパッケージには、nullを返す。
+  const found = await client.json<{ downloadCount30Days: number | null }>(
     `https://pub.dev/api/packages/${name}/score`,
   );
-  return found && recent(found.downloadCount30Days);
+  return found && recent(found.downloadCount30Days ?? 0);
 };
 
 const hex: Read = async ({ client, name }) => {

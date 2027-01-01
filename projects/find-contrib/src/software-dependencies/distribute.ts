@@ -1,6 +1,5 @@
 /**
  * ライブラリの点を、本体と依存先に分ける。
- * サイトも読み込むため、ファイルとデータベースを読まない。
  *
  * @see ../../docs/specification/v0.3/main.ja.md 「ライブラリの点」
  * @see ./distribute.test.ts

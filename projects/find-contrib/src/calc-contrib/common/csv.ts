@@ -4,28 +4,14 @@
  * @see ../../../docs/specification/v0.3/main.ja.md 「出力」「Pointsに登録するCSV」
  * @see ./csv.test.ts
  */
+import { quote, quoteIfNeeded, textField } from "../../infra/common/csv.ts";
 import { accountKey, type Contribution } from "./contribution.ts";
 import type { RankedPerson } from "./ranking.ts";
 import { trimError } from "./score.ts";
 
-/** 値を二重引用符で囲む。 */
-const quote = (value: string) => `"${value.replaceAll('"', '""')}"`;
-
 // --------------------------------------------------
 // ranking.csv
 // --------------------------------------------------
-
-/** 区切りの文字や改行のある値だけを囲む。 */
-const field = (value: string) => (/[",\r\n]/.test(value) ? quote(value) : value);
-
-/**
- * 表計算ソフトが計算式として読む名前は、先頭に「'」を付ける。
- * 名前は、他人が自由に付けられるため。
- */
-const asText = (name: string) => (/^[=+\-@\t\r\n]/.test(name) ? `'${name}` : name);
-
-/** 他人が付けた名前を、CSVの1つの値にする。 */
-export const textField = (name: string) => field(asText(name));
 
 /**
  * 点を、小数第1位まで表示する。
@@ -50,7 +36,7 @@ export function rankingCsv(people: RankedPerson[], kinds: string[]): string {
       const total = person.kinds.get(kind) ?? { points: 0, count: 0 };
       return [pointsField(total.points), total.count];
     }),
-    field(person.url),
+    quoteIfNeeded(person.url),
   ]);
   return [header, ...rows].map((row) => `${row.join(",")}\n`).join("");
 }

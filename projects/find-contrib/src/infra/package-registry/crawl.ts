@@ -10,7 +10,7 @@ import type { Client } from "../common/client.ts";
 import { CommandError } from "../common/command.ts";
 import { upsert } from "../common/database.ts";
 import { checkFailures, runUnits, unreadNamed } from "../common/units.ts";
-import { type Downloads, REGISTRIES } from "./api.ts";
+import { type Downloads, REGISTRIES, requireWholeMonth } from "./api.ts";
 
 /**
  * {管理ツール}:{名前}を分ける。
@@ -64,6 +64,7 @@ export async function crawlDownloads({
     now,
     fetch: async (unit) => {
       const { registry, name } = parsed.get(unit.name)!;
+      requireWholeMonth({ registry, label: unit.name }, month, now());
       const found = await REGISTRIES[registry]!({
         client: clientOf(registry),
         name,

@@ -53,7 +53,7 @@ The ranking and the CSV for Points are written to `src/calc-contrib/code-github/
 Score a library itself, and divide the score among the libraries it depends on.
 
 ```shell
-echo '{"name":"hono","repositories":["honojs/hono"],"packages":["npm:hono","jsr:@hono/hono"]}' > target.json
+echo '{"name":"hono","repositories":["honojs/hono"],"packages":["npm:hono"]}' > target.json
 echo '{"own":0.5,"weights":{"evanw/esbuild":3}}' > weights.json
 node src/infra/github-dependencies/fetch.ts --target target.json
 node src/infra/package-registry/fetch.ts --month 2026-11 --target target.json

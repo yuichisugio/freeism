@@ -51,7 +51,7 @@ node src/calc-contrib/code-github/main.ts --month 2026-11 --target target.json
 ライブラリそのものに点を付け、依存しているライブラリへ分ける。
 
 ```shell
-echo '{"name":"hono","repositories":["honojs/hono"],"packages":["npm:hono","jsr:@hono/hono"]}' > target.json
+echo '{"name":"hono","repositories":["honojs/hono"],"packages":["npm:hono"]}' > target.json
 echo '{"own":0.5,"weights":{"evanw/esbuild":3}}' > weights.json
 node src/infra/github-dependencies/fetch.ts --target target.json
 node src/infra/package-registry/fetch.ts --month 2026-11 --target target.json

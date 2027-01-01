@@ -74,9 +74,9 @@ describe("crawlGithubDependencies", () => {
       }),
     ]);
 
-    expect(readRepositories(database, target({ repositories: ["honojs/hono"] }))).toEqual([
-      { name: "honojs/hono", stars: 100 },
-    ]);
+    expect(
+      readRepositories(database, target({ repositories: ["honojs/hono"] }), "2026-11"),
+    ).toEqual([{ name: "honojs/hono", stars: 100 }]);
     expect(saved()).toEqual([
       "Cargo.toml crates:serde serde-rs/serde",
       "package.json npm:esbuild evanw/esbuild",
@@ -130,7 +130,7 @@ describe("crawlGithubDependencies", () => {
     await crawl([{ ...hono({}), oldName: "yusukebe/hono" }], { names: ["yusukebe/hono"] });
 
     for (const name of ["yusukebe/hono", "honojs/hono"]) {
-      expect(readRepositories(database, target({ repositories: [name] }))).toEqual([
+      expect(readRepositories(database, target({ repositories: [name] }), "2026-11")).toEqual([
         { name: "honojs/hono", stars: 100 },
       ]);
     }
@@ -151,9 +151,9 @@ describe("crawlGithubDependencies", () => {
     });
 
     expect(saved()).toEqual(["package.json npm:new null"]);
-    expect(readRepositories(database, target({ repositories: ["honojs/hono"] }))[0]!.stars).toBe(
-      200,
-    );
+    expect(
+      readRepositories(database, target({ repositories: ["honojs/hono"] }), "2026-11")[0]!.stars,
+    ).toBe(200);
   });
 
   it("見つからないリポジトリがあれば、ほかを保存してから、名前を示すエラーを投げる", async () => {
@@ -161,6 +161,8 @@ describe("crawlGithubDependencies", () => {
 
     await expect(run).rejects.toThrow(CommandError);
     await expect(run).rejects.toThrow(/no\/such、no\/other/);
-    expect(readRepositories(database, target({ repositories: ["honojs/hono"] }))).toHaveLength(1);
+    expect(
+      readRepositories(database, target({ repositories: ["honojs/hono"] }), "2026-11"),
+    ).toHaveLength(1);
   });
 });
