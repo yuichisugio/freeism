@@ -12,7 +12,9 @@
   - Stack Overflowの質問と回答
   - Open Collectiveの寄付と、寄付先の管理者
   - Chromeウェブストアのアイテム
-  - GitHubのPR、レビュー、Issue、Discussionの回答、コミットと、公開された脆弱性の報告
+  - GitHubのPR、Issue、Discussion、コミット、リリースなどの活動と、公開された脆弱性の報告
+  - GitHub Sponsorsの支援
+  - ライブラリのスター数、直接の依存、13のパッケージの管理ツールのダウンロード数
 
 ## 必要なもの
 
@@ -39,6 +41,8 @@
    - Open Collective：月ごとに読める。1か月分は約5分、全期間は3〜4時間かかる。`--target`を付けると、`openCollective`の寄付先だけを読む。1つの寄付先の1か月分なら、約10秒で終わる。
    - Chromeウェブストア：最初は`--all`で読む。`--target`を付けると、`chromeExtensions`の拡張機能だけを読む。拡張機能の公開者として登録している人は、動かす前にデベロッパー契約の4.4.2を確かめる。
    - GitHub：`--target`を付けると、`repositories`と`translations`のリポジトリだけを読む。Honoなら、1か月分は約15秒、全期間は約2分かかる。`--min-stars`を付けると、その数以上のスターが付いたすべてのリポジトリを読む。時間は[スター数ごとの目安](../../docs/specification/v0.3/main.ja.md#スター数ごとの目安)を見て、大きい数から始める。
+   - GitHub Sponsors：`--target`を付けると、`repositories`の所有者と、リポジトリが載せている支援先を読む。付けなければ、支援を受け取れるすべてのアカウントを読む。毎月1回動かす。終わった支援は、いつまで続いたかが分からないため。
+   - スター数と依存、ダウンロード数：[ライブラリの点](../github-oss-contrib/document.md)に使う。`--target`は必須。
    - GitHubの脆弱性の報告：引数はない。いつも全件を読み、約12分かかる。
 
    ```shell
@@ -56,6 +60,9 @@
    node src/infra/github/fetch.ts --month 2026-11 --target target.json
    node src/infra/github/fetch.ts --month 2026-11 --min-stars 100000
    node src/infra/github/fetch-advisories.ts
+   node src/infra/github-sponsors/fetch.ts --target target.json
+   node src/infra/github-dependencies/fetch.ts --target target.json
+   node src/infra/package-registry/fetch.ts --month 2026-11 --target target.json
    ```
 
 2. 記事には、はてなブックマークの件数も取得する。記事の取得が終わってから動かす。dev.toのタグだけを取得したときは、同じ`--target`を付ける。
@@ -74,9 +81,11 @@
    - [Open Collectiveの寄付](../calc-contrib/sponsor-open-collective/document.md)
    - [Open Collectiveの管理者](../calc-contrib/admin-open-collective/document.md)
    - [Chrome拡張機能](../calc-contrib/extension-chrome-web-store/document.md)
-   - [GitHubのコード](../calc-contrib/code-github/document.md)
+   - [GitHubでの活動](../calc-contrib/code-github/document.md)
+   - [GitHub Sponsorsの支援](../calc-contrib/sponsor-github/document.md)
    - [GitHubの脆弱性の報告](../calc-contrib/vulnerability-github/document.md)
    - [GitHubの翻訳](../calc-contrib/translation-github/document.md)
+   - [ライブラリの点](../github-oss-contrib/document.md)と、[依存先への分配](../software-dependencies/document.md)
 
    ```shell
    node src/calc-contrib/article-zenn/main.ts --month 2026-11
@@ -87,6 +96,7 @@
    node src/calc-contrib/admin-open-collective/main.ts --month 2026-11
    node src/calc-contrib/extension-chrome-web-store/main.ts --all
    node src/calc-contrib/code-github/main.ts --month 2026-11 --target target.json
+   node src/calc-contrib/sponsor-github/main.ts --month 2026-11 --target target.json
    node src/calc-contrib/vulnerability-github/main.ts --month 2026-11
    node src/calc-contrib/translation-github/main.ts --month 2026-11 --target target.json
    ```
@@ -218,7 +228,6 @@ node src/infra/hatena-bookmark/fetch.ts --service zenn --month 2026-11 --refresh
 - 消された記事などは、前の数のまま残る。除きたいときは、`results`のデータベースを消して取得し直す。
 - 同じ日に2回読み直すときは、`2027-01-05T15:00`のように時刻も書く。
 - dev.toは、前に読んでから1日ほど空ける。同じURLの古い応答がしばらく返り、記事が抜けることがあるため。
-- GitHubの、開き直されたIssueと、取り消された回答は、読み直しても残る。除きたいときは、`src/infra/github/results/github.db`を消す。
 
 ZennとChromeウェブストアは、`--refresh`を付けずに`--all`で動かしても、最後まで終わった取得を始めた月（UTC）より後の月なら、全体を読み直す。
 `--target`を付けたdev.to、Stack Overflow、Chromeウェブストアは、今の月（UTC）にまだ読んでいないタグと拡張機能を読み直す。
