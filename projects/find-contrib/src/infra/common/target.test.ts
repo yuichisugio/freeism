@@ -26,6 +26,7 @@ describe("readTarget", () => {
       stackOverflowTags: [],
       openCollective: [],
       chromeExtensions: [],
+      packages: [],
       translations: [],
     });
   });

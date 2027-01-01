@@ -76,6 +76,7 @@ const target = (...chromeExtensions: string[]): Target => ({
   stackOverflowTags: [],
   openCollective: [],
   translations: [],
+  packages: [],
   chromeExtensions,
 });
 

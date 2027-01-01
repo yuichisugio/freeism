@@ -116,6 +116,7 @@ function target(changes: Partial<Target> = {}): Target {
     stackOverflowTags: [],
     openCollective: [],
     chromeExtensions: [],
+    packages: [],
     translations: [],
     ...changes,
   };

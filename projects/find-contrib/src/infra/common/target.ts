@@ -19,6 +19,8 @@ export type Target = {
   stackOverflowTags: string[];
   openCollective: string[];
   chromeExtensions: string[];
+  /** {管理ツール}:{パッケージ}の形。 */
+  packages: string[];
   translations: { repository: string; path: string }[];
 };
 
@@ -32,6 +34,7 @@ const EMPTY: Omit<Target, "name"> = {
   stackOverflowTags: [],
   openCollective: [],
   chromeExtensions: [],
+  packages: [],
   translations: [],
 };
 

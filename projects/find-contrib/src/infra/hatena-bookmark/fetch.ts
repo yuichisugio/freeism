@@ -54,7 +54,8 @@ await runCommand(async () => {
   const count = await countBookmarks({
     db: openDatabase(databasePath("hatena-bookmark"), new URL("./schema.sql", import.meta.url)),
     articleDatabase,
-    client: createClient({ requestsPerSecond: 1 }),
+    // 公式の文書が、繰り返すときは数秒の間隔をあけるよう頼んでいる。
+    client: createClient({ requestsPerSecond: 1 / 3 }),
     range,
     refreshBefore,
   });

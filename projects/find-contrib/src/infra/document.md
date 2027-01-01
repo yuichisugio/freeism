@@ -121,6 +121,60 @@ node src/infra/open-collective/import.ts --transactions oc_transactions.csv --ac
 - 取り込みは、`fetch.ts`で取得を始める前に行う。始めたあとは、Zennは取り込めず、ChromeウェブストアはCSVより後に始めた取得があると取り込めない。Qiitaは、途中まで読んだ月の数がCSVの古い数に戻る。取得した分を捨ててよければ、`results`のファイルを消してから取り込む。
 - 取り込む範囲と、CSVにない項目の扱いは、仕様書の[取得済みのデータの取り込み](../../docs/specification/v0.3/main.ja.md#取得済みのデータの取り込み)に書く。
 
+## 利用者の操作が要るサービスを、全件そろえる
+
+Qiita、dev.to、Stack Overflowは、アカウントの持ち主の操作が要る。
+トークンとキーは、ターミナルで次のように入れる。入力した文字は画面に出ず、そのターミナルを閉じると消える。
+
+```shell
+read -rs QIITA_TOKEN && export QIITA_TOKEN
+```
+
+長い取得は、`caffeinate -i`を付けて、パソコンのスリープを止める。
+
+### Qiita
+
+1. ほかの場所で動いているQiitaの取得を止める。1時間に1,000回までの回数を分け合うため。
+2. Qiitaにログインして、<https://qiita.com/settings/tokens/new?read_qiita=1&description=find-contrib>を開き、権限が`read_qiita`だけになっていることを確かめて発行する。
+3. 環境変数の`QIITA_TOKEN`に入れて、取得する。約16時間かかる。
+
+   ```shell
+   caffeinate -i node src/infra/qiita/fetch.ts --all
+   ```
+
+   CSVから取り込んだ月は、ほとんどの執筆者のGitHub名が空になっている。ほかのサービスの点と合算するときは、`--refresh {今日の日付}`を付けて読み直す。
+
+4. 終わったら、はてなブックマークの件数を取得する。まだ読んでいない約118万件で、約20時間かかる。トークンは要らない。
+
+   ```shell
+   caffeinate -i node src/infra/hatena-bookmark/fetch.ts --service qiita --all
+   ```
+
+### dev.to
+
+1. <https://dev.to/enter>でログインする。
+2. <https://dev.to/settings/extensions>のいちばん下の「DEV Community API Keys」で、「Generate a new Key」の「Description」に`find-contrib`と書き、「Generate API Key」を押す。
+3. 環境変数の`DEV_TO_API_KEY`に入れて、新しい1か月と、古い1か月を読めるかを確かめる。
+
+   ```shell
+   node src/infra/dev-to/fetch.ts --month 2026-12
+   node src/infra/dev-to/fetch.ts --month 2018-01
+   ```
+
+4. 読めたら、残りを取得する。
+
+   ```shell
+   caffeinate -i node src/infra/dev-to/fetch.ts --from 2015-01 --to 2026-12
+   ```
+
+はてなブックマークは、dev.toの記事にはほとんど付かないため、評価に`--without-bookmarks`を付ければ取得しなくてよい。
+
+### Stack Overflow
+
+1. <https://stackoverflow.com>にログインし、右上の自分のアイコンから設定（Settings）を開き、左の一覧の「Data dump access」を選ぶ。
+2. 表示される同意の文を読み、自分の使い方に合っていれば同意する。
+3. `stackoverflow.com.7z`（68.9GB）をダウンロードする。
+
 ## 取得が止まったとき
 
 同じコマンドを動かすと、残りを読む。
