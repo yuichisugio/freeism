@@ -28,9 +28,12 @@ const asText = (name: string) => (/^[=+\-@\t\r\n]/.test(name) ? `'${name}` : nam
 export const textField = (name: string) => field(asText(name));
 
 /**
- * 1人1行のCSVにする。
- * 点は、小数第1位まで表示する。
+ * 点を、小数第1位まで表示する。
+ * 0に丸めたマイナスの点には、符号を付けない。
  */
+const pointsField = (points: number) => points.toFixed(1).replace(/^-0\.0$/, "0.0");
+
+/** 1人1行のCSVにする。 */
 export function rankingCsv(people: RankedPerson[], kinds: string[]): string {
   const header = [
     "rank",
@@ -42,10 +45,10 @@ export function rankingCsv(people: RankedPerson[], kinds: string[]): string {
   const rows = people.map((person) => [
     person.rank,
     textField(person.name),
-    person.points.toFixed(1),
+    pointsField(person.points),
     ...kinds.flatMap((kind) => {
       const total = person.kinds.get(kind) ?? { points: 0, count: 0 };
-      return [total.points.toFixed(1), total.count];
+      return [pointsField(total.points), total.count];
     }),
     field(person.url),
   ]);
@@ -71,6 +74,9 @@ const POINTS_HEADER = [
   "evaluationAt",
   "memo",
 ];
+
+/** マイナスの点も、0からの遠さで四捨五入して整数にする。 */
+const wholeAmount = (points: number) => Math.sign(points) * Math.round(Math.abs(points));
 
 /** 数はそのまま、文字列は囲んで、1行にする。 */
 const pointsLine = (values: (string | number)[]) =>
@@ -112,7 +118,7 @@ export function pointsCsvs(
 
   const lines: string[] = [];
   for (const { first, points } of groups.values()) {
-    const amount = Math.round(trimError(points));
+    const amount = wholeAmount(trimError(points));
     if (amount === 0) continue;
     const memo = [folder, first.target].filter(Boolean).join(" ");
     lines.push(

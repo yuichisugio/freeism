@@ -14,10 +14,12 @@ import { type Contribution, readContributions } from "../common/contribution.ts"
 import { writeResults } from "../common/output.ts";
 import { combinedPerson, mergeDuplicates, periodOf } from "./combine.ts";
 
-/** すべてのファイルの貢献を読む。 */
-async function readAll(paths: string[]): Promise<Contribution[]> {
-  const contributions: Contribution[] = [];
+/** ファイルごとの貢献を読む。 */
+async function readAll(paths: string[]): Promise<Contribution[][]> {
+  const files: Contribution[][] = [];
   for (const path of paths) {
+    const contributions: Contribution[] = [];
+    files.push(contributions);
     try {
       for await (const contribution of readContributions(path)) contributions.push(contribution);
     } catch (error) {
@@ -32,7 +34,7 @@ async function readAll(paths: string[]): Promise<Contribution[]> {
       throw error;
     }
   }
-  return contributions;
+  return files;
 }
 
 await runCommand(async () => {

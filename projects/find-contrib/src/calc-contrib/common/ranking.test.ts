@@ -24,6 +24,29 @@ describe("rank", () => {
     ]);
   });
 
+  it("マイナスの点の人を、0点の人より下にする", () => {
+    expect(ranks(Object.entries({ bob: -2, alice: -1, carol: 0, dave: 1 }))).toEqual([
+      [1, "dave"],
+      [2, "carol"],
+      [3, "alice"],
+      [4, "bob"],
+    ]);
+  });
+
+  it("プラスとマイナスを足して0点になる人を、0点の人と同じ順位にする", () => {
+    expect(
+      ranks([
+        ["bob", -0.3],
+        ["bob", 0.1],
+        ["bob", 0.2],
+        ["alice", 0],
+      ]),
+    ).toEqual([
+      [1, "alice"],
+      [1, "bob"],
+    ]);
+  });
+
   it("足し算の誤差で順位を分けない", () => {
     expect(
       ranks([

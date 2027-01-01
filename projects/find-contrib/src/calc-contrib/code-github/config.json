@@ -1,7 +1,65 @@
 {
-  "pull_request": { "max": 100 },
-  "direct_commit": { "max": 100 },
-  "review": { "max": 50 },
-  "completed_issue": { "max": 30 },
-  "discussion_answer": { "max": 30 }
+  "factors": {
+    "work": { "base": 0.5, "charactersPerLine": 20 },
+    "reaction": { "good": 0.5, "bad": 1.5, "half": 5 },
+    "speed": { "weight": 0.5 },
+    "period": { "weight": 0.5, "days": 3650 }
+  },
+  "excludedUsers": [
+    "actions-user",
+    "astrobot-houston",
+    "bors",
+    "claude",
+    "codex",
+    "cursoragent",
+    "gemini-code-assist",
+    "k8s-ci-robot",
+    "nodejs-github-bot",
+    "openhands-agent",
+    "renovate-bot",
+    "rust-log-analyzer",
+    "rustbot",
+    "vercel-release-bot",
+    "vue-bot",
+    "web-flow"
+  ],
+  "kinds": {
+    "pull_request": { "max": 100, "work": 100, "reaction": true, "period": true },
+    "co_author": { "max": 50, "work": 100, "period": true },
+    "direct_commit": { "max": 100, "work": 100, "period": true },
+    "opened_pull_request": {
+      "max": 10,
+      "work": 25,
+      "reaction": true,
+      "period": true,
+      "state": { "OPEN": 1, "CLOSED": 1, "MERGED": 1 }
+    },
+    "review": { "max": 50, "work": 100, "reaction": true, "speed": 30, "period": true },
+    "pull_request_close": { "max": 20, "work": 100, "speed": 30, "period": true },
+    "issue": {
+      "max": 10,
+      "work": 25,
+      "reaction": true,
+      "period": true,
+      "state": { "OPEN": 1, "COMPLETED": 1, "NOT_PLANNED": 1, "DUPLICATE": 1 }
+    },
+    "completed_issue": { "max": 30, "work": 25, "reaction": true, "period": true },
+    "issue_close": { "max": 10, "work": 25, "speed": 30, "period": true },
+    "discussion": {
+      "max": 10,
+      "work": 25,
+      "reaction": true,
+      "period": true,
+      "state": { "OPEN": 1, "RESOLVED": 1, "OUTDATED": 1, "DUPLICATE": 1 }
+    },
+    "discussion_answer": { "max": 30, "work": 25, "reaction": true, "speed": 30, "period": true },
+    "release": { "max": 50, "work": 25, "reaction": true, "period": true },
+    "comment": { "max": 5, "work": 10, "reaction": true, "speed": 3, "period": true },
+    "label": { "max": 2, "speed": 3, "period": true },
+    "assign": { "max": 2, "speed": 3, "period": true },
+    "reaction": { "max": 1, "speed": 5, "period": true },
+    "fork": { "max": 1, "period": true },
+    "star": { "max": 1, "period": true },
+    "watch": { "max": 1 }
+  }
 }

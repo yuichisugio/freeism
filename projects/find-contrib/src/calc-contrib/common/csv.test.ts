@@ -21,6 +21,20 @@ describe("rankingCsv", () => {
     );
   });
 
+  it("マイナスの点を表示し、小数第1位で0になる点には符号を付けない", () => {
+    const points = { alice: -0.04, bob: -12.35, carol: -0 };
+    const people = rank(
+      Object.entries(points).map(([user, value]) => contribution({ user, points: value })),
+      accountPerson,
+    );
+    const lines = rankingCsv(people, ["article"]).trimEnd().split("\n").slice(1);
+    expect(lines.map((line) => line.split(",").slice(0, 5).join(","))).toEqual([
+      "1,carol,0.0,0.0,1",
+      "2,alice,0.0,0.0,1",
+      "3,bob,-12.3,-12.3,1",
+    ]);
+  });
+
   it('「,」「"」、改行のある名前を囲む', () => {
     const people = rank([contribution({ user: 'a,"b"\nc' })], accountPerson);
     expect(rankingCsv(people, [])).toBe(
@@ -75,6 +89,16 @@ describe("pointsCsvs", () => {
       '"","","","zenn","","alice_z","",7,"2026-10","article-zenn"',
       '"","","","zenn","","alice_z","",8,"2026-11","article-zenn hono"',
     ]);
+  });
+
+  it("マイナスの合計も出し、0からの遠さで四捨五入して、0になる行を出さない", () => {
+    const amounts = (...points: number[]) =>
+      rows(points.map((value, index) => contribution({ user: `u${index}`, points: value }))).map(
+        (line) => line.split(",")[7],
+      );
+    expect(amounts(-20.4, -2.5, 2.5)).toEqual(["-20", "-3", "3"]);
+    expect(amounts(-0.4, 0.4, -0)).toEqual([]);
+    expect(rows([contribution({ points: 30 }), contribution({ points: -30 })])).toEqual([]);
   });
 
   it("足し算の誤差で、四捨五入の結果を変えない", () => {

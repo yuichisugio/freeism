@@ -25,3 +25,22 @@ describe("--min-stars", () => {
     expect(stderr).toContain("--min-starsを使えるのは、GitHubの評価だけです。");
   });
 });
+
+describe("--kinds", () => {
+  it("知らない種類があれば、使える種類を表示して終了コード1で終わる", () => {
+    const args = ["--month", "2026-11", "--kinds", "review,merge,commit"];
+    const { status, stderr } = run("vulnerability-github", args);
+    expect(status).toBe(1);
+    expect(stderr.trim()).toBe(
+      "--kindsに、知らない種類があります: review、merge、commit\n使える種類: vulnerability",
+    );
+  });
+
+  it("code-githubの種類は、1つずつ確かめる", () => {
+    const args = ["--month", "2026-11", "--kinds", "review,merge"];
+    const { stderr } = run("code-github", args);
+    expect(stderr).toContain(
+      "知らない種類があります: merge\n使える種類: pull_request、co_author、",
+    );
+  });
+});

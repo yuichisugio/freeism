@@ -9,15 +9,23 @@ import type { Contribution } from "../common/contribution.ts";
 import { accountPerson, type Person } from "../common/ranking.ts";
 
 /**
- * kind、url、date、userUrl、targetが同じ貢献は、点の大きい1件だけを残す。
+ * いくつかのファイルにある、kind、url、date、userUrl、targetが同じ貢献は、点の大きい1件だけを残す。
+ * 1つのファイルの中で同じものは、同時に付けた2つのラベルのような別の貢献なので、どちらも残す。
  */
-export function mergeDuplicates(contributions: Iterable<Contribution>): Contribution[] {
+export function mergeDuplicates(files: Contribution[][]): Contribution[] {
   const merged = new Map<string, Contribution>();
-  for (const contribution of contributions) {
-    const { kind, url, date, userUrl, target } = contribution;
-    const key = JSON.stringify([kind, url, date, userUrl, target]);
-    const kept = merged.get(key);
-    if (!kept || contribution.points > kept.points) merged.set(key, contribution);
+  for (const contributions of files) {
+    const counts = new Map<string, number>();
+    for (const contribution of contributions) {
+      const { kind, url, date, userUrl, target } = contribution;
+      const same = JSON.stringify([kind, url, date, userUrl, target]);
+      const count = (counts.get(same) ?? 0) + 1;
+      counts.set(same, count);
+
+      const key = `${same}${count}`;
+      const kept = merged.get(key);
+      if (!kept || contribution.points > kept.points) merged.set(key, contribution);
+    }
   }
   return [...merged.values()];
 }

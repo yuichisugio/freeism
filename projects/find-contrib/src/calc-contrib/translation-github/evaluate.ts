@@ -10,10 +10,11 @@ import { type Period, periodLabel, resolveRange } from "../../infra/common/perio
 import type { Target } from "../../infra/common/target.ts";
 import { coverage, fetchCommand, findNamed } from "../../infra/github/source.ts";
 import type { Contribution } from "../common/contribution.ts";
-import { firstOfDay, readRepositoryContributions } from "../common/github.ts";
+import { DAY, firstOf, readRepositoryContributions } from "../common/github.ts";
 import config from "./config.json" with { type: "json" };
 
-const SELECT = firstOfDay(`
+const SELECT = firstOf(
+  `
   SELECT repository_id, author_id AS user_id, 'pull/' || number AS path, merged_at AS date
   FROM pull_requests
   WHERE merged_at >= :since AND merged_at < :until AND (repository_id, number) IN (
@@ -22,7 +23,9 @@ const SELECT = firstOfDay(`
       SELECT value ->> 'id', value ->> 'path' FROM json_each(:reads)
     )
   )
-`);
+`,
+  DAY,
+);
 
 /**
  * 期間の翻訳の貢献と、表示する期間を返す。

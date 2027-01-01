@@ -52,25 +52,37 @@ export function githubContribution({
   };
 }
 
+/** firstOfで、1日（UTC）を1件にまとめる単位。 */
+export const DAY = "substr(date, 1, 10)";
+
 /**
- * 1人、1リポジトリ、1日の最初の1件だけにするSELECTを作る。
+ * 1人、1リポジトリ、unitごとの、最初の1件にまとめるSELECTを作る。
  * selectは、readRepositoryContributionsに渡すものと同じ列を返すSELECT。
+ * firstsの列は最初の1件のものを残し、sumsの列は、まとめた全部の合計にする。
+ * MIN()が1つだけあるSELECTでは、まとめない列が、最も小さい行のものになる。
+ *
+ * @see https://www.sqlite.org/lang_select.html#bareagg
  */
-export const firstOfDay = (select: string) => `
-  SELECT repository_id, user_id, path, date
-  FROM (
-    SELECT *, ROW_NUMBER() OVER (
-      PARTITION BY repository_id, user_id, substr(date, 1, 10) ORDER BY date, path
-    ) AS position
-    FROM (${select})
-  )
-  WHERE position = 1
+export const firstOf = (
+  select: string,
+  unit: string,
+  { firsts = [], sums = [] }: { firsts?: string[]; sums?: string[] } = {},
+) => `
+  SELECT ${[
+    "repository_id, user_id, path, date, MIN(date || path) AS first",
+    ...firsts,
+    ...sums.map((column) => `SUM(${column}) AS ${column}`),
+  ].join(", ")}
+  FROM (${select})
+  GROUP BY repository_id, user_id, ${unit}
 `;
 
 /**
  * リポジトリの中の貢献を、日時の順に読む。
  * selectは、repository_id、user_id、path（リポジトリのURLに続く部分）、dateを返すSELECT。
  * 対象のファイルがなければ、targetをリポジトリの名前にする。
+ * scoreOfは、selectのすべての列とrepository_created_atから、点を求める。
+ * 省くと、満点にする。
  */
 export function* readRepositoryContributions(
   db: DatabaseSync,
@@ -80,18 +92,22 @@ export function* readRepositoryContributions(
     select,
     parameters,
     target,
+    scoreOf,
   }: {
     kind: string;
     max: number;
     select: string;
     parameters: TimeRange & Record<string, string>;
     target: Target | null;
+    scoreOf?: (
+      row: Record<string, unknown>,
+    ) => Pick<Contribution, "degree" | "points" | "factors" | "amounts">;
   },
 ): Generator<Contribution> {
   const rows = db
     .prepare(
-      `SELECT found.path, found.date, repositories.name AS repository,
-         users.id AS user_id, users.login
+      `SELECT found.*, repositories.name AS repository,
+         repositories.created_at AS repository_created_at, users.login
        FROM (${select}) found
          JOIN repositories ON repositories.id = found.repository_id
          JOIN users ON users.id = found.user_id
@@ -100,14 +116,17 @@ export function* readRepositoryContributions(
     )
     .iterate(parameters);
   for (const row of rows) {
-    yield githubContribution({
-      kind,
-      target: target?.name ?? (row.repository as string),
-      user: row.login as string,
-      userId: row.user_id as number,
-      url: `${ORIGIN}/${row.repository}/${row.path}`,
-      date: row.date as string,
-      max,
-    });
+    yield {
+      ...githubContribution({
+        kind,
+        target: target?.name ?? (row.repository as string),
+        user: row.login as string,
+        userId: row.user_id as number,
+        url: [ORIGIN, row.repository, row.path].filter(Boolean).join("/"),
+        date: row.date as string,
+        max,
+      }),
+      ...scoreOf?.(row),
+    };
   }
 }
