@@ -5,7 +5,7 @@
 	"description": "無料主義の仕様を記載したリポジトリ",
 	"scripts": {
 		"dev": "blume dev",
-		"check": "blume check",
+		"check": "blume check && blume validate --strict",
 		"test": "vp test run",
 		"build": "blume build",
 		"deploy:staging": "vp build --config staging/vite.config.ts --mode staging && cf deploy --prebuilt --mode staging --no-provision",

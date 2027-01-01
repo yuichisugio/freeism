@@ -1,3 +1,4 @@
+import { watch } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
@@ -10,16 +11,10 @@ const canonicalDocuments = [
   { file: new URL("./note/note.en.md", import.meta.url), ref: "notes.en.md" },
 ] as const;
 
-const documentByRef = new Map<
-  string,
-  (typeof canonicalDocuments)[number]
->(
-  canonicalDocuments.map((document) => [document.ref, document]),
-);
-
+// Blumeは英語のMarkdown版にあるサイト内リンクへ`/en`を付け足すため、日本語版へは絶対URLで案内する。
 const canonicalLocaleLinks = new Map<string, readonly [string, string]>([
-  ["index.ja.md", ["(freeism.en.md)", "(/en/)"]],
-  ["index.en.md", ["(freeism.ja.md)", "(/)"]],
+  ["index.ja.md", ["(freeism.en.md)", "(/en)"]],
+  ["index.en.md", ["(freeism.ja.md)", "(https://docs.freeism.app/)"]],
 ] as const);
 
 const prepareRenderedSource = (source: string, ref: string) => {
@@ -54,11 +49,8 @@ export const canonicalContentSource: ContentSource = {
     diagnostics: [],
     entries: await Promise.all(canonicalDocuments.map(loadEntry)),
   }),
-  read: async (ref) => {
-    const document = documentByRef.get(ref);
-    if (!document) {
-      throw new Error(`Unknown canonical documentation ref: ${ref}`);
-    }
-    return readFile(document.file, "utf8");
+  watch: (onChange) => {
+    const watcher = watch(new URL(".", import.meta.url), { recursive: true }, onChange);
+    return () => watcher.close();
   },
 };

@@ -1707,7 +1707,7 @@ flowchart TB
 
 - **より細かい開示単位について**
   - 「評価軸ごとに保有ポイントを公開する／隠す」に加え、**履歴単位の非表示**（例：ポイント交換履歴・譲渡履歴・貢献度アップロード履歴）を行う
-  - 連携済み外部アカウントの公開範囲は、[Accounts v0.1 仕様書](https://github.com/yuichisugio/freeism/blob/main/projects/accounts-web-app/docs/specification/v0.1/main.md)に従って設定する
+  - 連携済み外部アカウントの公開範囲は、[Accounts v0.1 仕様書](https://github.com/yuichisugio/freeism/blob/main/projects/accounts-web-app/docs/specification/v0.1/main.ja.md)に従って設定する
   - 自分の評価履歴や行動様式まで含めて他人に見られるのを避け、必要なときだけ協力関係にある相手だけに見せるといった運用を可能にしたい
 
 - **Points のプロフィール全体を秘匿する選択**
@@ -2328,7 +2328,7 @@ flowchart TB
 ### 証明の仕組み
 
 この節では、アカウントの所有を証明する仕組みの構想と、関連技術・研究例を整理します。
-現行サービスの要件は、[Accounts v0.1 仕様書](https://github.com/yuichisugio/freeism/blob/main/projects/accounts-web-app/docs/specification/v0.1/main.md)を正本とします。
+現行サービスの要件は、[Accounts v0.1 仕様書](https://github.com/yuichisugio/freeism/blob/main/projects/accounts-web-app/docs/specification/v0.1/main.ja.md)を正本とします。
 
 **概要**
 
@@ -2361,7 +2361,7 @@ flowchart TB
 
 **アカウント統合する方法**
 
-外部アカウントの登録・所有権証明・紐付け先の変更・公開設定・貢献者の照合は、[Accounts v0.1 仕様書](https://github.com/yuichisugio/freeism/blob/main/projects/accounts-web-app/docs/specification/v0.1/main.md)にまとめています。
+外部アカウントの登録・所有権証明・紐付け先の変更・公開設定・貢献者の照合は、[Accounts v0.1 仕様書](https://github.com/yuichisugio/freeism/blob/main/projects/accounts-web-app/docs/specification/v0.1/main.ja.md)にまとめています。
 Points などの連携サービスは、この仕様に従って Accounts の情報を利用します。
 
 **証明の手段**
@@ -4432,7 +4432,7 @@ evaluation-criteria-s -->|"3"| contributor-u
   1.  A を使用しない場合に、貢献タスク B による、目標 C への貢献度が下がる場合は、A は B に不可欠
       - その商品を失ったときの評価軸でどれだけマイナスになるかによって必要不可欠さを算出
       - その仕事やタスクがなくなった場合に、どれだけその評価軸の仕組みや個人の評価軸に悪影響を与えるか、どれだけ困るかで、仕事や作業を評価したい
-  2.  A を使用したときと、A が無い時を比べれば、「代替性」ではなく、「必要性（不可欠性・補完性）」を調べられる
+  2.  A を使用したときと、A が無いときを比べれば、「代替性」ではなく、「必要性（不可欠性・補完性）」を調べられる
   3.  支援策 A の有無を比べて、目標への直接的な貢献 B の数値が、どれだけ下がっているかで見る
   4.  A が無くなったら、B の目的達成ができない場合、A は B に貢献していると言える
       - 「他の商品で代替できるから貢献していない」という訳ではない
@@ -5504,7 +5504,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
       8. 味
     - 見たくない対象は加工する
     - 見たくない対象は、自動的に非表示になるようにして、AR カメラで非表示にしてもらい、 見たくなければ、自分でフィルターをかけてもらう
-    - 相手が自分自身を加工して見せても、ただ相手の良いと考える見せ方を見るしかないけど、自分が見たいように他人を加工して見ることで、相手の自分自身の加工の仕方を見る必要がなく、本当に見る人が見たいように見れる社会にできる
+    - 相手が自分自身を加工して見せても、ただ相手の良いと考える見せ方を見るしかないけど、自分が見たいように他人を加工して見ることで、相手の自分自身の加工の仕方を見る必要がなく、本当に見る人が見たいように見られる社会にできる
       - 見られる人の自分自身の加工の好みを表現する社会ではなく、自分が見たいように加工する社会にする
     - 差別が生まれないようにするために常に加工しないと相手を認識できないようにしたい
       - 加工しないと自動的に AI がモザイクをつけてしまうようにする
@@ -7051,7 +7051,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
        - [https://www.fronteo.com/ai-learning/article-search-ai](https://www.fronteo.com/ai-learning/article-search-ai)
        - [https://twitter.com/hayataka88/status/1723253034757886336](https://twitter.com/hayataka88/status/1723253034757886336)
      - 説明
-       - 「単語の意味は、その周辺の単語によって形成される」という考え方です。つまり、単語自体には意味がなく、その単語の「コンテキスト（文脈）」によって単語の意味が形成されるということです。
+       - 「単語の意味は、その周辺の単語によって形成される」という考え方です。つまり、単語自体には意味がなく、その単語の「コンテキスト（文脈）」によって単語の意味が形成されるということです
 
 101. ボイス・ライト・プロテクション
      - 参考
@@ -8043,7 +8043,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
        - Apple Watch から通知
        - Watch から直で感情ログ
        - そのまま音声入力で状況記録
-       - アクティビティトラッカーで瞑想時間、睡眠時間、運動との相関も見れる
+       - アクティビティトラッカーで瞑想時間、睡眠時間、運動との相関も見られる
        - ジャーナルアプリが出たら写真と感情の紐付けも
 
 62.  「非侵襲型」の血糖値計測
@@ -8566,81 +8566,81 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 124. 幸福度の指標
 
-    - 参考
-      - [「幸せ」を追求するのはいいことなのか？──『ハッピークラシー――「幸せ」願望に支配される日常』](https://huyukiitoichi.hatenadiary.jp/entry/2022/11/14/080000)
-      - [https://huyukiitoichi.hatenadiary.jp/entry/2022/11/14/080000#f-e4aef989](https://huyukiitoichi.hatenadiary.jp/entry/2022/11/14/080000#f-e4aef989)
-      - [https://huyukiitoichi.hatenadiary.jp/entry/2022/11/14/080000](https://huyukiitoichi.hatenadiary.jp/entry/2022/11/14/080000)
-    - 説明
-      - 心理科学はすでに「幸福」であるとはどのような状態なのかを定義し、人がより幸せな人生を送るために役立ついくつかの要素も発見している。ポジティブ心理学創設以降、幸せは曖昧な概念ではなく、誰もが追求し測定可能な目標となった
-      - そもそも幸福は客観的に評価可能なのか、という問題がある。アンケート調査や尺度には数多くの種類がある。オックスフォード幸せ調査、人生満足感尺度、経験サンプリング法、一日再現法など。これらを用いて心理学者と経済学者は幸せには客観的な基軸があると主張したが[\*1](https://huyukiitoichi.hatenadiary.jp/entry/2022/11/14/080000#f-e4aef989)、これにはいまだに疑問が残る
+     - 参考
+       - [「幸せ」を追求するのはいいことなのか？──『ハッピークラシー――「幸せ」願望に支配される日常』](https://huyukiitoichi.hatenadiary.jp/entry/2022/11/14/080000)
+       - [https://huyukiitoichi.hatenadiary.jp/entry/2022/11/14/080000#f-e4aef989](https://huyukiitoichi.hatenadiary.jp/entry/2022/11/14/080000#f-e4aef989)
+       - [https://huyukiitoichi.hatenadiary.jp/entry/2022/11/14/080000](https://huyukiitoichi.hatenadiary.jp/entry/2022/11/14/080000)
+     - 説明
+       - 心理科学はすでに「幸福」であるとはどのような状態なのかを定義し、人がより幸せな人生を送るために役立ついくつかの要素も発見している。ポジティブ心理学創設以降、幸せは曖昧な概念ではなく、誰もが追求し測定可能な目標となった
+       - そもそも幸福は客観的に評価可能なのか、という問題がある。アンケート調査や尺度には数多くの種類がある。オックスフォード幸せ調査、人生満足感尺度、経験サンプリング法、一日再現法など。これらを用いて心理学者と経済学者は幸せには客観的な基軸があると主張したが[\*1](https://huyukiitoichi.hatenadiary.jp/entry/2022/11/14/080000#f-e4aef989)、これにはいまだに疑問が残る
 
 125. 幸福度を測る 11 の要素
 
-    - 参考
-      - [https://yuchrszk.blogspot.com/2022/04/blog-post-22.html?m=0](https://yuchrszk.blogspot.com/2022/04/blog-post-22.html?m=0)
-    - 説明
-      - 過去の幸福研究などをベースに、人間に幸福をもたらす要素を 11 パターンに分類しております
+     - 参考
+       - [https://yuchrszk.blogspot.com/2022/04/blog-post-22.html?m=0](https://yuchrszk.blogspot.com/2022/04/blog-post-22.html?m=0)
+     - 説明
+       - 過去の幸福研究などをベースに、人間に幸福をもたらす要素を 11 パターンに分類しております
 
 126. 音声
 
-    - 参考
-      - [https://www.frontiersin.org/articles/10.3389/fpsyt.2022.1016676/full](https://www.frontiersin.org/articles/10.3389/fpsyt.2022.1016676/full)
-    - 説明
-      - スマートフォンと機械学習でうつ病を検知、30 秒の音声から
+     - 参考
+       - [https://www.frontiersin.org/articles/10.3389/fpsyt.2022.1016676/full](https://www.frontiersin.org/articles/10.3389/fpsyt.2022.1016676/full)
+     - 説明
+       - スマートフォンと機械学習でうつ病を検知、30 秒の音声から
 
 127. マイク
 
-    - 参考
-      - [https://www.itmedia.co.jp/news/articles/2301/25/news068.html](https://www.itmedia.co.jp/news/articles/2301/25/news068.html)
-    - 説明
-      - 特別な機器を必要とせず、マイクのあるスマホだけで検査できるってのが可能性を感じる。精度が高まれば応用いろいろできそう。／話し方で「飲みすぎ」か分かる AI 12 秒の会話で酩酊状態を特定
+     - 参考
+       - [https://www.itmedia.co.jp/news/articles/2301/25/news068.html](https://www.itmedia.co.jp/news/articles/2301/25/news068.html)
+     - 説明
+       - 特別な機器を必要とせず、マイクのあるスマホだけで検査できるってのが可能性を感じる。精度が高まれば応用いろいろできそう。／話し方で「飲みすぎ」か分かる AI 12 秒の会話で酩酊状態を特定
 
 128. うつ病予測
 
-    - 参考
-      - [https://twitter.com/AIBoom_net/status/1618865899628560391](https://twitter.com/AIBoom_net/status/1618865899628560391)
-    - 説明
-      - 北京大学とヘルスケア企業による共同研究の報告。ディープラーニングベースの手法を用いて、およそ 8 割の精度で高齢者のうつ病を検知できるとのこと
+     - 参考
+       - [https://twitter.com/AIBoom_net/status/1618865899628560391](https://twitter.com/AIBoom_net/status/1618865899628560391)
+     - 説明
+       - 北京大学とヘルスケア企業による共同研究の報告。ディープラーニングベースの手法を用いて、およそ 8 割の精度で高齢者のうつ病を検知できるとのこと
 
 129. EEG
 
-    - 参考
-      - [https://twitter.com/masatojames/status/1618502175021486080](https://twitter.com/masatojames/status/1618502175021486080)
-    - 説明
-      - EEG で行うっぽい
-      - 音楽聴いてる状態を特定するのに、イヤホンに脳波センサーと音波センサー取り付けるの考えてたけど、これあればセンサー 1 種類で済むんよな
+     - 参考
+       - [https://twitter.com/masatojames/status/1618502175021486080](https://twitter.com/masatojames/status/1618502175021486080)
+     - 説明
+       - EEG で行うっぽい
+       - 音楽聴いてる状態を特定するのに、イヤホンに脳波センサーと音波センサー取り付けるの考えてたけど、これあればセンサー 1 種類で済むんよな
 
 130. 脳内の磁場変化を察知できるセンサー
 
-    - 参考
-      - [https://twitter.com/tmiyatake1/status/1620241970928181250](https://twitter.com/tmiyatake1/status/1620241970928181250)
-    - 説明
-      - Google が AR/VR ヘッドセットに脳内の磁場変化を察知できるセンサーを導入する特許申請を行った
-      - ユースケースとしてはユーザーの感情を読み取って、それに対してアクションを行える仕組みが考えられる
-      - 考えるだけでバーチャルの世界をコントロール出来るようになる
+     - 参考
+       - [https://twitter.com/tmiyatake1/status/1620241970928181250](https://twitter.com/tmiyatake1/status/1620241970928181250)
+     - 説明
+       - Google が AR/VR ヘッドセットに脳内の磁場変化を察知できるセンサーを導入する特許申請を行った
+       - ユースケースとしてはユーザーの感情を読み取って、それに対してアクションを行える仕組みが考えられる
+       - 考えるだけでバーチャルの世界をコントロール出来るようになる
 
 131. Canary
 
-    - 参考
-      - [https://news.mynavi.jp/techplus/article/kinmirai-technology-kenbunroku-304/](https://news.mynavi.jp/techplus/article/kinmirai-technology-kenbunroku-304/)
-    - 説明
-      - Canary Speech という企業の声から人の精神状態・感情を評価するアプリ「Canary」を参考にしたい
+     - 参考
+       - [https://news.mynavi.jp/techplus/article/kinmirai-technology-kenbunroku-304/](https://news.mynavi.jp/techplus/article/kinmirai-technology-kenbunroku-304/)
+     - 説明
+       - Canary Speech という企業の声から人の精神状態・感情を評価するアプリ「Canary」を参考にしたい
 
 132. fMRI と EEG
 
-    - 参考
-      - [https://twitter.com/shiropen2/status/1620573717507219456](https://twitter.com/shiropen2/status/1620573717507219456)
-    - 説明
-      - 脳全体の血流や代謝を測定する fMRI と脳内の電気的活動に伴う電磁気信号を捉える脳波（EEG）を組み合わせ（非侵襲的）深層学習で音声合成による曲の復元と識別を行う
+     - 参考
+       - [https://twitter.com/shiropen2/status/1620573717507219456](https://twitter.com/shiropen2/status/1620573717507219456)
+     - 説明
+       - 脳全体の血流や代謝を測定する fMRI と脳内の電気的活動に伴う電磁気信号を捉える脳波（EEG）を組み合わせ（非侵襲的）深層学習で音声合成による曲の復元と識別を行う
 
 133. スマホで血管老化を予測
 
-    - 参考
-      - [https://www.nature.com/articles/s41598-020-76816-6](https://www.nature.com/articles/s41598-020-76816-6)
-      - [https://twitter.com/AIBoom_net/status/1623595459506995202](https://twitter.com/AIBoom_net/status/1623595459506995202)
-    - 説明
-      - スマホで血管老化を予測 機械学習により高精度に
-      - スマートフォンで取得できる PPG※と、4 つの変数（性別、身長、体重、喫煙有無）を機械学習で分析し、血管老化を AUC 95％で予測できるとの報告。※PPG：フォトプレチスモグラフィ。血中酸素飽和度などの測定に使用
+     - 参考
+       - [https://www.nature.com/articles/s41598-020-76816-6](https://www.nature.com/articles/s41598-020-76816-6)
+       - [https://twitter.com/AIBoom_net/status/1623595459506995202](https://twitter.com/AIBoom_net/status/1623595459506995202)
+     - 説明
+       - スマホで血管老化を予測 機械学習により高精度に
+       - スマートフォンで取得できる PPG※と、4 つの変数（性別、身長、体重、喫煙有無）を機械学習で分析し、血管老化を AUC 95％で予測できるとの報告。※PPG：フォトプレチスモグラフィ。血中酸素飽和度などの測定に使用
 
 134. 表情
       - 参考
@@ -8650,13 +8650,13 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 135. 唇の筋肉の動きを分析
 
-    - 参考
-      - [https://nature.com/articles/s41467-022-32231-1](https://nature.com/articles/s41467-022-32231-1)
-      - [https://twitter.com/AIBoom_net/status/1623657972781154304](https://twitter.com/AIBoom_net/status/1623657972781154304)
-    - 説明
-      - 清華大学の研究グループが開発。口唇言語（リップランゲージ）をニューラルネットワークで解読できる。唇の筋肉の動きを分析する仕組みとのこと。障がい者支援やヒューマンマシンインタフェースなどに応用が見込める
-      - 「マスクの下にある唇の動きを読み取る」という課題は、複数の研究グループにより取り組まれています
-      - 別の研究として、レーダー信号と Wi-Fi 信号を深層学習で分析して読み取るアプローチもある
+     - 参考
+       - [https://nature.com/articles/s41467-022-32231-1](https://nature.com/articles/s41467-022-32231-1)
+       - [https://twitter.com/AIBoom_net/status/1623657972781154304](https://twitter.com/AIBoom_net/status/1623657972781154304)
+     - 説明
+       - 清華大学の研究グループが開発。口唇言語（リップランゲージ）をニューラルネットワークで解読できる。唇の筋肉の動きを分析する仕組みとのこと。障がい者支援やヒューマンマシンインタフェースなどに応用が見込める
+       - 「マスクの下にある唇の動きを読み取る」という課題は、複数の研究グループにより取り組まれています
+       - 別の研究として、レーダー信号と Wi-Fi 信号を深層学習で分析して読み取るアプローチもある
 
 136. 心臓のエコー図
       - 参考

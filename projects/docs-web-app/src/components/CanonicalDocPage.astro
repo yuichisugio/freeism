@@ -44,16 +44,23 @@ const site = {
   title: data.config.title,
   description: data.config.description,
 };
-const canonical = data.config.site
-  ? `${data.config.site.replace(/\/$/u, "")}${publicPath === "/" ? "" : publicPath}`
-  : null;
+const absolute = (path: string) => new URL(path, Astro.site).href;
+// Blumeが生成する共有用画像の名前は、`/`のページだけ`index`になる。
+const ogImagePath = `/og/${publicPath === "/" ? "index" : publicPath.slice(1)}.png`;
 ---
 
 <RootLayout
   analytics={data.config.analytics}
   appleIcon={data.config.appleIcon}
   banner={data.config.banner}
-  canonical={canonical}
+  canonical={absolute(publicPath)}
+  localeAlternates={(contentRoute.hreflang ?? []).map((alternate) => ({
+    hreflang: alternate.locale,
+    href: absolute(alternate.path),
+  }))}
+  xDefault={absolute(localePaths.ja)}
+  ogImage={absolute(ogImagePath)}
+  ogGenerated={true}
   codeWrap={data.config.codeWrap}
   contentDir="ltr"
   dir="ltr"
