@@ -46,7 +46,7 @@
         "ja": "GitHubにログインする",
         "en": "Log in to GitHub"
       },
-      "command": "gh auth login && export GITHUB_TOKEN=$(gh auth token)"
+      "command": "gh auth login"
     },
     {
       "name": {
@@ -60,7 +60,7 @@
         "ja": "支援を集める",
         "en": "Collect the sponsorships"
       },
-      "command": "node src/infra/github-sponsors/fetch.ts --target target.json"
+      "command": "GITHUB_TOKEN=\"$(gh auth token)\" node src/infra/github-sponsors/fetch.ts --target target.json"
     },
     {
       "name": {

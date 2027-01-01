@@ -398,6 +398,7 @@ const seeds: Record<string, Seed> = {
                 createdAt: PUBLISHED_AT,
                 isActive: true,
                 isOneTimePayment: false,
+                tierSelectedAt: null,
                 sponsorEntity: account(id, name),
               },
             ]

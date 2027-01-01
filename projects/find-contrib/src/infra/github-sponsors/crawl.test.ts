@@ -103,7 +103,7 @@ describe("対象の支援先の取得", () => {
     expect(saved()).toEqual(["usualoma bob 2026-12", "yusukebe alice 2026-12"]);
   });
 
-  it("続いている支援は確かめた月まで、終わった支援と1回だけの支援は始めた月だけを入れる", async () => {
+  it("続いている支援は確かめた月まで、終わった支援と1回だけの支援は、始めた月と金額を選んだ月だけを入れる", async () => {
     await crawl(
       {
         repositories: { "honojs/hono": [] },
@@ -113,6 +113,14 @@ describe("対象の支援先の取得", () => {
               sponsorship("monthly", "2026-10-31T23:59:59Z"),
               sponsorship("ended", "2026-10-01T00:00:00Z", { isActive: false }),
               sponsorship("once", "2026-10-01T00:00:00Z", { isOneTimePayment: true }),
+              sponsorship("changed", "2026-07-01T00:00:00Z", {
+                isActive: false,
+                tierSelectedAt: "2026-09-01T00:00:00Z",
+              }),
+              sponsorship("again", "2026-07-01T00:00:00Z", {
+                isOneTimePayment: true,
+                tierSelectedAt: "2026-09-01T00:00:00Z",
+              }),
               sponsorship(null, "2026-10-01T00:00:00Z"),
             ],
           },
@@ -122,6 +130,10 @@ describe("対象の支援先の取得", () => {
     );
 
     expect(saved()).toEqual([
+      "honojs again 2026-07",
+      "honojs again 2026-09",
+      "honojs changed 2026-07",
+      "honojs changed 2026-09",
       "honojs ended 2026-10",
       "honojs monthly 2026-10",
       "honojs monthly 2026-11",

@@ -20,6 +20,7 @@ export const sponsorship = (
   createdAt,
   isActive: true,
   isOneTimePayment: false,
+  tierSelectedAt: null,
   sponsorEntity: sponsor === null ? null : account(sponsor),
   ...changes,
 });

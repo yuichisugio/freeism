@@ -19,7 +19,7 @@ export function saveAccount(db: DatabaseSync, { databaseId, login, __typename }:
 /**
  * 支援した月を足す。
  * 続いている支援は、始めた月から、確かめた月までを入れる。
- * 1回だけの支援と終わった支援は、いつまで続いたかが分からないため、始めた月だけを入れる。
+ * 1回だけの支援と終わった支援は、いつまで続いたかが分からないため、始めた月と、金額を選んだ月だけを入れる。
  * 前に入れた月は消さない。
  */
 export function saveSponsorships(
@@ -31,12 +31,15 @@ export function saveSponsorships(
   const insert = db.prepare(
     "INSERT OR IGNORE INTO sponsorships (sponsored_id, sponsor_id, month) VALUES (?, ?, ?)",
   );
-  for (const { createdAt, isActive, isOneTimePayment, sponsorEntity } of sponsorships) {
+  for (const sponsorship of sponsorships) {
+    const { createdAt, isActive, isOneTimePayment, tierSelectedAt, sponsorEntity } = sponsorship;
     if (!sponsorEntity) continue;
     saveAccount(db, sponsorEntity);
     const start = createdAt.slice(0, 7);
     const months =
-      isActive && !isOneTimePayment ? monthsBetween(start, fetchedAt.slice(0, 7)) : [start];
+      isActive && !isOneTimePayment
+        ? monthsBetween(start, fetchedAt.slice(0, 7))
+        : [start, (tierSelectedAt ?? createdAt).slice(0, 7)];
     for (const month of months) insert.run(sponsoredId, sponsorEntity.databaseId, month);
   }
 }

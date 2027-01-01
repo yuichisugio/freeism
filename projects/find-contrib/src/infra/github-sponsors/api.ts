@@ -26,6 +26,8 @@ export type Sponsorship = {
   /** 今も続いているか。 */
   isActive: boolean;
   isOneTimePayment: boolean;
+  /** 今の金額を選んだ日時。分からなければnull。 */
+  tierSelectedAt: string | null;
   /** 見られない支援者ならnull。 */
   sponsorEntity: Account | null;
 };
@@ -55,7 +57,9 @@ const sponsorships = (after: string) => `
     orderBy: { field: CREATED_AT, direction: ASC }
   ) {
     pageInfo { hasNextPage endCursor }
-    nodes { createdAt isActive isOneTimePayment sponsorEntity { ${ACCOUNT_FIELDS} } }
+    nodes {
+      createdAt isActive isOneTimePayment tierSelectedAt sponsorEntity { ${ACCOUNT_FIELDS} }
+    }
   }
 `;
 
