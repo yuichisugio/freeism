@@ -4,8 +4,8 @@
 
 **修正が必要な指摘は15件です：C 0・H 1・M 5・L 9。** ほかに、方針の確認が必要なものが3件あります。
 
-15件すべてを直しました。H-1、M-1〜M-4、L-1、L-2、L-9は[PR #34](https://github.com/yuichisugio/freeism/pull/34)で公開サイトに反映済みです。L-3〜L-6とL-8は、[PR #37](https://github.com/yuichisugio/freeism/pull/37)、L-7はブランチ`docs/freeism-audit-fixes`で直しました。
-M-5は[PR #32](https://github.com/yuichisugio/freeism/pull/32)、[PR #35](https://github.com/yuichisugio/freeism/pull/35)、[PR #36](https://github.com/yuichisugio/freeism/pull/36)でほぼ解消し、残りもブランチ`docs/freeism-audit-fixes`で直しました。
+15件すべてを直しました。H-1、M-1〜M-4、L-1、L-2、L-9は[PR #34](https://github.com/yuichisugio/freeism/pull/34)で公開サイトに反映済みです。L-3〜L-6とL-8は、[PR #37](https://github.com/yuichisugio/freeism/pull/37)、L-7は[PR #40](https://github.com/yuichisugio/freeism/pull/40)で直しました。
+M-5は[PR #32](https://github.com/yuichisugio/freeism/pull/32)、[PR #35](https://github.com/yuichisugio/freeism/pull/35)、[PR #36](https://github.com/yuichisugio/freeism/pull/36)でほぼ解消し、残りも[PR #40](https://github.com/yuichisugio/freeism/pull/40)で直しました。
 
 公開を止めるべき問題と、認証を迂回できる問題は見つかりませんでした。
 最も影響が大きかったのは H-1 です。4ページのうち3ページで、「Markdown としてコピー」が必ず失敗していました。
@@ -347,7 +347,7 @@ watch: (onChange) => {
 | 言語を切り替えると、読んでいた位置を失う | 見出しのidが日英で違うため。Blumeの標準の動作 |
 | 戻る操作で、表示位置が約2,300pxずれることがある | 約34万pxのページの中では小さい |
 | 右の目次が、現在地に合わせて動かない | 強調はされる。Blumeの標準の動作 |
-| 英語のURLで404になっても、日本語で表示される | 静的な404は1枚だけ。ホームへの案内はある |
+| 英語のURLで404になると、ヘッダーだけ日本語で表示される | 見出し・説明・ホームへの案内は英語に切り替わる。Blumeの標準の動作 |
 | サイドバーの「Docs」が自分自身を別タブで開く | ほかのサービスと並べた一覧の一部で、害はない |
 | stagingの「Docs」が本番へ移る | 確認作業をする人だけに影響する |
 | Safariで、`#見出し`つきのURLの位置がずれる可能性 | **証拠が不十分**。Safariでは確かめていない |

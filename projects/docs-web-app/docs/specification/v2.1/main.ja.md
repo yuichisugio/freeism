@@ -6,7 +6,7 @@
 
 ## 構成
 
-- Blumeを使用し、日本語をroot locale、英語を `/en/` に置く。
+- Blumeを使用し、日本語をroot locale、英語を `/en` に置く。
 - `projects/docs-web-app/src/` にあるMarkdownをcanonical sourceとする。
 - `src/canonical-content-source.ts` からcanonical Markdownを読み込み、metadataやrouteは別設定で与える。canonical Markdownへfrontmatterを追加しない。
 - `freeism.ja.md` と `freeism.en.md` は、既存の見出しとアンカーを保つため、それぞれ単一ページで公開する。

@@ -135,18 +135,17 @@ flowchart LR
   group-1-product-1-unofficial-package-1["<b>“Group-1”’s “Good-1”’s “Unofficial package-1”</b>"]
   group-1-product-1-unofficial-package-2["<b>“Group-1”’s “Good-1”’s “Unofficial package-2”</b>"]
   group-1-product-1-unofficial-package-3["<b>“Group-1”’s “Good-1”’s “Unofficial package-3”</b>"]
-  a-official-review["<b>Official evaluation axis for A</b>"]
-  a-review-1["<b>Evaluation axis A-1</b>"]
-  a-review-2["<b>Evaluation axis A-2</b>"]
-  a-review-3["<b>Evaluation axis A-3</b>"]
-  a-review-1-contributor-1["<b>Evaluator-1 for evaluation axis A-1</b>"]
-  a-review-1-contributor-2["<b>Evaluator-2 for evaluation axis A-1</b>"]
-  a-contributor-2["<b>Contributor A-2</b>"]
-  a-Reviewer["<b>Evaluator</b><br/><br/>Person who performs evaluations"]
 
   %% Arrows
   group-1 -->|"One group (company) registers multiple goods"| group-1-product-1
-  group-1-product-1
+  group-1 -->|"One group (company) registers multiple goods"| group-1-product-2
+  group-2 -->|"One group (company) registers multiple goods"| group-2-product-1
+  group-2 -->|"One group (company) registers multiple goods"| group-2-product-2
+  group-1-product-1 --> group-1-product-1-official-package-1
+  group-1-product-1 --> group-1-product-1-official-package-2
+  group-1-product-1 --> group-1-product-1-unofficial-package-1
+  group-1-product-1 --> group-1-product-1-unofficial-package-2
+  group-1-product-1 --> group-1-product-1-unofficial-package-3
 ```
 
 ## How contribution scores are calculated

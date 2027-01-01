@@ -1,4 +1,4 @@
-# freeism v3
+# Freeism v3
 
 ## Languages
 
@@ -11,7 +11,7 @@ It is intended to be used as a mechanism that complements or replaces capitalism
 
 ## Table of Contents
 
-- [freeism v3](#freeism-v3)
+- [Freeism v3](#freeism-v3)
   - [Languages](#languages)
   - [Introduction](#introduction)
   - [Table of Contents](#table-of-contents)
@@ -605,7 +605,7 @@ This section explains the mechanisms that compose freeism.<br>
     - "Contribution calculation" may also embed market principles
 
 17. **Right to non-interference**
-    - The right not to have thoughts and values of people with different values imposed on oneself
+    - The right not to have thoughts and values imposed by people with different values, and to have fewer occasions to interact with them
 
 18. **Non-interference mechanism**
     - A mechanism that realizes the "right to non-interference"
@@ -985,7 +985,7 @@ Benefits related to openness and sharing are explained in a little more detail b
       - [https://twitter.com/mootastic/status/1563876281556824065?s=20&t=XkrUWkrL3XD1Lvk4UubADQ](https://twitter.com/mootastic/status/1563876281556824065?s=20&t=XkrUWkrL3XD1Lvk4UubADQ)
 
 33. **New goods and innovation become easier to emerge**
-    - Because overall prices fall, providing new goods and innovation accelerates when they are viable
+    - Because overall prices fall, new goods and innovation become viable, and their provision accelerates
 
 #### Benefits Related to "Reducing Time, Effort, and Cost"
 
@@ -1133,7 +1133,7 @@ Benefits related to improving social mechanisms for a better society are explain
       - freeism is only one compromise for approaching a better economy
       - In improving the economy, reducing economic activity itself is more realistic than improving mechanisms
       - Gradually move toward making transactions and economic activity with others unnecessary
-      - Ultimately aim for a virtual-space society where each person lives separately in their ideal world and adjusts the ratio of good and bad events to maximize well-being<br>Approach a state where one hardware and one software suffice, reducing disadvantages until economic activity is almost unnecessary
+      - Ultimately aim for a virtual-space society where each person lives separately in their ideal world and adjusts the ratio of good and bad events to maximize well-being<br>Approach a state where one hardware and one software suffice, and aim for economic activity to become almost unnecessary
 
 15. **Mechanism that does not harm overall benefit even with dumping**
     - freeism can also address the problem of nearby restaurants becoming unprofitable because of restaurants that sell at very low prices out of charitable motives
@@ -1183,7 +1183,7 @@ Benefits related to improving social mechanisms for a better society are explain
     - In freeism, creating resources for wage increases is unnecessary and can be handled just by issuing points
 
 28. **Redistribution becomes unnecessary**
-    - Because redistribution becomes unnecessary, people who felt once-levied taxes were unfair are less likely to feel disgust seeing recipients' consumption
+    - Because redistribution becomes unnecessary, people whose money was taken as taxes no longer feel disgust at seeing recipients' consumption
 
 29. **Debates that easily cause conflict become unnecessary**
     - Debates about how taxes should work
@@ -1204,7 +1204,7 @@ Benefits related to improving social mechanisms for a better society are explain
     - Sending supportive messages in replies on SNS
     - Good acts that are free such as posting useful information on X (Twitter)
     - Working as an OSS engineer
-    - Town cleaning by municipalities
+    - Cleaning up the town in one's municipality
     - Childbirth, adopting children, and so on
     - Housework and childcare
     - Volunteer activities
@@ -1311,7 +1311,7 @@ Benefits related to improving social mechanisms for a better society are explain
 
 52. **Compensation is paid for providing training data**
     - Currently, even when providing LLM training data, reward often cannot be obtained
-    - In freeism, there is no upper limit on rewards, and suppliers do not need to pay, so contributing to evaluation axes earns reward as evaluation-axis points
+    - In freeism, there is no upper limit on rewards, and demanders do not need to pay, so contributing to evaluation axes earns reward as evaluation-axis points
 
 53. **Bounties can be offered more easily**
     - If the freeism app offers bounties, it need only provide evaluation-axis points, and redistribution is unnecessary
@@ -1490,7 +1490,7 @@ The disadvantages and concerns summarized so far are explained in detail below.
 
 4. **Disadvantage of giving rewards to good deeds even when free**
    - In freeism, even if rewards are attached to "good deeds even when free," if expectations are not met, spread of action is suppressed easily and dissatisfaction remains easily
-     - In scenes where goodwill was the motive, when reward becomes the motive, forms that do not feel commensurate with work content spread less easily
+     - In scenes where goodwill was the motive, when reward becomes the motive, the reward feels out of proportion to the work, and the action spreads less easily
    - Example: When evaluation-axis points can be earned by editing Wikipedia articles
      - The concern is that, if the reward is lower than expected, editing quality and quantity fall compared to when unrewarded
 
@@ -1603,7 +1603,7 @@ The disadvantages and concerns summarized so far are explained in detail below.
 - Explanation
   - Nations and towns also have X and Facebook accounts
   - Group ID specification methods are the same as for individuals—SNS or some linkage method is OK
-  - Linking to an official package takes place during account setup after the first Points login, or from the Points settings screen
+  - Linking to an official package takes place from the Points settings screen
 
 **Necessity of "buy-it-now price"**
 
@@ -1697,7 +1697,7 @@ The disadvantages and concerns summarized so far are explained in detail below.
   2. Also, we want to use showing held points to help build connections with others
 
 - **About finer disclosure units**
-  - In addition to "disclose/hide holdings per evaluation axis," provide **hiding by history unit** (e.g., point exchange history, transfer history, contribution upload history)
+  - In addition to "disclose/hide holdings per evaluation axis," provide **hiding the entire history** (exchanges, transfers, evaluations, and so on are hidden together)
   - Disclosure of linked external accounts follows the [Accounts v0.1 specification](https://github.com/yuichisugio/freeism/blob/main/projects/accounts-web-app/docs/specification/v0.1/main.ja.md)
   - We want to enable operation such as avoiding others seeing one's evaluation history and behavior patterns, and showing only to cooperating parties when necessary
 
@@ -1742,7 +1742,7 @@ The disadvantages and concerns summarized so far are explained in detail below.
 **When there is no distribution mechanism, there is no incentive to become efficient**
 
 - Concern
-  - Problem that there is no incentive to become efficient because there is no distribution
+  - Problem that, because there is no distribution, there is no incentive to become efficient by reducing the number of people involved
 
 - Conclusion
   - This is not a problem, because an incentive toward efficiency to obtain a larger amount in a shorter time still works
@@ -1773,7 +1773,7 @@ The disadvantages and concerns summarized so far are explained in detail below.
   1. **Method of separating "group evaluation axis" and "economic-sphere evaluation axis"**
      - Example of ordinary individual
        - An ordinary individual belongs to a company, and that company belongs to an economic sphere
-       - If company (B) to which individual (A) belongs contributes to economic sphere (C), points are given to B according to contribution to C, and reward according to contribution from B to A is given
+       - If company (B) to which individual (A) belongs contributes to economic sphere (C), C gives points to B according to B's contribution, and B gives A a reward according to A's contribution
        - Indicator used when reward is given from C to A is "contribution to company" × "company's contribution to economic sphere"
      - Disadvantage
        - When a company receives economic-sphere points, need arises to distribute "economic-sphere evaluation-axis points" among people in the company
@@ -1860,7 +1860,7 @@ The disadvantages and concerns summarized so far are explained in detail below.
 
 - Conclusion
   - We want to make it selectable per evaluation axis whether points are transferable. Through that, have rule competition per evaluation axis
-  - Make point transfer possible within the app
+  - When points are made transferable, make point transfer possible within the app
   - Balance of how much to allow point issuance and transfer should be explored and competed per evaluation axis
   - Conversely, besides "mechanism where someone's expense becomes supplier reward," there is also "mechanism where evaluation from evaluation axes becomes reward," so people who use that mechanism to break ranks and provide for free will increase, so there may be no problem
   - Also, because there are mechanisms promoting Fediverse-like design that allows breaking ranks, it is easy to break ranks and provide for free, so transferable seems fine
@@ -2143,7 +2143,7 @@ The disadvantages and concerns summarized so far are explained in detail below.
   - Some points will inevitably be unobtainable because of lack of linkage
 
 - Current ideas
-  1. Create a dedicated service that consolidates accounts
+  1. Use Accounts as the dedicated service that consolidates accounts
   2. Use the ID of the OAuth client of an evaluation-axis point management service to which many existing accounts are linked
      - From there, use the API and authorization to obtain linked accounts and make data migration easier, or specify the user ID within the point management service to upload contribution points
 
@@ -2703,7 +2703,7 @@ Client services such as Points use Accounts information according to that specif
           - When additional point grants occur after mid-process grants via similarity, allow update through a "re-grant" button
        3. Formula
           - When obtaining B evaluation-axis points through the "mechanism to substitute contribution evaluation" from A evaluation-axis granted points, calculate with the formula below
-          - Total monthly granted points on evaluation axis A × similarity = that month's B evaluation-axis point amount
+          - For each evaluation on evaluation axis A in that month, calculate "evaluation amount × similarity," round it down to the minimum unit, and grant the result as B evaluation-axis points
        4. Key granularity
           - Dividing by execution year alone gives too little granularity for coexistence
           - Dividing by execution year-month seems just right
@@ -2717,8 +2717,8 @@ Client services such as Points use Accounts information according to that specif
        1. "Similarity points" and "official-evaluation points" can coexist
           - Managing points by month allows coexistence while preventing hacks
             - Official evaluation through 2025-12. Similarity for 2026-01 through 03
-          - For contribution-degree uploads as well, use `execution year-month` as the key and update by that year-month key when additions occur
-            - Instead of uploading evaluation amounts per task, upload execution dates together in year-month units
+          - Contribution-degree uploads must include the `execution year-month`
+            - Any number of evaluations can be added for the same year-month, and adjustments are made by adding the difference as a new evaluation
           - For rewards on each evaluation axis, choose either similarity or official-evaluation points per year-month
             - Have users record execution dates by UTC month
   3. Managing contribution degree per task is complex and burdensome
@@ -2830,9 +2830,10 @@ Client services such as Points use Accounts information according to that specif
   2.  For different bid amounts, prioritize higher bid amounts
 
 - **Winning bid price**
-  - Among bidders who "did not win," the person with "the highest bid amount" and "the earliest bid time" is called the "barely-out bidder"
+  - Within the quantity that "was not won" (including the remaining desired quantity of people who won only part of it), the person with "the highest bid amount" and "the earliest bid time" is called the "barely-out bidder"
   - Winning bidders whose bid date and time are **earlier** than the "barely-out bidder" pay the same amount as the "barely-out bidder"
   - Winning bidders whose bid date and time are **later** than the "barely-out bidder" pay the "barely-out bidder's" bid amount plus one minimum unit defined by the evaluation axis
+  - A "barely-out bidder" who won only part of the desired quantity also pays the same amount as the "barely-out bidder's" bid
   - People who "won" pay the **price** determined according to the above
     - **What is paid is not the bid amount**
   - Supplement
@@ -2857,7 +2858,7 @@ Client services such as Points use Accounts information according to that specif
 
 - **Automatic bidding requirements**
   - A function in which participants set an upper limit on bid amount in advance, and the system bids automatically only when the current bid amount would drop them out of the winning slots
-  - When dropped out of the winning slots, bid the amount needed to get into the winning slots plus a pre-specified increment of evaluation-axis points
+  - When dropped out of the winning slots, bid the minimum amount needed to get back into the winning slots, within the preset upper limit
   - For automatic bidding as well, if holdings are insufficient at confirmation, treat it equivalently to roll-up, and such cases can also be recorded in trust records as above
 
 - **Extensions to bidding methods**
@@ -2868,7 +2869,7 @@ Client services such as Points use Accounts information according to that specif
   - Required reason
     - Countermeasure against sniping
   - To suppress concentration of bids only at the end, products and evaluation axes may adopt rules such as **extending the end only when there is a new bid during the time band immediately before the end time**
-  - As an example of reference specifications in the freeism app, if there is a bid **within the last 0.1% of the auction period**, the end is extended; extension duration is randomly determined in the range of **0.1% to 0.5% of the auction period**; **extension is limited to at most 2 times**, and so on (values can be replaced per product)
+  - As an example of reference specifications in the freeism app, the lister decides the remaining time that triggers an extension (seconds), the length of each extension (seconds), and the maximum number of extensions before the auction starts (values are decided per listing)
   - Design may also allow **forced termination** by the lister or platform operator
     - For fraud response, moderation, operational reasons, and so on. Rules are stated by the evaluation axis or app
 
@@ -3277,6 +3278,7 @@ evaluation-criteria-s -->|"3"| contributor-u
       5. Contribution by contributor (D) and contribution by SaaS (E) contribute to the purpose of package (A) through evaluation axis (B) and evaluation axis (C)
   3.  To keep the explanation simple, evaluation based on the "Reuse of evaluation results" principle is omitted
       - Strictly speaking, contributions to React (J) by contributor (N), contributor (O), and contributor (P) are also evaluated on evaluation axis (M), "development of the entire OSS industry"
+  4.  Coefficients from the "necessity mechanism" are assumed to be included in the ratios evaluated by each evaluation axis
 
 - Flow
   1.  **"Creation of evaluation axes and packages" phase**
@@ -3702,7 +3704,7 @@ evaluation-criteria-s -->|"3"| contributor-u
        4. Time until PR completion
           - Explanation
             - Count days from creation date to close or merge date
-            - Weighting of days by type such as bugs and new features needs to be changed
+            - The weighting of days needs to differ by type, such as bugs and new features
        5. Response time in bug tracking systems
        6. Time until issue completion
           - Explanation
@@ -3844,7 +3846,7 @@ evaluation-criteria-s -->|"3"| contributor-u
 - Metrics
   1. Donation amount
      - Explanation
-       - There are also specialized organizations such as the Open Source Program Office (OSPO), where companies provide direct funding to OSS projects as sponsors
+       - There are also specialized organizations such as the Open Source Program Office (OSPO), which coordinates OSS policy, use, and contributions within companies and other organizations and sometimes also handles funding for OSS projects
   2. `Altmetrics`
      - Explanation
        - Weight by site or SNS where introduction occurs, and calculate the importance of being introduced on each service
@@ -4141,11 +4143,13 @@ evaluation-criteria-s -->|"3"| contributor-u
      - Through a mechanism that passes part of the evaluation-axis points earned by the recipient of goods to the provider, provision can always serve as investment
 
 - **Detection uses the following mechanisms**
-  1. Evaluation-axis detection mechanism
-  2. Intermediate-goods detection mechanism
-  3. Reference detection mechanism
-  4. Similarity mechanism
+  1. Name-based detection mechanism
+  2. Evaluation-axis detection mechanism
+  3. Intermediate-goods detection mechanism
+  4. Reference detection mechanism
+  5. Similarity mechanism
      - Used in each of the above mechanisms when reference or use is not shown explicitly
+  6. Clustering mechanism
 
 - **The detection mechanism differs by the following types**
   - The contribution-calculation mechanism has the following branches
@@ -4332,7 +4336,7 @@ evaluation-criteria-s -->|"3"| contributor-u
   1. Used when executing the "contribution-detection mechanism" if "contribution to an evaluation axis, reference, or use as intermediate goods" is not explicitly disclosed as knowledge
 
 - Why the "similarity mechanism" is needed
-  - To grant contribution retroactively, reference information for each task is indispensable
+  - To grant contribution retroactively, information on what each contribution task referenced or used is indispensable
   - However, tools used are often unknown or reporting is often a hassle
   - Therefore, another route is needed to detect or infer tools and knowledge
 
@@ -4381,7 +4385,8 @@ evaluation-criteria-s -->|"3"| contributor-u
 
 - Mechanisms that compose the "contribution-reward mechanism"
   1.  Necessity mechanism
-  2.  Official-package mechanism
+  2.  Mechanism to verify high evaluation accuracy
+  3.  Official-package mechanism
 
 - Flow of the "contribution-reward mechanism"
   1.  The "necessity mechanism" receives a list of objects that contributed from the "contribution-detection mechanism" and calculates contribution rewards
@@ -4436,7 +4441,7 @@ evaluation-criteria-s -->|"3"| contributor-u
   7. B contributes indirectly
 
 - **Concept of calculation**
-  1.  When not using A, if the degree of contribution from contribution task B to goal C falls, A is indispensable to B
+  1.  When not using A, if the degree of contribution from contribution task B to goal C falls, A is necessary to B
       - Indispensability is calculated by how much the evaluation axis falls when that good is lost
       - We want to evaluate work and tasks by how much they adversely affect the mechanism of that evaluation axis or an individual's evaluation axis, and how much trouble arises, when that work or task disappears
   2.  By comparing when A is used and when A is absent, "necessity (indispensability and complementarity)" can be investigated rather than "substitutability"
@@ -4724,7 +4729,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
      - If each shares and creates goods and services and satisfies demand to the limit, incentive may arise to shift what they previously cooperated on to one's own service and lock in
      - By developing in-house what was previously provided by others and locking in, wasteful development arises
      - To prevent this, with the "substitutability mechanism," if a similar service already exists and the same kind is redeveloped, people in the same industry as a whole are prevented from obtaining evaluation-axis points
-     - Furthermore, design makes opening know-how earn more than raising barriers to entry and monopolizing, strengthening incentives to accumulate knowledge other developers can use rather than duplicate development of the same service
+     - Furthermore, design makes opening know-how earn more than raising barriers to entry and monopolizing, strengthening incentives to keep developing new features and technologies, such as by providing know-how other developers can use, rather than duplicate development of the same service
      - If one company monopolizes know-how without opening it, reward becomes lower, so know-how is opened
      - If one only maintains the status quo after opening, other companies enter one's service and reward obtained through the "substitutability mechanism" thins, so one must keep developing and sharing new technology
   2. Incentive to create new technology
@@ -4755,7 +4760,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 ### Non-Interference Mechanism
 
 - **Explanation**
-  - The right to have fewer occasions to interact with people whose thoughts do not align is called the "right to non-interference"
+  - The right not to have ideas imposed by people whose thoughts do not align, and to have fewer occasions to interact with them, is called the "right to non-interference"
   - The mechanism that realizes the "right to non-interference" is the "non-interference mechanism"
   - Conflict arises because one interacts with people of different thoughts. A society where conflict does not arise because recipients process or hide content
 
@@ -4791,7 +4796,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 - **Mechanism where customers cannot be chosen**
   1. Some companies and people will likely refuse to provide to those who mainly earn certain evaluation-axis points, because they dislike them for their differing thoughts, so create a method to prevent that
-     - Lower contribution to the freeism app as violation of the "non-interference mechanism" that interferes with ideology by not providing
+     - Treat refusing to provide as interference with the other person's thoughts, which violates the "non-interference mechanism," and lower the contribution to the freeism app
      - Eliminate the phenomenon of not wholesaling goods to a business partner because one dislikes that business partner
 
 ### General-Law Mechanism
@@ -4819,7 +4824,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 - Requirements of the freeism app
   1.  Automatic enforcement
-      - In the freeism app, we want a function that registers penalties for people with negative evaluation and enforces them automatically
+      - In the freeism app, we want a function that registers penalties for people who perform an act already judged negatively in the past and enforces them automatically
 
 - **Concerns about the "general-law mechanism"**
   1.  When it is unclear what becomes negative evaluation, humans stop trying
@@ -4827,7 +4832,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
         1.  For a first act, if it is negative evaluation, make it negative evaluation
         2.  Publish that to everyone and make it referable
         3.  Act based on that calculation result
-      - Penalty is imposed only when one performs an act judged as negative evaluation in the past
+      - In principle, penalty is imposed only when one performs an act judged as negative evaluation in the past
       - If one keeps avoiding acts that received negative evaluation in the past, no new penalty is imposed
       - Calculate and update the latest impact degree for each act
   - Regarding reward, provide reward from current results rather than referring to past calculation results
@@ -4849,7 +4854,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
      - With "quota," inequality can be narrowed flexibly afterward
   2.  Game-like quality
       - Separating into "evaluation-axis points" and "quota" gives the fun of earning evaluation-axis points like raising rank in a game, while for purchasing power the number from the "quota mechanism" can be used to reduce inequality
-      - Quota is prepared so that if obtainable contribution points diminish, desire to earn evaluation-axis points does not disappear
+      - A quota is prepared separately because, if the contribution points people can obtain were made to diminish, they would lose the desire to earn evaluation-axis points
 
 - Types of processing
   1. Weight held points
@@ -4872,7 +4877,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 - Use cases
   1. Used when wanting to sell only to people who can make large contributions using the sold good
-  - Thereby, the seller obtains part of the reward from the amount the buyer earned
+     - Thereby, the seller obtains part of the reward from the amount the buyer earned
 
 ### freeism App Compatibility Mechanism
 
@@ -4885,8 +4890,8 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 - Specification
   1. For now, only import and export functions are mandatory to implement
-  - File format compatibility will be considered after specifications are decided further
-  - Until then, conversion per service is OK
+     - File format compatibility will be considered after specifications are decided further
+     - Until then, conversion per service is OK
 
 ### Forking Mechanism
 
@@ -5246,7 +5251,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       5. Institutional repository
 38. Comfort evaluation axis
     - Reference
-      - PIADS, which objectively shows patients' QOL
+      - PIADS, which measures how assistive devices affect users' QOL through a questionnaire answered by the users themselves
 39. Necessity evaluation axis
     - Calculated by "how much a good would be needed if it disappeared"
 40. Ethics
@@ -5396,7 +5401,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
      - We want to leave room to incorporate into indicators good deeds such as housework, childcare, and unpaid labor not exchanged in markets
 
 - **Problems with productivity**
-  - Even when an added-value-based indicator appears stagnant, actual standards may be pushed up by cost reduction in some cases
+  - Even when an added-value-based indicator appears stagnant, productivity may actually be rising as all kinds of costs fall
   - If one pursues productivity indicators alone, numbers do not rise unless one buys even unnecessary goods
   - Because of the IT industry, services can be enjoyed for free, so added-value figures do not increase, but convenience is increasing
 
@@ -5965,7 +5970,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 
 - Reasons for inflation and the decline in point value
   - Issuing points repeatedly to the same person causes inflation
-  - In cases where one "bids with points and can buy preferentially from the highest bid," **when demand sticks to narrow supply slots, the more issuance expands, the more easily the real value of points falls**
+  - In cases where people "bid with points, and the highest bidders get to buy first," **when demand sticks to narrow supply slots, the more issuance expands, the more easily the real value of points falls**
   - The reason is that "point supply increases → budget constraints on bidding relax → points required to win (purchase) rise"
   - When money (currency) increases relative to the same amount of goods, prices rise
 
@@ -5996,7 +6001,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 1. Borda rule
    - In current elections, one can vote for only one person. If one could vote for each member's rank, overall benefit would be more likely
    - A voting system that assigns points, such as "3 points for 1st place, 2 points for 2nd place, 1 point for 3rd place," rather than one person one vote
-   - [https://kitaguni-economics.com/bordarule-meritanddemerit/](https://kitaguni-economics.com/bordarule-meritanddemerit/)
+   - [https://kitaguni-economics.com/bordarule-meritanddemerit/ (archived)](https://web.archive.org/web/20260421073307/https://kitaguni-economics.com/bordarule-meritanddemerit/)
 2. Prediction market
 3. Delegation
    - A mechanism in which one can choose to whom to delegate one's vote for each issue (various challenges)
@@ -6040,7 +6045,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 - We want to apply consensus PoS to decision-making
 - Prepare a framework in which the more evaluation-axis points one deposits, the easier it becomes to become a decision maker
   - The larger the deposited amount, the more a foolish decision directly reduces community evaluation
-  - Trust falls, and the distribution ratio with other segments also falls
+  - Trust falls, and the distribution ratio relative to other evaluation-axis mechanisms also falls
 - People with larger deposited share approach decision-making more closely, but strictly evaluate them after they leave the position
   - For 3 years after leaving, use indicators that evaluate whether the whole is benefiting and grant more evaluation-axis points to those who benefit the whole more, so that decision makers do not try to create rules convenient for themselves
   - If they act improperly, the evaluation-axis points they hold should lose their value and be confiscated
@@ -6109,8 +6114,8 @@ A society in which everyone can live a highly satisfying life even if they stumb
   - Because training and expertise are required yet there is no reward, a volunteer premise easily leads to shortages and interruptions
 
 - **Use evaluation-axis mechanisms differently by use case**
-  - One can participate in multiple evaluation-axis clusters simultaneously and freely choose services with different contribution-calculation rules by field, without needing anyone's permission <br> On the premise of not being bound to a single rule, carry preferred regulation sets across services
-  - Others' on-the-fly settings can be referenced as templates, and UX automatically switches when adopted
+  - One can participate in multiple evaluation-axis clusters simultaneously and freely choose services with different contribution-calculation rules by field, without needing anyone's permission <br> On the premise of not being bound to a single rule, choose the preferred regulations for each service
+  - Others' evaluation-axis cluster settings for each scene can be referenced as templates, and UX automatically switches when adopted
     - The more template references increase, the more evaluation-axis points are paid to the reference source
   - Combine only convenient clauses and switch to different rules by scene to absorb friction with patches
   - Allow a worldview in which prohibited matters differ by belonging community even in the same city
@@ -6131,7 +6136,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 - **Rapid hypothesis testing**
   - In freeism, test hypotheses and immediately verify hits and misses at speeds exceeding capitalism
   - Because legal systems can be swapped per community, institutional hits can be fast-forwarded <br> If entrenched interests are thin and forking is easy, permission rounds are also unnecessary
-  - Connect to a human-scale experimental field unconstrained by national borders. Because freeism lets people easily live anywhere without fixing where they work, even where immigration is currently restricted, high-speed A/B tests can run on a single platform
+  - Connect to a humanity-wide experimental field unconstrained by national borders. Because freeism lets people easily live anywhere without fixing where they work, even where immigration is currently restricted, high-speed A/B tests can run on a single platform
 
 1. **Fair evaluation axes**
    - Explanation
@@ -6168,7 +6173,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
   - International collaborative research group "GIANT Consortium"<br> Biobank
 - By making goods and services needed for life cheaper, enable stable, high-quality, rich living even without money
   - Improvement of living environments for postdocs and doctoral students
-- No need to spend effort protecting intellectual property; when intellectual property is used easily, rewards for use can be obtained through the "contribution-detection mechanism"
+- No need to spend effort protecting intellectual property; when intellectual property is used, rewards for that use can easily be obtained through the "contribution-detection mechanism"
 - Increase rewards for clinical trials
 - Eliminate the need to do subcontractor-like research for companies to secure research funding
 - Provide equipment needed for research "completely free"
@@ -6179,7 +6184,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 
 - **A society with no competition for someone to win, but competition in how much one can cooperate**
 
-- Rival companies do not exist. A society of individual competition only. <br> Competition becomes about how much one can help and cooperate
+- A society without rival companies that crush each other through lock-in. <br> Competition becomes about how much one can help and cooperate
 - We want to eliminate rival companies exhausting each other
 
 #### General Laws
@@ -6221,6 +6226,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 - **Make it a crime when adverse impact is given to evaluation axes without clarifying what act occurred, so punishment can be given to perpetrators even in incidents hard to speak about**
 
 - Judge criminality by adverse impact on evaluation axes rather than details of acts
+  - When the type of act is unknown or is not collected, this is an exception to the principle of punishing only "acts already judged negatively in the past," and adverse impact on evaluation axes alone is enough for punishment
 - Even silently suffered harm such as rape, abuse, and bullying can lead to punishment if adverse impact is observed
 - Even when details are hard to gather, crude harm is suppressed and good acts are easier to load on the reward side
 - Even when it is not hard to find out what happened but privacy must be protected, process with result indicators such as well-being alone without requiring detail acquisition and balance privacy and deterrence
@@ -6237,7 +6243,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
   - Explanation
     - freeism is a mechanism that is "more competition-promoting, liberal, and market-oriented" than capitalism
   - Efficiency
-    - If time required for work can be reduced, supply per round increases, so incentives for efficiency can be created
+    - If time required for work can be reduced, supply per unit of time increases, so incentives for efficiency can be created
   - Perfect competition
     - Explanation
       - Perfect competition is a state in which everyone price-competes for the same goods
@@ -6382,7 +6388,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
    - References
      - [https://ossinsight.io/](https://ossinsight.io/)
    - Explanation
-     - A dashboard for OSS contributors
+     - A dashboard for OSS contributors (shut down in December 2026; the site remains as a read-only archive)
 5. Relationship between workers' contribution and wage rates
    - References
      - [https://www.econ.doshisha.ac.jp/econ/attach/page/ECONOMICS-PAGE-JA-146/27411/file/workingpaper051.pdf](https://www.econ.doshisha.ac.jp/econ/attach/page/ECONOMICS-PAGE-JA-146/27411/file/workingpaper051.pdf)
@@ -6443,14 +6449,14 @@ A society in which everyone can live a highly satisfying life even if they stumb
     - References
       - [https://oscollective.org/](https://oscollective.org/)
     - Explanation
-      - Financial management tools for OSS
+      - A nonprofit that takes on accounting and legal work for OSS projects
 17. GitHub Sponsors
     - Explanation
       - A mechanism to support specific contributors as sponsors
       - Provides funding directly to individual developers and organizations rather than to entire projects
 18. Gnosis Safe
     - Explanation
-      - A transparent reward distribution tool
+      - A wallet that manages assets with multiple signatures (renamed Safe in 2022). Reward payments can be checked in public records
 
 #### Contribution-Detection Mechanism
 
@@ -6518,8 +6524,8 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - [aHash](http://www.hackerfactor.com/blog/index.php?/archives/432-Looks-Like-It.html)
       - [pHash](https://phash.org/)
       - [dHash](http://www.hackerfactor.com/blog/index.php?/archives/529-Kind-of-Like-That.html)
-      - [wHash](https://fullstackml.com/wavelet-image-hash-in-python-3504fdd282b5)
-      - [NeuralHash](https://www.apple.com/child-safety/pdf/CSAM_Detection_Technical_Summary.pdf)
+      - [wHash (archived)](https://web.archive.org/web/20230523180641/http://fullstackml.com/wavelet-image-hash-in-python-3504fdd282b5)
+      - [NeuralHash (archived)](https://web.archive.org/web/20250905063000/https://www.apple.com/child-safety/pdf/CSAM_Detection_Technical_Summary.pdf)
       - [Perceptual Hash (Wikipedia)](https://en.wikipedia.org/wiki/Perceptual_hashing)
       - [https://qiita.com/KEINOS/items/c92268386d265042ea16](https://qiita.com/KEINOS/items/c92268386d265042ea16)
     - Explanation
@@ -6534,7 +6540,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 
 17. Ocean Marketplace (data marketplace)
     - References
-      - [Ocean Marketplace](https://oceanprotocol.com/faq)
+      - [Ocean Protocol FAQ](https://oceanprotocol.com/faq)
       - [https://note.com/rshibato/n/ncd17e33c5e4a](https://note.com/rshibato/n/ncd17e33c5e4a)
     - Explanation
       - Monetization through a data marketplace
@@ -6642,7 +6648,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 
 33. CNCF DevStats
     - Explanation
-      - Automatically aggregates commits, PRs, Issues, reviews, and so on from the GitHub API for all CNCF projects and visualizes them in time-series graphs
+      - Automatically aggregates commits, PRs, Issues, reviews, and so on from GitHub Archive (the main source), the GitHub API, and git for all CNCF projects and visualizes them in time-series graphs
 
 34. Black Duck Open Hub
     - References
@@ -6665,7 +6671,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
     - References
       - [https://github.com/chaoss/augur](https://github.com/chaoss/augur)
       - [https://eightknot.osci.io/contributions](https://eightknot.osci.io/contributions)
-      - [oss-augur.readthedocs.io](https://oss-augur.readthedocs.io/)
+      - [docs.collectoss.org (CollectOSS, the successor)](https://docs.collectoss.org/en/latest/)
     - Explanation
       - Backend is a Postgres database
       - Normalizes and stores data obtained from GitHub and elsewhere in **PostgreSQL**
@@ -6711,7 +6717,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 41. `hypertrons/hypertrons`
     - References
       - [https://github.com/hypertrons/hypertrons](https://github.com/hypertrons/hypertrons)
-      - [https://blog.frankzhao.cn/hypertrons_overview/](https://blog.frankzhao.cn/hypertrons_overview/)
+      - [https://blog.frankzhao.cn/hypertrons_overview/ (archived)](https://web.archive.org/web/20251108040433/https://blog.frankzhao.cn/hypertrons_overview/)
     - Explanation
       - Memo only; body text not yet written
 
@@ -6736,7 +6742,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
     - References
       - [https://github.com/oss-aspen/8knot](https://github.com/oss-aspen/8knot)
     - Explanation
-      - Software that displays data obtained by Augur as a dashboard
+      - Software that displays data obtained by CollectOSS (the successor to Augur) as a dashboard
 
 46. `DevStats`
     - References
@@ -6782,7 +6788,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
     - References
       - [https://mirror.xyz/0xFD7eE4906BDA909a240fc56d6b854c738bf7Aa7E/Lf-yfG4MwTHdwAz2t6PoifQyOrguuZoSGW7PYPegqPc](https://mirror.xyz/0xFD7eE4906BDA909a240fc56d6b854c738bf7Aa7E/Lf-yfG4MwTHdwAz2t6PoifQyOrguuZoSGW7PYPegqPc)
     - Explanation
-      - We want to use as references Hypercerts Foundation, Hypercerts, impact certificates, Gitcoin, Retroactive Public Funds, citation metrics such as h-index and i10-index, and so on
+      - We want to use as references Hypercerts Foundation, Hypercerts, impact certificates, Gitcoin, RetroPGF (Retroactive Public Goods Funding), citation metrics such as h-index and i10-index, and so on
       - Regarding funding for public goods, impact certificates are proposed as a mechanism for evaluating impact
 
 56. Citations related to echo chamber visualization systems
@@ -6796,7 +6802,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 
 57. Optic
     - References
-      - [Optic](http://optic.xyz/)
+      - [Optic (archived)](https://web.archive.org/web/20220928093116/https://optic.xyz/)
     - Explanation
       - Verifies authenticity of NFTs
       - When counterfeits exist, a service that reveals how that product was copied or remixed
@@ -6894,7 +6900,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 
 72. A mechanism to judge whether AI is plagiarizing
     - References
-      - [https://itmedia.co.jp/news/articles/2302/22/news073.html](https://itmedia.co.jp/news/articles/2302/22/news073.html)
+      - [https://www.itmedia.co.jp/news/articles/2302/22/news073.html](https://www.itmedia.co.jp/news/articles/2302/22/news073.html)
       - [https://twitter.com/shiropen2/status/1628188362543865857](https://twitter.com/shiropen2/status/1628188362543865857)
     - Explanation
       - According to an ITmedia article, "Do Language Models Plagiarize?" (Pennsylvania State University and the University of Mississippi) examined plagiarism tendencies of language models by analyzing 210,000 texts
@@ -6914,7 +6920,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
     - References
       - [deepai](https://deepai.org/publication/on-the-origin-of-hallucinations-in-conversational-models-is-it-the-datasets-or-the-models)
       - [nishio (X)](https://twitter.com/nishio/status/1628262039834755075)
-      - [https://library.naist.jp/dspace/handle/10061/9996](https://library.naist.jp/dspace/handle/10061/9996)
+      - [http://hdl.handle.net/10061/9996](http://hdl.handle.net/10061/9996)
       - [https://twitter.com/AkioHoshi/status/1628265037466058753](https://twitter.com/AkioHoshi/status/1628265037466058753)
     - Explanation
       - Only humans can evaluate a lie as a lie
@@ -7049,7 +7055,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - The most attractive part of Voyager is its underlying technology "HNSW (Hierarchical Navigable Small Worlds)"
 96. Patent information visualization
     - References
-      - [https://mitsubishielectric.co.jp/ir/data/integrated-report/pdf/2023/integrated-report2023-jp.pdf](https://mitsubishielectric.co.jp/ir/data/integrated-report/pdf/2023/integrated-report2023-jp.pdf)
+      - [https://www.mitsubishielectric.co.jp/investors/data/integrated-report/pdf/2023/integrated_report2023_jp.pdf](https://www.mitsubishielectric.co.jp/investors/data/integrated-report/pdf/2023/integrated_report2023_jp.pdf)
       - [https://twitter.com/hayataka88/status/1712612049463947355](https://twitter.com/hayataka88/status/1712612049463947355)
     - Explanation
       - Patent information visualization in Mitsubishi Electric's Integrated Report 2023
@@ -7104,7 +7110,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 
 103. Deep learning patent similarity map
      - References
-       - [https://www2.deloitte.com/jp/ja/pages/deloitte-analytics/articles/dapublicity-tsubota-kozu-ipaj.html](https://www2.deloitte.com/jp/ja/pages/deloitte-analytics/articles/dapublicity-tsubota-kozu-ipaj.html)
+       - [https://www2.deloitte.com/jp/ja/pages/deloitte-analytics/articles/dapublicity-tsubota-kozu-ipaj.html (archived)](https://web.archive.org/web/20250505234319/https://www2.deloitte.com/jp/ja/pages/deloitte-analytics/articles/dapublicity-tsubota-kozu-ipaj.html)
        - [https://twitter.com/hayataka88/status/1714057488767525066](https://twitter.com/hayataka88/status/1714057488767525066)
        - [https://www2.deloitte.com/jp/ja/pages/strategy/solutions/ipa/ai-ip-analytics.html](https://www2.deloitte.com/jp/ja/pages/strategy/solutions/ipa/ai-ip-analytics.html)
        - [https://twitter.com/e_patent/status/1714038804238217309](https://twitter.com/e_patent/status/1714038804238217309)
@@ -7577,7 +7583,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 
 176. Wisdom of Crowds
      - References
-       - [https://academic-accelerator.com/encyclopedia/jp/wisdom-of-the-crowd](https://academic-accelerator.com/encyclopedia/jp/wisdom-of-the-crowd)
+       - [https://en.wikipedia.org/wiki/Wisdom_of_the_crowd](https://en.wikipedia.org/wiki/Wisdom_of_the_crowd)
      - Explanation
        - Perform contribution calculation with Wisdom of Crowds
        - The wisdom of crowds is the collective opinion of a diverse group of independent individuals, not the opinion of a single expert
@@ -7670,12 +7676,11 @@ A society in which everyone can live a highly satisfying life even if they stumb
      - Reliability and validity have been demonstrated, and the Japanese version was developed with Associate Professor Horita as research representative
 4. World Happiness Report
    - References
-     - [https://twitter.com/monopole0001/status/1108670399993151488](https://twitter.com/monopole0001/status/1108670399993151488)
+     - [https://worldhappiness.report/](https://worldhappiness.report/)
    - Explanation
      - An attempt to express happiness quantitatively with six explanatory variables: GDP per capita, social support, healthy life expectancy, freedom to make life choices, generosity, and perception of corruption
 5. Hitachi High-Tech's "organizational vitality"
    - References
-     - [popnews.wpblog.jp/-/63746](http://t.co/tzSSD4hROW)
      - [https://twitter.com/newstrendbot/status/564930790904320000](https://twitter.com/newstrendbot/status/564930790904320000)
    - Explanation
      - Technology for quantifying group happiness; Hitachi High-Tech develops a new wearable sensor to measure "organizational vitality" — internet.com
@@ -7731,18 +7736,16 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - A research report proposing a non-contact blood pressure measurement method using millimeter waves (mmWave)
 19. Text
     - References
-      - [https://wef.ch/2JOUCvW](https://wef.ch/2JOUCvW)
-      - [https://wef.ch/2JOUCvW](https://www.weforum.org/agenda/2018/02/people-with-depression-use-language-differently-heres-how-to-spot-it/)
+      - [https://www.weforum.org/agenda/2018/02/people-with-depression-use-language-differently-heres-how-to-spot-it/](https://www.weforum.org/agenda/2018/02/people-with-depression-use-language-differently-heres-how-to-spot-it/)
     - Explanation
       - There is a language of depression, and it is beginning to be analyzed. More characteristic than many negative-emotion words such as loneliness and sadness are many first-person pronouns such as I and me, and extremely few other personal pronouns. Excessive use of absolute expressions such as always, constantly, and never
 20. Typing behavior
     - References
-      - [https://t.co/4i7ISGv7m5](https://t.co/4i7ISGv7m5)
+      - [https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/20240047155](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/20240047155)
     - Explanation
       - Google filed a patent for a keyboard that understands users' ordinary typing behavior and reads emotions
 21. Amazon · emotion recognition
     - References
-      - [https://t.co/xPliMU0mDJ](https://t.co/xPliMU0mDJ)
       - [https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/11910073](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/11910073)
     - Explanation
       - Amazon filed a patent application for technology that uses emotion recognition to generate movie trailers
@@ -7768,7 +7771,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - Ruijin Hospital is a hospital affiliated with [Shanghai Jiao Tong University](https://d.hatena.ne.jp/keyword/%BE%E5%B3%A4%B8%F2%C4%CC%C2%E7%B3%D8) and is purely a research institution, not a company
 25. Mappiness
     - References
-      - [Are You Happy While You Work? Alex Bryson, George MacKerron](https://sole-jole.org/assets/docs/13058.pdf)
+      - [Are You Happy While You Work? Alex Bryson, George MacKerron](https://www.sole-jole.org/assets/docs/13058.pdf)
     - Explanation
       - Smartphone app "Mappiness"
       - This app sends notifications to users at random times
@@ -7822,7 +7825,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - [https://webempath.net/lp-eng/](https://webempath.net/lp-eng/) (English site)
     - Explanation
       - Analyzes physical characteristics of the voice (pitch, tone, speed, power) and detects emotions such as anger, joy, sadness, calmness, and vitality
-      - Empath can detect emotions such as anger, joy, sadness, calmness, and vitality, and is available to developers through a Web API
+      - Empath can detect emotions such as anger, joy, sadness, calmness, and vitality, and is available to developers through a paid Web API (the older free Web API was discontinued in October 2026)
       - Because it analyzes emotion from the state of the "voice" rather than from "words," it can produce analysis results regardless of language
 
 32. iMotions Voice Analysis
@@ -7839,9 +7842,9 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - Supports real-time and post-hoc analysis and can operate offline
       - Pricing: the OSS version is free (67% accuracy, three-layer network); the neural network version requires inquiry
 
-34. COTOHA API (sentiment analysis)
+34. COTOHA API (sentiment analysis; discontinued in June 2024)
     - References
-      - [https://api.ce-cotoha.com/contents/api-all.html](https://api.ce-cotoha.com/contents/api-all.html)
+      - [https://api.ce-cotoha.com/contents/api-all.html (archived)](https://web.archive.org/web/20240617142842/https://api.ce-cotoha.com/contents/api-all.html)
       - [https://www.ntt.com/business/services/application/ai/cotoha-nlp.html](https://www.ntt.com/business/services/application/ai/cotoha-nlp.html)
       - [https://zenn.dev/ken_11/articles/8f37dea8f93221](https://zenn.dev/ken_11/articles/8f37dea8f93221)
 
@@ -8175,7 +8178,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 74. Mappiness
     - References
       - [http://www.mappiness.org.uk/index.html](http://www.mappiness.org.uk/index.html)
-      - [Mappiness](https://www.mappinessapp.com/)
+      - [Mappiness (archived)](https://web.archive.org/web/20200324161829/https://www.mappinessapp.com/)
       - [https://www.sussex.ac.uk/research/full-news-list?id=44576](https://www.sussex.ac.uk/research/full-news-list?id=44576)
       - [https://nazology.net/archives/8656](https://nazology.net/archives/8656)
     - Explanation
@@ -8217,7 +8220,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 
 79. Quantifying and analyzing depression
     - References
-      - [What Was "New-Type Depression"?—A Psychological Approach to a New Form of Depression](https://af.moshimo.com/af/c/click?a_id=790466&p_id=170&pc_id=185&pl_id=27060&url=https%3A%2F%2Fwww.amazon.co.jp%2Fdp%2F4866161515)
+      - [What Was "New-Type Depression"?—A Psychological Approach to a New Form of Depression](https://www.amazon.co.jp/dp/4866161515)
     - Explanation
       - What was "new-type depression"?
 
@@ -8310,7 +8313,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - KDDI Research, together with Professor Peter Spirtes and Associate Professor Kun Zhang of Carnegie Mellon University, has started a joint research project on AI for understanding human psychology that can deeply understand and empathize with the human mind
       - The two faculty members at Carnegie Mellon University are world authorities in the field of causal inference. Causal inference is an approach that statistically estimates causal relationships from input and output. KDDI Research aims to realize AI that deeply understands and empathizes with the human mind by applying this causal-inference technology
       - The problem KDDI Research identifies is as follows. AI can statistically process data obtained through sensing, measurement, and observation based on people's surface behavior, but it cannot consider the psychological background—motives, desires, personality, and so on—that led to that behavior. Therefore, people do not necessarily empathize with proposals from AI
-      - KDDI Research aims to infer causal relationships between surface behavior and complex human psychology and emotion that cannot be sensed directly, from facial expressions, gestures, dialogue content, and so on, through causal inference. Through this, proposals from AI that understand human psychology are more likely to gain empathy from people and can become solutions
+      - KDDI Research aims to infer causal relationships between surface behavior and complex human psychology and emotion that cannot be sensed directly, from facial expressions, gestures, dialogue content, and so on, through causal inference. Through this, proposals from AI that understands human psychology are more likely to gain empathy from people and can become solutions
 
 91. Questionnaire for easily grasping hikikomori tendency over the past month
     - References
@@ -8616,8 +8619,6 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - A report of joint research by Peking University and a healthcare company. Using a deep-learning-based method, depression in older adults can reportedly be detected with about 80% accuracy
 
 129.  EEG
-      - References
-        - [https://twitter.com/masatojames/status/1618502175021486080](https://twitter.com/masatojames/status/1618502175021486080)
       - Explanation
         - Seems to be done with EEG
         - I was thinking of attaching brain-wave sensors and sound-wave sensors to earphones to identify the state of listening to music, but with this, one sensor type would suffice
@@ -8990,8 +8991,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 
 174.  Affective change mechanism
       - References
-        - [https://release.nikkei.co.jp/attach/663891/01-202310311152.pdf](https://release.nikkei.co.jp/attach/663891/01-202310311152.pdf)
-        - [https://www.nikkei.com/article/DGXZRSP663891-R31C23A0000000/](https://www.nikkei.com/article/DGXZRSP663891-R31C23A0000000/)
+        - [https://digitalpr.jp/r/78494](https://digitalpr.jp/r/78494)
       - Explanation
         - We want to refer to this for calculating emotions
         - PwC Consulting LLC (Chiyoda-ku, Tokyo; Representative Executive Officer and CEO: Nobuaki Otake; hereinafter "PwC Consulting") and the Center for Brain, Mind and KANSEI Sciences Research, Hiroshima University (Hiroshima City, Hiroshima Prefecture; Director: Shigeto Yamawaki; hereinafter "the Center") begin joint research ("this research") on November 1 on "clarification and quantification-system construction of affective change and afterglow-formation mechanisms during content viewing"
@@ -9087,7 +9087,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - A function that measures changes in stress from biological data such as heart rate and body temperature. Measurement is performed every 15 minutes, and it can determine what experiences cause stress
         - "Reflections"
         - An AI-powered diary function. Through speech recognition and automatic tagging by AI, one can speak and record daily reflections; mood and mental state can also be recorded with a single gesture.
-        - "Stress Resilience" (planned from this winter)
+        - "Stress Resilience" (launched in January 2024 as "Resilience")
         - A function that evaluates users' stress resilience by tracking daytime stress load and recovery during the day and during sleep. It uses information obtained through "Daytime Stress" and also provides information for improving health
 
 186.  Oura Ring's new function for real-time tracking of daytime stress and recovery
@@ -9177,7 +9177,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - [https://www.trinka.ai/jp/](https://www.trinka.ai/jp/)
     - Explanation
       - Plagiarism check: A writing-editing tool for academic papers and technical writing, equipped with plagiarism detection
-19. Plagiarism Checker
+19. WriterMatch (formerly Plagiarism Checker)
     - Reference
       - [https://plagiarism.strud.net/](https://plagiarism.strud.net/)
 20. Shinobi Finder
@@ -9703,15 +9703,15 @@ A society in which everyone can live a highly satisfying life even if they stumb
      - [https://deepwiki.com/tarao/oss-contributions/1-overview](https://deepwiki.com/tarao/oss-contributions/1-overview)
 2. Mozilla Observatory
    - Explanation
-     - Grades HTTP headers and TLS settings of web services from A+ to F and issues a badge with one click
-3. Snyk Advisor
+     - Grades the HTTP header settings of web services from A+ to F. Now provided as HTTP Observatory on MDN
+3. Snyk Advisor (integrated into the Snyk Security Database in 2026)
    - Explanation
-     - Entering a package name visualizes health in three tabs: "Security / Community / Maintenance," returning a composite indicator that incorporates known CVE counts and commit frequency
-     - **Risk Score** published in July 2025 weights severity of vulnerabilities, days since disclosure, and known exploit information and shows priority on a 0–1,000 scale
+     - Entering a package name visualizes health in four categories: "Popularity / Maintenance / Security / Community," returning a composite indicator that incorporates known CVE counts and commit frequency
+     - **Risk Score** released in open beta in August 2023 weights severity of vulnerabilities, days since disclosure, and known exploit information and shows priority on a 0–1,000 scale
    - Reference
-     - [https://snyk.io/advisor/](https://snyk.io/advisor/)
+     - [https://security.snyk.io/](https://security.snyk.io/)
      - [https://docs.snyk.io/manage-risk/prioritize-issues-for-fixing/risk-score](https://docs.snyk.io/manage-risk/prioritize-issues-for-fixing/risk-score)
-4. Sonatype OSS Index (Safety Rating)
+4. Sonatype OSS Index (Safety Rating; moved to Sonatype Guide in April 2026)
    - Explanation
      - A free vulnerability catalog in which **Safety Rating** estimates on a 1–10 scale the "probability that vulnerabilities will be found in the future." Lower risk yields higher scores, recalculated nightly with a machine learning model
    - Reference
@@ -9726,7 +9726,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 6. CLOMonitor
    - Explanation
      - An automated check tool provided by CNCF OSPO
-     - Periodically scans repositories and outputs pass/fail and scores from perspectives such as **Documentation / License / Best practices / Security / Community**
+     - Periodically scans repositories and outputs pass/fail and scores from perspectives such as **Documentation / License / Best practices / Security / Legal**
 7. CII Best Practices Badge (Linux Foundation)
    - Explanation
      - Clearing more than 140 checklist items earns one of three badge levels — **Passing / Silver / Gold** — with signed releases and presence of vulnerability reporting processes among review targets
@@ -9772,7 +9772,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - Provides tools to manage payment obligations across the entire software dependency graph so commercial users can pay easily even in complex dependencies
 18. `LeaderRank`
     - Explanation
-      - Assigns degree-dependent weights to each link tied to a target node; an improved version of the recently proposed ranking algorithm "LeaderRank"
+      - Assigns degree-dependent weights to links associated with the ground node (an extra node connected to every node); an improved version of the ranking algorithm "LeaderRank" (Weighted LeaderRank)
     - Reference
       - [https://arxiv.org/abs/1306.5042](https://arxiv.org/abs/1306.5042)
 19. SourceCred
@@ -9899,7 +9899,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - [https://github.com/adamtornhill/code-maat](https://github.com/adamtornhill/code-maat)
       - [https://www.adamtornhill.com/code/codemaat.htm](https://www.adamtornhill.com/code/codemaat.htm)
       - [https://sourceforge.net/projects/code-maat.mirror/](https://sourceforge.net/projects/code-maat.mirror/)
-39. OSS Insight / OSS Insight Lite (GitHub event analysis on PingCAP / TiDB)
+39. OSS Insight / OSS Insight Lite (GitHub event analysis on PingCAP / TiDB; shut down in December 2026)
     - Explanation
       - Analyzes multifaceted activity such as PRs, reviews, and issues by developer and by repository through SQL or NLQ. Against a large event database built from GH Archive and TiDB, it can generate SQL from natural language and issue queries by repository or by developer. The GUI can also retrieve time series, geography, and company distribution
       - Lite allows self-hosting to build a local dashboard
@@ -9910,9 +9910,10 @@ A society in which everyone can live a highly satisfying life even if they stumb
 40. **OpenSauced (SaaS/OSS)**
     - Explanation
       - Visualizes **individual activity volume and contribution tendencies** through "Contributor Insights / Repository Insights." Also suited to operating **contributor lists** at team scale
+      - Development has ended, and the team now supports the Linux Foundation's LFX
       - Git-who / gitwho / git-authorship — lightweight tools that quickly confirm **author ownership by tree**, owners of changed lines, author report generation, and similar metrics in TUI/HTML. Easy to integrate into operations
     - Reference
-      - [https://opensauced.pizza/docs/features/contributor-insights/](https://opensauced.pizza/docs/features/contributor-insights/)
+      - [https://github.com/open-sauced/docs/blob/main/docs/features/contributor-insights.md](https://github.com/open-sauced/docs/blob/main/docs/features/contributor-insights.md)
       - [https://terminaltrove.com/git-who/](https://terminaltrove.com/git-who/)
       - [https://github.com/flaviostutz/gitwho](https://github.com/flaviostutz/gitwho)
 
@@ -9978,10 +9979,10 @@ A society in which everyone can live a highly satisfying life even if they stumb
     - Reference
       - [https://github.com/apache/incubator-devlake](https://github.com/apache/incubator-devlake)
       - [https://devlake.apache.org/docs/Configuration/GitHub/](https://devlake.apache.org/docs/Configuration/GitHub/)
-58. **CHAOSS Augur**
+58. **Augur**
     - Explanation
       - A separate product from GrimoireLab
-      - Collects and normalizes trace data from repository groups and provides various metrics and APIs by contributor. Positioned by CHAOSS as an official implementation alongside GrimoireLab
+      - Collects and normalizes trace data from repository groups and provides various metrics and APIs by contributor. It left CHAOSS in 2026, and CHAOSS now develops its successor, CollectOSS
 59. **OpenDigger (X-lab2017)**
     - Explanation
       - Computes project health and "developer impact" from GitHub/Gitee data. Useful when surveying contribution through developer/repository rankings and OpenRank-style indicators. For CHAOSS metrics and other KPI implementations, see chaoss.ts / metrics.ts in the repository
@@ -9992,7 +9993,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - [https://deepwiki.com/X-lab2017/open-digger](https://deepwiki.com/X-lab2017/open-digger)
 60. **Apache Kibble**
     - Explanation
-      - Aggregator that collects data through scanners for Git, issues, mailing lists, and similar sources and dashboardizes the results. Recently, official minutes note low activity, but as a mechanism it remains strong at integrating multiple sources
+      - Aggregator that collects data through scanners for Git, issues, mailing lists, and similar sources and dashboardizes the results. It was retired in October 2025 and moved to the Apache Attic, but as a mechanism it remains strong at integrating multiple sources
     - Reference
       - [https://github.com/apache/kibble](https://github.com/apache/kibble)
       - [https://whimsy.apache.org/board/minutes/Kibble.html](https://whimsy.apache.org/board/minutes/Kibble.html)
@@ -10024,8 +10025,8 @@ A society in which everyone can live a highly satisfying life even if they stumb
     - Reference
       - [https://github.com/hypertrons/hypertrons-crx](https://github.com/hypertrons/hypertrons-crx)
 66. `hypertrons`
-    - [https://blog.frankzhao.cn/open_source_lighten_the_future/](https://blog.frankzhao.cn/open_source_lighten_the_future/)
-      - [https://blog.frankzhao.cn/hypertrons_overview/](https://blog.frankzhao.cn/hypertrons_overview/)
+    - [https://blog.frankzhao.cn/open_source_lighten_the_future/ (archived)](https://web.archive.org/web/20260421075309/https://blog.frankzhao.cn/open_source_lighten_the_future/)
+      - [https://blog.frankzhao.cn/hypertrons_overview/ (archived)](https://web.archive.org/web/20251108040433/https://blog.frankzhao.cn/hypertrons_overview/)
 67. `amzn/oss-contribution-tracker`
     - Explanation
       - Software that collects cross-OSS contribution data for specified members and displays it on a dashboard
@@ -10083,7 +10084,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 15. Dependency files
     - such as `package.json`
 16. SPDX
-    - Software Package Data Exchange
+    - System Package Data Exchange (formerly Software Package Data Exchange)
     - An open standard for metadata on software package license information and Bill of Materials (BOM), developed under the Linux Foundation
 17. Web standard APIs
     1. Check repositories cloned with Git against the list of Web standard APIs obtained by executing the following
@@ -10095,7 +10096,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
     - Reference
       - [https://pure.itu.dk/ws/portalfiles/portal/86173865/msr2021\_pfeiffer_1\_.pdf](https://pure.itu.dk/ws/portalfiles/portal/86173865/msr2021_pfeiffer_1_.pdf)
     - Explanation
-      - Provides metadata across 90+ package ecosystems
+      - Provides metadata across more than 30 package managers
       - `GET https://libraries.io/api/{platform}/{name}/{version}/dependencies` (`version=latest` is also supported)
 
 19. Open Source Insights (`deps.dev`, Google)
@@ -10314,7 +10315,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
          - The article list API specifies a topic (= library) with the `topicname` query
          - Example: `topicname=react`
   2. Qiita
-     - If an official tag exists for the library, routing to **GET `/api/v2/tags/:tag_id/items`** makes it easier to suppress noise from tags (tag ID examples: `React`, `Vue.js`, and so on)
+     - If an official tag exists for the library, specifying the tag directly with **GET `/api/v2/tags/:tag_id/items`** gives less noise (tag ID examples: `React`, `Vue.js`, and so on)
      - Identify the "library name" as a tag or search query (`/items?query=...` or `/tags/:tag_id/items`)
   3. Medium
   4. note
@@ -10418,7 +10419,7 @@ We want to draw on the methods below as references for the "right to non-interfe
 4. The Network State
    - Reference
      - [https://thenetworkstate.com/](https://thenetworkstate.com/)
-     - Referencing "The Network State" by [@balajis](https://twitter.com/balajis), former Coinbase CTO and a16z partner, we want to build a nation
+     - Referencing "The Network State" by [@balajis](https://twitter.com/balajis), former Coinbase CTO and former a16z partner, we want to build a nation
 
 5. CityDAO
    - Explanation
@@ -10506,7 +10507,7 @@ We want to draw on the methods below as references for the "right to non-interfe
      - To secure reward even as inequality widens and the buyer base for goods thins, a mechanism that reaches layers without room to pay fees in freeism becomes necessary
 
   2. Breaking ranks and the evaluation economy
-     - Many people try to remain on the capitalism side, but once customers begin to be taken through free sales in freeism, transition becomes unavoidable
+     - Many suppliers try to remain on the capitalism side, but once customers begin to be taken through free sales in freeism, transition becomes unavoidable
        - In line with the evaluation economy, some will break ranks and provide everything for free to become a topic on SNS, and suppliers will shift to mechanisms that can make a profit in that situation
        - This is the same as the shift to subscriptions (Spotify, etc.) as a business model to address pirated music caused by the digitization of music
      - If people can live at a lower cost than now, evaluation-economy behavior that seeks followers and evaluation instead of charging fees increases, and some people will provide services for free just to gain popularity even though they could charge for them
@@ -10580,7 +10581,7 @@ We want to draw on the methods below as references for the "right to non-interfe
    - Explanation
      - Point management for freeism
      - Manages point grants, evaluation axes, and balances
-5. freeism e-commerce marketplace
+5. freeism auctions
    - Domain
      - [https://markets.freeism.app/](https://markets.freeism.app/)
    - Explanation
