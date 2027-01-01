@@ -1,0 +1,24 @@
+{
+  "lockfiles": [
+    "package-lock.json",
+    "npm-shrinkwrap.json",
+    "yarn.lock",
+    "pnpm-lock.yaml",
+    "bun.lock",
+    "bun.lockb",
+    "deno.lock",
+    "Cargo.lock",
+    "Gemfile.lock",
+    "composer.lock",
+    "poetry.lock",
+    "Pipfile.lock",
+    "uv.lock",
+    "pdm.lock",
+    "go.sum",
+    "pubspec.lock",
+    "Package.resolved",
+    "mix.lock",
+    "packages.lock.json",
+    "gradle.lockfile"
+  ]
+}

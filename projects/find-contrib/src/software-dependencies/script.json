@@ -1,23 +1,23 @@
 {
-  "kind": "find",
+  "kind": "score",
   "target": "oss",
   "name": {
     "ja": "依存しているOSS",
     "en": "OSS a project depends on"
   },
   "summary": {
-    "ja": "GitHubの依存関係の一覧（SBOM）",
-    "en": "The GitHub dependency list (SBOM)"
+    "ja": "直接の依存の一覧と、使う人が付けた重み",
+    "en": "The direct dependencies and the weights given by the people who use them"
   },
-  "tools": [
-    "gh",
-    "jq",
-    "curl"
-  ],
+  "axis": {
+    "ja": "指定OSSの発展",
+    "en": "Growth of a specific OSS"
+  },
+  "tools": ["node", "gh"],
   "pointsCsv": false,
   "ask": {
-    "ja": "調べるリポジトリの持ち主と名前",
-    "en": "the owner and name of the repository to examine"
+    "ja": "分けるライブラリのリポジトリ（例：honojs/hono）、配っているパッケージ（例：npm:hono）、評価する月と、重く見る依存先",
+    "en": "the repository of the library (for example, honojs/hono), its packages (for example, npm:hono), the month, and the dependencies to weigh more"
   },
   "steps": [
     {
@@ -32,36 +32,73 @@
         "ja": "フォルダを開く",
         "en": "Open the folder"
       },
-      "command": "cd freeism/projects/find-contrib/src/software-dependencies"
+      "command": "cd freeism/projects/find-contrib"
     },
     {
       "name": {
         "ja": "道具を入れる",
         "en": "Install the tools"
       },
-      "command": "brew install gh jq"
+      "command": "brew install node gh"
     },
     {
       "name": {
         "ja": "ログインする",
         "en": "Log in"
       },
-      "command": "gh auth login"
+      "command": "gh auth login && export GITHUB_TOKEN=$(gh auth token)"
     },
     {
       "name": {
         "ja": "対象を用意する",
         "en": "Set the target"
       },
-      "command": "owner=OWNER; repo=REPO"
+      "command": "echo '{\"name\":\"hono\",\"repositories\":[\"honojs/hono\"],\"packages\":[\"npm:hono\",\"jsr:@hono/hono\"]}' > target.json"
     },
     {
       "name": {
-        "ja": "見つける",
-        "en": "Find"
+        "ja": "依存とスター数を集める",
+        "en": "Collect the dependencies and the stars"
       },
-      "command": "./main.sh --owner \"$owner\" --repo \"$repo\" && ls results"
+      "command": "node src/infra/github-dependencies/fetch.ts --target target.json"
+    },
+    {
+      "name": {
+        "ja": "ダウンロード数を集める",
+        "en": "Collect the downloads"
+      },
+      "command": "node src/infra/package-registry/fetch.ts --month 2026-11 --target target.json"
+    },
+    {
+      "name": {
+        "ja": "ライブラリに点を付ける",
+        "en": "Score the library"
+      },
+      "command": "node src/github-oss-contrib/main.ts --month 2026-11 --target target.json"
+    },
+    {
+      "name": {
+        "ja": "重みを決める",
+        "en": "Set the weights"
+      },
+      "command": "echo '{\"own\":0.5,\"weights\":{\"evanw/esbuild\":3}}' > weights.json"
+    },
+    {
+      "name": {
+        "ja": "分ける",
+        "en": "Divide"
+      },
+      "command": "node src/software-dependencies/main.ts --points src/github-oss-contrib/results/{result folder}/result.json --weights weights.json"
     }
   ],
-  "rules": []
+  "rules": [
+    {
+      "ja": "本体の点は、ライブラリの点 × own（既定は0.5）",
+      "en": "The library keeps its points × own (0.5 by default)"
+    },
+    {
+      "ja": "依存先の点は、ライブラリの点 × (1 − own) × その依存先の重み ÷ 重みの合計。重みの既定は1",
+      "en": "A dependency gets the library’s points × (1 − own) × its weight ÷ the total weight. The default weight is 1"
+    }
+  ]
 }

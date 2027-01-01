@@ -19,7 +19,7 @@
 
 ## 使い方
 
-[software-dependencies](../document.md#使い方)の`main.sh`から動かす。
+現在の取得の方法は、[software-dependencies](../document.md#使い方)に書く。
 
 ---
 
