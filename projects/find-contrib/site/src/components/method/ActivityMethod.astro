@@ -1,0 +1,246 @@
+---
+/**
+ * GitHubでの活動の、倍率と種類。
+ * @see ../../../../docs/specification/v0.3/main.ja.md GitHubでの活動の点
+ */
+import type { Kind as ActivityKind } from "../../../../src/calc-contrib/code-github/factors.ts";
+import { formatNumber } from "../../lib/format.ts";
+import { html } from "../../lib/html.ts";
+import { activityConfig } from "../../lib/kinds.ts";
+import { speaker, type Locale } from "../../lib/locale.ts";
+import { ACTIVITIES_ID } from "../../lib/scripts.ts";
+import Table from "../Table.astro";
+
+type Props = { locale: Locale };
+
+const { locale } = Astro.props;
+const say = speaker(locale);
+const { work, reaction, speed, period } = activityConfig.factors;
+const range = (from: number, to: number) => say(`${from}〜${to}`, `${from} to ${to}`);
+const long = (text: string) => html`<span class="long">${text}</span>`;
+
+const factors = [
+  [
+    say("作業量", "Work"),
+    say(`${work.base} + 量 ÷ (量 + 基準の量)`, `${work.base} + amount ÷ (amount + base amount)`),
+    range(work.base, work.base + 1),
+    say(
+      `変えた行数と文字数。${work.charactersPerLine}字を1行とみなす`,
+      `Lines changed and characters written, with ${work.charactersPerLine} characters as 1 line`,
+    ),
+  ],
+  [
+    say("反応", "Reaction"),
+    say(
+      `1 + ${reaction.good} × 良い数 ÷ (良い数 + ${reaction.half}) − ${reaction.bad} × 悪い数 ÷ (悪い数 + ${reaction.half})`,
+      `1 + ${reaction.good} × good ÷ (good + ${reaction.half}) − ${reaction.bad} × bad ÷ (bad + ${reaction.half})`,
+    ),
+    range(1 - reaction.bad, 1 + reaction.good),
+    say(
+      "👎が悪い数。ほかのリアクションと、Discussionの賛成票が良い数",
+      "👎 is bad. Other reactions and upvotes on discussions are good",
+    ),
+  ],
+  [
+    say("速さ", "Speed"),
+    say(
+      `1 + ${speed.weight} × max(0, 1 − 日数 ÷ 期間)`,
+      `1 + ${speed.weight} × max(0, 1 − days ÷ limit)`,
+    ),
+    range(1, 1 + speed.weight),
+    say(
+      "元の件が作られてから、対応するまでの日数",
+      "Days from when the item was created to the response",
+    ),
+  ],
+  [
+    say("時期", "Period"),
+    say(
+      `1 + ${period.weight} × max(0, 1 − 日数 ÷ ${formatNumber(period.days)})`,
+      `1 + ${period.weight} × max(0, 1 − days ÷ ${formatNumber(period.days)})`,
+    ),
+    range(1, 1 + period.weight),
+    say(
+      "リポジトリが作られてからの日数。ウォッチには掛けない",
+      "Days since the repository was created. Not applied to watches",
+    ),
+  ],
+  [
+    say("状態", "State"),
+    say("状態ごとに決めた値", "A value for each state"),
+    say("今はすべて1", "1 for now"),
+    say(
+      "作られたプルリクエスト、Issue、Discussionの今の状態",
+      "Current state of opened pull requests, issues, and discussions",
+    ),
+  ],
+].map(([name, formula, values, seen]) => [name!, formula!, values!, long(seen!)]);
+
+const author = say("作成者", "Author");
+const reporter = say("報告者", "Reporter");
+const closer = say("閉じた人", "Who closed it");
+const adder = say("付けた人", "Who added it");
+const merged = say("マージした日", "Merged");
+const created = say("作った日", "Opened");
+const closed = say("閉じた日", "Closed");
+const added = say("付けた日", "Added");
+/** 種類ごとの、数えるもの、誰の貢献か、どの月か。 */
+const counted: Record<ActivityKind, [what: string, who: string, month: string]> = {
+  pull_request: [say("マージされたプルリクエスト", "Merged pull requests"), author, merged],
+  co_author: [
+    say(
+      "マージされたプルリクエストのコミットの、作成者ではない作者。1つにつき1人1件",
+      "Commit authors of merged pull requests other than the pull request’s author, once per person for each",
+    ),
+    say("共同作者", "Co-author"),
+    merged,
+  ],
+  direct_commit: [
+    say(
+      "プルリクエストを通さずに、既定のブランチへ入ったコミット。1人1日1件",
+      "Commits to the default branch without a pull request, once per person and day",
+    ),
+    say("作者の全員", "Every author"),
+    say("コミットした日", "Committed"),
+  ],
+  opened_pull_request: [
+    say(
+      "作られたプルリクエスト。マージされなくても数える",
+      "Opened pull requests, whether or not they are merged",
+    ),
+    author,
+    created,
+  ],
+  review: [
+    say(
+      "プルリクエストへのレビュー。1つにつき1人1件",
+      "Reviews of pull requests, once per person for each",
+    ),
+    say("レビューした人", "Reviewer"),
+    say("最初のレビュー", "First review"),
+  ],
+  pull_request_close: [
+    say("プルリクエストを閉じたこと。マージを含む", "Closing a pull request, including merging it"),
+    closer,
+    closed,
+  ],
+  issue: [say("作られたIssue", "Opened issues"), reporter, created],
+  completed_issue: [say("完了として閉じたIssue", "Issues closed as completed"), reporter, closed],
+  issue_close: [say("Issueを手で閉じたこと", "Closing an issue by hand"), closer, closed],
+  discussion: [say("作られたDiscussion", "Opened discussions"), author, created],
+  discussion_answer: [
+    say("解決として選ばれた回答", "Answers chosen as the solution"),
+    say("回答者", "Answerer"),
+    say("選ばれた日", "Chosen"),
+  ],
+  release: [
+    say("公開したリリース。1人1日1件", "Published releases, once per person and day"),
+    say("公開した人", "Publisher"),
+    say("公開した日", "Published"),
+  ],
+  comment: [
+    say(
+      "プルリクエスト、Issue、Discussion、コミットへのコメントと返信",
+      "Comments and replies on pull requests, issues, discussions, and commits",
+    ),
+    say("書いた人", "Writer"),
+    say("書いた日", "Written"),
+  ],
+  label: [
+    say("プルリクエストとIssueに、今付いているラベル", "Labels now on pull requests and issues"),
+    adder,
+    added,
+  ],
+  assign: [
+    say("今の担当者の割り当てと、レビューの依頼", "Current assignees and review requests"),
+    say("割り当てた人", "Who assigned it"),
+    say("割り当てた日", "Assigned"),
+  ],
+  reaction: [
+    say("ほかの人が書いたものへのリアクション", "Reactions to what others wrote"),
+    adder,
+    added,
+  ],
+  fork: [
+    say("フォーク。1人1件", "Forks, once per person"),
+    say("フォークした人", "Who forked it"),
+    say("フォークした日", "Forked"),
+  ],
+  star: [
+    say(
+      "スター。評価する人が管理するリポジトリだけ",
+      "Stars, only for repositories managed by whoever runs the evaluation",
+    ),
+    adder,
+    added,
+  ],
+  watch: [
+    say("ウォッチ。全期間の評価だけで数える", "Watches, only when all months are evaluated"),
+    adder,
+    say("期間の最後の日", "End of period"),
+  ],
+};
+type Rule = { max: number; work?: number; reaction?: boolean; speed?: number };
+const kinds = Object.entries<Rule>(activityConfig.kinds).map(
+  ([kind, { max, work, reaction, speed }]) => {
+    const [what, who, month] = counted[kind as ActivityKind];
+    return [
+      html`<code>${kind}</code>`,
+      long(what),
+      who,
+      month,
+      max,
+      work ? say(`${work}行`, `${work} lines`) : "–",
+      reaction ? say("○", "Yes") : "–",
+      speed ? say(`${speed}日`, `${speed} days`) : "–",
+    ];
+  },
+);
+---
+
+<h3>{say("GitHubでの活動の倍率", "Factors for GitHub activities")}</h3>
+<div class="formula">
+  <p>
+    {say(
+      "活動の点 = 基本の点 × 作業量 × 反応 × 速さ × 時期 × 状態",
+      "Activity points = base points × work × reaction × speed × period × state",
+    )}
+  </p>
+</div>
+<p>
+  {say(
+    "どの倍率も1が普通で、掛からない種類もあります。悪い反応が多いと、点はマイナスになります。",
+    "Every factor is normally 1, and some do not apply to every kind. Many bad reactions make the points negative.",
+  )}
+</p>
+<Table
+  label={say("倍率の式と範囲", "Formula and range of each factor")}
+  heads={[
+    say("倍率", "Factor"),
+    say("式", "Formula"),
+    say("範囲", "Range"),
+    say("見るもの", "Based on"),
+  ]}
+  rows={factors}
+/>
+<h3 id={ACTIVITIES_ID}>{say("GitHubでの活動の種類", "Kinds of GitHub activities")}</h3>
+<Table
+  label={say("種類ごとの基本の点と倍率", "Base points and factors by kind")}
+  heads={[
+    say("種類", "Kind"),
+    say("数えるもの", "What counts"),
+    say("誰の貢献か", "Whose"),
+    say("どの月か", "Month of"),
+    say("基本の点", "Base points"),
+    say("基準の量", "Base amount"),
+    say("反応", "Reaction"),
+    say("速さの期間", "Speed limit"),
+  ]}
+  rows={kinds}
+/>
+<p>
+  {say(
+    "Botのプルリクエストへのレビューと、それを閉じることは、1人、1リポジトリ、1日につき1件とします。自分のプルリクエストへのレビュー、自分のプルリクエストやIssueを閉じること、自分の質問への回答は数えません。",
+    "Reviewing or closing a bot’s pull requests counts once per person, repository, and day. Reviews of one’s own pull requests, closing one’s own pull requests or issues, and answers to one’s own questions are not counted.",
+  )}
+</p>

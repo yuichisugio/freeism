@@ -1,12 +1,24 @@
 /**
- * サイトとスクリプトの点を比べるテストで使う、入力の量。
+ * サイトとスクリプトの点を比べるテストで使う、入力の量と、スクリプトの動かし方。
  * @see ./evaluation-points.test.ts
  * @see ./script-points.test.ts
  */
+import { execFile } from "node:child_process";
+import { cp } from "node:fs/promises";
+import { basename, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+
 import { kindsOf, measure, type KindId, type Values } from "./lib/kinds.ts";
 import { siteScripts } from "./lib/scripts.ts";
 
+const run = promisify(execFile);
+const packageRoot = fileURLToPath(new URL("../../", import.meta.url));
 const kinds = kindsOf("ja");
+
+// --------------------------------------------------
+// 量と点
+// --------------------------------------------------
 
 /** バーの両端と途中と、結果の例の量。 */
 export const inputsOf = (id: KindId): Values[] => {
@@ -33,4 +45,21 @@ export const inputsOf = (id: KindId): Values[] => {
 
 /** サイトで試した点。 */
 export const pointOf = (id: KindId, values: Values) => measure(kinds[id], values).point;
-export const pointsOf = (id: KindId) => inputsOf(id).map((values) => pointOf(id, values));
+
+// --------------------------------------------------
+// スクリプト
+// --------------------------------------------------
+
+/** src/のフォルダだけを、projectへコピーする。取得したデータと結果は除く。 */
+export const copyFolders = async (project: string, folders: string[]) => {
+  for (const path of ["package.json", ...folders.map((folder) => `src/${folder}`)]) {
+    await cp(join(packageRoot, path), join(project, path), {
+      recursive: true,
+      filter: (source) => basename(source) !== "results",
+    });
+  }
+};
+
+/** 使い方のコマンドを、projectで動かす。 */
+export const runShell = (command: string, project: string) =>
+  run("bash", ["-c", command], { cwd: project });

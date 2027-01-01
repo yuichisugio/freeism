@@ -40,7 +40,7 @@
 }
 html { background: var(--back); }
 body { container: page / inline-size; display: flex; flex-direction: column; min-height: 100dvh; margin: 0; color: var(--ink); font-family: var(--sans); line-height: 1.55; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-button, input { font: inherit; color: inherit; }
+button, input, select { font: inherit; color: inherit; }
 button { padding: 0; border: 0; background: none; text-align: inherit; cursor: pointer; }
 h1, h2, h3, p, ul, ol, pre { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
@@ -104,16 +104,22 @@ h2 { font-size: var(--text-l); line-height: 1.4; }
 .steps button { min-width: 7em; padding: 6px 10px; border-radius: var(--round-m); background: var(--back); font-size: var(--text-xs); text-align: center; }
 .steps button:hover { background: var(--select); }
 
-.chips { position: relative; display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
-.chips button { padding: 9px 16px; border-radius: var(--round-full); background: var(--card); font-size: var(--text-s); }
+.chips { position: relative; display: flex; gap: 8px; padding: 3px; overflow-x: auto; scrollbar-width: thin; }
+.chips button { flex: none; padding: 9px 13px; border-radius: var(--round-full); background: var(--card); font-size: var(--text-s); }
 .chips button:hover { background: var(--select); }
 .chips button[aria-pressed="true"] { background: var(--ink); color: var(--on-green); font-weight: 700; }
+
+/* 右の透明な線で、標準の矢印を端から離す */
+select { max-width: 100%; padding: 9px 4px 9px 12px; border: solid transparent; border-width: 0 10px 0 0; border-radius: var(--round-m); background: var(--back); cursor: pointer; }
+.kind { margin-bottom: 16px; padding-block: 12px; background: var(--card); font-weight: 700; }
 
 /* 数字を動かすと、点と計算が変わる */
 .play { display: grid; grid-template: "inputs total" auto "inputs calc" 1fr / minmax(0, 1.15fr) minmax(0, 1fr); background: var(--card); border-radius: var(--round-l); }
 .inputs { grid-area: inputs; display: grid; align-content: start; gap: 24px; padding: 28px; }
+.inputs:empty { display: none; }
+.play:has(.inputs:empty) { grid-template: "total" auto "calc" auto / minmax(0, 1fr); overflow: clip; }
 .field { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; }
-.field > :is(label, span:first-child) { font-weight: 700; }
+.field > :is(label, span:first-child) { font-weight: 700; word-break: auto-phrase; }
 .number { display: flex; align-items: baseline; padding: 6px 12px; border-radius: var(--round-m); background: var(--back); }
 .number:focus-within { outline: 3px solid var(--green); }
 .number input { width: 6em; padding: 0; border: 0; outline: 0; background: none; font-size: var(--text-l); font-weight: 700; text-align: right; appearance: textfield; }
@@ -133,7 +139,7 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 4px s
 .calc { grid-area: calc; padding: 8px 18px 20px; border-radius: 0 0 var(--round-l); background: var(--green); color: var(--on-green); }
 .calc li { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(5.2em, max-content); gap: 12px; align-items: baseline; padding: 11px 10px; }
 .calc li + li { border-top: 1px solid var(--green-line); }
-.calc span + span { color: var(--green-soft); font-size: var(--text-s); text-align: right; }
+.calc span + span { color: var(--green-soft); font-size: var(--text-s); text-align: right; text-wrap: balance; }
 .calc b { font-size: var(--text-l); text-align: right; white-space: nowrap; }
 .calc .changed { animation: changed 0.6s; }
 @keyframes changed { from { background: var(--green-light); } }
@@ -151,8 +157,6 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 4px s
 .facts dd { margin: 0; font-size: var(--text-m); font-weight: 700; }
 .filters { display: flex; gap: 14px; align-items: center; margin: 18px 0 14px; }
 .filters .switch { flex: none; background: var(--card); }
-.filters .chips { flex-wrap: nowrap; margin: 0; padding: 3px; overflow-x: auto; scrollbar-width: thin; }
-.filters .chips button { flex: none; padding-inline: 13px; }
 
 /* 結果：順位の行 */
 .places { position: relative; max-height: 80dvh; overflow-y: auto; border-radius: var(--round-l); background: var(--card); scrollbar-width: thin; }
@@ -248,17 +252,18 @@ main:focus, [tabindex="-1"]:focus { outline: none; }
 .prose h2 { margin: 48px 0 12px; font-size: var(--text-xl); line-height: 1.5; scroll-margin-top: 20px; }
 .prose h3 { margin: 34px 0 10px; font-size: var(--text-l); line-height: 1.6; scroll-margin-top: 20px; }
 .prose > section:first-child h2 { margin-top: 0; }
-.prose p + :is(ul, ol):not(.rows, .items) { margin-top: 8px; }
+.prose p + :is(ul, ol):not(.rows) { margin-top: 8px; }
 .prose > :is(p, ul, ol) + p, .prose section > * + p { margin-top: 12px; }
-.prose :is(ul:not(.rows, .items), ol) { padding-left: 1.5em; }
-.prose ul:not(.rows, .items) { list-style: disc; }
+.prose :is(ul:not(.rows), ol) { padding-left: 1.5em; }
+.prose ul:not(.rows) { list-style: disc; }
 .prose ol { list-style: decimal; }
-.prose :is(ul:not(.rows, .items), ol) li + li { margin-top: 6px; }
+.prose :is(ul:not(.rows), ol) li + li { margin-top: 6px; }
 .prose code { padding: 1px 5px; border-radius: var(--round-s); background: var(--card); font: 0.9em var(--mono); }
 .formula { margin: 16px 0; padding: 16px 22px; border-radius: var(--round-l); background: var(--green); color: var(--on-green); font-weight: 700; }
 .table { margin: 16px 0; overflow-x: auto; border-radius: var(--round-l); background: var(--card); font-size: var(--text-s); line-height: 1.6; }
 .table table { width: 100%; border-collapse: collapse; }
 .table :is(th, td) { padding: 9px 14px; text-align: left; white-space: nowrap; }
+.table .long { display: block; min-width: 13em; white-space: normal; }
 .table thead { color: var(--soft); font-size: var(--text-xs); }
 .table thead th { font-weight: 400; }
 .table tbody tr { border-top: 1px solid var(--line); }
@@ -267,8 +272,6 @@ main:focus, [tabindex="-1"]:focus { outline: none; }
 .prose dl div + div { border-top: 1px solid var(--line); }
 .prose dt { font-weight: 700; overflow-wrap: anywhere; }
 .prose dd { margin: 0; font-size: var(--text-m); line-height: 1.8; }
-.items { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
-.items li { padding: 5px 14px; border-radius: var(--round-full); background: var(--card); font-size: var(--text-s); }
 .prose details { margin-top: 8px; border-radius: var(--round-l); background: var(--card); }
 .prose summary { display: flex; justify-content: space-between; gap: 14px; padding: 13px 18px; border-radius: var(--round-l); cursor: pointer; font-size: var(--text-m); }
 .prose summary:hover { background: var(--hover); }
@@ -301,10 +304,8 @@ main:focus, [tabindex="-1"]:focus { outline: none; }
   .flow > li + li::before { top: -27px; left: 50%; transform: translateX(-50%) rotate(135deg); }
   .title { margin-bottom: 14px; }
   .title h1 { font-size: var(--text-l); }
-  .chips, .filters .chips { flex-wrap: nowrap; margin-inline: -16px; padding: 3px 16px; overflow-x: auto; scrollbar-width: none; }
-  .chips > * { flex: none; }
   .filters { flex-wrap: wrap; gap: 10px; }
-  .filters .chips { flex: 0 0 calc(100% + 32px); }
+  .chips { flex: 0 0 calc(100% + 32px); margin-inline: -16px; padding: 3px 16px; scrollbar-width: none; }
   .overview, .unknown:not(:empty) { padding: 18px; }
   .facts { gap: 10px 22px; }
   .play { grid-template: "total" auto "inputs" auto "calc" auto / minmax(0, 1fr); }
@@ -314,6 +315,8 @@ main:focus, [tabindex="-1"]:focus { outline: none; }
   :lang(en) .total output { font-size: var(--text-2xl); }
   .inputs { gap: 16px; padding: 20px 18px; }
   .calc { padding: 8px; border-radius: 0 0 var(--round-l) var(--round-l); }
+  .calc li { grid-template-columns: minmax(0, 1fr) max-content; row-gap: 0; }
+  .calc span + span { grid-area: 2 / 1 / auto / -1; text-align: left; }
   .split { grid-template-columns: minmax(0, 1fr); }
   .split:not([data-opened]) .detail, .split[data-opened] .places { display: none; }
   .back { display: flex; gap: 4px; align-items: center; width: fit-content; margin-bottom: 10px; padding: 8px 14px 8px 0; font-weight: 700; text-decoration: none; }

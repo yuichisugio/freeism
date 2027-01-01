@@ -12,7 +12,8 @@ const play = document.querySelector<HTMLElement>(".play")!;
 const [total, inputs, calculation] = [".total", ".inputs", ".calc"].map(
   (selector) => play.querySelector<HTMLElement>(selector)!,
 ) as [HTMLElement, HTMLElement, HTMLElement];
-const chips = [...document.querySelectorAll<HTMLButtonElement>("[data-start]")];
+/** 作業の種類の一覧。種類が1つなら、ない。 */
+const chooser = document.querySelector<HTMLSelectElement>("#kind");
 
 let kind = play.dataset.kind as KindId;
 let values = JSON.parse(play.dataset.values!) as Values;
@@ -32,16 +33,15 @@ export const fill = (nextKind: KindId, nextValues: Values) => {
   values = { ...nextValues };
   shown = measure(view.kinds[kind], values).rows;
   inputs.innerHTML = String(view.fields(kind, values));
-  for (const chip of chips) chip.setAttribute("aria-pressed", String(chip.dataset.start === kind));
+  if (chooser) chooser.value = kind;
   drawAnswer();
 };
 
-for (const chip of chips) {
-  chip.addEventListener("click", () => {
-    const next = chip.dataset.start as KindId;
-    fill(next, startValues(next));
-  });
-}
+/** 種類を変えても、同じ入力欄の量は残す。 */
+chooser?.addEventListener("change", () => {
+  const next = chooser.value as KindId;
+  fill(next, { ...startValues(next), ...values });
+});
 
 inputs.addEventListener("click", ({ target }) => {
   const button = (target as HTMLElement).closest<HTMLButtonElement>("[data-option]");
@@ -58,8 +58,14 @@ inputs.addEventListener("click", ({ target }) => {
  * バーの上限より大きい数を入れたら、バーの上限をその数まで広げる。
  */
 inputs.addEventListener("input", ({ target }) => {
-  const input = target as HTMLInputElement;
+  const input = target as HTMLInputElement | HTMLSelectElement;
   const key = input.dataset.key!;
+  if (input instanceof HTMLSelectElement) {
+    values[key] = input.value;
+    drawAnswer();
+    return;
+  }
+
   const [number, range] = ["number", "range"].map(
     (type) => inputs.querySelector<HTMLInputElement>(`input[type="${type}"][data-key="${key}"]`)!,
   ) as [HTMLInputElement, HTMLInputElement];

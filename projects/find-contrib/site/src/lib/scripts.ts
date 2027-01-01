@@ -10,21 +10,23 @@ import answerStackOverflow from "../../../src/calc-contrib/answer-stack-overflow
 import articleDevTo from "../../../src/calc-contrib/article-dev-to/script.json" with { type: "json" };
 import articleQiita from "../../../src/calc-contrib/article-qiita/script.json" with { type: "json" };
 import articleZenn from "../../../src/calc-contrib/article-zenn/script.json" with { type: "json" };
+import { KINDS as activityKinds } from "../../../src/calc-contrib/code-github/factors.ts";
 import codeGithub from "../../../src/calc-contrib/code-github/script.json" with { type: "json" };
 import extensionChrome from "../../../src/calc-contrib/extension-chrome-web-store/script.json" with { type: "json" };
+import sponsorGithub from "../../../src/calc-contrib/sponsor-github/script.json" with { type: "json" };
 import sponsorOpenCollective from "../../../src/calc-contrib/sponsor-open-collective/script.json" with { type: "json" };
 import translationGithub from "../../../src/calc-contrib/translation-github/script.json" with { type: "json" };
 import vulnerabilityGithub from "../../../src/calc-contrib/vulnerability-github/script.json" with { type: "json" };
-import dependencies from "../../../src/dependencies-oss-contrib/script.json" with { type: "json" };
 import githubOss from "../../../src/github-oss-contrib/script.json" with { type: "json" };
 import contributorRanking from "../../../src/oss-contributor-ranking/script.json" with { type: "json" };
+import softwareDependencies from "../../../src/software-dependencies/script.json" with { type: "json" };
 import type { KindId, Values } from "./kinds.ts";
 import type { Text } from "./locale.ts";
 
 /** 各フォルダのscript.jsonの形。 */
 export interface Script {
-  /** 算出、活動の調査、発見のどれか。サイトには算出だけを載せる。 */
-  kind: "score" | "analyze" | "find";
+  /** 算出か発見。サイトには算出だけを載せる。 */
+  kind: "score" | "find";
   target: "people" | "oss";
   name: Text;
   /** 一覧に出す、使う記録。 */
@@ -61,34 +63,58 @@ export const RANKING_FOLDER = "oss-contributor-ranking";
 /** 計算方法のページの、共通の式の見出しのid。 */
 export const SCORING_ID = "scoring";
 
+/** 計算方法のページの、GitHubでの活動の種類の見出しのid。 */
+export const ACTIVITIES_ID = "activities";
+
 /** 読み込んだJSONを、script.jsonの形として扱う。 */
 const load = (script: unknown) => script as Script;
 
+/** GitHubの活動で、計算を試すところに最初に入れる量。種類に要るものだけが、入力欄と計算に出る。 */
+const activityValues: Values = { lines: 80, characters: 400, good: 2, bad: 0, days: 1, years: 5 };
+
 const articleIcon = '<path d="M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19zM13.5 7l3.5 3.5"/>';
 
-/** 共通の式で採点する評価。src/calc-contrib/に置く。 */
+const heartIcon =
+  '<path d="M12 20c-5-3.5-8.5-6.8-8.5-10.8a4.6 4.6 0 0 1 8.5-2.4a4.6 4.6 0 0 1 8.5 2.4c0 4-3.5 7.3-8.5 10.8z"/>';
+
+/** 人の貢献に点を付ける評価。src/calc-contrib/に置く。 */
 export const evaluations: SiteScript[] = [
   {
     ...load(codeGithub),
     folder: "code-github",
     icon: '<circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 7.5v9M18 10.5c0 4-6 3-11 6.5"/>',
-    kinds: ["pull_request", "direct_commit", "review", "completed_issue", "discussion_answer"],
+    kinds: activityKinds,
     examples: [
       {
         name: "alice",
         deeds: [
-          { kind: "pull_request", values: { count: 3 } },
-          { kind: "direct_commit", values: { count: 1 } },
+          {
+            kind: "pull_request",
+            values: { lines: 120, characters: 600, good: 4, bad: 0, years: 5 },
+          },
+          { kind: "comment", values: { characters: 200, good: 1, bad: 0, days: 0, years: 5 } },
         ],
       },
       {
         name: "bob",
         deeds: [
-          { kind: "review", values: { count: 4 } },
-          { kind: "completed_issue", values: { count: 1 } },
+          {
+            kind: "review",
+            values: { lines: 120, characters: 300, good: 1, bad: 0, days: 1, years: 5 },
+          },
+          {
+            kind: "pull_request_close",
+            values: { lines: 120, characters: 600, days: 3, years: 5 },
+          },
         ],
       },
-      { name: "carol", deeds: [{ kind: "discussion_answer", values: { count: 2 } }] },
+      {
+        name: "carol",
+        deeds: [
+          { kind: "completed_issue", values: { characters: 800, good: 6, bad: 0, years: 5 } },
+          { kind: "comment", values: { characters: 60, good: 0, bad: 8, days: 2, years: 5 } },
+        ],
+      },
     ],
   },
   {
@@ -172,11 +198,21 @@ export const evaluations: SiteScript[] = [
   {
     ...load(sponsorOpenCollective),
     folder: "sponsor-open-collective",
-    icon: '<path d="M12 20c-5-3.5-8.5-6.8-8.5-10.8a4.6 4.6 0 0 1 8.5-2.4a4.6 4.6 0 0 1 8.5 2.4c0 4-3.5 7.3-8.5 10.8z"/>',
+    icon: heartIcon,
     kinds: ["sponsorship"],
     examples: [
       { name: "dave", deeds: [{ kind: "sponsorship", values: { dollars: 80 } }] },
       { name: "erin", deeds: [{ kind: "sponsorship", values: { dollars: 5 } }] },
+    ],
+  },
+  {
+    ...load(sponsorGithub),
+    folder: "sponsor-github",
+    icon: heartIcon,
+    kinds: ["githubSponsorship"],
+    examples: [
+      { name: "heidi", deeds: [{ kind: "githubSponsorship", values: { count: 3 } }] },
+      { name: "bob", deeds: [{ kind: "githubSponsorship", values: { count: 1 } }] },
     ],
   },
   {
@@ -212,29 +248,37 @@ export const siteScripts: SiteScript[] = [
     examples: [],
   },
   {
-    ...load(dependencies),
-    folder: "dependencies-oss-contrib",
-    icon: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5l8-4.5M12 12v9"/>',
-    kinds: ["rated"],
+    ...load(githubOss),
+    folder: "github-oss-contrib",
+    icon: '<path d="M12 3.5v11M7.5 10.5l4.5 4.5l4.5-4.5M4 20h16"/>',
+    kinds: ["library"],
     examples: [
       {
         name: "oss-a",
-        deeds: [{ kind: "rated", values: { timeResources: 5, security: 3, documentation: 4 } }],
+        deeds: [
+          { kind: "library", values: { registry: "npm", downloads: 5_000_000, stars: 12_000 } },
+        ],
       },
       {
         name: "oss-b",
-        deeds: [{ kind: "rated", values: { timeResources: 3, security: 3, documentation: 3 } }],
+        deeds: [{ kind: "library", values: { registry: "pypi", downloads: 900_000, stars: 9000 } }],
       },
     ],
   },
   {
-    ...load(githubOss),
-    folder: "github-oss-contrib",
-    icon: '<path d="M12 3.5v11M7.5 10.5l4.5 4.5l4.5-4.5M4 20h16"/>',
-    kinds: ["used"],
+    ...load(softwareDependencies),
+    folder: "software-dependencies",
+    icon: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5l8-4.5M12 12v9"/>',
+    kinds: ["dependency"],
     examples: [
-      { name: "oss-a", deeds: [{ kind: "used", values: { npm: 50_000, stars: 1200 } }] },
-      { name: "oss-b", deeds: [{ kind: "used", values: { npm: 21_000, stars: 9000 } }] },
+      {
+        name: "oss-c",
+        deeds: [{ kind: "dependency", values: { points: 100, own: 0.5, weight: 3, total: 20 } }],
+      },
+      {
+        name: "oss-d",
+        deeds: [{ kind: "dependency", values: { points: 100, own: 0.5, weight: 1, total: 20 } }],
+      },
     ],
   },
 ];
@@ -245,8 +289,9 @@ export const scriptGroups = [
   { target: "oss", label: { ja: "OSS", en: "OSS" } },
 ].map((group) => ({ ...group, scripts: siteScripts.filter(({ target }) => target === group.target) }));
 
-/** 作業の種類を選んだときに、計算を試すところへ入れる量。結果の例から選ぶ。 */
+/** 作業の種類を選んだときに、計算を試すところへ入れる量。GitHubの活動のほかは、結果の例から選ぶ。 */
 export function startValues(kind: KindId): Values {
+  if ((activityKinds as KindId[]).includes(kind)) return activityValues;
   if (kind === "share") return { commits: 120, pullRequests: 30, issues: 20, ossPoints: 500, activity: 4000 };
   return siteScripts
     .flatMap(({ examples }) => examples.flatMap(({ deeds }) => deeds))

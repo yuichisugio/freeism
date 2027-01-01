@@ -1,6 +1,7 @@
 /**
  * 作業の種類ごとの、量の入力欄と点の計算。
- * 重みは各スクリプトの設定から読み、式はスクリプトと同じものを実装する。
+ * 重みは各スクリプトの設定から読む。
+ * 式は、スクリプトの関数を読み込むか、同じものを実装する。
  * ページ（ビルド時）と、ブラウザの両方で使う。
  * @see ../../../docs/specification/v0.3/main.ja.md 計算を試すところ
  * @see ../../../docs/specification/v0.2/scripts-and-site.ja.md スクリプトのページ
@@ -12,24 +13,29 @@ import answerConfig from "../../../src/calc-contrib/answer-stack-overflow/config
 import devToConfig from "../../../src/calc-contrib/article-dev-to/config.json" with { type: "json" };
 import qiitaConfig from "../../../src/calc-contrib/article-qiita/config.json" with { type: "json" };
 import zennConfig from "../../../src/calc-contrib/article-zenn/config.json" with { type: "json" };
-import codeConfig from "../../../src/calc-contrib/code-github/config.json" with { type: "json" };
+import activityConfig from "../../../src/calc-contrib/code-github/config.json" with { type: "json" };
+import {
+  KINDS,
+  score,
+  type Kind as ActivityKind,
+} from "../../../src/calc-contrib/code-github/factors.ts";
 import { degree } from "../../../src/calc-contrib/common/score.ts";
 import extensionConfig from "../../../src/calc-contrib/extension-chrome-web-store/config.json" with { type: "json" };
 import { ratingRatio } from "../../../src/calc-contrib/extension-chrome-web-store/rating.ts";
+import githubSponsorConfig from "../../../src/calc-contrib/sponsor-github/config.json" with { type: "json" };
 import sponsorConfig from "../../../src/calc-contrib/sponsor-open-collective/config.json" with { type: "json" };
 import translationConfig from "../../../src/calc-contrib/translation-github/config.json" with { type: "json" };
 import vulnerabilityConfig from "../../../src/calc-contrib/vulnerability-github/config.json" with { type: "json" };
-import ratingConfig from "../../../src/dependencies-oss-contrib/config.json" with { type: "json" };
-import usageConfig from "../../../src/github-oss-contrib/config.json" with { type: "json" };
+import libraryConfig from "../../../src/github-oss-contrib/config.json" with { type: "json" };
+import { libraryScore } from "../../../src/github-oss-contrib/score.ts";
 import formula from "../../../src/oss-contributor-ranking/config/formulas/f1.json" with { type: "json" };
 import { formatNumber, roundPoints } from "./format.ts";
-import { speaker, type Locale, type Text } from "./locale.ts";
+import { speaker, type Locale } from "./locale.ts";
 
-export { formula, usageConfig };
+export { activityConfig, formula, libraryConfig };
 
 /** 共通の式で採点する種類の、満点と、数で測るときの基準値。 */
 export const scoring = {
-  ...codeConfig,
   ...translationConfig,
   ...vulnerabilityConfig,
   articleZenn: zennConfig.article,
@@ -37,6 +43,7 @@ export const scoring = {
   articleDevTo: devToConfig.article,
   ...answerConfig,
   ...sponsorConfig,
+  githubSponsorship: githubSponsorConfig.sponsorship,
   ...adminConfig,
   ...extensionConfig,
 };
@@ -61,7 +68,7 @@ type NumberInput = {
   capped?: true;
   step?: number;
 };
-/** 量の入力欄。数はバーと数字で、選択肢はボタンで選ぶ。 */
+/** 量の入力欄。数はバーと数字で、選択肢はボタンか一覧で選ぶ。 */
 export type Input = NumberInput | { key: string; label: string; options: Record<string, string> };
 
 /**
@@ -91,30 +98,45 @@ const row = (label: string, seen: string, work: string, value: number, sign: Row
   sign,
 });
 
-/** 評価の項目の名前。キーは設定ファイルのもの。 */
-export const criteria: Record<string, Text> = {
-  timeResources: { ja: "時間", en: "Time" },
-  financialResources: { ja: "費用", en: "Cost" },
-  humanResources: { ja: "人手", en: "People" },
-  security: { ja: "安全性", en: "Security" },
-  backwardCompatibility: { ja: "後方互換性", en: "Backward compatibility" },
-  documentation: { ja: "文書", en: "Documentation" },
-  performance: { ja: "性能", en: "Performance" },
-  scalability: { ja: "拡張性", en: "Scalability" },
-  governance: { ja: "運営体制", en: "Governance" },
-  license: { ja: "ライセンス", en: "License" },
-  easeOfImplementation: { ja: "導入しやすさ", en: "Ease of implementation" },
-  easeOfIntegration: { ja: "組み込みやすさ", en: "Ease of integration" },
-  easeOfMaintenance: { ja: "保守しやすさ", en: "Ease of maintenance" },
-  easeOfTesting: { ja: "テストしやすさ", en: "Ease of testing" },
-  easeOfMonitoring: { ja: "監視しやすさ", en: "Ease of monitoring" },
-  easeOfBackup: { ja: "バックアップしやすさ", en: "Ease of backup" },
-  easeOfRecovery: { ja: "復旧しやすさ", en: "Ease of recovery" },
+/** GitHubの活動の種類ごとの決まりのうち、入力欄と計算の行に使うもの。 */
+type ActivityRule = {
+  max: number;
+  work?: number;
+  reaction?: boolean;
+  speed?: number;
+  period?: boolean;
 };
-/** 計算に使う評価の項目と、点を付けなかったときの値。 */
-export const usedCriteria = ratingConfig.evaluationCriteria.filter(({ enabled }) => enabled);
-/** 計算を試すところで、点を変えられる項目。 */
-const triedCriteria = ["timeResources", "security", "documentation"];
+
+/**
+ * 変えた行数も、量に数えるGitHubの活動。
+ * ほかの活動では、文字数だけを数える。
+ */
+const activitiesWithLines: ActivityKind[] = [
+  "pull_request",
+  "co_author",
+  "direct_commit",
+  "review",
+  "pull_request_close",
+];
+
+const DAYS_PER_YEAR = 365;
+
+/** パッケージの管理ツールの名前。 */
+export const registries: Record<keyof typeof libraryConfig.downloads.baselines, string> = {
+  npm: "npm",
+  jsr: "JSR",
+  pypi: "PyPI",
+  crates: "crates.io",
+  packagist: "Packagist",
+  cran: "CRAN",
+  homebrew: "Homebrew",
+  pub: "pub.dev",
+  hex: "Hex",
+  rubygems: "RubyGems",
+  nuget: "NuGet",
+  docker: "Docker Hub",
+  conda: "conda-forge",
+};
 
 // --------------------------------------------------
 // 種類
@@ -128,10 +150,8 @@ function createKinds(locale: Locale) {
   const issues = say("Issue", "Issues");
   const activity = say("全員の活動", "Everyone’s activity");
   const ossPoints = say("OSSの点", "Project points");
-  const npm = say("npmの利用", "npm downloads");
-  const stars = say("GitHubのスター", "GitHub stars");
   const pieces = say("件", "");
-  const ratingUnit = say("点", "");
+  const pointUnit = say("点", "");
 
   // --------------------------------------------------
   // 共通の式：満点 × 度合い
@@ -188,21 +208,157 @@ function createKinds(locale: Locale) {
     };
   };
 
+  // --------------------------------------------------
+  // GitHubの活動：基本の点 × 種類に掛かる倍率
+  // --------------------------------------------------
+
+  const activityNames: Record<ActivityKind, string> = {
+    pull_request: say("プルリクエストがマージされた", "Got a pull request merged"),
+    co_author: say("マージされたプルリクエストを共同で書いた", "Co-authored a merged pull request"),
+    direct_commit: say("直接コミットした", "Committed directly"),
+    opened_pull_request: say("プルリクエストを作った", "Opened a pull request"),
+    review: say("レビューした", "Reviewed a pull request"),
+    pull_request_close: say("プルリクエストを閉じた", "Closed a pull request"),
+    issue: say("Issueを作った", "Opened an issue"),
+    completed_issue: say("作ったIssueが完了した", "Opened an issue that was completed"),
+    issue_close: say("Issueを閉じた", "Closed an issue"),
+    discussion: say("Discussionを作った", "Opened a discussion"),
+    discussion_answer: say("回答が選ばれた", "Gave the chosen answer"),
+    release: say("リリースを公開した", "Published a release"),
+    comment: say("コメントした", "Commented"),
+    label: say("ラベルを付けた", "Added a label"),
+    assign: say("担当を割り当てた", "Assigned someone"),
+    reaction: say("リアクションを付けた", "Added a reaction"),
+    fork: say("フォークした", "Forked the repository"),
+    star: say("スターを付けた", "Starred the repository"),
+    watch: say("ウォッチした", "Watched the repository"),
+  };
+
+  /** 日数や年数に、単位を付ける。 */
+  const daysText = (value: number) =>
+    formatNumber(value) + say("日", value === 1 ? " day" : " days");
+  const yearsText = (value: number) =>
+    formatNumber(value) + say("年", value === 1 ? " year" : " years");
+
+  /** 早いほど大きくなる倍率の計算。limitを過ぎると、足すものがなくなる。 */
+  const earlyWork = (value: number, limit: number, weight: number) =>
+    `1 + ${weight} × ${value < limit ? `(1 − ${formatNumber(value)} ÷ ${limit})` : 0}`;
+
+  const githubActivity = (kind: ActivityKind): Kind => {
+    const rule: ActivityRule = activityConfig.kinds[kind];
+    const { work, reaction, speed, period } = activityConfig.factors;
+    const hasLines = activitiesWithLines.includes(kind);
+    const oldest = period.days / DAYS_PER_YEAR;
+    const inputs: NumberInput[] = [];
+    if (hasLines) {
+      inputs.push({
+        key: "lines",
+        label: say("変えた行数", "Lines changed"),
+        unit: say("行", ""),
+        limit: 1000,
+      });
+    }
+    if (rule.work) {
+      inputs.push({
+        key: "characters",
+        label: say("文字数", "Characters"),
+        unit: say("字", ""),
+        limit: 2000,
+      });
+    }
+    if (rule.reaction) {
+      inputs.push(
+        { key: "good", label: say("良い反応", "Good reactions"), unit: pieces, limit: 20 },
+        { key: "bad", label: say("悪い反応", "Bad reactions"), unit: pieces, limit: 20 },
+      );
+    }
+    if (rule.speed) {
+      inputs.push({
+        key: "days",
+        label: say("対応までの日数", "Days to respond"),
+        unit: say("日", ""),
+        limit: rule.speed,
+      });
+    }
+    if (rule.period) {
+      inputs.push({
+        key: "years",
+        label: say("リポジトリの古さ", "Age of the repository"),
+        unit: say("年", "years"),
+        limit: oldest,
+      });
+    }
+
+    return {
+      did: activityNames[kind],
+      inputs,
+      rows: (values) => {
+        // 種類を切り替えても量を残すため、valuesには、この種類で使わない行数も入る。
+        const lines = hasLines ? Number(values.lines) : 0;
+        const [characters, good, bad] = [
+          Number(values.characters),
+          Number(values.good),
+          Number(values.bad),
+        ];
+        const [days, years] = [Number(values.days), Number(values.years)];
+        const { factors } = score(kind, {
+          lines,
+          characters,
+          good,
+          bad,
+          days,
+          repositoryDays: years * DAYS_PER_YEAR,
+        });
+
+        const rows = [row(say("基本の点", "Base points"), "", "", rule.max)];
+        if (factors.work !== undefined) {
+          const seenLines = formatNumber(lines) + say("行、", " lines, ");
+          const seenCharacters = formatNumber(characters) + say("字", " characters");
+          const amount = `${formatNumber(characters)} ÷ ${work.charactersPerLine}`;
+          const total = formatNumber(lines + characters / work.charactersPerLine);
+          rows.push(
+            row(
+              say("作業量", "Work"),
+              hasLines ? seenLines + seenCharacters : seenCharacters,
+              `${work.base} + (${hasLines ? `${formatNumber(lines)} + ${amount}` : amount}) ÷ (${total} + ${rule.work})`,
+              factors.work,
+            ),
+          );
+        }
+        if (factors.reaction !== undefined) {
+          const part = (weight: number, count: number) =>
+            `${weight} × ${formatNumber(count)} ÷ (${formatNumber(count)} + ${reaction.half})`;
+          rows.push(
+            row(
+              say("反応", "Reaction"),
+              say(
+                `良い${formatNumber(good)}、悪い${formatNumber(bad)}`,
+                `${formatNumber(good)} good, ${formatNumber(bad)} bad`,
+              ),
+              `1 + ${part(reaction.good, good)}${bad > 0 ? ` − ${part(reaction.bad, bad)}` : ""}`,
+              factors.reaction,
+            ),
+          );
+        }
+        if (factors.speed !== undefined) {
+          const work = earlyWork(days, rule.speed!, speed.weight);
+          rows.push(row(say("速さ", "Speed"), daysText(days), work, factors.speed));
+        }
+        if (factors.period !== undefined) {
+          const work = earlyWork(years, oldest, period.weight);
+          rows.push(row(say("時期", "Period"), yearsText(years), work, factors.period));
+        }
+        return rows;
+      },
+    };
+  };
+  const activities = Object.fromEntries(
+    KINDS.map((kind) => [kind, githubActivity(kind)]),
+  ) as Record<ActivityKind, Kind>;
+
   return {
-    pull_request: approved(
-      scoring.pull_request,
-      say("プルリクエストがマージされた", "Got a pull request merged"),
-    ),
-    direct_commit: approved(scoring.direct_commit, say("直接コミットした", "Committed directly"), dayInput),
-    review: approved(scoring.review, say("レビューした", "Reviewed")),
-    completed_issue: approved(
-      scoring.completed_issue,
-      say("報告したIssueが完了した", "Reported an issue that was completed"),
-    ),
-    discussion_answer: approved(
-      scoring.discussion_answer,
-      say("回答が選ばれた", "Gave the chosen answer"),
-    ),
+    ...activities,
+
     translation: approved(
       scoring.translation,
       say("翻訳のプルリクエストがマージされた", "Got translation pull requests merged"),
@@ -257,6 +413,12 @@ function createKinds(locale: Locale) {
       },
     },
 
+    githubSponsorship: approved(
+      scoring.githubSponsorship,
+      say("支援した", "Sponsored"),
+      monthInput,
+    ),
+
     administration: approved(
       scoring.administration,
       say("寄付の窓口を管理した", "Managed a page that receives donations"),
@@ -297,7 +459,7 @@ function createKinds(locale: Locale) {
         { key: "commits", label: say("コミット", "Commits"), unit: pieces, limit: 35_000 },
         { key: "pullRequests", label: pullRequests, unit: pieces, limit: 7000 },
         { key: "issues", label: issues, unit: pieces, limit: 12_000 },
-        { key: "ossPoints", label: ossPoints, unit: ratingUnit, limit: 3000 },
+        { key: "ossPoints", label: ossPoints, unit: pointUnit, limit: 3000 },
         { key: "activity", label: activity, unit: pieces, limit: 210_000 },
       ],
       rows: (values) => {
@@ -321,66 +483,108 @@ function createKinds(locale: Locale) {
         const [worth, everyone] = [Number(values.ossPoints), Number(values.activity)];
         return [
           ...rows,
-          row(ossPoints, formatNumber(worth) + ratingUnit, "", worth),
+          row(ossPoints, formatNumber(worth) + pointUnit, "", worth),
           // 全員の活動には本人の分も入るので、本人の活動より少なくならない。
           row(activity, count(everyone), "", Math.max(everyone, personal, 1), "÷"),
         ];
       },
     },
 
-    used: {
-      did: say("使われた数", "Usage"),
+    library: {
+      did: say("ライブラリとして使われた", "Used as a library"),
       inputs: [
-        { key: "npm", label: npm, unit: say("回", ""), limit: 200_000 },
-        { key: "stars", label: stars, unit: say("個", ""), limit: 50_000 },
+        { key: "registry", label: say("管理ツール", "Registry"), options: registries },
+        {
+          key: "downloads",
+          label: say("月のダウンロード数", "Downloads in a month"),
+          unit: say("回", ""),
+          limit: 10_000_000,
+        },
+        { key: "stars", label: say("スター数", "Stars"), unit: say("個", ""), limit: 50_000 },
       ],
       rows: (values) => {
-        const { npm_download_count, github_star_count } = usageConfig.weighting;
-        const [downloads, starred] = [Number(values.npm), Number(values.stars)];
+        const { downloads, stars } = libraryConfig;
+        const registry = values.registry as keyof typeof registries;
+        const baseline = downloads.baselines[registry];
+        const [downloaded, starred] = [Number(values.downloads), Number(values.stars)];
+        const points = libraryScore({
+          packages: [{ downloads: downloaded, baseline }],
+          stars: starred,
+        });
+        const work = (max: number, value: number, half: number) =>
+          `${max} × ${formatNumber(value)} ÷ (${formatNumber(value)} + ${formatNumber(half)})`;
         return [
           row(
-            npm,
-            formatNumber(downloads) + say("回", ""),
-            `${formatNumber(downloads)} × ${npm_download_count.per_install}`,
-            downloads * npm_download_count.per_install,
+            say("ダウンロード数", "Downloads"),
+            `${registries[registry]} ${formatNumber(downloaded)}${say("回", "")}`,
+            work(downloads.max, downloaded, baseline),
+            points.downloadPoints,
           ),
           row(
-            stars,
+            say("スター数", "Stars"),
             formatNumber(starred) + say("個", ""),
-            `${formatNumber(starred)} × ${github_star_count.per_star}`,
-            starred * github_star_count.per_star,
+            work(stars.max, starred, stars.half),
+            points.starPoints,
             "+",
           ),
         ];
       },
     },
 
-    rated: {
-      did: say("項目の平均", "Average rating"),
-      inputs: triedCriteria.map((key) => ({
-        key,
-        label: criteria[key]![locale],
-        unit: ratingUnit,
-        limit: 5,
-        capped: true,
-      })),
+    dependency: {
+      did: say("依存先として使われた", "Used as a dependency"),
+      inputs: [
+        {
+          key: "points",
+          label: say("ライブラリの点", "Library points"),
+          unit: pointUnit,
+          limit: libraryConfig.downloads.max + libraryConfig.stars.max,
+        },
+        {
+          key: "own",
+          label: say("本体に残す割合", "Share the library keeps"),
+          unit: "",
+          limit: 1,
+          capped: true,
+          step: 0.05,
+        },
+        {
+          key: "weight",
+          label: say("その依存先の重み", "Weight of the dependency"),
+          unit: "",
+          limit: 10,
+        },
+        { key: "total", label: say("重みの合計", "Total weight"), unit: "", limit: 200 },
+      ],
       rows: (values) => {
-        const others = usedCriteria.filter(({ key }) => !triedCriteria.includes(key));
-        const sum = others.reduce((total, { value }) => total + value, 0);
-        const usual = sum / others.length;
+        const [points, own, weight] = [
+          Number(values.points),
+          Number(values.own),
+          Number(values.weight),
+        ];
+        // 合計にはその依存先の重みも入るので、その重みより小さくならない。
+        // 合計が0なら、依存先の点は0になる。
+        const total = Math.max(Number(values.total), weight) || 1;
         return [
-          ...triedCriteria.map((key) => {
-            const value = Number(values[key]);
-            return row(criteria[key]![locale], value + ratingUnit, "", value, "+");
-          }),
           row(
-            say(`ほか${others.length}項目`, `${others.length} other items`),
-            say(`${usual}点ずつ`, `${usual} each`),
-            `${others.length} × ${usual}`,
-            sum,
-            "+",
+            say("ライブラリの点", "Library points"),
+            formatNumber(points) + pointUnit,
+            "",
+            points,
           ),
-          row(say("項目の数", "Number of items"), String(usedCriteria.length), "", usedCriteria.length, "÷"),
+          row(
+            say("依存先に分ける割合", "Share for dependencies"),
+            say(`本体に${formatNumber(own)}`, `Library keeps ${formatNumber(own)}`),
+            `1 − ${formatNumber(own)}`,
+            1 - own,
+          ),
+          row(
+            say("その依存先の重み", "Weight of the dependency"),
+            formatNumber(weight),
+            "",
+            weight,
+          ),
+          row(say("重みの合計", "Total weight"), formatNumber(total), "", total, "÷"),
         ];
       },
     },

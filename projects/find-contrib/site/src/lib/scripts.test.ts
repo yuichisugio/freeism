@@ -16,13 +16,26 @@ const evaluations = folders.filter((folder) => folder.startsWith("calc-contrib/"
 
 const text = { ja: expect.stringMatching(/./), en: expect.stringMatching(/^[^ぁ-んァ-ヶ一-龠]+$/) };
 
+/**
+ * 設定にある数を、すべて返す。
+ * 状態ごとの倍率は、要約に1つずつ書かないので、同じ値を1つにする。
+ */
+const numbersIn = (config: object): string[] =>
+  Object.entries(config).flatMap(([key, value]) => {
+    if (typeof value === "number") return [String(value)];
+    if (typeof value !== "object") return [];
+    return key === "state" ? [...new Set(numbersIn(value))] : numbersIn(value);
+  });
+
 /** 名前のとおりのフォルダの、script.jsonを読む。 */
 const readScript = async (folder: string) =>
   JSON.parse(await readFile(join(packageRoot, "src", folder, "script.json"), "utf8")) as Script;
 
 describe("script.json", () => {
-  it("算出する13と、詳しく調べる1つ、発見する1つを置く", async () => {
-    const kinds = await Promise.all(folders.map(async (folder) => [folder, (await readScript(folder)).kind]));
+  it("算出する14のスクリプトを置く", async () => {
+    const kinds = await Promise.all(
+      folders.map(async (folder) => [folder, (await readScript(folder)).kind]),
+    );
 
     expect(Object.fromEntries(kinds)).toEqual({
       "calc-contrib/admin-open-collective": "score",
@@ -32,14 +45,13 @@ describe("script.json", () => {
       "calc-contrib/article-zenn": "score",
       "calc-contrib/code-github": "score",
       "calc-contrib/extension-chrome-web-store": "score",
+      "calc-contrib/sponsor-github": "score",
       "calc-contrib/sponsor-open-collective": "score",
       "calc-contrib/translation-github": "score",
       "calc-contrib/vulnerability-github": "score",
-      "dependencies-oss-contrib": "score",
-      "github-developer-contrib": "analyze",
       "github-oss-contrib": "score",
       "oss-contributor-ranking": "score",
-      "software-dependencies": "find",
+      "software-dependencies": "score",
     });
   });
 
@@ -94,14 +106,14 @@ describe("script.json", () => {
 
   it.each(evaluations)("%sの式の要約の数は、config.jsonの値と過不足なく合う", async (folder) => {
     const { rules } = await readScript(folder);
-    const config = JSON.parse(await readFile(join(packageRoot, "src", folder, "config.json"), "utf8")) as Record<
-      string,
-      Record<string, number>
-    >;
+    const values = numbersIn(
+      JSON.parse(await readFile(join(packageRoot, "src", folder, "config.json"), "utf8")),
+    );
 
     for (const locale of ["ja", "en"] as const) {
-      const rest = rules.flatMap((rule) => rule[locale].replaceAll(",", "").match(/\d+/g) ?? []);
-      const values = Object.values(config).flatMap((one) => Object.values(one).map(String));
+      const rest = rules.flatMap(
+        (rule) => rule[locale].replaceAll(",", "").match(/\d+(\.\d+)?/g) ?? [],
+      );
       for (const value of values) {
         expect(rest, locale).toContain(value);
         rest.splice(rest.indexOf(value), 1);

@@ -10,7 +10,7 @@ import { calculate } from "../../src/oss-contributor-ranking/commands/calculate.
 import { exportSite } from "../../src/oss-contributor-ranking/commands/export-site.ts";
 import { formula, noOverrides } from "../../src/oss-contributor-ranking/core/testing.ts";
 import { sampleSnapshot } from "../../src/oss-contributor-ranking/snapshot/sample.ts";
-import { scoring } from "./lib/kinds.ts";
+import { activityConfig, libraryConfig, scoring } from "./lib/kinds.ts";
 import { evaluations, siteScripts } from "./lib/scripts.ts";
 import { weaknesses } from "./lib/weaknesses.ts";
 
@@ -152,21 +152,55 @@ describe("計算方法", () => {
     }
   });
 
-  it("共通の式の表に、10の評価の満点と基準値と、試すところへのリンクを出す", () => {
-    const table = /<section[^>]*>\s*<h2 id="scoring".*?<\/section>/s.exec(html.get("method/index.html")!)![0];
-    const rows = [...table.matchAll(/<tr>.*?<\/tr>/gs)]
-      .map(([row]) => ({
-        link: /href="([^"]+)"/.exec(row)?.[1],
-        cells: [...row.matchAll(/<td>(.*?)<\/td>/gs)].map(([, cell]) => cell!.replaceAll(",", "")),
-      }))
-      .filter(({ link }) => link);
-    expect(rows.map(({ link, cells }) => [link, cells.at(-3), cells.at(-1)])).toEqual(
-      evaluations.flatMap(({ folder, kinds }) =>
-        kinds.map((id) => {
+  /** idの見出しより後の、最初の表の行を、行の見出しと、ほかの列に分けて返す。 */
+  const tableAfter = (id: string) => {
+    const content = html.get("method/index.html")!;
+    const [table] = /<tbody>.*?<\/tbody>/s.exec(content.slice(content.indexOf(` id="${id}"`)))!;
+    return [...table.matchAll(/<tr>.*?<\/tr>/gs)].map(([row]) => ({
+      head: /<th[^>]*>(.*?)<\/th>/s.exec(row)![1]!,
+      cells: [...row.matchAll(/<td>(.*?)<\/td>/gs)].map(([, cell]) => cell!.replaceAll(",", "")),
+    }));
+  };
+
+  it("評価の表に、11の評価の満点と基準値と、試すところへのリンクを出す", () => {
+    const rows = tableAfter("scoring").map(({ head, cells }) => [
+      /href="([^"]+)"/.exec(head)![1],
+      cells.at(-3),
+      cells.at(-1),
+    ]);
+    expect(rows).toEqual(
+      evaluations.flatMap(({ folder, kinds }) => {
+        if (folder === "code-github") return [[`/scripts/${folder}/`, "1〜100", "–"]];
+        return kinds.map((id) => {
           const { max, half }: { max: number; half?: number } = scoring[id as keyof typeof scoring];
           return [`/scripts/${folder}/`, String(max), String(half ?? "–")];
-        }),
-      ),
+        });
+      }),
+    );
+  });
+
+  it("GitHubでの活動の表に、19種類の基本の点、基準の量、反応、速さの期間を、設定から出す", () => {
+    const rows = tableAfter("activities").map(({ head, cells }) => [head, ...cells.slice(-4)]);
+    const rules: Record<
+      string,
+      { max: number; work?: number; reaction?: boolean; speed?: number }
+    > = activityConfig.kinds;
+    expect(rows).toHaveLength(19);
+    expect(rows).toEqual(
+      Object.entries(rules).map(([kind, { max, work, reaction, speed }]) => [
+        `<code>${kind}</code>`,
+        String(max),
+        work ? `${work}行` : "–",
+        reaction ? "○" : "–",
+        speed ? `${speed}日` : "–",
+      ]),
+    );
+  });
+
+  it("ライブラリの点の表に、すべての管理ツールの基準値を出す", () => {
+    const rows = tableAfter("github-oss-contrib");
+    expect(rows.map(({ cells }) => Number(cells.at(-1)))).toEqual(
+      Object.values(libraryConfig.downloads.baselines),
     );
   });
 

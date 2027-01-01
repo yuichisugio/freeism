@@ -2,35 +2,20 @@
  * サイトで試した点が、小さなデータベースで評価のコマンドを動かした点と同じになることを確かめる。
  * @see ../../docs/specification/v0.3/main.ja.md 計算を試すところ
  */
-import { execFile } from "node:child_process";
-import { cp, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 
+import type { Kind as ActivityKind } from "../../src/calc-contrib/code-github/factors.ts";
 import { saveItem } from "../../src/infra/chrome-web-store/store.ts";
 import { storeId } from "../../src/infra/chrome-web-store/testing.ts";
-import { createClient } from "../../src/infra/common/client.ts";
 import { openDatabase, upsert } from "../../src/infra/common/database.ts";
-import { target } from "../../src/infra/common/testing.ts";
 import { finishRound, startRound } from "../../src/infra/common/units.ts";
 import { saveArticles as saveDevToArticles } from "../../src/infra/dev-to/store.ts";
 import { article } from "../../src/infra/dev-to/testing.ts";
-import { crawlAdvisories } from "../../src/infra/github/advisories.ts";
-import {
-  advisory,
-  commit,
-  crawlFake,
-  discussion,
-  fakeAdvisories,
-  issue,
-  pullRequest,
-  repository,
-  user,
-} from "../../src/infra/github/testing.ts";
+import { saveMaintainers, saveSponsorships } from "../../src/infra/github-sponsors/store.ts";
 import { saveDonations, saveRecipient } from "../../src/infra/open-collective/store.ts";
 import { donation, recipient } from "../../src/infra/open-collective/testing.ts";
 import { dayUnits } from "../../src/infra/qiita/crawl.ts";
@@ -42,10 +27,7 @@ import { saveArticles as saveZennArticles } from "../../src/infra/zenn/store.ts"
 import { roundPoints } from "./lib/format.ts";
 import type { KindId, Values } from "./lib/kinds.ts";
 import { evaluations } from "./lib/scripts.ts";
-import { inputsOf, pointOf } from "./testing.ts";
-
-const run = promisify(execFile);
-const packageRoot = fileURLToPath(new URL("../../", import.meta.url));
+import { copyFolders, inputsOf, pointOf, runShell } from "./testing.ts";
 
 /** 2026年11月までのデータが足りる、取得の日時。 */
 const FETCHED_AT = "2026-12-01T00:00:00.000Z";
@@ -82,10 +64,155 @@ const datesOf = ({ values }: Person) =>
 const twiceADay = (person: Person) =>
   datesOf(person).flatMap((date) => [date, date.replace("T01", "T02")]);
 
-const commitsOf = (person: Person) =>
-  twiceADay(person).map((time) =>
-    commit(`${person.name}-${time}`, time, { author: { user: user(person.name) } }),
-  );
+/** GitHubのアカウントを保存する。IDは、peopleの順の番号とする。 */
+const saveGithubUsers = (db: DatabaseSync, people: Person[]) => {
+  for (const [id, { name }] of people.entries())
+    upsert(db, "users", { id, login: name, type: "User" });
+};
+
+/** リポジトリと、全期間を読み終えた範囲を保存する。IDは、名前と同じにする。 */
+const saveGithubRepository = (db: DatabaseSync, name: string, createdAt: string, path = "") => {
+  upsert(db, "repositories", { id: name, name, stars: 0, created_at: createdAt });
+  upsert(db, "reads", { repository_id: name, path, from_month: "", read_at: FETCHED_AT });
+};
+
+/** PUBLISHED_ATの、days日前の日時を返す。 */
+const daysBefore = (days: number) =>
+  new Date(Date.parse(PUBLISHED_AT) - days * 24 * 60 * 60 * 1000).toISOString();
+
+/** GitHubの活動の、1件を入れる表と、その行。リポジトリのIDは除く。 */
+type ActivityRows = [table: string, row: Record<string, string | number | null>][];
+
+/** GitHubの活動の種類ごとに、actorの1件を表す行を作る。 */
+const activityRows = (
+  kind: ActivityKind,
+  actor: number,
+  { lines = 0, characters = 0, good = 0, bad = 0, days = 0 }: Record<string, number>,
+): ActivityRows => {
+  /** 評価する期間より前に作られた日時。 */
+  const old = daysBefore(365);
+  const startedAt = daysBefore(days);
+  const reactions = { good, bad };
+  const pullRequest = {
+    number: 1,
+    created_at: old,
+    state: "OPEN",
+    lines: 0,
+    characters: 0,
+    good: 0,
+    bad: 0,
+  };
+  const merged = { state: "MERGED", merged_at: PUBLISHED_AT };
+  const issue = {
+    number: 1,
+    created_at: old,
+    state: "OPEN",
+    closed_automatically: 0,
+    characters,
+    good: 0,
+    bad: 0,
+  };
+  const closed = { closed_at: PUBLISHED_AT };
+  const discussion = { number: 1, created_at: old, state: "OPEN", characters: 0, good: 0, bad: 0 };
+  const commit = { oid: "a", authored_at: PUBLISHED_AT, parent_count: 1, lines, characters };
+  const author = { oid: "a", author_id: actor };
+  const activity = {
+    kind,
+    id: "1",
+    actor_id: actor,
+    acted_at: PUBLISHED_AT,
+    characters,
+    ...reactions,
+  };
+  const onIssue = { subject: "issues/1", path: "issues/1#1", subject_created_at: startedAt };
+  const onRepository = { subject: "", path: "" };
+
+  const rows: Record<ActivityKind, ActivityRows> = {
+    pull_request: [
+      [
+        "pull_requests",
+        { ...pullRequest, ...merged, author_id: actor, lines, characters, ...reactions },
+      ],
+    ],
+    co_author: [
+      ["pull_requests", { ...pullRequest, ...merged }],
+      ["commits", { ...commit, committed_at: old, pull_request_number: 1 }],
+      ["commit_authors", author],
+    ],
+    direct_commit: [
+      ["commits", { ...commit, committed_at: PUBLISHED_AT, pull_request_number: 0 }],
+      ["commit_authors", author],
+    ],
+    opened_pull_request: [
+      [
+        "pull_requests",
+        { ...pullRequest, author_id: actor, created_at: PUBLISHED_AT, characters, ...reactions },
+      ],
+    ],
+    review: [
+      ["pull_requests", { ...pullRequest, created_at: startedAt, lines }],
+      [
+        "activities",
+        { ...activity, subject: "pull/1", path: "pull/1#1", subject_created_at: startedAt },
+      ],
+    ],
+    pull_request_close: [
+      [
+        "pull_requests",
+        {
+          ...pullRequest,
+          ...closed,
+          state: "CLOSED",
+          created_at: startedAt,
+          closer_id: actor,
+          lines,
+          characters,
+        },
+      ],
+    ],
+    issue: [["issues", { ...issue, author_id: actor, created_at: PUBLISHED_AT, ...reactions }]],
+    completed_issue: [
+      ["issues", { ...issue, ...closed, state: "COMPLETED", author_id: actor, ...reactions }],
+    ],
+    issue_close: [
+      [
+        "issues",
+        { ...issue, ...closed, state: "NOT_PLANNED", created_at: startedAt, closer_id: actor },
+      ],
+    ],
+    discussion: [
+      [
+        "discussions",
+        { ...discussion, author_id: actor, created_at: PUBLISHED_AT, characters, ...reactions },
+      ],
+    ],
+    discussion_answer: [
+      [
+        "discussions",
+        {
+          ...discussion,
+          created_at: startedAt,
+          answer_id: 1,
+          answerer_id: actor,
+          answered_at: PUBLISHED_AT,
+          chosen_at: PUBLISHED_AT,
+          answer_characters: characters,
+          answer_good: good,
+          answer_bad: bad,
+        },
+      ],
+    ],
+    release: [["activities", { ...activity, subject: "releases/tag/1", path: "releases/tag/1" }]],
+    comment: [["activities", { ...activity, ...onIssue }]],
+    label: [["activities", { ...activity, ...onIssue }]],
+    assign: [["activities", { ...activity, ...onIssue }]],
+    reaction: [["activities", { ...activity, ...onIssue }]],
+    fork: [["activities", { ...activity, ...onRepository }]],
+    star: [["activities", { ...activity, ...onRepository }]],
+    watch: [["activities", { ...activity, ...onRepository, acted_at: null }]],
+  };
+  return rows[kind];
+};
 
 /** 保存した記事に、はてなブックマークの数を付ける。 */
 const saveBookmarks = (articles: DatabaseSync, bookmarks: DatabaseSync, people: Person[]) => {
@@ -101,64 +228,55 @@ const saveBookmarks = (articles: DatabaseSync, bookmarks: DatabaseSync, people: 
 
 /** 評価のフォルダごとの、人の量をデータベースに入れる方法。 */
 const seeds: Record<string, Seed> = {
-  "code-github": ({ open, people }) => {
-    let number = 0;
-    const createAll = <T>(kind: KindId, create: (person: Person, date: string) => T) =>
-      people
-        .filter((person) => person.kind === kind)
-        .flatMap((person) => datesOf(person).map((date) => create(person, date)));
-
-    const hono = repository("honojs/hono", {
-      pullRequests: [
-        ...createAll("pull_request", ({ name }, date) =>
-          pullRequest(++number, date, { author: user(name) }),
-        ),
-        ...createAll("review", ({ name }, date) =>
-          pullRequest(++number, date, {
-            author: user("author"),
-            reviewers: [user(name), user("author")],
-          }),
-        ),
-      ],
-      issues: createAll("completed_issue", ({ name }, date) =>
-        issue(++number, date, { author: user(name) }),
-      ),
-      discussions: createAll("discussion_answer", ({ name }, date) =>
-        discussion(++number, date, { answer: { databaseId: ++number, author: user(name) } }),
-      ),
-      commits: people.filter(({ kind }) => kind === "direct_commit").flatMap(commitsOf),
-    });
-    return crawlFake(open("github"), [hono], { target: target({ repositories: ["honojs/hono"] }) });
+  "code-github": async ({ open, people, targetPath }) => {
+    const db = open("github");
+    saveGithubUsers(db, people);
+    // リポジトリの古さを変えるため、1人ずつリポジトリを分ける。
+    const repositories = people.map(({ name }) => `oss/${name}`);
+    for (const [index, { kind, values }] of people.entries()) {
+      const { years = 0, ...amounts } = values as Record<string, number>;
+      saveGithubRepository(db, repositories[index]!, daysBefore(years * 365));
+      for (const [table, row] of activityRows(kind as ActivityKind, index, amounts)) {
+        upsert(db, table, { repository_id: repositories[index]!, ...row });
+      }
+    }
+    await writeFile(targetPath, JSON.stringify({ name: "oss", repositories }));
   },
 
   "translation-github": ({ open, people }) => {
-    const docs = { repository: "vuejs-translations/docs-ja", path: "src" };
-    const pullRequests = people
-      .flatMap((person) => twiceADay(person).map((date) => ({ date, author: user(person.name) })))
-      .map(({ date, author }, index) => pullRequest(index + 1, date, { author }));
-    return crawlFake(open("github"), [repository(docs.repository, { pullRequests })], {
-      target: target({ translations: [docs] }),
-    });
+    const db = open("github");
+    const [repository, path] = ["vuejs-translations/docs-ja", "src"];
+    saveGithubUsers(db, people);
+    saveGithubRepository(db, repository, PUBLISHED_AT, path);
+    const merged = people.flatMap((person, id) => twiceADay(person).map((date) => ({ id, date })));
+    for (const [number, { id, date }] of merged.entries()) {
+      const key = { repository_id: repository, number };
+      upsert(db, "pull_requests", {
+        ...key,
+        author_id: id,
+        created_at: date,
+        state: "MERGED",
+        merged_at: date,
+        lines: 0,
+        characters: 0,
+        good: 0,
+        bad: 0,
+      });
+      upsert(db, "path_pull_requests", { ...key, path });
+    }
   },
 
   "vulnerability-github": ({ open, people }) => {
-    const advisories = people.flatMap((person) =>
-      datesOf(person).map((date, index) =>
-        advisory(`${person.name}-${index}`, {
-          published_at: date,
-          credits: [[person.name, "reporter"]],
-        }),
-      ),
-    );
-    return crawlAdvisories({
-      db: open("github"),
-      client: createClient({
-        requestsPerSecond: 1e6,
-        fetch: fakeAdvisories(advisories).fetch,
-        sleep: async () => {},
-      }),
-      now: () => new Date(FETCHED_AT),
-    });
+    const db = open("github");
+    saveGithubUsers(db, people);
+    for (const [user_id, person] of people.entries()) {
+      for (const published_at of datesOf(person)) {
+        const id = `${person.name}-${published_at}`;
+        upsert(db, "advisories", { id, repository_name: "honojs/hono", published_at });
+        upsert(db, "advisory_credits", { advisory_id: id, user_id, role: "reporter" });
+      }
+    }
+    finishRound(db, startRound(db, new Date(FETCHED_AT)), new Date(FETCHED_AT));
   },
 
   "article-zenn": ({ open, people }) => {
@@ -259,6 +377,42 @@ const seeds: Record<string, Seed> = {
     finishUnits(db, "month/babel", ["2026-11"]);
   },
 
+  "sponsor-github": ({ open, people }) => {
+    const db = open("github-sponsors");
+    const account = (databaseId: number, login: string) => ({
+      __typename: "User",
+      databaseId,
+      login,
+    });
+    // 評価する期間は1か月なので、件数の分だけ支援先を分ける。
+    const maintainers = Array.from(
+      { length: Math.max(...people.map(({ values }) => Number(values.count))) },
+      (_, index) => account(1000 + index, `maintainer-${index}`),
+    );
+    saveMaintainers(db, "honojs/hono", maintainers);
+    for (const [index, { databaseId }] of maintainers.entries()) {
+      const sponsorships = people.flatMap(({ name, values }, id) =>
+        index < Number(values.count)
+          ? [
+              {
+                createdAt: PUBLISHED_AT,
+                isActive: true,
+                isOneTimePayment: false,
+                sponsorEntity: account(id, name),
+              },
+            ]
+          : [],
+      );
+      saveSponsorships(db, databaseId, sponsorships, FETCHED_AT);
+    }
+    finishUnits(db, "repository", ["honojs/hono"]);
+    finishUnits(
+      db,
+      "sponsorable",
+      maintainers.map(({ databaseId }) => String(databaseId)),
+    );
+  },
+
   "admin-open-collective": async ({ open, people, targetPath }) => {
     const db = open("open-collective");
     // 評価する期間は1か月なので、件数の分だけ寄付先を分ける。
@@ -319,7 +473,7 @@ beforeAll(async () => {
 });
 afterAll(() => rm(directory, { recursive: true }));
 
-it("10の評価を、すべて確かめる", () => {
+it("11の評価を、すべて確かめる", () => {
   expect(evaluations.map(({ folder }) => folder).toSorted()).toEqual(Object.keys(seeds).toSorted());
 });
 
@@ -328,22 +482,14 @@ it.each(evaluations)(
   async (script) => {
     const { folder, kinds, steps } = script;
     const project = join(directory, folder);
-    const copies = [
-      "package.json",
-      "src/infra",
-      "src/calc-contrib/common",
-      `src/calc-contrib/${folder}`,
-    ];
-    for (const path of copies) {
-      await cp(join(packageRoot, path), join(project, path), {
-        recursive: true,
-        filter: (source) => basename(source) !== "results",
-      });
-    }
-    const shell = (command: string) => run("bash", ["-c", command], { cwd: project });
-    const people = kinds.flatMap((kind) =>
-      inputsOf(kind).map((values, index): Person => ({ name: `${kind}-${index}`, kind, values })),
-    );
+    await copyFolders(project, ["infra", "calc-contrib/common", `calc-contrib/${folder}`]);
+    const shell = (command: string) => runShell(command, project);
+    // ウォッチは、全期間の評価だけで数えるため、月を指定する使い方では0件になる。
+    const people = kinds
+      .filter((kind) => kind !== "watch")
+      .flatMap((kind) =>
+        inputsOf(kind).map((values, index): Person => ({ name: `${kind}-${index}`, kind, values })),
+      );
 
     const prepare = steps.find(({ command }) => command.endsWith("> target.json"));
     if (prepare) await shell(prepare.command);

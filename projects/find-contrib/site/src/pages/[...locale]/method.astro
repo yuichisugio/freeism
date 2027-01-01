@@ -1,6 +1,6 @@
 ---
+import DistributionMethod from "../../components/method/DistributionMethod.astro";
 import RankingMethod from "../../components/method/RankingMethod.astro";
-import RatingMethod from "../../components/method/RatingMethod.astro";
 import ScoringMethod from "../../components/method/ScoringMethod.astro";
 import UsageMethod from "../../components/method/UsageMethod.astro";
 import Layout from "../../layouts/Layout.astro";
@@ -70,8 +70,8 @@ const sections = Object.entries(rankingSections).filter(([id]) => id !== "lists"
           <section>
             <h2 id={folder}>{name[locale]}</h2>
             {folder === RANKING_FOLDER && <RankingMethod locale={locale} summary={summary} lists={lists} />}
-            {folder === "dependencies-oss-contrib" && <RatingMethod locale={locale} />}
             {folder === "github-oss-contrib" && <UsageMethod locale={locale} />}
+            {folder === "software-dependencies" && <DistributionMethod locale={locale} />}
             <p>
               <a href={pagePath(locale, `scripts/${folder}`)}>
                 {say("数字を動かして試す", "Try it with your own numbers")}

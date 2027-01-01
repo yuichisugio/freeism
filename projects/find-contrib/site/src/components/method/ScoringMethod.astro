@@ -1,15 +1,16 @@
 ---
 /**
- * 10の評価の、共通の式と満点。
+ * 11の評価の、共通の式と満点。
  * @see ../../../../docs/specification/v0.3/main.ja.md 計算式
  */
 import { formatNumber } from "../../lib/format.ts";
 import { html } from "../../lib/html.ts";
-import { scoring } from "../../lib/kinds.ts";
+import { activityConfig, scoring } from "../../lib/kinds.ts";
 import { pagePath } from "../../lib/links.ts";
 import { speaker, type Locale } from "../../lib/locale.ts";
-import { evaluations } from "../../lib/scripts.ts";
+import { ACTIVITIES_ID, evaluations } from "../../lib/scripts.ts";
 import Table from "../Table.astro";
+import ActivityMethod from "./ActivityMethod.astro";
 
 type Props = { locale: Locale };
 
@@ -20,18 +21,6 @@ const oneArticle = say("記事1本", "One article");
 const likes = say("いいね + ブックマーク", "Likes + bookmarks");
 /** 貢献1件に数えるものと、度合いに使う数。 */
 const counted: Record<keyof typeof scoring, [one: string, count?: string]> = {
-  pull_request: [say("マージされたプルリクエスト1つ", "One merged pull request")],
-  direct_commit: [
-    say(
-      "1つのリポジトリへ、プルリクエストを通さずにコミットした1日",
-      "One day with commits made to one repository without a pull request",
-    ),
-  ],
-  review: [
-    say("マージされたプルリクエスト1つへのレビュー", "Reviews of one merged pull request"),
-  ],
-  completed_issue: [say("完了として閉じたIssue1つ", "One issue closed as completed")],
-  discussion_answer: [say("解決として選ばれた回答1つ", "One answer chosen as the solution")],
   translation: [
     say(
       "1つのリポジトリで、翻訳のファイルを変えたプルリクエストがマージされた1日",
@@ -47,6 +36,7 @@ const counted: Record<keyof typeof scoring, [one: string, count?: string]> = {
     say("1つの寄付先への、1か月の寄付", "Donations to one recipient in a month"),
     say("ドル", "US dollars"),
   ],
+  githubSponsorship: [say("1つの支援先への、1か月の支援", "One month of sponsoring one account")],
   administration: [
     say(
       "1つの寄付先を管理した1か月",
@@ -55,20 +45,35 @@ const counted: Record<keyof typeof scoring, [one: string, count?: string]> = {
   ],
   extension: [say("拡張機能1つ", "One extension"), say("利用者", "Users")],
 };
-const rows = evaluations.flatMap(({ folder, kinds, name }) =>
-  kinds.map((id) => {
+const basePoints = Object.values(activityConfig.kinds).map(({ max }) => max);
+const [lowest, highest] = [Math.min(...basePoints), Math.max(...basePoints)];
+const rows = evaluations.flatMap(({ folder, kinds, name }) => {
+  const evaluation = html`<a href="${pagePath(locale, `scripts/${folder}`)}">${name[locale]}</a>`;
+  if (folder === "code-github") {
+    const activities = say(`${kinds.length}種類の活動`, `${kinds.length} kinds of activities`);
+    return [
+      [
+        evaluation,
+        html`<a href="#${ACTIVITIES_ID}">${activities}</a>`,
+        say(`${lowest}〜${highest}`, `${lowest} to ${highest}`),
+        "–",
+        "–",
+      ],
+    ];
+  }
+  return kinds.map((id) => {
     const kind = id as keyof typeof scoring;
     const { max, half }: { max: number; half?: number } = scoring[kind];
     const [one, count = "–"] = counted[kind];
     return [
-      html`<a href="${pagePath(locale, `scripts/${folder}`)}">${name[locale]}</a>`,
-      one,
+      evaluation,
+      html`<span class="long">${one}</span>`,
       max,
       count,
       half === undefined ? "–" : formatNumber(half),
     ];
-  }),
-);
+  });
+});
 ---
 
 <p>
@@ -84,12 +89,10 @@ const rows = evaluations.flatMap(({ folder, kinds, name }) =>
   <p>{say("度合い = 数 ÷ (数 + 基準値)", "Degree = count ÷ (count + base)")}</p>
 </div>
 <p>
-  {
-    say(
-      "マージや採用のように、承認で決まる貢献は、度合いが1です。数で測る貢献は、数が基準値と同じときに満点の半分になり、どれだけ多くても満点を超えません。",
-      "Contributions decided by approval, such as a merge or an accepted answer, have a degree of 1. For those measured by a count, the points are half of the full points when the count equals the base, and never go above the full points.",
-    )
-  }
+  {say(
+    "採用された回答のように、承認で決まる貢献は、度合いが1です。数で測る貢献は、数が基準値と同じときに満点の半分になり、どれだけ多くても満点を超えません。GitHubでの活動の度合いは、いくつかの倍率を掛けた値です。",
+    "Contributions decided by approval, such as an accepted answer, have a degree of 1. For those measured by a count, the points are half of the full points when the count equals the base, and never go above the full points. For GitHub activities, the degree is the product of several factors.",
+  )}
 </p>
 <Table
   label={say("評価ごとの満点と基準値", "Full points and base by evaluation")}
@@ -111,12 +114,10 @@ const rows = evaluations.flatMap(({ folder, kinds, name }) =>
   }
 </p>
 <p>
-  {
-    say(
-      "Bot、匿名の寄付、Open Collectiveに登録していない人の寄付、返金された寄付、自分のプルリクエストへのレビュー、自分の質問への回答は数えません。",
-      "Bots, anonymous donations, donations from people not registered on Open Collective, refunded donations, reviews of one’s own pull requests, and answers to one’s own questions are not counted.",
-    )
-  }
+  {say(
+    "Botと自動化のアカウント、匿名の寄付、Open Collectiveに登録していない人の寄付、返金された寄付、非公開の支援、自分自身への支援は数えません。",
+    "Bots and automation accounts, anonymous donations, donations from people not registered on Open Collective, refunded donations, private sponsorships, and self-sponsorships are not counted.",
+  )}
 </p>
 <p>
   {
@@ -126,6 +127,7 @@ const rows = evaluations.flatMap(({ folder, kinds, name }) =>
     )
   }
 </p>
+<ActivityMethod locale={locale} />
 <h3>{say("拡張機能の評価の割合", "Rating ratio of extensions")}</h3>
 <p>
   {

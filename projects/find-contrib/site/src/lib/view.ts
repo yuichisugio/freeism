@@ -14,6 +14,8 @@ import { scriptGroups, type Deed, type SiteScript } from "./scripts.ts";
 
 /** 内訳に並べるOSSの、最大の件数。 */
 const DEED_COUNT = 10;
+/** ボタンを横に並べて選ばせる、選択肢の最大の数。多ければ、一覧から選ばせる。 */
+const BUTTON_COUNT = 3;
 /** 内訳に並べる、言語別の順位の最大の件数。 */
 const LANGUAGE_RANK_COUNT = 3;
 
@@ -59,6 +61,12 @@ export function createView(locale: Locale) {
   const fields = (kind: KindId, values: Values) =>
     html`${kinds[kind].inputs.map((input) => {
       const value = values[input.key]!;
+      if ("options" in input && Object.keys(input.options).length > BUTTON_COUNT) {
+        return html`<div class="field"><label for="${input.key}">${input.label}</label><select id="${input.key}" data-key="${input.key}">${Object.entries(input.options).map(
+          ([option, label]) =>
+            html`<option value="${option}"${option === value && html` selected`}>${label}</option>`,
+        )}</select></div>`;
+      }
       if ("options" in input) {
         return html`<div class="field"><span>${input.label}</span><div class="switch" role="group" aria-label="${input.label}">${Object.entries(input.options).map(
           ([option, label]) =>

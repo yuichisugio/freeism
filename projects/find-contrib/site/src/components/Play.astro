@@ -19,13 +19,13 @@ const method = evaluations.includes(script) ? SCORING_ID : script.folder;
 
 {
   script.kinds.length > 1 && (
-    <div class="chips" role="group" aria-label={say("したこと", "Activity")}>
+    <select id="kind" class="kind" aria-label={say("したこと", "Activity")} autocomplete="off">
       {script.kinds.map((id) => (
-        <button type="button" data-start={id} aria-pressed={id === kind ? "true" : "false"}>
+        <option value={id} selected={id === kind}>
           {view.kinds[id].did}
-        </button>
+        </option>
       ))}
-    </div>
+    </select>
   )
 }
 <div class="play" data-kind={kind} data-values={JSON.stringify(values)}>
