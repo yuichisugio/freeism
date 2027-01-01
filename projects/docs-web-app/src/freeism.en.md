@@ -1963,7 +1963,9 @@ The disadvantages and concerns summarized so far are explained in detail below.
   - Method of not evaluating and not granting evaluation-axis points to people who do not provide seems good
   - Forcing provision seems difficult with physical methods
   - Use escrow service to eliminate false claims of non-delivery when the goods were actually provided
-  - Smart contracts are a reference
+
+- Notes
+  - Could smart contracts serve as a reference?
 
 **Mechanism for correct evaluation**
 
@@ -2011,10 +2013,10 @@ The disadvantages and concerns summarized so far are explained in detail below.
 
 - Conclusion
   - Hack prevention measures when including line count in OSS commit evaluation
-    1. Make line count score "diminishing" (less benefit the more one increases)
+    1. Combine with other indicators
+    2. Make line count score "diminishing" (less benefit the more one increases)
        - Use `Base = 10 × log(1 + nLOC)` (or `√nLOC`) so increase from 100→200 lines grows less than increase from 10→110 lines
        - This alone shifts "meaningless +1000 lines" toward "not worth it"
-    2. Combine with other indicators
     3. Crush expected value of hacking with "post-settlement (30-day hold)"
        - Make score two-stage payment
          - At merge: grant only 50% of Score immediately
@@ -2381,7 +2383,7 @@ Client services such as Points use Accounts information according to that specif
 
 1. Proving one's own account
    - If one can prove that an account is one's own, one can obtain the points granted for contributions made through that account
-   - Once proof is established, bridging such as the following becomes easier
+   - Once proof is established, point grants such as the following also become easier
      - Point grants for Zenn article contributions specify a Zenn account name
      - Even if the app side created a freeism account using only Google login, the user can still receive rewards corresponding to the linked Zenn account
 
@@ -2402,7 +2404,7 @@ Client services such as Points use Accounts information according to that specif
 
 - **Mechanism**
   1. App A issues a **random token**
-  2. The user is instructed to paste this code into App B's bio or a fixed post for a certain period
+  2. The user is instructed to paste this code into App B's bio or a pinned post for a certain period
   3. A fetches App B's public profile/post and confirms a match
   4. Display "verified"
 
@@ -2412,7 +2414,7 @@ Client services such as Points use Accounts information according to that specif
 **Mutual Linking via URL**
 
 - Explanation
-  - A mechanism that proves identity by placing URLs of parts each side can edit on both services
+  - A mechanism that proves ownership by placing, in the part you can edit on each of the two services, the URL of the part you can edit on the other service
 
 - Code example
 
@@ -2421,7 +2423,7 @@ Client services such as Points use Accounts information according to that specif
   <a href="https://social.example/@you" rel="me">My B account</a>
 
   <!-- Within B's profile or bio page -->
-  <a href="https://example.com/" rel="me">Official site (mine)</a>
+  <a href="https://app-a.example/@you" rel="me">My A account</a>
   ```
 
 - Processing flow
@@ -2450,7 +2452,8 @@ Client services such as Points use Accounts information according to that specif
     - Explanation
       - Also used for login/authentication
       - **Mutual linking** with `rel="me"` is also used for **identity verification** in decentralized login (Web Sign-in/IndieAuth) (RelMeAuth)
-      - Specifications and tutorials state as a premise that "**two-way links can be verified**" ([W3C](https://www.w3.org/TR/indieauth/), [indieauth.spec.indieweb.org](https://indieauth.spec.indieweb.org/20220212/), [indieauth.com](https://indieauth.com/), [indieweb-utils.readthedocs.io](https://indieweb-utils.readthedocs.io/en/latest/indieauth.html))
+      - Documentation for services and libraries that use RelMeAuth states as a premise that "**two-way links can be verified**" ([indieauth.com](https://indieauth.com/), [indieweb-utils.readthedocs.io](https://indieweb-utils.readthedocs.io/en/latest/indieauth.html))
+      - The IndieAuth specifications mention RelMeAuth as one example of an authentication method ([W3C](https://www.w3.org/TR/indieauth/), [indieauth.spec.indieweb.org](https://indieauth.spec.indieweb.org/20220212/))
     - References
       - [https://indieweb.org/RelMeAuth](https://indieweb.org/RelMeAuth)
         - [https://indieweb.org/rel-me](https://indieweb.org/rel-me)
@@ -2513,7 +2516,7 @@ Client services such as Points use Accounts information according to that specif
   - [https://pmc.ncbi.nlm.nih.gov/articles/PMC8279145/](https://pmc.ncbi.nlm.nih.gov/articles/PMC8279145/)
 
 - Explanation
-  - Sorting Hat is a CLI
+  - Sorting Hat is an identity-management tool with a CLI, an API, and a web UI
   - It unifies IDs and email addresses from each service and each account that correspond to the same person by linking them to a single ID with a unique UUID
 
 - Parts worth referencing
@@ -2733,7 +2736,7 @@ Client services such as Points use Accounts information according to that specif
   1. Evaluation axis A has already evaluated task B. Meanwhile, evaluation axis C has a backlog of tasks and has not yet evaluated task B
      - In this case, evaluation axis C can calculate similarity with evaluation axis A and indirectly evaluate task B
 
-- How to calculate evaluation-axis coefficients
+- How to calculate similarity for the "mechanism to substitute contribution evaluation"
   1. Cosine similarity of vectors
      - Use, as a coefficient, the "cosine similarity between 'the evaluation direction of evaluation axis B' and 'the evaluation direction of evaluation axis A'" set by evaluation axis A to determine the evaluation ratio
        - Cosine similarity takes a value in the range from -1 to 1
@@ -2807,9 +2810,9 @@ Client services such as Points use Accounts information according to that specif
 #### Purchase Methods
 
 - **Types of purchase methods**
-  1. Auction
-  2. Buy-it-now price
-  3. Self-declaration
+  1. Buy-it-now price
+  2. Self-declaration
+  3. Auction
 
 - **About "buy-it-now price"**
   - A buyout price at which a bidder becomes the winning bidder upon offering the amount specified by the seller or more
@@ -3624,12 +3627,12 @@ evaluation-criteria-s -->|"3"| contributor-u
        - Verifying how outdated a project's dependencies are compared with the current stable release
        - Appears measurable with the `Libyears` library
      - References
-       - [https://chaoss.community/ja/kb/metric-libyears/](https://chaoss.community/ja/kb/metric-libyears/)
+       - [https://chaoss.community/kb/metric-libyears/](https://chaoss.community/kb/metric-libyears/)
        - [https://github.com/jdanil/libyear](https://github.com/jdanil/libyear)
        - [https://github.com/nasirhjafri/libyear](https://github.com/nasirhjafri/libyear)
   3. Self-merge rate
      - Reference
-       - [https://chaoss.community/ja/kb/metric-self-merge-rates/](https://chaoss.community/ja/kb/metric-self-merge-rates/)
+       - [https://chaoss.community/kb/metric-self-merge-rates/](https://chaoss.community/kb/metric-self-merge-rates/)
      - Explanation
        - The proportion of pull requests opened by oneself that one merges oneself, among all merges
        - Measures whether code review rules are being followed
@@ -3680,8 +3683,8 @@ evaluation-criteria-s -->|"3"| contributor-u
           - Explanation
             - Measures the proportion of licenses in a project that comply with Open Source Initiative (OSI) open source license standards
             - Extracts a list of licenses from the codebase using a method similar to that used in license coverage metrics
-       4. Open Source Software Scorecard
-          - `scorecard --repo=github.com/ossf/scorecard --format=json > scorecard.json --token="$1"`
+       4. OpenSSF Scorecard
+          - `GITHUB_AUTH_TOKEN="$1" scorecard --repo=github.com/ossf/scorecard --format=json > scorecard.json`
   6. Time-related
      - List
        1. Change Failure Rate / MTTR
@@ -3729,7 +3732,7 @@ evaluation-criteria-s -->|"3"| contributor-u
             - For each creation, the ratio of how many completions there are
             - In other words, an indicator of whether completions keep up with the number of issues and pull requests created
           - Reference
-            - [https://chaoss.community/ja/kb/metric-change-request-closure-ratio/](https://chaoss.community/ja/kb/metric-change-request-closure-ratio/)
+            - [https://chaoss.community/kb/metric-change-request-closure-ratio/](https://chaoss.community/kb/metric-change-request-closure-ratio/)
        4. Contributor Count & new contributor rate
           - Explanation
             - The ratio of people who submitted a PR for the first time in the past 90 days
@@ -3773,7 +3776,7 @@ evaluation-criteria-s -->|"3"| contributor-u
            - Explanation
              - The sum of metric values in this list for software used by one's own software
            - Reference
-             - [https://chaoss.community/ja/kb/metric-upstream-code-dependencies/](https://chaoss.community/ja/kb/metric-upstream-code-dependencies/)
+             - [https://chaoss.community/kb/metric-upstream-code-dependencies/](https://chaoss.community/kb/metric-upstream-code-dependencies/)
         3. Elephant Factor
            - Explanation
              - Measures the minimum number of companies whose employees contribute a specific proportion of total commits in a software repository
@@ -3785,7 +3788,7 @@ evaluation-criteria-s -->|"3"| contributor-u
              - Labor investment tracks the monetary commitment organizations make to support open source projects through employee contributions
              - This metric evaluates personnel costs borne by organizations and provides transparency into monetary commitment related to open source engagement
            - Reference
-             - [https://chaoss.community/ja/kb/metric-labor-investment/](https://chaoss.community/ja/kb/metric-labor-investment/)
+             - [https://chaoss.community/kb/metric-labor-investment/](https://chaoss.community/kb/metric-labor-investment/)
   12. Bugs
       - List
         1. Bug resolution time
@@ -3803,7 +3806,7 @@ evaluation-criteria-s -->|"3"| contributor-u
         4. Code accessibility
   14. Psychological state of contributors
       - References
-        - [https://chaoss.community/ja/kb/metric-project-burnout/](https://chaoss.community/ja/kb/metric-project-burnout/)
+        - [https://chaoss.community/kb/metric-project-burnout/](https://chaoss.community/kb/metric-project-burnout/)
         - [https://cdn.ymaws.com/www.palibraries.org/resource/collection/9E7F69CE-5257-4353-B71B-905854B5FA6B/Self-CareBurnoutSelf-Test.pdf](https://cdn.ymaws.com/www.palibraries.org/resource/collection/9E7F69CE-5257-4353-B71B-905854B5FA6B/Self-CareBurnoutSelf-Test.pdf)
       - Explanation
         - Better evaluates the well-being of contributors and maintainers of open source projects through a useful set of questions about community member well-being
@@ -3820,7 +3823,7 @@ evaluation-criteria-s -->|"3"| contributor-u
            - Explanation
              - Whether SLA deadlines can be met
         2. Vulnerability detection score
-        3. Open Source Software Scorecard
+        3. OpenSSF Scorecard
         4. `oss-fuzz`
            - Reference
              - [https://github.com/google/oss-fuzz](https://github.com/google/oss-fuzz)
@@ -4000,7 +4003,7 @@ evaluation-criteria-s -->|"3"| contributor-u
 - Statistical indicators
   - Reasons for using statistical indicators
     1. Fewer privacy issues
-       - Because well-being is calculated from statistical indicators, there are fewer privacy issues until well-being for society as a whole is calculated
+       - Because well-being is calculated from statistical indicators, there are fewer privacy issues as long as the calculation goes no further than the well-being of society as a whole
 
 - Examining correlation
   - Grasp the strength of correlation between each statistical indicator and well-being
@@ -6345,6 +6348,8 @@ A society in which everyone can live a highly satisfying life even if they stumb
 
 - **If one does not want to start conflict, make the other party's attributes ambiguous**
   - If attribute and race labels are not visible, stereotyping specific groups is harder to apply
+    - When people know the other party shares their own attributes, some openly mock people with other attributes, as if sharing insults among friends. When they know the other party has attributes they want to mock, they will likely insult that person directly
+    - But if they have no idea what attributes or race the other party has, they do not know what to say
   - Even in scenes where one wants to collude and attack, if it is unclear whether the other party is on the same side as the target, slips of the tongue are restrained
 
 - **A freeism mechanism in which opening the most valuable know-how at the present time and lowering barriers to entry is evaluated**
@@ -6422,7 +6427,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - [https://gigazine.net/news/20241110-open-source-maker-taker-problem/](https://gigazine.net/news/20241110-open-source-maker-taker-problem/)
     - Explanation
       - The Drupal development community has introduced a mechanism called the "contribution credit system," granting credits for contributions such as code submissions and documentation fixes
-      - To ensure fairness of the contribution credit system, Drupal has requested monitoring by a neutral third-party organization. Through these measures, Drupal is said to have built a healthy development ecosystem
+      - In Drupal, the contribution tracking and credit system is overseen by the Drupal Association, a non-profit that is independent of any single company. Through these measures, Drupal is said to have built a healthy development ecosystem
 11. Game theory
     - Explanation
       - Example: reward distribution models that promote cooperation are used to avoid "The Tragedy of the Commons"
@@ -6493,7 +6498,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
    - References
      - [https://www.jasrac.or.jp/](https://www.jasrac.or.jp/)
    - Explanation
-     - Includes methods that centrally manage licensing of musical works and neighboring rights of copyright through rights processing by JASRAC and similar organizations
+     - Includes methods that centrally manage licensing of musical works and their copyright (the rights of lyricists, composers, and others) through rights processing by JASRAC and similar organizations
 8. Copyright agent
    - Explanation
      - Refers to agents or business models that negotiate licenses, handle infringement, and collect and distribute usage fees on behalf of copyright holders
@@ -6539,7 +6544,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - Characterized by mapping features and patterns into hashes rather than detecting corruption; used for multimedia similarity detection in images and music, and also treated in contexts such as similar-paper detection and machine learning research
 16. GitHub SBOM
     - References
-      - [Supply chain security (GitHub Docs)](https://docs.github.com/ja/code-security/supply-chain-security/understanding-your-software-supply-chain/about-supply-chain-security)
+      - [Supply chain security (GitHub Docs)](https://docs.github.com/en/code-security/supply-chain-security/understanding-your-software-supply-chain/about-supply-chain-security)
     - Explanation
       - Handled on GitHub in combination with SBOM, dependency visualization, and supply chain security features
 
@@ -6649,7 +6654,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
     - Explanation
       - `Perceval` is a library that can fetch data from various data sources used in `GrimoireLab` via CLI or backend
       - Not tightly coupled to GrimoireLab. Can be used standalone with the Perceval CLI
-      - Data sources include GitHub, Git, Jira, and Slack
+      - Data sources include more than 30 types, such as GitHub, Git, Jira, and Slack
 
 33. CNCF DevStats
     - Explanation
@@ -6687,7 +6692,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - GitLab
         - GitHub API
           - Issues, pull requests, contributors, releases, repository metadata
-        - Linux Foundation Core Infrastructure Initiative API
+        - OpenSSF Best Practices Badge (formerly CII Best Practices Badge) API
           - Repository metadata
         - Succinct Code Counter
           - An ultra-fast SLOC, CLOC, and code tool that can also run COCOMO calculations
@@ -6711,7 +6716,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - [https://deepwiki.com/apache/kibble](https://deepwiki.com/apache/kibble)
       - [https://whimsy.apache.org/board/minutes/Kibble.html](https://whimsy.apache.org/board/minutes/Kibble.html)
     - Explanation
-      - A tool for collecting, aggregating, and visualizing data related to any software project
+      - A tool for collecting, aggregating, and visualizing data related to any software project (retired in October 2025)
 
 40. `apache/incubator-devlake`
     - References
@@ -6753,7 +6758,8 @@ A society in which everyone can live a highly satisfying life even if they stumb
     - References
       - [https://github.com/cncf/devstats](https://github.com/cncf/devstats)
     - Explanation
-      - The `DevStats` dashboard is maintained as a subproject of the Kubernetes project's Contributor Experience Special Interest Group (SIG)
+      - A tool created by the CNCF
+      - The `DevStats` dashboard for Kubernetes is maintained as a subproject of the Kubernetes project's Contributor Experience Special Interest Group (SIG)
 
 47. `Tableau alysonla`
     - References
@@ -6801,7 +6807,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - [https://torilab.sakura.ne.jp/twitter/echamber/](https://torilab.sakura.ne.jp/twitter/echamber/)
       - [https://president.jp/articles/-/61897](https://president.jp/articles/-/61897)
     - Explanation
-      - In the app, echo chamber degree is estimated from diversity of the timeline
+      - In the app (discontinued in May 2023 because of Twitter API restrictions), echo chamber degree was estimated from diversity of the timeline
       - If posts from diverse attributes flow in balance, it can be regarded as not being biased toward a closed information space
       - Conversely, if it skews toward posts from a specific community, it is highlighted as a sign of sinking deep into a bubble
 
@@ -7487,7 +7493,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
        - In his book The Formula (Kobunsha), he points out that in the real world few fields have accurate and consistent performance standards like the tennis world rankings, the 100-meter dash, or academic tests
        - This leads to the claim that in domains harder to measure, networks rather than individual ability push up outcomes
        - Examples are introduced in which exposure through galleries determines careers in the art market
-       - He hypothesized that, given data on the museums and galleries where an artist's works were exhibited in the first five years, one could accurately predict the pattern of museums and galleries that would exhibit them next and map the artist's trajectory for decades afterward, and this actually succeeded. The predictions were reportedly as accurate as a fortune teller who can foresee the future
+       - He hypothesized that, given data on the museums and galleries that hosted an artist's first five exhibitions, one could accurately predict the pattern of museums and galleries that would exhibit them next and map the artist's trajectory for decades afterward, and this actually succeeded. The predictions were reportedly as accurate as a fortune teller who can foresee the future
        - He explains that the predictions were so accurate precisely because performance cannot be measured in the art world: when there is no way to decide that one work is truly better than another, networks determine its value
        - He adds that this directly reflects the basic premise that success is decided by society, not by individuals or their performance
 
@@ -7610,7 +7616,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
      - Explanation
        - We want to use the following paper measuring research productivity as a reference for calculating evaluation-axis points
        - A 2020 paper by economists at MIT and Stanford University concludes that U.S. research productivity is declining and that more effort is required even though less knowledge is gained
-       - A second paper, published in January 2023, argues that the "disruptiveness" of scientific papers and patents, measured by citation patterns, declined by 90% or more for papers and 80% or more for patents between 1945 and 2010
+       - A second paper, published in January 2023, argues that the "disruptiveness" of scientific papers and patents, measured by citation patterns, declined by 90% or more for papers between 1945 and 2010, and by about 79% to 92% for patents between 1980 and 2010
 
 179. Numerai
      - Explanation
@@ -7631,13 +7637,13 @@ A society in which everyone can live a highly satisfying life even if they stumb
    - Explanation
      - The tweet describes a proposal to change category-specific vote weights according to decision-makers' expertise and review them periodically
 
-3. Using the property that minorities who know the correct answer tend to underestimate the proportion
+3. Using the property that the minority who know the correct answer expect few others to give the same answer
    - References
      - [https://twitter.com/cameturtle/status/1605763510616702977](https://twitter.com/cameturtle/status/1605763510616702977)
    - Explanation
-     - Collecting answers to the question one originally wanted to ask from people who underestimate the proportion yields collective intelligence
+     - Choosing the answer whose actual share of votes is higher than the average predicted share yields collective intelligence
      - Add a question such as "What percentage of other participants do you estimate will answer yes to that question?"
-     - Aggregate collective intelligence using the property that minorities who know the correct answer tend to underestimate the proportion
+     - Aggregate collective intelligence using the property that the minority who know the correct answer expect few others to give the same answer
      - What is interesting is that, in addition to predicting the problem, it also uses predictions about others' predictions
 
 4. Polis
@@ -7683,7 +7689,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
    - References
      - [https://worldhappiness.report/](https://worldhappiness.report/)
    - Explanation
-     - An attempt to express happiness quantitatively with six explanatory variables: GDP per capita, social support, healthy life expectancy, freedom to make life choices, generosity, and perception of corruption
+     - A survey that measures happiness with a single question asking people to rate their lives on a 0–10 ladder (the Cantril Ladder), and explains differences between countries with six variables: GDP per capita, social support, healthy life expectancy, freedom to make life choices, generosity, and perception of corruption
 5. Hitachi High-Tech's "organizational vitality"
    - References
      - [https://twitter.com/newstrendbot/status/564930790904320000](https://twitter.com/newstrendbot/status/564930790904320000)
@@ -7724,7 +7730,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - [https://www.itmedia.co.jp/news/articles/2310/05/news052.html](https://www.itmedia.co.jp/news/articles/2310/05/news052.html)
     - Explanation
       - The paper "[A wearable aptamer nanobiosensor for non-invasive female hormone monitoring](https://www.nature.com/articles/s41565-023-01513-0)," published by researchers at the California Institute of Technology in the United States, proposes a thin, small sweat sensor that detects female hormones
-      - Using this sensor, ovulation and menstruation can reportedly be predicted accurately by analyzing the components of sweat
+      - Using this sensor, one can measure how a female hormone (estradiol) changes with the menstrual cycle by analyzing the components of sweat
 17. Brain signals
     - References
       - [In-ear integrated sensor array for the continuous monitoring of brain activity and of lactate in sweat](https://www.nature.com/articles/s41551-023-01095-1)
@@ -7753,7 +7759,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
     - References
       - [https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/11910073](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/11910073)
     - Explanation
-      - Amazon filed a patent application for technology that uses emotion recognition to generate movie trailers
+      - Amazon obtained a patent for technology that uses emotion recognition to generate movie trailers
 22. Personal data
     - References
       - [https://t.co/Vi2lbQUeDy](https://t.co/Vi2lbQUeDy)
@@ -7859,7 +7865,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
     - Explanation
       - A common question format that asks about the strength of emotion toward a topic
 
-36. Firebase: Sentiment Analysis extension
+36. Firebase: Sentiment Analysis extension (Firebase Extensions is scheduled to shut down in March 2027)
     - References
       - [https://github.com/FirebaseExtended/experimental-extensions/tree/next/firestore-sentiment-analysis#sentiment-analysis](https://github.com/FirebaseExtended/experimental-extensions/tree/next/firestore-sentiment-analysis#sentiment-analysis)
       - [https://zenn.dev/mogmet/articles/592ba1e75d4d4a](https://zenn.dev/mogmet/articles/592ba1e75d4d4a)
@@ -7973,7 +7979,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - [https://yuchrszk.blogspot.com/2022/07/google.html](https://yuchrszk.blogspot.com/2022/07/google.html)
     - Explanation
       - In experience-sampling projects, researchers contact participants' iPhones periodically and ask simple questions (who they are with, what they are doing, and so on)
-      - Research that created a dataset of three million points with this method found that most people are happier in nature, especially near lakes
+      - Research that created a dataset of three million points with this method found that most people are happier in nature, especially near the sea and coast
 
 44. Types of acquired data
     - Explanation
@@ -7994,7 +8000,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 
 47. Implicit Association Test
     - Explanation
-      - The Implicit Association Test, which measures unconscious bias, may also be used to calculate a person's happiness level
+      - The Implicit Association Test, which measures the strength of unconscious associations between concepts, may also be used to calculate a person's happiness level
 
 48. Recommended happiness surveys (SWLS, four factors of happiness, and so on)
     - References
@@ -8040,8 +8046,9 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - [https://qiita.com/subutakahiro/items/40bcec516e77853ce45c](https://qiita.com/subutakahiro/items/40bcec516e77853ce45c)
     - Explanation
       - A new feature called "Mental Health" added to the Health app in iOS 17, the new OS for iPhone
-      - You are on vacation in an unfamiliar city. At the start of the day, the Health app prompts you to record your mood
-      - When you encounter a hectic tourist spot, your anxiety gradually raises your heart rate. Detecting that change, the Health app prompts you to register your mood again
+      - In Apple's vision, it would be used as follows (the part about detecting a heart-rate change and prompting a log is a scenario in the article)
+        - You are on vacation in an unfamiliar city. At the start of the day, the Health app prompts you to record your mood
+        - When you encounter a hectic tourist spot, your anxiety gradually raises your heart rate. Detecting that change, the Health app prompts you to register your mood again
       - Health app users can now use the PHQ-9 screening tool (questionnaire on depression risk) and the GAD-7 screening tool (questionnaire on anxiety-disorder risk) around the clock
       - It becomes an "automatic emotion diary"
       - PHQ-9 screening tool (questionnaire on depression risk) and GAD-7 screening tool (questionnaire on anxiety-disorder risk)
@@ -8074,8 +8081,6 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - [https://www.techno-edge.net/article/2023/09/19/1944.html](https://www.techno-edge.net/article/2023/09/19/1944.html)
     - Explanation
       - Google Pixel Watch 2 (released in October 2023) has a continuous electrodermal activity (cEDA) sensor used for stress management, as well as a skin-temperature sensor
-      - Engraving on the metal part includes "IP68," "Water Resistant 50m," and "SPO2," along with "EDA." This is probably Fitbit's electrodermal activity (EDA) feature. In short, it is used for stress management and recording
-      - Another feature inherited from Fitbit Sense 2 is the addition of a skin-temperature sensor. Users can manually check skin temperature, and past measurements can be viewed in the Fitbit mobile app. Sense 2 could track only nighttime body-temperature changes, so this goes beyond that
 
 60. Technology for finding illness from text
     - References
@@ -8302,7 +8307,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - [https://wired.jp/article/vol47-the-world-in-2023-revealing-the-steps-in-conversations-dance/](https://wired.jp/article/vol47-the-world-in-2023-revealing-the-steps-in-conversations-dance/)
     - Explanation
       - British neuroscientist Sophie Scott says that functional near-infrared spectroscopy (fNIRS) can clarify what is happening in the brain during conversation
-      - Functional near-infrared spectroscopy (fNIRS), which measures the same neural-activity indicators as fMRI through "optodes," optical chemical sensors that shine light on the scalp and analyze reflected light, can be used without interfering with natural human movement
+      - Functional near-infrared spectroscopy (fNIRS), which measures the same neural-activity indicators as fMRI through "optodes," parts that emit light onto the scalp and detect the light that returns, can be used without interfering with natural human movement
       - In fact, when subjects performed predefined tasks outdoors in central London and were measured with fNIRS, it was demonstrated that neural data can also be collected by this method in parallel with movement data and audio data
       - Use the latest measurement technologies that can capture neural and physiological responses
       - Measure with NIRS (near-infrared spectroscopy) and analyze brain state using the vast data accumulated at one-millisecond resolution
@@ -8450,7 +8455,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - [https://twitter.com/ura5ch3wo/status/1606364580275400704](https://twitter.com/ura5ch3wo/status/1606364580275400704)
       - Explanation
         - Currently, when investigating accounts tweeting about gender equality, the account most involved in spread turns out to be Kairagi
-        - This software is for investigating Twitter accounts involved in spreading disinformation
+        - This software visualizes how information spread on Twitter (it does not judge whether the content is disinformation; it has now been incorporated into its successor, OSoMeNet)
         - Hoaxy: How claims spread online
 
 108.  Analyzing SNS text
@@ -8564,7 +8569,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - [https://news.mynavi.jp/techplus/article/kinmirai-technology-kenbunroku-208/](https://news.mynavi.jp/techplus/article/kinmirai-technology-kenbunroku-208/)
       - Explanation
         - Natsume Comprehensive Research Institute's pupil-response analysis technology that visualizes people's true emotions through the eyes
-        - "Pupils cannot be trained, and pupils cannot lie." Pupil response, like the heart and lungs, is controlled at an innate instinctive level. It is characterized as the most primitive biological response in animals, regardless of race, not controllable by oneself, and unable to lie
+        - "Pupils cannot be trained, and pupils cannot lie." Pupil response, like the heart and lungs, is controlled at an innate instinctive level. According to the company, it is the most primitive biological response in animals, regardless of race, not controllable by oneself, and unable to lie (research indicates that pupil changes reflect the strength of arousal and do not distinguish pleasant from unpleasant)
         - Natsume Comprehensive Research Institute's pupil-response analysis technology also contributes in security to counterterrorism, automated-driving assistance, crime-prevention support, and elimination of wrongful convictions, and in medicine to telemedicine, excluding malingering patients, and objective diagnostic indicators for mental illness
 
 122.  ESHA and KIBI theory
@@ -8654,7 +8659,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - [https://twitter.com/AIBoom_net/status/1623595459506995202](https://twitter.com/AIBoom_net/status/1623595459506995202)
       - Explanation
         - Predicting vascular aging with a smartphone — high accuracy through machine learning
-        - A report that PPG※ obtainable with a smartphone and four variables (sex, height, weight, smoking status) analyzed by machine learning can predict vascular aging with AUC 95%. ※PPG: photoplethysmography. Used to measure blood oxygen saturation and the like
+        - A report that PPG※ obtainable with a smartphone and four variables (sex, height, weight, smoking status) analyzed by machine learning can distinguish younger people (18–38) from older people (60–79) with an AUC of about 95%, using age as a proxy for vascular aging. ※PPG: photoplethysmography. Used to measure blood oxygen saturation and the like
 
 134.  Facial expression
       - References
@@ -8664,7 +8669,8 @@ A society in which everyone can live a highly satisfying life even if they stumb
 
 135.  Analyzing movement of lip muscles
       - References
-        - [https://nature.com/articles/s41467-022-32231-1](https://nature.com/articles/s41467-022-32231-1)
+        - [https://nature.com/articles/s41467-022-29083-0](https://nature.com/articles/s41467-022-29083-0) (the Tsinghua University study)
+        - [https://nature.com/articles/s41467-022-32231-1](https://nature.com/articles/s41467-022-32231-1) (the radar and Wi-Fi study)
         - [https://twitter.com/AIBoom_net/status/1623657972781154304](https://twitter.com/AIBoom_net/status/1623657972781154304)
       - Explanation
         - Developed by a research group at Tsinghua University. Lip language can be decoded with a neural network. It reportedly works by analyzing the movement of lip muscles. Applications such as support for people with disabilities and human-machine interfaces are expected
@@ -8753,12 +8759,12 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - [https://gigazine.net/news/20230210-theory-of-mind-spontaneously-language-models/](https://gigazine.net/news/20230210-theory-of-mind-spontaneously-language-models/)
         - [https://twitter.com/Yamkaz/status/1624891194840068096](https://twitter.com/Yamkaz/status/1624891194840068096)
       - Explanation
-        - A research paper reporting that the latest language models such as "GPT-3" had naturally acquired "theory of mind," the ability to infer others' minds
+        - A research paper that gave "theory of mind" tasks to language models such as "GPT-3" and discussed the possibility that the ability to infer others' minds emerged naturally
         - [2302.02083] Theory of Mind May Have Spontaneously Emerged in Large Language Models
         - Theory of Mind May Have Spontaneously Emerged in Large Language Models (PDF)
         - The mental function by which humans infer others' mental states, goals, intentions, knowledge, beliefs, desires, doubts, and the like is called "theory of mind"
         - OSF | Theory of Mind May Have Spontaneously Emerged in Large Language Models
-        - Have AI that has acquired theory of mind infer emotions
+        - Have AI that can solve theory-of-mind tasks infer emotions
 
 148.  COI site
       - References
@@ -8779,7 +8785,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - [https://twitter.com/AIBoom_net/status/1625748146247847941](https://twitter.com/AIBoom_net/status/1625748146247847941)
       - Explanation
         - AI predicts "personality" from 20 seconds of voice
-        - Having a machine-learning model analyze voice suggested that Big Five personality traits (extraversion, agreeableness, conscientiousness, openness, neuroticism) can be predicted. "Extraversion" in particular had higher prediction accuracy than other traits
+        - Having a machine-learning model analyze voice suggested that Big Five personality traits (extraversion, agreeableness, conscientiousness, openness, neuroticism) can be predicted to some extent (voice explained about 11% of the variance on average). "Extraversion" in particular had higher prediction accuracy than other traits
 
 150.  Sentiment analysis from text with Google APIs and the like
       - References
@@ -8882,7 +8888,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 
 162.  Subtle expressions formed from many muscles
       - Explanation
-        - Amazon's face recognition system can identify joy, sadness, anger, disgust, surprise, and fear from subtle expressions formed from many muscles
+        - Amazon's face recognition system can identify expressions of joy, sadness, anger, disgust, surprise, and fear from subtle expressions formed from many muscles (the provider states that it should not be used to determine a person's internal emotional state)
 
 163.  Sentiment analysis
       - References
@@ -8940,7 +8946,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - [https://twitter.com/AIBoom_net/status/1640905756911480834](https://twitter.com/AIBoom_net/status/1640905756911480834)
       - Explanation
         - ChatGPT is useful for estimating mental-health status
-        - This is a report by psychology and AI researchers at Rice University in the United States. High accuracy was confirmed for stress detection and depression detection from SNS posts
+        - This is a report by psychology and AI researchers at Rice University in the United States. F1 scores for detection from SNS posts were 0.86 for depression, 0.73 for stress, and 0.37 for suicidality, indicating potential for use
 
 168.  Dialogue with AI
       - References
@@ -8976,13 +8982,13 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - Explanation
         - Apple filed patent applications for technology that can measure respiration and heart rate from fine vibrations inside the ear and technology that can monitor hearing over the long term
 
-172.  Image Decoder
+172.  Image reconstruction from brain activity (Meta)
       - References
         - [https://chizaizukan.com/news/YU41BmbgKEb2T31LxbG8v/](https://chizaizukan.com/news/YU41BmbgKEb2T31LxbG8v/)
       - Explanation
         - Calculating emotions
-        - Researchers at Meta Platforms announced on October 18, 2023, the application "Image Decoder," which reads people's "minds" from brain activity
-        - "Image Decoder" is an application based on the company's self-supervised open-source foundation model "DINOv2." By grasping brain activity with MEG (magnetoencephalography), which records magnetism emitted from the brain, it can grasp what a subject at a distance is viewing and imagining
+        - Researchers at Meta Platforms announced on October 18, 2023, research that reconstructs the images people are viewing from their brain activity
+        - From the brain activity of subjects inside an MEG (magnetoencephalography) scanner, which records magnetism emitted from the brain, it can generate images similar to what they are viewing. Models such as "DINOv2," a self-supervised foundation model released by the company, are used to extract image features
 
 173.  Heart-rate monitor function
       - References
@@ -9107,7 +9113,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 2. VCG mechanism
    - Explanation
      - Auction participants have an incentive to truthfully report the value of the goods
-     - Reporting a value higher or lower than the true value puts the bidder at a disadvantage
+     - Reporting a value higher or lower than the true value never benefits the bidder and can cause a loss
 3. Repeated game
    - Explanation
      - A rule that "if a country breaks the alliance, the other six countries attack that country"
@@ -9157,7 +9163,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 13. Text plagiarism
     - Explanation
       - Text plagiarism
-14. Plag.lv
+14. Plag
     - Reference
       - [https://www.plag.jp/](https://www.plag.jp/)
     - Explanation
@@ -9265,10 +9271,10 @@ A society in which everyone can live a highly satisfying life even if they stumb
 
 1. CHAOSS
    - Explanation
-     - Community Health Analytics for OSS
+     - Community Health Analytics in Open Source Software
      - A set of OSS community health indicators maintained by the Linux Foundation
    - Reference
-     - [https://chaoss.community/ja/kbtopic/all-metrics/](https://chaoss.community/ja/kbtopic/all-metrics/)
+     - [https://chaoss.community/kbtopic/all-metrics/](https://chaoss.community/kbtopic/all-metrics/)
        - List of indicators
      - [https://chaoss.community/kbtopic/all-metrics-models/](https://chaoss.community/kbtopic/all-metrics-models/)
        - List of ways to combine indicators
@@ -9475,7 +9481,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 1. Genuine Progress Indicator (GPI)
    - Explanation
      - An indicator based on personal consumption that also includes free but positive things such as income distribution, housework, and volunteering, as well as negative things such as crime and pollution
-     - Herman Daly, a degrowth economist
+     - Herman Daly, a steady-state economist who developed the Index of Sustainable Economic Welfare (ISEW), on which GPI is based
 
 ### Contribution-Calculation Theory
 
@@ -9493,10 +9499,10 @@ A society in which everyone can live a highly satisfying life even if they stumb
      - Pearson correlation coefficient, Spearman rank correlation
 5. Regression Analysis
    - Explanation
-     - Quantifies how an action (independent variable) affects well-being (dependent variable)
+     - Quantifies the strength of the association between an action (independent variable) and well-being (dependent variable)
 6. Multiple Regression Analysis
    - Explanation
-     - Simultaneously evaluates how multiple actions affect well-being
+     - Simultaneously evaluates the strength of the associations between multiple actions and well-being
 7. Factor Analysis
    - Explanation
      - Identifies latent structures behind well-being and actions
@@ -9504,30 +9510,28 @@ A society in which everyone can live a highly satisfying life even if they stumb
 8. Principal Component Analysis (PCA)
    - Explanation
      - Reduces dimensionality of behavioral data and extracts main components related to well-being
-9. Structural Equation Modeling (SEM)
+9. Structural Equation Modeling (SEM; also called covariance structure analysis)
    - Explanation
      - Visually models causal relationships between actions and well-being
+     - Evaluates relationships among multiple actions that affect well-being
      - Example: Path analysis
-10. Covariance Structure Analysis
-    - Explanation
-      - Evaluates relationships among multiple actions that affect well-being
-11. Hierarchical Linear Modeling (HLM)
+10. Hierarchical Linear Modeling (HLM)
     - Explanation
       - Analyzes hierarchically structured data (for example, actions within and between individuals) and evaluates impact on well-being
-12. Time Series Analysis
+11. Time Series Analysis
     - Explanation
       - Relates behavioral data and changes in well-being over time
-13. Clustering Analysis
+12. Clustering Analysis
     - Explanation
       - Identifies groups of actions with patterns similar to well-being
-14. Causal Inference
+13. Causal Inference
     - Explanation
-      - Identifies specific actions that affect well-being
+      - Estimates how much a specific action affected well-being
       - Example: Propensity Score Matching
-15. Decision Tree Analysis
+14. Decision Tree Analysis
     - Explanation
       - Visually models how specific actions affect well-being
-16. Social networks
+15. Social networks
     - Explanation
       - Identifies contributors and analyzes influence in specific industries and fields
       - Research is also conducted to identify central persons in information transmission within organizations and key persons, and to analyze centrality in inter-company networks to reveal influential companies and individuals within an industry. Centrality indicators provide a theoretical foundation when identifying contributors and influential persons within an industry
@@ -9538,53 +9542,52 @@ A society in which everyone can live a highly satisfying life even if they stumb
     - Contributor Network Analysis
       - Explanation
         - Models relationships within a project (for example, issue discussion, code review) as a graph. Calculates importance (for example, centrality indicators) for each node (contributor)
-17. Shapley value
+16. Shapley value
     - Explanation
       - A method that treats the increment in outcome when the calculation target is added as that person's contribution degree
       - Computes contribution degree for all orderings and combinations
-18. PageRank family
-19. Principal component analysis
+17. PageRank family
+18. Principal component analysis
     - Explanation
       - Contribution-degree analysis
-20. Expert evaluation and surveys
+19. Expert evaluation and surveys
     - Explanation
       - **Delphi method**
         - Collects anonymous evaluations from multiple experts and forms consensus on contribution degree
       - **CRediT (Contributor Roles Taxonomy) framework**
         - Clearly classifies roles in papers and projects (for example, Data Curation, Software, Writing – Review & Editing) and makes contribution degree explicit
-21. Graph theory
+20. Graph theory
     - Explanation
-      - Applying graph-theory-based algorithms such as EigenTrust, Hubs and Authorities, and Collaborative Filtering creates incentives for each user to answer honestly and computes highly reliable reputation scores and content rankings
+      - Applying graph-theory-based algorithms such as EigenTrust, Hubs and Authorities, and Collaborative Filtering computes highly reliable reputation scores and content rankings
     - Reference
       - [https://www.sbbit.jp/article/cont1/138750](https://www.sbbit.jp/article/cont1/138750)
       - [https://mirror.xyz/0x6BE454113A58861A09Fc2A57940a344357B3859a/aMJOjJlG7-tntj_4gVy2ZX5axA9q2Qj5K7D2vIvyc7k](https://mirror.xyz/0x6BE454113A58861A09Fc2A57940a344357B3859a/aMJOjJlG7-tntj_4gVy2ZX5axA9q2Qj5K7D2vIvyc7k)
       - [https://universe.globalbrains.com/posts/how-to-evaluate-karma3-to-spot-scammers-in-the-web3-era](https://universe.globalbrains.com/posts/how-to-evaluate-karma3-to-spot-scammers-in-the-web3-era)
-22. OpenRank
+21. OpenRank
     - Explanation
-      - The hypothesis underlying OpenRank assumes that libraries with more relationships are used by more other libraries
-      - Libraries with higher relatedness also have greater influence
-      - Developers who contribute to such libraries can be judged to have relatively high contribution degree
-23. Difference in Differences
-24. Exploratory factor analysis
+      - OpenRank calculates influence from a network that links developers and repositories by the amount of collaboration, such as issues and PRs
+      - Developers who contribute to highly influential repositories can be judged to have a high contribution degree
+22. Difference in Differences
+23. Exploratory factor analysis
     - Reference
       - [https://knowledge-bridge.info/technology/statistics/2450/](https://knowledge-bridge.info/technology/statistics/2450/)
     - Explanation
       - Factor analysis performed without knowing in advance what factors will be obtained
     - Use cases
-      - When one wants to identify what is contributing, exploratory factor analysis may be usable
-25. Counterfactuals
+      - When one wants to group many evaluation items into a small number of common factors, exploratory factor analysis may be usable
+24. Counterfactuals
     - Explanation
-      - "Counterfactuals" refers to theory in general for analyzing how much impact a variable has when results change depending on presence or absence of the variable
-      - Theories for analyzing counterfactuals include RCT and so on
-26. Causal discovery
+      - "Counterfactuals" are outcomes that cannot actually be observed: what would have happened had the variable been absent. The difference from the actual outcome is the variable's impact
+      - Methods for estimating counterfactual outcomes include RCTs and so on
+25. Causal discovery
     - Explanation
       - Causal discovery refers to theory in general for identifying causes of causal relationships
     - Use cases
       - In the "contribution-calculation mechanism," after collecting data on referenced and used items, could it be used to investigate whether those items are really the cause?
-27. Causal inference
+26. Causal inference
     - Explanation
       - Causal inference refers to theory in general for analyzing how much causes in causal relationships affect results
-28. Treating the loss from what could not have been gained without use as contribution degree
+27. Treating the loss from what could not have been gained without use as contribution degree
     - Explanation
       - Calculate the loss from what could not have been gained without use and treat it as contribution degree
 
@@ -9782,9 +9785,9 @@ A society in which everyone can live a highly satisfying life even if they stumb
     - Explanation
       - Gitcoin is a platform for financially supporting developers and contributors of open-source software
       - Has a quadratic-funding mechanism
-      - Bounty system (now taken over by Buidlbox)
+      - Bounty system (taken over by Buidlbox, which is now part of HackQuest)
         - Rewards are set for specific tasks, and developers earn rewards by solving them
-21. Coordinape
+21. Coordinape (ended in 2025)
     - Explanation
       - Provides a peer-based mechanism for DAOs and communities to evaluate contributors and distribute funds
       - Peer review
@@ -9969,7 +9972,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 56. `tenex/opensourcecontributors`
     - Explanation
       - Formerly: githubcontributions.io
-      - Software that enables cross-search of all "contribution events" for specified GitHub users
+      - Software that enables cross-search of all "contribution events" for specified GitHub users (the public site has closed; to use it, run it yourself)
       - Uses **GH Archive** and (for years before 2015) public **BigQuery** data, covering events from **2011-01-01 through "yesterday"**
       - Entering a username lists **which public repositories that person contributed to and through what kinds of events** (event-based: Issues/PR/Push/comments, and so on)
     - Reference
@@ -10061,8 +10064,9 @@ A society in which everyone can live a highly satisfying life even if they stumb
      - [https://www.gharchive.org/](https://www.gharchive.org/)
    - Explanation
      - Hourly archives of GitHub API data can be retrieved
-     - This avoids rate limits and allows retrieval of GitHub API data
-       - Unlike the GitHub API, content from deleted repositories can also be retrieved
+     - This allows retrieval of the history of public events (pushes, PRs, issues, and so on) without worrying about rate limits
+     - Since October 7, 2025, events no longer include commit lists or detailed PR fields, so fetch those from the GitHub API as needed
+     - Unlike the GitHub API, records of events from while a since-deleted repository was public remain available
 
 - GitLab
 - Docker Hub
@@ -10099,7 +10103,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - [https://pure.itu.dk/ws/portalfiles/portal/86173865/msr2021\_pfeiffer_1\_.pdf](https://pure.itu.dk/ws/portalfiles/portal/86173865/msr2021_pfeiffer_1_.pdf)
     - Explanation
       - Provides metadata across more than 30 package managers
-      - `GET https://libraries.io/api/{platform}/{name}/{version}/dependencies` (`version=latest` is also supported)
+      - `GET https://libraries.io/api/{platform}/{name}/{version}/dependencies?api_key={API key}` (`version=latest` is also supported; an API key is required)
 
 19. Open Source Insights (`deps.dev`, Google)
     - Reference
@@ -10111,12 +10115,12 @@ A society in which everyone can live a highly satisfying life even if they stumb
     - BigQuery
       - [https://docs.deps.dev/bigquery/v1/](https://docs.deps.dev/bigquery/v1/)
     - Note
-      - Returns resolved dependencies, so devDependencies and similar are not returned
+      - `GetDependencies` returns resolved dependencies, so devDependencies and similar are not included. Use `GetRequirements` to get devDependencies
 20. "Export SBOM" in the "GitHub API"
     - Code example
       - `gh api -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28" "/repos/facebook/react/dependency-graph/sbom"`
     - Reference
-      - [https://docs.github.com/ja/rest/dependency-graph/sboms?apiVersion=2022-11-28](https://docs.github.com/ja/rest/dependency-graph/sboms?apiVersion=2022-11-28)
+      - [https://docs.github.com/en/rest/dependency-graph/sboms?apiVersion=2022-11-28](https://docs.github.com/en/rest/dependency-graph/sboms?apiVersion=2022-11-28)
 21. `ecosyste.ms`
     - Explanation
       - Open platform that aggregates package information across multiple ecosystems. Publishes REST/OpenAPI documentation
@@ -10130,11 +10134,11 @@ A society in which everyone can live a highly satisfying life even if they stumb
     4. Many others also exist
 23. Methods to find globally installed libraries
     1. JavaScript/TypeScript (Node + browser)
-       - `pnpm dlx depcheck`
+       - `pnpm dlx knip`
        - Finds cases where import/require exists but the package is missing from package.json
     2. ESLint `import/no-extraneous-dependencies`
     3. Detecting "undeclared globals"
-       - ESLint `no-undef`: detects undeclared variables and implicit globals. Set `env: { browser: true, node: true }` in `.eslintrc` to reduce false positives. Declare needed globals explicitly in `globals`
+       - ESLint `no-undef`: detects undeclared variables and implicit globals. Set `globals.browser` and `globals.node` from the `globals` package in `languageOptions.globals` in `eslint.config.js` to reduce false positives. Declare other needed globals in the same place
     4. `eslint-plugin-compat`
        - Parses browser APIs called in code (e.g., `Notification` or `IntersectionObserver`) and lints for support in target browsers
     5. Detection via strings / AST
@@ -10152,8 +10156,6 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - https://www.npmjs.com/package/dependency-cruiser
       - `madge`
         - https://github.com/pahen/madge
-    - `depsy`
-      - [https://deepwiki.com/ourresearch/depsy](https://deepwiki.com/ourresearch/depsy)
 
 25. Shell script dependencies
     - Capture through execution tracing
@@ -10173,7 +10175,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
     - `winget export -o winget-packages.json`
     - `apt list --installed`
     - `apt-mark showmanual`
-    - `dnf list installed`
+    - `dnf list --installed`
     - `zypper search -i` or `zypper search --installed-only`
 
 ##### Other
@@ -10218,7 +10220,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
     - **Official URL**: [PubMed API](https://www.ncbi.nlm.nih.gov/books/NBK25501/)
     - **Features**:
       - Provided from the U.S. National Library of Medicine (NLM) database
-      - Metadata and full-text information
+      - Metadata and abstracts (full text is available for open-access articles in PubMed Central (PMC))
 11. **OpenCitations API**
     - **Provided content**: Open citation database
     - **Official URL**: [OpenCitations API](https://opencitations.net/)
@@ -10259,7 +10261,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
     - **Official URL**: [Dimensions API](https://www.dimensions.ai/)
     - **Features**:
       - Broad research data
-      - Commercial use is paid
+      - Requires an institutional subscription (free for eligible scientometric research projects)
 18. **Lens.org API**
     - **Provided content**: Papers, patent information, citation data
     - **Official URL**: [Lens API](https://www.lens.org/)
@@ -10312,7 +10314,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
      - Explanation
        - `https://zenn.dev/api/articles?username=karaage0703&order=latest&page=1`
        - Unofficial Zenn Web API
-       - Adding page numbers such as `&page=1` allows retrieval (maximum 48 articles per page)
+       - Adding page numbers such as `&page=1` allows retrieval (48 articles per page by default, which can be changed with, for example, `&count=100`)
        - If the returned JSON has `"next_page": null`, there is no next page
          - The article list API specifies a topic (= library) with the `topicname` query
          - Example: `topicname=react`
@@ -10347,8 +10349,8 @@ We want to draw on the methods below as references for the "right to non-interfe
 
 3. Implicit Association Test
    - Explanation
-     - Use the "Implicit Association Test," which measures unconscious bias, to judge which cluster a person's ideology belongs to and whether they hold the ideology required by this evaluation axis's mechanism
-     - A test that identifies ideology by requiring answers faster than one can think through them consciously
+     - Use the "Implicit Association Test," which measures the strength of unconscious associations between concepts, as a reference for examining the tendencies of a person's ideology (a single result should not be used to judge an individual, so combine it with other methods)
+     - A test that asks for quick answers, without time to think them through consciously
 
 4. Features that process content one does not want to see
    - Reference
@@ -10442,7 +10444,7 @@ We want to draw on the methods below as references for the "right to non-interfe
      - [https://twitter.com/narita_yusuke/status/1395719837624590337](https://twitter.com/narita_yusuke/status/1395719837624590337)
    - Explanation
      - There is an endeavor to create a group of new nations drifting on the high seas — Earth's last frontier, controlled by no country. Called the "Seasteading Institute"
-     - Earth's last frontier is the high seas, which account for half the world's oceans. Turning the characteristic that no country controls the high seas to advantage, attempts are underway to create "new nations drifting on the high seas." The background is that the cost of building giant ships is falling and life at sea is becoming realistic. An era of social experiments at sea
+     - Earth's last frontier is the high seas, which account for about two-thirds of the world's oceans. Turning the characteristic that no country controls the high seas to advantage, attempts are underway to create "new nations drifting on the high seas." The background is that the cost of building giant ships is falling and life at sea is becoming realistic. An era of social experiments at sea
 
 9. Project management (Pol.is / Loomio / CommunityRule)
    - Reference

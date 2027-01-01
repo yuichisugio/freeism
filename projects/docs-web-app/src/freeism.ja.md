@@ -2435,7 +2435,7 @@ Points などの連携サービスは、この仕様に従って Accounts の情
   <a href="https://social.example/@you" rel="me">私のBアカウント</a>
 
   <!-- B側のプロフィールや自己紹介ページ内 -->
-  <a href="https://example.com/" rel="me">公式サイト（自分）</a>
+  <a href="https://app-a.example/@you" rel="me">私のAアカウント</a>
   ```
 
 - 処理の流れ
@@ -2464,7 +2464,8 @@ Points などの連携サービスは、この仕様に従って Accounts の情
     - 説明
       - ログイン/認証にも使われている
       - `rel="me"` の**相互リンク**は、分散ログイン（Web Sign-in/IndieAuth）の**本人確認**にも利用されます（RelMeAuth）
-      - 仕様やチュートリアルでは「**2方向リンクを検証**できること」が前提として示されています。([W3C](https://www.w3.org/TR/indieauth/), [indieauth.spec.indieweb.org](https://indieauth.spec.indieweb.org/20220212/), [indieauth.com](https://indieauth.com/), [indieweb-utils.readthedocs.io](https://indieweb-utils.readthedocs.io/en/latest/indieauth.html))
+      - RelMeAuth を使うサービスやライブラリの説明では「**2方向リンクを検証**できること」が前提として示されています。([indieauth.com](https://indieauth.com/), [indieweb-utils.readthedocs.io](https://indieweb-utils.readthedocs.io/en/latest/indieauth.html))
+      - IndieAuth の仕様では、RelMeAuth は認証方法の一例です。([W3C](https://www.w3.org/TR/indieauth/), [indieauth.spec.indieweb.org](https://indieauth.spec.indieweb.org/20220212/))
     - 参考
       - [https://indieweb.org/RelMeAuth](https://indieweb.org/RelMeAuth)
         - [https://indieweb.org/rel-me](https://indieweb.org/rel-me)
@@ -2527,7 +2528,7 @@ Points などの連携サービスは、この仕様に従って Accounts の情
   - [https://pmc.ncbi.nlm.nih.gov/articles/PMC8279145/](https://pmc.ncbi.nlm.nih.gov/articles/PMC8279145/)
 
 - 説明
-  - Sorting Hat は CLI
+  - Sorting Hat は、CLI・API・Web UI を持つ ID 管理ツール
   - 各サービスや各アカウントごとに異なる ID・メアドのうち、同一人物に対応する識別情報を、ユニークな UUID を持つ単一の ID に紐づけて統合する
 
 - 参考にする部分
@@ -3687,8 +3688,8 @@ evaluation-criteria-s -->|"3"| contributor-u
             - 説明
               - プロジェクト内のライセンスが Open Source Initiative (OSI) のオープン ソース ライセンス標準に準拠している割合を測定
               - ライセンス カバレッジ メトリックで使用される方法と同様の方法を使用して、コードベースからライセンスのリストを抽出
-        4.  Open Source Software Scorecard
-            - `scorecard --repo=github.com/ossf/scorecard --format=json > scorecard.json --token="$1"`
+        4.  OpenSSF Scorecard
+            - `GITHUB_AUTH_TOKEN="$1" scorecard --repo=github.com/ossf/scorecard --format=json > scorecard.json`
   6.  時間系
       - 一覧
         1.  Change Failure Rate / MTTR
@@ -3827,7 +3828,7 @@ evaluation-criteria-s -->|"3"| contributor-u
             - 説明
               - SLA 期限を守れるかいなか
         2.  脆弱性検知スコア
-        3.  Open Source Software Scorecard
+        3.  OpenSSF Scorecard
         4.  `oss-fuzz`
             - 参考
               - [https://github.com/google/oss-fuzz](https://github.com/google/oss-fuzz)
@@ -6403,7 +6404,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
       - [https://gigazine.net/news/20241110-open-source-maker-taker-problem/](https://gigazine.net/news/20241110-open-source-maker-taker-problem/)
     - 説明
       - Drupal の開発コミュニティでは「コントリビューションクレジットシステム」と呼ばれる仕組みを導入しており、コードの投稿やドキュメントの修正といった貢献に応じてクレジットを付与しています
-      - Drupal はコントリビューションクレジットシステムの公平性を確保するために、中立な第三者機関に監視を依頼しています。これらの施策によって、Drupal では健全な開発エコシステムを構築できているそうです
+      - Drupal では、特定の企業から独立した非営利団体 Drupal Association が、貢献の記録とクレジットの仕組みを監督しています。これらの施策によって、Drupal では健全な開発エコシステムを構築できているそうです
 11. ゲーム理論
     - 説明
       - 例）「共有地の悲劇（The Tragedy of the Commons）」を回避するため、協力を促進するための報酬分配モデルが利用される
@@ -6472,7 +6473,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
    - 参考
      - [https://www.jasrac.or.jp/](https://www.jasrac.or.jp/)
    - 説明
-     - JASRAC をはじめとする権利処理で、楽曲の利用許諾や著作隣接権などを一元管理する方法を含みます
+     - JASRAC をはじめとする権利処理で、楽曲の利用許諾や著作権（作詞者・作曲者などの権利）を一元管理する方法を含みます
 8. 著作権エージェント
    - 説明
      - 著作権者に代わって許諾交渉、侵害対応、使用料の徴収・分配などを行う代理人や業務モデルを指します
@@ -6629,7 +6630,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
     - 説明
       - `Perceval`は、`GrimoireLab`で使用されている様々なデータソースから CLI or バックエンドでデータ取得できるライブラリ
       - GrimoireLab と密結合になっていない。Perceval CLI 単体で使用できる
-      - データソースは、GitHub、Git、Jira、Slack
+      - データソースは、GitHub、Git、Jira、Slack など 30 種類以上
 
 33. CNCF DevStats
     - 説明
@@ -6666,7 +6667,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
         - GitLab
         - GitHub API
           - 課題、プルリクエスト、コントリビューター、リリース、リポジトリのメタデータ
-        - Linux Foundation の Core Infrastructure Initiative API
+        - OpenSSF Best Practices Badge（旧 CII Best Practices Badge）の API
           - リポジトリのメタデータ
         - Succinct Code Counter
           - COCOMO 計算も実行可能な、超高速な Sloc、Cloc、コードツール
@@ -6690,7 +6691,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
       - [https://deepwiki.com/apache/kibble](https://deepwiki.com/apache/kibble)
       - [https://whimsy.apache.org/board/minutes/Kibble.html](https://whimsy.apache.org/board/minutes/Kibble.html)
     - 説明
-      - あらゆるソフトウェアプロジェクトに関するデータを収集・集計・可視化するためのツール
+      - あらゆるソフトウェアプロジェクトに関するデータを収集・集計・可視化するためのツール（2025 年 10 月に引退）
 
 40. `apache/incubator-devlake`
     - 参考
@@ -6732,7 +6733,8 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
     - 参考
       - [https://github.com/cncf/devstats](https://github.com/cncf/devstats)
     - 説明
-      - `DevStats`ダッシュボードは、Kubernetes プロジェクトの Contributor Experience Special Interest Group (SIG) のサブプロジェクトとして維持されています
+      - CNCF が作ったツール
+      - Kubernetes 向けの`DevStats`ダッシュボードは、Kubernetes プロジェクトの Contributor Experience Special Interest Group (SIG) のサブプロジェクトとして維持されています
 
 47. `Tableau alysonla`
     - 参考
@@ -6780,7 +6782,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
       - [https://torilab.sakura.ne.jp/twitter/echamber/](https://torilab.sakura.ne.jp/twitter/echamber/)
       - [https://president.jp/articles/-/61897](https://president.jp/articles/-/61897)
     - 説明
-      - このアプリでは、ある人がどの程度エコーチェンバーの中にいるかを、タイムライン上の偏りから可視化します。もし、幅広いタイプのユーザーのツイートがタイムライン上に存在するなら、その人はエコーチェンバーの中にはいないことになります。逆に、特定のコミュニティの人のツイートばかりタイムライン上にあるようなら、エコーチェンバーの中にどっぷり浸かっていることになります
+      - このアプリ（Twitter の API 制限により 2023 年 5 月に終了）では、ある人がどの程度エコーチェンバーの中にいるかを、タイムライン上の偏りから可視化していました。もし、幅広いタイプのユーザーのツイートがタイムライン上に存在するなら、その人はエコーチェンバーの中にはいないことになります。逆に、特定のコミュニティの人のツイートばかりタイムライン上にあるようなら、エコーチェンバーの中にどっぷり浸かっていることになります
 
 57. Optic
     - 参考
@@ -7454,7 +7456,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
        - ボストンの名門ノースイースタン大学ネットワーク科学部門教授アルバート・バラバシ博士。複雑ネットワーク科学の第一人者
        - その論文が現在もっとも多く引用される研究者の一人であるアルバート・バラバシ博士の著書『ザ・フォーミュラ』（光文社刊）
        - だが現実の社会では、テニスの世界ランキングや 100 メートル走、学力テストのように正確で一貫したパフォーマンス基準がある分野は少ない。著者によると、このようにパフォーマンスが測定できない場合に成功を促すのは「ネットワーク」だという
-       - 「ギャラリーのネットワークに乗れるかどうか」がアーティストとしての成功を決めるのだ。同博士はアート市場に特有のパターンを見つけ、あるアーティストについて、その作品が最初の五年間に展示された美術館やギャラリーのデータをインプットすれば、次に展示される美術館やギャラリーのパターンが正確に予測でき、その後の何十年にもわたって、アーティストの軌跡をマッピングできるとの仮説を立て、実際に成功した。その正確さは、まるで未来を言い当てる占い師のようだったという
+       - 「ギャラリーのネットワークに乗れるかどうか」がアーティストとしての成功を決めるのだ。同博士はアート市場に特有のパターンを見つけ、あるアーティストについて、その作品の最初の 5 回の展示が行われた美術館やギャラリーのデータをインプットすれば、次に展示される美術館やギャラリーのパターンが正確に予測でき、その後の何十年にもわたって、アーティストの軌跡をマッピングできるとの仮説を立て、実際に成功した。その正確さは、まるで未来を言い当てる占い師のようだったという
        - 「なぜ私達の予測はそれほど的中率が高かったのか。それはまさしく、美術界ではパフォーマンスが測定できないからだ。その作品がほかの作品よりも真に優れていると決定する方法がないときには、ネットワークが価値を決める」。「『成功を決めるのはあなたやあなたのパフォーマンスではなく、社会である』という成功の基本前提をそのまま反映している」
 
 160. 360 度評価
@@ -7571,7 +7573,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
      - 説明
        - 研究の生産性を測る下記の論文を評価軸ポイントの算出の参考にしたい
        - マサチューセッツ工科大学（MIT）とスタンフォード大学の経済学者が 2020 年に発表した論文では、アメリカの研究生産性は低下しており、より少ない知識しか得られないにもかかわらず、より多くの努力が必要になっていると結論づけている
-       - 2023 年 1 月に発表された 2 つ目の論文は、引用パターンで測定した科学論文と特許の「破壊力」が、1945 年から 2010 年の間に、論文では 90％以上、特許では 80％以上低下したと論じている
+       - 2023 年 1 月に発表された 2 つ目の論文は、引用パターンで測定した科学論文と特許の「破壊力」が、論文では 1945 年から 2010 年の間に 90％以上、特許では 1980 年から 2010 年の間に約 79〜92％低下したと論じている
 
 179. Numerai
      - 説明
@@ -7592,13 +7594,13 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
    - 説明
      - 「意思決定を行える意思決定権者が持つ専門能力によって、意思決定に対する投票割合を意思決定のカテゴリごとに変更しよう。その専門能力と投票割合は定期的に見直して更新しよう」
 
-3. 正解を知る少数派が割合を低めに見積もる性質を利用
+3. 正解を知る少数派が、自分と同じ答えの人を少なめに予測する性質を利用
    - 参考
      - [https://twitter.com/cameturtle/status/1605763510616702977](https://twitter.com/cameturtle/status/1605763510616702977)
    - 説明
-     - 割合を低く見積もる人たちの本来聞きたい質問の回答を集めると集合知にできる
+     - 「実際にその答えを選んだ人の割合」が「予測された割合の平均」を上回った答えを採ると集合知にできる
      - 「他の参加者のうち何％の人が、その質問に yes と答えると予測しますか？」という質問を追加する
-     - 正解を知っている少数派はその割合を低く見積もるということを利用して集合知を集約する
+     - 正解を知っている少数派は、自分と同じ答えの人が少ないと予測するということを利用して集合知を集約する
      - ある問題を予測するときに、問題に対しての予測と、他人の予測に対しての予測の両方を使うというのが面白い
 
 4. Polis
@@ -7641,7 +7643,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
      - 参考
        - [https://worldhappiness.report/](https://worldhappiness.report/)
      - 説明
-       - 1 人あたり GDP、社会的支援、健康寿命、人生選択の自由度、寛容さ、腐敗の認識という 6 つの説明変数で、幸福度を定量的に表現しようという試み
+       - 人生を 0〜10 の階段で自己評価する質問（キャントリルの階段）の答えで幸福度を測り、国ごとの差を、1 人あたり GDP、社会的支援、健康寿命、人生選択の自由度、寛容さ、腐敗の認識という 6 つの変数で説明する調査
 5.   日立ハイテクの「組織活性度」
      - 参考
        - [https://twitter.com/newstrendbot/status/564930790904320000](https://twitter.com/newstrendbot/status/564930790904320000)
@@ -7681,7 +7683,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
      - 参考
        - [https://www.itmedia.co.jp/news/articles/2310/05/news052.html](https://www.itmedia.co.jp/news/articles/2310/05/news052.html)
      - 説明
-       - 米カリフォルニア工科大学に所属する研究者らが発表した論文「[A wearable aptamer nanobiosensor for non-invasive female hormone monitoring](https://www.nature.com/articles/s41565-023-01513-0)」は、女性ホルモンを検出する薄くて小型な汗センサーを提案した研究報告です。このセンサーを利用すると、汗からの成分分析により、排卵や月経を正確に予測できるということです
+       - 米カリフォルニア工科大学に所属する研究者らが発表した論文「[A wearable aptamer nanobiosensor for non-invasive female hormone monitoring](https://www.nature.com/articles/s41565-023-01513-0)」は、女性ホルモンを検出する薄くて小型な汗センサーを提案した研究報告です。このセンサーを利用すると、汗からの成分分析により、女性ホルモン（エストラジオール）が月経周期に合わせて変わる様子を測れるということです
 17.  脳信号
      - 参考
        - [In-ear integrated sensor array for the continuous monitoring of brain activity and of lactate in sweat](https://www.nature.com/articles/s41551-023-01095-1)
@@ -7710,7 +7712,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
      - 参考
        - [https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/11910073](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/11910073)
      - 説明
-       - Amazon が感情認識を活用して動画の予告を生成する技術の特許申請を出した
+       - Amazon が感情認識を活用して動画の予告を生成する技術の特許を取得した
 22.  個人データ
      - 参考
        - [https://t.co/Vi2lbQUeDy](https://t.co/Vi2lbQUeDy)
@@ -7813,7 +7815,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
      - 説明
        - トピックに対する感情の強さを聞く一般的な設問形式
 
-36.  Firebase: Sentiment Analysis 拡張
+36.  Firebase: Sentiment Analysis 拡張（Firebase Extensions は 2027 年 3 月に終了予定）
      - 参考
        - [https://github.com/FirebaseExtended/experimental-extensions/tree/next/firestore-sentiment-analysis#sentiment-analysis](https://github.com/FirebaseExtended/experimental-extensions/tree/next/firestore-sentiment-analysis#sentiment-analysis)
        - [https://zenn.dev/mogmet/articles/592ba1e75d4d4a](https://zenn.dev/mogmet/articles/592ba1e75d4d4a)
@@ -7927,7 +7929,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
        - [https://yuchrszk.blogspot.com/2022/07/google.html](https://yuchrszk.blogspot.com/2022/07/google.html)
      - 説明
        - 経験サンプリング・プロジェクトでは、研究者が参加者の iPhone へ定期的に連絡をして簡単な質問を行う（誰と一緒にいるのか、何をしているのか、など）
-       - この手法で 300 万点のデータセットを作成した研究によれば、たいていの人は自然の中、特に湖の近くにいるほうが幸せであることがわかった
+       - この手法で 300 万点のデータセットを作成した研究によれば、たいていの人は自然の中、特に海や海岸の近くにいるほうが幸せであることがわかった
 
 44.  取得データの種類
      - 説明
@@ -7948,7 +7950,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 47.  潜在的連合テスト
      - 説明
-       - 無意識の差別度を計測する「潜在的連合テスト（Implicit Association Test）」を利用して、その人の幸福度を算出しても良い
+       - 概念どうしの無意識の結びつきの強さを計測する「潜在的連合テスト（Implicit Association Test）」を利用して、その人の幸福度を算出しても良い
 
 48.  幸福度の推奨アンケート（SWLS、幸せの 4 因子など）
      - 参考
@@ -7994,8 +7996,9 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
        - [https://qiita.com/subutakahiro/items/40bcec516e77853ce45c](https://qiita.com/subutakahiro/items/40bcec516e77853ce45c)
      - 説明
        - iPhone の新 OS「iOS 17」でアプリ「ヘルスケア」に加わった新機能「心の健康状態」
-       - あなたは見知らぬ都市で休暇を過ごしている。1 日の始まりに、ヘルスケアアプリが、あなたの気分を記録するよう促す
-       - あわただしい観光スポットに遭遇すると、あなたの不安が心拍数を徐々に高めていく。その変化を検知したヘルスケアアプリは、もう一度あなたの気分を登録するよう促す
+       - アップルの構想では、次のように使われる（心拍数の変化を検知して記録を促す部分は、記事の中の例え話）
+         - あなたは見知らぬ都市で休暇を過ごしている。1 日の始まりに、ヘルスケアアプリが、あなたの気分を記録するよう促す
+         - あわただしい観光スポットに遭遇すると、あなたの不安が心拍数を徐々に高めていく。その変化を検知したヘルスケアアプリは、もう一度あなたの気分を登録するよう促す
        - ヘルスケアアプリのユーザーは、PHQ-9 スクリーニングツール（うつ病リスクに関する質問票）と GAD-7 スクリーニングツール（不安障害リスクに関する質問票）を 24 時間利用できるようになった
        - 「自動感情日誌」になる
        - PHQ-9 スクリーニングツール（うつ病リスクに関する質問票）と GAD-7 スクリーニングツール（不安障害リスクに関する質問票）
@@ -8028,8 +8031,6 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
        - [https://www.techno-edge.net/article/2023/09/19/1944.html](https://www.techno-edge.net/article/2023/09/19/1944.html)
      - 説明
        - Google Pixel Watch 2（2023 年 10 月発売）は、ストレス管理に使う皮膚電気活動（cEDA）センサーと皮膚温センサーを搭載
-       - 金属部分への刻印には「IP68」や「Water Resistant 50m」「SPO2」に混じって「EDA」も確認できますが、おそらく Fitbit にあった皮膚電気活動（EDA）機能のこと。要は、ストレス管理や記録に使われるものです
-       - Fitbit Sense 2 から引き継がれるもう 1 つの機能は、皮膚温センサーの追加。ユーザーは皮膚温を手動でチェックできるようになり、過去の測定記録は Fitbit モバイルアプリで確認できるそうです。Sense 2 は夜間の体温変化のみを追跡できるため、それを超えるものです
 
 60.  テキストから病気を見つける技術
      - 参考
@@ -8256,7 +8257,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
        - [https://wired.jp/article/vol47-the-world-in-2023-revealing-the-steps-in-conversations-dance/](https://wired.jp/article/vol47-the-world-in-2023-revealing-the-steps-in-conversations-dance/)
      - 説明
        - 英国の神経科学者ソフィー・スコットは、機能的近赤外分光分析法（fNIRS）を使うことで、会話中に脳でいったい何が起こっているのかを解明できると言う
-       - 頭皮に光を当てて反射光を分析する「オプトード」と呼ばれる光検出型化学センサーを通じて fMRI と同じ神経活動指標を測定する機能的近赤外分光分析法（fNIRS）は、人の自然な動きを妨げることなく使用できる
+       - 「オプトード」と呼ばれる、頭皮に光を当てる部品と戻ってきた光を受ける部品を通じて fMRI と同じ神経活動指標を測定する機能的近赤外分光分析法（fNIRS）は、人の自然な動きを妨げることなく使用できる
        - 実際、ロンドンの中心部にある屋外で被験者たちに事前に定めたタスクをこなしてもらい、その様子を fNIRS で測定したところ、動作データや音声データと並行して神経データもこの方法で収集できることが証明された
        - 神経反応や生理反応を捉えることができる最新の測定技術を使う
        - NIRS（近赤外分光法）で計測して、1/1000 秒刻みで蓄積されていく膨大なデータを使って、脳の状態を分析する
@@ -8413,7 +8414,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
        - [https://twitter.com/ura5ch3wo/status/1606364580275400704](https://twitter.com/ura5ch3wo/status/1606364580275400704)
      - 説明
        - 現在、男女共同参画でツイートしているアカウントを調べると、なんと海乱鬼がもっとも拡散に関与している
-       - このソフトウェアはデマ拡散に関わる Twitter アカウントを調べるためのもの
+       - このソフトウェアは、Twitter で情報がどう広がったかを可視化するもの（内容がデマかどうかは判定しない。現在は後継の OSoMeNet に統合）
        - Hoaxy: How claims spread online
 
 108. SNS の文章を解析
@@ -8541,7 +8542,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
        - [https://news.mynavi.jp/techplus/article/kinmirai-technology-kenbunroku-208/](https://news.mynavi.jp/techplus/article/kinmirai-technology-kenbunroku-208/)
      - 説明
        - 夏目綜合研究所の人の本当の感情を可視化する眼の瞳孔反応解析技術
-       - 「瞳孔は鍛えられないし、瞳孔は嘘をつけない」瞳孔反応というものは、心臓や肺と同様で、生来的な本能レベルでコントロールされる。そして、人種を問わない、自身でコントロールできない、嘘をつけない、動物のもっとも原始的な生体反応であるということが特徴だ
+       - 「瞳孔は鍛えられないし、瞳孔は嘘をつけない」瞳孔反応というものは、心臓や肺と同様で、生来的な本能レベルでコントロールされる。そして、人種を問わない、自身でコントロールできない、嘘をつけない、動物のもっとも原始的な生体反応である、と同社は説明している（研究では、瞳孔の変化が示すのは興奮の強さで、快・不快は区別できないとされる）
        - 夏目綜合研究所の瞳孔反応解析技術は、これら以外にもセキュリティの分野において、テロ対策、自動運転補助、防犯活動支援、冤罪根絶などに貢献し、また医療の分野では、遠隔医療、嘘患者排除、精神疾患の客観的診断指標などに応用されている
 
 122. ESHA（イーエスエイチエー）・KIBI 理論
@@ -8643,7 +8644,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
        - [https://twitter.com/AIBoom_net/status/1623595459506995202](https://twitter.com/AIBoom_net/status/1623595459506995202)
      - 説明
        - スマホで血管老化を予測 機械学習により高精度に
-       - スマートフォンで取得できる PPG※と、4 つの変数（性別、身長、体重、喫煙有無）を機械学習で分析し、血管老化を AUC 95％で予測できるとの報告。※PPG：フォトプレチスモグラフィ。血中酸素飽和度などの測定に使用
+       - スマートフォンで取得できる PPG※と、4 つの変数（性別、身長、体重、喫煙有無）を機械学習で分析し、年齢を血管老化の目安にして、若い人（18〜38 歳）と高齢の人（60〜79 歳）を AUC 約 95％で見分けられたとの報告。※PPG：フォトプレチスモグラフィ。血中酸素飽和度などの測定に使用
 
 134. 表情
       - 参考
@@ -8654,7 +8655,8 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 135. 唇の筋肉の動きを分析
 
      - 参考
-       - [https://nature.com/articles/s41467-022-32231-1](https://nature.com/articles/s41467-022-32231-1)
+       - [https://nature.com/articles/s41467-022-29083-0](https://nature.com/articles/s41467-022-29083-0)（清華大学の研究）
+       - [https://nature.com/articles/s41467-022-32231-1](https://nature.com/articles/s41467-022-32231-1)（レーダー・Wi-Fi の研究）
        - [https://twitter.com/AIBoom_net/status/1623657972781154304](https://twitter.com/AIBoom_net/status/1623657972781154304)
      - 説明
        - 清華大学の研究グループが開発。口唇言語（リップランゲージ）をニューラルネットワークで解読できる。唇の筋肉の動きを分析する仕組みとのこと。障がい者支援やヒューマンマシンインタフェースなどに応用が見込める
@@ -8743,12 +8745,12 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
         - [https://gigazine.net/news/20230210-theory-of-mind-spontaneously-language-models/](https://gigazine.net/news/20230210-theory-of-mind-spontaneously-language-models/)
         - [https://twitter.com/Yamkaz/status/1624891194840068096](https://twitter.com/Yamkaz/status/1624891194840068096)
       - 説明
-        - 「GPT-3」などの最新言語モデルが自然に他者の心を推察する能力である「心の理論」を獲得していたという研究論文
+        - 「GPT-3」などの言語モデルに「心の理論」の課題を解かせ、他者の心を推察する能力が自然に現れた可能性を論じた研究論文
         - [2302.02083] Theory of Mind May Have Spontaneously Emerged in Large Language Models
         - Theory of Mind May Have Spontaneously Emerged in Large Language Models（PDF ファイル）
         - ヒトが他者の心の状態、目的、意図、知識、信念、志向、疑念などを推測する心の機能を「心の理論」と呼ぶ
         - OSF | Theory of Mind May Have Spontaneously Emerged in Large Language Models
-        - 心の理論を獲得している AI に感情を推測してもらう
+        - 心の理論の課題を解ける AI に感情を推測してもらう
 
 148.  COI 拠点
       - 参考
@@ -8769,7 +8771,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
         - [https://twitter.com/AIBoom_net/status/1625748146247847941](https://twitter.com/AIBoom_net/status/1625748146247847941)
       - 説明
         - 20 秒の音声から AI が「性格」を予測
-        - 機械学習モデルに音声を分析させることで、性格特性ビッグ 5（外向性・協調性・誠実性・開放性・神経症的傾向）を予測できることを示唆した。とくに「外向性」は他の特性より予測精度が高いとのこと
+        - 機械学習モデルに音声を分析させることで、性格特性ビッグ 5（外向性・協調性・誠実性・開放性・神経症的傾向）をある程度予測できることを示唆した（声で説明できたのは、性格のばらつきの平均約 11％）。とくに「外向性」は他の特性より予測精度が高いとのこと
 
 150.  Google の API とかでも文章から感情分析
       - 参考
@@ -8872,7 +8874,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 162.  筋肉から作られる微かな表情
       - 説明
-        - アマゾンの顔認証システムでは、多くの筋肉から作られる微かな表情から、喜び、悲しみ、怒り、嫌悪、驚き、恐れを識別できる
+        - アマゾンの顔認証システムでは、多くの筋肉から作られる微かな表情から、喜び、悲しみ、怒り、嫌悪、驚き、恐れの表情を識別できる（提供元は、内面の感情の判定には使わないよう求めている）
 
 163.  感情分析
       - 参考
@@ -8930,7 +8932,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
         - [https://twitter.com/AIBoom_net/status/1640905756911480834](https://twitter.com/AIBoom_net/status/1640905756911480834)
       - 説明
         - メンタルヘルス状態の推定に ChatGPT が有用
-        - 米ライス大学の心理学 AI 研究者による報告。SNS 投稿からのストレス検出、うつ病検出において高い精度が確認されたとのこと
+        - 米ライス大学の心理学 AI 研究者による報告。SNS 投稿からの検出の F1 スコアは、うつ病 0.86、ストレス 0.73、自殺リスク 0.37 で、活用の可能性が示されたとのこと
 
 168.  AI との対話
       - 参考
@@ -8966,13 +8968,13 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
       - 説明
         - Apple が耳の中の細かい振動から呼吸や心拍を測定できる技術と聴力の長期モニタリングが出来る技術の特許申請を出した
 
-172.  Image Decoder
+172.  脳活動からの画像復元（Meta）
       - 参考
         - [https://chizaizukan.com/news/YU41BmbgKEb2T31LxbG8v/](https://chizaizukan.com/news/YU41BmbgKEb2T31LxbG8v/)
       - 説明
         - 感情の算出
-        - Meta Platforms の研究者は 2023 年 10 月 18 日、脳活動から人の“心”を読むアプリケーション「Image Decoder」を発表した
-        - 「Image Decoder」は、同社が提供する自己教師付きのオープンソース基盤モデル「DINOv2」をベースとしたアプリケーション。脳から出てくる磁気を記録する MEG（脳磁図検査）で脳活動を把握することで、隔たったところにいる被験者が何を見ているか、何を想像しているかを把握できる
+        - Meta Platforms の研究者は 2023 年 10 月 18 日、脳活動から、見ている画像を復元する研究を発表した
+        - 脳から出てくる磁気を記録する MEG（脳磁図検査）の装置に入った被験者の脳活動から、その人が見ている画像に近い画像を作り出せる。画像の特徴の抽出には、同社が公開した自己教師付きの基盤モデル「DINOv2」などを使用
 
 173.  心拍数モニタ機能
       - 参考
@@ -9097,7 +9099,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 2. VCG メカニズム
    - 説明
      - オークション参加者は、財の価値を正直に申告するインセンティブがある
-     - 高く申告しても、低く申告しても損をする
+     - 本当の価値より高く申告しても低く申告しても得はせず、損をする場合がある
 3. 繰り返しゲーム
    - 説明
      - 「同盟を破る国があったら、ほかの 6 国でその国を攻める」というルール
@@ -9147,7 +9149,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 13. 文章の盗用・剽窃
     - 説明
       - 文章の盗用・剽窃
-14. Plag.lv
+14. Plag
     - 参考
       - [https://www.plag.jp/](https://www.plag.jp/)
     - 説明
@@ -9255,7 +9257,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 1. CHAOSS
    - 説明
-     - Community Health Analytics for OSS
+     - Community Health Analytics in Open Source Software
      - Linux Foundation が維持する OSS コミュニティ健全性指標群
    - 参考
      - [https://chaoss.community/ja/kbtopic/all-metrics/](https://chaoss.community/ja/kbtopic/all-metrics/)
@@ -9465,7 +9467,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 1. Genuine Progress Indicator ＝「真の進歩指標」（GPI）
    - 説明
      - 個人消費をベースに、所得分配、家事・ボランティア、などの無料だけど良いことや犯罪や公害といったマイナスなことも含めた指標
-     - 脱成長派の経済学者ハーマン・デイリー
+     - GPI のもとになった指標「持続可能経済福祉指標（ISEW）」を考案した、定常経済を唱える経済学者ハーマン・デイリー
 
 ### 貢献度の算出理論
 
@@ -9483,10 +9485,10 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
      - ピアソン相関係数、スピアマン順位相関
 5. 回帰分析 (Regression Analysis)
    - 説明
-     - ある行動（独立変数）が幸福度（従属変数）に与える影響を定量化
+     - ある行動（独立変数）と幸福度（従属変数）の関連の強さを定量化
 6. 重回帰分析 (Multiple Regression Analysis)
    - 説明
-     - 複数の行動が幸福度に与える影響を同時に評価
+     - 複数の行動と幸福度の関連の強さを同時に評価
 7. 因子分析 (Factor Analysis)
    - 説明
      - 幸福度や行動の背後にある潜在的な構造を特定
@@ -9494,30 +9496,28 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 8. 主成分分析 (Principal Component Analysis, PCA)
    - 説明
      - 行動データを次元削減し、幸福度に関係する主要な構成要素を抽出
-9. 構造方程式モデリング (Structural Equation Modeling, SEM)
+9. 構造方程式モデリング (Structural Equation Modeling, SEM。共分散構造分析とも呼ぶ)
    - 説明
      - 行動と幸福度の間の因果関係を視覚的にモデル化
+     - 幸福度に影響を与える複数の行動間の関係を評価
      - 例： パス解析
-10. 共分散構造分析 (Covariance Structure Analysis)
-    - 説明
-      - 幸福度に影響を与える複数の行動間の関係を評価
-11. 階層線形モデル (Hierarchical Linear Modeling, HLM)
+10. 階層線形モデル (Hierarchical Linear Modeling, HLM)
     - 説明
       - 階層構造のデータ（例： 個人内および個人間の行動）を分析し、幸福度への影響を評価
-12. 時間軸データ解析 (Time Series Analysis)
+11. 時間軸データ解析 (Time Series Analysis)
     - 説明
       - 時系列で行動データと幸福度の変化を関連付け
-13. クラスタリング分析 (Clustering Analysis)
+12. クラスタリング分析 (Clustering Analysis)
     - 説明
       - 幸福度に似たパターンを持つ行動グループを特定
-14. 因果推論 (Causal Inference)
+13. 因果推論 (Causal Inference)
     - 説明
-      - 幸福度に影響を与える特定の行動を識別
+      - 特定の行動が幸福度にどれだけ影響したかを推定
       - 例： 傾向スコアマッチング（Propensity Score Matching）
-15. 決定木分析 (Decision Tree Analysis)
+14. 決定木分析 (Decision Tree Analysis)
     - 説明
       - 特定の行動が幸福度に与える影響を視覚的にモデル化
-16. 社会ネットワーク
+15. 社会ネットワーク
     - 説明
       - 特定の業界や分野における貢献者の特定や影響力の分析
       - 組織内での情報伝達の中心人物やキーパーソンを特定したり、企業間のネットワークにおける中心性を分析し業界内での影響力の大きい企業や個人を明らかにする研究も行われています。中心性指標を用いて業界内の貢献者や影響力のある人物を特定する際の理論的基盤を提供しています
@@ -9528,52 +9528,52 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
     - Contributor Network Analysis
       - 説明
         - プロジェクト内の関係性（例： Issue の議論、コードレビュー）をグラフとしてモデル化。各ノード（貢献者）に対して重要度（例： 中心性指標）を算出
-17. シャープレイ値
+16. シャープレイ値
     - 説明
       - 貢献度の計算対象を足した場合に、成果が増えた分が、その人の貢献度だと判定する方法
       - それをあらゆる順序や組み合わせで行い、貢献度を算出する
-18. PageRank 系
-19. 主成分分析
+17. PageRank 系
+18. 主成分分析
     - 説明
       - 貢献度分析
-20. 専門家評価とアンケート
+19. 専門家評価とアンケート
     - 説明
       - **Delphi法**
         - 複数の専門家による匿名評価を収集し、貢献度を合意形成
       - **CRediT（Contributor Roles Taxonomy）フレームワーク**
         - 論文やプロジェクト内の役割（例： Data Curation, Software, Writing – Review & Editing）を明確に分類し、貢献度を明示
-21. グラフ理論
+20. グラフ理論
     - 説明
-      - EigenTrust、Hubs and Authorities、Collaborative Filtering といったグラフ理論に基づくアルゴリズムを適用することで、各ユーザーが正直に回答するインセンティブを作ったり、信頼性の高い評判スコアやコンテンツのランキングを算出する
+      - EigenTrust、Hubs and Authorities、Collaborative Filtering といったグラフ理論に基づくアルゴリズムを適用することで、信頼性の高い評判スコアやコンテンツのランキングを算出する
     - 参考
       - [https://www.sbbit.jp/article/cont1/138750](https://www.sbbit.jp/article/cont1/138750)
       - [https://mirror.xyz/0x6BE454113A58861A09Fc2A57940a344357B3859a/aMJOjJlG7-tntj_4gVy2ZX5axA9q2Qj5K7D2vIvyc7k](https://mirror.xyz/0x6BE454113A58861A09Fc2A57940a344357B3859a/aMJOjJlG7-tntj_4gVy2ZX5axA9q2Qj5K7D2vIvyc7k)
       - [https://universe.globalbrains.com/posts/how-to-evaluate-karma3-to-spot-scammers-in-the-web3-era](https://universe.globalbrains.com/posts/how-to-evaluate-karma3-to-spot-scammers-in-the-web3-era)
-22. OpenRank
+21. OpenRank
     - 説明
-      - OpenRank を成り立たせている仮説は、関連性を多く持つライブラリほど他のライブラリから使用されているというもの
-      - 関連性を多く持つライブラリは、影響力が大きく、そのライブラリに貢献している開発者は貢献度が高いと判断できる
-23. Difference in Differences
-24. 探索的因子分析
+      - OpenRank は、開発者とリポジトリを Issue や PR などの協働の量でつないだネットワークから、影響力を計算する指標
+      - 影響力が大きいリポジトリに貢献している開発者は、貢献度が高いと判断できる
+22. Difference in Differences
+23. 探索的因子分析
     - 参考
       - [https://knowledge-bridge.info/technology/statistics/2450/](https://knowledge-bridge.info/technology/statistics/2450/)
     - 説明
       - どのような因子が得られるか分からずに行う因子分析
     - 使用場面
-      - 何が貢献しているか特定したい場合は、探索的因子分析を使用できそう
-25. 反実仮想
+      - 多くの評価項目を、少ない共通の因子にまとめたい場合は、探索的因子分析を使用できそう
+24. 反実仮想
     - 説明
-      - 「反実仮想」は、変数の有無で結果が変わる場合の、変数の影響度合いを分析する理論全般のこと
-      - 反実仮想を分析するための理論には、RCT などがある
-26. 因果探索
+      - 「反実仮想」は、「もしその変数がなかったら、結果はどうなっていたか」という、実際には観測できない結果のこと。実際の結果との差が、その変数の影響になる
+      - 反実仮想の結果を推定する方法には、RCT などがある
+25. 因果探索
     - 説明
       - 因果探索は、因果関係の原因を特定する理論全般のこと
     - 使用場面
       - 「貢献度の算出の仕組み」で、参考・使用された対象のデータを集めた後に、本当にその対象データが原因かどうか調査するために使用する？
-27. 因果推論
+26. 因果推論
     - 説明
       - 因果推論は、因果関係の原因が、結果にどれだけ影響しているかの度合いを分析する理論全般のこと
-28. 使わなかった場合の獲得できない損失を計算して、それを貢献度とする
+27. 使わなかった場合の獲得できない損失を計算して、それを貢献度とする
     - 説明
       - 使わなかった場合の獲得できない損失を計算して、それを貢献度とする
 
@@ -9771,9 +9771,9 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
     - 説明
       - Gitcoin は、オープンソースソフトウェアの開発者や貢献者を資金的に支援するためのプラットフォーム
       - クワドラティックファンディングの仕組みがある
-      - バウンティ制度（現在は Buidlbox へ引き継ぎ）
+      - バウンティ制度（Buidlbox へ引き継がれ、現在は HackQuest に統合）
         - 特定のタスクに報酬が設定され、開発者がそれを解決することで報酬を獲得
-21. Coordinape
+21. Coordinape（2025 年に終了）
     - 説明
       - DAO やコミュニティが貢献者を評価し、資金を分配するためのピアベースの仕組みを提供します
       - ピア・レビュー
@@ -9958,7 +9958,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 56. `tenex/opensourcecontributors`
     - 説明
       - 旧：githubcontributions.io
-      - 指定した GitHub ユーザーの全“貢献イベント”を横断検索できるようにするためのソフトウェア
+      - 指定した GitHub ユーザーの全“貢献イベント”を横断検索できるようにするためのソフトウェア（公開サイトは終了。使うには自分で動かす）
       - データは **GH Archive** と（2014 年以前は）**BigQuery** の公開データを使い、**2011-01-01〜「昨日」まで**のイベントを対象
       - ユーザー名を入れると、その人が**どの公開リポジトリにどんなイベントで貢献したか**を一覧化（Issues/PR/Push/コメント等のイベントベース）
     - 参考
@@ -10050,8 +10050,9 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
      - [https://www.gharchive.org/](https://www.gharchive.org/)
    - 説明
      - GitHub API の 1 時間ごとにアーカイブしたデータを取得できる
-     - これで RateLimit を回避して、GitHub API のデータを取得できる
-       - GitHub API との違いは、削除されたリポジトリの内容も取得できること
+     - これで RateLimit を気にせず、公開イベント（Push・PR・Issue など）の履歴を取得できる
+     - 2025 年 10 月 7 日以降は、コミットの一覧や PR の詳しい項目が含まれないため、必要な分は GitHub API で補う
+     - GitHub API との違いは、削除されたリポジトリについても、公開されていた間のイベントの記録が残っていること
 
 - GitLab
 - Docker Hub
@@ -10088,7 +10089,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
       - [https://pure.itu.dk/ws/portalfiles/portal/86173865/msr2021\_pfeiffer_1\_.pdf](https://pure.itu.dk/ws/portalfiles/portal/86173865/msr2021_pfeiffer_1_.pdf)
     - 説明
       - 30 以上のパッケージマネージャーを横断してメタデータを提供
-      - `GET https://libraries.io/api/{platform}/{name}/{version}/dependencies`（`version=latest`も可）
+      - `GET https://libraries.io/api/{platform}/{name}/{version}/dependencies?api_key={API キー}`（`version=latest`も可。API キーが必須）
 
 19. Open Source Insights（`deps.dev`, Google）
     - 参考
@@ -10100,7 +10101,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
     - BigQuery
       - [https://docs.deps.dev/bigquery/v1/](https://docs.deps.dev/bigquery/v1/)
     - 注意
-      - 解決済み依存関係を返すため、devDependencies などは返さない
+      - `GetDependencies` は解決済みの依存関係を返すため、devDependencies などは含まれない。devDependencies は `GetRequirements` で取得する
 20. 「GitHub API」の「Export SBOM」
     - コード例
       - `gh api -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28" "/repos/facebook/react/dependency-graph/sbom"`
@@ -10119,11 +10120,11 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
     4. その他も多くある
 23. グローバルインストールしているライブラリを見つける方法
     1. JavaScript/TypeScript（Node＋ブラウザ）
-       - `pnpm dlx depcheck`
+       - `pnpm dlx knip`
        - 不足分は「import/require はあるのに package.json にない」ケースの発見
     2. ESLint の`import/no-extraneous-dependencies`
     3. “未宣言のグローバル”検出
-       - ESLint `no-undef`：未宣言変数・暗黙のグローバルを検出。`.eslintrc`で`env: { browser: true, node: true }`を設定し、誤検知を防止。必要なグローバルは`globals`で明示
+       - ESLint `no-undef`：未宣言変数・暗黙のグローバルを検出。`eslint.config.js`の`languageOptions.globals`に、`globals`パッケージの`globals.browser`と`globals.node`を設定し、誤検知を防止。必要なグローバルも同じ場所で明示
     4. `eslint-plugin-compat`
        - コード中で呼んでいるブラウザ API（例：`Notification`や`IntersectionObserver`）を解析し、対象ブラウザでの対応可否を Lint
     5. 文字列・AST での検出
@@ -10141,8 +10142,6 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
         - https://www.npmjs.com/package/dependency-cruiser
       - `madge`
         - https://github.com/pahen/madge
-    - `depsy`
-      - [https://deepwiki.com/ourresearch/depsy](https://deepwiki.com/ourresearch/depsy)
 
 25. シェルスクリプトの依存関係
     - 実行トレースで拾う
@@ -10162,7 +10161,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
     - `winget export -o winget-packages.json`
     - `apt list --installed`
     - `apt-mark showmanual`
-    - `dnf list installed`
+    - `dnf list --installed`
     - `zypper search -i` または `zypper search --installed-only`
 
 ##### その他
@@ -10207,7 +10206,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
     - **公式URL**: [PubMed API](https://www.ncbi.nlm.nih.gov/books/NBK25501/)
     - **特徴**:
       - 米国国立医学図書館（NLM）のデータベースから提供
-      - メタデータと全文情報
+      - メタデータと抄録（全文は PubMed Central（PMC）のオープンアクセスの論文で取得）
 11. **OpenCitations API**
     - **提供内容**: オープンな引用データベース
     - **公式URL**: [OpenCitations API](https://opencitations.net/)
@@ -10248,7 +10247,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
     - **公式URL**: [Dimensions API](https://www.dimensions.ai/)
     - **特徴**:
       - 幅広い研究データ
-      - 商用利用は有料
+      - 利用には機関の契約が必要（条件を満たす計量書誌学の研究は無料）
 18. **Lens.org API**
     - **提供内容**: 論文、特許情報、引用データ
     - **公式URL**: [Lens API](https://www.lens.org/)
@@ -10301,7 +10300,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
      - 説明
        - `https://zenn.dev/api/articles?username=karaage0703&order=latest&page=1`
        - 非公式の Zenn Web API
-       - `&page=1`といったようにページ数をつけてやれば取得できます（1 ページの最大の記事数が 48）
+       - `&page=1`といったようにページ数をつけてやれば取得できます（1 ページの記事数は、指定しなければ 48 で、`&count=100`のように変えられる）
        - 返す json が`"next_page":null`だと次のページがない
          - 記事一覧 API は `topicname` クエリでトピック（= ライブラリ）を指定
          - 例：`topicname=react`
@@ -10336,8 +10335,8 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 3. 潜在的連合テスト
    - 説明
-     - 無意識の差別度を計測する「潜在的連合テスト（Implicit Association Test）」を利用して、その人の思想がどのクラスタに属するか、この評価軸の仕組みが求める思想を持っているか判断する
-     - 自分で考えられない速度で答えないと終わることができないテストで思想を特定する
+     - 概念どうしの無意識の結びつきの強さを計測する「潜在的連合テスト（Implicit Association Test）」を、その人の思想の傾向を調べる参考にする（1 回の結果で個人を判断するものではないため、ほかの方法と組み合わせる）
+     - 考え込まずにすばやく答えてもらうテスト
 
 4. 見たくないコンテンツを加工する機能
    - 参考
@@ -10432,7 +10431,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
      - [https://twitter.com/narita_yusuke/status/1395719837624590337](https://twitter.com/narita_yusuke/status/1395719837624590337)
    - 説明
      - どの国も支配していない地球最後のフロンティアである公海を漂う新国家群を作ろうという企てがある。「海上自治都市建設協会」と呼ばれるもの
-     - 地球最後のフロンティアは、世界の海の半分を占める公海。どの国も支配していない公海の特性を逆手にとって「公海を漂う新国家」を作ろうという試みが進んでる。巨大船を作る費用が下がっていて、海上生活が現実的になりつつあるのが背景。海上社会実験の時代
+     - 地球最後のフロンティアは、世界の海の約 3 分の 2 を占める公海。どの国も支配していない公海の特性を逆手にとって「公海を漂う新国家」を作ろうという試みが進んでる。巨大船を作る費用が下がっていて、海上生活が現実的になりつつあるのが背景。海上社会実験の時代
 
 9. プロジェクト管理（Pol.is / Loomio / CommunityRule）
    - 参考
