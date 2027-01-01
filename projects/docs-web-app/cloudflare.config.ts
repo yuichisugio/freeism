@@ -27,7 +27,7 @@ export default defineConfig(({ mode }) => {
       domains: [domain],
       assets: {
         notFoundHandling: "404-page",
-        htmlHandling: "auto-trailing-slash",
+        htmlHandling: "drop-trailing-slash",
         ...(mode === "staging" && { runWorkerFirst: true }),
       },
       ...(mode === "staging" && {

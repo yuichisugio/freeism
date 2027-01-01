@@ -43,7 +43,12 @@
       "ja-no-weak-phrase": {
         "severity": "warning"
       },
-      "ja-no-successive-word": true,
+      "ja-no-successive-word": {
+        "allow": [
+          "〇",
+          "─"
+        ]
+      },
       "ja-no-abusage": true,
       "ja-no-redundant-expression": false,
       "ja-unnatural-alphabet": {
@@ -61,14 +66,14 @@
       },
       "ja-space-around-code": false,
       "ja-nakaguro-or-halfwidth-space-between-katakana": true,
-      "ja-no-space-around-parentheses": true,
+      "ja-no-space-around-parentheses": false,
       "ja-space-after-exclamation": false,
       "ja-space-after-question": false,
       "ja-no-space-between-full-width": false,
       "ja-no-space-around-slash": false,
       "ja-space-around-link": false
     },
-    "spellcheck-tech-word": true,
+    "spellcheck-tech-word": false,
     "period-in-list-item": {
       "periodMark": "",
       "periodMarks": [
@@ -85,7 +90,7 @@
     "ja-hiragana-fukushi": true,
     "ja-hiragana-hojodoushi": true,
     "@textlint-ja/textlint-rule-no-insert-dropping-sa": true,
-    "abbr-within-parentheses": true,
+    "abbr-within-parentheses": false,
     "no-mixed-zenkaku-and-hankaku-alphabet": true,
     "footnote-order": true
   }

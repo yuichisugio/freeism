@@ -1709,7 +1709,7 @@ The disadvantages and concerns summarized so far are explained in detail below.
 
 - **About finer disclosure units**
   - In addition to "disclose/hide holdings per evaluation axis," provide **hiding by history unit** (e.g., point exchange history, transfer history, contribution upload history)
-  - Disclosure of linked external accounts follows the [Accounts v0.1 specification](https://github.com/yuichisugio/freeism/blob/main/projects/accounts-web-app/docs/specification/v0.1/main.md)
+  - Disclosure of linked external accounts follows the [Accounts v0.1 specification](https://github.com/yuichisugio/freeism/blob/main/projects/accounts-web-app/docs/specification/v0.1/main.ja.md)
   - We want to enable operation such as avoiding others seeing one's evaluation history and behavior patterns, and showing only to cooperating parties when necessary
 
 - **Choice to conceal the entire Points profile**
@@ -2340,7 +2340,7 @@ This section explains the mechanisms that make freeism work.
 ### Proof Mechanism
 
 This section presents concepts for proving account ownership, related technologies, and research examples.
-The [Accounts v0.1 specification](https://github.com/yuichisugio/freeism/blob/main/projects/accounts-web-app/docs/specification/v0.1/main.md) is the canonical source for current service requirements.
+The [Accounts v0.1 specification](https://github.com/yuichisugio/freeism/blob/main/projects/accounts-web-app/docs/specification/v0.1/main.ja.md) is the canonical source for current service requirements.
 
 **Overview**
 
@@ -2371,7 +2371,7 @@ The [Accounts v0.1 specification](https://github.com/yuichisugio/freeism/blob/ma
 
 **How to Unify Accounts**
 
-The [Accounts v0.1 specification](https://github.com/yuichisugio/freeism/blob/main/projects/accounts-web-app/docs/specification/v0.1/main.md) defines external account registration, ownership verification, changes to account linkage, disclosure settings, and contributor matching.
+The [Accounts v0.1 specification](https://github.com/yuichisugio/freeism/blob/main/projects/accounts-web-app/docs/specification/v0.1/main.ja.md) defines external account registration, ownership verification, changes to account linkage, disclosure settings, and contributor matching.
 Client services such as Points use Accounts information according to that specification.
 
 **Methods**

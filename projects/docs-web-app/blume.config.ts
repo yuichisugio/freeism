@@ -31,6 +31,16 @@ export default defineConfig({
     ],
   },
   search: pagefind(),
+  seo: {
+    og: {
+      titles: {
+        "/": "無料主義 v3",
+        "/en": "Freeism v3",
+        "/notes": "無料主義のグラフ",
+        "/en/notes": "Graph of Freeism",
+      },
+    },
+  },
   deployment: {
     site: "https://docs.freeism.app",
   },
