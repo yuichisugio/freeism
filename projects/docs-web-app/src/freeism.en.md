@@ -213,7 +213,6 @@ Here is a brief explanation of the benefits of freeism.
    - As a mechanism of freeism, suppliers basically sell goods for free
    - If demand exceeds supply, demanders use points they hold to purchase goods, but because this is used only for "**purchasing the right to obtain goods preferentially**" and not for "**reward to the supplier**," prices become lower than they are today
    - Even when provided for free, suppliers can receive rewards through third-party evaluation
-   - That can save many people in poverty
 4. **A single piece of work can be evaluated from multiple perspectives (evaluation axes and values), and rewards can be obtained**
    - Examples: environmental protection, improved productivity, a life with high well-being, town development, development of OSS, and so on
 5. **A society that is more marketized, competitive, optimized, efficient, open, and transparent than capitalism**
@@ -404,9 +403,9 @@ flowchart TB
   subgraph PREP["Preparation (Phases 1–5)"]
     direction TB
     F1["1 Login<br/>Stakeholders begin using the app"]
-    F2["2 Goal (package)<br/>A: Development of town (M)"]
-    F3["3 Evaluation axes<br/>A: Crime rate and population growth"]
-    F4["4 Link<br/>A: Evaluation axes and package"]
+    F2["2 Decide the type of contribution<br/>A: Development of town (M)"]
+    F3["3 Decide the indicators<br/>A: Crime rate and population growth"]
+    F4["4 Register the evaluation method<br/>A→App: Link evaluation axes and package"]
     F5["5 Listing<br/>B: Night patrol slot + evaluation-axis point specification"]
     F1 --> F2 --> F3 --> F4 --> F5
   end
@@ -426,14 +425,15 @@ flowchart TB
     F10D["10 Provide D→residents<br/>Provide value Y (cleaning schedule coordination)<br/>※Does not go through phases 6–9 (no auction)"]
   end
 
-  subgraph EVAL["Evaluation and points (Phases 11–15)"]
+  subgraph EVAL["Evaluation and points (Phases 11–16)"]
     direction TB
     F11["11 Receipt notification<br/>C→App"]
     F12["12 Provide information<br/>App→A: Information about B and D"]
     F13["13 Evaluate<br/>A: Contribution (B is weighted for point specification)"]
     F14["14 Register<br/>A→App: Evaluation results"]
     F15["15 Grant<br/>App→Supplier: Evaluation-axis points"]
-    F11 --> F12 --> F13 --> F14 --> F15
+    F16["16 Grant to the referenced person<br/>App→E: Part of the points B obtained"]
+    F11 --> F12 --> F13 --> F14 --> F15 --> F16
   end
 
   F5 --> F6
@@ -536,9 +536,8 @@ This section explains the mechanisms that compose freeism.<br>
      3. **Linking evaluation axes and packages**
      4. **Managing one's own points**
      5. **Auction (listing, bidding, winning, and consuming points)**
-     6. **Depositing one's own points (making them unusable)**
-     7. **Calculating contribution**
-     8. **Managing permission to register evaluation results**
+     6. **Calculating contribution**
+     7. **Managing permission to register evaluation results**
 
 2. **Package**
    - A "goal or type of contribution to evaluate" set by an evaluator on the freeism app
@@ -551,7 +550,6 @@ This section explains the mechanisms that compose freeism.<br>
    - Examples
      - Crime rate, number of trains that stop, population
    - Specifications of evaluation axes
-     - Multiple evaluation axes can be created
      - One can belong to multiple evaluation axes
      - Anyone can easily create evaluation axes
      - Each evaluation-axis mechanism has one indicator, perspective, or value for evaluation
@@ -846,7 +844,6 @@ Benefits related to openness and sharing are explained in a little more detail b
      - People unfamiliar with technology raise their literacy with opened information, and smart people reduce money and labor for developing new technologies and proposing ideas
      - The only people who lose when all information becomes open are those who sell false information as information products
    - By disseminating ideas, others can know what one thinks, one can connect on SNS with people who share the same views, and useful new information can be obtained from there
-   - By opening information such as ideas and source code, those ideas are forcibly commoditized, the middle layer can judge whether they are correct, and advice can be obtained
 
 3. **Rewards can be obtained just by being referenced**
    - Through the "contribution-detection mechanism," just being referenced allows one to obtain part of the evaluation-axis points earned by the referencing person
@@ -1074,9 +1071,8 @@ Benefits related to improving social mechanisms for a better society are explain
 
 2. **Laws that people cannot accept decrease**
    - Realized by the following
-     1. **Through the "non-interference mechanism" that realizes the "right to non-interference," even if some people cannot accept something, they are no longer suppressed, so unacceptable laws need not be passed**
-     2. **Through the "general-law mechanism," if one lives in an evaluation-axis cluster one supports, unacceptable laws decrease easily**
-     3. **Through competition among evaluation-axis clusters to create more acceptable laws, unacceptable laws decrease**
+     1. **Through the "general-law mechanism," if one lives in an evaluation-axis cluster one supports, unacceptable laws decrease easily**
+     2. **Through competition among evaluation-axis clusters to create more acceptable laws, unacceptable laws decrease**
 
 3. **Promotion of competition in administration and among nations**
    - In freeism, by utilizing the "evaluation-axis mechanism" to start new nations (evaluation-axis clusters) easily and by making movement among nations easy, competition among nations becomes fiercer
@@ -1130,7 +1126,6 @@ Benefits related to improving social mechanisms for a better society are explain
     - Because taxes disappear
 
 14. **freeism may be used as a bridge economic mechanism until general AI smarter than humans is realized**
-    - Even when AI easily imitates and shrinks markets, free provision rooted in desire for approval and purpose in life fits well, and freeism is effective
     - Even when labor demand changes suddenly with general AI and problems such as anxiety and inequality surface at once, it can become an economic mechanism that serves as a safety net
     - Even when widening wealth gaps and suppliers breaking ranks to open up cause social turmoil, freeism can serve as a safety net that suppresses overall loss
     - Even if most humans become unnecessary as labor, we want to create a mechanism that can properly maintain society
@@ -1438,14 +1433,11 @@ Benefits related to reducing opportunities to feel negative emotions and living 
 
 9. **A society without conflict by dividing first from the start**
    - Currently people with different opinions gather in the same place or platform, making rule-making difficult
-   - Including where to live and online, people with similar views gather easily
    - Prior separation speeds decision-making and reduces adjustment burden from conflicting interests and ideologies
 
 10. **A society where recipients process content**
-    - Against the flow until now of "disclosing secrets too and showing individuality," direction may strengthen toward adjusting presentation while remaining nearly anonymous
     - Each person processes surroundings conveniently with deepfakes and so on, and viewers can also see conveniently
     - If one wants to avoid discrimination, appearance can be processed to look diverse
-      - Even people who advocate diversity while retaining prejudice internally can adjust display to a view they accept
 
 11. **The form of deregulation changes**
     - Because evaluation-axis clusters are separated by ideology, acts prohibited in one cluster can approach an unregulated state by moving to another cluster
@@ -1511,7 +1503,6 @@ The disadvantages and concerns summarized so far are explained in detail below.
 
 7. **Concern that transactions are not peer-to-peer**
    - Currency can be exchanged between parties, but in freeism going through the app is often a premise
-   - PayPay and so on also go through apps, so as payment channels they are similar
 
 8. **People who feel disgust just from making something an auction**
    - Examples: Seats at hard-to-reserve restaurants, goods for new anime
@@ -1552,7 +1543,6 @@ The disadvantages and concerns summarized so far are explained in detail below.
 
 - Conclusion
   - Grant points for contribution by specifying SNS related to the product or some ID
-  - When there is no SNS account, grant points using the SNS account ID of the company that manufactures it
 
 **Problem of dismissal and not being able to give work**
 
@@ -1569,7 +1559,6 @@ The disadvantages and concerns summarized so far are explained in detail below.
 
 - Concern
   - If only well-being is the standard, everyday services tend to be overlooked even when important
-  - Fair compensation for supporters is hard to return, and design distortion arises easily
 
 - Conclusion
   1. Evaluate the degree of bad impact on well-being when lost as contribution to well-being
@@ -1756,11 +1745,7 @@ The disadvantages and concerns summarized so far are explained in detail below.
   - Problem that there is no incentive to become efficient because there is no distribution
 
 - Conclusion
-  - When points are issued continuously, movement toward efficiency arises so value does not fall through inflation
-  - In mechanisms that deposit points for a certain period, balance does not decrease even when consumed, and premise is that used points return
-  - Therefore, unless a large point amount is obtained in a short time, one is likely to lose in auctions to others
-    - Incentive toward efficiency to obtain a large amount in shorter time also works
-  - However, if it is made a mechanism that does not require distribution, situations forced to reduce headcount due to budget circumstances are less likely
+  - This is not a problem, because an incentive toward efficiency to obtain a larger amount in a shorter time still works
 
 **About the evaluation-axis mechanism**
 
@@ -1773,7 +1758,6 @@ The disadvantages and concerns summarized so far are explained in detail below.
   2. If shifted to the method of "economic-sphere evaluation axes only" as evaluation axes, distribution becomes unnecessary
      - However, when group members' contribution cannot be evaluated directly from the economic sphere, adopt **the method of separating "group evaluation axis" and "economic-sphere evaluation axis"**
      - There are "React development" and "development of OSS as a whole," and when contributing to React, evaluation axes basically evaluate only direct contribution
-     - Therefore, for now React contribution is directed to the "React development" side, and organized as a path that affects "development of OSS as a whole" as ripple effect
 
 - Explanation
   - When a group contributes to another evaluation axis B and distributes B's points to group members, contribution to the "group evaluation axis" can be used as an indicator to decide distribution ratio
@@ -1822,10 +1806,8 @@ The disadvantages and concerns summarized so far are explained in detail below.
 
 - Conclusion
   1. Task reporting for goods without listing is unnecessary
-  2. When there is listing, it is not that one is performing and registering listed tasks, but merely registering listing
-     - Obligation to register performed tasks individually on the freeism app is not imposed
-     - In the first place, operation scale of finding all performed tasks oneself and loading them comprehensively on the app continuously is unlikely
-     - So mechanisms that work without saving should be considered
+  2. In the first place, a design that registers all performed tasks is not realistic
+     - So the mechanism should work even without saving them
 
 **Method to realize insurance mechanisms**
 
@@ -1835,7 +1817,6 @@ The disadvantages and concerns summarized so far are explained in detail below.
 - Conclusion
   1. Use point "transfer mechanism" to transfer small amounts of points monthly to insurance group (company) for operation
      - Realize the same insurance mechanism as now
-  - Provide free to everyone, and allow use of points transferred through insurance only when wanting preferential delivery
 
 **Decline in gratitude and evaluation after benefits become taken for granted**
 
@@ -2008,8 +1989,6 @@ The disadvantages and concerns summarized so far are explained in detail below.
 - Examples of the principal-agent problem
   - **Shareholders (principal) and managers (agent) in companies**
     - Shareholders expect long-term corporate growth, but managers may prioritize short-term profit or make unnecessary investments to raise their own reputation
-  - **Patients (principal) and doctors (agent)**
-    - Doctors should put patients' health first, but may recommend excessive tests and treatment pursuing self-interest
   - **Customers (principal) and real estate agents (agent)**
     - Customers seek better-condition properties, but real estate agents may prioritize self-interest and recommend disadvantageous properties to customers
 
@@ -2099,7 +2078,6 @@ The disadvantages and concerns summarized so far are explained in detail below.
 
 - Causes of dissatisfaction
   1. Distrust of earning methods accompanied by fraud and unfairness easily worsens impression of currency itself
-     - Unfairness recognition arises easily against design where priority rights are hard to obtain except through currency, and that equally induces dissatisfaction easily
   2. Or envy in scenes where competition results are grasped as correlation with ability
 
 - Conclusion
@@ -2132,7 +2110,6 @@ The disadvantages and concerns summarized so far are explained in detail below.
 1. **Because points can be obtained by good acts, criticism of selling goods decreases and purchase becomes possible**
    - In freeism, people doing good acts obtain many points and use those points to gain priority rights, so dissatisfaction should be less likely
    - Money has a bad image because people earning money through fraud and unfair methods exist
-     - And dissatisfaction arises because priority rights are purchased with money, which has a bad image
      - So there were cases where making goods purchasable with money was ethically NG
      - In freeism, if good acts are evaluated and reward can be obtained, goods that did not appear on the market until now will appear
 2. **Acts of envy toward people with funds to obtain goods preferentially become negative evaluation and criticism decreases**
@@ -2165,7 +2142,6 @@ The disadvantages and concerns summarized so far are explained in detail below.
   - In that case, point granting is assumed through SNS linked to the product or arbitrary ID specification
   - The more ID specification per product and external linkage increase, the more concern arises that one account must bear external linkage with many services
   - Some points will inevitably be unobtainable because of lack of linkage
-  - What means can be taken while keeping IDs consistent?
 
 - Current ideas
   1. Create a dedicated service that consolidates accounts
@@ -2351,7 +2327,7 @@ The [Accounts v0.1 specification](https://github.com/yuichisugio/freeism/blob/ma
 
 - Why it is needed
   1. Because the same user may have different user IDs on each service, a mechanism is needed to link the user ID uploaded when contributing within that service with a freeism account and obtain points for that contribution
-  2. When people work across different systems, they use different identifiers. Even within the same system, they may use different email addresses when committing to a Git repository, for example. To analyze people's activity properly, these identities must be unified. Even a very simple metric such as how many people collaborated on a Git repository requires this unified identity information; otherwise, metric accuracy is impaired
+  2. When people work across different systems, they use different identifiers. Even within the same system, they may use different email addresses when committing to a Git repository, for example. To analyze people's activity properly, these identities must be unified.
 
 - Implementation methods
   1. Identify the same person by matching user IDs
@@ -2459,9 +2435,7 @@ Client services such as Points use Accounts information according to that specif
   - Simple and transparent even when OAuth is unavailable; viewers can follow and verify themselves
 
 - Disadvantages
-  1.  (Resolvable) Verification is cumbersome
-      - (1) The freeism app and (2) the profile URL must be opened
-        ↑ This can be reduced to a single step by setting a GitHub URL directly on the freeism app instead of a profile-service URL
+  1.  Verification is cumbersome
   2.  Both A and B must be edited
   3.  Implementation is somewhat difficult
       - A screen for viewing other people's profiles must be created
@@ -2626,6 +2600,9 @@ Client services such as Points use Accounts information according to that specif
 
 - Why compatibility is needed
   1. Without compatibility, motivation remains to stay in an evaluation-axis cluster that switched to a hard-to-accept policy simply because one does not want to lose points obtained in that evaluation-axis cluster
+  2. Avoid reinventing the wheel, that is, repeating the same analysis from the same perspective
+     - Therefore, the group mechanism in freeism documentation v2 (a mechanism that combines multiple evaluation perspectives to issue points) is discontinued
+     - Instead, evaluation moves to a form in which each package is evaluated from one perspective and packages are combined for use
 
 #### All-Group Evaluation Method for Each Task
 
@@ -2639,12 +2616,6 @@ Client services such as Points use Accounts information according to that specif
 
 - Use cases
   1. The basic mechanism of freeism
-
-- Why it is needed
-  1. Methods for giving compatibility were examined extensively in freeism documentation v2. Each had drawbacks, and the conclusion was that analyzing all actions separately for each evaluation axis is best
-     - Repeated analysis from the same perspective must be prevented to avoid reinventing the wheel
-     - Therefore, the group mechanism in freeism documentation v2 (a mechanism that combines multiple evaluation perspectives to issue points) is discontinued
-     - Instead, evaluation moves to a form in which each package is evaluated from one perspective and packages are combined for use
 
 #### Exchange-Rate Mechanism
 
@@ -2669,9 +2640,6 @@ Client services such as Points use Accounts information according to that specif
 
 - Use cases
   1. When one wants to use different evaluation-axis points
-
-- **Bulk input and confirmation timing**
-  - For bulk exchange or bulk contribution-substitution processing via CSV and similar formats, some operations insert content confirmation **after server-side parsing and consistency checks finish and immediately before final application**, rather than right after upload. Reporting errors for the entire list, not only erroneous rows, can reduce correction cost for participants
 
 - **How to calculate exchange-ratio coefficients**
   1. **Cosine similarity of vectors**
@@ -2800,7 +2768,7 @@ Client services such as Points use Accounts information according to that specif
 
 - Negative balance and transfer
   - Even when holdings fall below zero due to negative evaluation and similar causes (negative ledger), rules may allow further subtraction (accumulation toward greater negativity)
-  - However, when in a negative-ledger state, **do not transfer points to others** (because transfer is effectively movement of credit, prevent sending from participants without sufficient balance)
+  - However, when in a negative-ledger state, **do not transfer points to others**
 
 ### Purchase-Method Mechanism
 
@@ -2852,7 +2820,6 @@ Client services such as Points use Accounts information according to that specif
 
 - **Positioning**
   - Auction is one of the basic purchase methods when allocating limited goods through competition with evaluation-axis points
-  - "Buy-it-now price" may be used together with auction as a special exit that allows acquisition without spending time
 
 - **Multi-unit**
   - Sales slots for multiple units and multiple people
@@ -2893,8 +2860,6 @@ Client services such as Points use Accounts information according to that specif
   - **Example of the idea**
     - When there are winning slots and ties are broken by bid time on a first-come basis
     - Bid at an amount increased by the point unit of the specified evaluation axis
-  - **Example of order**
-    - When there are 3 winning slots and bid order a→b→c all bid the same amount 0, priority remains a→b→c; when d bids with an increase of 1 unit, c at the end may drop out of the slots, and priority may become, for example, d→a→b
   - For automatic bidding as well, if holdings are insufficient at confirmation, treat it equivalently to roll-up, and such cases can also be recorded in trust records as above
 
 - **Extensions to bidding methods**
@@ -3028,8 +2993,6 @@ Client services such as Points use Accounts information according to that specif
     - For convenience, select a package and configure bidding to be possible by combining each evaluation-axis point included in that package
     - Points are not created per package
     - Points are created per evaluation axis
-  - Example
-    - "Development of the entire OSS industry" is a package name, and multiple evaluation axes are inside
 
 ### Contribution-Calculation Mechanism
 
@@ -5064,10 +5027,6 @@ A society in which everyone can live a highly satisfying life even if they stumb
    - Mechanisms
      1. Homogeneity of goods
         - Through designs that can be freely forked and improved interoperability, we want to increase similar goods so that they can compete
-        - Even if the company name changes, process and display the old label so switching remains easy while preserving status quo bias
-        - Even if evaluation axes are swapped behind the scenes, make the surface appear like an update of the same brand
-        - Use AI processing to shift toward preferred appearances, making immediate switching easier when prices degrade
-        - Shift toward designs that do not require secondary-use permission
      2. Complete information
         - Use designs in which openness is advantageous and evaluation axes in which making decisions rationally is advantageous
      3. Many economic agents
@@ -6449,7 +6408,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
    - References
      - [https://github.com/sboysel/open-source-funding-toolkit](https://github.com/sboysel/open-source-funding-toolkit)
    - Explanation
-     - A toolkit for visualizing an organization's OSS investment and actual contribution, from a research team
+     - A toolkit for visualizing an organization's OSS investment and actual contribution
 10. A project that visualizes contribution in the Drupal development team's projects
     - References
       - [Drupal](https://www.drupal.org/)
@@ -6558,7 +6517,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - Requires consent to YouTube searching for similarity to the applicant using biometric technology, and identity verification with a photo ID and a short selfie video
 14. Vector similarity
     - Explanation
-      - An approach that vectorizes text and the like and calculates closeness with cosine similarity and similar measures
+      - Vectorizes text and calculates similarity
 15. Perceptual hash
     - References
       - [aHash](http://www.hackerfactor.com/blog/index.php?/archives/432-Looks-Like-It.html)
@@ -6921,7 +6880,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
     - References
       - [https://forbesjapan.com/articles/detail/66450](https://forbesjapan.com/articles/detail/66450)
     - Explanation
-      - SEON Technologies, whose CEO is Kadar, is tackling this problem with an integrated fraud management service that eliminates fake accounts on various platforms such as banks, e-commerce, and games
+      - SEON Technologies, whose CEO is Tamas Kadar, is tackling this problem with an integrated fraud management service that eliminates fake accounts on various platforms such as banks, e-commerce, and games
       - SEON's software, built in response to fraud damage, collects vast amounts of data from SNS and IP address activity and extracts suspicious accounts and behavior
 
 70. pixiv's generative AI detection mechanism
@@ -6967,7 +6926,6 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - Of course, judgment criteria also change depending on the degree of training
       - The approach in the paper below is thought to be applicable to hallucination evaluation
       - On the Origin of Hallucinations in Conversational Models: Is it the Datasets or the Models?
-      - See deepai for the paper page and nishio's post for reactions
       - Humans also lie. For example, the NAIST paper listed under "References" takes up detection of "human lies"
 
 75. Models that measure similarity of scientific papers
@@ -7213,7 +7171,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
        - [https://pecenter.jimdofree.com/%E5%8F%82%E5%8A%A0%E5%9E%8B%E8%A9%95%E4%BE%A1%E3%81%A8%E3%81%AF/most-significant-change/](https://pecenter.jimdofree.com/%E5%8F%82%E5%8A%A0%E5%9E%8B%E8%A9%95%E4%BE%A1%E3%81%A8%E3%81%AF/most-significant-change/)
      - Explanation
        - MSC (Most Significant Change) is a participatory qualitative evaluation method used by NGOs in Europe and the United States
-       - It was devised by Dr. Rick Davies in the 1990s. In Japan, the Participatory Evaluation Center is working to spread it, and it has been adopted for evaluations by organizations such as the Japan NPO Center (earthquake recovery projects), the Ministry of the Environment (ESD projects), and the Toyota Foundation (regional revitalization projects)
+       - It was devised by Dr. Rick Davies in the 1990s. In Japan, the Participatory Evaluation Center (参加型評価センター) is working to spread it, and it has been adopted for evaluations by organizations such as the Japan NPO Center (earthquake recovery projects), the Ministry of the Environment (ESD projects), and the Toyota Foundation (regional revitalization projects)
 
 114. Social physics
      - Explanation
@@ -7470,7 +7428,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
      - References
        - [https://wisdom.nec.com/ja/feature/government/2022102401/index.html](https://wisdom.nec.com/ja/feature/government/2022102401/index.html)
      - Explanation
-       - NEC's AI solution for causal analysis, "causal analysis," visualizes the relationship between causes and effects, and is also offered for the public sector
+       - NEC's AI solution for causal analysis, "causal analysis," visualizes the relationship between causes and effects
        - causal analysis has various uses; within NEC, it is used in efforts to improve employee engagement
 
 154. An easy-to-understand text on causal inference
@@ -7639,7 +7597,6 @@ A society in which everyone can live a highly satisfying life even if they stumb
      - Explanation
        - Calculation of evaluation-axis points
        - SocialDog introduced GitClear's "Diff Delta," which quantifies meaningful changes, as a development productivity metric
-       - An introduction tweet can also be referenced
 
 178. "Disruptiveness" of scientific papers and patents measured by citation patterns
      - References
@@ -7813,7 +7770,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - [https://www.rjlwh.com.cn/Department/27.html](https://www.rjlwh.com.cn/Department/27.html)
       - [https://tamakino.hatenablog.com/entry/2023/08/24/080000](https://tamakino.hatenablog.com/entry/2023/08/24/080000)
     - Explanation
-      - For example, two institutions, 零唯一思 and the brain disease center of Ruijin Hospital, are researching how to convert human emotions into digital data by sensing the human brain and processing the results with AI
+      - For example, two institutions, 零唯一思 (EmotionHelper) and the brain disease center of Ruijin Hospital, are researching how to convert human emotions into digital data by sensing the human brain and processing the results with AI
       - Ruijin Hospital is a hospital affiliated with [Shanghai Jiao Tong University](https://d.hatena.ne.jp/keyword/%BE%E5%B3%A4%B8%F2%C4%CC%C2%E7%B3%D8) and is purely a research institution, not a company
 25. Mappiness
     - References
@@ -8714,7 +8671,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - Explanation
         - Developed by a research group at Tsinghua University. Lip language can be decoded with a neural network. It reportedly works by analyzing the movement of lip muscles. Applications such as support for people with disabilities and human-machine interfaces are expected
         - The challenge of "reading lip movement under a mask" is being tackled by multiple research groups
-        - There is also an approach that reads lips by analyzing radar signals and Wi-Fi signals with deep learning. It is a solution from a different angle than the research introduced in the tweet above
+        - As separate research, there is also an approach that reads lips by analyzing radar signals and Wi-Fi signals with deep learning
 
 136.  Echocardiogram of the heart
       - References
@@ -8761,7 +8718,6 @@ A society in which everyone can live a highly satisfying life even if they stumb
 142.  Obesity measurement method
       - References
         - [https://nature.com/articles/s41598-023-30434-0](https://nature.com/articles/s41598-023-30434-0)
-        - [https://twitter.com/AIBoom_net/status/1630433286907629568](https://twitter.com/AIBoom_net/status/1630433286907629568)
       - Explanation
         - A new obesity measurement method to replace BMI — 3D scan + AI
         - From _Nature Scientific Reports_. Technology was announced that three-dimensionally measures the human body and classifies obesity categories with machine learning. It is said to be superior to BMI, which measures obesity with weight and height alone
