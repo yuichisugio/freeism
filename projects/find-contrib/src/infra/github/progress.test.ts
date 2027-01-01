@@ -34,12 +34,12 @@ describe("isCovered", () => {
 describe("startRead", () => {
   const now = "2027-01-05T00:00:00.000Z";
 
-  it("初めてなら、期間の最初の月から読む", () => {
+  it("初めてなら、更新は期間の最初の月、コミットはその31日前から読む", () => {
     expect(startRead(undefined, "2026-11", now)).toMatchObject({
       from: "2026-11",
       readAt: now,
       updatedSince: "2026-10-31T23:00:00Z",
-      committedSince: "2026-11-01T00:00:00Z",
+      committedSince: "2026-10-01T00:00:00Z",
       cursors: {},
     });
   });

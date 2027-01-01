@@ -49,10 +49,10 @@ const add = (pullRequests: FakePullRequest[], scope = vue) =>
         pullRequests,
         // 原文から取り込んだコミットと、PRをマージしたコミット。
         commits: [
-          commit("upstream", "2026-11-02T00:00:00Z", { author: { user: user("evan") } }),
+          commit("upstream", "2026-11-02T00:00:00Z", { authors: [user("evan")] }),
           commit("merge", "2026-11-03T00:00:00Z", {
             parents: { totalCount: 2 },
-            author: { user: user("maintainer") },
+            authors: [user("maintainer")],
           }),
         ],
       }),

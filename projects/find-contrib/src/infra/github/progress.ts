@@ -51,7 +51,7 @@ const HOUR_MS = 60 * 60 * 1000;
 /** 回答を選んだ日時より、更新の日時が1秒古いことがある。 */
 const UPDATE_MARGIN_MS = HOUR_MS;
 /**
- * コミットは、作った日時より後にpushされる。
+ * コミットは、作った日時より後に、pushやマージで既定のブランチへ入る。
  * リリースは、作った日時より後に公開される。
  */
 const DELAY_MARGIN_MS = 31 * 24 * HOUR_MS;
@@ -98,7 +98,7 @@ export function startRead(range: Range | undefined, from: string, now: string): 
     ...common,
     from,
     updatedSince: start && before(start, UPDATE_MARGIN_MS),
-    committedSince: start,
+    committedSince: start && before(start, DELAY_MARGIN_MS),
   };
 }
 
