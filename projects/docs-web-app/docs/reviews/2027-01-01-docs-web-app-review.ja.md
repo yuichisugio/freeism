@@ -4,8 +4,8 @@
 
 **修正が必要な指摘は15件です：C 0・H 1・M 5・L 9。** ほかに、方針の確認が必要なものが3件あります。
 
-15件のうち13件を直しました。H-1、M-1〜M-4、L-1、L-2、L-9は[PR #34](https://github.com/yuichisugio/freeism/pull/34)で公開サイトに反映済みです。L-3〜L-6とL-8は、ブランチ`docs/fix-docs-review-remaining`で直しました。
-M-5は[PR #32](https://github.com/yuichisugio/freeism/pull/32)、[PR #35](https://github.com/yuichisugio/freeism/pull/35)、[PR #36](https://github.com/yuichisugio/freeism/pull/36)でほぼ解消しました。未対応はL-7だけで、アイコンの図柄を決める必要があります。
+15件すべてを直しました。H-1、M-1〜M-4、L-1、L-2、L-9は[PR #34](https://github.com/yuichisugio/freeism/pull/34)で公開サイトに反映済みです。L-3〜L-6とL-8は、[PR #37](https://github.com/yuichisugio/freeism/pull/37)、L-7はブランチ`docs/freeism-audit-fixes`で直しました。
+M-5は[PR #32](https://github.com/yuichisugio/freeism/pull/32)、[PR #35](https://github.com/yuichisugio/freeism/pull/35)、[PR #36](https://github.com/yuichisugio/freeism/pull/36)でほぼ解消し、残りもブランチ`docs/freeism-audit-fixes`で直しました。
 
 公開を止めるべき問題と、認証を迂回できる問題は見つかりませんでした。
 最も影響が大きかったのは H-1 です。4ページのうち3ページで、「Markdown としてコピー」が必ず失敗していました。
@@ -17,14 +17,14 @@ M-5は[PR #32](https://github.com/yuichisugio/freeism/pull/32)、[PR #35](https:
 | M-2 | Accounts仕様書へのリンク6か所が404になる | `freeism.ja.md`、`freeism.en.md` | 修正済み |
 | M-3 | `lint`が必ず失敗し、`lint:fix`が論文名を書き換える | `.textlintrc`、`freeism.ja.md` | 修正済み |
 | M-4 | 言語違いのページの関連付け（hreflang）と共有用画像（og:image）が全ページにない | 共通部品、`blume.config.ts` | 修正済み |
-| M-5 | 英語版の本文が日本語版より古い | `freeism.en.md` | ほぼ解消 |
+| M-5 | 英語版の本文が日本語版より古い | `freeism.en.md` | 修正済み |
 | L-1 | ページ内リンクが切れても、CIとビルドが気付かない | `package.json` | 修正済み |
 | L-2 | 英語のMarkdown版で、「日本語」のリンクが英語版を指す | `canonical-content-source.ts` | 修正済み |
 | L-3 | 箇条書きの記号と字下げが崩れている | `freeism.ja.md`、`freeism.en.md` | 修正済み |
 | L-4 | 外部リンクの切れ・混在・重複がある | `freeism.ja.md`、`freeism.en.md` | 修正済み |
 | L-5 | ノートに旧用語「派生報酬」と、中身のない見出しが残っている | `note.ja.md`、`note.en.md` | 修正済み |
 | L-6 | 「成立させる仕組みのまとめ」の一覧が、実際の見出しと合わない | `freeism.ja.md`、`freeism.en.md` | 修正済み |
-| L-7 | タブのアイコンがBlumeの初期画像のまま | アイコンの追加 | 未対応 |
+| L-7 | タブのアイコンがBlumeの初期画像のまま | アイコンの追加 | 修正済み |
 | L-8 | `AGENTS.md`の規約が実際の運用と違い、確認用サイトの手順へ辿れない | `AGENTS.md` | 修正済み |
 | L-9 | 開発サーバーの起動中に、本文の編集が画面へ反映されない | `canonical-content-source.ts` | 修正済み |
 
@@ -174,9 +174,9 @@ ogGenerated={true}
 
 ### M-5 英語版の本文が日本語版より古い
 
-**状態：ほぼ解消。** [PR #32](https://github.com/yuichisugio/freeism/pull/32)で、冒頭の図の手順16を含む仕様・流れ・用語が日本語版とそろいました。[PR #35](https://github.com/yuichisugio/freeism/pull/35)で、「参考にしたいこと」の章の差も直りました。[PR #36](https://github.com/yuichisugio/freeism/pull/36)で、英語版だけにあった補足も整理されました。見出しの数と階層も一致しています（155個）。
+**状態：修正済み。** [PR #32](https://github.com/yuichisugio/freeism/pull/32)で、冒頭の図の手順16を含む仕様・流れ・用語が日本語版とそろいました。[PR #35](https://github.com/yuichisugio/freeism/pull/35)で、「参考にしたいこと」の章の差も直りました。[PR #36](https://github.com/yuichisugio/freeism/pull/36)で、英語版だけにあった補足も整理されました。見出しの数と階層も一致しています（155個）。
 
-**残っていること。** [英語4019、4082、4084、4085行](../../src/freeism.en.md#L4019)の「家計研」が日本語のままです。
+最後まで日本語のままだった4か所の「家計研」は、正しい名前の「東北活性化研究センター」（Tohoku Regional Advancement Center）に直しました。
 
 ### L-1 ページ内リンクが切れても、CIとビルドが気付かない
 
@@ -261,9 +261,11 @@ ogGenerated={true}
 
 ### L-7 タブのアイコンがBlumeの初期画像のまま
 
-**どの操作で起きるか。** 読者がDocsを開くと、ブラウザのタブにBlumeのアイコンが出ます。Freeismのほかのサービスは、それぞれ独自のアイコンを持っています。
+**状態：修正済み。**
 
-**最小の修正。** `projects/docs-web-app/public/favicon.svg`を置きます。Blumeが自動で見つけるので、設定は要りません。図柄は決めていただく必要があります。
+**どの操作で起きるか。** 読者がDocsを開くと、ブラウザのタブにBlumeのアイコンが出ていました。Freeismのほかのサービスは、それぞれ独自のアイコンを持っています。
+
+**行った修正。** [favicon.svg](../../public/favicon.svg)を置きました。Blumeが自動で見つけるので、設定は要りません。図柄は、Accounts・Markets・Points・find-contribと同じ「頭文字と黄色い点」の形で、文字は「D」です。
 
 ### L-8 `AGENTS.md`の規約が実際と違い、確認用サイトの手順へ辿れない
 

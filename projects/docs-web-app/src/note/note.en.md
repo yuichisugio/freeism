@@ -43,7 +43,7 @@
     Supply -->|"<div style='text-align: left;'><b>Supply side → Demand side</b><br/>7 Provide goods</div>"| Demand
 
     %% App → Demand side
-    Platform -->|"<div style='text-align: left;'><b>App → Demand side</b><br/>5 Consume points for the bid amount</div>"| Demand
+    Platform -->|"<div style='text-align: left;'><b>App → Demand side</b><br/>5 Consume points for the winning price</div>"| Demand
 
     %% App → Supply side
     Platform -->|"<div style='text-align: left;'><b>App → Supply side</b><br/>6 Share winner information<br/>12 Award points</div>"| Supply
@@ -150,6 +150,10 @@ flowchart LR
 ```
 
 ## How contribution scores are calculated
+
+- Description
+  - Numbers on arrows are proportions out of 10
+  - On arrows to an official package, they are the proportion of received points that is distributed
 
 ```mermaid
   flowchart TB

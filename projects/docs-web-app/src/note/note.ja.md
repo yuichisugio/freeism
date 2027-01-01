@@ -43,7 +43,7 @@
     Supply -->|"<div style='text-align: left;'><b>供給者 → 需要者</b><br/>7 商品の提供</div>"| Demand
 
     %% アプリ → 需要者
-    Platform -->|"<div style='text-align: left;'><b>アプリ → 需要者</b><br/>5 入札額のポイント消費</div>"| Demand
+    Platform -->|"<div style='text-align: left;'><b>アプリ → 需要者</b><br/>5 落札価格のポイント消費</div>"| Demand
 
     %% アプリ → 供給者
     Platform -->|"<div style='text-align: left;'><b>アプリ → 供給者</b><br/>6 落札者の情報伝達<br/>12 ポイントの付与</div>"| Supply
@@ -152,6 +152,10 @@ flowchart LR
 ```
 
 ## 貢献度の算出の仕組み
+
+- 説明
+  - 矢印の数字は、10 を全体とした割合を表す
+  - 公式パッケージへの矢印では、受け取ったポイントのうち分配する割合を表す
 
 ```mermaid
   flowchart TB

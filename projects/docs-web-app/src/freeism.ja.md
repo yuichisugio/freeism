@@ -38,7 +38,7 @@
       - [「感情＆思想」関連のメリット](#感情思想関連のメリット)
     - [メリットを詳しく](#メリットを詳しく)
       - [「公開＆共有」関連のメリット](#公開共有関連のメリット-1)
-      - [「削減」関連のメリット](#削減関連のメリット)
+      - [「時間・労力・費用を削減」関連のメリット](#時間労力費用を削減関連のメリット-1)
       - [「社会の仕組み改善」関連のメリット](#社会の仕組み改善関連のメリット-1)
       - [「感情＆思想」関連のメリット](#感情思想関連のメリット-1)
   - [無料主義のデメリット・懸念点](#無料主義のデメリット懸念点)
@@ -569,7 +569,7 @@ flowchart TB
 
 6. **供給者**
    - 商品やサービスなど、価値の提供を行う役割のこと
-   - 無料主義アプリに出品し、評価後に評価軸ポイントの付与を受ける側
+   - （必要に応じて）無料主義アプリに出品し、評価後に評価軸ポイントの付与を受ける側
 
 7. **需要者**
    - 供給される商品やサービスを受け取る側の役割のこと
@@ -641,7 +641,7 @@ flowchart TB
 
 24. **汎用的な法律**
     - 評価軸の評価を法律として使用する考え方
-    - 評価軸でマイナス評価になった場合は罰則・罰金を科す
+    - 過去に評価軸でマイナス評価と判定された行動を行った場合は、罰則・罰金を科す
     - どんな行為が違法かは、評価軸の貢献度合いがマイナスかどうかのみで決まります
     - 例）窃盗でさえ誰にも悪い影響を与えなければ犯罪ではなくなります。でも窃盗によって評価軸の数値がマイナスになる場合は違法になります
     - 悪影響を与えた行動も捕捉して評価する
@@ -660,12 +660,12 @@ flowchart TB
        - 先に無料主義アプリへ実装するタイプ
     2. **需要者が出品するタイプ**
        - 需要者が「特定の貢献をしてくれたら、その見返りとしてポイントを支払う」などの条件で募集するタイプ
-       - ダッチオークション形式
+       - 逆オークション形式
 
 28. **商品を得る方法**
     1. **オークション入札**
     2. **即決価格**
-    3. **保有ポイント総額で優先順位を決める**
+    3. **累計獲得ポイントで優先順位を決める**
     4. **先着順**
     5. **ポイント譲渡**
     6. **抽選**
@@ -701,7 +701,7 @@ flowchart TB
 
 33. **供給側が報酬を得るための方法は主に下記の 2 つ**
     1. 消費者に商品を提供することで、評価軸に貢献すること。その評価軸に貢献したときの報酬
-    2. 消費者に商品を提供して、その提供した 消費者が稼いだ 評価軸ポイントの一部を得る。 商品を提供した消費者が稼いだ 貢献の一部を得る報酬
+    2. 消費者に商品を提供して、その提供先の消費者が稼いだ評価軸ポイントの一部を得る。商品を提供した消費者が稼いだ貢献の一部を得る報酬
 
 ## 無料主義のメリット
 
@@ -710,7 +710,7 @@ flowchart TB
 ### メリットのまとめ
 
 無料主義には、主にこれからご説明するようなメリットがあります。<br>
-詳細については、次の段落で詳しくご説明していきます。
+主なものの詳細については、次の段落で詳しくご説明していきます。
 
 #### 「公開＆共有」関連のメリット
 
@@ -992,13 +992,13 @@ flowchart TB
     - ある商用ソフトウェアに対して、オープンソースの代替品が現れるまでの時間 (Time Till Open Source Alternative, TTOSA) を無料主義ではゼロにできる
     - 参考
       - ある商用ソフトウェアに対して、オープンソースの代替品が現れるまでの時間 (Time Till Open Source Alternative, TTOSA) を考察した記事。平均は約 7 年間で、著者は将来的にソフトウェアのみを売って金儲けをするのは不可能になるだろうと予測している
-      - [https://staltz.com/time-till-open-source-alternative.html](https://t.co/tnCfkKxezF)
+      - [https://staltz.com/time-till-open-source-alternative.html](https://staltz.com/time-till-open-source-alternative.html)
       - [https://twitter.com/mootastic/status/1563876281556824065?s=20&t=XkrUWkrL3XD1Lvk4UubADQ](https://twitter.com/mootastic/status/1563876281556824065?s=20&t=XkrUWkrL3XD1Lvk4UubADQ)
 
 33. **新しい商品やイノベーションが生まれやすくなる**
     - 物価全体が安くなるため、採算が取れて新しい商品の提供やイノベーションが加速される
 
-#### 「削減」関連のメリット
+#### 「時間・労力・費用を削減」関連のメリット
 
 削減できる系のメリットを少し詳しくご説明していきます。
 
@@ -1040,13 +1040,13 @@ flowchart TB
         - 制限したい場合は、マイナス評価にすることで対応する
         - 例）誹謗中傷、嫉妬させるコンテンツ
           - Instagram などでブランド品着用の写真を載せると、閲覧者の比較で幸福度が下がり得る
-          - その場合、幸福度向上の評価軸では成果にカウントしない
+          - その場合、幸福度向上の評価軸ではマイナス評価にする
 
 4. **立法の労力・費用・時間などのコスト削減**
    - 政治家の削減
 
 5. **問題発生から法律を施行するまでのタイムラグの削減**
-   - 「汎用的な法律の仕組み」で、問題発生後にマイナス評価になったら、それが罰になるので施行までのタイムラグが無い
+   - 「汎用的な法律の仕組み」で、問題発生後にマイナス評価になったら、次に同じ行動をしたときから罰の対象になるので、立法を待つタイムラグが無い
 
 6. **効率化できるサービスの利用率が高まり、より効率化できる**
    - 物価やサービス利用料が下がることで、サービスを多く使用できて効率化できる
@@ -1148,8 +1148,8 @@ flowchart TB
 15. **ダンピングでも全体利益を損なわない仕組み**
     - 慈善的な動機で格安販売する飲食店により、周りの飲食店が儲からない問題にも無料主義は対処可能
 
-16. **無料主義では、ぼったくりは存在しない**
-    - 供給者に価格を高くして提供するメリットがない
+16. **無料主義では、ぼったくりが減る**
+    - 基本的には、価格を高くしても供給者の報酬は増えないため、ぼったくるメリットがない
 
 17. **報酬の上限や下限は無い**
     - サービス提供者への報酬に上下限はなく、資本主義では顧客の支払余力から報酬の上限が生じる場合もあるが、対価の支払が不要なので需要と供給に応じて報酬は上下し得る
@@ -1220,7 +1220,7 @@ flowchart TB
     - 博士課程の学生も、指導教員も、査読者も正当な対価が得られる
 
 15. **申請主義の廃止**
-    - 資本主義では、保険などで申請や請求をしないといけない。しなければ保険会社の利益にならないからできるだけ忘れさせるようなインセンティブがある
+    - 資本主義では、保険などで申請や請求をしないといけない。請求されないほうが保険会社の利益になるので、できるだけ忘れさせるようなインセンティブがある
     - 無料主義では、できるだけ消費者の評価軸を達成したほうが自分も対価を得られるから、できるだけ教えたり、サービスの享受が全自動化されていく
 
 16. **〇〇 to earn の仕組みを作れる**
@@ -1271,7 +1271,7 @@ flowchart TB
       - 競合性を持つ準公共財の対応方法も考える
       - 排除性がある場合のみ、評価軸ポイントを使用する
     - **「外部性」**
-      - 「外部性」の解決方法は、後述
+      - 「外部性」の解決方法は、前述の「外部性の内部化」のとおり
 
 24. **中立な報道機関**
     - 無料主義ではスポンサーが消えるため、都合の悪い事実も伝えやすい
@@ -1613,7 +1613,7 @@ flowchart TB
 - 説明
   - 国・街でも X や Facebook のアカウントがある
   - グループの ID 指定方法は、個人と同じで SNS や何かしらの連携方法で OK
-  - 公式の評価軸との紐付けは、Points への初回ログイン後のアカウント設定、または Points の設定画面で行う
+  - 公式パッケージとの紐付けは、Points への初回ログイン後のアカウント設定、または Points の設定画面で行う
 
 **「即決価格」の必要性**
 
@@ -1624,13 +1624,13 @@ flowchart TB
   1. 「即決価格」の必要性はユーザーが決めることだが、オークションせずに済むのは便利なので必要になりそう
 
 - **「即決価格」が必要な理由**
-  - 「譲渡可能ポイント」の場合は、購入価格が供給者の報酬になる
+  - 「落札額が供給者へ譲渡される設定」の場合は、購入価格が供給者の報酬になる
     1. その場合には、供給者が報酬として満足できる価格で購入されるのは問題ない
     2. 需要側もオークションせず、すぐに購入できるのは安心できる
     - よって、両者の考えが一致しているので「即決価格」の設定は問題ない
-  - 「譲渡可能なポイント」ではない場合は、ポイントは供給者の報酬にならず、優先的に得るためだけに使用する
+  - 「落札額が供給者へ譲渡される設定」ではない場合は、ポイントは供給者の報酬にならず、優先的に得るためだけに使用する
     - その為、「即決価格」を使用しても優先的に得るための作業としてオークションで競ることができないため不適切
-    - 無料主義当選率の低い商材で、「譲渡不可ポイント」の場合は「供給側」にも「需要側」にも「即決価格」を使用するメリットは少ない
+    - 無料主義当選率の低い商材で、「落札額が供給者へ譲渡されない設定」の場合は「供給側」にも「需要側」にも「即決価格」を使用するメリットは少ない
     - なので、価格がほぼ変動しない場面のみ即決価格を使用できそう
 
 - 使用場面
@@ -1712,7 +1712,7 @@ flowchart TB
   - 自分の評価履歴や行動様式まで含めて他人に見られるのを避け、必要なときだけ協力関係にある相手だけに見せるといった運用を可能にしたい
 
 - **Points のプロフィール全体を秘匿する選択**
-  - 評価軸別の保有表示だけではなく、アカウント単位で**一覧検索にも出ず、固有URLへの直叩きでも存在を示さない**（例：未取得と同種の応答で秘匿する）ような**プロフィール全体の非公開**
+  - 評価軸別の保有表示だけではなく、アカウント単位で**一覧検索にも出ず、固有URLへの直叩きでも存在を示さない**（例：存在しない場合と同種の応答で秘匿する）ような**プロフィール全体の非公開**
 
 **相互運用性を高めず、独占する問題**
 
@@ -1767,7 +1767,6 @@ flowchart TB
      - ただし、「グループの評価軸」を用意すると管理しやすくなり、評価漏れも抑えられる利点がある
   2. 評価軸として「『経済圏の評価軸』のみ方式」にすると、分配は不要になる
      - でも、グループのメンバーの貢献度を経済圏から直接評価してもらえない場合は、**「『グループの評価軸』と『経済圏の評価軸』を分ける方式」を採用する**
-     - 「React 発展」と「OSS 全体の発展」があり、React へ貢献した場合は、評価軸の基本は直接的な貢献しか評価されない
 
 - 説明
   - グループが別の評価軸 B へ貢献したうえで、B のポイントをグループのメンバーへ配り分けるとき、配分比率を決める指標に「グループの評価軸」の貢献度を使えます
@@ -1962,7 +1961,7 @@ flowchart TB
      - 預ける or 消費 or 消費なし
      - いったんは、「消費」のみ選択可能
   3. 即決価格の扱い
-     - 「即決価格」を認めない評価軸ポイントがパッケージに含まれる場合でも、全体が即決不可とは限らず、「即決価格」を使える評価軸ポイントのみ使用できる
+     - 「即決価格」は、パッケージに含まれるすべての評価軸が「即決価格」を認める場合のみ使用できる
   4. 組み合わせ
      - `一定期間預ける`と`消費`が組み合わされたパッケージでも、それぞれのルールを適用する
 
@@ -2256,7 +2255,7 @@ flowchart TB
 
 - 例
   - 「ある SaaS（A）を開発する企業」と「ある SaaS（A）発展への貢献を評価する評価軸（B）」は別物
-    - （A）が別の評価軸（C）に貢献した場合は、（A）が公式パッケージとして認定している（B）のポイントを持つ人たちで分配する
+    - （A）が別の評価軸（C）に貢献した場合は、（A）の公式パッケージを構成する（B）のポイントを獲得した人たちで分配する
 
 **「個人」と「一般的な評価軸」と「無料主義アプリ」の評価軸**
 
@@ -2696,14 +2695,13 @@ Points などの連携サービスは、この仕様に従って Accounts の情
      - 説明
        - A 評価軸で評価済みのタスクを、「貢献評価を代用する仕組み」で B 評価軸ポイントとして付与できるのは、B が当該タスクの貢献度をまだ評価していない場合に限る<br>制限を置かないと二重評価になり、何度も B 評価軸ポイントを増やせてしまう
      - 例
-       - A 評価軸でタスク C を「貢献評価を代用する仕組み」を使用してポイント付与したい場合に、B 評価軸との類似度を使用して付与する
-       - A 評価軸ポイントを得たタスク C に、その後 A 評価軸が正式な評価を行うことで、「貢献評価を代用する仕組みによるポイント」と「正式な評価によるポイント」の二重付与になる
+       - B 評価軸でタスク C を「貢献評価を代用する仕組み」を使用してポイント付与したい場合に、A 評価軸との類似度を使用して付与する
+       - B 評価軸ポイントを得たタスク C に、その後 B 評価軸が正式な評価を行うことで、「貢献評価を代用する仕組みによるポイント」と「正式な評価によるポイント」の二重付与になる
      - 二重付与を防ぐ方法（当面の仕様）
        1. 貢献度アップロードの「タスクの実行年月」に `年` と `月` の記載を必須とする。日付・時刻の記載は任意
        2. 任意でタスクごとの ID も記載する（例：GitHub の issue_number）
-       3. 「貢献評価を代用する仕組み」の類似度で付与したポイント or 正式な評価しか選べない設計にする
+       3. 付与先の評価軸ごと・評価対象月（UTC の年月）ごとに、「貢献評価を代用する仕組み」の類似度で付与したポイント or 正式な評価のどちらかを選ぶ設計にする
           - 後から何度でも、どの評価軸のポイントでも採用可能で、更新・変更できるようにする
-          - 粒度が粗すぎるが、いったんは実装の簡略化のために年月日などの分け方はしない
      - 満たしたい条件
        1. ポイント付与は、月毎ではなく随時行いたい
        2. 「貢献評価を代用する仕組み」を使用してポイント付与した後に、その評価軸の正式な評価があった場合は、ポイント付与が簡単に行える設計にしたい
@@ -2721,14 +2719,14 @@ Points などの連携サービスは、この仕様に従って Accounts の情
           - タスクごとの分け方だと、評価軸ごとに、どのタスクを評価するか分かれるので無理
           - 年月日をキーにすると、A 評価軸が、本当は 1/24 以前に行われた複数タスクの実行日を 1/25 と偽り、1/25 にポイント付与を集中させる動きが起き得る
             - 結果として 1/25 ばかり A 評価軸を選ぶハックへつながる。そのハックで A 評価軸が人気を集めようとする
-            - それを防ぐためにも、実行日のキーで分けず、類似度 or 正規評価のどちらかしか選択できないようにする
-     - 改善点
-       1. 「類似度のポイント」と「正式評価のポイント」を両立したい
-          - そのため、月ごとのポイント管理で両立しつつ、ハックを防げる設計にしたい
+            - それを防ぐためにも、年月日ではなく年月をキーにして、月ごとに類似度 or 正式な評価のどちらかを選ぶようにする
+     - 月ごとに選ぶ理由
+       1. 「類似度のポイント」と「正式評価のポイント」を両立できる
+          - 月ごとにポイントを管理することで、両立しつつハックを防ぐ
             - 2025-12 までは正式な評価。2026-01〜03 は類似度
           - 貢献度のアップロードも、`実行日の年月`をキーにして、追加があればその年月をキーに更新してもらう
             - タスクごとに評価額をアップロードせず、実行日をまとめて年月単位でアップロードする
-          - 各評価軸の報酬は、年月ごとに、どれかの類似度 or 正式な評価のポイントか選べるようにしたい
+          - 各評価軸の報酬は、年月ごとに、どれかの類似度 or 正式な評価のポイントかを選ぶ
             - UTC の月ごとの実行日を記載してもらう
   3. タスクごとの貢献度の管理が複雑で面倒
      - 説明
@@ -2840,7 +2838,7 @@ Points などの連携サービスは、この仕様に従って Accounts の情
   - 「落札できなかった入札者」の中で、「もっとも入札額が高い人」の中で「入札時期が一番早い」者を「ギリギリ落選者」と呼ぶ
   - 「ギリギリ落選者」よりも「入札日時が**前**の落札者」は、「ギリギリ落選者」と同じ額を支払う
   - 「ギリギリ落選者」よりも「入札日時が**後**の落札者」は、「ギリギリ落選者」の入札額に評価軸が定める最小単位を 1 つだけ加算した額を支払う
-  - 「落札できた人」は、上記に従い決定した**価格**に**統一して**支払う
+  - 「落札できた人」は、上記に従い決定した**価格**を支払う
     - **支払うのは入札額ではない**
   - 補足
     - 「落札できなかった者の最高入札＋最小単位を、全落札者が一律で払う」方式だけにすると、0 ポイント入札で先着した落札者まで最小単位の支払いが生じうるため、入札日時による払い分けを組み合わせる
@@ -2854,7 +2852,7 @@ Points などの連携サービスは、この仕様に従って Accounts の情
 - **落札時の残高不足と信頼記録**
   1. 入札時はロックしない
      - 落札確定時に初めて不足を検証し、足りなければ繰り上げ
-  2. 入札額を保有していない場合は、「ブラックリスト行為」のような不足・不履行カウンタをカウントする
+  2. 支払額を保有していない場合は、「ブラックリスト行為」のような不足・不履行カウンタをカウントする
      - 落札確定後に自分の番になったとき支払額を保有していない状況を、カウントを増やす対象に含める運用・アプリ自動化がある場合のみ
 
 - **同一入札者が複数個（希望購入数）を求める場合の配分**
@@ -2899,8 +2897,8 @@ Points などの連携サービスは、この仕様に従って Accounts の情
      - 必要な理由・使用場面
        - 評価軸ポイントが多い消費者から優先して提供すると、供給側は商品提供を通じて得られる分配ポイントが大きくなりやすい
        - その分配額は、その消費者が稼いだ貢献を経由したポイント分配の仕組みと結びつく
-       - したがって、その人物が保有する評価軸ポイントの総額で優先度を見ると合理的
-       - 分配ポイントが大きい消費者を探す手間を抑えるには、保有総額で並べ替えるのが簡便
+       - したがって、その人物の評価軸ポイントの累計獲得額で優先度を見ると合理的
+       - 分配ポイントが大きい消費者を探す手間を抑えるには、累計獲得額で並べ替えるのが簡便
   7. **それらの組み合わせ**
      - 一定以上の評価軸ポイントを入札した人の中から、抽選
      - 一定以上の評価軸ポイントを入札した人の中から、先着順
@@ -3006,7 +3004,7 @@ Points などの連携サービスは、この仕様に従って Accounts の情
 
 - 概要
   - それぞれの評価軸の評価基準から貢献度を算出して、貢献者にポイントを付与すること
-  - 「貢献検知の仕組み」と「貢献報酬の仕組み」の 2 つの仕組みで構成される
+  - 「貢献検知の仕組み」と「貢献報酬の仕組み」の 2 つの仕組みで構成される。評価軸によっては「代替性の仕組み」も使用する
   - この仕組みのことを「貢献度の算出の仕組み」と呼ぶ
 
 - 再帰的に評価・分配する
@@ -3668,7 +3666,7 @@ evaluation-criteria-s -->|"3"| contributor-u
         14. 未解決 issue の残りの数
         15. 貢献者の合計数
             - 説明
-              - データ品質に関する既知の問題
+              - データ品質に関する既知の問題：多くの貢献者は複数の電子メールを使用しているため、合計数が人為的に増加する可能性がある
 
   5.  ライセンス系
       - 一覧
@@ -3858,7 +3856,7 @@ evaluation-criteria-s -->|"3"| contributor-u
       - 説明
         - 紹介されているサイトや SNS ごとに重みづけして、各サービスで紹介することの重要度を算出
       - 参考
-        - [創文館ウェブ記事（ウェブ上の反響で論文の影響度を示す altmetrics）](https://www.soubun.com/journal/web%E4%B8%8A%E3%81%AE%E5%8F%8D%E9%9F%BF%E3%81%A7%E8%AB%96%E6%96%87%E3%81%AE%E5%BD%B1%E9%9F%BF%E5%BA%A6%E3%82%92%E7%A4%BA%E3%81%99%E3%80%8Caltmetrics%E3%82%AA%E3%83%AB%E3%83%88%E3%83%A1%E3%83%88/)
+        - [創文印刷工業ウェブ記事（ウェブ上の反響で論文の影響度を示す altmetrics）](https://www.soubun.com/journal/web%E4%B8%8A%E3%81%AE%E5%8F%8D%E9%9F%BF%E3%81%A7%E8%AB%96%E6%96%87%E3%81%AE%E5%BD%B1%E9%9F%BF%E5%BA%A6%E3%82%92%E7%A4%BA%E3%81%99%E3%80%8Caltmetrics%E3%82%AA%E3%83%AB%E3%83%88%E3%83%A1%E3%83%88/)
   3.  著者ごとの引用数
       - 説明
         - 各著者の被引用数を分割し、貢献度を測る
@@ -4021,7 +4019,7 @@ evaluation-criteria-s -->|"3"| contributor-u
    - 参考
      - [Better Life Index（OECD）](https://www.oecd.org/en/data/tools/well-being-data-monitor/better-life-index.html)
      - [内閣府 ウェルビーイング関連（PDF）](https://www5.cao.go.jp/keizai2/wellbeing/manzoku/pdf/report06_2.pdf)
-     - [家計研 ライブラリ（PDF）](https://www.kasseiken.jp/pdf/library/guide/23fy-09.pdf)
+     - [東北活性化研究センター「幸福度の定量化に関する調査研究」中間報告書（PDF）](https://www.kasseiken.jp/pdf/library/guide/23fy-09.pdf)
    - 一覧（11 領域）
      1. 所得と富
      2. 住宅
@@ -4037,7 +4035,7 @@ evaluation-criteria-s -->|"3"| contributor-u
 2. 犯罪率
 3. **身体的反応**
    - 心拍数
-     - 加速度センサー
+   - 加速度センサー
 4. 地球幸福度指数（Happy Planet Index）
 5. SDGs
 6. ボランティアの参加者数
@@ -4084,10 +4082,10 @@ evaluation-criteria-s -->|"3"| contributor-u
 46. 困ったときのサポートがある実感度
 47. 豊かな生活の質
 48. 日常生活の満足
-49. 地域福祉指標（家計研ガイド等）
+49. 新潟市の市民の幸福度評価（NPH）の指標（東北活性化研究センターの中間報告書より）
     - 参考
-      - [家計研 プレスリリース（PDF）](http://www.kasseiken.jp/pdf/news/120516_press.pdf)
-      - [家計研](http://www.kasseiken.jp/)
+      - [東北活性化研究センター プレスリリース（PDF）](http://www.kasseiken.jp/pdf/news/120516_press.pdf)
+      - [東北活性化研究センター](http://www.kasseiken.jp/)
     - 一覧
       1. 0〜4 歳児 1000 人当たり死亡者数
       2. 保育所待機児童数
@@ -4506,11 +4504,11 @@ evaluation-criteria-s -->|"3"| contributor-u
     - 評価者には、「すでに答えがわかっている内容（A）」と「まだ分からない内容（B）」の両方を評価してもらう
     - それで、「すでに答えが判明している内容の評価結果」が近い人の「まだ分からない内容（B）」を採用する
   - 例
-    - A のデータ分析をしたら、そのデータ分析をした人にもう 1 つ本当は答えがわかっている B のデータ分析も行ってもらう。 その答えの分かっている B のデータ分析の結果が答えとあっていれば、A のデータ分析もあっているだろう と判断する
+    - B のデータ分析をしたら、そのデータ分析をした人にもう 1 つ本当は答えがわかっている A のデータ分析も行ってもらう。その答えの分かっている A のデータ分析の結果が答えとあっていれば、B のデータ分析もあっているだろうと判断する
 
 - **データ分析の上位の人を「答え」として使う。**
   - 説明
-    - ランダムで、Kaggle などの競プロの上位の人が、同じ対象を分析した結果が正当性が高いと判断する
+    - ランダムで、Kaggle などのデータ分析コンペの上位の人が、同じ対象を分析した結果が正当性が高いと判断する
     - 上の精度の検証を行うまでの、他の人のデータ分析結果と近い場合の報酬決定の基準とする
     - それで上位の人のデータ分析の結果と 評価軸ポイントのデータ分析の算出を行った普通のデータサイエンティストの答えが近いかどうかを判断する
     - 上位のデータサイエンティストが データ分析をして答えを算出するかどうかは完全にランダムで、どのデータサイエンティストが行うかも完全にランダムで行う
@@ -4673,8 +4671,8 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
   1.  パッケージを構成する 1 つ以上の評価軸のそれぞれで、貢献者の保有割合を算出
       - 保有割合は、「その貢献者の累計獲得数」を「評価軸の全体の累計発行額」で割り算して算出
   2.  「`1.`で算出した、それぞれの評価軸の保有割合」と「パッケージを構成する評価軸のそれぞれの構成割合」を掛け算する
-  3.  「`2.`で算出した、それぞれの評価軸の額」を合計する
-  4.  「`3.`で算出した額」と「商材 C に付与された評価軸 A ポイント」を掛け算する
+  3.  「`2.`で算出した、それぞれの評価軸の割合」を合計する
+  4.  「`3.`で算出した割合」と「商材 C に付与された評価軸 A ポイント」を掛け算する
 
 - 保有ポイント・累計獲得・付与履歴の扱い（データ設計の前提）
   - 「公式パッケージの仕組み」の保有割合は**累計獲得ポイント**に基づく
@@ -4764,8 +4762,8 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
   1. 過剰なキャンセルカルチャーが起こらないようにする
 
 - **仕組み**
-  1. 関わる場合はマイナス評価
-     - 関わる場合は、評価軸の評価でマイナス評価にする
+  1. 干渉する形で関わる場合はマイナス評価
+     - 相手に考えを押し付けるなど、干渉する形で関わる場合は、評価軸の評価でマイナス評価にする（商材の提供は含まない）
   2. 表示データの表示分け
      - 自分自身の無料主義アカウントに設定している公式パッケージのデータを、無料主義アプリのパブリック API から取得して、表示内容を出し分ける
      - 他社サービスが、その API から各ユーザーの考え方を取得して、その考え方に合った表示を行う
@@ -4795,7 +4793,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 - 説明
   - 「汎用的な法律」は、評価軸の評価を法律として使用する考え方
   - その考え方を成り立たせるのが「汎用的な法律の仕組み」です
-  - 評価軸でマイナス評価になった場合は罰則・罰金を科す
+  - 過去に評価軸でマイナス評価と判定された行動を行った場合は、罰則・罰金を科す
   - どんな行為が違法かは、評価軸の貢献度合いがマイナスかどうかで決まります
   - 行為ごとに法律を定めないため、「汎用的な法律」と呼んでいます
 
@@ -5052,11 +5050,11 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
    - 説明
      - 消防署や警察など需要が低くても維持するための固定報酬を付与する
      - 評価してくれる人たちが多く住む場所ほど質が高まる
-9. 派生検知の評価軸
+9. 参考検知の評価軸
    - 説明
      1. 商材（A）が、どの商材（B）を参考にしているか第三者が調査・報告する作業を評価する評価軸
    - 必要な理由
-     - この「派生検知の評価軸」と自身の評価軸の交換比率を高めないと、優先的に参考を検知して貰えない。調査が後回しにされる
+     - この「参考検知の評価軸」と自身の評価軸の交換比率を高めないと、優先的に参考を検知して貰えない。調査が後回しにされる
      - なので、ちゃんとこの評価軸ポイントとの交換比率を高くするインセンティブを作れる
 10. 町の発展
     - 説明
@@ -5628,7 +5626,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
      - Fediverse 的設計により、全員が協力して求人 OSS を作る状態にしたい
 
 - **問題点**
-  1. 会社を、どうやって会社に属していると判定するのか
+  1. 利用者が会社に属していることを、どうやって判定するのか
      - →どちらも編集できるなら会社に属していると認定する「相互リンク」に似た方法で解決。HP に記載の情報
   2. 相互運用性の実装方法
      - Bluesky を参考にしたい
@@ -5671,13 +5669,12 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 - **メモ**
   1. メールやり取りで済むので、以下のような機能は不要
-     - 求職者の情報入力
      - 応募管理機能
      - メッセージ機能
   2. 日程調整もすべて安い or 無料ツールがある
      - [https://workspace.google.com/intl/ja/resources/appointment-scheduling/](https://workspace.google.com/intl/ja/resources/appointment-scheduling/)
      - [https://timerex.net/](https://timerex.net/)
-  3. 求職者の情報登録も不要
+  3. 応募だけなら、求職者の情報登録は不要
      - 埋め込みページからの応募も可能
 
 - **求人サービスの機能**
@@ -5694,16 +5691,16 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
     6. 求人の確認画面
     7. 応募ボタン
        - 応募ボタンを押せば、メールとテンプレ文章が立ち上がる
+    8. 求人記載と異なる内容の場合の報告機能
+       - 応募後に、求人の記載と異なる部分があれば、コメントを入れて指摘できるようにする
+       - 乖離度合いを 5 段階評価できるようにして、その乖離指数を求人に表示する
   - 求人掲載の企業
     1. スカウト画面
        - 「職種・業界」を選択すると、一覧が表示される
-    2. 求人記載と異なる内容の場合の報告機能
-       - 応募後に、求人の記載と異なる部分があれば、コメントを入れて指摘できるようにする
-       - 乖離度合いを 5 段階評価できるようにして、その乖離指数を求人に表示する
-    3. 年収の記載分け
+    2. 年収の記載分け
        - 「固定残業代を含む年収」と「固定残業代を含まない年収」の表示を分けて記載を必須にする
-    4. 福利厚生の詳細
-    5. 「想定年収」の記載 NG
+    3. 福利厚生の詳細
+    4. 「想定年収」の記載 NG
        - 想定年収と乖離した年収を内定後や面接で提示される場合がある
 
 #### 許可が不要な社会
@@ -5743,8 +5740,8 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
   1. まずは、fediverse 的設計を普及させるために必要なライブラリを作りたい
   2. 2 段階のライブラリを作る
      1. すべてのサービスに適応できる fediverse 的設計の基盤になるライブラリ
+        - 参考）ActivityPub など
      2. 各サービスの種類に特化した fediverse 的設計になるライブラリ
-        - 例）ActivityPub など
 
 - **「Fediverse 的社会」で実現したいこと**
   1. 移行が簡単な社会
@@ -5906,7 +5903,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
   - プルリク
 
 - 解消したい問題
-  1. 「死活問題の少数派」に複数票を投票したい
+  1. 「死活問題の少数派」が複数票を投票できるようにしたい
      - 「関心の薄い多数派」と「死活問題の少数派」で、多数派の意見に従う現在
      - 一人一票ではなく、複数票の中から強く賛同する場合は複数票を投じたい
   2. 政治以外でも、SNS の「いいね」などにも適用
@@ -6246,7 +6243,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
   1.  幽霊会員を放置することがマイナス評価になる
   2.  解約ボタンが 1 番目立つところにあり、ボタン 1 つで解約できる
   3.  **マーケティングの評価軸**
-      - 依存症、幽霊会員、プラットフォーム寡占、コンプレックス広告、薬事法、倫理などの判断軸で正しいマーケティングか判定する
+      - 依存症、幽霊会員、プラットフォーム寡占、コンプレックス広告、薬機法、倫理などの判断軸で正しいマーケティングか判定する
 
 - **詐欺や営業電話がなくなる社会を作りたい**
   - 詐欺では、フィッシングメール、偽ブランド、オレオレ詐欺、マケプレ偽物、etc
@@ -6429,7 +6426,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 17. GitHub Sponsors
     - 説明
       - 特定の貢献者をスポンサーとして支援する仕組み
-      - プロジェクト全体ではなく個人に対して直接的な資金を提供
+      - プロジェクト全体ではなく個人の開発者や組織に対して直接的な資金を提供
 18. Gnosis Safe
     - 説明
       - 透明な報酬分配ツール
@@ -6483,7 +6480,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
       - SBOM（Software Bill of Materials）により依存パッケージの一覧・バージョン・ライセンス等を管理し、供給網リスクへ対処する前提を整えます
 12. クラスタリング
     - 参考
-      - [https://m1-2024-tttc.netlify.app/%e3%82%af%e3%83%a9%e3%82%b9%e3%82%bf%e6%95%b020/](https://t.co/LaU81QpBGI)
+      - [M-1グランプリ2024をAIで分析してみた](https://note.com/nasukas/n/n6d8afdfa34ca)
     - 説明
       - ネットワークやデータを類似性に基づいてまとめる手法や、関連する指標（例: クラスタ係数）を扱う文脈へのリンクです
 13. YouTube - 類似性検出 - Likeness Detection
@@ -6517,7 +6514,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 17. Ocean Marketplace（データマーケットプレイス）
     - 参考
-      - [Ocean Marketplace](https://market.oceanprotocol.com/)
+      - [Ocean Marketplace](https://oceanprotocol.com/faq)
       - [https://note.com/rshibato/n/ncd17e33c5e4a](https://note.com/rshibato/n/ncd17e33c5e4a)
     - 説明
       - データマーケットプレイスで収益化
@@ -6579,7 +6576,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 26. データ版 Kaggle
     - 参考
-      - [https://https-deeplearning-ai.github.io/data-centric-comp/](https://t.co/9Z8LEt888O)
+      - [https://https-deeplearning-ai.github.io/data-centric-comp/](https://https-deeplearning-ai.github.io/data-centric-comp/)
 
 27. iNaturalist、eBird、ResearchKit
     - 参考
@@ -6975,7 +6972,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 89. SHA256 で作者の証明
     - 参考
-      - [https://tsumuri.moe/note/article/000156](https://tsumuri.moe/note/article/000156)
+      - [https://tsumuri.moe/note/article/000156（アーカイブ）](https://web.archive.org/web/20230117222906/https://tsumuri.moe/note/article/000156)
     - 説明
       - これは私が記事をパクられた際に使えるものであり、私がコピーしていない証拠にはなりません
 
@@ -6991,7 +6988,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 92. 官民データ共有のあり方に関する調査
     - 参考
-      - [https://jpo.go.jp/resources/report/sonota/service/document/index/2022hokokusho.pdf](https://jpo.go.jp/resources/report/sonota/service/document/index/2022hokokusho.pdf)
+      - [https://www.jpo.go.jp/resources/report/sonota/service/document/index/2022hokokusho.pdf](https://www.jpo.go.jp/resources/report/sonota/service/document/index/2022hokokusho.pdf)
       - [https://twitter.com/hayataka88/status/1719719488789287350](https://twitter.com/hayataka88/status/1719719488789287350)
     - 説明
       - この調査報告書、特許情報活用に関する課題やアイデアが詰まっていて良いですね
@@ -7000,7 +6997,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 93. 特許情報分析・可視化
     - 参考
-      - [https://asahi-kasei.com/jp/ir/library/asahikasei-report/pdf/23jp.pdf](https://asahi-kasei.com/jp/ir/library/asahikasei-report/pdf/23jp.pdf)
+      - [https://www.asahi-kasei.com/jp/ir/library/asahikasei-report/pdf/23jp.pdf](https://www.asahi-kasei.com/jp/ir/library/asahikasei-report/pdf/23jp.pdf)
       - [https://twitter.com/hayataka88/status/1716288794683744368](https://twitter.com/hayataka88/status/1716288794683744368)
     - 説明
       - 旭化成の統合報告書で公開している特許情報分析・可視化の事例
@@ -7020,7 +7017,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
     - 説明
       - Spotify が新たな近似最近傍探索ライブラリ「Voyager」を OSS として出したらしい
       - 最近隣検索の技術は、商品の推薦や地図上の場所の検索など、様々なアイテムの間の類似性を高速に見つけ出すために非常に有用であると広く認識されています
-      - Voyager のもっとも魅力的な部分は、その基盤となる「HNSW（Hierarchical Navigable Small Worlds）」という新しい技術です
+      - Voyager のもっとも魅力的な部分は、その基盤となる「HNSW（Hierarchical Navigable Small Worlds）」という技術です
 
 96. 特許情報可視化
     - 参考
@@ -7094,7 +7091,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 105. ERC-2981（NFT ロイヤリティ標準）
      - 説明
-       - 二次流通売上の一定％を作者に自動送金。ただし単一アドレスしか指定できず、複数分割には拡張実装が必要
+       - 二次流通売上の一定％を作者に支払うために、受取先と金額を示す標準。送金は自動ではなく、対応する販売所が行う。ただし単一アドレスしか指定できず、複数分割には拡張実装が必要
 
 106. Royalty Management Token-Level Smart Contract(RM-TLSC)
 
@@ -7215,7 +7212,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 123. バオバブ（Baobab）
      - 参考
-       - [https://ssir-j.org/what-is-the-social-value-of-an-enterprise-environment-for-everyone-to-work-their-way/](https://ssir-j.org/what-is-the-social-value-of-an-enterprise-environment-for-everyone-to-work-their-way/)
+       - [https://ssir-j.org/what_is_the_social_value_of_an_enterprise_environment_for_everyone_to_work_their_way/（アーカイブ）](https://web.archive.org/web/20231209074211/https://ssir-j.org/what_is_the_social_value_of_an_enterprise_environment_for_everyone_to_work_their_way/)
      - 説明
        - バオバブ（Baobab）のアノテーション事業を、無料主義でデータ分析を第三者が行うときの参考にしたい
 
@@ -7231,7 +7228,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 126. datagusto
      - 参考
-       - [datagusto（データグスト）](https://lp.datagusto.jp/#top)
+       - [datagusto（データグスト）](https://datagusto.ai/)
        - [https://signal.diamond.jp/articles/-/1324](https://signal.diamond.jp/articles/-/1324)
      - 説明
        - 誰もが高度なデータ分析を実現できる「datagusto」
@@ -7275,7 +7272,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 133. pol.is
      - 参考
-       - [http://pol.is](https://t.co/H9orfAwMBa)
+       - [https://pol.is/](https://pol.is/)
        - [https://docs.google.com/document/d/1i4rPj1qlvV9RhfP9jwaI_ESEMZ-7tvBLbftDdOmEWWk/edit](https://docs.google.com/document/d/1i4rPj1qlvV9RhfP9jwaI_ESEMZ-7tvBLbftDdOmEWWk/edit)
      - 説明
        - エンドユーザーはグラフを見て判断しません
@@ -7402,7 +7399,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 154. 因果推論の分かりやすいテキスト
      - 参考
-       - [https://speakerdeck.com/s1ok69oo/tong-ji-de-yin-guo-tui-lun-noli-lun-toshi-zhuang-qian-zai-de-jie-guo-bian-shu-nowaku-zu-mi?slide=5](https://speakerdeck.com/s1ok69oo/tong-ji-de-yin-guo-tui-lun-noli-lun-toshi-zhuang-qian-zai-de-jie-guo-bian-shu-nowaku-zu-mi?slide=5)
+       - [https://speakerdeck.com/s1ok69oo/tong-ji-de-yin-guo-tui-lun-noli-lun-toshi-zhuang-qian-zai-de-jie-guo-bian-shu-nowaku-zu-mi（アーカイブ）](https://web.archive.org/web/20251016110506/https://speakerdeck.com/s1ok69oo/tong-ji-de-yin-guo-tui-lun-noli-lun-toshi-zhuang-qian-zai-de-jie-guo-bian-shu-nowaku-zu-mi)
      - 説明
        - SpeakerDeck 上のスライドです
 
@@ -7415,7 +7412,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 156. 反実仮想シミュレーション
      - 参考
-       - [https://osf.io/preprints/socarxiv/wma6p/](https://t.co/6l9mfHAosk)
+       - [https://osf.io/preprints/socarxiv/wma6p/](https://osf.io/preprints/socarxiv/wma6p/)
        - [https://twitter.com/mixingale/status/1597911590334234625](https://twitter.com/mixingale/status/1597911590334234625)
      - 説明
        - 反実仮想シミュレーションを使っている
@@ -7518,7 +7515,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 173. AttestationStation
      - 参考
-       - [https://dev.optimism.io/making-blockchains-human-friendly/](https://dev.optimism.io/making-blockchains-human-friendly/)
+       - [https://optimism.io/blog/making-blockchains-human-friendly](https://optimism.io/blog/making-blockchains-human-friendly)
        - [https://twitter.com/0xtkgshn/status/1603642990521729024](https://twitter.com/0xtkgshn/status/1603642990521729024)
 
 174. GiveWell.org
@@ -7532,7 +7529,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
        - [https://twitter.com/0xtkgshn/status/1607122969087676418](https://twitter.com/0xtkgshn/status/1607122969087676418)
        - [https://knskito.com/2018/08/21/%E3%80%8C%E3%83%94%E3%82%A2%E4%BA%88%E6%B8%AC%E6%B3%95%E3%80%8D%E3%81%AF%E3%81%BE%E3%81%95%E3%81%AB%E5%88%86%E6%95%A3%E5%9E%8B%E3%82%AA%E3%83%A9%E3%82%AF%E3%83%AB%E7%94%A8%E3%81%AE%E3%83%A1%E3%82%AB/](https://knskito.com/2018/08/21/%E3%80%8C%E3%83%94%E3%82%A2%E4%BA%88%E6%B8%AC%E6%B3%95%E3%80%8D%E3%81%AF%E3%81%BE%E3%81%95%E3%81%AB%E5%88%86%E6%95%A3%E5%9E%8B%E3%82%AA%E3%83%A9%E3%82%AF%E3%83%AB%E7%94%A8%E3%81%AE%E3%83%A1%E3%82%AB/)
        - [https://twitter.com/knskito/status/1596874651367804928](https://twitter.com/knskito/status/1596874651367804928)
-       - [https://dl.acm.org/doi/abs/10.1145/2488388.2488417?casa-token=0nmjqGhp0Q8AAAAA:92dFKu46ic7Rsn8DJG09i65HcDiG6aWpUk2280LMUEXcZGd-7INYqeYNECn0Bvijf3QHJJ8uq7JL](https://t.co/74BOBfaWlO)
+       - [https://dl.acm.org/doi/abs/10.1145/2488388.2488417](https://dl.acm.org/doi/abs/10.1145/2488388.2488417)
        - [https://twitter.com/knskito/status/1596875633698930689](https://twitter.com/knskito/status/1596875633698930689)
        - [https://www.gsb.stanford.edu/faculty-research/publications/modeling-idea-markets-between-beauty-contests-prediction-markets](https://www.gsb.stanford.edu/faculty-research/publications/modeling-idea-markets-between-beauty-contests-prediction-markets)
        - [https://papers.ssrn.com/sol3/papers.cfm?abstract_id=3936833](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=3936833)
@@ -7559,11 +7556,11 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 178. 引用パターンで測定した科学論文と特許の「破壊力」
      - 参考
-       - [https://www.axion.zone/9768078965/](https://www.axion.zone/9768078965/)
+       - [https://www.axion.zone/9768078965/（アーカイブ）](https://web.archive.org/web/20240715122312/https://www.axion.zone/9768078965/)
      - 説明
        - 研究の生産性を測る下記の論文を評価軸ポイントの算出の参考にしたい
        - マサチューセッツ工科大学（MIT）とスタンフォード大学の経済学者が 2020 年に発表した論文では、アメリカの研究生産性は低下しており、より少ない知識しか得られないにもかかわらず、より多くの努力が必要になっていると結論づけている
-       - 今年 1 月に発表された 2 つ目の論文は、引用パターンで測定した科学論文と特許の「破壊力」が、1945 年から 2010 年の間に、論文では 90％以上、特許では 80％以上低下したと論じている（図表 1 参照）
+       - 2023 年 1 月に発表された 2 つ目の論文は、引用パターンで測定した科学論文と特許の「破壊力」が、1945 年から 2010 年の間に、論文では 90％以上、特許では 80％以上低下したと論じている
 
 179. Numerai
      - 説明
@@ -7595,7 +7592,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 4. Polis
    - 参考
-     - [http://pol.is](https://t.co/mnPKxGq7RI)
+     - [https://pol.is/](https://pol.is/)
      - [https://twitter.com/_serinuntius/status/1592833685119590400](https://twitter.com/_serinuntius/status/1592833685119590400)
    - 説明
      - 返信なくして 3 値で判定してる
@@ -7691,7 +7688,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
        - ミリ波（mmWave）を用いた非接触での血圧測定方法を提案した研究報告です
 19.  文章
      - 参考
-       - [https://wef.ch/2JOUCvW](https://t.co/RDF9FqKXIX)
+       - [https://wef.ch/2JOUCvW](https://wef.ch/2JOUCvW)
        - [https://wef.ch/2JOUCvW](https://www.weforum.org/agenda/2018/02/people-with-depression-use-language-differently-heres-how-to-spot-it/)
      - 説明
        - うつ病の言語があり、解析され始めている。孤独や悲しいという否定感情の語が多いことよりも、私、自分といった一人称代名詞が多く、その他の人称は極端に少ないことが特徴。絶対、常に、決してないという絶対的表現を過剰に用いる
@@ -7721,7 +7718,6 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 24.  人間の脳のセンシング
      - 参考
        - [https://www.emotionhelper.com/](https://www.emotionhelper.com/)
-       - [https://www.rjlwh.com.cn/Department/27.html](https://www.rjlwh.com.cn/Department/27.html)
        - [https://tamakino.hatenablog.com/entry/2023/08/24/080000](https://tamakino.hatenablog.com/entry/2023/08/24/080000)
      - 説明
        - 例えば、零唯一思、瑞金医院脳病センターの 2 機関は、人間の脳のセンシングを行い AI で処理をして、人間の感情をデジタルデータに変換する研究を行っている。瑞金医院は[上海交通大学](https://d.hatena.ne.jp/keyword/%BE%E5%B3%A4%B8%F2%C4%CC%C2%E7%B3%D8)の附属病院で、企業ではなく、純粋な研究機関だ
@@ -7744,9 +7740,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
        - [https://zenn.dev/robes/articles/a7ba6e172f3a14](https://zenn.dev/robes/articles/a7ba6e172f3a14)
        - [https://qiita.com/izaki_shin/items/2b4573ee7fbea5ec8ed6](https://qiita.com/izaki_shin/items/2b4573ee7fbea5ec8ed6)
        - [https://webbigdata.jp/post-11973/](https://webbigdata.jp/post-11973/)
-       - [https://www.tis.co.jp/news/2018/tis_news/20180410_1.html](https://www.tis.co.jp/news/2018/tis_news/20180410_1.html)
        - [https://cloud.watch.impress.co.jp/docs/news/1116199.html](https://cloud.watch.impress.co.jp/docs/news/1116199.html)
-       - [https://github.com/ids-cv/wrime](https://github.com/ids-cv/wrime)
        - [https://www.jstage.jst.go.jp/article/jnlp/28/3/28_907/\_pdf/-char/ja](https://www.jstage.jst.go.jp/article/jnlp/28/3/28_907/_pdf/-char/ja)
        - [https://zenn.dev/mnao46/articles/20240406-lyrics-sentiment-analytices](https://zenn.dev/mnao46/articles/20240406-lyrics-sentiment-analytices)
        - [https://zenn.dev/mizuiro\_\_sakura/articles/4226070bdd6309](https://zenn.dev/mizuiro__sakura/articles/4226070bdd6309)
@@ -7789,7 +7783,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
      - 参考
        - [https://imotions.com/products/imotions-lab/modules/voice-analysis/](https://imotions.com/products/imotions-lab/modules/voice-analysis/)
      - 説明
-       - 音声の基本的な特徴（ピッチ、音量、話す速度、イントネーション）を分析し、感情や感情の価値（興奮、支配、価値）を提供します
+       - 音声の基本的な特徴（ピッチ、音量、話す速度、イントネーション）を分析し、感情や感情の次元（覚醒、支配、評価）を提供します
 
 33.  Vokaturi
      - 参考
@@ -7902,7 +7896,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 41.  毎日の幸福度アンケート・いじめ早期発見
      - 参考
-       - [いじめや不登校の早期発見 デジタル技術活用 コメントなど分析](https://www3.nhk.or.jp/news/html/20220705/k10013702161000.html)
+       - [いじめや不登校の早期発見 デジタル技術活用 コメントなど分析（アーカイブ）](https://web.archive.org/web/20220820025000/https://www3.nhk.or.jp/news/html/20220705/k10013702161000.html)
        - [大垣市、大垣市教育委員会、NTT Com、WEBQU 教育サポートによる連携協力に関する協定](https://www.ntt.com/content/dam/nttcom/hq/jp/about-us/press-releases/pdf/2020/1028.pdf)
        - [https://tabi-labo.com/304040/wt-digital-bullying-schoolrefusal](https://tabi-labo.com/304040/wt-digital-bullying-schoolrefusal)
      - 説明
@@ -8083,7 +8077,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
      - 参考
        - [https://twitter.com/goando/status/1667524637784444928?s=46&t=royD-lxgrtGVl-4d09tcFg](https://twitter.com/goando/status/1667524637784444928?s=46&t=royD-lxgrtGVl-4d09tcFg)
      - 説明
-       - Apple Vision Pro を構成する 5000 の特許のひとつ、米 SMI の買収後に取得したアイトラッキングの特許
+       - Apple Vision Pro を構成する 5000 の特許のひとつ、独 SMI の買収後に取得したアイトラッキングの特許
        - 目の動きを精緻にセンシングすることでユーザーの意図による入力だけでなく、ユーザーの精神状態の観測も可能になる
 
 67.  非接触型の脈拍測定
@@ -8102,7 +8096,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 69.  感情認識技術
      - 説明
        - 感情認識技術
-       - 2022 年には、Microsoft が感情を検出する人工知能（AI）ツールを開発したけど停止した
+       - Microsoft は感情を検出する人工知能（AI）ツールを提供していたけど、2022 年に停止を発表した
 
 70.  失言検出課題、チーズケーキ課題
      - 説明
@@ -8145,7 +8139,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 75.  汗からストレスレベル
      - 参考
-       - [https://nazology.net/archives/82884/](https://nazology.net/archives/82884/)
+       - [https://nazology.net/archives/82884（アーカイブ）](https://web.archive.org/web/20210303021225/https://nazology.net/archives/82884)
      - 説明
        - 最近、スイス連邦工科大学ローザンヌ校に所属するナノテクノロジー研究者エイドリアン・イオネスク氏ら研究チームは、**汗からストレスレベルを測定するパッチを開発した**と発表
        - 研究チームは、**汗からコルチゾールを検知できるパッチを開発し、身体に貼り付けることでコルチゾールレベルを定量化・追跡することに成功**しました
@@ -8299,10 +8293,10 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
        - [https://azure.microsoft.com/ja-jp/products/cognitive-services/face/](https://azure.microsoft.com/ja-jp/products/cognitive-services/face/)
        - [https://developers.facebook.com/docs/graph-api](https://developers.facebook.com/docs/graph-api)
        - [アクセス許可](https://developers.facebook.com/docs/permissions/reference)
-       - [https://zenn.dev/nameless-sn/articles/recommended-api-for-development](https://zenn.dev/nameless-sn/articles/recommended-api-for-development)
+       - [https://zenn.dev/nameless_sn/articles/recommended_api_for_development（アーカイブ）](https://web.archive.org/web/20260213021614/https://zenn.dev/nameless_sn/articles/recommended_api_for_development)
      - 説明
        - Microsoft Face API
-       - 人間の顔認識に特化している顔認識の AI を活用し、顔の識別や特徴・感情の分析などを取得できる
+       - 人間の顔認識に特化している顔認識の AI を活用し、顔の識別や特徴の分析などを取得できる（感情の分析は提供を終了）
        - 顔認識をアプリケーションに組み込める
        - Facebook Graph API
        - Facebook のユーザや Facebook の情報の読み取り・更新など、Facebook を使った様々な処理を実装できる
@@ -8363,7 +8357,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 102. 心拍変動（HRV）
 
      - 参考
-       - [https://www.axion.zone/tim-culpan-4/](https://www.axion.zone/tim-culpan-4/)
+       - [https://www.axion.zone/tim-culpan-4/（アーカイブ）](https://web.archive.org/web/20240302202305/https://www.axion.zone/tim-culpan-4/)
      - 説明
        - 心拍変動（HRV）は、病気や怪我、運動からの回復を見極め、肉体的・精神的ストレスのレベルを追跡し、さらには心不全の予測因子として機能する
        - iPhone のカメラと Flash を使って、指先の血流を感知し、正確に脈拍を記録できる
@@ -8407,7 +8401,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 107. ツイート分析
 
      - 参考
-       - [https://hoaxy.osome.iu.edu/#query=%E7%94%B7%E5%A5%B3%E5%85%B1%E5%90%8C%E5%8F%82%E7%94%BB&sort=recent&type=Twitter&lang=](https://t.co/SpactQMyq7)
+       - [https://hoaxy.osome.iu.edu/#query=%E7%94%B7%E5%A5%B3%E5%85%B1%E5%90%8C%E5%8F%82%E7%94%BB&sort=recent&type=Twitter&lang=](https://hoaxy.osome.iu.edu/#query=%E7%94%B7%E5%A5%B3%E5%85%B1%E5%90%8C%E5%8F%82%E7%94%BB&sort=recent&type=Twitter&lang=)
        - [https://twitter.com/ura5ch3wo/status/1606364580275400704](https://twitter.com/ura5ch3wo/status/1606364580275400704)
      - 説明
        - 現在、男女共同参画でツイートしているアカウントを調べると、なんと海乱鬼がもっとも拡散に関与している
@@ -8432,8 +8426,8 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 109. ワークサンプルテスト
 
      - 参考
-       - [新卒の思考力を見極めるワークサンプルテスト「Worksamples」](https://thebridge.jp/2022/09/mpweeklynews-hrport-cyberagentcapital-insight)
-       - [https://thebridge.jp/2022/09/mpweeklynews-hrport-cyberagentcapital-insight](https://thebridge.jp/2022/09/mpweeklynews-hrport-cyberagentcapital-insight)
+       - [新卒の思考力を見極めるワークサンプルテスト「Worksamples」](https://thebridge.jp/2022/09/mpweeklynews_hrport-cyberagentcapital-insight)
+       - [https://thebridge.jp/2022/09/mpweeklynews_hrport-cyberagentcapital-insight](https://thebridge.jp/2022/09/mpweeklynews_hrport-cyberagentcapital-insight)
      - 説明
        - サービス概要：「ワークサンプルテスト」は、選考時の評価と実際の現場の評価の相関が高い手法として、海外で注目されている手法です
 
@@ -8528,7 +8522,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 120. Oura
 
      - 参考
-       - [https://www.axion.zone/67936431-4689365435468/](https://www.axion.zone/67936431-4689365435468/)
+       - [https://www.axion.zone/67936431-4689365435468/（アーカイブ）](https://web.archive.org/web/20230127070133/https://www.axion.zone/67936431-4689365435468/)
      - 説明
        - 様々な健康指標を測定できるウェアラブルデバイスが登場「Oura」のリング
        - 緑色の光は、発光ダイオード（LED）である 1 対の長方形の金属片から発せられる。水滴ほどの大きさの 3 つのドーム状の突起には、赤色と赤外線の LED と一対の受光素子が入っている。その周囲には、7 つの温度センサー、薄型バッテリー、あらゆる動きを検出する小型の 3 次元加速度センサーが配置されている
@@ -8580,7 +8574,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 125. 幸福度を測る 11 の要素
 
      - 参考
-       - [https://yuchrszk.blogspot.com/2022/04/blog-post-22.html?m=0](https://yuchrszk.blogspot.com/2022/04/blog-post-22.html?m=0)
+       - [https://yuchrszk.blogspot.com/2022/04/blog-post_22.html](https://yuchrszk.blogspot.com/2022/04/blog-post_22.html)
      - 説明
        - 過去の幸福研究などをベースに、人間に幸福をもたらす要素を 11 パターンに分類しております
 
@@ -8729,7 +8723,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
       - 参考
         - [https://twitter.com/Neron_Ngsk32/status/1624916875686862850](https://twitter.com/Neron_Ngsk32/status/1624916875686862850)
       - 説明
-        - 主観的幸福度は私もおおむねこの理解で、評価する方法として最近は、イェール大の PERMA はじめ、大阪大学の特許技術レジリエンス指標、MRI を活用した BHQ。BHQ は脳のサイズを測る技術。コロナ禍など慢性ストレスのかかる状況だと縮むということなので環境因子、経済因子（こちらは限界ある）も関連する（文字数）
+        - 主観的幸福度は私もおおむねこの理解で、評価する方法として最近は、ペンシルベニア大の PERMA はじめ、大阪大学の特許技術レジリエンス指標、MRI を活用した BHQ。BHQ は脳のサイズを測る技術。コロナ禍など慢性ストレスのかかる状況だと縮むということなので環境因子、経済因子（こちらは限界ある）も関連する（文字数）
 
 146.  心電図アプリ
       - 説明
@@ -8738,7 +8732,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 147.  心の理論
       - 参考
         - [https://arxiv.org/abs/2302.02083](https://arxiv.org/abs/2302.02083)
-        - [https://arxiv.org/ftp/arxiv/papers/2302/2302.02083.pdf](https://arxiv.org/ftp/arxiv/papers/2302/2302.02083.pdf)
+        - [https://arxiv.org/pdf/2302.02083](https://arxiv.org/pdf/2302.02083)
         - [https://osf.io/csdhb/](https://osf.io/csdhb/)
         - [https://gigazine.net/news/20230210-theory-of-mind-spontaneously-language-models/](https://gigazine.net/news/20230210-theory-of-mind-spontaneously-language-models/)
         - [https://twitter.com/Yamkaz/status/1624891194840068096](https://twitter.com/Yamkaz/status/1624891194840068096)
@@ -8855,7 +8849,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
         - [https://karapaia.com/archives/52317371.html](https://karapaia.com/archives/52317371.html)
       - 説明
         - まったく関連のない単語を思い浮かべるのが鍵。科学者が開発した創造性判定テスト
-        - ハーバード大学は、新たに「Divergent Association Task/拡散連想課題（DAT）」というテストを開発した
+        - メルボルン大学・ハーバード大学・マギル大学の研究者らは、新たに「Divergent Association Task/拡散連想課題（DAT）」というテストを開発した
         - 2 ～ 4 分でできるテスト（英文）なのだが、できるだけ意味の離れた、関連性のない言葉（名詞）を入力することで、創造性を客観的に判定できるという
         - 創造力判定テスト「Divergent Association Task/拡散連想課題（DAT）」のルールは簡単だ。10 個の入力欄があるので、そこにできるだけ意味の離れた名詞を入力していくだけだ
         - たとえば、「猫」と「犬」よりも、「猫」と「本」の方がより意味がかけ離れている名詞となる。そうしたできるだけ関係のないものを挙げていくのだ
@@ -8925,7 +8919,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 167.  メンタルヘルス状態の推定に ChatGPT
       - 参考
-        - [https://doi.org/10.48550/arXiv.2303.15727](https://t.co/L624cROCbM)
+        - [https://doi.org/10.48550/arXiv.2303.15727](https://doi.org/10.48550/arXiv.2303.15727)
         - [https://arxiv.org/abs/2303.15727](https://arxiv.org/abs/2303.15727)
         - [https://twitter.com/AIBoom_net/status/1640905756911480834](https://twitter.com/AIBoom_net/status/1640905756911480834)
       - 説明
@@ -9017,7 +9011,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 178.  AI による感情推測
       - 参考
-        - [https://seleck.cc/1616](https://seleck.cc/1616)
+        - [https://seleck.cc/1616（アーカイブ）](https://web.archive.org/web/20251112134416/https://seleck.cc/1616)
       - 説明
         - 1 つ目は、音の変化による判別です
         - 2 つ目は、テキスト情報からの推測です
@@ -9025,7 +9019,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 179.  感情可視化技術
       - 参考
-        - [https://thebridge.jp/2023/10/shochiku-olive-mugenlabo-magazine](https://thebridge.jp/2023/10/shochiku-olive-mugenlabo-magazine)
+        - [https://thebridge.jp/2023/10/shochiku_olive-mugenlabo-magazine](https://thebridge.jp/2023/10/shochiku_olive-mugenlabo-magazine)
       - 説明
         - Olive は、ヒトの感情を可視化する技術基盤「La Cause（ラクーズ）」を提供するスタートアップです
         - 心拍情報、体動、呼吸等の生体データをさまざまなセンサーから収集・蓄積し、これらのデータを独自アルゴリズムと AI により感情や状態に向けた解析を行います
@@ -9178,7 +9172,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
       - [https://plagiarism.strud.net/](https://plagiarism.strud.net/)
 20. Shinobi ファインダー
     - 参考
-      - [https://finder.biz-samurai.com/](https://finder.biz-samurai.com/)
+      - [https://finder.biz-samurai.com/（アーカイブ）](https://web.archive.org/web/20251226230719/https://finder.biz-samurai.com/)
     - 説明
       - サイト内の全テキストを対象に、高精度な盗用検知を定期的に行います
 21. TF-IDF（Term Frequency-Inverse Document Frequency）
@@ -9370,7 +9364,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 19. 参考
     - [https://arxiv.org/html/2411.05087v2](https://arxiv.org/html/2411.05087v2)
 20. SonarQube
-21. VS Code の Analyze メニューにある Calculate Code Metrics 機能
+21. Visual Studio の Analyze メニューにある Calculate Code Metrics 機能
 22. GitHub Insights / CodeQL
 23. Code Climate Velocity
 24. Cyclomatic Complexity
@@ -9702,7 +9696,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 3. Snyk Advisor
    - 説明
      - パッケージ名を入力すると “Security / Community / Maintenance” の 3 タブで健康度を可視化し、既知 CVE 数やコミット頻度を加味した総合指標を返す
-     - 2025 年 7 月公開の **Risk Score** は脆弱性の重大度・公開後経過日数・既知エクスプロイト情報を重み付けし 0-100 で優先度を示します
+     - 2025 年 7 月公開の **Risk Score** は脆弱性の重大度・公開後経過日数・既知エクスプロイト情報を重み付けし 0-1,000 で優先度を示します
    - 参考
      - [https://snyk.io/advisor/](https://snyk.io/advisor/)
      - [https://docs.snyk.io/manage-risk/prioritize-issues-for-fixing/risk-score](https://docs.snyk.io/manage-risk/prioritize-issues-for-fixing/risk-score)
@@ -9710,7 +9704,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
    - 説明
      - 無料の脆弱性カタログで、**Safety Rating** は「将来脆弱性が見つかる確率」を 1-10 段階で推定。低リスクほど高得点となり、機械学習モデルで毎晩再計算されます
    - 参考
-     - [https://ossindex.sonatype.org/doc/sonatype-safety-rating](https://ossindex.sonatype.org/doc/sonatype-safety-rating)
+     - [https://ossindex.sonatype.org/doc/sonatype-safety-rating（アーカイブ）](https://web.archive.org/web/20260120131110/https://ossindex.sonatype.org/doc/sonatype-safety-rating)
      - [https://ossindex.sonatype.org/](https://ossindex.sonatype.org/)
 5. OSEHO
    - 説明
@@ -9821,7 +9815,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
     - 参考
       - [https://git-quick-stats.sh/](https://git-quick-stats.sh/)
       - [https://github.com/git-quick-stats/git-quick-stats](https://github.com/git-quick-stats/git-quick-stats)
-      - [https://fig.io/manual/git-quick-stats](https://fig.io/manual/git-quick-stats)
+      - [https://fig.io/manual/git-quick-stats（アーカイブ）](https://web.archive.org/web/20250523103537/https://fig.io/manual/git-quick-stats)
 30. **GitStats / gitstats**（HTML レポート系）
     - 説明
       - 作者一覧（コミット数/初回・最終コミット日）や時系列の活動量など、“作者”まわりが充実した静的 HTML を生成する軽量ツール
@@ -9951,18 +9945,18 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
       - 主要コンポーネント
         - **Perceval**
           - 各種プラットフォームからデータ収集
-            - **SortingHat**
-              - ID と所属の統合管理
-            - **SirMordred**
-              - 全体オーケストレーション
-            - **Kibiter/Sigils/Kidash/Manuscripts**
-              - ダッシュボードとレポーティング
+        - **SortingHat**
+          - ID と所属の統合管理
+        - **SirMordred**
+          - 全体オーケストレーション
+        - **Kibiter/Sigils/Kidash/Manuscripts**
+          - ダッシュボードとレポーティング
 
 56. `tenex/opensourcecontributors`
     - 説明
       - 旧：githubcontributions.io
       - 指定した GitHub ユーザーの全“貢献イベント”を横断検索できるようにするためのソフトウェア
-      - データは **GH Archive** と（2015 年以前は）**BigQuery** の公開データを使い、**2011-01-01〜「昨日」まで**のイベントを対象
+      - データは **GH Archive** と（2014 年以前は）**BigQuery** の公開データを使い、**2011-01-01〜「昨日」まで**のイベントを対象
       - ユーザー名を入れると、その人が**どの公開リポジトリにどんなイベントで貢献したか**を一覧化（Issues/PR/Push/コメント等のイベントベース）
     - 参考
       - [https://github.com/tenex/opensourcecontributors](https://github.com/tenex/opensourcecontributors)
@@ -10344,7 +10338,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 4. 見たくないコンテンツを加工する機能
    - 参考
-     - [https://itmedia.co.jp/news/articles/2208/29/news048.html](https://t.co/abCJnidtdQ)
+     - [https://www.itmedia.co.jp/news/articles/2208/29/news048.html](https://www.itmedia.co.jp/news/articles/2208/29/news048.html)
      - [https://twitter.com/shiropen2/status/1566571533522411522](https://twitter.com/shiropen2/status/1566571533522411522)
    - 説明
      - 漫画で見たくない“地雷シーン”を事前に警告する技術 明治大が開発
@@ -10352,7 +10346,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 5. 見たいように加工する事例
    - 参考
-     - [https://technologyreview.jp/s/279706/social-media-filters-are-helping-people-explore-their-gender-identity/sbm/](https://t.co/lMJxYrPcBj)
+     - [https://www.technologyreview.jp/s/279706/social-media-filters-are-helping-people-explore-their-gender-identity/](https://www.technologyreview.jp/s/279706/social-media-filters-are-helping-people-explore-their-gender-identity/)
      - [https://twitter.com/sasakitoshinao/status/1545543768513855488](https://twitter.com/sasakitoshinao/status/1545543768513855488)
    - 説明
      - トランスジェンダーの人にとっては「切望している、外見と自認している性のアイデンティティとが一致する多幸感も与えてくれる。肉体的な性別移行を考える際に、フィルターを役立てる人もいる」と。MITTR。／「盛り」だけじゃない、顔加工アプリがもたらす新しい価値
@@ -10384,7 +10378,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 3. 「Solafune」
    - 参考
-     - [https://thebridge.jp/2022/07/mp-weekly-news-2206-cyberagentcapital-insight](https://thebridge.jp/2022/07/mp-weekly-news-2206-cyberagentcapital-insight)
+     - [https://thebridge.jp/2022/08/mpweeklynews_solafune-cyberagentcapital-insight](https://thebridge.jp/2022/08/mpweeklynews_solafune-cyberagentcapital-insight)
    - 説明
      - サービス概要：人工衛星が取得する地球の観測データを利用するアルゴリズムの開発と提供をする「Solafune」。Solafune では衛星データ解析のアルゴリズム開発をオンライン競技化し、衛星データをオープン化します。その手順は以下の通り
        - データセットをオンラインで公開
@@ -10407,7 +10401,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 3. kleros / Plurality Conference（無料主義の裁判）
    - 参考
-     - [UC Berkeley で開催された Plurality Conference 参加記の Scrapbox メモ](https://scrapbox.io/tkgshn/UC-Berkeley%E3%81%A7%E8%A1%8C%E3%82%8F%E3%82%8C%E3%81%9FPlurality-Conference%E3%81%AB%E5%8F%82%E5%8A%A0%E3%81%97%E3%81%9F)
+     - [UC Berkeley で開催された Plurality Conference 参加記の Scrapbox メモ](https://scrapbox.io/tkgshn/UC_Berkeley%E3%81%A7%E8%A1%8C%E3%82%8F%E3%82%8C%E3%81%9FPlurality_Conference%E3%81%AB%E5%8F%82%E5%8A%A0%E3%81%97%E3%81%9F)
    - 説明
      - kleros は分散型裁判所
 
@@ -10475,7 +10469,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 14. データ取得できる機器を身につけたり、そのデータを提供するほど評価軸ポイントがもらえるようにしたい
     - 参考
-      - [Braintech ガイドブック PDF](https://brains.link/wp/wp-content/uploads/2022/10/Braintech-guidebook-ver1.1.pdf)
+      - [Braintech ガイドブック PDF](https://brains.link/wp/wp-content/uploads/2023/06/braintech_USE_230623.pdf)
       - [関連ニュースへのショートリンク](https://t.co/2IaBDNhQJX)
     - 説明
       - イヤホンで脳波測り生産性向上　凸版印刷は 30 社超に装置販売： 日本経済新聞
@@ -10547,7 +10541,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 ### 分ける理由
 
-- 貢献度の算出は貢献の発見も兼ねる場合があるため、どちらも`find-contrib`にまとめ、評価軸ごとにフォルダを分ける
+- 貢献度の算出は貢献の発見も兼ねる場合があるため、どちらも`find-contrib`にまとめ、スクリプトごとにフォルダを分ける
 - `points-web-app`を独立サービスにするのは、このサービス以外からでもポイント管理サービス(`points-web-app`)のポイントを使用できるようにする設計を意識するため
 - `accounts-web-app`を独立サービスにするのは、`points-web-app`と責務の分離をしたいのと、アカウントを統合するロジックだけを切り出して、`points-web-app`以外のポイント管理サービスからでも、統合されたアカウントを取得できるようにしたいため
 
