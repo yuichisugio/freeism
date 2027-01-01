@@ -25,7 +25,6 @@
   --line-thin: 1px;
   --shadow-map: 0 1.5rem 4rem color-mix(in srgb, var(--color-deep-ink) 10%, transparent);
   --motion-fast: 180ms;
-  --motion-reveal: 620ms;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -429,32 +428,25 @@ h3 {
 .orbit-route {
   fill: none;
   stroke: var(--color-freeism-blue);
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
   stroke-linecap: round;
   stroke-width: 2;
   vector-effect: non-scaling-stroke;
-  animation: orbit-draw 900ms var(--ease-out) 180ms forwards;
 }
 
 .orbit-route--contrib {
   stroke: var(--color-ink-muted);
-  animation-delay: 300ms;
 }
 
 .orbit-route--points {
   stroke: var(--color-signal-cyan);
-  animation-delay: 420ms;
 }
 
 .orbit-route--markets {
   stroke: color-mix(in srgb, var(--color-proof-lime) 75%, var(--color-deep-ink));
-  animation-delay: 540ms;
 }
 
 .orbit-route--accounts {
   stroke: var(--color-deep-ink);
-  animation-delay: 660ms;
 }
 
 .orbit-core {
@@ -521,10 +513,7 @@ h3 {
   border-left: 4px solid var(--color-freeism-blue);
   border-radius: var(--radius-small);
   box-shadow: 0 0.75rem 2rem color-mix(in srgb, var(--color-deep-ink) 8%, transparent);
-  opacity: 0;
   text-decoration: none;
-  transform: translateY(var(--space-3));
-  animation: orbit-arrive var(--motion-reveal) var(--ease-out) 600ms forwards;
   transition:
     border-color var(--motion-fast) var(--ease-out),
     box-shadow var(--motion-fast) var(--ease-out),
@@ -548,28 +537,24 @@ h3 {
   left: 0;
   margin-inline: auto;
   border-left-color: var(--color-ink-muted);
-  animation-delay: 760ms;
 }
 
 .orbit-destination--3 {
   top: 6%;
   right: 3%;
   border-left-color: var(--color-signal-cyan);
-  animation-delay: 920ms;
 }
 
 .orbit-destination--4 {
   right: 3%;
   bottom: 6%;
   border-left-color: var(--color-proof-lime);
-  animation-delay: 1080ms;
 }
 
 .orbit-destination--5 {
   bottom: 6%;
   left: 3%;
   border-left-color: var(--color-deep-ink);
-  animation-delay: 1240ms;
 }
 
 .orbit-destination__code {
@@ -637,6 +622,7 @@ h3 {
 
 .site-footer__inner {
   display: flex;
+  flex-wrap: wrap;
   min-height: 12rem;
   align-items: center;
   justify-content: space-between;
@@ -653,19 +639,6 @@ h3 {
   margin: var(--space-2) 0 0;
   color: var(--color-ink-faint);
   font-size: 0.8rem;
-}
-
-@keyframes orbit-draw {
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-@keyframes orbit-arrive {
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
 }
 
 @media (max-width: 60rem) {
@@ -789,14 +762,23 @@ h3 {
     padding-left: var(--space-4);
   }
 
-  .orbit-destinations::before {
+  /* カードの枠線と、ホバーで浮く分だけ線を重ねる。 */
+  .orbit-destination::after {
     position: absolute;
-    top: calc(-1 * var(--space-6));
-    bottom: 50%;
-    left: 0.35rem;
+    top: calc(-1 * var(--space-3));
+    bottom: -6px;
+    left: calc(-1 * var(--space-4) - 1px);
     width: 2px;
     background: var(--color-freeism-blue);
     content: "";
+  }
+
+  .orbit-destination:first-child::after {
+    top: calc(-1 * var(--space-6));
+  }
+
+  .orbit-destination:last-child::after {
+    bottom: 50%;
   }
 
   .orbit-destination,
@@ -809,7 +791,6 @@ h3 {
     inset: auto;
     width: 100%;
     min-height: 9rem;
-    transform: translateY(var(--space-3));
     translate: none;
   }
 
@@ -819,6 +800,7 @@ h3 {
 
   .orbit-destination::before {
     position: absolute;
+    z-index: 1;
     top: 50%;
     left: calc(-1 * var(--space-4) - 0.35rem);
     width: 0.7rem;
@@ -849,16 +831,6 @@ h3 {
   *::before,
   *::after {
     scroll-behavior: auto !important;
-    animation-duration: 0.01ms !important;
-    animation-delay: 0ms !important;
     transition-duration: 0.01ms !important;
-  }
-
-  .orbit-route {
-    stroke-dashoffset: 0;
-  }
-
-  .orbit-destination {
-    opacity: 1;
   }
 }
