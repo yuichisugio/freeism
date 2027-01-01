@@ -228,9 +228,9 @@ export async function importDump({
   const lastDay = last.slice(0, 10);
 
   console.log("読み終えました。番号の順に並べて保存しています。");
-  addUnits(db, "day", daysInMonths(FIRST_MONTH, lastDay.slice(0, 7)));
   transaction(db, () => {
     moveToTables(db, dumpedAt);
+    addUnits(db, "day", daysInMonths(FIRST_MONTH, lastDay.slice(0, 7)));
     db.prepare(
       `UPDATE units SET status = 'done', fetched_at = $dumpedAt
        WHERE kind = 'day' AND name < $lastDay AND (fetched_at IS NULL OR fetched_at < $dumpedAt)`,

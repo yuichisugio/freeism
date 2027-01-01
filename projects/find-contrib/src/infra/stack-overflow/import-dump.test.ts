@@ -217,7 +217,7 @@ describe("importDump", () => {
     expect(["questions", "answers", "units"].map(rows)).toEqual(before);
   });
 
-  it("投稿が番号の順に並んでいなくても、同じ内容になり、いちばん新しい投稿の前の日までを終わったものとする", async () => {
+  it("投稿が番号の順に並んでいなくても、同じ内容になり、いちばん新しい回答の前の日までを終わったものとする", async () => {
     await load([
       answerRow(3, 1, "2026-09-30T12:00:00"),
       answerRow(2, 1, "2026-09-01T00:00:00", { Score: 4 }),
