@@ -86,20 +86,33 @@ flowchart LR
 
     C2["<b>Good C</b><br>※Receives points as derivative reward"]
     OP["<b>Official package</b>"]
-    P1["<b>Contributor</b>"]
-    P2["<b>Contributor</b>"]
-    Pn["<b>Contributor</b>"]
+    P1-1["<b>Contributor_1-1</b>"]
+    P1-2["<b>Contributor_1-2</b>"]
+    P1-3["<b>Contributor_1-3</b>"]
+    P2-1["<b>Contributor_2-1</b>"]
+    P2-2["<b>Contributor_2-2</b>"]
+    P2-3["<b>Contributor_2-3</b>"]
+    R1["<b>Evaluation axis_1</b>"]
+    R2["<b>Evaluation axis_2</b>"]
 
     C2 -->|"Used as the unit for<br/>distributing received points"| OP
-    OP -->|"Distribute"| P1
-    OP -->|"Distribute"| P2
-    OP -->|"Distribute"| Pn
+    OP --> R1
+    OP --> R2
+    R1 -->|"Distribute"| P1-1
+    R1 -->|"Distribute"| P1-2
+    R1 -->|"Distribute"| P1-3
+    R2 -->|"Distribute"| P2-1
+    R2 -->|"Distribute"| P2-2
+    R2 -->|"Distribute"| P2-3
 
     style C2 fill:#e8f5e9,stroke:#2e7d32,stroke-width:3px,color:#000
     style OP fill:#f3e5f5,stroke:#6a1b9a,stroke-width:3px,color:#000
-    style P1 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
-    style P2 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
-    style Pn fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
+    style P1-1 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
+    style P1-2 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
+    style P1-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
+    style P2-1 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
+    style P2-2 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
+    style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 ```
 
 ## Data structure of Freeism
@@ -115,19 +128,19 @@ flowchart LR
   group-2["<b>Group-2</b>"]
   group-1-product-1["<b>“Group-1”’s “Good-1”</b>"]
   group-1-product-2["<b>“Group-1”’s “Good-2”</b>"]
-  group-2-product-1["<b>“Group-1”’s “Good-1”</b>"]
-  group-2-product-2["<b>“Group-1”’s “Good-2”</b>"]
+  group-2-product-1["<b>“Group-2”’s “Good-1”</b>"]
+  group-2-product-2["<b>“Group-2”’s “Good-2”</b>"]
   group-1-product-1-official-package-1["<b>“Group-1”’s “Good-1”’s “Official package-1”</b>"]
   group-1-product-1-official-package-2["<b>“Group-1”’s “Good-1”’s “Official package-2”</b>"]
   group-1-product-1-unofficial-package-1["<b>“Group-1”’s “Good-1”’s “Unofficial package-1”</b>"]
   group-1-product-1-unofficial-package-2["<b>“Group-1”’s “Good-1”’s “Unofficial package-2”</b>"]
   group-1-product-1-unofficial-package-3["<b>“Group-1”’s “Good-1”’s “Unofficial package-3”</b>"]
-  a-official-review["<b>Official evaluation axis for a</b>"]
+  a-official-review["<b>Official evaluation axis for A</b>"]
   a-review-1["<b>Evaluation axis A-1</b>"]
   a-review-2["<b>Evaluation axis A-2</b>"]
   a-review-3["<b>Evaluation axis A-3</b>"]
   a-review-1-contributor-1["<b>Evaluator-1 for evaluation axis A-1</b>"]
-  a-review-1-contributor-2["<b>Evaluator-1 for evaluation axis A-1</b>"]
+  a-review-1-contributor-2["<b>Evaluator-2 for evaluation axis A-1</b>"]
   a-contributor-2["<b>Contributor A-2</b>"]
   a-Reviewer["<b>Evaluator</b><br/><br/>Person who performs evaluations"]
 
@@ -220,7 +233,7 @@ flowchart LR
 
   evaluation-criteria-m -->|"10"| contributor-q-m
 
-  contributor-n-l -->|"10"| package-r
+  contributor-n-l -->|"8"| package-r
   package-r -->|"10"| evaluation-criteria-s
   evaluation-criteria-s -->|"7"| contributor-t
   evaluation-criteria-s -->|"3"| contributor-u
