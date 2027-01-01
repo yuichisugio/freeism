@@ -77,12 +77,12 @@ node --max-old-space-size=16384 src/calc-contrib/code-github/main.ts --from 2026
 | `opened_pull_request` | 作られたPR。マージされたかどうかによらない                                  | 作成者         | 作った日       |       10 |     25行 |  ○   |            |  ○   |
 | `review`              | PRへのレビュー                                                              | レビューした人 | 最初のレビュー |       50 |    100行 |  ○   |       30日 |      |
 | `pull_request_close`  | PRを閉じたこと。マージを含む                                                | 閉じた人       | 閉じた日       |       20 |    100行 |      |       30日 |      |
-| `issue`               | 作られたIssue                                                               | 報告者         | 作った日       |       10 |     25行 |  ○   |            |  ○   |
-| `completed_issue`     | 完了として閉じたIssue                                                       | 報告者         | 閉じた日       |       30 |     25行 |  ○   |            |      |
-| `issue_close`         | Issueを手で閉じたこと                                                       | 閉じた人       | 閉じた日       |       10 |     25行 |      |       30日 |      |
-| `discussion`          | 作られたDiscussion                                                          | 作成者         | 作った日       |       10 |     25行 |  ○   |            |  ○   |
-| `discussion_answer`   | 解決として選ばれた回答                                                      | 回答者         | 選ばれた日     |       30 |     25行 |  ○   |       30日 |      |
-| `release`             | 公開したリリース                                                            | 公開した人     | 公開した日     |       50 |     25行 |  ○   |            |      |
+| `issue`               | 作られたIssue                                                               | 報告者         | 作った日       |       10 |    100行 |  ○   |            |  ○   |
+| `completed_issue`     | 完了として閉じたIssue                                                       | 報告者         | 閉じた日       |       30 |    100行 |  ○   |            |      |
+| `issue_close`         | Issueを手で閉じたこと                                                       | 閉じた人       | 閉じた日       |       10 |    100行 |      |       30日 |      |
+| `discussion`          | 作られたDiscussion                                                          | 作成者         | 作った日       |       10 |    100行 |  ○   |            |  ○   |
+| `discussion_answer`   | 解決として選ばれた回答                                                      | 回答者         | 選ばれた日     |       30 |     50行 |  ○   |       30日 |      |
+| `release`             | 公開したリリース                                                            | 公開した人     | 公開した日     |       50 |    100行 |  ○   |            |      |
 | `comment`             | PR、レビューの行、Issue、Discussion、コミットへのコメントと返信             | 書いた人       | 書いた日       |        5 |     10行 |  ○   |        3日 |      |
 | `label`               | PRとIssueに、今付いているラベル                                             | 付けた人       | 付けた日       |        2 |          |      |        3日 |      |
 | `assign`              | PRとIssueの今の担当者と、PRのレビューの依頼                                 | 割り当てた人   | 割り当てた日   |        2 |          |      |        3日 |      |

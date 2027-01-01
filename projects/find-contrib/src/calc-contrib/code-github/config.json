@@ -38,22 +38,22 @@
     "pull_request_close": { "max": 20, "work": 100, "speed": 30, "period": true },
     "issue": {
       "max": 10,
-      "work": 25,
+      "work": 100,
       "reaction": true,
       "period": true,
       "state": { "OPEN": 1, "COMPLETED": 1, "NOT_PLANNED": 1, "DUPLICATE": 1 }
     },
-    "completed_issue": { "max": 30, "work": 25, "reaction": true, "period": true },
-    "issue_close": { "max": 10, "work": 25, "speed": 30, "period": true },
+    "completed_issue": { "max": 30, "work": 100, "reaction": true, "period": true },
+    "issue_close": { "max": 10, "work": 100, "speed": 30, "period": true },
     "discussion": {
       "max": 10,
-      "work": 25,
+      "work": 100,
       "reaction": true,
       "period": true,
       "state": { "OPEN": 1, "RESOLVED": 1, "OUTDATED": 1, "DUPLICATE": 1 }
     },
-    "discussion_answer": { "max": 30, "work": 25, "reaction": true, "speed": 30, "period": true },
-    "release": { "max": 50, "work": 25, "reaction": true, "period": true },
+    "discussion_answer": { "max": 30, "work": 50, "reaction": true, "speed": 30, "period": true },
+    "release": { "max": 50, "work": 100, "reaction": true, "period": true },
     "comment": { "max": 5, "work": 10, "reaction": true, "speed": 3, "period": true },
     "label": { "max": 2, "speed": 3, "period": true },
     "assign": { "max": 2, "speed": 3, "period": true },

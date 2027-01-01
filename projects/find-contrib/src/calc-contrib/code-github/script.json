@@ -84,8 +84,8 @@
       "en": "Work = 0.5 + amount ÷ (amount + base amount). The amount is lines changed plus text, where 20 characters count as 1 line"
     },
     {
-      "ja": "基準の量（行）：マージされたプルリクエスト100、共同作者100、直接コミット100、作ったプルリクエスト25、レビュー100、プルリクエストを閉じる100、作ったIssue25、完了したIssue25、Issueを閉じる25、作ったDiscussion25、選ばれた回答25、リリース25、コメント10",
-      "en": "Base amount in lines: merged pull request 100, co-author 100, direct commit 100, opened pull request 25, review 100, closing a pull request 100, opened issue 25, completed issue 25, closing an issue 25, opened discussion 25, chosen answer 25, release 25, comment 10"
+      "ja": "基準の量（行）：マージされたプルリクエスト100、共同作者100、直接コミット100、作ったプルリクエスト25、レビュー100、プルリクエストを閉じる100、作ったIssue100、完了したIssue100、Issueを閉じる100、作ったDiscussion100、選ばれた回答50、リリース100、コメント10",
+      "en": "Base amount in lines: merged pull request 100, co-author 100, direct commit 100, opened pull request 25, review 100, closing a pull request 100, opened issue 100, completed issue 100, closing an issue 100, opened discussion 100, chosen answer 50, release 100, comment 10"
     },
     {
       "ja": "反応は、1 + 0.5 × 良い数 ÷ (良い数 + 5) − 1.5 × 悪い数 ÷ (悪い数 + 5)。👎が悪い数で、多いと点はマイナスになる",
