@@ -17,7 +17,7 @@ const request = (path: string, credentials?: string, bindings: Partial<typeof en
   );
 
 describe("stagingのBasic認証", () => {
-  it.each(["/", "/_astro/global.css", "/data/summary.json"])(
+  it.each(["/", "/_astro/global.css", "/method/"])(
     "資格情報のない%sへの要求は、401にする",
     async (path) => {
       const response = await request(path);

@@ -8,9 +8,7 @@ export const getStaticPaths = localePaths;
 
 const { locale } = Astro.props;
 const say = speaker(locale);
-const method = pagePath(locale, "method");
-const weaknesses = `${method}#weaknesses`;
-const scoring = `${method}#${SCORING_ID}`;
+const scoring = `${pagePath(locale, "method")}#${SCORING_ID}`;
 const cards = [
   {
     title: say("find-contribの役割", "What find-contrib does"),
@@ -29,8 +27,8 @@ const cards = [
   {
     title: say("点の見方", "How to read the points"),
     body: say(
-      `無料主義では、1つの作業を、いくつもの視点から評価します。ここにあるスクリプトは、それぞれが1つの視点です。点の低さは、貢献の小ささを意味しません。<a href="${scoring}">共通の式</a>で採点する評価の点は、足し合わせられます。それ以外のスクリプトの点は、式が違うので比べられません。「OSS全体の貢献者」の粗い部分は、<a href="${weaknesses}">既知の弱点</a>にまとめています。`,
-      `In Freeism, one piece of work is evaluated from many viewpoints. Each script here is one of them. A low score does not mean a small contribution. Points from the evaluations with the <a href="${scoring}">shared formula</a> can be added together. Points from the other scripts cannot be compared, because their formulas differ. The rough parts of “Contributors across OSS” are listed under <a href="${weaknesses}">known weaknesses</a>.`,
+      `無料主義では、1つの作業を、いくつもの視点から評価します。ここにあるスクリプトは、それぞれが1つの視点です。点の低さは、貢献の小ささを意味しません。<a href="${scoring}">共通の式</a>で採点する評価の点は、足し合わせられます。ライブラリの点とその分配は、同じ活動を2回数えないように、人の点とは足しません。`,
+      `In Freeism, one piece of work is evaluated from many viewpoints. Each script here is one of them. A low score does not mean a small contribution. Points from the evaluations with the <a href="${scoring}">shared formula</a> can be added together. Library points and their distribution are not added to people’s points, so that the same activity is not counted twice.`,
     ),
   },
   {

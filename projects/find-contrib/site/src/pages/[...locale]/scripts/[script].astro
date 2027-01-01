@@ -7,9 +7,7 @@ import Usage from "../../../components/Usage.astro";
 import Layout from "../../../layouts/Layout.astro";
 import { localePaths, pagePath } from "../../../lib/links.ts";
 import { speaker } from "../../../lib/locale.ts";
-import { RANKING_FOLDER, siteScripts, startValues } from "../../../lib/scripts.ts";
-import { readSummary, readTop } from "../../../lib/site-data.ts";
-import { shareValues } from "../../../lib/view.ts";
+import { siteScripts, startValues } from "../../../lib/scripts.ts";
 
 /** 日英とスクリプトの組ごとに、1ページを作る。 */
 export const getStaticPaths = () =>
@@ -19,12 +17,6 @@ export const getStaticPaths = () =>
 
 const { locale, script } = Astro.props;
 const say = speaker(locale);
-const isRanking = script.folder === RANKING_FOLDER;
-const summary = isRanking ? await readSummary() : null;
-const ranking = summary ? { summary, ...(await readTop()) } : undefined;
-
-/** 計算を試すところは、実際の結果があれば、1位の人が最も多くの点を得たOSSから始める。 */
-const start = ranking ? shareValues(ranking.first.contributions[0]!) : startValues(script.kinds[0]!);
 ---
 
 <Layout
@@ -42,8 +34,8 @@ const start = ranking ? shareValues(ranking.first.contributions[0]!) : startValu
         </a>
         <h1>{script.name[locale]}</h1>
       </div>
-      <Play locale={locale} script={script} values={start} />
-      {(ranking || !isRanking) && <Results locale={locale} script={script} ranking={ranking} />}
+      <Play locale={locale} script={script} values={startValues(script.kinds[0]!)} />
+      <Results locale={locale} script={script} />
       <Usage locale={locale} script={script} />
     </div>
   </div>

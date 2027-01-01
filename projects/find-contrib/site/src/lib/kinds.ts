@@ -28,11 +28,10 @@ import translationConfig from "../../../src/calc-contrib/translation-github/conf
 import vulnerabilityConfig from "../../../src/calc-contrib/vulnerability-github/config.json" with { type: "json" };
 import libraryConfig from "../../../src/github-oss-contrib/config.json" with { type: "json" };
 import { libraryScore } from "../../../src/github-oss-contrib/score.ts";
-import formula from "../../../src/oss-contributor-ranking/config/formulas/f1.json" with { type: "json" };
 import { formatNumber, roundPoints } from "./format.ts";
 import { speaker, type Locale } from "./locale.ts";
 
-export { activityConfig, formula, libraryConfig };
+export { activityConfig, libraryConfig };
 
 /** 共通の式で採点する種類の、満点と、数で測るときの基準値。 */
 export const scoring = {
@@ -145,11 +144,6 @@ export const registries: Record<keyof typeof libraryConfig.downloads.baselines, 
 /** 種類ごとの、入力欄と計算を作る。 */
 function createKinds(locale: Locale) {
   const say = speaker(locale);
-  const count = (value: number) => formatNumber(value) + say("件", "");
-  const pullRequests = say("プルリクエスト", "Pull requests");
-  const issues = say("Issue", "Issues");
-  const activity = say("全員の活動", "Everyone’s activity");
-  const ossPoints = say("OSSの点", "Project points");
   const pieces = say("件", "");
   const pointUnit = say("点", "");
 
@@ -452,43 +446,6 @@ function createKinds(locale: Locale) {
     // --------------------------------------------------
     // ほかのスクリプトの式
     // --------------------------------------------------
-
-    share: {
-      did: say("OSSの開発に参加した", "Took part in a project"),
-      inputs: [
-        { key: "commits", label: say("コミット", "Commits"), unit: pieces, limit: 35_000 },
-        { key: "pullRequests", label: pullRequests, unit: pieces, limit: 7000 },
-        { key: "issues", label: issues, unit: pieces, limit: 12_000 },
-        { key: "ossPoints", label: ossPoints, unit: pointUnit, limit: 3000 },
-        { key: "activity", label: activity, unit: pieces, limit: 210_000 },
-      ],
-      rows: (values) => {
-        const { weights } = formula;
-        const own = (key: string, label: string, weight: number) => {
-          const value = Number(values[key]);
-          return row(
-            label,
-            count(value),
-            weight === 1 ? "" : `${formatNumber(value)} × ${weight}`,
-            value * weight,
-            "+",
-          );
-        };
-        const rows = [
-          own("commits", say("コミット", "Commits"), weights.commit),
-          own("pullRequests", pullRequests, weights.pullRequest),
-          own("issues", issues, weights.issue),
-        ];
-        const personal = rows.reduce((sum, { value }) => sum + value, 0);
-        const [worth, everyone] = [Number(values.ossPoints), Number(values.activity)];
-        return [
-          ...rows,
-          row(ossPoints, formatNumber(worth) + pointUnit, "", worth),
-          // 全員の活動には本人の分も入るので、本人の活動より少なくならない。
-          row(activity, count(everyone), "", Math.max(everyone, personal, 1), "÷"),
-        ];
-      },
-    },
 
     library: {
       did: say("ライブラリとして使われた", "Used as a library"),

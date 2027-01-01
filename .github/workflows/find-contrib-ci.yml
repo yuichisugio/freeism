@@ -8,6 +8,7 @@ on:
       - pnpm-lock.yaml
       - pnpm-workspace.yaml
       - .github/workflows/find-contrib-ci.yml
+      - .github/ISSUE_TEMPLATE/**
 
 permissions:
   contents: read
@@ -46,5 +47,5 @@ jobs:
       - name: Check find-contrib
         run: pnpm --filter @freeism/find-contrib check
 
-      - name: Check ranking site
+      - name: Check find-contrib site
         run: pnpm --filter @freeism/find-contrib site:check

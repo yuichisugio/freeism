@@ -1,14 +1,11 @@
 ---
 import DistributionMethod from "../../components/method/DistributionMethod.astro";
-import RankingMethod from "../../components/method/RankingMethod.astro";
 import ScoringMethod from "../../components/method/ScoringMethod.astro";
 import UsageMethod from "../../components/method/UsageMethod.astro";
 import Layout from "../../layouts/Layout.astro";
 import { localePaths, pagePath } from "../../lib/links.ts";
 import { speaker } from "../../lib/locale.ts";
-import { rankingSections } from "../../lib/ranking-sections.ts";
-import { evaluations, RANKING_FOLDER, SCORING_ID, siteScripts } from "../../lib/scripts.ts";
-import { readLists, readSummary } from "../../lib/site-data.ts";
+import { evaluations, SCORING_ID, siteScripts } from "../../lib/scripts.ts";
 
 export const getStaticPaths = localePaths;
 
@@ -18,10 +15,6 @@ const title = say("計算方法", "Method");
 const scoringTitle = say("共通の式で採点する評価", "Evaluations with the shared formula");
 /** 共通の式ではなく、自分の式で計算するスクリプト。 */
 const others = siteScripts.filter((script) => !evaluations.includes(script));
-const summary = await readSummary();
-const lists = summary && (await readLists());
-/** 除外と統合の節は、一覧があるときだけ目次に出す。 */
-const sections = Object.entries(rankingSections).filter(([id]) => id !== "lists" || lists);
 ---
 
 <Layout locale={locale} path="method" title={title}>
@@ -37,15 +30,6 @@ const sections = Object.entries(rankingSections).filter(([id]) => id !== "lists"
             others.map(({ folder, name }) => (
               <li>
                 <a href={`#${folder}`}>{name[locale]}</a>
-                {folder === RANKING_FOLDER && (
-                  <ul>
-                    {sections.map(([id, heading]) => (
-                      <li>
-                        <a href={`#${id}`}>{heading[locale]}</a>
-                      </li>
-                    ))}
-                  </ul>
-                )}
               </li>
             ))
           }
@@ -69,7 +53,6 @@ const sections = Object.entries(rankingSections).filter(([id]) => id !== "lists"
         others.map(({ folder, name }) => (
           <section>
             <h2 id={folder}>{name[locale]}</h2>
-            {folder === RANKING_FOLDER && <RankingMethod locale={locale} summary={summary} lists={lists} />}
             {folder === "github-oss-contrib" && <UsageMethod locale={locale} />}
             {folder === "software-dependencies" && <DistributionMethod locale={locale} />}
             <p>

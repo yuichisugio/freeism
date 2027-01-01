@@ -20,6 +20,4 @@ assignees: ''
 
 <!--
 同じ入力で、今の式と変えた式を計算し、両方の結果を貼ってください。
-「OSS全体の貢献者」では、`ranking compare`の出力を貼ってください。
-手順：projects/find-contrib/src/oss-contributor-ranking/document.md の「計算式を変えて比べる」
 -->

@@ -41,6 +41,9 @@
     - [載せる評価](#載せる評価)
     - [計算を試すところ](#計算を試すところ)
     - [計算方法のページ](#計算方法のページ)
+    - [問い合わせ](#問い合わせ)
+    - [プライバシーポリシー](#プライバシーポリシー)
+    - [配信](#配信)
   - [個人情報と規約](#個人情報と規約)
   - [既知の弱点](#既知の弱点)
   - [測定の結果](#測定の結果)
@@ -1012,13 +1015,13 @@ v0.2の2つのフォルダは、別々の式を持つ。
 掛け算を重ねるため、点の桁がそろわず、記事1本がPR約280件分になる。
 新しい式では、PRが100点、記事が最大100点になり、同じ尺度で足せる。
 
-| v0.2のフォルダ                                | v0.3での置き場所                                                                     |
-| --------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `github-developer-contrib`                    | 取得は`infra/github`と`infra/github-sponsors`、計算は`code-github`と`sponsor-github` |
-| `article-writer-contrib`                      | `calc-contrib`の`article-zenn`、`article-qiita`、`article-dev-to`                    |
-| `github-oss-contrib`、`software-dependencies` | 同じフォルダのまま、TypeScriptで書く。取得は`infra`が行う                            |
-| `dependencies-oss-contrib`                    | `software-dependencies`の`weights.json`。17の項目の点は、依存先ごとの重み1つで表す   |
-| `oss-contributor-ranking`                     | 同じまま                                                                             |
+| v0.2のフォルダ                                | v0.3での置き場所                                                                         |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `github-developer-contrib`                    | 取得は`infra/github`と`infra/github-sponsors`、計算は`code-github`と`sponsor-github`     |
+| `article-writer-contrib`                      | `calc-contrib`の`article-zenn`、`article-qiita`、`article-dev-to`                        |
+| `github-oss-contrib`、`software-dependencies` | 同じフォルダのまま、TypeScriptで書く。取得は`infra`が行う                                |
+| `dependencies-oss-contrib`                    | `software-dependencies`の`weights.json`。17の項目の点は、依存先ごとの重み1つで表す       |
+| `oss-contributor-ranking`                     | OSSの重要さは`github-oss-contrib`、OSSへの貢献は`calc-contrib`で調べ、利用者が使い分ける |
 
 `github-developer-contrib`の17種類の活動と6つの評価軸は、次のとおりに引き継ぐ。
 
@@ -1051,8 +1054,9 @@ v0.2の2つのフォルダは、別々の式を持つ。
 ## サイト
 
 `calc-contrib`の11の評価と、`github-oss-contrib`、`software-dependencies`を、`script.json`の仕組みで掲載する。
-ページの並び、配信、`oss-contributor-ranking`は、[v0.2の仕様書](../v0.2/scripts-and-site.ja.md#サイト)のとおりとする。
 日本語と英語の両方を用意する。
+ページの並び、見た目、ヘッダーとフッター、トップ、スクリプトのページ、使い方は、[v0.2の仕様書](../v0.2/scripts-and-site.ja.md#サイト)のとおりとする。
+スクリプトのページの結果は「結果の例」とし、すべてのスクリプトで、架空の名前と数を使う。
 
 ### 載せる評価
 
@@ -1086,9 +1090,38 @@ URLは`/scripts/{フォルダ}/`とし、次の順に並べる。
 
 ### 計算方法のページ
 
+- 1つのページにすべてのスクリプトを載せ、サイドバーを目次にする。
 - 11の評価を1つの節にまとめ、共通の式、GitHubでの活動の倍率、拡張機能の評価の割合の説明、評価の表を置く。ライブラリの点と分配は、別の節にする。
 - 表には、貢献1件にするもの、満点、度合いに使う数、基準値を並べ、評価の名前から試すところへ行けるようにする。
 - 満点と基準値が仮の値であることと、数えないものを書く。
+- 画面の点とPointsに登録するCSVの、丸め方を書く。
+
+### 問い合わせ
+
+公開リポジトリのIssueで受け付け、書いた内容は誰でも読めることをページに書く。
+
+| 用件                             | ひな形                |
+| -------------------------------- | --------------------- |
+| スクリプトの不具合を報告する     | `04-bug-find-contrib` |
+| 計算式の改善案を出す             | `09-ranking-formula`  |
+| スクリプトの追加や機能を提案する | `06-feature-request`  |
+
+計算式の改善案には、同じ入力で計算した今の結果との比較を付けてもらう。
+採用は運営者が決め、理由をIssueに書く。
+
+### プライバシーポリシー
+
+次の2つを載せる。
+
+1. **集めない情報**：Cookie、アクセス解析、利用者が動かしたスクリプトの記録と結果
+2. **通信の情報**：サイトを届けるために、CloudflareがIPアドレスなどを処理すること
+
+### 配信
+
+- Cloudflare Workersの静的アセットで配信する。
+- ドメインは、本番を`contrib.freeism.app`、確認用を`staging.contrib.freeism.app`とする。
+- 確認用は、静的ファイルを含むすべての要求にBasic認証を求める。資格情報は、Workerのsecretの`BASIC_AUTH_USERNAME`と`BASIC_AUTH_PASSWORD`に登録する。
+- 手順は、[サイトの手順](../../../site/document.md)に書く。
 
 ## 個人情報と規約
 

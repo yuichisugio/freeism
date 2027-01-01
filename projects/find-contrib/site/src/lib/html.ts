@@ -19,7 +19,7 @@ const render = (part: Part): string => {
 
 /**
  * HTMLを組み立てる。
- * 埋め込む文字は、GitHub名などもそのまま渡せるように、すべて置き換える。
+ * 埋め込む文字は、記号が入っていてもそのまま渡せるように、すべて置き換える。
  */
 export const html = (strings: TemplateStringsArray, ...parts: Part[]) =>
   new Html(strings.reduce((text, string, index) => text + render(parts[index - 1]) + string));

@@ -32,7 +32,7 @@ const readScript = async (folder: string) =>
   JSON.parse(await readFile(join(packageRoot, "src", folder, "script.json"), "utf8")) as Script;
 
 describe("script.json", () => {
-  it("算出する14のスクリプトを置く", async () => {
+  it("算出する13のスクリプトを置く", async () => {
     const kinds = await Promise.all(
       folders.map(async (folder) => [folder, (await readScript(folder)).kind]),
     );
@@ -50,7 +50,6 @@ describe("script.json", () => {
       "calc-contrib/translation-github": "score",
       "calc-contrib/vulnerability-github": "score",
       "github-oss-contrib": "score",
-      "oss-contributor-ranking": "score",
       "software-dependencies": "score",
     });
   });

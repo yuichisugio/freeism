@@ -18,7 +18,6 @@ import sponsorOpenCollective from "../../../src/calc-contrib/sponsor-open-collec
 import translationGithub from "../../../src/calc-contrib/translation-github/script.json" with { type: "json" };
 import vulnerabilityGithub from "../../../src/calc-contrib/vulnerability-github/script.json" with { type: "json" };
 import githubOss from "../../../src/github-oss-contrib/script.json" with { type: "json" };
-import contributorRanking from "../../../src/oss-contributor-ranking/script.json" with { type: "json" };
 import softwareDependencies from "../../../src/software-dependencies/script.json" with { type: "json" };
 import type { KindId, Values } from "./kinds.ts";
 import type { Text } from "./locale.ts";
@@ -43,8 +42,8 @@ export interface Script {
   rules: Text[];
 }
 
-/** 1つの作業。nameは、作業ではなくOSSごとに分けるときの、OSSの名前。 */
-export type Deed = { kind: KindId; values: Values; name?: string };
+/** 1つの作業。 */
+export type Deed = { kind: KindId; values: Values };
 
 /** サイトに載せるスクリプト。 */
 export type SiteScript = Script & {
@@ -56,9 +55,6 @@ export type SiteScript = Script & {
   /** 結果の例。名前と数は架空のもので、点の高い順に並べる。 */
   examples: { name: string; deeds: Deed[] }[];
 };
-
-/** 実際の結果を見せるスクリプトのフォルダ。 */
-export const RANKING_FOLDER = "oss-contributor-ranking";
 
 /** 計算方法のページの、共通の式の見出しのid。 */
 export const SCORING_ID = "scoring";
@@ -241,13 +237,6 @@ export const evaluations: SiteScript[] = [
 export const siteScripts: SiteScript[] = [
   ...evaluations,
   {
-    ...load(contributorRanking),
-    folder: RANKING_FOLDER,
-    icon: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 5 5 12 0 17c-5-5-5-12 0-17"/>',
-    kinds: ["share"],
-    examples: [],
-  },
-  {
     ...load(githubOss),
     folder: "github-oss-contrib",
     icon: '<path d="M12 3.5v11M7.5 10.5l4.5 4.5l4.5-4.5M4 20h16"/>',
@@ -292,7 +281,6 @@ export const scriptGroups = [
 /** 作業の種類を選んだときに、計算を試すところへ入れる量。GitHubの活動のほかは、結果の例から選ぶ。 */
 export function startValues(kind: KindId): Values {
   if ((activityKinds as KindId[]).includes(kind)) return activityValues;
-  if (kind === "share") return { commits: 120, pullRequests: 30, issues: 20, ossPoints: 500, activity: 4000 };
   return siteScripts
     .flatMap(({ examples }) => examples.flatMap(({ deeds }) => deeds))
     .find((deed) => deed.kind === kind)!.values;
