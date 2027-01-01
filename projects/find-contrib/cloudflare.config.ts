@@ -12,7 +12,7 @@ const ENVIRONMENTS = {
  * Cloudflareの構成。
  * ビルド済みの`site/dist/`を静的ファイルとして配信する。
  * stagingだけは、静的ファイルを返す前にWorkerでBasic認証を確認する。
- * @see ./src/oss-contributor-ranking/document.md
+ * @see ./site/document.md
  */
 export default defineConfig(({ mode }) => {
   if (mode !== "staging" && mode !== "production") {

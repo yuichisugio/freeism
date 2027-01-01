@@ -10,8 +10,7 @@ These instructions apply to everything under `projects/find-contrib/`.
 - `src/calc-contrib/` scores people's contributions, and its evaluation folders are independent of each other. `code-github` scores 19 kinds of GitHub activities.
 - Every script outside `src/infra/` and `src/calc-contrib/`, and every evaluation folder in `src/calc-contrib/`, has `script.json` (name, evaluation axis, tools, steps and rules for the site). `common/` and `combine/` do not. Scripts have `document.md` (requirements, procedure, formula, input and output); `src/infra/` has one for the whole folder, and each folder in `src/calc-contrib/` except `common/` has its own.
 - `src/github-oss-contrib/` scores a library itself from its downloads and stars. `src/software-dependencies/` divides that score among the libraries it depends on, with the weights in a JSON file.
-- `src/oss-contributor-ranking/` ranks the contributors of major OSS in TypeScript. `cli.ts` and `commands/` are the entry points, `core/` is the calculation, `fetch/` calls external services, `snapshot/` reads and writes files, and `config/` holds the formulas and overrides.
-- `site/` is the Astro site. It shows the eleven evaluations and the three scripts whose `script.json` has the kind `score`, and reads the numbers of the formulas from their configuration files. `pnpm ranking export-site` writes its data to `site/public/data/`.
+- `site/` is the Astro site. It shows the eleven evaluations and the two scripts whose `script.json` has the kind `score`, and reads the numbers of the formulas from their configuration files. `site/document.md` describes how to deploy it.
 - `docs/specification/<version>/` holds the specification of each version.
 - `archive/` holds sample output and `document/` holds background references.
 - Generated output is written under `results/` directories. Do not commit it unless the task explicitly asks for it.
@@ -33,13 +32,12 @@ These instructions apply to everything under `projects/find-contrib/`.
 - `node src/calc-contrib/answer-stack-overflow/main.ts --month 2026-11`, `node src/calc-contrib/sponsor-open-collective/main.ts --month 2026-11` and `node src/calc-contrib/admin-open-collective/main.ts --month 2026-11` score the answers, the donations and the admins from the databases.
 - `node src/calc-contrib/code-github/main.ts --month 2026-11 --target target.json` scores 19 kinds of GitHub activities. It also takes `--min-stars N` and `--kinds pull_request,review`. `translation-github` needs `--target`, and `vulnerability-github` and `sponsor-github` work without either.
 - `node src/calc-contrib/extension-chrome-web-store/main.ts --all` ranks Chrome extensions and their authors from the database.
-- `pnpm test`, `pnpm check` and `pnpm site:check` test and type-check the scripts, the ranking and its site.
-- `pnpm ranking <command>` runs the ranking CLI (`fetch`, `calculate`, `compare`, `redact`, `check`, `export-site`). `fetch` calls external services and needs `GITHUB_TOKEN`.
+- `pnpm test`, `pnpm check` and `pnpm site:check` test and type-check the scripts and the site.
 
 ## TypeScript Style
 
 - Use ES modules and include the `.ts` extension in relative imports. Do not add dependencies without a need.
-- Keep `core/` free of network, file, clock and random access. Put calculation numbers in `config/formulas/` of the ranking or in `config.json` of each evaluation, not in code.
+- Put calculation numbers in `config.json` of each script or evaluation, not in code.
 - Give each function a short Japanese JSDoc, one sentence per line, and separate sections with `// ` followed by 50 `-`.
 - Write tests next to the code as `*.test.ts`, importing `describe`, `it` and `expect` from `vite-plus/test`.
 

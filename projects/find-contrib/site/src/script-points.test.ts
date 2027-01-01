@@ -8,15 +8,11 @@ import { join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 
 import { openDatabase, upsert } from "../../src/infra/common/database.ts";
-import { calculate } from "../../src/oss-contributor-ranking/commands/calculate.ts";
-import { formula, noOverrides } from "../../src/oss-contributor-ranking/core/testing.ts";
-import { sampleSnapshot } from "../../src/oss-contributor-ranking/snapshot/sample.ts";
 import { roundPoints } from "./lib/format.ts";
-import { kindsOf, measure, type KindId, type Values } from "./lib/kinds.ts";
+import type { KindId, Values } from "./lib/kinds.ts";
 import { siteScripts } from "./lib/scripts.ts";
 import { copyFolders, inputsOf, pointOf, runShell } from "./testing.ts";
 
-const kinds = kindsOf("ja");
 const FETCHED_AT = "2026-12-01T00:00:00.000Z";
 
 let directory: string;
@@ -127,22 +123,4 @@ it("ライブラリの点の分配：使い方のとおりに分けた依存先�
 
   expect(points.map(({ site }) => site)).toEqual(points.map(({ script }) => script));
   expect(points.at(-1)!.site).toBeGreaterThan(0);
-});
-
-it("OSS全体の貢献者：参加したOSSごとの点が一致する", () => {
-  const { people, oss } = calculate(sampleSnapshot, formula, noOverrides);
-  const contributions = people.flatMap((person) => person.contributions);
-
-  expect(contributions).toHaveLength(3);
-  for (const { repository, commits, pullRequests, issues, points } of contributions) {
-    const project = oss.find((one) => one.repository === repository)!;
-    const { point } = measure(kinds.share, {
-      commits,
-      pullRequests,
-      issues,
-      ossPoints: project.points,
-      activity: project.activity,
-    });
-    expect(Math.abs(point - points)).toBeLessThanOrEqual(0.5);
-  }
 });

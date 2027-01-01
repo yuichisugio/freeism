@@ -19,20 +19,19 @@ The specifications are written in Japanese.
 `src/infra/` fetches the data, and the other folders score it.
 Each folder inside `src/infra/` and `src/calc-contrib/` is one fetcher or one evaluation.
 
-| Folder                         | Role                                                               | Status                                                                                                                                                                                                                                |
-| ------------------------------ | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/oss-contributor-ranking/` | Scores contributors across OSS and builds a ranking                | Supports fetching, calculation and checks                                                                                                                                                                                             |
-| `src/github-oss-contrib/`      | Scores a library itself                                            | Supports 13 package registries and GitHub stars                                                                                                                                                                                       |
-| `src/software-dependencies/`   | Divides the score of a library among the libraries it depends on   | Supports the GitHub dependency graph. Weights can be changed in JSON                                                                                                                                                                  |
-| `src/infra/`                   | Fetches service data into SQLite                                   | Supports Zenn, Qiita and dev.to articles, their Hatena Bookmark counts, Stack Overflow, Open Collective, the Chrome Web Store, GitHub, GitHub Sponsors and 13 package registries                                                      |
-| `src/calc-contrib/`            | Calculates people’s contribution scores from the fetched data      | Supports 19 kinds of GitHub activities, vulnerability reports, translations, GitHub Sponsors, Zenn, Qiita and dev.to articles, Stack Overflow answers, Open Collective donations and admins, Chrome extensions, and combining results |
-| `site/`                        | Website that shows how the scripts calculate and what they produce | Covers eleven evaluations and three scripts                                                                                                                                                                                           |
+| Folder                       | Role                                                               | Status                                                                                                                                                                                                                                |
+| ---------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/github-oss-contrib/`    | Scores a library itself                                            | Supports 13 package registries and GitHub stars                                                                                                                                                                                       |
+| `src/software-dependencies/` | Divides the score of a library among the libraries it depends on   | Supports the GitHub dependency graph. Weights can be changed in JSON                                                                                                                                                                  |
+| `src/infra/`                 | Fetches service data into SQLite                                   | Supports Zenn, Qiita and dev.to articles, their Hatena Bookmark counts, Stack Overflow, Open Collective, the Chrome Web Store, GitHub, GitHub Sponsors and 13 package registries                                                      |
+| `src/calc-contrib/`          | Calculates people’s contribution scores from the fetched data      | Supports 19 kinds of GitHub activities, vulnerability reports, translations, GitHub Sponsors, Zenn, Qiita and dev.to articles, Stack Overflow answers, Open Collective donations and admins, Chrome extensions, and combining results |
+| `site/`                      | Website that shows how the scripts calculate, with example results | Covers eleven evaluations and two scripts                                                                                                                                                                                             |
 
 For the scripts and the eleven evaluations in `src/calc-contrib/`, `script.json` in each folder holds its name, evaluation axis, required tools, steps and a summary of the formula.
 
 ## Prerequisites
 
-- Node.js 22.23 or later. The OSS contributor ranking uses Node.js 26.15.1 and pnpm 12.31.0.
+- Node.js 22.23 or later
 - `gh`, authenticated with `gh auth login`
 
 Additional requirements of each script are written in `document.md` in its folder.
@@ -63,19 +62,7 @@ node src/software-dependencies/main.ts --points src/github-oss-contrib/results/{
 
 [Infra](../src/infra/document.md) (Japanese) describes how to fetch data for the other evaluations, import CSV files fetched earlier, and refresh the numbers.
 `document.md` in each folder describes how to run the scripts.
-
-### OSS contributor ranking
-
-Calculate the ranking from a published input snapshot.
-
-```shell
-pnpm install --frozen-lockfile
-cd projects/find-contrib
-# 2027-01-15 is an example date. No snapshot has been published yet.
-pnpm ranking calculate --snapshot 2027-01-15 --formula f1
-```
-
-[The ranking procedures](../src/oss-contributor-ranking/document.md) (Japanese) describe how to get a snapshot, verify the ranking, publish from fetching onwards, and handle requests to hide a person.
+[Site](../site/document.md) (Japanese) describes how to deploy the website.
 
 ## What the v0.1 Design Cares About
 

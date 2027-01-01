@@ -6,13 +6,8 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
-import { calculate } from "../../src/oss-contributor-ranking/commands/calculate.ts";
-import { exportSite } from "../../src/oss-contributor-ranking/commands/export-site.ts";
-import { formula, noOverrides } from "../../src/oss-contributor-ranking/core/testing.ts";
-import { sampleSnapshot } from "../../src/oss-contributor-ranking/snapshot/sample.ts";
 import { activityConfig, libraryConfig, scoring } from "./lib/kinds.ts";
 import { evaluations, siteScripts } from "./lib/scripts.ts";
-import { weaknesses } from "./lib/weaknesses.ts";
 
 const execFileAsync = promisify(execFile);
 const packageRoot = fileURLToPath(new URL("../../", import.meta.url));
@@ -23,18 +18,12 @@ const pages = ["", ...scriptPaths, "method/", "about/", "contact/", "privacy/"].
   `${path}index.html`,
   `en/${path}index.html`,
 ]);
-const rankingPage = "scripts/oss-contributor-ranking/index.html";
 
 /** 静的なサイトを、一時フォルダへビルドする。 */
-const build = (publicDirectory: string, outDirectory: string, target?: string) =>
+const build = (outDirectory: string) =>
   execFileAsync("pnpm", ["run", "site:build", "--outDir", outDirectory], {
     cwd: packageRoot,
-    env: {
-      ...process.env,
-      ASTRO_TELEMETRY_DISABLED: "1",
-      RANKING_SITE_PUBLIC_DIR: publicDirectory,
-      RANKING_SITE_DEPLOY: target,
-    },
+    env: { ...process.env, ASTRO_TELEMETRY_DISABLED: "1" },
   });
 
 /** ビルドしたHTMLを、パスごとに読む。 */
@@ -45,36 +34,24 @@ const readPages = async (directory: string) => {
   );
 };
 
-let root: string;
-/** 順位のデータがあるときと、ないときのHTML。 */
+let directory: string;
 let html: Map<string, string>;
-let emptyHtml: Map<string, string>;
 
 beforeAll(async () => {
-  root = await mkdtemp(join(tmpdir(), "ranking-site-"));
-  const publicDirectory = join(root, "public");
-  await exportSite(calculate(sampleSnapshot, formula, noOverrides), join(publicDirectory, "data"), true);
-  // 配信先を指定しない手元のビルドは、歯止めで止まらない。
-  await build(publicDirectory, join(root, "dist"));
-  // 順位のデータがなければ、配信用のビルドも通る。
-  await build(join(root, "nothing"), join(root, "empty"), "production");
-  html = await readPages(join(root, "dist"));
-  emptyHtml = await readPages(join(root, "empty"));
+  directory = await mkdtemp(join(tmpdir(), "find-contrib-site-"));
+  await build(directory);
+  html = await readPages(directory);
 }, 120_000);
-afterAll(async () => {
-  await rm(root, { recursive: true });
-});
+afterAll(() => rm(directory, { recursive: true }));
 
 /** ページのHTMLから、idを取り出す。 */
 const idsOf = (content: string) => [...content.matchAll(/ id="([^"]+)"/g)].map(([, id]) => id);
 
 describe("静的なサイトのビルド", () => {
-  it("データがあってもなくても、日英の全ページを作り、404だけを検索エンジンから外す", () => {
-    for (const built of [html, emptyHtml]) {
-      expect([...built.keys()].toSorted()).toEqual(["404.html", ...pages].toSorted());
-      const noindex = [...built].filter(([, content]) => content.includes('<meta name="robots" content="noindex"'));
-      expect(noindex.map(([page]) => page)).toEqual(["404.html"]);
-    }
+  it("日英の全ページを作り、404だけを検索エンジンから外す", () => {
+    expect([...html.keys()].toSorted()).toEqual(["404.html", ...pages].toSorted());
+    const noindex = [...html].filter(([, content]) => content.includes('<meta name="robots" content="noindex"'));
+    expect(noindex.map(([page]) => page)).toEqual(["404.html"]);
   });
 
   it("404のページは1枚に日英を入れ、両方のトップへ案内する", () => {
@@ -111,35 +88,21 @@ describe("静的なサイトのビルド", () => {
   });
 });
 
-describe("OSS全体の貢献者", () => {
-  it("上位の人、件数、データを取得した日を、静的なHTMLに出す", () => {
-    const content = html.get(rankingPage)!;
-    const places = [...content.matchAll(/class="place" href="#([^"]+)"/g)].map(([, login]) => login);
-    expect(places).toEqual(["B", "A"]);
-    expect(content).toContain("2027年1月15日");
-    expect(content).toContain('id="github-name"');
-  });
-
-  it("データがなければ、結果だけを除く", () => {
-    const content = emptyHtml.get(rankingPage)!;
-    expect(content).not.toContain('id="github-name"');
-    expect(content).toContain('class="play"');
-    expect(content).toContain("プロンプトをコピー");
+describe("スクリプトのページ", () => {
+  it("どのスクリプトにも、計算を試すところ、結果の例、プロンプトを出す", () => {
+    for (const path of scriptPaths) {
+      const content = html.get(`${path}index.html`)!;
+      expect(content, path).toContain('class="play"');
+      expect(content, path).toContain("結果の例");
+      expect(content, path).toContain('class="place"');
+      expect(content, path).toContain("プロンプトをコピー");
+    }
   });
 });
 
 describe("計算方法", () => {
-  it("日英で同じ節と、既知の弱点の全件を持つ", () => {
-    expect(Object.keys(weaknesses)).toHaveLength(13);
-    for (const built of [html, emptyHtml]) {
-      const [ja, en] = [built.get("method/index.html")!, built.get("en/method/index.html")!];
-      for (const weakness of Object.values(weaknesses)) {
-        expect(ja).toContain(weakness.ja.title);
-        expect(en).toContain(weakness.en.title);
-      }
-      expect(idsOf(en)).toEqual(idsOf(ja));
-      expect(ja).toContain("CC BY-SA 4.0");
-    }
+  it("日英で同じ節を持つ", () => {
+    expect(idsOf(html.get("en/method/index.html")!)).toEqual(idsOf(html.get("method/index.html")!));
   });
 
   it("どのスクリプトのページからも、計算方法の、ある見出しへ行ける", () => {
@@ -210,27 +173,28 @@ describe("計算方法", () => {
       expect(html.get(`${prefix}method/index.html`)).toMatch(/Zenn[^<]*Qiita[^<]*Google/);
     }
   });
-
-  it("結果の版と、除外と統合の一覧は、データがあるときだけ出す", () => {
-    const [content, empty] = [html.get("method/index.html")!, emptyHtml.get("method/index.html")!];
-    expect(content).toContain("2027-01-15-f1");
-    expect(content).toContain('href="/data/lists.json"');
-    expect(empty).not.toContain("今の結果");
-    expect(empty).not.toContain('href="/data/lists.json"');
-  });
 });
 
-describe("配信の歯止め", () => {
-  it("公開前の確認に合格していないデータでは、配信用のビルドを失敗にする", async () => {
-    const publicDirectory = join(root, "unpublishable");
-    await exportSite(calculate(sampleSnapshot, formula, noOverrides), join(publicDirectory, "data"), false);
+describe("サイトの中のリンク", () => {
+  /** サイトのパスを、ビルドしたファイルの名前にする。 */
+  const fileOf = (path: string) => `${path.slice(1)}index.html`;
 
-    const failure = await build(publicDirectory, join(root, "failed"), "production").then(
-      () => null,
-      (error: { code: number; stdout: string; stderr: string }) => error,
+  it("どのページのリンクも、あるページの、ある見出しへ行く", () => {
+    for (const [page, content] of html) {
+      for (const [, path, id] of content.matchAll(/<a [^>]*href="(\/[^"#]*)(?:#([^"]+))?"/g)) {
+        const target = html.get(fileOf(path!));
+        expect(target, `${page} → ${path}`).toBeDefined();
+        if (id) expect(idsOf(target!), `${page} → ${path}#${id}`).toContain(id);
+      }
+    }
+  });
+
+  it("問い合わせのページから開くIssueのひな形が、リポジトリにある", async () => {
+    const templates = await readdir(join(packageRoot, "../../.github/ISSUE_TEMPLATE"));
+    const opened = [...html.values()].flatMap((content) =>
+      [...content.matchAll(/issues\/new\?template=([\w-]+\.md)/g)].map(([, name]) => name),
     );
-
-    expect(failure?.code).toBe(1);
-    expect(`${failure!.stdout}${failure!.stderr}`).toContain("publishable");
-  }, 60_000);
+    expect(opened.length).toBeGreaterThan(0);
+    expect(templates).toEqual(expect.arrayContaining(opened));
+  });
 });
