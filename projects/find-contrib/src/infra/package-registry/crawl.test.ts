@@ -9,6 +9,8 @@ import { fakeRegistries } from "./testing.ts";
 const NOW = new Date("2026-12-10T00:00:00Z");
 const NPM = "https://api.npmjs.org/downloads/point/2026-11-01:2026-11-30/";
 const CRAN = "https://cranlogs.r-pkg.org/downloads/total/2026-11-01:2026-11-30/";
+const CRAN_LAST_DAY = "https://cranlogs.r-pkg.org/downloads/total/last-day";
+const CRAN_READY = { [CRAN_LAST_DAY]: [{ end: "2026-12-30" }] };
 const NUGET_SEARCH =
   "https://azuresearch-usnc.nuget.org/query?prerelease=true&semVerLevel=2.0.0&q=packageid:";
 const NUGET_REGISTRATION = "https://api.nuget.org/v3/registration5-gz-semver2/";
@@ -126,12 +128,20 @@ describe("指定した月の合計を読む管理ツール", () => {
   });
 
   it("CRANは、期間の合計を読む", async () => {
-    const answers = { [`${CRAN}ggplot2`]: [{ downloads: 40 }] };
+    const answers = { ...CRAN_READY, [`${CRAN}ggplot2`]: [{ downloads: 40 }] };
     await expect(read("cran:ggplot2", answers)).resolves.toEqual({ downloads: 40, basis: "month" });
   });
 
+  it("CRANの月の最後の日がまだ公開されていなければ、保存せずにエラーにする", async () => {
+    const answers = {
+      [`${CRAN}ggplot2`]: [{ downloads: 40 }],
+      [CRAN_LAST_DAY]: [{ end: "2026-11-29" }],
+    };
+    await expect(read("cran:ggplot2", answers)).rejects.toThrow(/2026-11-29/);
+  });
+
   it("CRANで0件なら、パッケージがあることを確かめる", async () => {
-    const zero = { [`${CRAN}quiet`]: [{ downloads: 0 }] };
+    const zero = { ...CRAN_READY, [`${CRAN}quiet`]: [{ downloads: 0 }] };
     await expect(
       read("cran:quiet", { ...zero, "https://crandb.r-pkg.org/quiet": { Package: "quiet" } }),
     ).resolves.toEqual({ downloads: 0, basis: "month" });
@@ -139,7 +149,9 @@ describe("指定した月の合計を読む管理ツール", () => {
   });
 
   it("CRANは、使えない文字のある名前に404を返すため、見つからないとする", async () => {
-    await expect(read("cran:no-such", {})).rejects.toThrow(/見つからないパッケージ.*cran:no-such/);
+    await expect(read("cran:no-such", CRAN_READY)).rejects.toThrow(
+      /見つからないパッケージ.*cran:no-such/,
+    );
   });
 });
 
@@ -281,6 +293,7 @@ describe("エラー", () => {
   ])("%sに見つからないパッケージは、名前を表示する", async (registry) => {
     const name = `${registry}:${registry === "jsr" ? "@a/b" : "a/b"}`;
     const answers = {
+      ...CRAN_READY,
       [`${CRAN}a/b`]: [{ downloads: 0 }],
       [`${NUGET_SEARCH}a%2Fb`]: { data: [] },
     };

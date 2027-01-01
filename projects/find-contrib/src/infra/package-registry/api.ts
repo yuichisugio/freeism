@@ -115,10 +115,17 @@ const packagist: Read = async ({ client, name, month }) => {
 };
 
 const cran: Read = async ({ client, name, month }) => {
+  const api = "https://cranlogs.r-pkg.org/downloads/total";
   const days = daysInMonths(month, month);
-  const found = await client.json<{ downloads: number }[]>(
-    `https://cranlogs.r-pkg.org/downloads/total/${days[0]}:${days.at(-1)}/${name}`,
-  );
+  const [first, last] = [days[0]!, days.at(-1)!];
+  // まだ公開していない日を除いた合計を返すため、公開済みの最後の日を先に確かめる。
+  const latest = (await client.json<{ end: string }[]>(`${api}/last-day`))![0]!.end;
+  if (latest < last) {
+    throw new CommandError(
+      `CRANの${month}は、${latest}までしか公開されていません。翌日以降に読んでください。`,
+    );
+  }
+  const found = await client.json<{ downloads: number }[]>(`${api}/${first}:${last}/${name}`);
   // 名前に使えない文字があると404を返す。
   if (!found) return undefined;
   const downloads = found[0]!.downloads;
