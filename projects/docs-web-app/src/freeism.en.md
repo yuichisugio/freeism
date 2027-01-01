@@ -6712,7 +6712,6 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - [https://github.com/chaoss/augur](https://github.com/chaoss/augur)
       - [https://eightknot.osci.io/contributions](https://eightknot.osci.io/contributions)
       - [oss-augur.readthedocs.io](https://oss-augur.readthedocs.io/)
-      - [oss-augur.readthedocs.io](https://oss-augur.readthedocs.io/)
     - Explanation
       - Backend is a Postgres database
       - Normalizes and stores data obtained from GitHub and elsewhere in **PostgreSQL**
@@ -6830,7 +6829,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - [https://mirror.xyz/0xFD7eE4906BDA909a240fc56d6b854c738bf7Aa7E/Lf-yfG4MwTHdwAz2t6PoifQyOrguuZoSGW7PYPegqPc](https://mirror.xyz/0xFD7eE4906BDA909a240fc56d6b854c738bf7Aa7E/Lf-yfG4MwTHdwAz2t6PoifQyOrguuZoSGW7PYPegqPc)
     - Explanation
       - We want to use as references Hypercerts Foundation, Hypercerts, impact certificates, Gitcoin, Retroactive Public Funds, citation metrics such as h-index and i10-index, and so on
-      - Impact certificates are proposed as an evaluation rail that makes allocation to public goods transparent
+      - Regarding funding for public goods, impact certificates are proposed as a mechanism for evaluating impact
 
 56. Citations related to echo chamber visualization systems
     - References
@@ -6857,14 +6856,14 @@ A society in which everyone can live a highly satisfying life even if they stumb
 
 59. Social graph
     - Explanation
-      - We want to use this as a reference for a method to detect whether someone is being referenced, using the social graph of who follows whom
-      - From link strength on the social graph, detect "who referenced what and how much"
+      - We want to use this as a reference for a method to detect whether someone is referencing something, using the social graph of who follows whom
+      - Use the technology for creating social graphs, which show how much a person is involved with what kinds of people, to build a mechanism that calculates who references what and how much, and who contributes to which goal and how much
 
 60. SuperAudit
     - References
       - [Digital asset audit and certification provider business "SuperAudit"](https://prtimes.jp/main/html/rd/p/000000024.000082733.html)
     - Explanation
-      - We want to use MonoBundle's SuperAudit as a reference for a mechanism to detect whether someone is being referenced
+      - We want to use MonoBundle's SuperAudit as a reference for a mechanism to detect whether someone is referencing something
 
 61. YouTube Content ID mechanism
     - Explanation
@@ -6878,26 +6877,29 @@ A society in which everyone can live a highly satisfying life even if they stumb
     - References
       - [https://www.bengo4.com/c_18/n_15716/](https://www.bengo4.com/c_18/n_15716/)
     - Explanation
-      - Extracted only names from word-of-mouth text and tabulated "who has contact with whom"
+      - Visualized a nationwide network of sexual contacts between commercial sex customers and workers; an analysis of 90,000 reviews showed how small the world is
+      - The researchers announced that they had succeeded in building a nationwide "sexual contact network" based on reviews posted to a review site for the commercial sex industry
+      - They extracted only the names of the female workers and the customers' handle names from the reviews and collected data on who is connected to whom
 
 64. Vector approximation
     - Explanation
-      - A mechanism that judges that someone is being referenced if they are vectorially approximate, to detect whether they are being referenced
+      - A mechanism that judges that someone is referencing something if the two are vectorially approximate, to detect whether someone is referencing something
 
 65. Wacom: "Wacom Yuify," which protects copyright, and "KISEKI ART," which uses AI to visualize the trajectory of creation
     - References
       - [https://pc.watch.impress.co.jp/docs/news/1515347.html](https://pc.watch.impress.co.jp/docs/news/1515347.html)
     - Explanation
-      - "Wacom Yuify," presented by Wacom, embeds inconspicuous micromarks behind a work to increase tamper resistance
-      - Each mark is linked to a distributed ledger, allowing later verification of author, production time, and device information
-      - "KISEKI ART" projects handwriting features into three dimensions
-      - By visualizing brushstroke characteristics as "drawing patterns," it can prove that a work was made by a human
+      - Wacom introduced technologies that raise the value of creators' works, such as "Wacom Yuify" and "KISEKI ART"
+      - "Wacom Yuify" is a technology that protects creators' digital copyright. It places watermark-like markings called "micromarks," invisible to the human eye, behind illustrations made by creators
+      - Each micromark is linked to a blockchain, and information such as the author, production time, and device used is stored in a distributed state. This information can reportedly be read with the company's own scan
+      - "KISEKI ART" is a project that uses AI to extract and visualize the features of an artist's individual strokes, showing the brushwork unique to an artist or work in 3D as a "drawing pattern," much like a fingerprint
+      - This technology can prove that a work was made by a human rather than generated automatically by AI
 
 66. Twitter Community Notes
     - Explanation
-      - We want to use Twitter Community Notes as a reference for third-party evaluation to find people referenced in contribution calculation
+      - We want to use Twitter Community Notes as a reference for a mechanism to evaluate third parties who calculate contribution degree and find the people who were referenced
       - We want to use it as a reference for a mechanism to judge whether people who perform data analysis are skilled and whether analysis results are correct
-      - Even when authors do not show citation sources, a proposal to attach "URLs presumed to be sources" like Community Notes to increase transparency
+      - When an author does not show citations, third parties attach links, in the manner of Community Notes, to content that appears to have been cited or referenced
 
 67. Watermarking and metadata embedding
     - References
@@ -6919,32 +6921,33 @@ A society in which everyone can live a highly satisfying life even if they stumb
     - References
       - [https://forbesjapan.com/articles/detail/66450](https://forbesjapan.com/articles/detail/66450)
     - Explanation
-      - SEON Technologies provides SaaS to banks, e-commerce, games, and so on as integrated countermeasures against fake accounts
-      - Automatically extracts suspicious behavior from broad signals such as SNS logs and IP changes
+      - SEON Technologies, whose CEO is Kadar, is tackling this problem with an integrated fraud management service that eliminates fake accounts on various platforms such as banks, e-commerce, and games
+      - SEON's software, built in response to fraud damage, collects vast amounts of data from SNS and IP address activity and extracts suspicious accounts and behavior
 
 70. pixiv's generative AI detection mechanism
     - Explanation
       - A method to detect people impersonating others with generative AI on pixiv
 
-71. Detecting whether someone is being referenced from market changes
+71. Detecting whether someone is referencing something from market changes
     - References
       - [https://prtimes.jp/main/html/rd/p/000000114.000040239.html](https://prtimes.jp/main/html/rd/p/000000114.000040239.html)
       - [https://forbesjapan.com/articles/detail/64240](https://forbesjapan.com/articles/detail/64240)
     - Explanation
-      - There are also methods to detect whether someone is being referenced from market changes
-      - ACROVE strengthened its resale monitoring model with support from GMO Cybersecurity
-      - Core functions center on detecting stores with price collapses and tracking follow-on operators
-      - It aims to connect detection results to early alerts and provide services that suppress burden on customers
+      - There are also methods to detect whether someone is referencing something from market changes
+      - To establish effective measures against unauthorized resale, ACROVE formed a business partnership with GMO Cybersecurity by Ierae (GMO Ierae), which provides cybersecurity assessments and consulting
+      - It can find stores and products whose prices are collapsing and identify which store the collapse started from and which operators are following
+      - ACROVE says it will use this to quickly detect and respond to unauthorized resale and thereby provide a "service that contributes highly to customers"
 
 72. A mechanism to judge whether AI is plagiarizing
     - References
       - [https://itmedia.co.jp/news/articles/2302/22/news073.html](https://itmedia.co.jp/news/articles/2302/22/news073.html)
       - [https://twitter.com/shiropen2/status/1628188362543865857](https://twitter.com/shiropen2/status/1628188362543865857)
     - Explanation
-      - According to an ITmedia article, "Do Language Models Plagiarize?" (Pennsylvania State University and the University of Mississippi) examined plagiarism tendencies of language models at a scale of 210,000 cases
-      - Automatically tagged presence or absence of copy-and-paste, paraphrasing, and idea plagiarism
-      - There were 1,193 hits; in about 28% of cases, location information and proper nouns were mixed in
-      - It also examines changes in plagiarism rates by attributes such as model configuration and decoder type
+      - According to an ITmedia article, "Do Language Models Plagiarize?" (Pennsylvania State University and the University of Mississippi) examined plagiarism tendencies of language models by analyzing 210,000 texts
+      - A proprietary plagiarism detection system found 1,193 cases of plagiarism among the 210,000; about 28% of them contained location information and personal names
+      - By building a pipeline that automatically identifies plagiarized content, it examines whether language models unknowingly commit more sophisticated plagiarism, not just copy-and-paste
+      - It characterizes changes in plagiarism rates caused by three attributes: model size, decoding method, and corpus similarity
+      - It focuses on identifying three forms of plagiarism. The first is "copy-and-paste," which means copying and pasting content directly. The second is "paraphrasing," which means rewording or restructuring content without citing the original source. The third is "idea," which means using the main idea of a text without proper attribution
       - From Lee et al., arXiv:2203.07618 (2022)
 
 73. Tabular Classification AI
@@ -6971,8 +6974,9 @@ A society in which everyone can live a highly satisfying life even if they stumb
     - References
       - [https://www.itmedia.co.jp/news/articles/2309/29/news074.html](https://www.itmedia.co.jp/news/articles/2309/29/news074.html)
     - Explanation
-      - "OpenMSD" by Google Research and collaborators is a report that bundles a multilingual scientific literature similarity estimation model and evaluation data
-      - The aim is to broaden multilingual coverage while comparing with the prior Scientific Documents Similarity Measurement (SDSM)
+      - Google and others developed a model that can calculate how related papers are even across languages, for searching the rapidly growing number of non-English papers
+      - "OpenMSD: Towards Multilingual Scientific Documents Similarity Measurement," a paper by researchers at Google Research and Sizzle AI, proposes a multilingual model that measures the similarity of scientific papers and a dataset containing a large number of papers written in multiple languages
+      - An existing method is "Scientific Documents Similarity Measurement" (SDSM), a model for calculating the similarity between papers
 
 76. Similar image recommendation feature
     - References
@@ -6982,7 +6986,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 
 77. Visualization technology
     - Explanation
-      - We want to use this as a reference for a mechanism to detect whether visualization technology or services are being referenced
+      - We want to use visualization technologies and services as a reference for a mechanism to detect whether someone is referencing something
       - Visualization of conversation volume, and so on
 
 78. Account transaction history
@@ -7011,8 +7015,8 @@ A society in which everyone can live a highly satisfying life even if they stumb
     - References
       - [https://twitter.com/estoppel88/status/1544877937647706113](https://twitter.com/estoppel88/status/1544877937647706113)
     - Explanation
-      - Visualize relationships to detect whether someone is being referenced
-      - Quickly collect cited-by information to detect whether someone is being referenced
+      - Visualize relationships to detect whether someone is referencing something
+      - Quickly collect cited-by information to detect whether someone is referencing something
       - \* Example of exploring applications from cited-by information (restraining information) of patents
 
 84. Authorship attribution and stylistic similarity
@@ -7158,7 +7162,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 
 104. Spam detection
      - Explanation
-       - Mechanisms for detecting spam
+       - We want to use mechanisms for detecting spam as a reference for the contribution-detection mechanism
 
 105. ERC-2981 (NFT royalty standard)
      - Explanation
@@ -7216,7 +7220,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
        - An attempt to read human behavior as social physics, with the idea that people are atoms and the world moves by physical laws
        - _The Social Atom_ (Japanese edition: 人は原子、世界は物理法則で動く), Buchanan, Mark [author] / Yoshihisa Sakamoto [translator]
        - In social physics, which models social movement with the ideas of physics, blogs, Twitter, internet search data (Google Trends), viewership ratings, marketing data in the metropolitan area, and so on are also handled
-       - It is one stream in the academic field called computational social science
+       - It is a new academic field called computational social science
 
 115. A method for finding contributing quanta
      - References
@@ -7243,7 +7247,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 117. Actor–Network Theory (ANT)
      - Explanation
        - Actor–Network Theory (ANT), founded by anthropologist Latour and others
-       - It properly evaluates the roles of diverse entities other than humans and captures them as dynamic networks that connect them
+       - It is viewed as a dynamic movement that aims to properly evaluate the roles played not only by humans but also by diverse non-human entities
 
 118. A method for aggregating expert opinions
      - Explanation
@@ -7257,12 +7261,12 @@ A society in which everyone can live a highly satisfying life even if they stumb
      - Explanation
        - When asking two questions for contribution calculation, make one a question with a known answer and the other an undetermined question
        - Adopt only the second-question answers from people who answered the first question correctly
-       - For the second question, register as the correct answer a candidate with more than 51% agreement among adopted answers, and present it as the first question to the next user
+       - For the second question, register as the correct answer a candidate with 51% or more agreement among adopted answers, and present it as the first question to the next user
        - Because collective intelligence can converge on an answer, this can be repurposed for third-party detection or contribution calculation
        - In a data-analysis version as well, pair a known verification problem with an undetermined problem and accumulate only the second-question outputs from people who answered the first question correctly
        - Disguising this as a mandatory reCAPTCHA-type task makes it easier to involve people in analysis while authenticating
        - Users complete authentication through operations requiring tacit knowledge while participating in analysis tasks in the background — a two-stage structure
-       - Start with only two questions, known and unknown; adopt only second-question outputs from first-question correct respondents, and focus on the skeleton of registering correct answers by majority agreement
+       - Start with only a mechanism that prepares two questions, known and unknown, adopts only the data-analysis results of people who answered the known question correctly, and registers an answer as correct only when it accounts for a certain share or more of the adopted results, such as 50% or more of the total
 
 120. Causal relationships
      - References
@@ -7319,10 +7323,10 @@ A society in which everyone can live a highly satisfying life even if they stumb
        - [https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0276981](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0276981)
        - [https://univ-journal.jp/193575/](https://univ-journal.jp/193575/)
      - Explanation
-       - It is introduced as a nationwide monitoring study published in PLOS ONE
-       - Professor Satoru Morita of the Faculty of Engineering at Shizuoka University, together with Hiromu Ito, Keiko Shigeta, and Professor Taro Yamamoto of the Institute of Tropical Medicine at Nagasaki University, succeeded in extracting and analyzing sexual contact networks in the commercial sex industry across Japan
-       - Users who appeared together in review posts are networked with edges between them
-       - The paper title is Exploring sexual contact networks … (commercial-sex review website)
+       - Reconstructed a nationwide sexual contact network from a review site
+       - Professor Satoru Morita of the Faculty of Engineering at Shizuoka University, together with Assistant Professor Hiromu Ito, Research Collaborator Keiko Shigeta, and Professor Taro Yamamoto of the Institute of Tropical Medicine at Nagasaki University, succeeded in extracting and analyzing sexual contact networks in the commercial sex industry across Japan
+       - The research group reconstructed the sexual contact network based on reviews on a commercial sex website, in which male customers of soaplands, part of the commercial sex industry, across Japan wrote about the female sex workers they had visited
+       - Paper: [PLOS ONE] Exploring sexual contact networks by analyzing a nationwide commercial-sex review website
 
 129. Peer prediction method
      - References
@@ -7364,7 +7368,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
        - [Product rating design](https://lipscosme.com/product_ratings)
        - [https://prtimes.jp/main/html/rd/p/000000076.000018721.html](https://prtimes.jp/main/html/rd/p/000000076.000018721.html)
      - Explanation
-       - "LIPS" strengthened its product evaluation algorithm together with rating-design specialists
+       - "LIPS," one of Japan's largest beauty review platforms, developed an algorithm for the product rating scores of its reviews together with rating-design specialists
        - A page explaining rating scores and ranking calculation is also published
 
 136. Self-Attention
@@ -7372,8 +7376,9 @@ A society in which everyone can live a highly satisfying life even if they stumb
        - [https://catherinesyeh.github.io/attn-docs/](https://catherinesyeh.github.io/attn-docs/)
        - [https://gigazine.net/news/20230520-attention-viz/](https://gigazine.net/news/20230520-attention-viz/)
      - Explanation
-       - In large language models that adopt Transformers, Self-Attention, which computes mutual references among input tokens, is central
-       - Attention Viz, which projects relationship strength into two dimensions, is published
+       - Many of the large language models behind ChatGPT and Bing Chat adopt "Transformer," a neural network architecture developed by Google. The key to Transformer is a system called "Self-Attention." A joint research team from Harvard University and Google announced "Attention Viz," a tool for visualizing Self-Attention
+       - Self-Attention calculates how strongly a token in a sentence is related to the other words
+       - Attention Viz visualizes the query and key of each token by plotting them as coordinates
 
 137. Nonlinear physics
      - References
@@ -7465,8 +7470,8 @@ A society in which everyone can live a highly satisfying life even if they stumb
      - References
        - [https://wisdom.nec.com/ja/feature/government/2022102401/index.html](https://wisdom.nec.com/ja/feature/government/2022102401/index.html)
      - Explanation
-       - NEC's AI solution for causal analysis, "causal analysis," is also offered for the public sector
-       - Internally, it is deployed for engagement measures and so on
+       - NEC's AI solution for causal analysis, "causal analysis," visualizes the relationship between causes and effects, and is also offered for the public sector
+       - causal analysis has various uses; within NEC, it is used in efforts to improve employee engagement
 
 154. An easy-to-understand text on causal inference
      - References
@@ -7479,16 +7484,16 @@ A society in which everyone can live a highly satisfying life even if they stumb
        - [https://www.rikkyo.ac.jp/news/2022/03/mknpps000001wik4.html](https://www.rikkyo.ac.jp/news/2022/03/mknpps000001wik4.html)
        - [https://twitter.com/dojin_tw/status/1507271623799635969](https://twitter.com/dojin_tw/status/1507271623799635969)
      - Explanation
-       - Longitudinal verification bundling unemployment rate, suicide, and safety-net use during the COVID period (during the first wave)
+       - An analysis of how rising unemployment during the COVID period relates to increases in suicide and in the use of social safety nets, focusing on the unemployment shock during the first wave
 
 156. Counterfactual simulation
      - References
        - [https://osf.io/preprints/socarxiv/wma6p/](https://t.co/6l9mfHAosk)
        - [https://twitter.com/mixingale/status/1597911590334234625](https://twitter.com/mixingale/status/1597911590334234625)
      - Explanation
-       - It models a situation in which inventory and price freedom expanded after easing distribution regulations for bookstores
+       - It uses counterfactual simulation to analyze what would happen if resale price maintenance were abolished and the system changed so that bookstores freely decide their inventory and prices
        - Model results report that continuing resale price maintenance relatively raises consumer surplus and social welfare while pushing down bookstore profits
-       - This is joint work with Jeff Qiu (U.S. Department of Justice) and Yi Zhang (Hong Kong University of Science and Technology)
+       - This is joint work with Jeff Qiu (U.S. Department of Justice) and Yi Zhang (a student at the Hong Kong University of Science and Technology)
 
 157. Item response theory
      - References
@@ -7496,7 +7501,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
      - Explanation
        - Data-driven estimation of test-text difficulty
        - An item response theory model that does not rely on question writers' subjectivity
-       - Correlation between multilingual reading-comprehension tests and vocabulary-data readability
+       - Research on the relationship between foreign-language test data and the readability of foreign-language words and texts
 
 158. Converting to vectors and using a vector database
      - References
@@ -7514,20 +7519,21 @@ A society in which everyone can live a highly satisfying life even if they stumb
        - [The Formula](https://www.kobunsha.com/shelf/book/isbn/9784334962296)
        - [https://forbesjapan.com/articles/detail/45375](https://forbesjapan.com/articles/detail/45375)
      - Explanation
-       - Professor Albert-László Barabási of Northeastern University is a leading figure in complex network research
-       - In the book The Formula (Kobunsha), he states that success that is easy to rank, such as tennis and academic tests, is rare
+       - Professor Albert-László Barabási of Northeastern University is a leading figure in complex network research and currently one of the most cited researchers
+       - In his book The Formula (Kobunsha), he points out that in the real world few fields have accurate and consistent performance standards like the tennis world rankings, the 100-meter dash, or academic tests
        - This leads to the claim that in domains harder to measure, networks rather than individual ability push up outcomes
        - Examples are introduced in which exposure through galleries determines careers in the art market
-       - Results said to predict future exhibition patterns from early exhibition history with high accuracy are also touched on
-       - One reading is that in domains where value judgments fluctuate, social structure becomes the arbiter
+       - He hypothesized that, given data on the museums and galleries where an artist's works were exhibited in the first five years, one could accurately predict the pattern of museums and galleries that would exhibit them next and map the artist's trajectory for decades afterward, and this actually succeeded. The predictions were reportedly as accurate as a fortune teller who can foresee the future
+       - He explains that the predictions were so accurate precisely because performance cannot be measured in the art world: when there is no way to decide that one work is truly better than another, networks determine its value
+       - He adds that this directly reflects the basic premise that success is decided by society, not by individuals or their performance
 
 160. 360-degree evaluation
      - References
        - [https://www.tv-tokyo.co.jp/plus/business/entry/2022/026187.html](https://www.tv-tokyo.co.jp/plus/business/entry/2022/026187.html)
      - Explanation
-       - 360° feedback is incorporated into motivation measures and development programs
-       - Systematization can suppress operating costs while ensuring fairness
-       - The basic form collects feedback from colleagues and subordinates in addition to supervisors
+       - 360-degree evaluation is effective for improving employee motivation and engagement and for developing people
+       - A 360-degree evaluation system runs this evaluation on a system, unifies the complicated and time-consuming evaluation flow, and enables fair evaluation operations
+       - 360-degree evaluation is a personnel evaluation system in which the person being evaluated is evaluated from multiple perspectives, not only by supervisors but also by colleagues, subordinates, people in other departments, and so on
 
 161. SourceCred
      - References
@@ -7591,7 +7597,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
        - [https://thebridge.jp/2022/09/cbase-series-a-round-funding](https://thebridge.jp/2022/09/cbase-series-a-round-funding)
      - Explanation
        - What CBASE provides is a mechanism that collects multifaceted feedback from internal and external stakeholders
-       - A concept introduced domestically more than half a century ago, it has recently drawn attention again for manager development and engagement measures
+       - More than half a century has passed since the concept was first introduced to the Japanese market. It used to be used mostly for personnel training, but recently it is reportedly being used more and more for manager development and organizational engagement
 
 173. AttestationStation
      - References
@@ -7632,7 +7638,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
        - [https://twitter.com/koni/status/1714421799709290516](https://twitter.com/koni/status/1714421799709290516)
      - Explanation
        - Calculation of evaluation-axis points
-       - SocialDog integrated GitClear's Diff Delta into development productivity metrics
+       - SocialDog introduced GitClear's "Diff Delta," which quantifies meaningful changes, as a development productivity metric
        - An introduction tweet can also be referenced
 
 178. "Disruptiveness" of scientific papers and patents measured by citation patterns
@@ -7640,8 +7646,8 @@ A society in which everyone can live a highly satisfying life even if they stumb
        - [https://www.axion.zone/9768078965/](https://www.axion.zone/9768078965/)
      - Explanation
        - We want to use the following paper measuring research productivity as a reference for calculating evaluation-axis points
-       - A 2020 report from MIT and Stanford points out that U.S. research productivity is slowing
-       - A follow-up paper states that citation-based disruptiveness indicators declined by more than 90% for papers and more than 80% for patents from 1945 to 2010 (Figure 1)
+       - A 2020 paper by economists at MIT and Stanford University concludes that U.S. research productivity is declining and that more effort is required even though less knowledge is gained
+       - A second paper, published in January of this year, argues that the "disruptiveness" of scientific papers and patents, measured by citation patterns, declined by 90% or more for papers and 80% or more for patents between 1945 and 2010 (see Figure 1)
 
 179. Numerai
      - Explanation
@@ -7694,8 +7700,8 @@ A society in which everyone can live a highly satisfying life even if they stumb
      - [https://www.hitachi.com/ja-jp/insights/articles/people-happinessplanet/](https://www.hitachi.com/ja-jp/insights/articles/people-happinessplanet/)
      - [https://happiness-planet.org/](https://happiness-planet.org/)
    - Explanation
-     - Hitachi spun out continued research into a new company, "Happiness Planet"
-     - The aim is to quantify employee happiness and encourage a forward-looking attitude toward work
+     - Hitachi spun out the business it had been developing and researching into a new company, "Happiness Planet," established on July 20
+     - The company quantifies employee happiness and supports employees in working with a positive attitude
      - Record unconscious body movements with wearable sensors. Combine those body movements with questionnaire-style psychological tests administered separately to participants
 2. The Institute of Electronics, Information and Communication Engineers (IEICE)
    - References
@@ -7750,13 +7756,13 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - Genuine Progress Indicator
 15. Estimating happiness from SNS logs
     - Explanation
-      - Estimating happiness from SNS logs is also mentioned
+      - There are methods that can calculate happiness level from data on Facebook and all other SNS
 16. Sweat
     - References
       - [https://www.itmedia.co.jp/news/articles/2310/05/news052.html](https://www.itmedia.co.jp/news/articles/2310/05/news052.html)
     - Explanation
-      - The paper presents an idea for detecting female hormones with a thin sweat sensor
-      - The sensor is reported to be usable for estimating ovulation and menstrual timing from sweat components
+      - The paper "[A wearable aptamer nanobiosensor for non-invasive female hormone monitoring](https://www.nature.com/articles/s41565-023-01513-0)," published by researchers at the California Institute of Technology in the United States, proposes a thin, small sweat sensor that detects female hormones
+      - Using this sensor, ovulation and menstruation can reportedly be predicted accurately by analyzing the components of sweat
 17. Brain signals
     - References
       - [In-ear integrated sensor array for the continuous monitoring of brain activity and of lactate in sweat](https://www.nature.com/articles/s41551-023-01095-1)
@@ -7794,8 +7800,8 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - [https://www.cos.io/gfs](https://www.cos.io/gfs)
       - [https://twitter.com/koro485/status/1757426995292454927](https://twitter.com/koro485/status/1757426995292454927)
     - Explanation
-      - Well-being research lacked data suited to longitudinal causal verification
-      - A cohort of roughly 200,000 people across multiple countries tracked for five years has been released; the first wave is already available, and full free access is also planned
+      - Most well-being research is actually based on data from a single point in time, and its weakness was that little individual-level data could be used for causal inference
+      - Large-scale data that "tracks 200,000 people in 20 or more countries for five years" has now appeared. The first wave of data has been released, and one year later the data will be completely free and open for anyone to use
 23. ECG (simplified electrocardiogram) and irregular heartbeat notification (IRN)
     - References
       - [https://twitter.com/nobi/status/1352405640501596160](https://twitter.com/nobi/status/1352405640501596160)
@@ -7807,8 +7813,8 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - [https://www.rjlwh.com.cn/Department/27.html](https://www.rjlwh.com.cn/Department/27.html)
       - [https://tamakino.hatenablog.com/entry/2023/08/24/080000](https://tamakino.hatenablog.com/entry/2023/08/24/080000)
     - Explanation
-      - Brain sensing is processed with AI and emotions are converted into data
-      - Ruijin Hospital is a research institution affiliated with Shanghai Jiao Tong University, not a corporate organization
+      - For example, two institutions, 零唯一思 and the brain disease center of Ruijin Hospital, are researching how to convert human emotions into digital data by sensing the human brain and processing the results with AI
+      - Ruijin Hospital is a hospital affiliated with [Shanghai Jiao Tong University](https://d.hatena.ne.jp/keyword/%BE%E5%B3%A4%B8%F2%C4%CC%C2%E7%B3%D8) and is purely a research institution, not a company
 25. Mappiness
     - References
       - [Are You Happy While You Work? Alex Bryson, George MacKerron](https://sole-jole.org/assets/docs/13058.pdf)
@@ -8155,7 +8161,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
     - Explanation
       - Empath Inc. provides voice emotion analysis AI. "DeepEmo" is a technology that analyzes spoken lines with the company's voice emotion analysis AI "Empath" and generates emotion values that change every 0.32 seconds. It is an algorithm that uses deep learning, based on the emotionally expressive speech Empath holds, to estimate nine emotions (calm, anger, fear, disgust, joy, sadness, trust, interest, and surprise)
       - Empath Inc.
-      - Application 2014-35949: "Empath"
+      - Trademark application 2014-35949: "Empath"
       - Published application 2019-28732: "Device that analyzes mood from voice and the like and controls operation" (patent pending)
 
 65. Hugtics
@@ -8189,9 +8195,9 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - Emotion recognition technology
       - In 2022, Microsoft developed an AI tool that detects emotion but then stopped it
 
-70. Freudian slip task and cheesecake task
+70. Faux pas detection task and cheesecake task
     - Explanation
-      - Want to calculate a person's happiness and emotion with reference to the psychological Freudian slip task and cheesecake task
+      - Want to calculate a person's happiness and emotion with reference to the psychological faux pas detection task and cheesecake task
 
 71. Brain-activity decoding
     - References
@@ -8282,7 +8288,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
     - Explanation
       - AI developed in China to judge Communist Party members' loyalty. Reads the degree of "ideological education" from facial expressions and brain waves
       - The AI was developed at the Hefei Comprehensive National Science Center and is said to judge, from a subject's facial expressions and brain waves, how deeply the Communist Party's "ideological education" has taken hold
-      - China strengthens surveillance of the people. China already has precedents for surveillance through brain-wave scanning. In 2018, a magazine reported on brain-scan technology used to monitor workers at a factory in Hangzhou
+      - China already has precedents for surveillance through brain-wave scanning. In 2018, the _South China Morning Post_ reported on brain-scan technology used to monitor workers at a factory in Hangzhou
       - It was a system in which a helmet reads emotion and AI detects emotions such as depression, anxiety, and anger
 
 82. SOXAI Ring
@@ -8359,7 +8365,8 @@ A society in which everyone can live a highly satisfying life even if they stumb
 
 91. Questionnaire for easily grasping hikikomori tendency over the past month
     - References
-      - [Details were published in the academic journal Psychiatry and Clinical Neurosciences, which covers psychiatry and related disciplines. https://news.mynavi.jp/techplus/article/20221201-2527076/](https://onlinelibrary.wiley.com/doi/10.1111/pcn.13499)
+      - [Psychiatry and Clinical Neurosciences](https://onlinelibrary.wiley.com/doi/10.1111/pcn.13499)
+      - [https://news.mynavi.jp/techplus/article/20221201-2527076/](https://news.mynavi.jp/techplus/article/20221201-2527076/)
     - Explanation
       - A questionnaire for easily grasping hikikomori tendency over the past month, developed by Kyushu University and others
       - Kyushu University and Nihon University announced on November 30 that they had successfully developed the "One-Month Version of the Hikikomori Questionnaire" (HQ-25M), a self-administered questionnaire that can easily assess hikikomori tendency over the past month, in order to build a system for preventing social withdrawal (hikikomori) through early detection of risk
@@ -8579,7 +8586,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - Explanation
         - We want to create a method to measure "life satisfaction" by referring to indicators for measuring "a fulfilling life" in this research paper
         - A psychology research team at the University of Zurich (UZH) in Switzerland decided to investigate **what kind of life and way of living ordinary people regard as a "fulfilling life"**
-        - Details of the research were published in an academic journal on September 30, 2022
+        - Details of the research were published in the academic journal _Frontiers in Psychology_ on September 30, 2022
 
 119.  Dot Mind Unlocked
       - References
@@ -8612,6 +8619,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - "ESHA" is a diagnostic tool that types each employee's mind based on "subtle sensitivity (ability to read others' feelings)" and measures the current state of the heart from both psychological safety and discomfort index
         - The emotional AI "Kansei Driven Engine (KDE)" used here combines proprietary algorithms and AI cultivated through 20 years of research and development on numerical analysis, kansei engineering, and visualization technology
         - Emotion analysis based on the "KIBI theory," which has been researched and developed with the University of Tokyo for 10 years and demonstrated at international conferences, dramatically improves how well the analysis results fit
+        - [Emotech Lab Co., Ltd.](https://www.emotech-lab.co.jp/business/)
 
 123.  Happiness indicators
       - References
@@ -8731,7 +8739,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 
 139.  Fabric that can detect sweat components
       - References
-        - [https://www.technologyreview.jp/n/](https://www.technologyreview.jp/n/)
+        - [https://monoist.itmedia.co.jp/mn/articles/2302/02/news080.html](https://monoist.itmedia.co.jp/mn/articles/2302/02/news080.html)
       - Explanation
         - A research team at Tohoku University developed a fabric that can detect sweat components. Usable for underwear, if worn constantly it may become possible to monitor health status from sweat components
         - The fabric developed this time enables detection of sweat components by weaving multifunctional fibers manufactured by a proprietary method. Results were published in _Analytical and Bioanalytical Chemistry_ on January 9. The team will continue developing fibers that can measure brain waves, heart rate, body temperature, and the like
@@ -8830,7 +8838,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - References
         - [https://prtimes.jp/main/html/rd/p/000000007.000102702.html](https://prtimes.jp/main/html/rd/p/000000007.000102702.html)
       - Explanation
-        - The mental-management solution "Intellect" provided through an app quantifies "well-being diagnosis" results across 13 domains, extracts mental issues each employee faces, and guides employees toward a "well-being" state through solutions
+        - A "well-being diagnosis" has been added to "Intellect," a mental-management solution provided through an app. It quantifies results across 13 domains and guides employees toward a "well-being" state by extracting the mental issues each employee faces and providing solutions
         - By users answering 26 questions presented in "Intellect," mental status in 13 domains — "psychological well-being," "resilience," "building interpersonal relationships," "growth mindset," "self-awareness," "self-efficacy," "goal orientation," "purpose and meaning," "optimism," "emotion control," "stress management," "engagement promotion," and "work–life balance" — is quantified, and it becomes possible to instantly grasp which domains are in a well-being state
         - In Intellect, to let users grasp their daily changing mental condition themselves, we provide "Daily Check-in," which records users' "mood" from a "Mood" button displayed when launching the app
 
@@ -8962,13 +8970,14 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - [https://prtimes.jp/main/html/rd/p/000001021.000017666.html](https://prtimes.jp/main/html/rd/p/000001021.000017666.html)
         - [https://techable.jp/archives/200166](https://techable.jp/archives/200166)
       - Explanation
-        - Fancl announced results suggesting that gut bacteria may be related to vulnerability to psychosocial stress and that improving the gut environment may lead to stress countermeasures
-        - They also say this research may contribute to early detection of stress-related disorders including depression, daily stress relief through approaches to the gut environment, and prevention of stress-related disorders
+        - Fancl announced results indicating that gut bacteria may be related to vulnerability to psychosocial stress and that improving the gut environment leads to stress countermeasures
+        - They also say this research may contribute to early detection of stress-related disorders including mental disorders such as depression, daily stress relief through approaches to the gut environment, and prevention of stress-related disorders
         - For stress, three kinds of experimental conditions related to stress (\*) were set for brain activity, heart rate, and subjective stress, and brain activity and heart rate were measured while performing them. For brain activity, oxy-Hb (oxygenated hemoglobin) concentration was measured. After setting experimental conditions, subjective stress such as "how much stress did you feel" was also measured
         - \*The three experimental conditions are as follows
         - (1) Rest condition: just looking at a PC screen
         - (2) Non-stress condition: performing mental arithmetic without psychosocial stress
         - (3) Stress condition: performing mental arithmetic under psychosocial stress (including time limits)
+        - PR TIMES: [https://prtimes.jp/main/html/rd/p/000001021.000017666.html](https://prtimes.jp/main/html/rd/p/000001021.000017666.html)
 
 167.  Using ChatGPT to estimate mental-health status
       - References
@@ -9038,7 +9047,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - Explanation
         - We want to refer to this for calculating emotions
         - PwC Consulting LLC (Chiyoda-ku, Tokyo; Representative Executive Officer and CEO: Nobuaki Otake; hereinafter "PwC Consulting") and the Center for Brain, Mind and KANSEI Sciences Research, Hiroshima University (Hiroshima City, Hiroshima Prefecture; Director: Shigeto Yamawaki; hereinafter "the Center") begin joint research ("this research") on November 1 on "clarification and quantification-system construction of affective change and afterglow-formation mechanisms during content viewing"
-        - From the perspective of kansei brain science, which fuses kansei engineering (\*1) and neuroscience, this research aims to clarify mechanisms and correlations
+        - From the perspective of kansei brain science, which fuses kansei engineering and neuroscience, this research aims to clarify mechanisms and correlations
         - We begin research aiming to quantitatively measure affective change, newly define moved states, and unravel correlations with afterglow formation
 
 175.  Optical heart-rate sensor
@@ -9595,9 +9604,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - Clearly classifies roles in papers and projects (for example, Data Curation, Software, Writing – Review & Editing) and makes contribution degree explicit
 21. Graph theory
     - Explanation
-      - Representative examples include EigenTrust, Hubs and Authorities, and Collaborative Filtering
-      - Can be handled within a graph-theory-based framework
-      - Provides incentives for honest answers while computing reputation and content ranking so they become trustworthy indicators
+      - Applying graph-theory-based algorithms such as EigenTrust, Hubs and Authorities, and Collaborative Filtering creates incentives for each user to answer honestly and computes highly reliable reputation scores and content rankings
     - Reference
       - [https://www.sbbit.jp/article/cont1/138750](https://www.sbbit.jp/article/cont1/138750)
       - [https://mirror.xyz/0x6BE454113A58861A09Fc2A57940a344357B3859a/aMJOjJlG7-tntj_4gVy2ZX5axA9q2Qj5K7D2vIvyc7k](https://mirror.xyz/0x6BE454113A58861A09Fc2A57940a344357B3859a/aMJOjJlG7-tntj_4gVy2ZX5axA9q2Qj5K7D2vIvyc7k)
@@ -9623,7 +9630,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
     - Explanation
       - Causal discovery refers to theory in general for identifying causes of causal relationships
     - Use cases
-      - Can be used when verifying whether factors are valid as causal factors after collecting data referenced and used in the "contribution-calculation mechanism"
+      - In the "contribution-calculation mechanism," after collecting data on referenced and used items, could it be used to investigate whether those items are really the cause?
 27. Causal inference
     - Explanation
       - Causal inference refers to theory in general for analyzing how much causes in causal relationships affect results
@@ -10148,7 +10155,8 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - [https://security.googleblog.com/2023/04/announcing-depsdev-api-critical.html](https://security.googleblog.com/2023/04/announcing-depsdev-api-critical.html)
       - [https://blog.deps.dev/combining-dependencies-with-commits/](https://blog.deps.dev/combining-dependencies-with-commits/)
     - Explanation
-      - Provides dependency graphs across multiple ecosystems and can also be browsed through the official API and BigQuery public datasets
+      - Provides dependency graphs across multiple ecosystems
+      - Published through the deps.dev [API](https://docs.deps.dev/api/v3alpha/) and [BigQuery](https://docs.deps.dev/bigquery/v1/) datasets
     - BigQuery
       - [https://docs.deps.dev/bigquery/v1/](https://docs.deps.dev/bigquery/v1/)
     - Note
@@ -10397,14 +10405,14 @@ We want to draw on the methods below as references for the "right to non-interfe
      - [https://twitter.com/shiropen2/status/1566571533522411522](https://twitter.com/shiropen2/status/1566571533522411522)
    - Explanation
      - Technology that warns in advance of "landmine scenes" one does not want to see in manga, developed by Meiji University
-     - Read manga while registering scenes you do not want to see. Before a page with such a scene, you are warned (the position and unpleasant content are shown). Readers can avoid it by closing their eyes while turning pages, and so on. Scenes one does not want to see can also be shared with the next reader
+     - Read manga while registering scenes you do not want to see. Before a page with such a scene, you are warned (the position and unpleasant content are shown). Readers can avoid it by turning the page, closing their eyes, and so on. Scenes one does not want to see can also be shared with the next reader
 
 5. Examples of processing content the way one wants to see it
    - Reference
      - [https://technologyreview.jp/s/279706/social-media-filters-are-helping-people-explore-their-gender-identity/sbm/](https://t.co/lMJxYrPcBj)
      - [https://twitter.com/sasakitoshinao/status/1545543768513855488](https://twitter.com/sasakitoshinao/status/1545543768513855488)
    - Explanation
-     - For transgender people, filters can also provide "the euphoria of appearance matching the gender identity one recognizes," according to MIT Technology Review. / New value brought by face-editing apps beyond mere "enhancement"
+     - For transgender people, filters can also provide "the longed-for euphoria of appearance matching the gender identity one recognizes. Some people also find filters helpful when considering a physical gender transition," according to MIT Technology Review. / New value brought by face-editing apps beyond mere "enhancement"
 
 6. Features that process content one does not want to see
    - Reference
@@ -10501,7 +10509,7 @@ We want to draw on the methods below as references for the "right to non-interfe
    - Explanation
      - We want to use this as a reference for methods that let anyone perform data analysis
      - A DX platform that brings AI and machine learning closer (headquartered in New York State, USA) — an all-in-one enterprise product operable with low-code / no-code
-     - Advocates "Everyday AI" and converts expert knowledge into formal knowledge. A strength is that users with thin statistical backgrounds can analyze through graphical operations
+     - Advocates "Everyday AI" and converts data scientists' knowledge and know-how into explicit knowledge. A distinguishing feature is that even people without a technical background can easily analyze data with low-code / no-code
 
 11. Alteryx
     - Explanation
@@ -10517,7 +10525,7 @@ We want to draw on the methods below as references for the "right to non-interfe
 
 13. Use Sybil-attack resistance as a reference
     - Explanation
-      - To deter misconduct by people involved in contribution calculation, perform identity verification with My Number cards, DIDs, and similar means in addition to login, making it harder to repeat abuse by re-registering after bans
+      - To deter misconduct by people involved in contribution calculation, authenticate them with My Number, DIDs, and similar means rather than account login, so that no one comes back after being banned for misconduct and commits it again
       - Methods to prevent Sybil attacks are useful references
 
 14. We want more evaluation-axis points to be granted the more one wears devices that can collect data or provides that data
@@ -10525,7 +10533,7 @@ We want to draw on the methods below as references for the "right to non-interfe
       - [Braintech Guidebook PDF](https://brains.link/wp/wp-content/uploads/2022/10/Braintech-guidebook-ver1.1.pdf)
       - [Short link to related news](https://t.co/2IaBDNhQJX)
     - Explanation
-      - In connection with measuring brainwaves with earphones to raise productivity, Toppan Printing is said to have sold devices to more than 30 customers
+      - Measuring brainwaves with earphones to raise productivity: Toppan Printing has sold devices to more than 30 companies — Nikkei
 
 ## How to Transition from Capitalism to freeism
 
