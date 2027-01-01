@@ -1061,7 +1061,7 @@ URLは`/scripts/{フォルダ}/`とし、次の順に並べる。
 | `admin-open-collective`      | Open Collectiveの管理者     | 月数                                                             |
 | `extension-chrome-web-store` | Chrome拡張機能の作者        | 利用者、星の平均、評価の件数                                     |
 | `github-oss-contrib`         | ライブラリの点              | 月のダウンロード数、管理ツール、スター数                         |
-| `software-dependencies`      | ライブラリの点の分配        | ライブラリの点、本体に残す割合、依存先の重み                     |
+| `software-dependencies`      | ライブラリの点の分配        | ライブラリの点、本体に残す割合、依存先の重み、重みの合計         |
 
 - `script.json`は、フォルダに1つずつ置く。項目は[v0.2の仕様書](../v0.2/scripts-and-site.ja.md#scriptjson)のとおりとする。サイトに載せるのは`score`だけとする。
 - 使い方の手順は、`projects/find-contrib`を開き、`target.json`を作り、取得と評価を動かすまでとする。時間のかかる取得には、手順の名前に目安の時間を書く。
