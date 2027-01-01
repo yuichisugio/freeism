@@ -6,7 +6,6 @@
   - [公式パッケージの仕組み](#公式パッケージの仕組み)
   - [無料主義のデータ構造](#無料主義のデータ構造)
   - [貢献度の算出の仕組み](#貢献度の算出の仕組み)
-  - [雑メモ](#雑メモ)
 
 ## 無料主義のフロー
 
@@ -241,5 +240,3 @@ flowchart LR
   evaluation-criteria-s -->|"7"| contributor-t
   evaluation-criteria-s -->|"3"| contributor-u
 ```
-
-## 雑メモ
