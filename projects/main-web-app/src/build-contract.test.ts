@@ -22,6 +22,14 @@ describe("portal production build contract", () => {
     );
   });
 
+  it("publishes the share metadata of the top page", async () => {
+    const topPage = await readFile(builtRoot, "utf8");
+
+    expect(topPage).toContain('<meta property="og:title" content="Freeism | 貢献へ報いる仕組み">');
+    expect(topPage).toContain('<meta property="og:url" content="https://freeism.app/">');
+    expect(topPage).toContain('<meta name="twitter:card" content="summary">');
+  });
+
   it("publishes a 404 page that links to the top page", async () => {
     const notFoundPage = await readFile(builtNotFound, "utf8");
 

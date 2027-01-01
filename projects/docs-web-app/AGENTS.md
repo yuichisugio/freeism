@@ -2,7 +2,7 @@
 
 ## Project Structure & Module Organization
 
-This project contains the Freeism documentation site. Canonical Markdown sources live under `src/`: `freeism.{ja,en}.md` contains the main documents, `note/` contains localized notes, and `readme/` contains the Japanese README. Astro pages live under `src/pages/`, with Blume configuration in `blume.config.ts`. GitHub Actions workflows are in the repository root under `.github/workflows/`.
+This project contains the Freeism documentation site. Canonical Markdown sources live under `src/`: `freeism.{ja,en}.md` contains the main documents, `note/` contains localized notes, and `readme/` contains the Japanese README. Astro pages live under `src/pages/`, with Blume configuration in `blume.config.ts`. The site specification is `docs/specification/v2.1/main.ja.md`. GitHub Actions workflows are in the repository root under `.github/workflows/`.
 
 ## Build, Test, and Development Commands
 
@@ -34,7 +34,7 @@ Do not commit generated output such as `dist/` and `.blume/`. Keep workflow secr
 
 `https://staging.docs.freeism.app/` requires Basic authentication for every request. The credentials are the `BASIC_AUTH_USERNAME` and `BASIC_AUTH_PASSWORD` secrets of the `docs-web-app-staging` Worker, and later deployments keep them. Register them before the first automatic deployment from a `test/*` branch. To register or change them, run the following in zsh from `projects/docs-web-app`:
 
-```bash
+```zsh
 SECRETS=$(mktemp)
 read -r "BASIC_AUTH_USERNAME?Basic auth username: "
 read -rs "BASIC_AUTH_PASSWORD?Basic auth password: "

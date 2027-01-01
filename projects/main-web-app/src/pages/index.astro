@@ -3,6 +3,10 @@ import ProjectOrbit from "../components/ProjectOrbit.astro";
 import { FREEISM_SITES } from "../data/sites";
 import "../styles/global.css";
 
+const title = "Freeism | 貢献へ報いる仕組み";
+const description =
+  "無料主義の思想と、Docs・find-contrib・Points・Markets・Accounts の役割を案内するポータルです。";
+
 const roles = [
   {
     name: "供給者",
@@ -17,7 +21,7 @@ const roles = [
   {
     name: "需要者",
     caption: "価値を受け取る",
-    description: "供給者が販売する商品を購入する役割です。",
+    description: "基本は無料で商品を受け取り、希望者が多いときはポイントで優先権を得る役割です。",
   },
 ] as const;
 ---
@@ -27,13 +31,15 @@ const roles = [
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width" />
-    <meta
-      name="description"
-      content="無料主義の思想と、Docs・find-contrib・Points・Markets・Accounts の役割を案内するポータルです。"
-    />
+    <meta name="description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content="https://freeism.app/" />
+    <meta name="twitter:card" content="summary" />
     <link rel="canonical" href="https://freeism.app/" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <title>Freeism | 貢献へ報いる仕組み</title>
+    <title>{title}</title>
   </head>
   <body>
     <a class="skip-link" href="#main-content">本文へ移動</a>
@@ -54,7 +60,7 @@ const roles = [
       <section class="hero" aria-labelledby="hero-title">
         <div class="hero__grid">
           <div class="hero__copy">
-            <p class="eyebrow">Freeism / Public value infrastructure</p>
+            <p class="eyebrow" lang="en">Freeism / Public value infrastructure</p>
             <h1 id="hero-title">
               価値を受け取る人<wbr />ではなく、<wbr /><em>価値を生み出した<wbr />貢献</em>へ報いる<wbr />仕組み。
             </h1>
@@ -66,14 +72,14 @@ const roles = [
 
           <aside class="hero__legend" aria-label="このサイトの見方">
             <span class="hero__legend-label">この案内図でわかること</span>
-            <p>ひとつの思想を、読む・貢献を見つける・評価する・交換する・アカウントをつなぐという独立した実装へ。</p>
+            <p>ひとつの思想を、読む・貢献度を算出する・評価する・交換する・アカウントをつなぐという独立した実装へ。</p>
           </aside>
         </div>
       </section>
 
       <section class="roles section-shell" aria-labelledby="roles-title">
         <div class="section-heading">
-          <p class="eyebrow">Three roles</p>
+          <p class="eyebrow" lang="en">Three roles</p>
           <h2 id="roles-title">受益と報酬を<wbr />分ける、<wbr />3つの役割。</h2>
           <p>評価者が需要者とは別に貢献を評価することで、供給者への報酬を組み立てます。</p>
         </div>
@@ -92,7 +98,7 @@ const roles = [
       <section class="projects section-shell" aria-labelledby="projects-title">
         <div class="section-heading section-heading--split">
           <div>
-            <p class="eyebrow">Project orbit</p>
+            <p class="eyebrow" lang="en">Project orbit</p>
             <h2 id="projects-title">思想から、<wbr />5つの実装へ。</h2>
           </div>
           <p>各サイトは独立した責務を持ち、Freeism という共通の構想につながっています。</p>
@@ -102,7 +108,7 @@ const roles = [
       </section>
 
       <section class="goal section-shell" aria-labelledby="goal-title">
-        <p class="eyebrow">Our destination</p>
+        <p class="eyebrow" lang="en">Our destination</p>
         <h2 id="goal-title">この世の<wbr />全ての人が<br />満足度の高い<wbr />人生を<wbr />送れる社会。</h2>
         <p>Freeism は、価値を生み出す人と、その価値を必要とする人の双方が報われる社会を目指します。</p>
         <a class="text-link text-link--light" href={FREEISM_SITES[0].url}>考え方を詳しく読む <span aria-hidden="true">→</span></a>

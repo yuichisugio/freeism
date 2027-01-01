@@ -18,14 +18,15 @@
 
 ## Folder structure
 
-| Path                                                       | Description                                                                                     |
-| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| [`projects/main-web-app/`](./projects/main-web-app/)       | `freeism.app` portal                                                                            |
-| [`projects/docs-web-app/`](./projects/docs-web-app/)       | `docs.freeism.app` Blume documentation site and Freeism specification                           |
-| [`docs/`](./docs/)                                         | Markdown for the repository root (this README in Japanese, the Japanese code of conduct, etc.). |
-| [`projects/points-web-app/`](./projects/points-web-app/)   | `points.freeism.app` frontend/backend specs and implementation plan                             |
-| [`projects/markets-web-app/`](./projects/markets-web-app/) | `markets.freeism.app` frontend/backend specs and implementation plan                            |
-| [`projects/find-contrib/`](./projects/find-contrib/)       | Software that finds contributions and calculates contribution scores                           |
+| Path                                                         | Description                                                                                      |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| [`projects/main-web-app/`](./projects/main-web-app/)         | `freeism.app` portal                                                                             |
+| [`projects/docs-web-app/`](./projects/docs-web-app/)         | `docs.freeism.app` Blume documentation site and Freeism specification                            |
+| [`docs/`](./docs/)                                           | Markdown for the repository root (this README in Japanese, the Japanese code of conduct, etc.).  |
+| [`projects/points-web-app/`](./projects/points-web-app/)     | `points.freeism.app` frontend/backend specs and implementation plan                              |
+| [`projects/markets-web-app/`](./projects/markets-web-app/)   | `markets.freeism.app` frontend/backend specs and implementation plan                             |
+| [`projects/accounts-web-app/`](./projects/accounts-web-app/) | `accounts.freeism.app` external account linking, ownership verification, and information sharing |
+| [`projects/find-contrib/`](./projects/find-contrib/)         | Software that finds contributions and calculates contribution scores                             |
 
 ```
 freeism/
@@ -38,6 +39,7 @@ freeism/
     ├── main-web-app/         # freeism.app portal
     ├── points-web-app/       # points.freeism.app
     ├── markets-web-app/      # markets.freeism.app
+    ├── accounts-web-app/     # accounts.freeism.app
     └── find-contrib/         # Finding and scoring contributions
 ```
 
@@ -58,12 +60,13 @@ See the [Japanese README](docs/README.ja.md#コミット前のチェック) for 
 ## Cloudflare credentials for CI
 
 GitHub Actions deployments access Cloudflare with the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets of each GitHub Environment.
+Markets uses only the token secret; its account ID is in `projects/markets-web-app/cloudflare.config.ts`.
 
-| Environment          | Workflows                                                                                                    | Trigger          |
-| -------------------- | ------------------------------------------------------------------------------------------------------------ | ---------------- |
-| `web-app-staging`    | `cloudflare-test.yml`, `main-docs-cloudflare-test.yml`, `main-web-app-cloudflare-test.yml`                   | Push to `test/*` |
-| `web-app-staging`    | `points-pr-preview.yml`                                                                                      | Pull request     |
-| `web-app-production` | `cloudflare-production.yml`, `main-docs-cloudflare-production.yml`, `main-web-app-cloudflare-production.yml` | Push to `main`   |
+| Environment          | Workflows                                                                                                                                             | Trigger          |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| `web-app-staging`    | `accounts-ci.yml`, `markets-deploy.yml`, `cloudflare-test.yml`, `main-docs-cloudflare-test.yml`, `main-web-app-cloudflare-test.yml`                   | Push to `test/*` |
+| `web-app-staging`    | `accounts-ci.yml`, `markets-pr.yml`, `points-pr-preview.yml`                                                                                          | Pull request     |
+| `web-app-production` | `accounts-ci.yml`, `markets-deploy.yml`, `cloudflare-production.yml`, `main-docs-cloudflare-production.yml`, `main-web-app-cloudflare-production.yml` | Push to `main`   |
 
 Create an Account API Token in the Cloudflare dashboard under Manage account → Account API tokens, with these two resource scopes.
 Attach Workers and D1 to the account scope; they have no effect on the zone scope.

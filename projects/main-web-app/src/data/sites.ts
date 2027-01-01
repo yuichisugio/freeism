@@ -23,7 +23,7 @@ export const FREEISM_SITES = [
   {
     url: "https://markets.freeism.app/",
     label: "Markets",
-    responsibility: "商材情報を含むAuction。",
+    responsibility: "評価軸ごとのポイントで、商品やサービスを出品・入札できるオークション。",
   },
   {
     url: "https://accounts.freeism.app/",

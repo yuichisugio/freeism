@@ -30,16 +30,18 @@ freeism/
     ├── main-web-app/         # freeism.app ポータル
     ├── points-web-app/       # points.freeism.app
     ├── markets-web-app/      # markets.freeism.app
+    ├── accounts-web-app/     # accounts.freeism.app
     └── find-contrib/         # 貢献の発見と貢献度の算出
 ```
 
-| パス(README.md)                                                      | 説明                              |
-| -------------------------------------------------------------------- | --------------------------------- |
-| [`projects/main-web-app/`](../projects/main-web-app/)                | freeism.app ポータル              |
-| [`projects/docs-web-app/`](../projects/docs-web-app/README.md)       | docs.freeism.app と無料主義の仕様 |
-| [`projects/points-web-app/`](../projects/points-web-app/README.md)   | Points Web アプリ                 |
-| [`projects/markets-web-app/`](../projects/markets-web-app/README.md) | Markets Web アプリ                |
-| [`projects/find-contrib/`](../projects/find-contrib/README.md)       | 貢献を見つけ、貢献度を算出するソフトウェア |
+| パス(README.md)                                                        | 説明                                       |
+| ---------------------------------------------------------------------- | ------------------------------------------ |
+| [`projects/main-web-app/`](../projects/main-web-app/)                  | freeism.app ポータル                       |
+| [`projects/docs-web-app/`](../projects/docs-web-app/README.md)         | docs.freeism.app と無料主義の仕様          |
+| [`projects/points-web-app/`](../projects/points-web-app/README.md)     | Points Web アプリ                          |
+| [`projects/markets-web-app/`](../projects/markets-web-app/README.md)   | Markets Web アプリ                         |
+| [`projects/accounts-web-app/`](../projects/accounts-web-app/README.md) | Accounts Web アプリ                        |
+| [`projects/find-contrib/`](../projects/find-contrib/README.md)         | 貢献を見つけ、貢献度を算出するソフトウェア |
 
 ## 初期設定
 
@@ -82,12 +84,13 @@ export default defineConfig({
 ## CI の Cloudflare 認証
 
 GitHub Actions のデプロイは、GitHub Environment ごとのシークレット `CLOUDFLARE_API_TOKEN` と `CLOUDFLARE_ACCOUNT_ID` で Cloudflare にアクセスします。
+Markets が使うシークレットはトークンだけで、アカウント ID は `projects/markets-web-app/cloudflare.config.ts` に書いています。
 
-| Environment          | 使うワークフロー                                                                                             | 起動条件           |
-| -------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------ |
-| `web-app-staging`    | `cloudflare-test.yml`、`main-docs-cloudflare-test.yml`、`main-web-app-cloudflare-test.yml`                   | `test/*` への push |
-| `web-app-staging`    | `points-pr-preview.yml`                                                                                      | プルリクエスト     |
-| `web-app-production` | `cloudflare-production.yml`、`main-docs-cloudflare-production.yml`、`main-web-app-cloudflare-production.yml` | `main` への push   |
+| Environment          | 使うワークフロー                                                                                                                                      | 起動条件           |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `web-app-staging`    | `accounts-ci.yml`、`markets-deploy.yml`、`cloudflare-test.yml`、`main-docs-cloudflare-test.yml`、`main-web-app-cloudflare-test.yml`                   | `test/*` への push |
+| `web-app-staging`    | `accounts-ci.yml`、`markets-pr.yml`、`points-pr-preview.yml`                                                                                          | プルリクエスト     |
+| `web-app-production` | `accounts-ci.yml`、`markets-deploy.yml`、`cloudflare-production.yml`、`main-docs-cloudflare-production.yml`、`main-web-app-cloudflare-production.yml` | `main` への push   |
 
 ### トークンの作成
 
