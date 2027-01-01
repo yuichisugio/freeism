@@ -3040,7 +3040,7 @@ When reward is obtained by contributing to a goal within a gathering, and reward
     6. React implementer (F)
   - Flow
     1. Create evaluation axis (B)
-    2. Create package (A)
+    2. Create package (A) and set evaluation axis (B) as an evaluation axis composing it
     3. SaaS (C) implements using React (D)
     4. SaaS (C) contributes to evaluation axis (B) composing package (A)
        - Example: SaaS (C) provides a service
@@ -3231,38 +3231,39 @@ evaluation-criteria-s -->|"3"| contributor-u
       - A package combining evaluation axis (B) and evaluation axis (C) at 4:6
       - For "package," see the "package mechanism"
     - Evaluation axis (B)
-      - An evaluation axis that evaluates "improvement of healthy lifespan"
+      - An evaluation axis that evaluates "improvement of healthy lifespan," composing package (A)
     - Evaluation axis (C)
-      - An evaluation axis that evaluates "improvement of well-being" under package (A)
+      - An evaluation axis that evaluates "improvement of well-being," composing package (A)
     - Contributor (D)
       - A person who contributes to evaluation axis (B) and evaluation axis (C) composing package (A)
       - Contribution through "medical acts"
   - Second tier
     - SaaS (E)
       - SaaS that contributes to evaluation axis (B) and evaluation axis (C) composing package (A)
-      - Sets package (F) as its official package
+      - Sets package (F) as the official package of SaaS (E)
     - Package (F)
       - A package combining evaluation axis (G) and evaluation axis (H) at 8:2
     - Evaluation axis (G)
-      - An evaluation axis that evaluates "development of SaaS (E)"
+      - An evaluation axis that evaluates "development of SaaS (E)," composing official package (F) of SaaS (E)
     - Evaluation axis (H)
-      - An evaluation axis that evaluates "improvement of well-being" under official package (F) of SaaS (E) (same theme as evaluation axis (C), but different tier and target)
+      - An evaluation axis that evaluates "improvement of well-being," composing official package (F) of SaaS (E)
+        - Same theme as evaluation axis (C), but different tier and target
     - Contributor (I)
       - A person who contributes to evaluation axis (G)
   - Third tier
     - React (J)
       - A library used by SaaS (E)
-      - Sets package (K) as its official package
+      - Sets package (K) as the official package of React (J)
     - Package (K)
       - A package combining evaluation axis (L) and evaluation axis (M) at 5:5
     - Evaluation axis (L)
-      - An evaluation axis that evaluates "development of React"
+      - An evaluation axis that evaluates "development of React," composing official package (K) of React (J)
     - Evaluation axis (M)
-      - An evaluation axis that evaluates "development of the entire OSS industry"
+      - An evaluation axis that evaluates "development of the entire OSS industry," composing official package (K) of React (J)
     - Contributor (N)
       - A person who contributes only to evaluation axis (L) composing package (K)
-      - Sets package (R) as their official package
-      - An individual can also set a personal-only package
+      - Sets package (R) as the official package of contributor (N)
+        - An individual can also set a personal-only package
     - Contributor (O)
       - A person who contributes only to evaluation axis (L) composing package (K)
     - Contributor (P)
