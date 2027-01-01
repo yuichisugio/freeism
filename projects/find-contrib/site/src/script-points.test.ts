@@ -60,7 +60,7 @@ const runWithInputs = async (
   pointIn: (result: any) => number,
 ) => {
   const { steps } = siteScripts.find((script) => script.folder === folder)!;
-  const command = steps.at(-1)!.command.replace("{result folder}", "library");
+  const command = steps.at(-1)!.command;
   return Promise.all(
     inputsOf(kind).map(async (values, index) => {
       const project = join(directory, `${folder}-${index}`);

@@ -40,7 +40,7 @@
    - Stack Overflow：月ごとに読める。1か月分は約1分かかる。`--target`を付けると、期間によらず、`stackOverflowTags`のタグの全期間を読む。質問の少ないタグなら、1つで約20秒かかる。
    - Open Collective：月ごとに読める。1か月分は約5分、全期間は3〜4時間かかる。`--target`を付けると、`openCollective`の寄付先だけを読む。1つの寄付先の1か月分なら、約10秒で終わる。
    - Chromeウェブストア：最初は`--all`で読む。`--target`を付けると、`chromeExtensions`の拡張機能だけを読む。拡張機能の公開者として登録している人は、動かす前にデベロッパー契約の4.4.2を確かめる。
-   - GitHub：`--target`を付けると、`repositories`と`translations`のリポジトリだけを読む。Honoなら、1か月分は約15秒、全期間は約2分かかる。`--min-stars`を付けると、その数以上のスターが付いたすべてのリポジトリを読む。時間は[スター数ごとの目安](../../docs/specification/v0.3/main.ja.md#スター数ごとの目安)を見て、大きい数から始める。
+   - GitHub：`--target`を付けると、`repositories`と`translations`のリポジトリだけを読む。Honoなら、1か月分は約1分20秒かかる。`--min-stars`を付けると、その数以上のスターが付いたすべてのリポジトリを読む。時間は[スター数ごとの目安](../../docs/specification/v0.3/main.ja.md#スター数ごとの目安)を見て、大きい数から始める。
    - GitHub Sponsors：`--target`を付けると、`repositories`の所有者と、リポジトリが載せている支援先を読む。付けなければ、支援を受け取れるすべてのアカウントを読む。毎月1回動かす。終わった支援は、いつまで続いたかが分からないため。
    - スター数と依存、ダウンロード数：[ライブラリの点](../github-oss-contrib/document.md)に使う。`--target`は必須。
    - GitHubの脆弱性の報告：引数はない。いつも全件を読み、約12分かかる。

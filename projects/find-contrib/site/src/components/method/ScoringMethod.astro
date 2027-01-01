@@ -90,8 +90,8 @@ const rows = evaluations.flatMap(({ folder, kinds, name }) => {
 </div>
 <p>
   {say(
-    "採用された回答のように、承認で決まる貢献は、度合いが1です。数で測る貢献は、数が基準値と同じときに満点の半分になり、どれだけ多くても満点を超えません。GitHubでの活動の度合いは、いくつかの倍率を掛けた値です。",
-    "Contributions decided by approval, such as an accepted answer, have a degree of 1. For those measured by a count, the points are half of the full points when the count equals the base, and never go above the full points. For GitHub activities, the degree is the product of several factors.",
+    "採用された回答のように、承認で決まる貢献は、度合いが1です。数で測る貢献は、数が基準値と同じときに満点の半分になり、どれだけ多くても満点を超えません。GitHubでの活動の度合いは、いくつかの倍率を掛けた値で、1を超えることも、マイナスになることもあります。",
+    "Contributions decided by approval, such as an accepted answer, have a degree of 1. For those measured by a count, the points are half of the full points when the count equals the base, and never go above the full points. For GitHub activities, the degree is the product of several factors, so it can go above 1 or below 0.",
   )}
 </p>
 <Table

@@ -37,8 +37,8 @@ const factors = [
     ),
     range(1 - reaction.bad, 1 + reaction.good),
     say(
-      "👎が悪い数。ほかのリアクションと、Discussionの賛成票が良い数",
-      "👎 is bad. Other reactions and upvotes on discussions are good",
+      "ほかの人からの👎が悪い数。ほかのリアクションと、Discussionの賛成票が良い数",
+      "👎 from others is bad. Their other reactions and upvotes on discussions are good",
     ),
   ],
   [
@@ -97,8 +97,8 @@ const counted: Record<ActivityKind, [what: string, who: string, month: string]> 
   ],
   direct_commit: [
     say(
-      "プルリクエストを通さずに、既定のブランチへ入ったコミット。1人1日1件",
-      "Commits to the default branch without a pull request, once per person and day",
+      "プルリクエストを通さずに、既定のブランチへ入ったコミット。リポジトリごとに1人1日1件",
+      "Commits to the default branch without a pull request, once per repository, person, and day",
     ),
     say("作者の全員", "Every author"),
     say("コミットした日", "Committed"),
@@ -134,7 +134,7 @@ const counted: Record<ActivityKind, [what: string, who: string, month: string]> 
     say("選ばれた日", "Chosen"),
   ],
   release: [
-    say("公開したリリース。1人1日1件", "Published releases, once per person and day"),
+    say("公開したリリース。リポジトリごとに1人1日1件", "Published releases, once per repository, person, and day"),
     say("公開した人", "Publisher"),
     say("公開した日", "Published"),
   ],
@@ -162,7 +162,7 @@ const counted: Record<ActivityKind, [what: string, who: string, month: string]> 
     added,
   ],
   fork: [
-    say("フォーク。1人1件", "Forks, once per person"),
+    say("フォーク。リポジトリごとに1人1件", "Forks, once per repository and person"),
     say("フォークした人", "Who forked it"),
     say("フォークした日", "Forked"),
   ],
