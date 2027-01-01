@@ -643,7 +643,7 @@ This section explains the mechanisms that compose freeism.<br>
 
 27. **Listing types on the freeism app**
     1. **Supplier listing type**
-       - A type in which the supplier recruits "people to do this work"
+       - A type in which the supplier lists the goods or work they provide
        - The type to implement first on the freeism app
     2. **Demander listing type**
        - A type in which the demander recruits with conditions such as "if you make a specific contribution, I will pay points in return"
@@ -757,7 +757,7 @@ Details are explained in the following paragraphs.
 - Deadweight loss disappears
 - freeism functions as a bridge economy until general AI surpasses humans
 - Even with dumping, mechanisms can maintain overall benefit
-- In freeism, price gouging does not exist
+- In freeism, price gouging decreases
 - Services with demand can be sustained even when free
 - Companies can be forked
 - Dismissal regulations can be abolished
@@ -873,11 +873,11 @@ Benefits related to openness and sharing are explained in a little more detail b
 
 10. **Monopoly becomes less common**
 
-- In freeism, rather than monopolizing and excluding other companies, opening so other companies can also use one's technology and having them enter sometimes earns more, so benefits of monopoly are small
-  - Currently, monopoly raises added value, price, and one's compensation, so incentives work to hide things from others
-- Problems that can be solved
-  - Market failure due to monopoly can be prevented
-  - Problems where service convenience falls due to lock-in strategy can be solved
+    - In freeism, rather than monopolizing and excluding other companies, opening so other companies can also use one's technology and having them enter sometimes earns more, so benefits of monopoly are small
+      - Currently, monopoly raises added value, price, and one's compensation, so incentives work to hide things from others
+    - Problems that can be solved
+      - Market failure due to monopoly can be prevented
+      - Problems where service convenience falls due to lock-in strategy can be solved
 
 11. **Conflict among nations decreases**
     - In a sharing society, the need to drive out other nations' businesses to build domestic industry decreases
@@ -1013,19 +1013,19 @@ Benefits related to reduction are explained in a little more detail below.
      - Funding for public services such as pensions and medical care becomes unnecessary
    - Roles of taxes include "restriction," "obtaining tax revenue," and "correcting inequality"
      1. **Correcting inequality**
-     2. **Correcting inequality by adjusting usable point amounts through the "quota mechanism"**
-     3. **If incentives are placed to deliver to everyone without monopolizing while contributing to evaluation axes, even with large inequality, everyone can obtain benefits without redistribution**
-     4. **Through mechanisms such as incentives for active information sharing, even with large inequality, overall prices fall and a high standard of living can be achieved on a low budget**
-     5. **Role of obtaining tax revenue**
+        - Correcting inequality by adjusting usable point amounts through the "quota mechanism"
+        - If incentives are placed to deliver to everyone without monopolizing while contributing to evaluation axes, even with large inequality, everyone can obtain benefits without redistribution
+        - Through mechanisms such as incentives for active information sharing, even with large inequality, overall prices fall and a high standard of living can be achieved on a low budget
+          - Price decline chains easily
+            - When prices fall, prices of provision using cheaper goods and services as materials also fall more easily
+     2. **Role of obtaining tax revenue**
         - In freeism, evaluation-axis points need only be issued without taking from anyone, so this becomes unnecessary
         - Examples: libraries, water supply, pensions, medical care, roads, education, police, firefighting, defense, and so on
-     6. **Role of restriction**
+     3. **Role of restriction**
         - When restriction is desired, respond by negative evaluation
         - Examples: defamation, content that causes jealousy
           - On Instagram and so on, posting photos wearing brand goods may lower viewers' well-being through comparison
           - In that case, it is not counted as outcome for well-being improvement evaluation axes
-     7. **Price decline chains easily**
-        - When prices fall, prices of provision using cheaper goods and services as materials also fall more easily
 
 4. **Reduction of costs such as labor, expense, and time for legislation**
    - Reduction of politicians
@@ -2444,7 +2444,7 @@ Client services such as Points use Accounts information according to that specif
 **PGP / Keyoxide, and So On**
 
 - **Mechanism**
-  - Sign a statement such as "I am the owner of B:@name" with one's public key and place it on both A and B
+  - Sign a statement such as "I am the owner of B:@name" with one's private key and place it on both A and B
   - Viewers can verify it with tools such as Keyoxide
 
 - **Advantages**
@@ -2643,7 +2643,7 @@ Client services such as Points use Accounts information according to that specif
   - This assumes a situation in which evaluation axis A is fully occupied and cannot sufficiently evaluate task B
   - Similarity between the evaluation directions of C and A is calculated in advance for evaluation axis C
   - Multiply "evaluation result of task B by evaluation axis C" by "similarity between A and C calculated in advance," and evaluation axis A indirectly evaluates task B
-  - By using the mechanism above, points of both "evaluation axis A" and "evaluation axis B" can be obtained
+  - By using the mechanism above, points of both "evaluation axis A" and "evaluation axis C" can be obtained
     - Other "compatibility mechanisms" such as "exchange at a specified exchange ratio" are `exchange`, so they yield points on only one side. With the "mechanism to substitute contribution evaluation," points on both sides can be obtained
 
 - Problems it can solve
@@ -2692,12 +2692,12 @@ Client services such as Points use Accounts information according to that specif
 - Flow
   1. When using the "mechanism to substitute contribution evaluation" and wanting evaluation from one's own evaluation axis (A), set similarity with other evaluation axes in advance
      - Each time, use the similarity set by the destination evaluation axis
-  2. The task to be evaluated through the "mechanism to substitute contribution evaluation" is selected by "evaluation axis (B)" or "the user who executed the task"
-  3. Calculate as "contribution degree of the selected task by evaluation axis (A)" × "similarity between evaluation axis (A) and evaluation axis (B)" = "evaluation result by evaluation axis (B)"
+  2. The task to be evaluated through the "mechanism to substitute contribution evaluation" is selected by "evaluation axis (A)" or "the user who executed the task"
+  3. Calculate as "contribution degree of the selected task by evaluation axis (B)" × "similarity between evaluation axis (A) and evaluation axis (B)" = "evaluation result by evaluation axis (A)"
      - Register tasks by execution month. This prevents double evaluation
 
-  4. Users receive evaluation-axis (B) points from the calculated evaluation result
-  5. Later, when evaluation axis (B) evaluates the same task through the standard procedure rather than the "mechanism to substitute contribution evaluation," we want to be able to update the result toward whichever quantity is larger
+  4. Users receive evaluation-axis (A) points from the calculated evaluation result
+  5. Later, when evaluation axis (A) evaluates the same task through the standard procedure rather than the "mechanism to substitute contribution evaluation," we want to be able to update the result toward whichever quantity is larger
 
 - Concerns
   1. Managing contribution degree per task is complex and burdensome
@@ -2875,7 +2875,7 @@ Client services such as Points use Accounts information according to that specif
   - Required reason
     - Countermeasure against sniping
   - To suppress concentration of bids only at the end, products and evaluation axes may adopt rules such as **extending the end only when there is a new bid during the time band immediately before the end time**
-  - As an example of reference specifications in the freeism app, if there is a bid **within 5 minutes before the end time**, the end is extended; extension duration is randomly determined in the range of **minimum 1 minute to maximum 5% of the auction period**; **extension is limited to at most 2 times**, and so on (values can be replaced per product)
+  - As an example of reference specifications in the freeism app, if there is a bid **within the last 0.1% of the auction period**, the end is extended; extension duration is randomly determined in the range of **0.1% to 0.5% of the auction period**; **extension is limited to at most 2 times**, and so on (values can be replaced per product)
   - Design may also allow **forced termination** by the lister or platform operator
     - For fraud response, moderation, operational reasons, and so on. Rules are stated by the evaluation axis or app
 
@@ -6194,33 +6194,6 @@ A society in which everyone can live a highly satisfying life even if they stumb
 - **We want to accelerate the pace of scientific progress with freeism**
 - To avoid interference from layers that do not endorse research, make launching new communities easy and prepare a framework in which the opposing side cannot easily reach in
 
-- **Morality is a sound means; the purpose is raising well-being**
-
-- Do not leave right and wrong of school rules to morality alone<br>Decide in light of the purpose of raising well-being<br>Moral judgment itself is only a means to maximize well-being, so measure whether it contributes efficiently with evaluation axes
-- Replace operators who continue school rules that run counter to evaluation axes with treatment as criminals
-
-- **A society that confirms in advance**
-  - Reporting of major incidents lowers viewers' well-being, but if the decline among viewers is monetized from incident reporting and responsibility is placed on the television side that broadcast it rather than the criminal, reporting that reduces well-being is less likely to occur
-  - If content with expected adverse impact obtains prior consent, and an exception design is prepared so that adverse impact after consent does not become negative evaluation, side effects can be suppressed
-  - For content one wants to watch out of curiosity even though well-being falls, operators issue warnings and disclose only if one still watches <br> Even if well-being falls after viewing, prepare rules that protect creators' evaluation-axis points
-
-- **Abolition of application-based systems**
-  - In freeism, reduce application procedures themselves and automatically connect from situation recognition to provision
-  - Situations are often seen in which systems are hard to use precisely when people are in distress
-  - Examples include burdens of long-term care insurance applications and medical information provision forms
-  - Approach application-based systems toward zero through competition among evaluation-axis clusters and administrative bodies
-
-- **We want to create mechanisms that make differentiation and superiority hard to build**
-  - Design so differentiation and superiority are hard to build and steer toward a society in which low-cost use spreads
-    - Economies of scale, network externalities, brand, and access to scarce resources are typical sources
-    - Raise interoperability for economies of scale, network externalities, and switching costs and thin superiority
-    - For brand, combine interoperability and optional customization and allow a state in which the same logo appears while migrating behind the scenes to other services
-  - In freeism, operators earn rewards the more they contribute to overall benefit, so openly sharing clues to differentiation is also more likely to be rewarded on evaluation axes
-
-- **Enable compensation for counselors and volunteers such as those at "Inochi-no-Denwa"**
-  - "Inochi-no-Denwa" is volunteer work without reward. Training costs and transportation costs are self-paid
-  - Because training and expertise are required yet there is no reward, a volunteer premise easily leads to shortages and interruptions
-
 - **A society with no competition for someone to win, but competition in how much one can cooperate**
 
 - Rival companies do not exist. A society of individual competition only. <br> Competition becomes about how much one can help and cooperate
@@ -6664,7 +6637,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - [https://www.nikkei.com/article/DGXZQOUC24CLD0U3A021C2000000/](https://www.nikkei.com/article/DGXZQOUC24CLD0U3A021C2000000/)
     - Explanation
       - "TytoCare," a kit developed and sold by TytoCare, was launched domestically. By combining the main unit with a camera and sensors and three types of attachments, data for eight items such as auscultation sounds, body temperature, throat and eardrum images, and skin images can be obtained
-      - Alm, a DeNA-affiliated company: online medical care support kit — Nikkei
+      - Allm, a DeNA-affiliated company: online medical care support kit — Nikkei
 
 31. Corporate customer data exchanges
     - References
@@ -6811,7 +6784,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - [https://techable.jp/archives/185310](https://techable.jp/archives/185310)
     - Explanation
       - Opened an "idea exchange" where ideas can be bought and sold. Offers a web version and a metaverse version like an RPG
-      - 株式会社ワッピンギルドは、さまざまなアイデアを売買できる「アイデア取引所」β 版をブラウザおよびメタバースにてリリースしました
+      - Wappin Guild released the beta version of "Idea Exchange," where various ideas can be bought and sold, for browsers and the metaverse
       - A major point is that ideas can be kept partially private from parties other than those involved. This is said to prevent loss of novelty and enable patent application and rights acquisition
 53. Copyright contract templates (Agency for Cultural Affairs)
     - References
@@ -6861,7 +6834,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
     - References
       - [Digital asset audit and certification provider business "SuperAudit"](https://prtimes.jp/main/html/rd/p/000000024.000082733.html)
     - Explanation
-      - モノハンドル株式会社の SuperAudit を参考にしているか検知する仕組みの参考にしたい
+      - We want to use MonoBundle's SuperAudit as a reference for a mechanism to detect whether someone is being referenced
 
 61. YouTube Content ID mechanism
     - Explanation
@@ -7121,11 +7094,11 @@ A society in which everyone can live a highly satisfying life even if they stumb
      - Explanation
        - The idea that "the meaning of a word is formed by the words around it." In other words, a word itself has no meaning; the meaning of the word is formed by its "context."
 
-101. ボイス・ライト・プロテクション
+101. Voice Right Protection
      - References
        - [https://chizaizukan.com/news/6N7vKavrOATyEiGF1CjyAB](https://chizaizukan.com/news/6N7vKavrOATyEiGF1CjyAB)
      - Explanation
-       - AI 音声プラットフォームの「CoeFont」を運営する株式会社 CoeFont は、声優や俳優、著名人の「声の権利」を守るための新しい取組み「ボイス・ライト・プロテクション」を開始した
+       - CoeFont, which operates the AI voice platform "CoeFont," has launched "Voice Right Protection," a new initiative to protect the "voice rights" of voice actors, actors, and celebrities
        - Prevents unauthorized use and returns revenue to rights holders
        - "Voice Right Protection" establishes a contractual relationship between voice providers and users on "CoeFont." Voice actors and actors who register their voices on "CoeFont" can choose whether use of their voices is open to the public or requires permission
        - "AI voice platform 'CoeFont' succeeds in generating an AI voice from 'past audio' — jointly with Digital Hollywood University" (news article)
@@ -7161,7 +7134,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
      - Explanation
        - Automatically sends a fixed percentage of secondary-market sales to the creator. However, only a single address can be specified; an extended implementation is needed for multiple splits
 
-106. Royalty-Friendly Token-Level Smart Contracts (RM-TLSC)
+106. Royalty Management Token-Level Smart Contract (RM-TLSC)
 
 107. RetroPGF (Optimism)
 
@@ -7190,7 +7163,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
        - [https://prtimes.jp/main/html/rd/p/000000001.000116959.html](https://prtimes.jp/main/html/rd/p/000000001.000116959.html)
        - [https://techable.jp/archives/199432](https://techable.jp/archives/199432)
      - Explanation
-       - 株式会社 Picaro.ai は、アマゾン上での売上拡大を支援するツール「Picaro.ai（ピカロドットエーアイ）β 版」で、商品貢献度を分析しデータを正確に可視化する機能アップデートをリリースしました
+       - Picaro.ai released a feature update to the beta version of "Picaro.ai," a tool that supports sales growth on Amazon, that analyzes product contribution and accurately visualizes data
 
 112. Movement evaluation
      - References
@@ -7206,12 +7179,12 @@ A society in which everyone can live a highly satisfying life even if they stumb
        - [https://pecenter.jimdofree.com/%E5%8F%82%E5%8A%A0%E5%9E%8B%E8%A9%95%E4%BE%A1%E3%81%A8%E3%81%AF/most-significant-change/](https://pecenter.jimdofree.com/%E5%8F%82%E5%8A%A0%E5%9E%8B%E8%A9%95%E4%BE%A1%E3%81%A8%E3%81%AF/most-significant-change/)
      - Explanation
        - MSC (Most Significant Change) is a participatory qualitative evaluation method used by NGOs in Europe and the United States
-       - 1990 年代にリック・デイビース博士によって考案されました。日本では、参加型評価センターが普及に力を入れており、これまでに（NPO）日本 NPO センター様（震災復興事業）、環境省様（ESD 事業）、トヨタ財団様（地方創生事業）などの評価に採用されました
+       - It was devised by Dr. Rick Davies in the 1990s. In Japan, the Participatory Evaluation Center is working to spread it, and it has been adopted for evaluations by organizations such as the Japan NPO Center (earthquake recovery projects), the Ministry of the Environment (ESD projects), and the Toyota Foundation (regional revitalization projects)
 
 114. Social physics
      - Explanation
        - An attempt to read human behavior as social physics, with the idea that people are atoms and the world moves by physical laws
-       - Buchanan, Mark [author] / Yoshihisa Sakamoto [translator]
+       - _The Social Atom_ (Japanese edition: 人は原子、世界は物理法則で動く), Buchanan, Mark [author] / Yoshihisa Sakamoto [translator]
        - In social physics, which models social movement with the ideas of physics, blogs, Twitter, internet search data (Google Trends), viewership ratings, marketing data in the metropolitan area, and so on are also handled
        - It is one stream in the academic field called computational social science
 
@@ -7317,7 +7290,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
        - [https://univ-journal.jp/193575/](https://univ-journal.jp/193575/)
      - Explanation
        - It is introduced as a nationwide monitoring study published in PLOS ONE
-       - 静岡大学の守田智教授らが現場協力を得ながらモデル化した、との記述があります
+       - Professor Satoru Morita of the Faculty of Engineering at Shizuoka University, together with Hiromu Ito, Keiko Shigeta, and Professor Taro Yamamoto of the Institute of Tropical Medicine at Nagasaki University, succeeded in extracting and analyzing sexual contact networks in the commercial sex industry across Japan
        - Users who appeared together in review posts are networked with edges between them
        - The paper title is Exploring sexual contact networks … (commercial-sex review website)
 
@@ -7485,7 +7458,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
      - Explanation
        - It models a situation in which inventory and price freedom expanded after easing distribution regulations for bookstores
        - Model results report that continuing resale price maintenance relatively raises consumer surplus and social welfare while pushing down bookstore profits
-       - Jeff Qiu 氏（米司法省）、Yi Zhang 氏（科技大学）との共同成果です
+       - This is joint work with Jeff Qiu (U.S. Department of Justice) and Yi Zhang (Hong Kong University of Science and Technology)
 
 157. Item response theory
      - References
@@ -7706,7 +7679,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
      - "CCAPS-iQAS (C-Caps iQAS)," a web system that visualizes university students' mental health for self-understanding, early discovery of students needing support, and early support
      - CCAPS stands for Counseling Center Assessment of Psychological Symptoms
      - It is an international standard indicator specialized in psychological and psychiatric symptoms among university students, with adoption at more than 750 universities in the United States
-     - Reliability and validity have been demonstrated, and the Japanese version was developed with 堀田准教授 as research representative
+     - Reliability and validity have been demonstrated, and the Japanese version was developed with Associate Professor Horita as research representative
 4. World Happiness Report
    - References
      - [https://twitter.com/monopole0001/status/1108670399993151488](https://twitter.com/monopole0001/status/1108670399993151488)
@@ -8031,87 +8004,79 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - The Implicit Association Test, which measures unconscious bias, may also be used to calculate a person's happiness level
 
 48. Recommended happiness surveys (SWLS, four factors of happiness, and so on)
+    - References
+      - [http://lab.sdm.keio.ac.jp/maenolab/questionnaire.html](http://lab.sdm.keio.ac.jp/maenolab/questionnaire.html)
 
-- References
-  - [http://lab.sdm.keio.ac.jp/maenolab/questionnaire.html](http://lab.sdm.keio.ac.jp/maenolab/questionnaire.html)
+49. Subjects we want to reference for methods of measuring happiness
+    - Explanation
+      - Devices that track stress and mood (rings and the like), SNS posts, which apps were used and for how long, and so on
 
-11. Subjects we want to reference for methods of measuring happiness
+50. Sensor "Emoco Eye"
+    - References
+      - [https://newswitch.jp/p/34054](https://newswitch.jp/p/34054)
+    - Explanation
+      - The sensor captures reflections of faint radio waves from the human body and measures pulse waves. A microcontroller inside the sensor analyzes the measured pulse-wave shape and variability in pulse intervals. It quantifies emotions such as concentration, relaxation, sleepiness, and fatigue
+      - Because emotion can be measured contactlessly from close range up to six meters, the sensor can be installed in ceiling lighting fixtures. By installing sensors in workplace lighting, employee emotions can be understood, and deployment to labor management is also being considered
 
-- Explanation
-  - Devices that track stress and mood (rings and the like), SNS posts, which apps were used and for how long, and so on
+51. Thymia
+    - References
+      - [https://ideasforgood.jp/2022/11/04/thymia/](https://ideasforgood.jp/2022/11/04/thymia/)
+    - Explanation
+      - UK startup Thymia developed a service that makes it easier to understand patients' detailed mental states through video games
+      - First, the patient plays a video game. Changes in facial expression while playing, speech patterns, reaction time, and similar data are recorded, analyzed by AI, and used to assess the patient's mental state
 
-12. Sensor "EmoCore Eye"
+52. Heart rate and heart rate variability with a webcam alone
+    - References
+      - [https://twitter.com/AiBreakfast/status/1613991323929051136](https://twitter.com/AiBreakfast/status/1613991323929051136)
+      - [https://aibreakfast.beehiiv.com/](https://aibreakfast.beehiiv.com/)
+    - Explanation
+      - Heart rate and heart rate variability can be captured with a webcam alone. I did not know that. It seems to have appeared in a 2020 paper
 
-- References
-  - [https://newswitch.jp/p/34054](https://newswitch.jp/p/34054)
-- Explanation
-  - The sensor captures reflections of faint radio waves from the human body and measures pulse waves. A microcontroller inside the sensor analyzes the measured pulse-wave shape and variability in pulse intervals. It quantifies emotions such as concentration, relaxation, sleepiness, and fatigue
-  - Because emotion can be measured contactlessly from close range up to six meters, the sensor can be installed in ceiling lighting fixtures. By installing sensors in workplace lighting, employee emotions can be understood, and deployment to labor management is also being considered
+53. GPT-4 for personality diagnosis and sentiment analysis
+    - References
+      - [https://every.to/chain-of-thought/does-gpt-4-know-me-better-than-my-girlfriend](https://every.to/chain-of-thought/does-gpt-4-know-me-better-than-my-girlfriend)
+      - [https://twitter.com/tmiyatake1/status/1657538967997218816](https://twitter.com/tmiyatake1/status/1657538967997218816)
+    - Explanation
+      - Online content written by an individual was provided to GPT-4, which was asked to impersonate that individual and take a personality diagnosis
+      - When the same personality diagnosis was requested of the person's girlfriend, GPT-4 was more accurate about the personality
 
-13. Thymia
+54. "Mental Health" in iOS 17
+    - References
+      - [https://forbesjapan.com/articles/detail/66089](https://forbesjapan.com/articles/detail/66089)
+      - [https://zenn.dev/ueshun/articles/dd700cdbb61f8d](https://zenn.dev/ueshun/articles/dd700cdbb61f8d)
+      - [https://qiita.com/subutakahiro/items/40bcec516e77853ce45c](https://qiita.com/subutakahiro/items/40bcec516e77853ce45c)
+    - Explanation
+      - A new feature called "Mental Health" added to the Health app in iOS 17, the new OS for iPhone
+      - You are on vacation in an unfamiliar city. At the start of the day, the Health app prompts you to record your mood
+      - When you encounter a hectic tourist spot, your anxiety gradually raises your heart rate. Detecting that change, the Health app prompts you to register your mood again
+      - Health app users can now use the PHQ-9 screening tool (questionnaire on depression risk) and the GAD-7 screening tool (questionnaire on anxiety-disorder risk) around the clock
+      - It becomes an "automatic emotion diary"
+      - PHQ-9 screening tool (questionnaire on depression risk) and GAD-7 screening tool (questionnaire on anxiety-disorder risk)
+      - With the "Log Emotions and Mood" and "State of Mind" features in the iOS Health app, report daily mood by recording that day's emotions and mood, and provide the data
+      - There is an API for obtaining Health data: HealthKit
+      - HealthKit provides an API for reading and writing health data (heart rate, sleep, and so on) collected by iPhone and Apple Watch and fitness data (running, swimming, and so on)
 
-- References
-  - [https://ideasforgood.jp/2022/11/04/thymia/](https://ideasforgood.jp/2022/11/04/thymia/)
-- Explanation
-  - UK startup Thymia developed a service that makes it easier to understand patients' detailed mental states through video games
-  - First, the patient plays a video game. Changes in facial expression while playing, speech patterns, reaction time, and similar data are recorded, analyzed by AI, and used to assess the patient's mental state
+55. TherapeiaVR
+    - Explanation
+      - "TherapeiaVR," a digital analgesic app that reduces pain and anxiety during treatment using VR
 
-14. Heart rate and heart rate variability with a webcam alone
-
-- References
-  - [https://twitter.com/AiBreakfast/status/1613991323929051136](https://twitter.com/AiBreakfast/status/1613991323929051136)
-  - [https://aibreakfast.beehiiv.com/](https://aibreakfast.beehiiv.com/)
-- Explanation
-  - Heart rate and heart rate variability can be captured with a webcam alone. I did not know that. It seems to have appeared in a 2020 paper
-
-15. GPT-4 for personality diagnosis and sentiment analysis
-
-- References
-  - [https://every.to/chain-of-thought/does-gpt-4-know-me-better-than-my-girlfriend](https://every.to/chain-of-thought/does-gpt-4-know-me-better-than-my-girlfriend)
-  - [https://twitter.com/tmiyatake1/status/1657538967997218816](https://twitter.com/tmiyatake1/status/1657538967997218816)
-- Explanation
-  - Online content written by an individual was provided to GPT-4, which was asked to impersonate that individual and take a personality diagnosis
-  - When the same personality diagnosis was requested of the person's girlfriend, GPT-4 was more accurate about the personality
-
-16. "Mental Health" in iOS 17
-
-- References
-  - [https://forbesjapan.com/articles/detail/66089](https://forbesjapan.com/articles/detail/66089)
-  - [https://zenn.dev/ueshun/articles/dd700cdbb61f8d](https://zenn.dev/ueshun/articles/dd700cdbb61f8d)
-  - [https://qiita.com/subutakahiro/items/40bcec516e77853ce45c](https://qiita.com/subutakahiro/items/40bcec516e77853ce45c)
-- Explanation
-  - A new feature called "Mental Health" added to the Health app in iOS 17, the new OS for iPhone
-  - You are on vacation in an unfamiliar city. At the start of the day, the Health app prompts you to record your mood
-  - When you encounter a hectic tourist spot, your anxiety gradually raises your heart rate. Detecting that change, the Health app prompts you to register your mood again
-  - Health app users can now use the PHQ-9 screening tool (questionnaire on depression risk) and the GAD-7 screening tool (questionnaire on anxiety-disorder risk) around the clock
-  - It becomes an "automatic emotion diary"
-  - PHQ-9 screening tool (questionnaire on depression risk) and GAD-7 screening tool (questionnaire on anxiety-disorder risk)
-  - With the "Log Emotions and Mood" and "State of Mind" features in the iOS Health app, report daily mood by recording that day's emotions and mood, and provide the data
-  - There is an API for obtaining Health data: HealthKit
-  - HealthKit provides an API for reading and writing health data (heart rate, sleep, and so on) collected by iPhone and Apple Watch and fitness data (running, swimming, and so on)
-
-17. TherapeiaVR
-
-- Explanation
-  - "TherapeiaVR," a digital analgesic app that reduces pain and anxiety during treatment using VR
-
-19. Kansei Analyzer
+56. Kansei Analyzer
     - References
       - [https://realsound.jp/tech/2023/05/post-1337515.html](https://realsound.jp/tech/2023/05/post-1337515.html)
     - Explanation
       - With Dentsu Science Jam's "Kansei Analyzer" technology, brain waves during an experience are measured, and efforts are also underway to measure and visualize emotional changes related to happiness during hugs. It is also possible to visually capture how brain activity changes through hugging
 
-20. Pulse variability
+57. Pulse variability
     - Explanation
       - A mechanism by which smartwatches estimate stress from pulse variability
 
-21. wellday
+58. wellday
     - References
       - [https://www.nikkei.com/article/DGXZQOUC041W50U3A001C2000000/](https://www.nikkei.com/article/DGXZQOUC041W50U3A001C2000000/)
     - Explanation
       - HRBrain (Tokyo, Shinagawa), which develops cloud HR management software, is entering the "pulse survey" business, in which companies repeatedly conduct monthly awareness surveys to understand employee satisfaction and health. It acquired the same business from wellday (Tokyo, Chuo). The acquisition price has not been disclosed
 
-22. Electrodermal activity (EDA)
+59. Electrodermal activity (EDA)
     - References
       - [https://www.techno-edge.net/article/2023/09/19/1944.html](https://www.techno-edge.net/article/2023/09/19/1944.html)
     - Explanation
@@ -8119,7 +8084,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - Engraving on the metal part includes "IP68," "Water Resistant 50m," and "SPO2," along with "EDA." This is probably Fitbit's electrodermal activity (EDA) feature. In short, it is used for stress management and recording
       - Another feature inherited from Fitbit Sense 2 is the addition of a skin-temperature sensor. Users can manually check skin temperature, and past measurements can be viewed in the Fitbit mobile app. Sense 2 could track only nighttime body-temperature changes, so this goes beyond that
 
-23. Technology for finding illness from text
+60. Technology for finding illness from text
     - References
       - [https://togetter.com/li/2226111](https://togetter.com/li/2226111)
       - [https://twitter.com/fladdict/status/1703619949414265155](https://twitter.com/fladdict/status/1703619949414265155)
@@ -8129,7 +8094,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - Analyzes writing by authors who developed Alzheimer's disease. Applied in this way, signs of Alzheimer's might be found in one's own tweets or blog posts
       - Quantitatively shows how the writing of an English author who developed Alzheimer's changed. Reduced vocabulary diversity and sentence complexity are predictable, but various other features also appear, and they begin as early as the 40s
 
-24. Apple Mood Tracking
+61. Apple Mood Tracking
     - References
       - [https://x.com/kagayakimann/status/1705086257989296506](https://x.com/kagayakimann/status/1705086257989296506)
     - Explanation
@@ -8139,20 +8104,20 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - With the activity tracker, correlations with meditation time, sleep time, and exercise can also be seen
       - When the Journal app appears, photos can also be linked with emotions
 
-25. "Non-invasive" blood glucose measurement
+62. "Non-invasive" blood glucose measurement
     - References
       - [https://iphone-mania.jp/news-552985/](https://iphone-mania.jp/news-552985/)
     - Explanation
       - Health measurement and emotion calculation through "non-invasive" blood glucose measurement
 
-26. Google voice assistant
+63. Google voice assistant
     - References
       - [https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/20230298580](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/20230298580)
       - [https://x.com/tmiyatake1/status/1706459667831070927?s=46&t=royD-lxgrtGVl-4d09tcFg](https://x.com/tmiyatake1/status/1706459667831070927?s=46&t=royD-lxgrtGVl-4d09tcFg)
     - Explanation
       - Google filed a patent application for technology in which, when a user speaks to the Google voice assistant, it recognizes not only the user's words but also emotion and gives an appropriate response
 
-27. Empath
+64. Empath
     - References
       - [https://chizaizukan.com/news/6YLvSXrfymWV13XKbB74fQ/](https://chizaizukan.com/news/6YLvSXrfymWV13XKbB74fQ/)
       - [https://webempath.net/lp-jpn/](https://webempath.net/lp-jpn/)
@@ -8163,25 +8128,25 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - Application 2014-35949: "Empath"
       - Published application 2019-28732: "Device that analyzes mood from voice and the like and controls operation" (patent pending)
 
-28. Hugtics
+65. Hugtics
     - References
       - [https://chizaizukan.com/news/70X32NHodyEdWWcAzg3x7P/](https://chizaizukan.com/news/70X32NHodyEdWWcAzg3x7P/)
     - Explanation
       - In "Hugtics," collaboration with haptics researcher Nobuhiro Takahashi. Equipped with Dentsu Science Jam's "Kansei Analyzer," it senses the user's brain waves, visualizes multiple emotional changes related to happiness with a proprietary algorithm, reflects them in LEDs built into a vest-type wearable, and the LED light changes according to emotion
 
-29. Eye tracking
+66. Eye tracking
     - References
       - [https://twitter.com/goando/status/1667524637784444928?s=46&t=royD-lxgrtGVl-4d09tcFg](https://twitter.com/goando/status/1667524637784444928?s=46&t=royD-lxgrtGVl-4d09tcFg)
     - Explanation
       - One of the 5,000 patents that make up Apple Vision Pro: an eye-tracking patent obtained after acquiring US SMI
       - By sensing eye movement precisely, it becomes possible not only to input based on user intent but also to observe the user's mental state
 
-30. Contactless pulse measurement
+67. Contactless pulse measurement
     - Explanation
       - Contactless pulse measurement using a camera seems to be possible
       - Use this technology to measure emotion and happiness and employ it as a mechanism for judging whether one is contributing to an evaluation axis
 
-31. Edible wireless biosensor
+68. Edible wireless biosensor
     - References
       - [https://news.mynavi.jp/techplus/article/kinmirai-technology-kenbunroku-106/](https://news.mynavi.jp/techplus/article/kinmirai-technology-kenbunroku-106/)
     - Explanation
@@ -8189,16 +8154,16 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - Orally ingestible electronic devices are devices that can be swallowed from the mouth into the body: very small instruments usable for pathological diagnosis and treatment of digestive organs in the body. The "edible wireless biosensor" greatly advances those orally ingestible electronic devices
       - A research group led by Professor Hiroaki Onoe of Keio University developed an orally ingestible electronic device that is wireless, battery-free, and fully degradable in the body
 
-32. Emotion recognition technology
+69. Emotion recognition technology
     - Explanation
       - Emotion recognition technology
       - In 2022, Microsoft developed an AI tool that detects emotion but then stopped it
 
-33. Freudian slip task and cheesecake task
+70. Freudian slip task and cheesecake task
     - Explanation
       - Want to calculate a person's happiness and emotion with reference to the psychological Freudian slip task and cheesecake task
 
-34. Brain-activity decoding
+71. Brain-activity decoding
     - References
       - [List of related news](https://univ-journal.jp/tag/bmi/)
       - [【Frontiers in Neuroinformatics】Counterfactual Explanation of Brain Activity Classifiers Using Image-To-Image Transfer by Generative Adversarial Network](https://www.frontiersin.org/articles/10.3389/fninf.2021.802938/full)
@@ -8208,13 +8173,13 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - Brain-activity decoding is technology for estimating what a person was doing from brain-activity data measured by MRI or EEG. Research is advancing with an eye toward future Brain Machine Interface (BMI) applications—technology that moves prosthetic hands or legs based on measured brain activity
       - Paper information: [Frontiers in Neuroinformatics] Counterfactual Explanation of Brain Activity Classifiers Using Image-To-Image Transfer by Generative Adversarial Network
 
-35. Stress checks and analysis of lifestyle habits and the like
+72. Stress checks and analysis of lifestyle habits and the like
     - References
       - [https://logmi.jp/business/articles/327784](https://logmi.jp/business/articles/327784)
     - Explanation
       - Stress checks and analysis of lifestyle habits and the like, run by Tokyo Medical University and a company called Kodomo Mirai, with about 100 companies participating
 
-36. ANBAI
+73. ANBAI
     - References
       - [https://www.marubeni-sys.com/anbai/](https://www.marubeni-sys.com/anbai/)
       - [https://anbai.team/](https://anbai.team/)
@@ -8222,7 +8187,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
     - Explanation
       - The app "ANBAI" visualizes even unconscious stress by measuring autonomic nerves
 
-37. Mappiness
+74. Mappiness
     - References
       - [http://www.mappiness.org.uk/index.html](http://www.mappiness.org.uk/index.html)
       - [Mappiness](https://www.mappinessapp.com/)
@@ -8233,20 +8198,20 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - "Mappiness" is an app that regularly asks users to report emotions and behavior
       - Emotion data collected over three years exceeded three million points, making analysis of emotion possible
 
-38. Stress level from sweat
+75. Stress level from sweat
     - References
       - [https://nazology.net/archives/82884/](https://nazology.net/archives/82884/)
     - Explanation
       - Recently, a research team led by nanotechnology researcher Adrian Ionescu at EPFL in Lausanne, Switzerland, announced that it **developed a patch that measures stress level from sweat**
       - The research team **developed a patch that can detect cortisol from sweat and succeeded in quantifying and tracking cortisol levels by attaching it to the body**
 
-39. Emotion from movement
+76. Emotion from movement
     - References
       - [https://business.nikkei.com/atcl/gen/19/00297/122100107/](https://business.nikkei.com/atcl/gen/19/00297/122100107/)
     - Explanation
       - Motion capture usable on smartphones: Sony "mocopi"
 
-40. Methods of measuring happiness asked of ChatGPT
+77. Methods of measuring happiness asked of ChatGPT
     - Explanation
       - As methods of measuring happiness other than questionnaire surveys, there are approaches such as the following
       - Measuring behavior and physiological reactions while driving a car or using a computer
@@ -8256,22 +8221,22 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - Even with these methods, however, quantitatively measuring happiness is not straightforward because individual differences are large and the factors needed to feel happiness also differ by person. Furthermore, methods of measuring happiness may involve measurement bias (for example, memory bias and reporting bias), so caution is required
       - ChatGPT
 
-41. Analysis of baby crying
+78. Analysis of baby crying
     - References
       - [https://twitter.com/bioshok3/status/1610891262416285697](https://twitter.com/bioshok3/status/1610891262416285697)
       - [https://mashable.com/article/ces-2023-why-is-my-baby-crying](https://mashable.com/article/ces-2023-why-is-my-baby-crying)
       - [https://twitter.com/christianna_j/status/1610735317262139416](https://twitter.com/christianna_j/status/1610735317262139416)
     - Explanation
-      - An AI product that analyzes baby crying and, from a "discomfort index," determines one of four needs (hunger, dirty diaper, sleepiness, sleepiness)
+      - An AI product that analyzes baby crying and, from a "discomfort index," determines one of four needs (hunger, dirty diaper, sleepiness, need for comfort)
       - CES 2023: The device that tells you why your baby is crying
 
-42. Quantifying and analyzing depression
+79. Quantifying and analyzing depression
     - References
       - [What Was "New-Type Depression"?—A Psychological Approach to a New Form of Depression](https://af.moshimo.com/af/c/click?a_id=790466&p_id=170&pc_id=185&pl_id=27060&url=https%3A%2F%2Fwww.amazon.co.jp%2Fdp%2F4866161515)
     - Explanation
       - What was "new-type depression"?
 
-43. ADHD diagnosis from eye movement in VR
+80. ADHD diagnosis from eye movement in VR
     - References
       - [Scientific Reports](https://www.nature.com/articles/s41598-022-24552-4)
       - [https://nazology.net/archives/119547](https://nazology.net/archives/119547)
@@ -8280,7 +8245,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - A research team including Juha Salmitaival of the Department of Neuroscience and Biomedical Engineering at Aalto University in Finland announced that it had **developed "EPELI," a game that can assess ADHD symptoms, and that ADHD in children can be objectively detected from their gaze during the game**
       - Details of the research were published in the scientific journal _Scientific Reports_ on November 24, 2022
 
-44. AI in China that judges Communist Party members' loyalty
+81. AI in China that judges Communist Party members' loyalty
     - References
       - [South China Morning Post](https://www.scmp.com/news/china/society/article/2143899/forget-facebook-leak-china-mining-data-directly-workers-brains)
       - [https://www.excite.co.jp/news/article/Karapaia_52314191/](https://www.excite.co.jp/news/article/Karapaia_52314191/)
@@ -8290,7 +8255,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - China strengthens surveillance of the people. China already has precedents for surveillance through brain-wave scanning. In 2018, a magazine reported on brain-scan technology used to monitor workers at a factory in Hangzhou
       - It was a system in which a helmet reads emotion and AI detects emotions such as depression, anxiety, and anger
 
-45. SOXAI Ring
+82. SOXAI Ring
     - References
       - [https://soxai.co.jp/products/soxai-ring](https://soxai.co.jp/products/soxai-ring)
       - [https://tabi-labo.com/304565/wt-soxai-ring](https://tabi-labo.com/304565/wt-soxai-ring)
@@ -8299,19 +8264,19 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - The product is a wearable device that can measure heart rate, heart rate variability, blood oxygen level, skin-surface temperature, activity level, and similar indicators with high accuracy
       - Information is analyzed with proprietary algorithms and displayed in a mobile app as sleep state, activity state, stress state, depression level, and so on. By scoring various health indicators in an easy-to-understand way, it aims to lead to personalized improvements in lifestyle habits and sleep quality
 
-46. Contactless sleep tracker "Halo Rise"
+83. Contactless sleep tracker "Halo Rise"
     - References
       - [https://gigazine.net/news/20220929-amazon-halo-rise-bedside-sleep-tracker/](https://gigazine.net/news/20220929-amazon-halo-rise-bedside-sleep-tracker/)
     - Explanation
       - On September 28, 2022 local time, Amazon announced the contactless sleep tracker "**Halo Rise**." Halo Rise is a sleep tracker placed beside the bed rather than worn on the body. It uses radar to detect the movements and breathing of a sleeping person and tracks timing of falling asleep and sleep stages based on machine-learning algorithms trained on clinical data
       - It also collects data that affects sleep, such as ambient brightness and indoor temperature and humidity, and provides users with scientifically grounded sleep advice
 
-47. Concerns when using questionnaire surveys to calculate emotion
+84. Concerns when using questionnaire surveys to calculate emotion
     - Explanation
       - With happiness measurement through questionnaire surveys, correct measurement of happiness may sometimes be impossible
       - For example, people who force themselves to think positively may report high happiness because they want to convince themselves, even though their true happiness is low
 
-48. Optical sensor and three-axis accelerometer
+85. Optical sensor and three-axis accelerometer
     - References
       - [https://36kr.jp/9669/](https://36kr.jp/9669/)
     - Explanation
@@ -8319,7 +8284,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - Recently, sleep-measurement functions in commercially available wearable devices are measured through a three-axis accelerometer embedded in the device. The sensor can detect device movement and direction of movement
       - Some devices can also measure heart rate with an optical sensor
 
-49. VR product for depression treatment
+86. VR product for depression treatment
     - References
       - [https://techable.jp/archives/177646](https://techable.jp/archives/177646)
       - [Original news article here](https://prtimes.jp/main/html/rd/p/000000014.000033812.html)
@@ -8331,7 +8296,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - The "VR product for depression treatment" is a product aimed at establishing a new treatment method that applies advanced visual simulation through VR
       - The "VR product for depression treatment" applies visual simulation in VR space and aims to establish a new treatment method that helps people distance themselves from their own emotions and thoughts that sustain a depressive mood. People sometimes become trapped in "rumination," repeatedly thinking negative thoughts such as "why did it happen to me at that timing," which causes depression and anxiety
 
-50. Mikiwame Well-being
+87. Mikiwame Well-being
     - References
       - [Employee aptitude visualization SaaS "Mikiwame"](https://thebridge.jp/2022/12/leading-mark-jpy760m-round-funding)
       - [https://thebridge.jp/2022/12/leading-mark-jpy760m-round-funding](https://thebridge.jp/2022/12/leading-mark-jpy760m-round-funding)
@@ -8339,7 +8304,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - "Mikiwame Aptitude Test," launched in April 2020, makes employees' personality traits visible simply by having them answer a ten-minute questionnaire
       - The company is deploying "Mikiwame Well-being," which visualizes and improves employees' mental **happiness**, using the Mikiwame Aptitude Test
 
-51. Functional near-infrared spectroscopy (fNIRS)
+88. Functional near-infrared spectroscopy (fNIRS)
     - References
       - [https://wired.jp/article/vol47-the-world-in-2023-revealing-the-steps-in-conversations-dance/](https://wired.jp/article/vol47-the-world-in-2023-revealing-the-steps-in-conversations-dance/)
     - Explanation
@@ -8349,11 +8314,11 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - Use the latest measurement technologies that can capture neural and physiological responses
       - Measure with NIRS (near-infrared spectroscopy) and analyze brain state using the vast data accumulated at one-millisecond resolution
 
-52. Calculating happiness through questionnaire surveys
+89. Calculating happiness through questionnaire surveys
     - Explanation
       - Create a mechanism that can measure stress and happiness with the same level of accuracy as objective stress evaluation through interview surveys, conduct interviews or surveys with Google Forms and the like on a scale of millions of people, calculate that people with similar characteristics have the same happiness level, and evaluate stress for people who did not answer the survey
 
-53. KDDI Research joint research project on AI for understanding human psychology
+90. KDDI Research joint research project on AI for understanding human psychology
     - References
       - [https://news.mynavi.jp/techplus/article/kinmirai-technology-kenbunroku-251/](https://news.mynavi.jp/techplus/article/kinmirai-technology-kenbunroku-251/)
     - Explanation
@@ -8362,28 +8327,28 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - The problem KDDI Research identifies is as follows. AI can statistically process data obtained through sensing, measurement, and observation based on people's surface behavior, but it cannot consider the psychological background—motives, desires, personality, and so on—that led to that behavior. Therefore, people do not necessarily empathize with proposals from AI
       - KDDI Research aims to infer causal relationships between surface behavior and complex human psychology and emotion that cannot be sensed directly, from facial expressions, gestures, dialogue content, and so on, through causal inference. Through this, proposals from AI that understand human psychology are more likely to gain empathy from people and can become solutions
 
-54. Questionnaire for easily grasping hikikomori tendency over the past month
+91. Questionnaire for easily grasping hikikomori tendency over the past month
     - References
       - [Details were published in the academic journal Psychiatry and Clinical Neurosciences, which covers psychiatry and related disciplines. https://news.mynavi.jp/techplus/article/20221201-2527076/](https://onlinelibrary.wiley.com/doi/10.1111/pcn.13499)
     - Explanation
       - A questionnaire for easily grasping hikikomori tendency over the past month, developed by Kyushu University and others
-      - 九州大学（九大）と日本大学（日大）は 11 月 30 日、リスクの早期発見による、社会的ひきこもり（以下、ひきこもり）予防システム構築のために、直近 1 か月間のひきこもり傾向を簡便に把握できる自記式質問票「1 か月版ひきこもり度評価尺度」(以下、HQ-25M)の開発に成功したと発表した
-      - 同成果は、九大大学院医学研究院の加藤隆弘准教授、日大文理学部心理学科の坂本真士教授、米・オレゴン健康科学大学のアラン・テオ准教授らの国際共同研究チームによるもの
+      - Kyushu University and Nihon University announced on November 30 that they had successfully developed the "One-Month Version of the Hikikomori Questionnaire" (HQ-25M), a self-administered questionnaire that can easily assess hikikomori tendency over the past month, in order to build a system for preventing social withdrawal (hikikomori) through early detection of risk
+      - The results were achieved by an international joint research team including Associate Professor Takahiro Kato of the Faculty of Medical Sciences at Kyushu University, Professor Shinji Sakamoto of the Department of Psychology, College of Humanities and Sciences at Nihon University, and Associate Professor Alan Teo of Oregon Health & Science University in the United States
 
-55. Survey scale for early detection of postpartum depression based on physical symptoms
+92. Survey scale for early detection of postpartum depression based on physical symptoms
     - References
       - [Published in the academic journal Frontiers in Psychiatry, which covers a wide range of fields related to psychiatry.](https://www.frontiersin.org/articles/10.3389/fpsyt.2022.969833/full)
     - Explanation
       - Osaka University and Kyoto University jointly announced on December 16 that they had developed the "Multidimensional Physical Scale (MDPS)," a self-report scale that screens for depressive symptoms based on the physical symptoms of women in the postpartum and child-rearing period
-      - 同成果は、阪大大学院 医学系研究科の先進融合医学共同研究講座（共同研究講座：ツムラ）の竹内麻里子医員、同・萩原圭祐特任教授（常勤）、京大大学院 教育学研究科の明和政子教授らの共同研究チームによるもの。詳細は
+      - The results were achieved by a joint research team including Dr. Mariko Takeuchi and Specially Appointed Professor (full-time) Keisuke Hagihara of the Department of Advanced Hybrid Medicine (joint research chair: Tsumura), Graduate School of Medicine, Osaka University, and Professor Masako Myowa of the Graduate School of Education, Kyoto University. Details were published in _Frontiers in Psychiatry_, an academic journal covering a wide range of fields related to psychiatry
 
-56. Depression scale "BDI-II"
+93. Depression scale "BDI-II"
     - References
       - [https://news.mynavi.jp/techplus/article/20221219-2541561/](https://news.mynavi.jp/techplus/article/20221219-2541561/)
     - Explanation
       - The depression scale "BDI-II," widely used worldwide
 
-57. Usable APIs
+94. Usable APIs
     - References
       - [https://azure.microsoft.com/ja-jp/products/cognitive-services/face/](https://azure.microsoft.com/ja-jp/products/cognitive-services/face/)
       - [https://developers.facebook.com/docs/graph-api](https://developers.facebook.com/docs/graph-api)
@@ -8398,26 +8363,26 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - Because permissions are divided finely, one must create a demo app and apply individually to use them
       - Access tokens also come in various types, and unless renewal processing is performed, they expire quickly
 
-58. Panel surveys and questionnaire surveys
+95. Panel surveys and questionnaire surveys
     - Explanation
       - In panel surveys, one can receive compensation even by answering casually, so create incentives for panelists to think carefully and give correct answers in panel surveys
       - For that purpose, obtain data that can easily be acquired outside panel surveys for that person, confirm in advance from existing research how closely that data and answers match, and if answers that should match the acquired data differ from panel-survey answers, judge that the person answered casually and reduce the compensation paid to that person
       - Conversely, create a mechanism that raises compensation for people who truly think about each question and answer sincerely
       - For people who say such work is too much trouble, automatically obtain data with permission via cookies so they can receive the same compensation as doing a panel survey
 
-59. Context-based recommendation system
+96. Context-based recommendation system
     - References
       - [https://note.com/ryuichiro/n/nf73bce425ba4](https://note.com/ryuichiro/n/nf73bce425ba4)
     - Explanation
       - Research is progressing on context-based recommendation systems and similar approaches; that seems like a natural direction. SciDe Lab is also advancing the design of questionnaire surveys adapted to context
 
-60. Gallup and Glassdoor surveys
+97. Gallup and Glassdoor surveys
     - References
       - [https://hbr.org/2019/01/time-for-happiness](https://hbr.org/2019/01/time-for-happiness)
     - Explanation
       - A survey Gallup conducted of 2.5 million Americans
 
-61. Multi-attribute evaluation
+98. Multi-attribute evaluation
     - References
       - [https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0205349](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0205349)
     - Explanation
@@ -8429,7 +8394,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - Basic Index of Gender Inequality (BIGI)
       - A simplified approach to measuring national gender inequality
 
-62. Method of answering a simple daily questionnaire
+99. Method of answering a simple daily questionnaire
     - References
       - [https://www.psychologicalscience.org/news/releases/the-joy-of-giving.html](https://www.psychologicalscience.org/news/releases/the-joy-of-giving.html)
       - [https://nazology.net/archives/27446](https://nazology.net/archives/27446)
@@ -8437,291 +8402,291 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - What were the survey questions?
       - Subjects reflected daily on their consumption experiences and overall happiness
 
-63. Online measurement
-    - References
-      - [https://www.psychologytoday.com/au/blog/fulfillment-any-age/201812/how-introverts-can-make-it-in-extraverted-world](https://www.psychologytoday.com/au/blog/fulfillment-any-age/201812/how-introverts-can-make-it-in-extraverted-world)
-    - Explanation
-      - In online measurement, standard questionnaires evaluating introversion-extraversion and happiness were used
+100.  Online measurement
+      - References
+        - [https://www.psychologytoday.com/au/blog/fulfillment-any-age/201812/how-introverts-can-make-it-in-extraverted-world](https://www.psychologytoday.com/au/blog/fulfillment-any-age/201812/how-introverts-can-make-it-in-extraverted-world)
+      - Explanation
+        - In online measurement, standard questionnaires evaluating introversion-extraversion and happiness were used
 
-64. Withings "U-Scan" sensor that can perform urine testing
-    - Explanation
-      - Withings "U-Scan," a sensor that automatically performs urine testing when installed in a home toilet
+101.  Withings "U-Scan" sensor that can perform urine testing
+      - Explanation
+        - Withings "U-Scan," a sensor that automatically performs urine testing when installed in a home toilet
 
-65. Heart rate variability (HRV)
-    - References
-      - [https://www.axion.zone/tim-culpan-4/](https://www.axion.zone/tim-culpan-4/)
-    - Explanation
-      - Heart rate variability (HRV) helps determine recovery from illness, injury, and exercise; tracks levels of physical and mental stress; and even functions as a predictor of heart failure
-      - Using the iPhone camera and flash, blood flow at the fingertip can be sensed and pulse recorded accurately
+102.  Heart rate variability (HRV)
+      - References
+        - [https://www.axion.zone/tim-culpan-4/](https://www.axion.zone/tim-culpan-4/)
+      - Explanation
+        - Heart rate variability (HRV) helps determine recovery from illness, injury, and exercise; tracks levels of physical and mental stress; and even functions as a predictor of heart failure
+        - Using the iPhone camera and flash, blood flow at the fingertip can be sensed and pulse recorded accurately
 
-66. Tweet analysis
-    - References
-      - [SNS, Ukraine, mental health, Tohoku University](https://univ-journal.jp/tag/sns/)
-      - [【The Tohoku Journal of Experimental Medicine】Real-Time Prediction of Medical Demand and Mental Health Status in Ukraine under Russian Invasion Using Tweet Analysis](https://www.jstage.jst.go.jp/article/tjem/advpub/0/advpub_2022.J111/_article/-char/en)
-      - [https://univ-journal.jp/203351/](https://univ-journal.jp/203351/)
-    - Explanation
-      - Want to calculate macro happiness from text such as tweets. Want to use that as a criterion for judging whether one is contributing to an evaluation axis
-      - There seem to be terms used when expressing psychological distress and anxiety; want to try calculating happiness from those
-      - A research team including Associate Professor Susumu Fujii of the International Research Institute of Disaster Science at Tohoku University analyzed about 98.5 million tweets written in Ukrainian to understand medical needs and mental health conditions in war-torn Ukraine
-      - Regarding mental health, the number of tweets containing terms used to express psychological distress and anxiety rose sharply in the acute phase after the invasion. As the invasion continued, tweets containing terms used to express signs of depression and PTSR (post-traumatic stress response) also increased. From these findings, concern was also indicated that military invasion may increase mental distress among people in Ukraine
-      - Paper information: [The Tohoku Journal of Experimental Medicine] Real-Time Prediction of Medical Demand and Mental Health Status in Ukraine under Russian Invasion Using Tweet Analysis
+103.  Tweet analysis
+      - References
+        - [SNS, Ukraine, mental health, Tohoku University](https://univ-journal.jp/tag/sns/)
+        - [【The Tohoku Journal of Experimental Medicine】Real-Time Prediction of Medical Demand and Mental Health Status in Ukraine under Russian Invasion Using Tweet Analysis](https://www.jstage.jst.go.jp/article/tjem/advpub/0/advpub_2022.J111/_article/-char/en)
+        - [https://univ-journal.jp/203351/](https://univ-journal.jp/203351/)
+      - Explanation
+        - Want to calculate macro happiness from text such as tweets. Want to use that as a criterion for judging whether one is contributing to an evaluation axis
+        - There seem to be terms used when expressing psychological distress and anxiety; want to try calculating happiness from those
+        - A research team including Associate Professor Susumu Fujii of the International Research Institute of Disaster Science at Tohoku University analyzed about 98.5 million tweets written in Ukrainian to understand medical needs and mental health conditions in war-torn Ukraine
+        - Regarding mental health, the number of tweets containing terms used to express psychological distress and anxiety rose sharply in the acute phase after the invasion. As the invasion continued, tweets containing terms used to express signs of depression and PTSR (post-traumatic stress response) also increased. From these findings, concern was also indicated that military invasion may increase mental distress among people in Ukraine
+        - Paper information: [The Tohoku Journal of Experimental Medicine] Real-Time Prediction of Medical Demand and Mental Health Status in Ukraine under Russian Invasion Using Tweet Analysis
 
-67. VIE ZONE, earphone-type EEG device that visualizes brain waves
-    - References
-      - [https://chizaizukan.com/property/402](https://chizaizukan.com/property/402)
-    - Explanation
-      - "VIE ZONE" is a wearable device in which ear tips serve as electrodes and brain waves can be obtained from the ears. Until now, many brain-wave measurement devices had cumbersome setup procedures for wearing, but VIE ZONE can measure brain waves simply by being worn in the ears like ordinary earphones
-      - Brain-wave signals obtained from VIE ZONE can be displayed on a screen or linked with an app, making it possible to recognize mental state visually
-      - VIE ZONE developed, jointly with the University of Tokyo, a system that uses AI to analyze brain waves obtained from earphones and succeeded in estimating the flow state
-68. Visualizing the effects of ideological education
-    - References
-      - [https://mainichi.jp/articles/20221216/k00/00m/040/278000c](https://mainichi.jp/articles/20221216/k00/00m/040/278000c)
-    - Explanation
-      - "We can grasp the degree of acceptance of (Chinese Communist Party members') political-ideological education and evaluate learning effectiveness." This is how the Institute of Artificial Intelligence at the Hefei Comprehensive National Science Center in Anhui Province, eastern China, advertised a device it claims can visualize the effects of ideological education
-      - The national science center operates under the direction of the Chinese Academy of Sciences, the highest institution in Chinese academia. The device was described as measuring electrical characteristics detectable from brain waves and skin, analyzing them with artificial intelligence (AI), and judging concentration and the like while receiving ideological education
+104.  VIE ZONE, earphone-type EEG device that visualizes brain waves
+      - References
+        - [https://chizaizukan.com/property/402](https://chizaizukan.com/property/402)
+      - Explanation
+        - "VIE ZONE" is a wearable device in which ear tips serve as electrodes and brain waves can be obtained from the ears. Until now, many brain-wave measurement devices had cumbersome setup procedures for wearing, but VIE ZONE can measure brain waves simply by being worn in the ears like ordinary earphones
+        - Brain-wave signals obtained from VIE ZONE can be displayed on a screen or linked with an app, making it possible to recognize mental state visually
+        - VIE ZONE developed, jointly with the University of Tokyo, a system that uses AI to analyze brain waves obtained from earphones and succeeded in estimating the flow state
+105.  Visualizing the effects of ideological education
+      - References
+        - [https://mainichi.jp/articles/20221216/k00/00m/040/278000c](https://mainichi.jp/articles/20221216/k00/00m/040/278000c)
+      - Explanation
+        - "We can grasp the degree of acceptance of (Chinese Communist Party members') political-ideological education and evaluate learning effectiveness." This is how the Institute of Artificial Intelligence at the Hefei Comprehensive National Science Center in Anhui Province, eastern China, advertised a device it claims can visualize the effects of ideological education
+        - The national science center operates under the direction of the Chinese Academy of Sciences, the highest institution in Chinese academia. The device was described as measuring electrical characteristics detectable from brain waves and skin, analyzing them with artificial intelligence (AI), and judging concentration and the like while receiving ideological education
 
-69. Factors beyond questionnaire surveys
-    - Explanation
-      - At present, anxiety disorders, curiosity, and degree of depression also rely heavily on questionnaire surveys
-      - Other methods → for example, skin conductance, heart rate, sweat volume, eye movement, analysis of SNS and other text written by that person
+106.  Factors beyond questionnaire surveys
+      - Explanation
+        - At present, anxiety disorders, curiosity, and degree of depression also rely heavily on questionnaire surveys
+        - Other methods → for example, skin conductance, heart rate, sweat volume, eye movement, analysis of SNS and other text written by that person
 
-70. Tweet analysis
-    - References
-      - [https://hoaxy.osome.iu.edu/#query=%E7%94%B7%E5%A5%B3%E5%85%B1%E5%90%8C%E5%8F%82%E7%94%BB&sort=recent&type=Twitter&lang=](https://t.co/SpactQMyq7)
-      - [https://twitter.com/ura5ch3wo/status/1606364580275400704](https://twitter.com/ura5ch3wo/status/1606364580275400704)
-    - Explanation
-      - Currently, when investigating accounts tweeting about gender equality, the account most involved in spread turns out to be Kairagi
-      - This software is for investigating Twitter accounts involved in spreading disinformation
-      - Hoaxy: How claims spread online
+107.  Tweet analysis
+      - References
+        - [https://hoaxy.osome.iu.edu/#query=%E7%94%B7%E5%A5%B3%E5%85%B1%E5%90%8C%E5%8F%82%E7%94%BB&sort=recent&type=Twitter&lang=](https://t.co/SpactQMyq7)
+        - [https://twitter.com/ura5ch3wo/status/1606364580275400704](https://twitter.com/ura5ch3wo/status/1606364580275400704)
+      - Explanation
+        - Currently, when investigating accounts tweeting about gender equality, the account most involved in spread turns out to be Kairagi
+        - This software is for investigating Twitter accounts involved in spreading disinformation
+        - Hoaxy: How claims spread online
 
-71. Analyzing SNS text
-    - References
-      - [SNS, National Institute of Informatics, novel coronavirus, Japan Science and Technology Agency](https://univ-journal.jp/tag/sns/)
-      - [Overseas universities, the University of Tokyo, Chiba University of Commerce](https://univ-journal.jp/journaltag/%e6%b5%b7%e5%a4%96/)
-      - [【Journal of Medical Internet Research】Evolution of the public opinion on COVID-19 vaccination in Japan: Large-scale Twitter data analysis](https://www.jmir.org/2022/12/e41928)
-      - [https://univ-journal.jp/203044/](https://univ-journal.jp/203044/)
-      - [https://www.theguardian.com/science/shortcuts/2019/oct/15/why-the-uk-was-at-its-cheeriest-in-the-1920s](https://www.theguardian.com/science/shortcuts/2019/oct/15/why-the-uk-was-at-its-cheeriest-in-the-1920s)
-      - [https://twitter.com/Kyukimasa/status/1184325145550188544](https://twitter.com/Kyukimasa/status/1184325145550188544)
-    - Explanation
-      - Analysis of how topics related to the novel coronavirus vaccine changed across more than 100 million Twitter posts
-      - A joint research group including the University of Tokyo, the National Institute of Informatics, Chiba University of Commerce, and Ghent University (Belgium) examined changes in people's interest in vaccines by analyzing, in chronological order, all Japanese tweets containing the word "vaccine" posted on Twitter during the vaccination period (January to October 2021)
-      - Paper information: [Journal of Medical Internet Research] Evolution of the public opinion on COVID-19 vaccination in Japan: Large-scale Twitter data analysis
-      - So aggregate happiness of all Twitter users can be measured from tweets, and things like "the mood deterioration accompanying Russia's invasion of Ukraine was eight times that at the start of the COVID-19 pandemic" can be shown quantitatively. Feels kind of PARANOIA RPG-like
+108.  Analyzing SNS text
+      - References
+        - [SNS, National Institute of Informatics, novel coronavirus, Japan Science and Technology Agency](https://univ-journal.jp/tag/sns/)
+        - [Overseas universities, the University of Tokyo, Chiba University of Commerce](https://univ-journal.jp/journaltag/%e6%b5%b7%e5%a4%96/)
+        - [【Journal of Medical Internet Research】Evolution of the public opinion on COVID-19 vaccination in Japan: Large-scale Twitter data analysis](https://www.jmir.org/2022/12/e41928)
+        - [https://univ-journal.jp/203044/](https://univ-journal.jp/203044/)
+        - [https://www.theguardian.com/science/shortcuts/2019/oct/15/why-the-uk-was-at-its-cheeriest-in-the-1920s](https://www.theguardian.com/science/shortcuts/2019/oct/15/why-the-uk-was-at-its-cheeriest-in-the-1920s)
+        - [https://twitter.com/Kyukimasa/status/1184325145550188544](https://twitter.com/Kyukimasa/status/1184325145550188544)
+      - Explanation
+        - Analysis of how topics related to the novel coronavirus vaccine changed across more than 100 million Twitter posts
+        - A joint research group including the University of Tokyo, the National Institute of Informatics, Chiba University of Commerce, and Ghent University (Belgium) examined changes in people's interest in vaccines by analyzing, in chronological order, all Japanese tweets containing the word "vaccine" posted on Twitter during the vaccination period (January to October 2021)
+        - Paper information: [Journal of Medical Internet Research] Evolution of the public opinion on COVID-19 vaccination in Japan: Large-scale Twitter data analysis
+        - So aggregate happiness of all Twitter users can be measured from tweets, and things like "the mood deterioration accompanying Russia's invasion of Ukraine was eight times that at the start of the COVID-19 pandemic" can be shown quantitatively. Feels kind of PARANOIA RPG-like
 
-72. Work sample test
-    - References
-      - [Worksamples, a work sample test to assess new graduates' thinking ability](https://thebridge.jp/2022/09/mpweeklynews-hrport-cyberagentcapital-insight)
-      - [https://thebridge.jp/2022/09/mpweeklynews-hrport-cyberagentcapital-insight](https://thebridge.jp/2022/09/mpweeklynews-hrport-cyberagentcapital-insight)
-    - Explanation
-      - Service overview: "Work sample tests" are a method attracting attention overseas because the correlation between evaluation at selection and evaluation on the actual job is high
+109.  Work sample test
+      - References
+        - [Worksamples, a work sample test to assess new graduates' thinking ability](https://thebridge.jp/2022/09/mpweeklynews-hrport-cyberagentcapital-insight)
+        - [https://thebridge.jp/2022/09/mpweeklynews-hrport-cyberagentcapital-insight](https://thebridge.jp/2022/09/mpweeklynews-hrport-cyberagentcapital-insight)
+      - Explanation
+        - Service overview: "Work sample tests" are a method attracting attention overseas because the correlation between evaluation at selection and evaluation on the actual job is high
 
-73. Omegawave
-    - References
-      - [https://diamond.jp/articles/-/303686](https://diamond.jp/articles/-/303686)
-    - Explanation
-      - Using "Omegawave," developed in Finland, Ban and others are taking on the visualization of mental state together with Sports Tech Tokyo, an initiative led by Dentsu
-      - Omegawave is a device that measures brain waves and heart-rate variability. It measures objective data of athletes and, from those values, can confirm progress of preparation and degree of fatigue. With Omegawave, movement of consciousness can be measured
+110.  Omegawave
+      - References
+        - [https://diamond.jp/articles/-/303686](https://diamond.jp/articles/-/303686)
+      - Explanation
+        - Using "Omegawave," developed in Finland, Ban and others are taking on the visualization of mental state together with Sports Tech Tokyo, an initiative led by Dentsu
+        - Omegawave is a device that measures brain waves and heart-rate variability. It measures objective data of athletes and, from those values, can confirm progress of preparation and degree of fatigue. With Omegawave, movement of consciousness can be measured
 
-74. FaiCE
-    - References
-      - [https://chizaizukan.com/property/680/](https://chizaizukan.com/property/680/)
-    - Explanation
-      - FaiCE, an app that can visualize the "attractive face" one imagines in the mind
-      - "FaiCE" is an AI app that can visualize the "attractive face" a user imagines in the mind through a proprietary algorithm combining neuroscience, psychology, and AI. The user simply scores each of 30 fictional face photos obtained from the app on how well they match the image, and artificial intelligence estimates the user's unconscious sensibility in the mind and generates the image as a fictional AI face
+111.  FaiCE
+      - References
+        - [https://chizaizukan.com/property/680/](https://chizaizukan.com/property/680/)
+      - Explanation
+        - FaiCE, an app that can visualize the "attractive face" one imagines in the mind
+        - "FaiCE" is an AI app that can visualize the "attractive face" a user imagines in the mind through a proprietary algorithm combining neuroscience, psychology, and AI. The user simply scores each of 30 fictional face photos obtained from the app on how well they match the image, and artificial intelligence estimates the user's unconscious sensibility in the mind and generates the image as a fictional AI face
 
-75. A test that can easily evaluate degree of hikikomori
-    - References
-      - [Psychiatry and Clinical Neurosciences](https://onlinelibrary.wiley.com/doi/10.1111/pcn.13499)
-      - [https://nazology.net/archives/118508](https://nazology.net/archives/118508)
-    - Explanation
-      - A research team including Takahiro Kato of the Faculty of Medical Sciences at Kyushu University developed a questionnaire that can assess hikikomori risk from a person's situation over the past month and confirmed its validity
-      - Details of the research were published in the scientific journal _Psychiatry and Clinical Neurosciences_ on November 30, 2022
+112.  A test that can easily evaluate degree of hikikomori
+      - References
+        - [Psychiatry and Clinical Neurosciences](https://onlinelibrary.wiley.com/doi/10.1111/pcn.13499)
+        - [https://nazology.net/archives/118508](https://nazology.net/archives/118508)
+      - Explanation
+        - A research team including Takahiro Kato of the Faculty of Medical Sciences at Kyushu University developed a questionnaire that can assess hikikomori risk from a person's situation over the past month and confirmed its validity
+        - Details of the research were published in the scientific journal _Psychiatry and Clinical Neurosciences_ on November 30, 2022
 
-76. PULSE AI
-    - References
-      - [https://techable.jp/archives/185582](https://techable.jp/archives/185582)
-    - Explanation
-      - Start a stress check compliant with Ministry of Health, Labour and Welfare standards in as little as one click. New feature in the organizational diagnosis service "PULSE AI"
-      - "PULSE AI," provided by Jump Start Partners Inc., is an organizational diagnosis service that captures employees' true feelings and visualizes turnover risk
-      - A new "stress check function" has been released, making it possible to conduct a stress check compliant with Ministry of Health, Labour and Welfare standards once a year
-      - PULSE AI is an organizational diagnosis service that distributes a simple web questionnaire once a month and makes issues visible for the company as a whole, by department, and for individual employees
+113.  PULSE AI
+      - References
+        - [https://techable.jp/archives/185582](https://techable.jp/archives/185582)
+      - Explanation
+        - Start a stress check compliant with Ministry of Health, Labour and Welfare standards in as little as one click. New feature in the organizational diagnosis service "PULSE AI"
+        - "PULSE AI," provided by Jump Start Partners Inc., is an organizational diagnosis service that captures employees' true feelings and visualizes turnover risk
+        - A new "stress check function" has been released, making it possible to conduct a stress check compliant with Ministry of Health, Labour and Welfare standards once a year
+        - PULSE AI is an organizational diagnosis service that distributes a simple web questionnaire once a month and makes issues visible for the company as a whole, by department, and for individual employees
 
-77. System that Classroom Technologies is developing in partnership with Intel
-    - References
-      - [Classroom Technologies](https://www.class.com/)
-      - [Intel](https://www.intel.co.jp/content/www/jp/ja/homepage.html)
-      - [https://gigazine.net/news/20220418-intel-edutech-ai/](https://gigazine.net/news/20220418-intel-edutech-ai/)
-    - Explanation
-      - In a system that Classroom Technologies, a company selling software for classes held in virtual space, is developing in partnership with Intel, student attitudes in class and degree of understanding can be detected by analyzing students' expressions and how they engage with materials
+114.  System that Classroom Technologies is developing in partnership with Intel
+      - References
+        - [Classroom Technologies](https://www.class.com/)
+        - [Intel](https://www.intel.co.jp/content/www/jp/ja/homepage.html)
+        - [https://gigazine.net/news/20220418-intel-edutech-ai/](https://gigazine.net/news/20220418-intel-edutech-ai/)
+      - Explanation
+        - In a system that Classroom Technologies, a company selling software for classes held in virtual space, is developing in partnership with Intel, student attitudes in class and degree of understanding can be detected by analyzing students' expressions and how they engage with materials
 
-78. Face2Brain
-    - References
-      - [Araya Inc.](https://chizaizukan.com/enterprise/araya)
-      - [https://www.araya.org/publications/news20220406/](https://www.araya.org/publications/news20220406/)
-      - [https://chizaizukan.com/property/704/](https://chizaizukan.com/property/704/)
-    - Explanation
-      - Face2Brain, an algorithm that estimates brain waves from "face images"
-      - "Face2Brain" is an algorithm that obtains data such as expression, gaze, and pupils from face images and estimates brain waves
+115.  Face2Brain
+      - References
+        - [Araya Inc.](https://chizaizukan.com/enterprise/araya)
+        - [https://www.araya.org/publications/news20220406/](https://www.araya.org/publications/news20220406/)
+        - [https://chizaizukan.com/property/704/](https://chizaizukan.com/property/704/)
+      - Explanation
+        - Face2Brain, an algorithm that estimates brain waves from "face images"
+        - "Face2Brain" is an algorithm that obtains data such as expression, gaze, and pupils from face images and estimates brain waves
 
-79. CBT-I
-    - References
-      - [https://news.mynavi.jp/techplus/article/20220727-2409646/](https://news.mynavi.jp/techplus/article/20220727-2409646/)
-    - Explanation
-      - 京都大学（京大）医学研究科の石見拓教授、同大学学生総合支援機構の降籏隆二准教授、OKI、京大発ベンチャーのヘルステック研究所は 7 月 26 日、共同でオンライン記者会見を開催。 They announced development of the "Sleep Prompt Application (SPA)" as a smartphone application applying cognitive behavioral therapy for insomnia (CBT-I) and verification of its effectiveness for insomnia
-      - For insomnia, a frequently seen and important problem in workers' health, CBT-I has been shown to be effective as a treatment. However, because specialists in CBT-I are insufficient, there is demand for CBT-I programs using smartphone applications
+116.  CBT-I
+      - References
+        - [https://news.mynavi.jp/techplus/article/20220727-2409646/](https://news.mynavi.jp/techplus/article/20220727-2409646/)
+      - Explanation
+        - Professor Taku Iwami of the Graduate School of Medicine at Kyoto University, Associate Professor Ryuji Furihata of the university's Agency for Student Support and Disability Resources, OKI, and Healthtech Laboratory, a Kyoto University venture, held a joint online press conference on July 26. They announced development of the "Sleep Prompt Application (SPA)" as a smartphone application applying cognitive behavioral therapy for insomnia (CBT-I) and verification of its effectiveness for insomnia
+        - For insomnia, a frequently seen and important problem in workers' health, CBT-I has been shown to be effective as a treatment. However, because specialists in CBT-I are insufficient, there is demand for CBT-I programs using smartphone applications
 
-80. Face recognition technology such as Face++ and Microsoft AI
-    - References
-      - [https://forbesjapan.com/articles/detail/48530/2/1/1](https://forbesjapan.com/articles/detail/48530/2/1/1)
-    - Explanation
-      - Research in 2018 found that face recognition technology such as Face++ and Microsoft AI can analyze applicants' emotional and personality characteristics
-      - As a caution, Black men were assigned more negative evaluations than White men
+117.  Face recognition technology such as Face++ and Microsoft AI
+      - References
+        - [https://forbesjapan.com/articles/detail/48530/2/1/1](https://forbesjapan.com/articles/detail/48530/2/1/1)
+      - Explanation
+        - Research in 2018 found that face recognition technology such as Face++ and Microsoft AI can analyze applicants' emotional and personality characteristics
+        - As a caution, Black men were assigned more negative evaluations than White men
 
-81. Indicators for measuring "a fulfilling life"
-    - References
-      - [_Frontiers in Psychology_](https://www.frontiersin.org/articles/10.3389/fpsyg.2022.982782/full)
-      - [https://nazology.net/archives/118839](https://nazology.net/archives/118839)
-    - Explanation
-      - We want to create a method to measure "life satisfaction" by referring to indicators for measuring "a fulfilling life" in this research paper
-      - A psychology research team at the University of Zurich (UZH) in Switzerland decided to investigate **what kind of life and way of living ordinary people regard as a "fulfilling life"**
-      - Details of the research were published in an academic journal on September 30, 2022
+118.  Indicators for measuring "a fulfilling life"
+      - References
+        - [_Frontiers in Psychology_](https://www.frontiersin.org/articles/10.3389/fpsyg.2022.982782/full)
+        - [https://nazology.net/archives/118839](https://nazology.net/archives/118839)
+      - Explanation
+        - We want to create a method to measure "life satisfaction" by referring to indicators for measuring "a fulfilling life" in this research paper
+        - A psychology research team at the University of Zurich (UZH) in Switzerland decided to investigate **what kind of life and way of living ordinary people regard as a "fulfilling life"**
+        - Details of the research were published in an academic journal on September 30, 2022
 
-82. Dot Mind Unlocked
-    - References
-      - [Dot Mind Unlocked, which supports accurate ADHD diagnosis with a headset](https://thebridge.jp/2022/06/collision-2022-pitch-final)
-      - [https://thebridge.jp/2022/06/collision-2022-pitch-final](https://thebridge.jp/2022/06/collision-2022-pitch-final)
-    - Explanation
-      - "Dot Mind Unlocked," which supports accurate and rapid ADHD (attention deficit hyperactivity disorder) diagnosis using a headset
+119.  Dot Mind Unlocked
+      - References
+        - [Dot Mind Unlocked, which supports accurate ADHD diagnosis with a headset](https://thebridge.jp/2022/06/collision-2022-pitch-final)
+        - [https://thebridge.jp/2022/06/collision-2022-pitch-final](https://thebridge.jp/2022/06/collision-2022-pitch-final)
+      - Explanation
+        - "Dot Mind Unlocked," which supports accurate and rapid ADHD (attention deficit hyperactivity disorder) diagnosis using a headset
 
-83. Oura
-    - References
-      - [https://www.axion.zone/67936431-4689365435468/](https://www.axion.zone/67936431-4689365435468/)
-    - Explanation
-      - "Oura" ring, a wearable device that can measure various health indicators
-      - Green light is emitted from a pair of rectangular metal pieces that are light-emitting diodes (LEDs). Three dome-shaped protrusions about the size of a water droplet contain red and infrared LEDs and a pair of light receivers. Around them are arranged seven temperature sensors, a thin battery, and a small three-dimensional accelerometer that detects all movement
+120.  Oura
+      - References
+        - [https://www.axion.zone/67936431-4689365435468/](https://www.axion.zone/67936431-4689365435468/)
+      - Explanation
+        - "Oura" ring, a wearable device that can measure various health indicators
+        - Green light is emitted from a pair of rectangular metal pieces that are light-emitting diodes (LEDs). Three dome-shaped protrusions about the size of a water droplet contain red and infrared LEDs and a pair of light receivers. Around them are arranged seven temperature sensors, a thin battery, and a small three-dimensional accelerometer that detects all movement
 
-84. Pupil-response analysis technology
-    - References
-      - [https://news.mynavi.jp/techplus/article/kinmirai-technology-kenbunroku-208/](https://news.mynavi.jp/techplus/article/kinmirai-technology-kenbunroku-208/)
-    - Explanation
-      - Natsume Comprehensive Research Institute's pupil-response analysis technology that visualizes people's true emotions through the eyes
-      - "Pupils cannot be trained, and pupils cannot lie." Pupil response, like the heart and lungs, is controlled at an innate instinctive level. It is characterized as the most primitive biological response in animals, regardless of race, not controllable by oneself, and unable to lie
-      - Natsume Comprehensive Research Institute's pupil-response analysis technology also contributes in security to counterterrorism, automated-driving assistance, crime-prevention support, and elimination of wrongful convictions, and in medicine to telemedicine, excluding malingering patients, and objective diagnostic indicators for mental illness
+121.  Pupil-response analysis technology
+      - References
+        - [https://news.mynavi.jp/techplus/article/kinmirai-technology-kenbunroku-208/](https://news.mynavi.jp/techplus/article/kinmirai-technology-kenbunroku-208/)
+      - Explanation
+        - Natsume Comprehensive Research Institute's pupil-response analysis technology that visualizes people's true emotions through the eyes
+        - "Pupils cannot be trained, and pupils cannot lie." Pupil response, like the heart and lungs, is controlled at an innate instinctive level. It is characterized as the most primitive biological response in animals, regardless of race, not controllable by oneself, and unable to lie
+        - Natsume Comprehensive Research Institute's pupil-response analysis technology also contributes in security to counterterrorism, automated-driving assistance, crime-prevention support, and elimination of wrongful convictions, and in medicine to telemedicine, excluding malingering patients, and objective diagnostic indicators for mental illness
 
-85. ESHA and KIBI theory
-    - References
-      - [https://www.emotech-lab.co.jp/business/](https://www.emotech-lab.co.jp/business/)
-      - [https://techable.jp/archives/181285](https://techable.jp/archives/181285)
-    - Explanation
-      - 株式会社エモテック・ラボは、感情 AI とオンライン面談によって社員のココロを可視化する心理的安全性組織診断「ESHA（イーエスエイチエー）」
-      - "ESHA" is a diagnostic tool that types each employee's mind based on "subtle sensitivity (ability to read others' feelings)" and measures the current state of the heart from both psychological safety and discomfort index
-      - The emotional AI "Kansei Driven Engine (KDE)" used here combines proprietary algorithms and AI cultivated through 20 years of research and development on numerical analysis, kansei engineering, and visualization technology
-      - Emotion analysis based on the "KIBI theory," which has been researched and developed with the University of Tokyo for 10 years and demonstrated at international conferences, dramatically improves how well the analysis results fit
+122.  ESHA and KIBI theory
+      - References
+        - [https://www.emotech-lab.co.jp/business/](https://www.emotech-lab.co.jp/business/)
+        - [https://techable.jp/archives/181285](https://techable.jp/archives/181285)
+      - Explanation
+        - Emotech Lab Co., Ltd. provides "ESHA," an organizational diagnosis of psychological safety that visualizes employees' minds through emotional AI and online interviews
+        - "ESHA" is a diagnostic tool that types each employee's mind based on "subtle sensitivity (ability to read others' feelings)" and measures the current state of the heart from both psychological safety and discomfort index
+        - The emotional AI "Kansei Driven Engine (KDE)" used here combines proprietary algorithms and AI cultivated through 20 years of research and development on numerical analysis, kansei engineering, and visualization technology
+        - Emotion analysis based on the "KIBI theory," which has been researched and developed with the University of Tokyo for 10 years and demonstrated at international conferences, dramatically improves how well the analysis results fit
 
-86. Happiness indicators
-    - References
-      - [https://jpn.nec.com/ai/consulting/analyst/column/20221122.html](https://jpn.nec.com/ai/consulting/analyst/column/20221122.html)
-    - Explanation
-      - We conducted joint research with Professor Takashi Maeno of Keio University, Japan's leading authority on "happiness studies," the academic study of well-being. Professor Maeno investigated what state happiness is and what state people are in when they feel happy, and defined the "four factors of happiness." The four factors of happiness are indicators focused on mental characteristics of happiness
-      - The degree to which each factor is fulfilled can be measured through questionnaire surveys
-      - For the first, "visualization: collecting individual characteristics while reducing burden on users," we use an AI chatbot
-      - Generally, to collect individual characteristic data, questionnaire surveys are conducted. However, in questionnaire surveys one must answer all questions at once, and required time can become enormous
-      - From the user's perspective, using an AI chatbot to answer the questionnaire over several days is expected to reduce the psychological burden of answering a large number of questions. In this demonstration, there were 16 questions on happiness alone, but by delivering one question per day through the chatbot, response time per session was greatly reduced (impression evaluation results are detailed in a later part)
-      - For the second, "analysis: analyzing concrete fluctuation factors of well-being in daily work"
-      - By comparing work schedules of people with high happiness and those without based on questionnaire results, we find schedule arrangements that raise happiness. Because quantitative indicators such as "early-morning meeting time" and "number of appointments in a day" are used rather than abstract or subjective indicators, actions users should take become clear
+123.  Happiness indicators
+      - References
+        - [https://jpn.nec.com/ai/consulting/analyst/column/20221122.html](https://jpn.nec.com/ai/consulting/analyst/column/20221122.html)
+      - Explanation
+        - We conducted joint research with Professor Takashi Maeno of Keio University, Japan's leading authority on "happiness studies," the academic study of well-being. Professor Maeno investigated what state happiness is and what state people are in when they feel happy, and defined the "four factors of happiness." The four factors of happiness are indicators focused on mental characteristics of happiness
+        - The degree to which each factor is fulfilled can be measured through questionnaire surveys
+        - For the first, "visualization: collecting individual characteristics while reducing burden on users," we use an AI chatbot
+        - Generally, to collect individual characteristic data, questionnaire surveys are conducted. However, in questionnaire surveys one must answer all questions at once, and required time can become enormous
+        - From the user's perspective, using an AI chatbot to answer the questionnaire over several days is expected to reduce the psychological burden of answering a large number of questions. In this demonstration, there were 16 questions on happiness alone, but by delivering one question per day through the chatbot, response time per session was greatly reduced (impression evaluation results are detailed in a later part)
+        - For the second, "analysis: analyzing concrete fluctuation factors of well-being in daily work"
+        - By comparing work schedules of people with high happiness and those without based on questionnaire results, we find schedule arrangements that raise happiness. Because quantitative indicators such as "early-morning meeting time" and "number of appointments in a day" are used rather than abstract or subjective indicators, actions users should take become clear
 
-87. Happiness indicators
-    - References
-      - [Is it good to pursue "happiness"? — _Happycracy: Everyday Life Dominated by the Desire for "Happiness"_](https://huyukiitoichi.hatenadiary.jp/entry/2022/11/14/080000)
-      - [https://huyukiitoichi.hatenadiary.jp/entry/2022/11/14/080000#f-e4aef989](https://huyukiitoichi.hatenadiary.jp/entry/2022/11/14/080000#f-e4aef989)
-      - [https://huyukiitoichi.hatenadiary.jp/entry/2022/11/14/080000](https://huyukiitoichi.hatenadiary.jp/entry/2022/11/14/080000)
-    - Explanation
-      - Psychological science has already defined what state it is to be "happy" and discovered several elements useful for people to live happier lives. Since the founding of positive psychology, happiness has become not a vague concept but a goal everyone pursues and can measure
-      - There is also the question of whether happiness can be evaluated objectively. There are many kinds of questionnaire surveys and scales: the Oxford Happiness Survey, life satisfaction scales, experience sampling, day reconstruction, and so on. Using these, psychologists and economists argued that happiness has an objective axis[*1], but doubts remain
+124.  Happiness indicators
+      - References
+        - [Is it good to pursue "happiness"? — _Happycracy: Everyday Life Dominated by the Desire for "Happiness"_](https://huyukiitoichi.hatenadiary.jp/entry/2022/11/14/080000)
+        - [https://huyukiitoichi.hatenadiary.jp/entry/2022/11/14/080000#f-e4aef989](https://huyukiitoichi.hatenadiary.jp/entry/2022/11/14/080000#f-e4aef989)
+        - [https://huyukiitoichi.hatenadiary.jp/entry/2022/11/14/080000](https://huyukiitoichi.hatenadiary.jp/entry/2022/11/14/080000)
+      - Explanation
+        - Psychological science has already defined what state it is to be "happy" and discovered several elements useful for people to live happier lives. Since the founding of positive psychology, happiness has become not a vague concept but a goal everyone pursues and can measure
+        - There is also the question of whether happiness can be evaluated objectively. There are many kinds of questionnaire surveys and scales: the Oxford Happiness Questionnaire, life satisfaction scales, experience sampling, day reconstruction, and so on. Using these, psychologists and economists argued that happiness has an objective axis[\*1](https://huyukiitoichi.hatenadiary.jp/entry/2022/11/14/080000#f-e4aef989), but doubts remain
 
-88. Eleven elements for measuring happiness
-    - References
-      - [https://yuchrszk.blogspot.com/2022/04/blog-post-22.html?m=0](https://yuchrszk.blogspot.com/2022/04/blog-post-22.html?m=0)
-    - Explanation
-      - Based on past happiness research and the like, we classify elements that bring happiness to humans into 11 patterns
+125.  Eleven elements for measuring happiness
+      - References
+        - [https://yuchrszk.blogspot.com/2022/04/blog-post-22.html?m=0](https://yuchrszk.blogspot.com/2022/04/blog-post-22.html?m=0)
+      - Explanation
+        - Based on past happiness research and the like, we classify elements that bring happiness to humans into 11 patterns
 
-89. Voice
-    - References
-      - [https://www.frontiersin.org/articles/10.3389/fpsyt.2022.1016676/full](https://www.frontiersin.org/articles/10.3389/fpsyt.2022.1016676/full)
-    - Explanation
-      - Detecting depression with a smartphone and machine learning, from 30 seconds of voice
+126.  Voice
+      - References
+        - [https://www.frontiersin.org/articles/10.3389/fpsyt.2022.1016676/full](https://www.frontiersin.org/articles/10.3389/fpsyt.2022.1016676/full)
+      - Explanation
+        - Detecting depression with a smartphone and machine learning, from 30 seconds of voice
 
-90. Microphone
-    - References
-      - [https://www.itmedia.co.jp/news/articles/2301/25/news068.html](https://www.itmedia.co.jp/news/articles/2301/25/news068.html)
-    - Explanation
-      - The possibility of testing with only a smartphone that has a microphone, without special equipment, feels promising. If accuracy rises, many applications seem possible. / AI that can tell from speech whether someone has "drunk too much" — identifies intoxication from 12 seconds of conversation
+127.  Microphone
+      - References
+        - [https://www.itmedia.co.jp/news/articles/2301/25/news068.html](https://www.itmedia.co.jp/news/articles/2301/25/news068.html)
+      - Explanation
+        - The possibility of testing with only a smartphone that has a microphone, without special equipment, feels promising. If accuracy rises, many applications seem possible. / AI that can tell from speech whether someone has "drunk too much" — identifies intoxication from 12 seconds of conversation
 
-91. Depression prediction
-    - References
-      - [https://twitter.com/AIBoom_net/status/1618865899628560391](https://twitter.com/AIBoom_net/status/1618865899628560391)
-    - Explanation
-      - A report of joint research by Peking University and a healthcare company. Using a deep-learning-based method, depression in older adults can reportedly be detected with about 80% accuracy
+128.  Depression prediction
+      - References
+        - [https://twitter.com/AIBoom_net/status/1618865899628560391](https://twitter.com/AIBoom_net/status/1618865899628560391)
+      - Explanation
+        - A report of joint research by Peking University and a healthcare company. Using a deep-learning-based method, depression in older adults can reportedly be detected with about 80% accuracy
 
-92. EEG
-    - References
-      - [https://twitter.com/masatojames/status/1618502175021486080](https://twitter.com/masatojames/status/1618502175021486080)
-    - Explanation
-      - Seems to be done with EEG
-      - I was thinking of attaching brain-wave sensors and sound-wave sensors to earphones to identify the state of listening to music, but with this, one sensor type would suffice
+129.  EEG
+      - References
+        - [https://twitter.com/masatojames/status/1618502175021486080](https://twitter.com/masatojames/status/1618502175021486080)
+      - Explanation
+        - Seems to be done with EEG
+        - I was thinking of attaching brain-wave sensors and sound-wave sensors to earphones to identify the state of listening to music, but with this, one sensor type would suffice
 
-93. A sensor that can detect magnetic-field changes in the brain
-    - References
-      - [https://twitter.com/tmiyatake1/status/1620241970928181250](https://twitter.com/tmiyatake1/status/1620241970928181250)
-    - Explanation
-      - Google filed a patent application to introduce into AR/VR headsets a sensor that can detect magnetic-field changes in the brain
-      - As a use case, a mechanism can be considered that reads the user's emotions and takes action accordingly
-      - One will be able to control the virtual world just by thinking
+130.  A sensor that can detect magnetic-field changes in the brain
+      - References
+        - [https://twitter.com/tmiyatake1/status/1620241970928181250](https://twitter.com/tmiyatake1/status/1620241970928181250)
+      - Explanation
+        - Google filed a patent application to introduce into AR/VR headsets a sensor that can detect magnetic-field changes in the brain
+        - As a use case, a mechanism can be considered that reads the user's emotions and takes action accordingly
+        - One will be able to control the virtual world just by thinking
 
-94. Canary
-    - References
-      - [https://news.mynavi.jp/techplus/article/kinmirai-technology-kenbunroku-304/](https://news.mynavi.jp/techplus/article/kinmirai-technology-kenbunroku-304/)
-    - Explanation
-      - We want to refer to "Canary," an app by Canary Speech that evaluates people's mental state and emotions from voice
+131.  Canary
+      - References
+        - [https://news.mynavi.jp/techplus/article/kinmirai-technology-kenbunroku-304/](https://news.mynavi.jp/techplus/article/kinmirai-technology-kenbunroku-304/)
+      - Explanation
+        - We want to refer to "Canary," an app by Canary Speech that evaluates people's mental state and emotions from voice
 
-95. fMRI and EEG
-    - References
-      - [https://twitter.com/shiropen2/status/1620573717507219456](https://twitter.com/shiropen2/status/1620573717507219456)
-    - Explanation
-      - Combining fMRI, which measures blood flow and metabolism of the whole brain, and EEG, which captures electromagnetic signals accompanying electrical activity in the brain (non-invasive), deep learning restores and identifies songs through speech synthesis
+132.  fMRI and EEG
+      - References
+        - [https://twitter.com/shiropen2/status/1620573717507219456](https://twitter.com/shiropen2/status/1620573717507219456)
+      - Explanation
+        - Combining fMRI, which measures blood flow and metabolism of the whole brain, and EEG, which captures electromagnetic signals accompanying electrical activity in the brain (non-invasive), deep learning restores and identifies songs through speech synthesis
 
-96. Predicting vascular aging with a smartphone
-    - References
-      - [https://www.nature.com/articles/s41598-020-76816-6](https://www.nature.com/articles/s41598-020-76816-6)
-      - [https://twitter.com/AIBoom_net/status/1623595459506995202](https://twitter.com/AIBoom_net/status/1623595459506995202)
-    - Explanation
-      - Predicting vascular aging with a smartphone — high accuracy through machine learning
-      - A report that PPG※ obtainable with a smartphone and four variables (sex, height, weight, smoking status) analyzed by machine learning can predict vascular aging with AUC 95%. ※PPG: photoplethysmography. Used to measure blood oxygen saturation and the like
+133.  Predicting vascular aging with a smartphone
+      - References
+        - [https://www.nature.com/articles/s41598-020-76816-6](https://www.nature.com/articles/s41598-020-76816-6)
+        - [https://twitter.com/AIBoom_net/status/1623595459506995202](https://twitter.com/AIBoom_net/status/1623595459506995202)
+      - Explanation
+        - Predicting vascular aging with a smartphone — high accuracy through machine learning
+        - A report that PPG※ obtainable with a smartphone and four variables (sex, height, weight, smoking status) analyzed by machine learning can predict vascular aging with AUC 95%. ※PPG: photoplethysmography. Used to measure blood oxygen saturation and the like
 
-97. Facial expression
-    - References
-      - [https://nature.com/articles/s41467-022-29083-0](https://nature.com/articles/s41467-022-29083-0)
-    - Explanation
-      - Conversation even when unable to speak, with mask + AI
+134.  Facial expression
+      - References
+        - [https://nature.com/articles/s41467-022-29083-0](https://nature.com/articles/s41467-022-29083-0)
+      - Explanation
+        - Conversation even when unable to speak, with mask + AI
 
-98. Analyzing movement of lip muscles
-    - References
-      - [https://nature.com/articles/s41467-022-32231-1](https://nature.com/articles/s41467-022-32231-1)
-      - [https://twitter.com/AIBoom_net/status/1623657972781154304](https://twitter.com/AIBoom_net/status/1623657972781154304)
-    - Explanation
-      - Developed by a research group at Tsinghua University. Lip language can be decoded with a neural network. It reportedly works by analyzing the movement of lip muscles. Applications such as support for people with disabilities and human-machine interfaces are expected
-      - The challenge of "reading lip movement under a mask" is being tackled by multiple research groups
-      - There is also an approach that reads lips by analyzing radar signals and Wi-Fi signals with deep learning. It is a solution from a different angle than the research introduced in the tweet above
+135.  Analyzing movement of lip muscles
+      - References
+        - [https://nature.com/articles/s41467-022-32231-1](https://nature.com/articles/s41467-022-32231-1)
+        - [https://twitter.com/AIBoom_net/status/1623657972781154304](https://twitter.com/AIBoom_net/status/1623657972781154304)
+      - Explanation
+        - Developed by a research group at Tsinghua University. Lip language can be decoded with a neural network. It reportedly works by analyzing the movement of lip muscles. Applications such as support for people with disabilities and human-machine interfaces are expected
+        - The challenge of "reading lip movement under a mask" is being tackled by multiple research groups
+        - There is also an approach that reads lips by analyzing radar signals and Wi-Fi signals with deep learning. It is a solution from a different angle than the research introduced in the tweet above
 
-99. Echocardiogram of the heart
-    - References
-      - [https://www.itmedia.co.jp/news/articles/2302/08/news054.html](https://www.itmedia.co.jp/news/articles/2302/08/news054.html)
-      - [https://twitter.com/shiropen2/status/1623110045100638209](https://twitter.com/shiropen2/status/1623110045100638209)
-    - Explanation
-      - A skin patch that can capture echocardiograms of the heart — stamp-sized, measures all day even during intense exercise, developed by a U.S. team
-      - When a patch 1.9 cm long, 2.2 cm wide, and 0.09 cm thick is applied to the skin, ultrasound images of the heart are obtained continuously in real time for 24 hours. Machine learning extracts blood volume the heart sends out in one beat, and so on
+136.  Echocardiogram of the heart
+      - References
+        - [https://www.itmedia.co.jp/news/articles/2302/08/news054.html](https://www.itmedia.co.jp/news/articles/2302/08/news054.html)
+        - [https://twitter.com/shiropen2/status/1623110045100638209](https://twitter.com/shiropen2/status/1623110045100638209)
+      - Explanation
+        - A skin patch that can capture echocardiograms of the heart — stamp-sized, measures all day even during intense exercise, developed by a U.S. team
+        - When a patch 1.9 cm long, 2.2 cm wide, and 0.09 cm thick is applied to the skin, ultrasound images of the heart are obtained continuously in real time for 24 hours. Machine learning extracts blood volume the heart sends out in one beat, and so on
 
-100.  Wristband-type accelerometer
+137.  Wristband-type accelerometer
       - References
         - [https://www.asahi.com/articles/DA3S15547588.html](https://www.asahi.com/articles/DA3S15547588.html)
         - [https://twitter.com/Tatsu_Fujimoto/status/1622130025628827650](https://twitter.com/Tatsu_Fujimoto/status/1622130025628827650)
@@ -8729,19 +8694,19 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - We want to refer to acquiring data with a wristband-type accelerometer and calculating emotions
         - The University of Tokyo and RIKEN have started the "Children's Sleep Checkup Project" for elementary, junior high, and high school students. Professor Hiroki Ueda of the University of Tokyo leads the research. A wristband-type accelerometer records sleep or wakefulness from arm movement. "What worries us most is that even when they cannot sleep, they do not appear troubled. We need to communicate why sleep is important"
 
-101.  AiGROW
+138.  AiGROW
       - Explanation
       - Personality testing with the Big Five model using AiGROW
       - Mitsuru Kimura, Masahiro Fukuhara, Kotone Tashiro, "Development and Evaluation of GROW-IAT, a Five-Factor Personality Test Tool Using Implicit Association Measurement"
 
-102.  Fabric that can detect sweat components
+139.  Fabric that can detect sweat components
       - References
         - [https://www.technologyreview.jp/n/](https://www.technologyreview.jp/n/)
       - Explanation
         - A research team at Tohoku University developed a fabric that can detect sweat components. Usable for underwear, if worn constantly it may become possible to monitor health status from sweat components
         - The fabric developed this time enables detection of sweat components by weaving multifunctional fibers manufactured by a proprietary method. Results were published in _Analytical and Bioanalytical Chemistry_ on January 9. The team will continue developing fibers that can measure brain waves, heart rate, body temperature, and the like
 
-103.  MetaMe
+140.  MetaMe
       - References
         - [https://www.itmedia.co.jp/news/articles/2302/20/news103.html](https://www.itmedia.co.jp/news/articles/2302/20/news103.html)
       - Explanation
@@ -8751,11 +8716,11 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - MetaMe also incorporates technology developed by NTT. Technology that visualizes acquired brain waves as an aura worn by avatars to activate communication was also trial-implemented in MetaMe
         - Because the aura changes with what one is viewing, changes in the other person's and one's own emotions are visualized
 
-104.  Hormone secretion volume
+141.  Hormone secretion volume
       - Explanation
         - Calculating emotions from expressions and reactions, hormone secretion volume such as dopamine, oxytocin, and serotonin, and the like
 
-105.  Obesity measurement method
+142.  Obesity measurement method
       - References
         - [https://nature.com/articles/s41598-023-30434-0](https://nature.com/articles/s41598-023-30434-0)
         - [https://twitter.com/AIBoom_net/status/1630433286907629568](https://twitter.com/AIBoom_net/status/1630433286907629568)
@@ -8763,7 +8728,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - A new obesity measurement method to replace BMI — 3D scan + AI
         - From _Nature Scientific Reports_. Technology was announced that three-dimensionally measures the human body and classifies obesity categories with machine learning. It is said to be superior to BMI, which measures obesity with weight and height alone
 
-106.  Sleep mask
+143.  Sleep mask
       - References
         - [https://forbesjapan.com/articles/detail/49483](https://forbesjapan.com/articles/detail/49483)
       - Explanation
@@ -8771,24 +8736,24 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - Sensors that detect pressure on the user's temples during sleep, and sensors that detect humidity and temperature, can also grasp bedroom conditions
         - Apple is expected to incorporate heart-rate and body-temperature measurement functions into future AirPods
 
-107.  Pain indicators
+144.  Pain indicators
       - References
         - [https://www.nature.com/articles/s41562-023-01539-3](https://www.nature.com/articles/s41562-023-01539-3)
       - Explanation
         - An opinion paper saying that pain indicators should also be incorporated when measuring well-being
         - Governments should measure pain when assessing societal wellbeing
 
-108.  BHQ
+145.  BHQ
       - References
         - [https://twitter.com/Neron_Ngsk32/status/1624916875686862850](https://twitter.com/Neron_Ngsk32/status/1624916875686862850)
       - Explanation
         - My understanding of subjective well-being is also broadly along these lines, and recent methods of evaluating it include Yale University's PERMA, Osaka University's patented resilience indicator, and BHQ, which uses MRI. BHQ is technology that measures brain size. It shrinks in situations of chronic stress such as the COVID pandemic, so environmental and economic factors (the latter have limits) are also related (character count)
 
-109.  ECG app
+146.  ECG app
       - Explanation
         - Apple Watch ECG app
 
-110.  Theory of mind
+147.  Theory of mind
       - References
         - [https://arxiv.org/abs/2302.02083](https://arxiv.org/abs/2302.02083)
         - [https://arxiv.org/ftp/arxiv/papers/2302/2302.02083.pdf](https://arxiv.org/ftp/arxiv/papers/2302/2302.02083.pdf)
@@ -8803,11 +8768,11 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - OSF | Theory of Mind May Have Spontaneously Emerged in Large Language Models
         - Have AI that has acquired theory of mind infer emotions
 
-111.  COI site
+148.  COI site
       - References
         - [https://dhbr.diamond.jp/articles/-/9243](https://dhbr.diamond.jp/articles/-/9243)
       - Explanation
-        - ヘルスケア領域の産学連携の成功事例として注目される弘前大学医学部を中心とする COI（センター・オブ・イノベーション）拠点。拠点長である村下公一氏に、イノベーション創出の要諦と COI 拠点としての進化の道筋を聞いた
+        - The COI (Center of Innovation) site centered on the Hirosaki University School of Medicine is attracting attention as a successful example of industry-academia collaboration in healthcare. We asked its director, Koichi Murashita, about the essentials of creating innovation and the path of its evolution as a COI site
         - Ultra-high-item health big data of 1,000 people × 3,000 items
         - We regularly conduct large-scale joint health examinations (Iwaki health checkups) targeting residents of the Iwaki area of Hirosaki City, and based on the enormous accumulated data we work comprehensively on detecting signs of illness, developing prevention methods, social implementation, and behavior change
         - In addition to general physiological and biochemical data from blood, saliva, urine, and the like, we now accumulate a wide range of data reaching 3,000 items including genomic data, physical fitness and motor function, and social environment, forming health big data without parallel worldwide
@@ -8815,7 +8780,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - In fact, in addition to the ultra-high-item Iwaki health checkups, we conduct "QOL (Quality of Life) health checkups." A compact checkup of about two hours narrows examination items to about 40 across four themes: "metabolic syndrome," "oral health," "locomotive syndrome," and "depression and dementia"
         - We are now working on development of "self-monitoring QOL health checkups" that can conduct QOL health checkups remotely. We aim for a world in which daily health data are collected and accumulated through self-monitoring, and health-future-prediction AI gives online advice suited to each individual
 
-112.  Predicting personality
+149.  Predicting personality
       - References
         - [https://linkinghub.elsevier.com/retrieve/pii/S0001691822002554](https://linkinghub.elsevier.com/retrieve/pii/S0001691822002554)
         - [https://doi.org/10.1016/j.actpsy.2022.103740](https://doi.org/10.1016/j.actpsy.2022.103740)
@@ -8824,14 +8789,14 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - AI predicts "personality" from 20 seconds of voice
         - Having a machine-learning model analyze voice suggested that Big Five personality traits (extraversion, agreeableness, conscientiousness, openness, neuroticism) can be predicted. "Extraversion" in particular had higher prediction accuracy than other traits
 
-113.  Sentiment analysis from text with Google APIs and the like
+150.  Sentiment analysis from text with Google APIs and the like
       - References
         - [https://twitter.com/cumulo_autumn/status/1626129783892643841](https://twitter.com/cumulo_autumn/status/1626129783892643841)
       - Explanation
         - It seems sentiment analysis from text is also possible with Google APIs and the like, so we plan to try that going forward, but for now we use GPT-3 for sentiment analysis of conversation content
         - We analyze with prompts like "From the following conversation, express emotions numerically such as joy 0.7, sadness 0.1, anger 0.2"
 
-114.  Intellect
+151.  Intellect
       - References
         - [https://prtimes.jp/main/html/rd/p/000000007.000102702.html](https://prtimes.jp/main/html/rd/p/000000007.000102702.html)
       - Explanation
@@ -8839,21 +8804,21 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - By users answering 26 questions presented in "Intellect," mental status in 13 domains — "psychological well-being," "resilience," "building interpersonal relationships," "growth mindset," "self-awareness," "self-efficacy," "goal orientation," "purpose and meaning," "optimism," "emotion control," "stress management," "engagement promotion," and "work–life balance" — is quantified, and it becomes possible to instantly grasp which domains are in a well-being state
         - In Intellect, to let users grasp their daily changing mental condition themselves, we provide "Daily Check-in," which records users' "mood" from a "Mood" button displayed when launching the app
 
-115.  Circumplex model of emotion
+152.  Circumplex model of emotion
       - Explanation
         - Big Five, dimensions of the circumplex model of emotion, System 1 and 2
 
-116.  Self-monitoring
+153.  Self-monitoring
       - References
         - [https://wisdom.nec.com/ja/feature/healthcare/202302101/index.html](https://wisdom.nec.com/ja/feature/healthcare/202302101/index.html)
       - Explanation
         - Technology for people to constantly self-monitor their own health status, from the "Lifestyle Support WG (Working Group)" of the "NEC Healthcare & Life Sciences Expert Council"
         - Scales, thermometers, blood-pressure monitors, blood-glucose meters, gut bacteria, hormone secretion status, cell metabolism status, indicators of physical condition, immunity, and cognitive ability, and secretion volume of dopamine and oxytocin as indicators of happiness
         - This is biosensor technology that detects biomarkers such as genes, enzymes, antibodies, nucleic acids, and microorganisms. Many contact sensors mounted on smartwatches read biological reactions from light emitted by blood vessels and the like. Technology that measures pulse and blood oxygen saturation from subtle changes in light is already established, and development of technology to read more biological information is now advancing
-        - "Fornesvisus," an examination service that can grasp current body condition and predicted future disease risk by measuring about 7,000 kinds of proteins at once from a small amount of blood, is one example. In a dedicated app provided through medical institutions to people who received the examination, users can use diverse menus to improve lifestyle habits, record daily health data such as step count and calories burned, and set and manage goals for health improvement
+        - "FonesVisuas," an examination service that can grasp current body condition and predicted future disease risk by measuring about 7,000 kinds of proteins at once from a small amount of blood, is one example. In a dedicated app provided through medical institutions to people who received the examination, users can use diverse menus to improve lifestyle habits, record daily health data such as step count and calories burned, and set and manage goals for health improvement
         - The "Gait Sensing Wellness Solution" collects more than 20 items of data such as walking speed, stride, and ground-contact angle simply by putting dedicated insoles equipped with gait-analysis sensors of about 13 g into shoes. Proprietary gait-analysis AI technology estimates foot health and supports health promotion through walking
 
-117.  Detecting "fatigue" from speech
+154.  Detecting "fatigue" from speech
       - References
         - [https://doi.org/10.1088/1742-6596/2224/1/012023](https://doi.org/10.1088/1742-6596/2224/1/012023)
         - [https://iopscience.iop.org/article/10.1088/1742-6596/2224/1/012023](https://iopscience.iop.org/article/10.1088/1742-6596/2224/1/012023)
@@ -8862,13 +8827,13 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - Detecting "fatigue" from speech — up to 92% with deep learning
         - It was suggested that human fatigue can be predicted from features such as frequency and speed contained in voice. Using a deep-learning approach, detection with high accuracy is possible. This was reported by researchers at Nantong University in China
 
-118.  Subjective QOL measurement
+155.  Subjective QOL measurement
       - References
         - [https://www.ieice.org/publications/conferences/summary.php?id=FIT0000012963&expandable=2&ConfCd=F&session_num=109&lecture_number=A-9-6&year=2017&conf_type=F](https://www.ieice.org/publications/conferences/summary.php?id=FIT0000012963&expandable=2&ConfCd=F&session_num=109&lecture_number=A-9-6&year=2017&conf_type=F)
       - Explanation
         - Can artificial intelligence measure human happiness? — Exploring possibilities of pattern recognition and media-understanding technology in subjective QoL measurement
 
-119.  Diagnosing depression with wearable devices
+156.  Diagnosing depression with wearable devices
       - References
         - [https://www.cell.com/heliyon/fulltext/S2405-8440(20)30119-5](<https://www.cell.com/heliyon/fulltext/S2405-8440(20)30119-5>)
         - [https://twitter.com/_daichikonno/status/1634757593821507590](https://twitter.com/_daichikonno/status/1634757593821507590)
@@ -8876,7 +8841,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - A paper (2020) on "working toward diagnosing depression with wearable devices"
         - "Computational psychiatry," which diagnoses and treats mental illness based on objective data
 
-120.  Blood-glucose measurement
+157.  Blood-glucose measurement
       - References
         - [https://bloomberg.co.jp/news/articles/2023-02-22/RQHT1BT1UM0W01](https://bloomberg.co.jp/news/articles/2023-02-22/RQHT1BT1UM0W01)
         - [https://twitter.com/g7z5e/status/1628567288738897920](https://twitter.com/g7z5e/status/1628567288738897920)
@@ -8886,7 +8851,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - Technology under development that can continuously measure glucose in blood without puncture
         - We want to refer to measuring blood glucose for calculating emotions
 
-121.  Calculating emotions from muscle movement
+158.  Calculating emotions from muscle movement
       - References
         - [https://www.nature.com/articles/s42256-023-00616-6#Sec14](https://www.nature.com/articles/s42256-023-00616-6#Sec14)
         - [https://twitter.com/namchan_koushi/status/1633241319123599360](https://twitter.com/namchan_koushi/status/1633241319123599360)
@@ -8895,7 +8860,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - Research is advancing on speech recognition by applying only a thin patch to the throat. Sensors embedded in the patch sense muscle movement transmitted to the skin surface and vibration of sound, and convert them through an AI learning model into recognizable speech
         - The technology is useful not only in noisy environments but also for people who have had vocal cords removed
 
-122.  ChatGPT analyzing people's "personality"
+159.  ChatGPT analyzing people's "personality"
       - References
         - [https://doi.org/10.48550/arXiv.2303.01248](https://doi.org/10.48550/arXiv.2303.01248)
         - [https://arxiv.org/abs/2303.01248](https://arxiv.org/abs/2303.01248)
@@ -8903,7 +8868,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - Explanation
         - The possibility was suggested that ChatGPT can analyze people's "personality"
 
-123.  Divergent Association Task (DAT)
+160.  Divergent Association Task (DAT)
       - References
         - [https://karapaia.com/archives/52317371.html](https://karapaia.com/archives/52317371.html)
       - Explanation
@@ -8915,7 +8880,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - Main methods for measuring human creativity are the "Alternative Uses Task," in which one devises as many uses as possible for an object, and the "Bridge-the-Associative-Gap Task," in which one connects two words with a third
         - References: Measuring creativity, one word at a time | Newsroom - McGill University / written by hiroching / edited by / parumo
 
-124.  Difficulty mindset scale
+161.  Difficulty mindset scale
       - References
         - [https://buff.ly/3ZLaF45](https://buff.ly/3ZLaF45)
         - [https://journals.sagepub.com/doi/abs/10.1177/01461672231153680](https://journals.sagepub.com/doi/abs/10.1177/01461672231153680)
@@ -8923,11 +8888,11 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - Explanation
         - Mindsets toward difficulty have aspects of impossibility and importance, and also self-improvement. Using the difficulty mindset scale across multiple cultural spheres showed cultural differences in the degree to which difficulty is viewed as an opportunity for self-improvement. Associations with conscientiousness, virtue, meaning in life, and optimism were also shown (Yan et al., 2023, PSPB)
 
-125.  Subtle expressions formed from many muscles
+162.  Subtle expressions formed from many muscles
       - Explanation
         - Amazon's face recognition system can identify joy, sadness, anger, disgust, surprise, and fear from subtle expressions formed from many muscles
 
-126.  Sentiment analysis
+163.  Sentiment analysis
       - References
         - [https://github.com/rondinellimorais](https://github.com/rondinellimorais)
         - [@rondmorais](https://twitter.com/rondmorais)
@@ -8945,14 +8910,14 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - "Computational psychiatry," which diagnoses and treats mental illness based on objective data
         - We dug deeper into research on "diagnosing depression using wearable devices"
 
-127.  I'mbesideyou
+164.  I'mbesideyou
       - References
         - [https://forbesjapan.com/articles/detail/61733](https://forbesjapan.com/articles/detail/61733)
       - Explanation
         - I'mbesideyou, a Japan-origin startup
         - Based on human expressions, face direction, gaze, voice, and other states, it supports communication judged effective through integrated AI analysis
 
-128.  CyberneX
+165.  CyberneX
       - References
         - [https://prtimes.jp/main/html/rd/p/000000012.000086789.html](https://prtimes.jp/main/html/rd/p/000000012.000086789.html)
         - [https://techable.jp/archives/200126](https://techable.jp/archives/200126)
@@ -8962,7 +8927,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - We use CyberneX's brain-information utilization platform, including the earphone-type electroencephalograph "XHOLOS Ear Brain Interface" and "α Relax Analyzer," equipped with algorithms to store and interpret brain-wave data
         - The "relaxation score," an indicator for visualizing relaxation level in "α Relax Analyzer," is calculated by CyberneX's proprietary algorithm based on intensity of each spectrum of acquired brain-wave data and the like
 
-129.  Gut bacteria
+166.  Gut bacteria
       - References
         - [https://prtimes.jp/main/html/rd/p/000001021.000017666.html](https://prtimes.jp/main/html/rd/p/000001021.000017666.html)
         - [https://techable.jp/archives/200166](https://techable.jp/archives/200166)
@@ -8975,7 +8940,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - (2) Non-stress condition: performing mental arithmetic without psychosocial stress
         - (3) Stress condition: performing mental arithmetic under psychosocial stress (including time limits)
 
-130.  Using ChatGPT to estimate mental-health status
+167.  Using ChatGPT to estimate mental-health status
       - References
         - [https://doi.org/10.48550/arXiv.2303.15727](https://t.co/L624cROCbM)
         - [https://arxiv.org/abs/2303.15727](https://arxiv.org/abs/2303.15727)
@@ -8984,7 +8949,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - ChatGPT is useful for estimating mental-health status
         - This is a report by psychology and AI researchers at Rice University in the United States. High accuracy was confirmed for stress detection and depression detection from SNS posts
 
-131.  Dialogue with AI
+168.  Dialogue with AI
       - References
         - [https://wisdom.nec.com/ja/feature/workstyle/2023033101/index.html](https://wisdom.nec.com/ja/feature/workstyle/2023033101/index.html)
       - Explanation
@@ -8994,7 +8959,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - First, through dialogue with an AI chatbot, we measure that person's well-being. After grouping state and type, we gave advice based on NEC's behavior-change proposal model
         - "Factor-analysis AI" that visualizes causal relationships. From questionnaire results on employee engagement conducted within NEC, work mood was expressed as weather, and we analyzed and visualized the causal structure affecting it. By grasping factors, we connected them to concrete improvement actions
 
-132.  hume
+169.  hume
       - References
         - [https://hume.ai/products/](https://hume.ai/products/)
         - [https://twitter.com/shota7180/status/1645867556006420482](https://twitter.com/shota7180/status/1645867556006420482)
@@ -9003,14 +8968,14 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - A data platform that visualizes more than 30 human emotions
         - Datafication from facial expressions, voiceprints, and the like
 
-133.  Measuring brain activity
+170.  Measuring brain activity
       - References
         - [https://prtimes.jp/main/html/rd/p/000000013.000049573.html](https://prtimes.jp/main/html/rd/p/000000013.000049573.html)
       - Explanation
         - ARAYA announced the usefulness of an interface that supports cognitive processing while driving by measuring drivers' brain activity for accident-prevention technology
         - ARAYA Inc., jointly with Honda R&D, identified brain regions related to safe driving from brain activity while driving, compiled a series of results including a proof-of-concept experiment of a system that uses AI to notify drivers of risk factors in advance, and presented them at the 27th ESV International Conference (ESV2023)
 
-134.  Measuring respiration and heart rate from fine vibrations inside the ear
+171.  Measuring respiration and heart rate from fine vibrations inside the ear
       - References
         - [https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/20230097790](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/20230097790)
         - [https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/20230096953](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/20230096953)
@@ -9018,7 +8983,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - Explanation
         - Apple filed patent applications for technology that can measure respiration and heart rate from fine vibrations inside the ear and technology that can monitor hearing over the long term
 
-135.  Image Decoder
+172.  Image Decoder
       - References
         - [https://chizaizukan.com/news/YU41BmbgKEb2T31LxbG8v/](https://chizaizukan.com/news/YU41BmbgKEb2T31LxbG8v/)
       - Explanation
@@ -9026,7 +8991,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - Researchers at Meta Platforms announced on October 18, 2023, the application "Image Decoder," which reads people's "minds" from brain activity
         - "Image Decoder" is an application based on the company's self-supervised open-source foundation model "DINOv2." By grasping brain activity with MEG (magnetoencephalography), which records magnetism emitted from the brain, it can grasp what a subject at a distance is viewing and imagining
 
-136.  Heart-rate monitor function
+173.  Heart-rate monitor function
       - References
         - [https://daily-gadget.net/2023/11/02/post-63765/](https://daily-gadget.net/2023/11/02/post-63765/)
       - Explanation
@@ -9036,17 +9001,17 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - How it does this without additional sensors: it uses the ANC earphones' speakers and built-in microphone. Ultrasonic "probing signals" are emitted from the speakers, and reflections are measured with the microphone. Because the ear canal is surrounded by blood vessels, the heart's beat subtly changes internal volume and pressure, and heart rate can be known by measuring this fluctuation with the microphone
         - Because ultrasound is used, measurement is possible inaudibly even while music is playing
 
-137.  Affective change mechanism
+174.  Affective change mechanism
       - References
         - [https://release.nikkei.co.jp/attach/663891/01-202310311152.pdf](https://release.nikkei.co.jp/attach/663891/01-202310311152.pdf)
         - [https://www.nikkei.com/article/DGXZRSP663891-R31C23A0000000/](https://www.nikkei.com/article/DGXZRSP663891-R31C23A0000000/)
       - Explanation
         - We want to refer to this for calculating emotions
-        - PwC コンサルティング合同会社（東京都千代田区、代表執行役 CEO:大竹 伸明、以下「PwC コンサルティング」）と、国立大学法人広島大学 脳・こころ・感性科学研究センター（広島県広島市、センター長： 山脇 成人 、以下「広島大学 脳・こころ・感性科学研究センター」） begin joint research ( "this research") on November 1 on "clarification and quantification-system construction of affective change and afterglow-formation mechanisms during content viewing"
+        - PwC Consulting LLC (Chiyoda-ku, Tokyo; Representative Executive Officer and CEO: Nobuaki Otake; hereinafter "PwC Consulting") and the Center for Brain, Mind and KANSEI Sciences Research, Hiroshima University (Hiroshima City, Hiroshima Prefecture; Director: Shigeto Yamawaki; hereinafter "the Center") begin joint research ("this research") on November 1 on "clarification and quantification-system construction of affective change and afterglow-formation mechanisms during content viewing"
         - From the perspective of kansei brain science, which fuses kansei engineering (\*1) and neuroscience, this research aims to clarify mechanisms and correlations
         - We begin research aiming to quantitatively measure affective change, newly define moved states, and unravel correlations with afterglow formation
 
-138.  Optical heart-rate sensor
+175.  Optical heart-rate sensor
       - References
         - [https://techable.jp/archives/220874](https://techable.jp/archives/220874)
       - Explanation
@@ -9054,11 +9019,11 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - Polar Electro (headquarters: Finland; founded in 1977; hereinafter "Polar") is a specialist in heart-rate measurement and analysis that in 1982 developed what is said to be the world's first wireless heart-rate monitor
         - The company's optical heart-rate sensor "Polar Verity Sense" has now been linked with the IoT platform of obniz Inc. (hereinafter "obniz")
 
-139.  UK Biobank
+176.  UK Biobank
       - Explanation
         - UK Biobank as training data for calculating happiness
 
-140.  Recording brain signals with AirPods
+177.  Recording brain signals with AirPods
       - References
         - [https://www.itmedia.co.jp/news/articles/2310/10/news023.html](https://www.itmedia.co.jp/news/articles/2310/10/news023.html)
       - Explanation
@@ -9067,7 +9032,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - An approach to obtain EEG signals non-invasively from inside the ear
         - This flexible sensor can sense not only EEG signals but also lactate from sweat
 
-141.  AI emotion inference
+178.  AI emotion inference
       - References
         - [https://seleck.cc/1616](https://seleck.cc/1616)
       - Explanation
@@ -9075,7 +9040,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - Second is inference from text information
         - Third is whether AI accurately recognizes what is being said
 
-142.  Emotion-visualization technology
+179.  Emotion-visualization technology
       - References
         - [https://thebridge.jp/2023/10/shochiku-olive-mugenlabo-magazine](https://thebridge.jp/2023/10/shochiku-olive-mugenlabo-magazine)
       - Explanation
@@ -9086,7 +9051,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - Our most powerful and distinctive point is that we can collect data while subjects behave normally without wearing devices. In other words, we emphasize obtaining data without making subjects aware that measurement is occurring. For movies, for example, we placed infrared cameras behind seats and measured audience biological data
         - Furthermore, by obtaining biological data, elements people cannot consciously control are reflected, eliminating noise such as forcing smiles in uninteresting situations or fearful expressions when not afraid. We watched the movie in advance and considered how emotions can be visualized concretely, what meaning that has for Shochiku, and what enjoyable experience it creates for audiences
 
-143.  Monitoring blood pressure and sleep disorders
+180.  Monitoring blood pressure and sleep disorders
       - References
         - [https://forbesjapan.com/articles/detail/67114](https://forbesjapan.com/articles/detail/67114)
       - Explanation
@@ -9095,14 +9060,14 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - As a future function of the Apple Watch series, the possibility of blood-pressure measurement using near-infrared spectroscopy has been discussed for some time
         - On the other hand, sleep apnea can be identified by analyzing elements such as blood oxygen concentration, activity level, respiration rate, snoring, and heart rate
 
-144.  Social context and emotion
+181.  Social context and emotion
       - References
         - [https://t.co/RBGkg9QxQ8](https://t.co/RBGkg9QxQ8)
       - Explanation
         - We want to refer to this for calculating emotions
         - Sixteen facial expressions occur in similar contexts worldwide
 
-145.  Tesla recognizing drivers' faces
+182.  Tesla recognizing drivers' faces
       - References
         - [https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/20230356721](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/20230356721)
         - [https://twitter.com/tmiyatake1/status/1728202847513420100](https://twitter.com/tmiyatake1/status/1728202847513420100)
@@ -9111,14 +9076,14 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - Tesla filed a patent application for technology that recognizes drivers' faces and provides a personalized experience
         - When getting in the car it may call you by name, adjust air conditioning and seats, and if you are unconscious or unresponsive, call an ambulance and autonomously drive to a nearby hospital
 
-146.  e-skin ECG
+183.  e-skin ECG
       - References
         - [https://chizaizukan.com/news/6Fq9WTyC0azPRPhQw2gWNH/](https://chizaizukan.com/news/6Fq9WTyC0azPRPhQw2gWNH/)
       - Explanation
         - We want to refer to this for calculating emotions
         - Keio University Hospital introduces "e-skin ECG," a mail-in Holter ECG examination service — Holter ECG examination now possible in comprehensive medical checkups
 
-147.  Facial color for emotions not clearly recognized consciously
+184.  Facial color for emotions not clearly recognized consciously
       - References
         - [https://univ-journal.jp/235496/](https://univ-journal.jp/235496/)
       - Explanation
@@ -9127,7 +9092,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - Psychophysical experiments were conducted using special expression images called "hybrid expressions." Hybrid expressions mix happy and neutral faces, or angry and neutral faces, at different spatial frequencies (hybrid happy expression and hybrid angry expression, respectively), and are one experimental stimulus often used in emotion research
         - Paper information: 【Cognition and Emotion】The effect of facial colour on implicit facial expressions
 
-148.  Oura Ring "Daytime Stress"
+185.  Oura Ring "Daytime Stress"
       - References
         - [https://chizaizukan.com/news/j1VQOVHxmHvxgqGoDHiwt/](https://chizaizukan.com/news/j1VQOVHxmHvxgqGoDHiwt/)
       - Explanation
@@ -9138,7 +9103,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - "Stress Resilience" (planned from this winter)
         - A function that evaluates users' stress resilience by tracking daytime stress load and recovery during the day and during sleep. It uses information obtained through "Daytime Stress" and also provides information for improving health
 
-149.  Oura Ring's new function for real-time tracking of daytime stress and recovery
+186.  Oura Ring's new function for real-time tracking of daytime stress and recovery
       - Explanation
         - We want to refer to Oura Ring's new function for real-time tracking of daytime stress and recovery, which measures heart-rate variability, heart rate, movement, and body temperature with the ring and measures physiological stress in real time, for measuring happiness and the like
 
@@ -10476,10 +10441,12 @@ We want to draw on the methods below as references for the "right to non-interfe
 6. Sanctum
    - Reference
      - [https://twitter.com/sanctumnation](https://twitter.com/sanctumnation)
+
+7. Peter Asaro
    - Explanation
      - Peter Asaro, an associate professor at The New School in New York who researches the automation of police force
 
-7. Seasteading and new nations drifting on the high seas
+8. Seasteading and new nations drifting on the high seas
    - Reference
      - [https://www.rieti.go.jp/jp/papers/contribution/narita-yusuke/04.html](https://www.rieti.go.jp/jp/papers/contribution/narita-yusuke/04.html)
      - [http://seasteading.org](http://seasteading.org)
@@ -10488,7 +10455,7 @@ We want to draw on the methods below as references for the "right to non-interfe
      - There is an endeavor to create a group of new nations drifting on the high seas — Earth's last frontier, controlled by no country. Called the "Seasteading Institute"
      - Earth's last frontier is the high seas, which account for half the world's oceans. Turning the characteristic that no country controls the high seas to advantage, attempts are underway to create "new nations drifting on the high seas." The background is that the cost of building giant ships is falling and life at sea is becoming realistic. An era of social experiments at sea
 
-8. Project management (Pol.is / Loomio / CommunityRule)
+9. Project management (Pol.is / Loomio / CommunityRule)
    - Reference
      - [Pol.is](https://pol.is/home)
      - [Loomio](https://www.loomio.com/)
@@ -10497,7 +10464,7 @@ We want to draw on the methods below as references for the "right to non-interfe
      - Democratic deliberation tools such as Pol.is and Loomio
      - "CommunityRule," which modularizes rules useful for self-governing communities and organizations so they can be combined easily
 
-9. Dataiku
+10. Dataiku
    - Reference
      - [Dataiku](https://www.dataiku.com/ja/)
      - [Link to an introductory article on Dataiku](https://techblitz.com/dataiku/)
@@ -10506,11 +10473,11 @@ We want to draw on the methods below as references for the "right to non-interfe
      - A DX platform that brings AI and machine learning closer (headquartered in New York State, USA) — an all-in-one enterprise product operable with low-code / no-code
      - Advocates "Everyday AI" and converts expert knowledge into formal knowledge. A strength is that users with thin statistical backgrounds can analyze through graphical operations
 
-10. Alteryx
+11. Alteryx
     - Explanation
       - A tool that makes data analysis easy
 
-11. AlphaCode
+12. AlphaCode
     - Reference
       - [Link to the paper](https://doi.org/10.1126/science.abq1158)
       - [Blog post on Competitive programming with AlphaCode](https://www.deepmind.com/blog/competitive-programming-with-alphacode)
@@ -10518,12 +10485,12 @@ We want to draw on the methods below as references for the "right to non-interfe
       - "AlphaCode," developed by DeepMind, is said to have achieved roughly average human-level performance on programming-contest-level problems
       - Paper: Competition-level code generation with AlphaCode | Science
 
-12. Use Sybil-attack resistance as a reference
+13. Use Sybil-attack resistance as a reference
     - Explanation
       - To deter misconduct by people involved in contribution calculation, perform identity verification with My Number cards, DIDs, and similar means in addition to login, making it harder to repeat abuse by re-registering after bans
       - Methods to prevent Sybil attacks are useful references
 
-13. We want more evaluation-axis points to be granted the more one wears devices that can collect data or provides that data
+14. We want more evaluation-axis points to be granted the more one wears devices that can collect data or provides that data
     - Reference
       - [Braintech Guidebook PDF](https://brains.link/wp/wp-content/uploads/2022/10/Braintech-guidebook-ver1.1.pdf)
       - [Short link to related news](https://t.co/2IaBDNhQJX)
@@ -10557,7 +10524,7 @@ We want to draw on the methods below as references for the "right to non-interfe
 
   3. Because of comfort and high convenience, people come to choose services adapted to freeism
      - Explanation
-       - Services that set evaluation axes such as "ethical operation" and "improvement of well-being" are comfortable, so users increase
+       - Services that set evaluation axes such as "improved interoperability" are comfortable, so users increase
        - On top of that, motives to earn evaluation-axis points through use also appear
        - People who provide in-demand services within the economic sphere can obtain higher reward than under capitalism
 
