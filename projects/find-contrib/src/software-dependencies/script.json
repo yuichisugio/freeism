@@ -2,8 +2,8 @@
   "kind": "score",
   "target": "oss",
   "name": {
-    "ja": "依存しているOSS",
-    "en": "OSS a project depends on"
+    "ja": "ライブラリの点の分配",
+    "en": "Sharing a library’s score"
   },
   "summary": {
     "ja": "直接の依存の一覧と、使う人が付けた重み",

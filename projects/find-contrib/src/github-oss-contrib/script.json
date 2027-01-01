@@ -2,8 +2,8 @@
   "kind": "score",
   "target": "oss",
   "name": {
-    "ja": "広く使われているOSS",
-    "en": "Widely used OSS"
+    "ja": "ライブラリの点",
+    "en": "Library score"
   },
   "summary": {
     "ja": "パッケージのダウンロード数、GitHubのスター",
