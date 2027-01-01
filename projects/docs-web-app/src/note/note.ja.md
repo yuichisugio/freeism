@@ -2,7 +2,7 @@
 
 - [無料主義のグラフ](#無料主義のグラフ)
   - [無料主義のフロー](#無料主義のフロー)
-  - [派生報酬の仕組み](#派生報酬の仕組み)
+  - [貢献報酬の仕組み](#貢献報酬の仕組み)
   - [公式パッケージの仕組み](#公式パッケージの仕組み)
   - [無料主義のデータ構造](#無料主義のデータ構造)
   - [貢献度の算出の仕組み](#貢献度の算出の仕組み)
@@ -52,7 +52,7 @@
     Platform -->|"<div style='text-align: left;'><b>アプリ → 評価者</b><br/>9 供給者の情報提供</div>"| Review
 ```
 
-## 派生報酬の仕組み
+## 貢献報酬の仕組み
 
 - 説明
   - 評価軸Aに対して商材Bが貢献した際に、商材Bが商材Cを使用していた場合は、商材Bが獲得した評価軸Aポイントの一部を商材Cも受け取れます。
@@ -65,7 +65,7 @@
     C["<b>商材C</b><br/>※商材Bが使用"]
 
     AxisA -->|"1.貢献の評価<br>2.Aポイント付与"| B
-    B -->|"1.使用<br>2.派生報酬として<br>一部を分配"| C
+    B -->|"1.使用<br>2.貢献報酬として<br>一部を分配"| C
 
     %%{init: {'flowchart': {'padding': 0}}}%%
 
@@ -84,7 +84,7 @@ flowchart LR
 
   %%{init: {'flowchart': {'padding': 0}}}%%
 
-    C2["<b>商材C</b><br>※派生報酬でポイント受領"]
+    C2["<b>商材C</b><br>※貢献報酬でポイント受領"]
     OP["<b>公式パッケージ</b>"]
     P1-1["<b>貢献者_1-1</b>"]
     P1-2["<b>貢献者_1-2</b>"]
@@ -190,7 +190,7 @@ flowchart LR
   contributor-t["貢献者（T）"]
   contributor-u["貢献者（U）"]
 
-  %% 配色は「公式パッケージの仕組み」「派生報酬の図」と種類ごとに対応。
+  %% 配色は「公式パッケージの仕組み」「貢献報酬の図」と種類ごとに対応。
   classDef packageStyle fill:#f3e5f5,stroke:#6a1b9a,stroke-width:3px,color:#000
   classDef evaluationCriteriaStyle fill:#e3f2fd,stroke:#1565c0,stroke-width:3px,color:#000
   classDef contributorStyle fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000

@@ -2,7 +2,7 @@
 
 - [Graph of Freeism](#graph-of-freeism)
   - [Flow of Freeism](#flow-of-freeism)
-  - [How derivative rewards work](#how-derivative-rewards-work)
+  - [How contribution rewards work](#how-contribution-rewards-work)
   - [How official packages work](#how-official-packages-work)
   - [Data structure of Freeism](#data-structure-of-freeism)
   - [How contribution scores are calculated](#how-contribution-scores-are-calculated)
@@ -52,7 +52,7 @@
     Platform -->|"<div style='text-align: left;'><b>App → Evaluator</b><br/>9 Provide supply-side information</div>"| Review
 ```
 
-## How derivative rewards work
+## How contribution rewards work
 
 - Description
   - When good B contributes to evaluation axis A, if good B used good C, part of the evaluation-axis A points that good B earned can also go to good C.
@@ -65,7 +65,7 @@
     C["<b>Good C</b><br/>※Used by good B"]
 
     AxisA -->|"1. Evaluate contribution<br>2. Award A points"| B
-    B -->|"1. Use<br>2. As derivative reward<br>distribute part"| C
+    B -->|"1. Use<br>2. As contribution reward<br>distribute part"| C
 
     %%{init: {'flowchart': {'padding': 0}}}%%
 
@@ -84,7 +84,7 @@ flowchart LR
 
   %%{init: {'flowchart': {'padding': 0}}}%%
 
-    C2["<b>Good C</b><br>※Receives points as derivative reward"]
+    C2["<b>Good C</b><br>※Receives points as contribution reward"]
     OP["<b>Official package</b>"]
     P1-1["<b>Contributor_1-1</b>"]
     P1-2["<b>Contributor_1-2</b>"]
@@ -188,7 +188,7 @@ flowchart LR
 
   %% Styles: Mermaid style does not support wildcards in node IDs (e.g. package-*).
   %% In flowcharts, define a style class once with classDef and apply to multiple nodes with class (official: Flowchart Styling / classDef).
-  %% Colors correspond by type to “How official packages work” and the derivative-reward diagram.
+  %% Colors correspond by type to “How official packages work” and the contribution-reward diagram.
   classDef packageStyle fill:#f3e5f5,stroke:#6a1b9a,stroke-width:3px,color:#000
   classDef evaluationCriteriaStyle fill:#e3f2fd,stroke:#1565c0,stroke-width:3px,color:#000
   classDef contributorStyle fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
