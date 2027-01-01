@@ -137,18 +137,17 @@ flowchart LR
   group-1-product-1-unofficial-package-1["<b>「グループ-1」の「商材-1」の「非公式パッケージ-1」</b>"]
   group-1-product-1-unofficial-package-2["<b>「グループ-1」の「商材-1」の「非公式パッケージ-2」</b>"]
   group-1-product-1-unofficial-package-3["<b>「グループ-1」の「商材-1」の「非公式パッケージ-3」</b>"]
-  a-official-review["<b>Aの公式評価軸</b>"]
-  a-review-1["<b>Aの評価軸-1</b>"]
-  a-review-2["<b>Aの評価軸-2</b>"]
-  a-review-3["<b>Aの評価軸-3</b>"]
-  a-review-1-contributor-1["<b>Aの評価軸-1の評価者-1</b>"]
-  a-review-1-contributor-2["<b>Aの評価軸-1の評価者-2</b>"]
-  a-contributor-2["<b>Aの貢献者-2</b>"]
-  a-Reviewer["<b>評価者</b><br/><br/>評価を行う人"]
 
   %% 矢印
   group-1 -->|"一つのグループ(企業)が複数の商材を登録"| group-1-product-1
-  group-1-product-1
+  group-1 -->|"一つのグループ(企業)が複数の商材を登録"| group-1-product-2
+  group-2 -->|"一つのグループ(企業)が複数の商材を登録"| group-2-product-1
+  group-2 -->|"一つのグループ(企業)が複数の商材を登録"| group-2-product-2
+  group-1-product-1 --> group-1-product-1-official-package-1
+  group-1-product-1 --> group-1-product-1-official-package-2
+  group-1-product-1 --> group-1-product-1-unofficial-package-1
+  group-1-product-1 --> group-1-product-1-unofficial-package-2
+  group-1-product-1 --> group-1-product-1-unofficial-package-3
 ```
 
 ## 貢献度の算出の仕組み

@@ -608,7 +608,7 @@ flowchart TB
     - 「貢献度の算出」に市場原理を内包する場合もあります
 
 17. **非干渉の権利**
-    - 別の価値観の人からの考え・価値観の押し付けを受けない権利のこと
+    - 別の価値観の人から考え・価値観を押し付けられず、関わる場面も少なくできる権利のこと
 
 18. **非干渉の仕組み**
     - 「非干渉の権利」を実現させる仕組みのこと
@@ -1321,7 +1321,7 @@ flowchart TB
 
 34. **学習データ提供に対価が支払われる**
     - 現在は LLM の学習データを提供したとしても報酬は貰えない場合が多い
-    - 無料主義では、報酬に上限はないし、供給側が払う必要もないので評価軸に貢献すれば評価軸ポイントとして報酬がもらえる
+    - 無料主義では、報酬に上限はないし、需要側が払う必要もないので評価軸に貢献すれば評価軸ポイントとして報酬がもらえる
 
 35. **懸賞金をより簡単に出せる**
     - 無料主義アプリが懸賞金を出すなら評価軸ポイントを提供するだけでよく、再分配は不要
@@ -1613,7 +1613,7 @@ flowchart TB
 - 説明
   - 国・街でも X や Facebook のアカウントがある
   - グループの ID 指定方法は、個人と同じで SNS や何かしらの連携方法で OK
-  - 公式パッケージとの紐付けは、Points への初回ログイン後のアカウント設定、または Points の設定画面で行う
+  - 公式パッケージとの紐付けは、Points の設定画面で行う
 
 **「即決価格」の必要性**
 
@@ -1707,7 +1707,7 @@ flowchart TB
   2. また、保有ポイントを示して、他者とのつながりづくりに役立てていきたい
 
 - **より細かい開示単位について**
-  - 「評価軸ごとに保有ポイントを公開する／隠す」に加え、**履歴単位の非表示**（例：ポイント交換履歴・譲渡履歴・貢献度アップロード履歴）を行う
+  - 「評価軸ごとに保有ポイントを公開する／隠す」に加え、**履歴全体の非表示**（ポイント交換・譲渡・評価などの履歴をまとめて隠す）を行う
   - 連携済み外部アカウントの公開範囲は、[Accounts v0.1 仕様書](https://github.com/yuichisugio/freeism/blob/main/projects/accounts-web-app/docs/specification/v0.1/main.ja.md)に従って設定する
   - 自分の評価履歴や行動様式まで含めて他人に見られるのを避け、必要なときだけ協力関係にある相手だけに見せるといった運用を可能にしたい
 
@@ -2155,7 +2155,7 @@ flowchart TB
   - 連携していないことにより、得られないポイントが絶対に出てくる
 
 - 現在のアイデア
-  1. アカウントをまとめる専用のサービスを作る
+  1. アカウントをまとめる専用のサービスとして、Accounts を使用する
   2. 既存の多くのアカウントを紐付けている評価軸ポイント管理サービスの OAuth クライアントの ID を使用する
      - そこから API と権限付与を行なって、紐付けているアカウントを取得してデータ移行を簡単にしたり、ポイント管理サービス内のユーザーID を指定して貢献度ポイントをアップロードする
 
@@ -2711,7 +2711,7 @@ Points などの連携サービスは、この仕様に従って Accounts の情
           - 途中で類似度によって付与された場合に追加ポイント付与があった場合は、「付与し直す」ボタンで更新できるようにする
        3. 計算式
           - A 評価軸の付与ポイントをもとに「貢献評価を代用する仕組み」で B 評価軸ポイントを取得した場合は、↓の計算式で算出する
-          - A 評価軸の月ごとのポイント合計額×類似度＝その月の B 評価軸ポイント額
+          - その月の A 評価軸の評価 1 件ごとに「評価額×類似度」を計算し、最小単位未満を切り捨てた額を B 評価軸ポイントとして付与する
        4. キーの粒度
           - 実行日の年ごとの分け方だと、両立の粒度が粗い
           - 実行日の年月ごとの分け方だと、ちょうど良さそう
@@ -2724,8 +2724,8 @@ Points などの連携サービスは、この仕様に従って Accounts の情
        1. 「類似度のポイント」と「正式評価のポイント」を両立できる
           - 月ごとにポイントを管理することで、両立しつつハックを防ぐ
             - 2025-12 までは正式な評価。2026-01〜03 は類似度
-          - 貢献度のアップロードも、`実行日の年月`をキーにして、追加があればその年月をキーに更新してもらう
-            - タスクごとに評価額をアップロードせず、実行日をまとめて年月単位でアップロードする
+          - 貢献度のアップロードには、`実行日の年月`を必ず記載する
+            - 同じ年月に何件でも追加でき、調整するときは差額を新しい評価として追加する
           - 各評価軸の報酬は、年月ごとに、どれかの類似度 or 正式な評価のポイントかを選ぶ
             - UTC の月ごとの実行日を記載してもらう
   3. タスクごとの貢献度の管理が複雑で面倒
@@ -2835,9 +2835,10 @@ Points などの連携サービスは、この仕様に従って Accounts の情
   2.  異なる入札額では、高い入札額を優先する
 
 - **落札価格**
-  - 「落札できなかった入札者」の中で、「もっとも入札額が高い人」の中で「入札時期が一番早い」者を「ギリギリ落選者」と呼ぶ
+  - 「落札できなかった数量」（一部だけ落札できた人の、残りの希望数量も含む）の中で、「もっとも入札額が高い人」の中で「入札時期が一番早い」者を「ギリギリ落選者」と呼ぶ
   - 「ギリギリ落選者」よりも「入札日時が**前**の落札者」は、「ギリギリ落選者」と同じ額を支払う
   - 「ギリギリ落選者」よりも「入札日時が**後**の落札者」は、「ギリギリ落選者」の入札額に評価軸が定める最小単位を 1 つだけ加算した額を支払う
+  - 一部だけ落札できた「ギリギリ落選者」自身も、「ギリギリ落選者」の入札額と同じ額を支払う
   - 「落札できた人」は、上記に従い決定した**価格**を支払う
     - **支払うのは入札額ではない**
   - 補足
@@ -2862,7 +2863,7 @@ Points などの連携サービスは、この仕様に従って Accounts の情
 
 - **自動入札の要件**
   - 参加者が事前に入札額の上限などを決め、落札枠から現在の入札額で出てしまう場合のみシステムが自動入札する機能
-  - 落札枠から出た場合は、落札枠に入れる額に、事前に指定した単位の評価軸ポイントを加算した額で入札を行う
+  - 落札枠から出た場合は、事前に決めた上限の範囲で、落札枠にぎりぎり入れる額で入札を行う
   - 自動入札の場合も、確定時点で保有が不足すれば繰り上げと同等の処理にし、そのケースでも上記と同様の信頼記録になる
 
 - **入札方式の拡張**
@@ -2873,7 +2874,7 @@ Points などの連携サービスは、この仕様に従って Accounts の情
   - 必要な理由
     - スナイピング対策
   - 終了直前にだけ入札が集中するのを抑えるため、**終了時刻の直前の時間帯に新規入札があったときだけ終了を延長する**、といったルールを製品・評価軸が採用しうる
-  - 無料主義アプリの参照仕様の一例として、**オークション期間の0.1％にあたる残り時間**に入札があった場合に終了を延長する、延長時間は **オークション期間の0.1％〜0.5%** の範囲で乱数決定、**延長は最大2回まで**、などが挙げられる（数値は製品ごとに差し替え可能）
+  - 無料主義アプリの参照仕様の一例として、延長の対象にする残り時間（秒）・1 回の延長時間（秒）・延長の最大回数を、出品者がオークションの開始前に決める方式が挙げられる（数値は出品ごとに決める）
   - **強制終了**を出品者またはプラットフォーム運用に許す設計もありうる
     - 不正対応・モデレーション・運営都合など。ルールは評価軸またはアプリで明示する
 
@@ -3283,6 +3284,7 @@ evaluation-criteria-s -->|"3"| contributor-u
       5. 貢献者（D）の貢献と SaaS（E）の貢献は、評価軸（B）および評価軸（C）を通じてパッケージ（A）の主旨に寄与します
   3.  説明を簡単にするため、「評価結果の再利用」の原則による評価は省いている
       - 本来は、貢献者（N）・貢献者（O）・貢献者（P）の React（J）への貢献は、「OSS 業界全体の発展」の評価軸（M）でも評価される
+  4.  「必要性の仕組み」の係数は、各評価軸が評価した割合に含まれているものとする
 
 - 流れ
   1.  **「評価軸とパッケージの作成」フェーズ**
@@ -3851,7 +3853,7 @@ evaluation-criteria-s -->|"3"| contributor-u
 - 指標
   1.  寄付額
       - 説明
-        - 企業がスポンサーとして OSS プロジェクトに直接的な資金を提供する「Open Source Program Office (OSPO)」などの専門組織もある
+        - 企業などの OSS の方針・利用・貢献をまとめ、OSS プロジェクトへの資金提供を担うこともある「Open Source Program Office (OSPO)」などの専門組織もある
   2.  `Altmetrics`
       - 説明
         - 紹介されているサイトや SNS ごとに重みづけして、各サービスで紹介することの重要度を算出
@@ -4148,11 +4150,13 @@ evaluation-criteria-s -->|"3"| contributor-u
      - 商材を受け取った人が稼いだ評価軸ポイントの一部を、提供した人が受け取れるような仕組みがあることによって、提供することが常に投資の役割を担う
 
 - **以下の仕組みを使用して検知する**
-  1. 評価軸検知の仕組み
-  2. 中間財検知の仕組み
-  3. 参考検知の仕組み
-  4. 類似性の仕組み
+  1. 名前で検知する仕組み
+  2. 評価軸検知の仕組み
+  3. 中間財検知の仕組み
+  4. 参考検知の仕組み
+  5. 類似性の仕組み
      - 明示的に、参考・使用していることを示していない場合に、上記のそれぞれの仕組みで使用する
+  6. クラスタリングの仕組み
 
 - **以下の種類によって検知する仕組みが異なる**
   - 貢献度の算出の仕組みには、↓の分岐がある
@@ -4377,7 +4381,8 @@ evaluation-criteria-s -->|"3"| contributor-u
 
 - 「貢献報酬の仕組み」を構成する仕組み
   1.  必要性の仕組み
-  2.  公式パッケージの仕組み
+  2.  評価精度の高さを検証する仕組み
+  3.  公式パッケージの仕組み
 
 - 「貢献報酬の仕組み」の流れ
   1.  「必要性の仕組み」で、「貢献検知の仕組み」から貢献した対象のリストを受け取って、貢献報酬を算出
@@ -4430,7 +4435,7 @@ evaluation-criteria-s -->|"3"| contributor-u
   7. B は間接的に貢献している
 
 - **算出の考え方**
-  1.  A を使用しない場合に、貢献タスク B による、目標 C への貢献度が下がる場合は、A は B に不可欠
+  1.  A を使用しない場合に、貢献タスク B による、目標 C への貢献度が下がる場合は、A は B に必要
       - その商品を失ったときの評価軸でどれだけマイナスになるかによって必要不可欠さを算出
       - その仕事やタスクがなくなった場合に、どれだけその評価軸の仕組みや個人の評価軸に悪影響を与えるか、どれだけ困るかで、仕事や作業を評価したい
   2.  A を使用したときと、A が無いときを比べれば、「代替性」ではなく、「必要性（不可欠性・補完性）」を調べられる
@@ -4749,7 +4754,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 ### 非干渉の仕組み
 
 - **説明**
-  - 思想が合わない人と関わる場面を少なくする権利を「非干渉の権利」と呼ぶ
+  - 思想が合わない人から考えを押し付けられず、関わる場面も少なくできる権利を「非干渉の権利」と呼ぶ
   - 「非干渉の権利」を実現させる仕組みが、「非干渉の仕組み」
   - 思想が異なる人と関わるから争いが生まれる。受け取り手が加工 or 非表示にすることで争いが起こらない社会
 
@@ -4813,7 +4818,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 - 無料主義アプリの要件
   1.  自動執行
-      - 無料主義アプリでは、マイナス評価になっている人に対する罰を登録して、自動的に執行される機能を作りたい
+      - 無料主義アプリでは、過去にマイナス評価と判定された行動を行った人に対する罰を登録して、自動的に執行される機能を作りたい
 
 - **「汎用的な法律の仕組み」の懸念点**
   1.  何をすればマイナス評価になるのか不明な場合は、人間は挑戦しなくなる
@@ -4821,7 +4826,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
         1.  初回の行動は、マイナス評価の場合はマイナス評価にする
         2.  それをすべての人に公開して、参照可能にする
         3.  その算出結果を基に行動していく
-      - 罰が与えられるのは、過去にマイナス評価の行動と判定された行動を行った場合のみ
+      - 原則として、罰が与えられるのは、過去にマイナス評価の行動と判定された行動を行った場合のみ
       - 過去にマイナス評価になった行動さえ避けていれば罰が与えられることがなくなるようにする
       - 行動ごとに最新の影響度を算出して更新する
   - 報酬に関しては、過去の算出結果を参照するのではなく、現在の結果から報酬を提供する
@@ -4866,7 +4871,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 - 使用場面
   1. 販売した商材を使用して大きな貢献ができる人に限定して販売したいときに使用する
-  - それにより、販売した人が稼いだ額の一部の報酬を得る
+     - それにより、販売した人が稼いだ額の一部の報酬を得る
 
 ### 無料主義アプリ互換性の仕組み
 
@@ -4879,8 +4884,8 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 - 仕様
   1. いったんは、インポート・エクスポートの機能だけ実装は必須
-  - ファイルの形式の互換性は、もっと仕様が決まってきてから考える
-  - それまでは、それぞれのサービスごとに変換すれば OK
+     - ファイルの形式の互換性は、もっと仕様が決まってきてから考える
+     - それまでは、それぞれのサービスごとに変換すれば OK
 
 ### フォークする仕組み
 
@@ -5237,7 +5242,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
       5. 機関リポジトリ
 38. 快適度の評価軸
     - 参考
-      - 患者の QOL を客観的に示す PIADS
+      - 福祉用具が利用者の QOL に与える影響を、利用者本人が答える質問で測る PIADS
 39. 必要不可欠性の評価軸
     - 「商材が無くなった場合に、どれだけ必要とされるか」で算出する
 40. 倫理観
@@ -5984,7 +5989,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 1. ボルダルール
    - 現在の選挙は、1 人に対してしか投票することができない。それぞれの議員が何位か投票できたほうが全体の利益になりやすい
    - 一人一票ではなく、「1 位に 3 点、2 位に 2 点、3 位に 1 点」のように配点する形の投票システム
-   - [https://kitaguni-economics.com/bordarule-meritanddemerit/](https://kitaguni-economics.com/bordarule-meritanddemerit/)
+   - [https://kitaguni-economics.com/bordarule-meritanddemerit/（アーカイブ）](https://web.archive.org/web/20260421073307/https://kitaguni-economics.com/bordarule-meritanddemerit/)
 2. 予測市場
 3. 委任
    - 各イシュー（様々な課題）毎に誰に自分の一票を委任するかを選べる仕組み
@@ -6166,7 +6171,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 - **誰かが勝つための競争がない。どれだけ協力できるかの競争がある社会**
 
-- ライバル企業が存在しない。個人の競争のみの社会。 <br> どれだけ手助けして協力できるかの競争になる
+- 囲い込みで潰し合うライバル企業が存在しない社会。 <br> どれだけ手助けして協力できるかの競争になる
 - ライバル企業同士で消耗し合うことがなくなるようにしたい
 
 #### 汎用的な法律
@@ -6206,6 +6211,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 - **どんな行為か判明させず、評価軸に悪影響を与えたら犯罪にすることで、言い出しにくい事件の被害も加害者に罰を与えられる**
 
 - それを実現するために、何が行われたかで加害者に罰を与えるのではなく、評価軸に悪影響を与えたら、どんな行為であろうと犯罪にする
+  - 行為の種類が分からない、または取得しない場合は、「過去にマイナス評価と判定された行動」だけを罰する原則の例外とし、評価軸への悪影響だけで罰の対象にする
 - 被害を受けたことを言い出しにくいレイプや虐待、イジメなどの犯罪も、悪影響を与えたら犯罪なので罰を与えることができる
 - それにより、何があったか判明することが難しいようなことでも、馬鹿な行動をすれば、罰が与えられるし、良い行動をすれば、報酬が与えられる
 - または、何があったか判明することが難しくないけど、プライバシーを守る必要がある場合でも、何が行われたかの情報を取得する必要がなく、ただその人間の幸福度やその他の評価軸に関する結果のデータを得るだけで良いので、よりプライバシーを守れるけど、馬鹿な行動を防げる
@@ -6222,7 +6228,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
   - 説明
     - 無料主義は、資本主義よりも「競争を推進し、自由主義で、市場主義」な仕組み
   - 効率化
-    - 作業にかかる時間を削減できたら、1 回当たりの供給量が増えるため効率化するインセンティブを作れる
+    - 作業にかかる時間を削減できたら、同じ時間当たりの供給量が増えるため効率化するインセンティブを作れる
   - 完全競争
     - 説明
       - 完全競争は、同じ財を皆が価格競争をしている状態
@@ -6363,7 +6369,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
    - 参考
      - [https://ossinsight.io/](https://ossinsight.io/)
    - 説明
-     - OSS の貢献者のダッシュボード
+     - OSS の貢献者のダッシュボード（2026 年 12 月に終了し、読み取り専用で公開）
 5. 労働者の貢献度と賃金率の関係
    - 参考
      - [https://www.econ.doshisha.ac.jp/econ/attach/page/ECONOMICS-PAGE-JA-146/27411/file/workingpaper051.pdf](https://www.econ.doshisha.ac.jp/econ/attach/page/ECONOMICS-PAGE-JA-146/27411/file/workingpaper051.pdf)
@@ -6422,14 +6428,14 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
     - 参考
       - [https://oscollective.org/](https://oscollective.org/)
     - 説明
-      - OSS の財務管理ツール
+      - OSS プロジェクトの会計と法務を引き受ける非営利団体
 17. GitHub Sponsors
     - 説明
       - 特定の貢献者をスポンサーとして支援する仕組み
       - プロジェクト全体ではなく個人の開発者や組織に対して直接的な資金を提供
 18. Gnosis Safe
     - 説明
-      - 透明な報酬分配ツール
+      - 複数人の署名で資産を管理するウォレット（2022 年に Safe へ改称）。報酬の支払いを公開の記録で確かめられる
 
 #### 貢献検知の仕組み
 
@@ -6498,8 +6504,8 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
       - [aHash](http://www.hackerfactor.com/blog/index.php?/archives/432-Looks-Like-It.html)
       - [pHash](https://phash.org/)
       - [dHash](http://www.hackerfactor.com/blog/index.php?/archives/529-Kind-of-Like-That.html)
-      - [wHash](https://fullstackml.com/wavelet-image-hash-in-python-3504fdd282b5)
-      - [NeuralHash](https://www.apple.com/child-safety/pdf/CSAM_Detection_Technical_Summary.pdf)
+      - [wHash（アーカイブ）](https://web.archive.org/web/20230523180641/http://fullstackml.com/wavelet-image-hash-in-python-3504fdd282b5)
+      - [NeuralHash（アーカイブ）](https://web.archive.org/web/20250905063000/https://www.apple.com/child-safety/pdf/CSAM_Detection_Technical_Summary.pdf)
       - [Perceptual Hash（Wikipedia）](https://en.wikipedia.org/wiki/Perceptual_hashing)
       - [https://qiita.com/KEINOS/items/c92268386d265042ea16](https://qiita.com/KEINOS/items/c92268386d265042ea16)
     - 説明
@@ -6514,7 +6520,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 17. Ocean Marketplace（データマーケットプレイス）
     - 参考
-      - [Ocean Marketplace](https://oceanprotocol.com/faq)
+      - [Ocean Protocol の FAQ](https://oceanprotocol.com/faq)
       - [https://note.com/rshibato/n/ncd17e33c5e4a](https://note.com/rshibato/n/ncd17e33c5e4a)
     - 説明
       - データマーケットプレイスで収益化
@@ -6622,7 +6628,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 33. CNCF DevStats
     - 説明
-      - CNCF 全プロジェクトを対象に GitHub API からコミット・PR・Issue・レビューなどを自動集計し、時系列グラフで可視化
+      - CNCF 全プロジェクトを対象に GitHub Archive（主）・GitHub API・git からコミット・PR・Issue・レビューなどを自動集計し、時系列グラフで可視化
 
 34. Black Duck Open Hub
     - 参考
@@ -6645,7 +6651,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
     - 参考
       - [https://github.com/chaoss/augur](https://github.com/chaoss/augur)
       - [https://eightknot.osci.io/contributions](https://eightknot.osci.io/contributions)
-      - [oss-augur.readthedocs.io](https://oss-augur.readthedocs.io/)
+      - [docs.collectoss.org（後継の CollectOSS）](https://docs.collectoss.org/en/latest/)
     - 説明
       - バックエンドは Postgres データベース
       - GitHub などから取得したデータを **PostgreSQL** に正規化して保存して、外部ツールが REST API でメトリクスを取得できる状態にしている
@@ -6690,7 +6696,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 41. `hypertrons/hypertrons`
     - 参考
       - [https://github.com/hypertrons/hypertrons](https://github.com/hypertrons/hypertrons)
-      - [https://blog.frankzhao.cn/hypertrons_overview/](https://blog.frankzhao.cn/hypertrons_overview/)
+      - [https://blog.frankzhao.cn/hypertrons_overview/（アーカイブ）](https://web.archive.org/web/20251108040433/https://blog.frankzhao.cn/hypertrons_overview/)
     - 説明
       - メモのみで本文は未記載です
 
@@ -6715,7 +6721,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
     - 参考
       - [https://github.com/oss-aspen/8knot](https://github.com/oss-aspen/8knot)
     - 説明
-      - Augur が取得したデータをダッシュボードとして表示するソフトウェア
+      - CollectOSS（Augur の後継）が取得したデータをダッシュボードとして表示するソフトウェア
 
 46. `DevStats`
     - 参考
@@ -6761,7 +6767,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
     - 参考
       - [https://mirror.xyz/0xFD7eE4906BDA909a240fc56d6b854c738bf7Aa7E/Lf-yfG4MwTHdwAz2t6PoifQyOrguuZoSGW7PYPegqPc](https://mirror.xyz/0xFD7eE4906BDA909a240fc56d6b854c738bf7Aa7E/Lf-yfG4MwTHdwAz2t6PoifQyOrguuZoSGW7PYPegqPc)
     - 説明
-      - Hypercerts Foundation、Hypercerts、Impact certificates、Gitcoin、RetroactivePublicFunds、h-index や i10-index などの引用指標を参考にする
+      - Hypercerts Foundation、Hypercerts、Impact certificates、Gitcoin、RetroPGF（Retroactive Public Goods Funding）、h-index や i10-index などの引用指標を参考にする
       - 公共財への資金提供に関しては、Impact certificates（以下では、インパクト証書と訳する）がインパクトの評価の仕組みとして提案されています
 
 56. エコーチェンバー可視化システム に関する引用
@@ -6773,7 +6779,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 57. Optic
     - 参考
-      - [Optic](http://optic.xyz/)
+      - [Optic（アーカイブ）](https://web.archive.org/web/20220928093116/https://optic.xyz/)
     - 説明
       - NFT の信憑性をチェックして、偽物があった場合それがどのようにコピーやリミックスされたかを明らかにするサービス
       - そのほかの偽物をチェックしたり、リミックスされているか確認するサービスを検知する仕組みの参考にしたい
@@ -6867,7 +6873,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 72. AI が盗作しているかを判断する仕組み
     - 参考
-      - [https://itmedia.co.jp/news/articles/2302/22/news073.html](https://itmedia.co.jp/news/articles/2302/22/news073.html)
+      - [https://www.itmedia.co.jp/news/articles/2302/22/news073.html](https://www.itmedia.co.jp/news/articles/2302/22/news073.html)
       - [https://twitter.com/shiropen2/status/1628188362543865857](https://twitter.com/shiropen2/status/1628188362543865857)
     - 説明
       - 言語生成 AI は文章を“盗作”しているのか？　 21 万件の文章から米ペンシルベニア州立大学と米ミシシッピ大学に所属する研究者らが分析
@@ -6888,7 +6894,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
     - 参考
       - [deepai](https://deepai.org/publication/on-the-origin-of-hallucinations-in-conversational-models-is-it-the-datasets-or-the-models)
       - [nishio（X）](https://twitter.com/nishio/status/1628262039834755075)
-      - [https://library.naist.jp/dspace/handle/10061/9996](https://library.naist.jp/dspace/handle/10061/9996)
+      - [http://hdl.handle.net/10061/9996](http://hdl.handle.net/10061/9996)
       - [https://twitter.com/AkioHoshi/status/1628265037466058753](https://twitter.com/AkioHoshi/status/1628265037466058753)
     - 説明
       - 嘘を嘘と評価できるのは、人間だけです
@@ -7021,7 +7027,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 96. 特許情報可視化
     - 参考
-      - [https://mitsubishielectric.co.jp/ir/data/integrated-report/pdf/2023/integrated-report2023-jp.pdf](https://mitsubishielectric.co.jp/ir/data/integrated-report/pdf/2023/integrated-report2023-jp.pdf)
+      - [https://www.mitsubishielectric.co.jp/investors/data/integrated-report/pdf/2023/integrated_report2023_jp.pdf](https://www.mitsubishielectric.co.jp/investors/data/integrated-report/pdf/2023/integrated_report2023_jp.pdf)
       - [https://twitter.com/hayataka88/status/1712612049463947355](https://twitter.com/hayataka88/status/1712612049463947355)
     - 説明
       - 三菱電機・統合報告書 2023 における特許情報可視化
@@ -7076,7 +7082,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 103. 深層学習特許類似度マップ
      - 参考
-       - [https://www2.deloitte.com/jp/ja/pages/deloitte-analytics/articles/dapublicity-tsubota-kozu-ipaj.html](https://www2.deloitte.com/jp/ja/pages/deloitte-analytics/articles/dapublicity-tsubota-kozu-ipaj.html)
+       - [https://www2.deloitte.com/jp/ja/pages/deloitte-analytics/articles/dapublicity-tsubota-kozu-ipaj.html（アーカイブ）](https://web.archive.org/web/20250505234319/https://www2.deloitte.com/jp/ja/pages/deloitte-analytics/articles/dapublicity-tsubota-kozu-ipaj.html)
        - [https://twitter.com/hayataka88/status/1714057488767525066](https://twitter.com/hayataka88/status/1714057488767525066)
        - [https://www2.deloitte.com/jp/ja/pages/strategy/solutions/ipa/ai-ip-analytics.html](https://www2.deloitte.com/jp/ja/pages/strategy/solutions/ipa/ai-ip-analytics.html)
        - [https://twitter.com/e_patent/status/1714038804238217309](https://twitter.com/e_patent/status/1714038804238217309)
@@ -7538,7 +7544,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 176. Wisdom of Crowds
      - 参考
-       - [https://academic-accelerator.com/encyclopedia/jp/wisdom-of-the-crowd](https://academic-accelerator.com/encyclopedia/jp/wisdom-of-the-crowd)
+       - [https://en.wikipedia.org/wiki/Wisdom_of_the_crowd](https://en.wikipedia.org/wiki/Wisdom_of_the_crowd)
      - 説明
        - Wisdom of Crowds で、貢献度の算出を行う
        - 群衆の知恵は、一人の専門家の意見ではなく、独立した個人からなる多様なグループの集合的な意見です
@@ -7628,12 +7634,11 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
        - CCAPS とは、Counseling Center Assessment of Psychological Symptoms の略で、米国で開発された大学生の心理・精神症状の測定に特化した国際標準の心理指標で、米国では 750 以上の大学で導入されるなど高い信頼性、妥当性が実証されている。日本語版は堀田准教授が研究代表者となり開発した
 4.   世界幸福度報告
      - 参考
-       - [https://twitter.com/monopole0001/status/1108670399993151488](https://twitter.com/monopole0001/status/1108670399993151488)
+       - [https://worldhappiness.report/](https://worldhappiness.report/)
      - 説明
        - 1 人あたり GDP、社会的支援、健康寿命、人生選択の自由度、寛容さ、腐敗の認識という 6 つの説明変数で、幸福度を定量的に表現しようという試み
 5.   日立ハイテクの「組織活性度」
      - 参考
-       - [popnews.wpblog.jp/-/63746](http://t.co/tzSSD4hROW)
        - [https://twitter.com/newstrendbot/status/564930790904320000](https://twitter.com/newstrendbot/status/564930790904320000)
      - 説明
        - 集団の幸福度を定量化する技術、日立ハイテクが「組織活性度」を計測する新ウェアラブルセンサーを開発 – インターネットコム
@@ -7688,18 +7693,16 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
        - ミリ波（mmWave）を用いた非接触での血圧測定方法を提案した研究報告です
 19.  文章
      - 参考
-       - [https://wef.ch/2JOUCvW](https://wef.ch/2JOUCvW)
-       - [https://wef.ch/2JOUCvW](https://www.weforum.org/agenda/2018/02/people-with-depression-use-language-differently-heres-how-to-spot-it/)
+       - [https://www.weforum.org/agenda/2018/02/people-with-depression-use-language-differently-heres-how-to-spot-it/](https://www.weforum.org/agenda/2018/02/people-with-depression-use-language-differently-heres-how-to-spot-it/)
      - 説明
        - うつ病の言語があり、解析され始めている。孤独や悲しいという否定感情の語が多いことよりも、私、自分といった一人称代名詞が多く、その他の人称は極端に少ないことが特徴。絶対、常に、決してないという絶対的表現を過剰に用いる
 20.  タイピング行動
      - 参考
-       - [https://t.co/4i7ISGv7m5](https://t.co/4i7ISGv7m5)
+       - [https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/20240047155](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/20240047155)
      - 説明
        - Google がユーザーの普段のタイピング行動を理解して感情を読み取るキーボードの特許申請を出した
 21.  Amazon・感情認識
      - 参考
-       - [https://t.co/xPliMU0mDJ](https://t.co/xPliMU0mDJ)
        - [https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/11910073](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/11910073)
      - 説明
        - Amazon が感情認識を活用して動画の予告を生成する技術の特許申請を出した
@@ -7723,7 +7726,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
        - 例えば、零唯一思、瑞金医院脳病センターの 2 機関は、人間の脳のセンシングを行い AI で処理をして、人間の感情をデジタルデータに変換する研究を行っている。瑞金医院は[上海交通大学](https://d.hatena.ne.jp/keyword/%BE%E5%B3%A4%B8%F2%C4%CC%C2%E7%B3%D8)の附属病院で、企業ではなく、純粋な研究機関だ
 25.  Mappiness
      - 参考
-       - [Are You Happy While You Work? Alex Bryson, George MacKerron](https://sole-jole.org/assets/docs/13058.pdf)
+       - [Are You Happy While You Work? Alex Bryson, George MacKerron](https://www.sole-jole.org/assets/docs/13058.pdf)
      - 説明
        - スマートフォンアプリ「Mappiness」
        - このアプリは、ランダムな時間にユーザーに通知を送り、幸福度、リラックス度、覚醒度の 3 つの側面について、その瞬間の気持ちを評価するように求めるものです
@@ -7776,7 +7779,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
        - [https://webempath.net/lp-eng/](https://webempath.net/lp-eng/)（英語サイト）
      - 説明
        - 声の物理的特性（ピッチ、トーン、スピード、パワー）を分析し、怒り、喜び、悲しみ、落ち着き、活力などの感情を検出します
-       - Empath は怒り、喜び、悲しみ、落ち着き、活力などの感情を検出でき、Web API を通じて開発者が使えるようになっています
+       - Empath は怒り、喜び、悲しみ、落ち着き、活力などの感情を検出でき、有償の Web API を通じて開発者が使えるようになっています（旧版の無料 Web API は 2026 年 10 月に提供停止）
        - 「言葉」ではなく、「声」の状態から感情を解析するので、言語を選ばずに、分析結果を出すことが出来るとのこと
 
 32.  iMotions Voice Analysis
@@ -7793,9 +7796,9 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
        - リアルタイムおよび事後分析に対応し、オフラインでの動作が可能です
        - 価格は、OSS 版は無料（精度 67％・3 層ネットワーク）、ニューラルネットワーク版は要問合せ
 
-34.  COTOHA API（感情分析）
+34.  COTOHA API（感情分析。2024 年 6 月に提供終了）
      - 参考
-       - [https://api.ce-cotoha.com/contents/api-all.html](https://api.ce-cotoha.com/contents/api-all.html)
+       - [https://api.ce-cotoha.com/contents/api-all.html（アーカイブ）](https://web.archive.org/web/20240617142842/https://api.ce-cotoha.com/contents/api-all.html)
        - [https://www.ntt.com/business/services/application/ai/cotoha-nlp.html](https://www.ntt.com/business/services/application/ai/cotoha-nlp.html)
        - [https://zenn.dev/ken_11/articles/8f37dea8f93221](https://zenn.dev/ken_11/articles/8f37dea8f93221)
 
@@ -8129,7 +8132,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 74.  Mappiness
      - 参考
        - [http://www.mappiness.org.uk/index.html](http://www.mappiness.org.uk/index.html)
-       - [Mappiness](https://www.mappinessapp.com/)
+       - [Mappiness（アーカイブ）](https://web.archive.org/web/20200324161829/https://www.mappinessapp.com/)
        - [https://www.sussex.ac.uk/research/full-news-list?id=44576](https://www.sussex.ac.uk/research/full-news-list?id=44576)
        - [https://nazology.net/archives/8656](https://nazology.net/archives/8656)
      - 説明
@@ -8171,7 +8174,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 79.  うつ病を定量化して分析
      - 参考
-       - [&#12300;新型うつ&#12301;とは何だったのか&#9472;&#9472;新しい抑うつへの心理学アプローチ](https://af.moshimo.com/af/c/click?a_id=790466&p_id=170&pc_id=185&pl_id=27060&url=https%3A%2F%2Fwww.amazon.co.jp%2Fdp%2F4866161515)
+       - [&#12300;新型うつ&#12301;とは何だったのか&#9472;&#9472;新しい抑うつへの心理学アプローチ](https://www.amazon.co.jp/dp/4866161515)
      - 説明
        - 「新型うつ」とは何だったのか
 
@@ -8191,7 +8194,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
      - 説明
        - 中国で共産党員の忠誠心を判定する AI を開発。表情や脳波から「思想教育」の程度を読み取る
        - AI は合肥総合国家科学センターで開発されたもので、対象者の表情や脳波から共産党の「思想教育」がどの程度浸透しているのか判断するのだという
-       - なお中国では、脳波スキャンによる監視の前例がすでにある。2018 年、サウスチャイナ・モーニング・ポスト誌は、杭州市にある工場で作業員を監視する脳スキャン技術について報じている
+       - なお中国では、脳波スキャンによる監視の前例がすでにある。2018 年、サウスチャイナ・モーニング・ポスト紙は、杭州市にある工場で作業員を監視する脳スキャン技術について報じている
        - それはヘルメットで感情を読み取り、うつ・不安・怒りといった感情を AI が検出するというシステムだった
 
 82.  SOXAI Ring
@@ -8601,8 +8604,6 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 129. EEG
 
-     - 参考
-       - [https://twitter.com/masatojames/status/1618502175021486080](https://twitter.com/masatojames/status/1618502175021486080)
      - 説明
        - EEG で行うっぽい
        - 音楽聴いてる状態を特定するのに、イヤホンに脳波センサーと音波センサー取り付けるの考えてたけど、これあればセンサー 1 種類で済むんよな
@@ -8980,8 +8981,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 174.  情動変容メカニズム
       - 参考
-        - [https://release.nikkei.co.jp/attach/663891/01-202310311152.pdf](https://release.nikkei.co.jp/attach/663891/01-202310311152.pdf)
-        - [https://www.nikkei.com/article/DGXZRSP663891-R31C23A0000000/](https://www.nikkei.com/article/DGXZRSP663891-R31C23A0000000/)
+        - [https://digitalpr.jp/r/78494](https://digitalpr.jp/r/78494)
       - 説明
         - 感情の算出の参考にしたい
         - PwC コンサルティング合同会社（東京都千代田区、代表執行役 CEO:大竹 伸明、以下「PwC コンサルティング」）と、国立大学法人広島大学 脳・こころ・感性科学研究センター（広島県広島市、センター長： 山脇 成人 、以下「広島大学 脳・こころ・感性科学研究センター」）は 11 月 1 日から、「コンテンツ視聴時における情動変容と余韻形成メカニズムの解明と定量化系構築」に関する共同研究（以下「本研究」）を開始します
@@ -9077,7 +9077,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
         - 心拍数や体温などの生体データから、ストレスの変化を測る機能。測定は 15 分ごとに行われ、どのような体験がストレスの原因になっているかを判定できる
         - 「Reflections」
         - AI を活用した日記機能。音声認識と AI による自動タグづけにより、1 日の振り返りを話して記録できるほか、気分や精神状態もジェスチャーひとつで記録できる
-        - 「Stress Resilience」（今冬から提供予定）
+        - 「Stress Resilience」（2024 年 1 月に「Resilience」として提供開始）
         - 日中のストレス負荷や、日中および睡眠中の回復の追跡により、利用者のストレス耐性を評価する機能。「Daytime Stress」により取得した情報を使用しており、健康を改善するための情報も提供される
 
 186.  Oura Ring の日中のストレスと回復をリアルタイムで追跡する新機能
@@ -9167,7 +9167,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
       - [https://www.trinka.ai/jp/](https://www.trinka.ai/jp/)
     - 説明
       - 盗用・剽窃チェック： 学術論文とテクニカルライティング向けの文章校正ツールで、盗用検出機能を備えています
-19. 剽窃チェッカー
+19. WriterMatch（旧 剽窃チェッカー）
     - 参考
       - [https://plagiarism.strud.net/](https://plagiarism.strud.net/)
 20. Shinobi ファインダー
@@ -9692,15 +9692,15 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
      - [https://deepwiki.com/tarao/oss-contributions/1-overview](https://deepwiki.com/tarao/oss-contributions/1-overview)
 2. Mozilla Observatory
    - 説明
-     - Web サービスの HTTP ヘッダーや TLS 設定を A+〜F で格付けし、クリック 1 つでバッジ発行
-3. Snyk Advisor
+     - Web サービスの HTTP ヘッダーの設定を A+〜F で格付けする。現在は MDN の HTTP Observatory として提供
+3. Snyk Advisor（2026 年に Snyk Security Database へ統合）
    - 説明
-     - パッケージ名を入力すると “Security / Community / Maintenance” の 3 タブで健康度を可視化し、既知 CVE 数やコミット頻度を加味した総合指標を返す
-     - 2025 年 7 月公開の **Risk Score** は脆弱性の重大度・公開後経過日数・既知エクスプロイト情報を重み付けし 0-1,000 で優先度を示します
+     - パッケージ名を入力すると “Popularity / Maintenance / Security / Community” の 4 分類で健康度を可視化し、既知 CVE 数やコミット頻度を加味した総合指標を返す
+     - 2023 年 8 月にベータ公開された **Risk Score** は脆弱性の重大度・公開後経過日数・既知エクスプロイト情報を重み付けし 0-1,000 で優先度を示します
    - 参考
-     - [https://snyk.io/advisor/](https://snyk.io/advisor/)
+     - [https://security.snyk.io/](https://security.snyk.io/)
      - [https://docs.snyk.io/manage-risk/prioritize-issues-for-fixing/risk-score](https://docs.snyk.io/manage-risk/prioritize-issues-for-fixing/risk-score)
-4. Sonatype OSS Index（Safety Rating）
+4. Sonatype OSS Index（Safety Rating。2026 年 4 月に Sonatype Guide へ移行）
    - 説明
      - 無料の脆弱性カタログで、**Safety Rating** は「将来脆弱性が見つかる確率」を 1-10 段階で推定。低リスクほど高得点となり、機械学習モデルで毎晩再計算されます
    - 参考
@@ -9715,7 +9715,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 6. CLOMonitor
    - 説明
      - CNCF の OSPO が提供する自動チェックツール
-     - リポジトリを定期スキャンし、**Documentation／License／Best practices／Security／Community**といった観点で合否・スコアを出します
+     - リポジトリを定期スキャンし、**Documentation／License／Best practices／Security／Legal**といった観点で合否・スコアを出します
 7. CII Best Practices Badge（Linux Foundation）
    - 説明
      - 140 項目超のチェックリストをクリアすると **Passing / Silver / Gold** の 3 段階バッジを取得でき、署名付きリリースや脆弱性報告プロセスの有無が審査対象です
@@ -9761,7 +9761,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
         - ソフトウェアの依存関係全体における支払い義務を管理するツールを提供し、商用ユーザーが複雑な依存関係の中でも容易に支払いを行えます
 18. `LeaderRank`
     - 説明
-      - 対象ノードに関連するリンクに次数依存型の重みを付与した、最近提案されたランキングアルゴリズム「LeaderRank」の改良版
+      - グラウンドノード（全ノードとつなぐ追加のノード）に関連するリンクに次数依存型の重みを付与した、ランキングアルゴリズム「LeaderRank」の改良版（Weighted LeaderRank）
     - 参考
       - [https://arxiv.org/abs/1306.5042](https://arxiv.org/abs/1306.5042)
 19. SourceCred
@@ -9888,7 +9888,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
       - [https://github.com/adamtornhill/code-maat](https://github.com/adamtornhill/code-maat)
       - [https://www.adamtornhill.com/code/codemaat.htm](https://www.adamtornhill.com/code/codemaat.htm)
       - [https://sourceforge.net/projects/code-maat.mirror/](https://sourceforge.net/projects/code-maat.mirror/)
-39. OSS Insight / OSS Insight Lite（PingCAP / TiDB 上の GitHub イベント分析）
+39. OSS Insight / OSS Insight Lite（PingCAP / TiDB 上の GitHub イベント分析。2026 年 12 月に終了）
     - 説明
       - 開発者別・リポジトリ別に PR、レビュー、Issue など多面的なアクティビティを SQL または NLQ で分析します。GH Archive と TiDB で構成する大規模イベントデータベースに対して、自然言語から SQL を生成したり、リポジトリ単位・開発者単位のクエリを発行したりできます。GUI では時系列・地理・企業分布も取得できます
       - Lite はセルフホストで手元ダッシュボードを作れます
@@ -9899,9 +9899,10 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 40. **OpenSauced（SaaS/OSS）**
     - 説明
       - “Contributor Insights / Repository Insights”で**個人ごとの活動量や貢献傾向**を見える化。チーム単位の**貢献者リスト**運用にも向く
+      - 開発は終了し、チームは Linux Foundation の LFX を支援している
       - Git-who / gitwho / git-authorship — ツリー単位の**作者別オーナーシップ**、変更行の所有者、作者レポート生成などを TUI/HTML で手早く確認。運用に組み込みやすい軽量ツール
     - 参考
-      - [https://opensauced.pizza/docs/features/contributor-insights/](https://opensauced.pizza/docs/features/contributor-insights/)
+      - [https://github.com/open-sauced/docs/blob/main/docs/features/contributor-insights.md](https://github.com/open-sauced/docs/blob/main/docs/features/contributor-insights.md)
       - [https://terminaltrove.com/git-who/](https://terminaltrove.com/git-who/)
       - [https://github.com/flaviostutz/gitwho](https://github.com/flaviostutz/gitwho)
 
@@ -9967,10 +9968,10 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
     - 参考
       - [https://github.com/apache/incubator-devlake](https://github.com/apache/incubator-devlake)
       - [https://devlake.apache.org/docs/Configuration/GitHub/](https://devlake.apache.org/docs/Configuration/GitHub/)
-58. **CHAOSS Augur**
+58. **Augur**
     - 説明
       - GrimoireLab とは別プロダクト
-      - リポ群のトレースデータを収集・正規化し、コントリビュータ別の各種メトリクスや API を提供。CHAOSS 公式が GrimoireLab と並ぶ実装として位置づけ
+      - リポ群のトレースデータを収集・正規化し、コントリビュータ別の各種メトリクスや API を提供。2026 年に CHAOSS から外れ、CHAOSS では後継の CollectOSS を開発している
 59. **OpenDigger（X-lab2017）**
     - 説明
       - GitHub/Gitee のデータからプロジェクト健全性や“開発者影響度”などを算出。開発者・リポのランキング／OpenRank 系の指標で貢献度を俯瞰したいときに。CHAOSS メトリクスやその他 KPI の実装はリポ内の chaoss.ts / metrics.ts を参照
@@ -9981,7 +9982,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
       - [https://deepwiki.com/X-lab2017/open-digger](https://deepwiki.com/X-lab2017/open-digger)
 60. **Apache Kibble**
     - 説明
-      - Git／Issue／メーリングリスト等のスキャナで収集しダッシュボード化するアグリゲータ。直近は“低活動”の旨が公式議事録にありますが、仕組みとしては複数ソースの統合に強いです
+      - Git／Issue／メーリングリスト等のスキャナで収集しダッシュボード化するアグリゲータ。2025 年 10 月に引退して Apache Attic へ移されましたが、仕組みとしては複数ソースの統合に強いです
     - 参考
       - [https://github.com/apache/kibble](https://github.com/apache/kibble)
       - [https://whimsy.apache.org/board/minutes/Kibble.html](https://whimsy.apache.org/board/minutes/Kibble.html)
@@ -10013,8 +10014,8 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
     - 参考
       - [https://github.com/hypertrons/hypertrons-crx](https://github.com/hypertrons/hypertrons-crx)
 66. `hypertrons`
-    - [https://blog.frankzhao.cn/open_source_lighten_the_future/](https://blog.frankzhao.cn/open_source_lighten_the_future/)
-      - [https://blog.frankzhao.cn/hypertrons_overview/](https://blog.frankzhao.cn/hypertrons_overview/)
+    - [https://blog.frankzhao.cn/open_source_lighten_the_future/（アーカイブ）](https://web.archive.org/web/20260421075309/https://blog.frankzhao.cn/open_source_lighten_the_future/)
+      - [https://blog.frankzhao.cn/hypertrons_overview/（アーカイブ）](https://web.archive.org/web/20251108040433/https://blog.frankzhao.cn/hypertrons_overview/)
 67. `amzn/oss-contribution-tracker`
     - 説明
       - 指定したメンバーの OSS 横断的に貢献したデータを収集して dashboard に表示するソフトウェア
@@ -10072,7 +10073,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 15. 依存ファイル
     - `package.json`など
 16. SPDX
-    - Software Package Data Exchange
+    - System Package Data Exchange（旧 Software Package Data Exchange）
     - Linux Foundation の傘下で開発された、ソフトウェアパッケージのライセンス情報や Bill of Materials（BOM）に関するメタデータのオープンスタンダード
 17. Web 標準 API
     1. 以下を実行して取得した Web 標準 API の一覧から Git clone したリポジトリをチェックする
@@ -10084,7 +10085,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
     - 参考
       - [https://pure.itu.dk/ws/portalfiles/portal/86173865/msr2021\_pfeiffer_1\_.pdf](https://pure.itu.dk/ws/portalfiles/portal/86173865/msr2021_pfeiffer_1_.pdf)
     - 説明
-      - 90+のパッケージエコシステムを横断してメタデータを提供
+      - 30 以上のパッケージマネージャーを横断してメタデータを提供
       - `GET https://libraries.io/api/{platform}/{name}/{version}/dependencies`（`version=latest`も可）
 
 19. Open Source Insights（`deps.dev`, Google）
@@ -10408,7 +10409,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 4. The Network State
    - 参考
      - [https://thenetworkstate.com/](https://thenetworkstate.com/)
-     - Coinbase の元 CTO/a16z のパートナーでもある [@balajis](https://twitter.com/balajis) の「The Network State」を参考にして、国を作っていきたい
+     - Coinbase の元 CTO で、a16z の元パートナーでもある [@balajis](https://twitter.com/balajis) の「The Network State」を参考にして、国を作っていきたい
 
 5. CityDAO
    - 説明
@@ -10568,7 +10569,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
    - 説明
      - 無料主義のポイント管理
      - ポイント付与・評価軸・残高管理を行う
-5. 無料主義の EC マーケットプレイス
+5. 無料主義のオークション
    - ドメイン
      - [https://markets.freeism.app/](https://markets.freeism.app/)
    - 説明

@@ -19,6 +19,16 @@ export default defineConfig({
       { code: "ja", label: "日本語" },
       { code: "en", label: "English" },
     ],
+    ui: {
+      ja: {
+        notFound: {
+          suggestions: "ほかのページを探す",
+          // 次の2つは英語の404でも切り替わらないため、言語によらない表記にする。
+          sitemap: "sitemap.xml",
+          llms: "llms.txt",
+        },
+      },
+    },
   },
   navigation: {
     featured: [
@@ -33,6 +43,7 @@ export default defineConfig({
   search: pagefind(),
   seo: {
     og: {
+      logo: "/favicon.svg",
       titles: {
         "/": "無料主義 v3",
         "/en": "Freeism v3",

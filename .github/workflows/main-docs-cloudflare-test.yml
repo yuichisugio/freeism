@@ -10,6 +10,7 @@ on:
       - pnpm-lock.yaml
       - pnpm-workspace.yaml
       - .github/workflows/main-docs-cloudflare-test.yml
+  workflow_dispatch:
 
 permissions:
   contents: read
