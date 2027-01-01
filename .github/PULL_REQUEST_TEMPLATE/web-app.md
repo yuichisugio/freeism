@@ -11,7 +11,7 @@
 
 ## テスト
 
-<!-- 実行したコマンド例: pnpm test, pnpm lint, pnpm typecheck -->
+<!-- 実行したコマンド例: pnpm test, pnpm check, pnpm build -->
 
 ## UI の変更
 

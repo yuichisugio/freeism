@@ -9,7 +9,9 @@
     "test": "vp test run",
     "build": "astro build",
     "deploy:staging": "vp build --config staging/vite.config.ts --mode staging && cf deploy --prebuilt --mode staging --no-provision",
-    "deploy:production": "cf deploy dist --mode production --no-provision"
+    "deploy:production": "cf deploy dist --mode production --no-provision",
+    "smoke:staging": "curl --silent --show-error --retry 3 --max-time 30 --output /dev/null --write-out '%{http_code}' https://staging.freeism.app/ | grep -qx 401",
+    "smoke:production": "curl --fail --silent --show-error --retry 3 --max-time 30 https://freeism.app/ | grep '<link rel=\"canonical\" href=\"https://freeism.app/\">' >/dev/null"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
