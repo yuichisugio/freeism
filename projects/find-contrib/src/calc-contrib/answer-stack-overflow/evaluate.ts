@@ -44,9 +44,9 @@ function* readAnswers(
          AND a.user_id IS NOT NULL AND a.user_id IS NOT q.owner_id
          ${
            tags
-             ? `AND EXISTS (
-                  SELECT 1 FROM question_tags t
-                  WHERE t.question_id = q.id AND t.tag IN (SELECT value FROM json_each(?))
+             ? `AND a.question_id IN (
+                  SELECT question_id FROM question_tags
+                  WHERE tag IN (SELECT value FROM json_each(?))
                 )`
              : ""
          }
@@ -89,6 +89,7 @@ function warnEmptyTags(db: DatabaseSync, tags: string[]): void {
 
 /**
  * 期間に書かれた回答の貢献と、表示する期間を返す。
+ * 全期間は数千万件になるため、貢献は配列にせず、読むたびにデータベースから1件ずつ返す。
  * データが足りなければ、足りないものと取得のコマンドを表示するエラーを投げる。
  */
 export function evaluateAnswers({
@@ -99,7 +100,7 @@ export function evaluateAnswers({
   database: string;
   period: Period;
   target: Target | null;
-}): { contributions: AnswerContribution[]; label: string } {
+}): { contributions: Iterable<AnswerContribution>; label: string } {
   // 取得と同じく、タグは小文字で比べる。
   const tags = target?.stackOverflowTags.map((tag) => tag.toLowerCase());
   if (tags?.length === 0) {
@@ -109,11 +110,10 @@ export function evaluateAnswers({
 
   const command = fetchCommand(period, target);
   const db = readDatabase(database, command);
-  try {
-    const { range, label } = resolveRange(period, coverage(db, target), command);
-    if (tags) warnEmptyTags(db, tags);
-    return { contributions: [...readAnswers(db, { range, target, tags })], label };
-  } finally {
-    db.close();
-  }
+  const { range, label } = resolveRange(period, coverage(db, target), command);
+  if (tags) warnEmptyTags(db, tags);
+  return {
+    contributions: { [Symbol.iterator]: () => readAnswers(db, { range, target, tags }) },
+    label,
+  };
 }

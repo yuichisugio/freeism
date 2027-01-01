@@ -5,7 +5,7 @@ import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { openDatabase, upsert } from "../../infra/common/database.ts";
+import { openDatabase, transaction, upsert } from "../../infra/common/database.ts";
 import { daysInMonths, type Period } from "../../infra/common/period.ts";
 import { target } from "../../infra/common/testing.ts";
 import { tagUnits } from "../../infra/stack-overflow/source.ts";
@@ -41,9 +41,11 @@ afterEach(() => {
 
 /** 読み終えた単位を記録する。 */
 function finish(kind: "day" | "tag", names: string[]): void {
-  for (const name of names) {
-    upsert(db, "units", { kind, name, status: "done", fetched_at: FETCHED_AT });
-  }
+  transaction(db, () => {
+    for (const name of names) {
+      upsert(db, "units", { kind, name, status: "done", fetched_at: FETCHED_AT });
+    }
+  });
 }
 const finishDays = () => finish("day", daysInMonths("2026-11", "2026-11"));
 
@@ -51,8 +53,16 @@ const finishDays = () => finish("day", daysInMonths("2026-11", "2026-11"));
 const add = (id: number, ...changes: Parameters<typeof question>[2][]) =>
   saveQuestions(db, [question(id, "2026-11-01T00:00:00Z", ...changes)], FETCHED_AT);
 
-const evaluate = (changes: Partial<Parameters<typeof evaluateAnswers>[0]> = {}) =>
-  evaluateAnswers({ database, period: month, target: null, ...changes });
+/** 評価し、貢献を配列にして返す。 */
+function evaluate(changes: Partial<Parameters<typeof evaluateAnswers>[0]> = {}) {
+  const { contributions, label } = evaluateAnswers({
+    database,
+    period: month,
+    target: null,
+    ...changes,
+  });
+  return { contributions: [...contributions], label };
+}
 
 const hono = target({ stackOverflowTags: ["Hono"] });
 
@@ -131,6 +141,17 @@ describe("Stack Overflowの回答の評価", () => {
     );
   });
 
+  it("最初の月からすべてそろっていれば、対象がなくても全期間を評価できる", () => {
+    add(10, { answers: [answer(11, AT)] });
+    expect(() => evaluate({ period: { all: true } })).toThrow(
+      "全期間のデータがありません。\n先に取得してください: node src/infra/stack-overflow/import.ts",
+    );
+    finish("day", daysInMonths("2008-07", "2026-11"));
+    const { contributions, label } = evaluate({ period: { all: true } });
+    expect(contributions).toHaveLength(1);
+    expect(label).toBe("全期間（〜2026-11）");
+  });
+
   it("すべてを取得した月は、タグを取得していなくても、対象を評価できる", () => {
     finishDays();
     add(10, { answers: [answer(11, AT)] });
@@ -143,6 +164,15 @@ describe("Stack Overflowの回答の評価", () => {
     expect(log).toHaveBeenCalledExactlyOnceWith(
       "対象のファイルのstackOverflowTagsが空のため、0件になります。",
     );
+  });
+
+  it("順位とPointsのCSVのために、何度でも最初から読める", () => {
+    finishDays();
+    add(10, { answers: [answer(11, AT)] });
+    const { contributions } = evaluateAnswers({ database, period: month, target: null });
+    expect(Array.isArray(contributions)).toBe(false);
+    expect([...contributions]).toHaveLength(1);
+    expect([...contributions]).toHaveLength(1);
   });
 
   it("PointsのCSVに、Stack OverflowのユーザーIDで登録できる", () => {

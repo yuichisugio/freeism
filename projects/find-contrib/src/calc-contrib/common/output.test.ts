@@ -22,7 +22,7 @@ afterEach(() => {
 });
 
 /** 決まった日時で、結果を書く。 */
-const write = (contributions: Contribution[], milliseconds = 45) =>
+const write = (contributions: Iterable<Contribution>, milliseconds = 45) =>
   writeResults(directory, contributions, {
     folder: "article-zenn",
     kinds: ["article"],
@@ -58,6 +58,21 @@ describe("writeResults", () => {
     const written = await write([], 145);
 
     expect(readdirSync(written).sort()).toEqual(["ranking.csv", "result.jsonl"]);
+  });
+
+  it("配列にしなくても、読むたびに最初から1件ずつ返すものなら、すべてのファイルを書く", async () => {
+    const contributions = {
+      *[Symbol.iterator]() {
+        yield contribution();
+        yield contribution({ user: "bob", points: 30 });
+      },
+    };
+    const written = await write(contributions);
+
+    expect(readFileSync(join(written, "result.jsonl"), "utf8").split("\n")).toHaveLength(3);
+    expect(readFileSync(join(written, "ranking.csv"), "utf8")).toContain("2,bob,30.0,30.0,1,");
+    expect(readFileSync(join(written, "points-1.csv"), "utf8").split("\n")).toHaveLength(4);
+    expect(console.log).toHaveBeenCalledWith(`件数: 2、人数: 2、期間: 2026-11\n出力: ${written}`);
   });
 
   it("result.jsonlを読み戻すと、同じ内容になる", async () => {

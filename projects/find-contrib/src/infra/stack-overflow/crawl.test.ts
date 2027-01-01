@@ -299,6 +299,8 @@ describe("fetchCommand", () => {
     const command = "node src/infra/stack-overflow/fetch.ts --month 2026-11";
     expect(fetchCommand(month, tagged("hono"))).toBe(`${command} --target {対象のファイル}`);
     expect(fetchCommand(month, null)).toBe(command);
-    expect(() => fetchCommand({ all: true }, null)).toThrow("stackOverflowTags");
+    expect(fetchCommand({ all: true }, null)).toBe(
+      "node src/infra/stack-overflow/import.ts --archive {stackoverflow.com.7z} --fetched-at {ダンプの日付}",
+    );
   });
 });

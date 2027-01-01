@@ -14,7 +14,7 @@
 
 1. 質問と回答を取得する。
    - 特定のOSS：対象のファイルの`stackOverflowTags`のタグが付いた質問を、全期間から読む。質問の少ないタグなら、1つで約20秒かかる。
-   - すべての回答：1か月分は約1分かかる。
+   - すべての回答：1か月分は約1分かかる。全期間は、[公式のデータダンプ](../../infra/document.md#stack-overflow)を取り込む。
 
    ```shell
    node src/infra/stack-overflow/fetch.ts --month 2026-11 --target target.json
@@ -31,7 +31,7 @@
    node src/calc-contrib/answer-stack-overflow/main.ts --month 2026-11
    ```
 
-- `--month YYYY-MM`、`--from YYYY-MM`と`--to YYYY-MM`、`--all`：期間。どれか1つを指定する。月はUTCで区切る。`--all`は、`--target`と一緒のときだけ使える。
+- `--month YYYY-MM`、`--from YYYY-MM`と`--to YYYY-MM`、`--all`：期間。どれか1つを指定する。月はUTCで区切る。`--all`は、`--target`のタグか、最初の月（2008年7月）からのすべてを取得したときに使える。
 - `--target {ファイル}`：特定のOSS
 - `--criterion-id {ID}`：Pointsの評価軸のID
 

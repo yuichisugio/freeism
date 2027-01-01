@@ -198,15 +198,24 @@ describe("monthlyCoverage", () => {
 });
 
 describe("tagOrDayCoverage", () => {
-  it("タグか日ごとの取得のどちらかで終わった月を足りるとみなし、全期間はタグのものを使う", () => {
+  const of = (db: DatabaseSync, names: string[]) => tagOrDayCoverage(db, names, "2026-08");
+
+  it("タグか日ごとの取得のどちらかで終わった月を、足りるとみなす", () => {
     const db = open();
     addRead(db, "tag", { hono: "2026-10-03T00:00:00.000Z" });
     addRead(db, "day", { "2026-11-01": "2026-12-03T00:00:00.000Z" });
-    const { all, missing } = tagOrDayCoverage(db, ["hono"]);
+    const { all, missing } = of(db, ["hono"]);
     expect(all).toEqual({ from: "", to: "2026-09" });
     expect(missing("2026-08", "2026-11")).toEqual(["2026-10"]);
-    expect(tagOrDayCoverage(db, []).all).toBeUndefined();
-    expect(tagOrDayCoverage(db, []).missing("2026-09", "2026-11")).toEqual(["2026-09", "2026-10"]);
+    expect(of(db, []).all).toBeUndefined();
+    expect(of(db, []).missing("2026-09", "2026-11")).toEqual(["2026-09", "2026-10"]);
+  });
+
+  it("日ごとの取得が最初の月から続いていれば、続いている月までを全期間とする", () => {
+    const db = open();
+    const readAt = "2026-12-03T00:00:00.000Z";
+    addRead(db, "day", { "2026-08-01": readAt, "2026-09-01": readAt, "2026-11-01": readAt });
+    expect(of(db, ["hono"])).toMatchObject({ all: { from: "2026-08", to: "2026-09" } });
   });
 });
 

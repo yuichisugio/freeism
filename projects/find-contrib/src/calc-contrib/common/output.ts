@@ -29,7 +29,7 @@ function folderName(now: Date): string {
  * result.jsonlの行を順に返す。
  * U+2028とU+2029は、読むときに行の区切りになるため、エスケープする。
  */
-function* jsonLines(contributions: Contribution[]): Generator<string> {
+function* jsonLines(contributions: Iterable<Contribution>): Generator<string> {
   for (const contribution of contributions) {
     const json = JSON.stringify(contribution)
       .replaceAll("\u2028", "\\u2028")
@@ -40,11 +40,12 @@ function* jsonLines(contributions: Contribution[]): Generator<string> {
 
 /**
  * result.jsonl、ranking.csv、points-{番号}.csvを書き、書いたフォルダを返す。
+ * contributionsは、ファイルごとに最初から読む。
  * periodは、終わりに表示する対象の期間。
  */
 export async function writeResults(
   directory: string,
-  contributions: Contribution[],
+  contributions: Iterable<Contribution>,
   options: {
     folder: string;
     kinds: string[];
@@ -64,12 +65,14 @@ export async function writeResults(
   );
   const people = rank(contributions, options.personOf);
   await writeFile(join(output, "ranking.csv"), rankingCsv(people, options.kinds));
-  for (const [index, csv] of pointsCsvs(contributions, options).entries()) {
-    await writeFile(join(output, `points-${index + 1}.csv`), csv);
+  let number = 1;
+  for (const csv of pointsCsvs(contributions, options)) {
+    await writeFile(join(output, `points-${number++}.csv`), csv);
   }
 
-  console.log(
-    `件数: ${contributions.length}、人数: ${people.length}、期間: ${options.period}\n出力: ${output}`,
-  );
+  const count = people
+    .flatMap(({ kinds }) => [...kinds.values()])
+    .reduce((total, kind) => total + kind.count, 0);
+  console.log(`件数: ${count}、人数: ${people.length}、期間: ${options.period}\n出力: ${output}`);
   return output;
 }

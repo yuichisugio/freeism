@@ -8,7 +8,7 @@ import { contribution } from "./testing.ts";
 
 /** PointsのCSVの、見出しを除いた行を返す。 */
 const rows = (contributions: Contribution[]) =>
-  pointsCsvs(contributions, { folder: "article-zenn" }).flatMap((csv) =>
+  [...pointsCsvs(contributions, { folder: "article-zenn" })].flatMap((csv) =>
     csv.trimEnd().split("\n").slice(1),
   );
 
@@ -143,7 +143,7 @@ describe("pointsCsvs", () => {
 
   it("1,001行なら2つに分け、どちらにも見出しを付ける", () => {
     const many = Array.from({ length: 1001 }, (_, index) => contribution({ user: `u${index}` }));
-    const csvs = pointsCsvs(many, { folder: "article-zenn" });
+    const csvs = [...pointsCsvs(many, { folder: "article-zenn" })];
     expect(csvs.map((csv) => csv.trimEnd().split("\n").length)).toEqual([1001, 2]);
     expect(csvs.every((csv) => csv.startsWith('"recipientProfileUrl",'))).toBe(true);
   });

@@ -36,7 +36,7 @@
    node src/calc-contrib/article-dev-to/main.ts --month 2026-11
    ```
 
-- `--month YYYY-MM`、`--from YYYY-MM`と`--to YYYY-MM`、`--all`：期間。どれか1つを指定する。月はUTCで区切る。`--all`は、`--target`のファイルに`devToTags`があるときだけ使える。
+- `--month YYYY-MM`、`--from YYYY-MM`と`--to YYYY-MM`、`--all`：期間。どれか1つを指定する。月はUTCで区切る。`--all`は、`--target`の`devToTags`か、最初の月（2015年1月）からのすべてを取得したときに使える。
 - `--target {ファイル}`：特定のOSS
 - `--criterion-id {ID}`：Pointsの評価軸のID
 - `--without-bookmarks`：はてなブックマークを使わず、リアクションだけで計算する

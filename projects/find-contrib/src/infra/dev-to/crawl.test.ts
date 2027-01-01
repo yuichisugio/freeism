@@ -229,7 +229,9 @@ describe("devToSource.fetchCommand", () => {
     expect(devToSource.fetchCommand(month)).toBe(command);
   });
 
-  it("タグのない全期間は、読み終わらないため、エラーにする", () => {
-    expect(() => devToSource.fetchCommand({ all: true })).toThrow("devToTags");
+  it("タグのない全期間は、最初の月から指定する", () => {
+    expect(devToSource.fetchCommand({ all: true })).toBe(
+      "node src/infra/dev-to/fetch.ts --from 2015-01 --to {最後の月}",
+    );
   });
 });

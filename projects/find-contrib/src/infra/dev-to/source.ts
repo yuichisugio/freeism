@@ -6,18 +6,23 @@
  */
 import type { ArticleSource } from "../common/article-source.ts";
 import { periodArguments } from "../common/period.ts";
-import { fetchScope } from "../common/target.ts";
 import { tagOrDayCoverage } from "../common/units.ts";
 import { ORIGIN } from "./api.ts";
+
+/** 日ごとの取得で、全期間とみなす最初の月。 */
+const FIRST_MONTH = "2015-01";
 
 export const devToSource: ArticleSource = {
   service: "dev-to",
   origin: ORIGIN,
   fetchCommand: (period, target) => {
-    const { tags } = fetchScope(target, "devToTags", period);
-    const targetOption = tags ? " --target {対象のファイル}" : "";
+    const hasTags = Boolean(target?.devToTags.length);
+    if (period.all && !hasTags) {
+      return `node src/infra/dev-to/fetch.ts --from ${FIRST_MONTH} --to {最後の月}`;
+    }
+    const targetOption = hasTags ? " --target {対象のファイル}" : "";
     return `node src/infra/dev-to/fetch.ts ${periodArguments(period)}${targetOption}`;
   },
   coverage: (db, target) =>
-    tagOrDayCoverage(db, target?.devToTags.map((tag) => tag.toLowerCase()) ?? []),
+    tagOrDayCoverage(db, target?.devToTags.map((tag) => tag.toLowerCase()) ?? [], FIRST_MONTH),
 };

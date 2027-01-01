@@ -7,11 +7,12 @@
 import type { DatabaseSync } from "node:sqlite";
 
 import { type Coverage, type Period, periodArguments } from "../common/period.ts";
-import { fetchScope, type Target } from "../common/target.ts";
+import type { Target } from "../common/target.ts";
 import { tagOrDayCoverage } from "../common/units.ts";
 
-/** 最初の質問がある年。 */
-const FIRST_YEAR = 2008;
+/** 最初の質問がある月。 */
+export const FIRST_MONTH = "2008-07";
+const FIRST_YEAR = Number(FIRST_MONTH.slice(0, 4));
 
 /** タグの単位の名前を、最初の年からlastYearまで返す。 */
 export function tagUnits(tags: string[], lastYear: number): string[] {
@@ -19,10 +20,16 @@ export function tagUnits(tags: string[], lastYear: number): string[] {
   return tags.flatMap((tag) => years.map((year) => `${tag}/${year}`));
 }
 
-/** 期間と対象の評価に要る回答を、取得するコマンドを返す。 */
+/**
+ * 期間と対象の評価に要る回答を、そろえるコマンドを返す。
+ * タグのない全期間は、APIでは読み終わらないため、ダンプの取り込みを返す。
+ */
 export function fetchCommand(period: Period, target: Target | null): string {
-  const { tags } = fetchScope(target, "stackOverflowTags", period);
-  const targetOption = tags ? " --target {対象のファイル}" : "";
+  const hasTags = Boolean(target?.stackOverflowTags.length);
+  if (period.all && !hasTags) {
+    return "node src/infra/stack-overflow/import.ts --archive {stackoverflow.com.7z} --fetched-at {ダンプの日付}";
+  }
+  const targetOption = hasTags ? " --target {対象のファイル}" : "";
   return `node src/infra/stack-overflow/fetch.ts ${periodArguments(period)}${targetOption}`;
 }
 
@@ -38,5 +45,5 @@ export function coverage(db: DatabaseSync, target: Target | null = null): Covera
   const names = tags.flatMap((tag) =>
     tagUnits([tag], Number(lastYear.get(tag)!.year ?? FIRST_YEAR)),
   );
-  return tagOrDayCoverage(db, names);
+  return tagOrDayCoverage(db, names, FIRST_MONTH);
 }

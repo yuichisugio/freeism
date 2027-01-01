@@ -14,8 +14,11 @@ import type { Contribution } from "./contribution.ts";
 import { writeResults } from "./output.ts";
 import { accountPerson } from "./ranking.ts";
 
-/** 評価の関数。 */
-export type Evaluate<T extends Contribution, K extends string> = (options: {
+/**
+ * 評価の関数。
+ * 件数が多ければ、配列の代わりに、読むたびに最初から1件ずつ返すものを返してよい。
+ */
+export type Evaluate<T extends Iterable<Contribution>, K extends string> = (options: {
   database: string;
   period: Period;
   target: Target | null;
@@ -23,7 +26,7 @@ export type Evaluate<T extends Contribution, K extends string> = (options: {
   minStars?: string;
   /** 数える種類。 */
   kinds: K[];
-}) => { contributions: T[]; label: string };
+}) => { contributions: T; label: string };
 
 /**
  * --kindsを、allの並びの種類にする。
@@ -45,11 +48,11 @@ function parseKinds<K extends string>(value: string | undefined, all: K[]): K[] 
  * 引数を読んで評価し、結果をresultsに書く。
  * 評価した貢献と、書いたフォルダを返す。
  */
-export async function runEvaluation<T extends Contribution, K extends string>(
+export async function runEvaluation<T extends Iterable<Contribution>, K extends string>(
   results: URL,
   { folder, kinds: allKinds, service }: { folder: string; kinds: K[]; service: string },
   evaluate: Evaluate<T, K>,
-): Promise<{ contributions: T[]; output: string }> {
+): Promise<{ contributions: T; output: string }> {
   const { values } = parseArgs({
     options: {
       ...periodOptions,

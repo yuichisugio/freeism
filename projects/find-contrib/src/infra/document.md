@@ -36,7 +36,7 @@
 1. サービスのデータを取得する。
    - Zenn：最初は`--all`で読む。特定のOSSを評価するときは、`--target`を付けて、`zennTopics`のトピックも読む。
    - Qiita：月ごとに読める。1か月分は、トークンがあれば約4分、なければ約3時間かかる。
-   - dev.to：月ごとに読める。1か月分は約5分かかる。`--target`を付けると、期間によらず、`devToTags`のタグの全期間を読む。
+   - dev.to：月ごとに読める。1か月分は約5〜7分かかる。`--target`を付けると、期間によらず、`devToTags`のタグの全期間を読む。
    - Stack Overflow：月ごとに読める。1か月分は約1分かかる。`--target`を付けると、期間によらず、`stackOverflowTags`のタグの全期間を読む。質問の少ないタグなら、1つで約20秒かかる。
    - Open Collective：月ごとに読める。1か月分は約5分、全期間は3〜4時間かかる。`--target`を付けると、`openCollective`の寄付先だけを読む。1つの寄付先の1か月分なら、約10秒で終わる。
    - Chromeウェブストア：最初は`--all`で読む。`--target`を付けると、`chromeExtensions`の拡張機能だけを読む。拡張機能の公開者として登録している人は、動かす前にデベロッパー契約の4.4.2を確かめる。
@@ -109,16 +109,17 @@
 
 期間と対象のファイルの書き方は、仕様書の[共通の引数](../../docs/specification/v0.3/main.ja.md#共通の引数)と[対象の指定](../../docs/specification/v0.3/main.ja.md#対象の指定)にある。
 
-## 取得済みのCSVを取り込む
+## 取得済みのデータを取り込む
 
-ほかのスクリプトで途中まで取得したCSVがあれば、データベースに入れて、残りだけを取得できる。
-`--fetched-at`には、CSVの中身の取得を始めた日時を渡す。
+ほかのスクリプトで途中まで取得したCSVや、Stack Overflowの公式のデータダンプがあれば、データベースに入れて、残りだけを取得できる。
+`--fetched-at`には、CSVの中身の取得を始めた日時か、ダンプが作られた日を渡す。
 
 ```shell
 node src/infra/zenn/import.ts --articles zenn_articles_all.csv --books zenn_books.csv --scraps zenn_scraps.csv --fetched-at 2026-12-30T10:54:00+09:00
 node src/infra/qiita/import.ts --articles articles.csv --authors authors.csv --fetched-at 2026-12-30T23:00:00+09:00
 node src/infra/chrome-web-store/import.ts --items items_basic.csv --unavailable unavailable_ids.csv --fetched-at 2026-12-30T22:59:00+09:00
 node src/infra/open-collective/import.ts --transactions oc_transactions.csv --accounts oc_accounts.csv --fetched-at 2026-12-31T20:17:00+09:00
+node src/infra/stack-overflow/import.ts --archive stackoverflow.com.7z --fetched-at 2026-10-06
 ```
 
 | サービス           | 取り込みの時間                       | 取り込んだあとの残りの読み方                                                         |
@@ -128,7 +129,7 @@ node src/infra/open-collective/import.ts --transactions oc_transactions.csv --ac
 | Chromeウェブストア | 約20秒                               | 評価の前に、`node src/infra/chrome-web-store/fetch.ts --all`                         |
 | Open Collective    | 1か月につき1回の通信。全期間で約16分 | 飛ばした月と管理者を、`node src/infra/open-collective/fetch.ts --month {月}`         |
 
-- 取り込みは、`fetch.ts`で取得を始める前に行う。始めたあとは、Zennは取り込めず、ChromeウェブストアはCSVより後に始めた取得があると取り込めない。Qiitaは、途中まで読んだ月の数がCSVの古い数に戻る。取得した分を捨ててよければ、`results`のファイルを消してから取り込む。
+- Stack Overflowを除いて、取り込みは、`fetch.ts`で取得を始める前に行う。始めたあとは、Zennは取り込めず、ChromeウェブストアはCSVより後に始めた取得があると取り込めない。Qiitaは、途中まで読んだ月の数がCSVの古い数に戻る。取得した分を捨ててよければ、`results`のファイルを消してから取り込む。
 - 取り込む範囲と、CSVにない項目の扱いは、仕様書の[取得済みのデータの取り込み](../../docs/specification/v0.3/main.ja.md#取得済みのデータの取り込み)に書く。
 
 ## 利用者の操作が要るサービスを、全件そろえる
@@ -184,6 +185,17 @@ read -rs QIITA_TOKEN && export QIITA_TOKEN
 1. <https://stackoverflow.com>にログインし、右上の自分のアイコンから設定（Settings）を開き、左の一覧の「Data dump access」を選ぶ。
 2. 表示される同意の文を読み、自分の使い方に合っていれば同意する。
 3. `stackoverflow.com.7z`（68.9GB）をダウンロードする。
+4. ダンプを取り込む。`--fetched-at`には、ダンプが公開された日を書く。
+
+   ```shell
+   caffeinate -i node src/infra/stack-overflow/import.ts --archive ~/Downloads/stackoverflow.com.7z --fetched-at 2026-10-06
+   ```
+
+5. ダンプより後の月を取得する。キーは要らない。最初の月は、取り込みの終わりに表示される。
+
+   ```shell
+   node src/infra/stack-overflow/fetch.ts --from 2026-10 --to 2026-12
+   ```
 
 ## 取得が止まったとき
 
