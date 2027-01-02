@@ -925,7 +925,7 @@ Benefits related to openness and sharing are explained in a little more detail b
       - Living a healthy life, research, outcomes, information dissemination, derivative works, source code, design drawings, research findings, quoting text, art style, products using parts made by other companies, know-how, ideas
     - Examples of negative externalities
       - Using a lawn mower that makes terrible noise early in the morning and bothering neighbors
-      - McDonald's Big Mac is currently under 500 yen in Japan, but adding environmental preservation and social costs not borne as external diseconomies would also raise cost
+      - McDonald's Big Mac is currently 500 yen or less in Japan, but adding environmental preservation and social costs not borne as external diseconomies would also raise cost
       - People who barge in shouting
       - Complainers
     - Countermeasures for negative externalities
@@ -1319,8 +1319,8 @@ Benefits related to improving social mechanisms for a better society are explain
     - That promotes research through bounties and makes supporting other good acts easier
     - Referencing InnoCentive (an online problem-sharing platform), we want to approach a mechanism where research is promoted easily
       - Individuals, companies, and organizations post details of problems and attach bounties to solutions through crowdsourcing
-    - The "advance purchase system" proposed by Michael Kremer is a framework for fine-tuning bounties for innovation
-    - Because bounties are automatically adjusted to levels that create willingness to challenge, problems where challenges stop because bounty amounts do not match development costs can be suppressed
+    - The "advance market commitment" (AMC) proposed by Michael Kremer is a framework in which buyers commit, before development, to purchase or subsidize a product if it is successfully developed
+    - Because the total amount and unit price are committed in advance, problems where challenges stop because development costs are unlikely to be recovered can be suppressed
 
 54. **Tax and tax-system mechanisms become unnecessary, and time spent on tax evasion, tax saving, and other tax-related matters becomes unnecessary**
     - But benefits of taxation can still be utilized
@@ -2558,11 +2558,11 @@ Client services such as Points use Accounts information according to that specif
   4.  Deny-list check
       - If an entry is on the deny list, it does not match
   5.  Ingestion of external mappings
-      - Read .mailmap / gitdm / Stackalytics / Eclipse/Mozilla formats managed by projects or organizations and bulk-apply known same-person information
+      - Read .mailmap / gitdm formats managed by projects or organizations and bulk-apply known same-person information
   6.  API information assistance
       - **Inject** email↔GitHub user ID correspondences obtained from GitHub's commit API into SortingHat to increase decision material
   7.  Manual curation
-      - **Manual merge/split** in the UI (SortingHat's own new UI/HatStall family). Operational support features such as workspaces, bot flags, and locks are available
+      - **Manual merge/split** in the UI (SortingHat's own UI). Operational support features such as workspaces, bot flags, and locks are available
 
 - Points
   1.  If needed, a **more aggressive algorithm** (similarity/machine learning) can be implemented on top of SortingHat's API
@@ -2570,10 +2570,10 @@ Client services such as Points use Accounts information according to that specif
   3.  Affiliation-estimation logic
       - `affiliate` automatically assigns organizational enrollment to individuals using email domains and domains↔organizations correspondences. Upper/lower domain relationships are also modeled, and linkage includes enrollment periods (start/end)
   4.  Profile completion, bots, and filters
-      - `autoprofile`: **automatically completes profiles** with names and emails picked up from tools. Auxiliary features such as `autogender` (genderize.io) also exist (optional)
+      - `genderize` (genderize.io): completes profiles by estimating gender from names (optional)
       - Bot flags (`isBot`), locks (`isLocked`), and similar features allow filtering in dashboards and UIs
   5.  **Blacklist**
-      - The blacklist is applied on every new insert/update and can suppress erroneous merges and unwanted entity inclusion
+      - The blacklist (exclusion list) is applied when generating candidates for merges and the like, and can suppress erroneous merges
 
 **"Hat Stall" in "GrimoireLab"**
 
@@ -2582,7 +2582,7 @@ Client services such as Points use Accounts information according to that specif
   - [https://github.com/chaoss/grimoirelab-hatstall/blob/master/docs/README.md](https://github.com/chaoss/grimoirelab-hatstall/blob/master/docs/README.md)
 
 - Explanation
-  - The web UI for Sorting Hat
+  - The former web UI for Sorting Hat (now replaced by Sorting Hat's own UI)
   - Through the GUI, the following are possible:
     - Editing identities, list display, merging multiple identities, undoing merges, registration to Sorting Hat
 
@@ -3610,7 +3610,7 @@ evaluation-criteria-s -->|"3"| contributor-u
             - A metric representing the complexity of code branching; higher values suggest more complex code that is harder to test
             - The number of independent paths through the code
             - Cyclomatic complexity averaged per file
-            - Judged by the number of branches, nesting, and test branches, among other factors
+            - Judged by the number of branches
        5. Fuzz testing
           - Explanation
             - Testing whether bugs occur by providing various values as inputs
@@ -3621,7 +3621,7 @@ evaluation-criteria-s -->|"3"| contributor-u
             - [https://github.com/mizchi/similarity](https://github.com/mizchi/similarity)
        7. CK metrics
           - Explanation
-            - For Java repositories, more than 100 metrics are generated, and they are aggregated into 20 metrics based on the ISO/IEC 25010 international standard
+            - Six object-oriented design metrics (WMC, DIT, NOC, CBO, RFC, LCOM) that measure the complexity, inheritance, coupling, and cohesion of each class
   2. `Libyears`-related
      - Explanation
        - Verifying how outdated a project's dependencies are compared with the current stable release
@@ -3922,7 +3922,7 @@ evaluation-criteria-s -->|"3"| contributor-u
   15. SNS mentions
   16. Maintenance of OSS documentation
   17. Introduction on blogs
-      - Obtain data from APIs of Medium, Zenn, Qiita, and so on
+      - Obtain data from Zenn, Qiita, and so on
   18. Messages on community chat platforms
       - Items
         1. Number of active chat rooms/groups
@@ -4045,7 +4045,7 @@ evaluation-criteria-s -->|"3"| contributor-u
 7. Number of friends
 8. Average life expectancy
 9. **Education index**
-   - "Adult literacy rate" × 2/3 + "Combined gross enrollment ratio for primary, secondary, and tertiary education" × 1/3
+   - The average of "mean years of schooling ÷ 15" and "expected years of schooling ÷ 18"
 10. GDP index (GDP per capita at purchasing power parity)
 11. Amount of damage from environmental destruction
 12. Working hours
@@ -5593,7 +5593,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
     1. Robots
        - Open-source robot "Reachy mini"
          - [https://note.com/npaka/n/nc6a5d23ac25b](https://note.com/npaka/n/nc6a5d23ac25b)
-         - [https://reachymini.net/ja/](https://reachymini.net/ja/)
+         - [https://reachymini.net/](https://reachymini.net/)
     2. Smartphones
        - The Free Software Foundation's Librephone project for a smartphone that can be used "freely"
     3. PCs
@@ -5697,7 +5697,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
      - Application management functions
      - Messaging functions
   2. There are cheap or free tools for all schedule coordination too
-     - [https://workspace.google.com/intl/ja/resources/appointment-scheduling/](https://workspace.google.com/intl/ja/resources/appointment-scheduling/)
+     - [https://workspace.google.com/resources/appointment-scheduling/](https://workspace.google.com/resources/appointment-scheduling/)
      - [https://timerex.net/](https://timerex.net/)
   3. If people only apply, job seeker information registration is unnecessary
      - Application from embedded pages is also possible
@@ -5839,7 +5839,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
      - `AT Protocol`, `ActivityPub`, `Nostr` — `AT Protocol` looks promising
      - `Fediverse`
        - Refers to server groups that remain independent yet are mutually connected
-       - [https://ja.wikipedia.org/wiki/Fediverse](https://ja.wikipedia.org/wiki/Fediverse)
+       - [https://en.wikipedia.org/wiki/Fediverse](https://en.wikipedia.org/wiki/Fediverse)
        - [https://blog.cardina1.red/2022/11/08/fediverse-in-a-nutshell/](https://blog.cardina1.red/2022/11/08/fediverse-in-a-nutshell/)
   2. Instagram
   3. YouTube
@@ -6156,7 +6156,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
   - A society in which only evaluation axes are rule-ized is close to positions that aim for anarcho-capitalism under capitalism
   - However, running society entirely with evaluation axes alone would probably be difficult in reality
   - Reference
-    - [https://ja.wikipedia.org/wiki/%E7%84%A1%E6%94%BF%E5%BA%9C%E8%B3%87%E6%9C%AC%E4%B8%BB%E7%BE%A9](https://ja.wikipedia.org/wiki/%E7%84%A1%E6%94%BF%E5%BA%9C%E8%B3%87%E6%9C%AC%E4%B8%BB%E7%BE%A9)
+    - [https://en.wikipedia.org/wiki/Anarcho-capitalism](https://en.wikipedia.org/wiki/Anarcho-capitalism)
 
 - Mechanisms similar to freeism already exist
   - We want to make them a general mechanism usable in every industry so that an economic sphere larger than before can be created by that mechanism alone
@@ -6373,7 +6373,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 
 1. Multi-party computation (MPC)
    - References
-     - [https://www.mos.t.u-tokyo.ac.jp/ikeda2/ja/research/mpc/](https://www.mos.t.u-tokyo.ac.jp/ikeda2/ja/research/mpc/)
+     - [https://www.mos.t.u-tokyo.ac.jp/ikeda2/en/research/mpc/](https://www.mos.t.u-tokyo.ac.jp/ikeda2/en/research/mpc/)
    - Explanation
      - A method that fragments data, distributes it across multiple servers, and performs computation
      - Can protect the contents of data
@@ -6636,7 +6636,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
     - References
       - [https://www.nikkei.com/article/DGXZQOUC24CLD0U3A021C2000000/](https://www.nikkei.com/article/DGXZQOUC24CLD0U3A021C2000000/)
     - Explanation
-      - "TytoCare," a kit developed and sold by TytoCare, was launched domestically. By combining the main unit with a camera and sensors and three types of attachments, data for eight items such as auscultation sounds, body temperature, throat and eardrum images, and skin images can be obtained
+      - "TytoCare," a kit developed and sold by TytoCare, was launched in Japan. By combining the main unit with a camera and sensors and three types of attachments, data for eight items such as auscultation sounds, body temperature, throat and eardrum images, and skin images can be obtained
       - Allm, a DeNA-affiliated company: online medical care support kit — Nikkei
 
 31. Corporate customer data exchanges
@@ -6675,7 +6675,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - [https://deepwiki.com/apache/kibble-scanners](https://deepwiki.com/apache/kibble-scanners)
       - [https://github.com/apache/kibble-scanners](https://github.com/apache/kibble-scanners)
     - Explanation
-      - A library that fetches data from each service with the same configuration, formats it for the Kibble series, and outputs data
+      - A library that fetches data from each service with the same configuration, formats it for the Kibble series, and outputs data (the repository is archived)
 
 36. `Augur`
     - References
@@ -6718,7 +6718,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
     - Explanation
       - A tool for collecting, aggregating, and visualizing data related to any software project (retired in October 2025)
 
-40. `apache/incubator-devlake`
+40. `apache/devlake`
     - References
       - [https://deepwiki.com/apache/incubator-devlake](https://deepwiki.com/apache/incubator-devlake)
     - Explanation
@@ -6735,7 +6735,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
     - References
       - [https://github.com/hypertrons/hypertrons-crx](https://github.com/hypertrons/hypertrons-crx)
     - Explanation
-      - X-lab developed the browser plugin Hypercrx (pronounced "hype CRX")
+      - X-lab developed the browser plugin Hypercrx (pronounced "Hai-puh CRX")
       - Based on the OpenDigger metrics scheme, it embeds multiple visualization components into GitHub pages
 
 43. `anvaka/pm`
@@ -7223,8 +7223,8 @@ A society in which everyone can live a highly satisfying life even if they stumb
      - Explanation
        - Prepare words whose meaning differs between general usage and specialist communities, and filter for expert-like respondents from their answers about meaning
        - A mechanism that adopts opinions only from people who answer with meanings shared by the expert group
-       - For example, in matching, confirm the reading of "nginx" and exclude from engineer candidates those who cannot read it as "engine-x"
-       - Even with topics understandable to the general public, increase keywords that have different meanings only in specific communities and apply this to connect to contribution calculation
+       - For example, to check whether someone who claims to be an engineer on a dating app is genuine, have them read "nginx" aloud; if they cannot read it as "engine-x," judge that they are not an engineer
+       - Apply this method further: prepare things that even the general public knows but that mean something different to specific people, and calculate contribution and so on by aggregating the opinions of only those who answer with that different meaning
        - This makes it harder to overlook knowledgeable people even without degrees
 
 119. The reCAPTCHA mechanism
@@ -7462,7 +7462,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
        - [https://twitter.com/mixingale/status/1597911590334234625](https://twitter.com/mixingale/status/1597911590334234625)
      - Explanation
        - It uses counterfactual simulation to analyze what would happen if resale price maintenance were abolished and the system changed so that bookstores freely decide their inventory and prices
-       - Model results report that continuing resale price maintenance relatively raises consumer surplus and social welfare while pushing down bookstore profits
+       - The first version (2022) reported that continuing resale price maintenance raises consumer surplus and social welfare while pushing down bookstore profits. The version revised in August 2026 finds that, under the current trading terms, minimum resale price maintenance raises supply-side welfare but lowers consumer surplus
        - This is joint work with Jeff Qiu (U.S. Department of Justice) and Yi Zhang (a student at the Hong Kong University of Science and Technology)
 
 157. Item response theory
@@ -7509,7 +7509,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
      - References
        - [https://hashhub-research.com/articles/2021-12-26-how-to-measure-contribution](https://hashhub-research.com/articles/2021-12-26-how-to-measure-contribution)
      - Explanation
-       - SourceCred, which can estimate contribution with two indicators, points and tokens
+       - SourceCred, which can estimate contribution with two indicators, points and tokens (the organization behind it decided to wind down in 2022, and the public code has not been updated since July 2022)
        - It uses both non-transferable points and transferable tokens
 
 162. Qualitative evaluation methods for NGOs
@@ -7599,8 +7599,8 @@ A society in which everyone can live a highly satisfying life even if they stumb
        - Perform contribution calculation with Wisdom of Crowds
        - The wisdom of crowds is the collective opinion of a diverse group of independent individuals, not the opinion of a single expert
        - The explanation of this phenomenon is that peculiar noise associated with each individual decision exists, and averaging many responses can cancel out the effect of this noise
-       - Companies such as Napkin Labs aggregate consumer feedback and customers' impressions of brands
-       - On the other hand, companies such as Trada gather crowds to design advertisements based on client requirements
+       - Companies such as Napkin Labs (acquired by Chaordix in 2014) aggregate consumer feedback and customers' impressions of brands
+       - On the other hand, companies such as Trada (closed in 2015) gathered crowds to design advertisements based on client requirements
 
 177. GitClear's "Diff Delta"
      - References
@@ -7666,7 +7666,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 1. happiness planet
    - References
      - [https://www.itmedia.co.jp/business/articles/2007/17/news015_2.html](https://www.itmedia.co.jp/business/articles/2007/17/news015_2.html)
-     - [https://www.hitachi.com/ja-jp/insights/articles/people-happinessplanet/](https://www.hitachi.com/ja-jp/insights/articles/people-happinessplanet/)
+     - [https://www.hitachi.com/en/insights/articles/people-happinessplanet/](https://www.hitachi.com/en/insights/articles/people-happinessplanet/)
      - [https://happiness-planet.org/](https://happiness-planet.org/)
    - Explanation
      - Hitachi spun out the business it had been developing and researching into a new company, "Happiness Planet," established on July 20
@@ -7703,7 +7703,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
      - [https://www.kasseiken.jp/pdf/library/guide/23fy-09.pdf](https://www.kasseiken.jp/pdf/library/guide/23fy-09.pdf)
 8. Research linking "actions that make one happy" with happiness prediction by AI (PACJPA)
    - References
-     - [Paper page (J-STAGE)](https://www.jstage.jst.go.jp/article/pacjpa/82/0/82_3EV-009/_article/-char/ja/)
+     - [Paper page (J-STAGE)](https://www.jstage.jst.go.jp/article/pacjpa/82/0/82_3EV-009/_article/-char/en/)
 9. A method for measuring life satisfaction using the Life Satisfaction Index (LSI)
    - Explanation
      - A method for measuring life satisfaction using the Life Satisfaction Index (LSI)
@@ -7861,7 +7861,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 
 35. Likert scale
     - References
-      - [https://help.surveymonkey.com/ja/surveymonkey/create/likert-scales/](https://help.surveymonkey.com/ja/surveymonkey/create/likert-scales/)
+      - [https://help.surveymonkey.com/en/surveymonkey/create/likert-scales/](https://help.surveymonkey.com/en/surveymonkey/create/likert-scales/)
     - Explanation
       - A common question format that asks about the strength of emotion toward a topic
 
@@ -8064,7 +8064,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
     - References
       - [https://realsound.jp/tech/2023/05/post-1337515.html](https://realsound.jp/tech/2023/05/post-1337515.html)
     - Explanation
-      - With Dentsu Science Jam's "Kansei Analyzer" technology, brain waves during an experience are measured, and efforts are also underway to measure and visualize emotional changes related to happiness during hugs. It is also possible to visually capture how brain activity changes through hugging
+      - With the "Kansei Analyzer" technology of Dentsu Science Jam (merged into Dentsu Digital in January 2026), brain waves during an experience are measured, and efforts are also underway to measure and visualize emotional changes related to happiness during hugs. It is also possible to visually capture how brain activity changes through hugging
 
 57. Pulse variability
     - Explanation
@@ -8100,7 +8100,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - Emotion log directly from Watch
       - Situation recording by voice input as-is
       - With the activity tracker, correlations with meditation time, sleep time, and exercise can also be seen
-      - When the Journal app appears, photos can also be linked with emotions
+      - With the Journal app (available since December 2023), photos can also be linked with emotions
 
 62. "Non-invasive" blood glucose measurement
     - References
@@ -8121,8 +8121,8 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - [https://webempath.net/lp-jpn/](https://webempath.net/lp-jpn/)
       - [https://chizaizukan.com/property/005](https://chizaizukan.com/property/005)
     - Explanation
-      - Empath Inc. provides voice emotion analysis AI. "DeepEmo" is a technology that analyzes spoken lines with the company's voice emotion analysis AI "Empath" and generates emotion values that change every 0.32 seconds. It is an algorithm that uses deep learning, based on the emotionally expressive speech Empath holds, to estimate nine emotions (calm, anger, fear, disgust, joy, sadness, trust, interest, and surprise)
-      - Empath Inc.
+      - Empath Inc. (renamed Poetics Inc. in May 2023) provides voice emotion analysis AI. "DeepEmo" is a technology that analyzes spoken lines with the company's voice emotion analysis AI "Empath" and generates emotion values that change every 0.32 seconds. It is an algorithm that uses deep learning, based on the emotionally expressive speech Empath holds, to estimate nine emotions (calm, anger, fear, disgust, joy, sadness, trust, interest, and surprise)
+      - Empath Inc. (now Poetics Inc.)
       - Trademark application 2014-35949: "Empath"
       - Published application 2019-28732: "Device that analyzes mood from voice and the like and controls operation" (patent pending)
 
@@ -8130,7 +8130,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
     - References
       - [https://chizaizukan.com/news/70X32NHodyEdWWcAzg3x7P/](https://chizaizukan.com/news/70X32NHodyEdWWcAzg3x7P/)
     - Explanation
-      - In "Hugtics," collaboration with haptics researcher Nobuhiro Takahashi. Equipped with Dentsu Science Jam's "Kansei Analyzer," it senses the user's brain waves, visualizes multiple emotional changes related to happiness with a proprietary algorithm, reflects them in LEDs built into a vest-type wearable, and the LED light changes according to emotion
+      - In "Hugtics," collaboration with haptics researcher Nobuhiro Takahashi. Equipped with the "Kansei Analyzer" of Dentsu Science Jam (merged into Dentsu Digital in January 2026), it senses the user's brain waves, visualizes multiple emotional changes related to happiness with a proprietary algorithm, reflects them in LEDs built into a vest-type wearable, and the LED light changes according to emotion
 
 66. Eye tracking
     - References
@@ -8349,13 +8349,13 @@ A society in which everyone can live a highly satisfying life even if they stumb
 
 94. Usable APIs
     - References
-      - [https://azure.microsoft.com/ja-jp/products/cognitive-services/face/](https://azure.microsoft.com/ja-jp/products/cognitive-services/face/)
+      - [https://azure.microsoft.com/en-us/products/cognitive-services/face/](https://azure.microsoft.com/en-us/products/cognitive-services/face/)
       - [https://developers.facebook.com/docs/graph-api](https://developers.facebook.com/docs/graph-api)
       - [Permissions](https://developers.facebook.com/docs/permissions/reference)
       - [https://zenn.dev/nameless_sn/articles/recommended_api_for_development (archived)](https://web.archive.org/web/20260213021614/https://zenn.dev/nameless_sn/articles/recommended_api_for_development)
     - Explanation
       - Microsoft Face API
-      - Uses AI specialized in human face recognition to obtain face identification, features, and similar outputs (emotion analysis has been discontinued)
+      - Uses AI specialized in human face recognition to obtain face identification, features, and similar outputs (emotion analysis has been discontinued; face identification requires approval from Microsoft)
       - Face recognition can be embedded in applications
       - Facebook Graph API
       - Enables various processing using Facebook, such as reading and updating Facebook users and Facebook information
@@ -8513,7 +8513,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 114.  System that Classroom Technologies is developing in partnership with Intel
       - References
         - [Classroom Technologies](https://www.class.com/)
-        - [Intel](https://www.intel.co.jp/content/www/jp/ja/homepage.html)
+        - [Intel](https://www.intel.com/content/www/us/en/homepage.html)
         - [https://gigazine.net/news/20220418-intel-edutech-ai/](https://gigazine.net/news/20220418-intel-edutech-ai/)
       - Explanation
         - In a system that Classroom Technologies, a company selling software for classes held in virtual space, is developing in partnership with Intel, student attitudes in class and degree of understanding can be detected by analyzing students' expressions and how they engage with materials
@@ -8709,7 +8709,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - References
         - [https://www.itmedia.co.jp/news/articles/2302/20/news103.html](https://www.itmedia.co.jp/news/articles/2302/20/news103.html)
       - Explanation
-        - MetaMe, Docomo's new metaverse service, begins beta provision on February 21
+        - MetaMe, Docomo's metaverse service, began its beta on February 21, 2023
         - Docomo is advancing development of three technologies using NTT Group technology: "ultra-large-scale connection technology," "values-understanding technology," and "behavior-change technology"
         - Values-understanding technology is "technology that focuses on people's inner selves based on emotions read from spoken content, relationships with others, expressions, and the like." Behavior-change technology is "technology that provides high-precision matching and recommendations based on information analyzed by values-understanding technology"
         - MetaMe also incorporates technology developed by NTT. Technology that visualizes acquired brain waves as an aura worn by avatars to activate communication was also trial-implemented in MetaMe
@@ -9180,12 +9180,12 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - A service in which AI automatically detects unauthorized republication of photos, manga, videos, articles, and so on, and supports takedown requests
 17. Copyleaks
     - Reference
-      - [https://copyleaks.com/ja/](https://copyleaks.com/ja/)
+      - [https://copyleaks.com/](https://copyleaks.com/)
     - Explanation
       - A platform for educational institutions and enterprises that protects originality of text and code with AI technology and detects plagiarism and AI-generated content
 18. Trinka
     - Reference
-      - [https://www.trinka.ai/jp/](https://www.trinka.ai/jp/)
+      - [https://www.trinka.ai/](https://www.trinka.ai/)
     - Explanation
       - Plagiarism check: A writing-editing tool for academic papers and technical writing, equipped with plagiarism detection
 19. WriterMatch (formerly Plagiarism Checker)
@@ -9326,9 +9326,9 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - [https://opensourceindex.io/](https://opensourceindex.io/)
     - Calculation logic
       1. Active Contributors indicator
-         - Number of people who made 10 or more commits in a one-day or one-month period
+         - Number of people who made 10 or more commits in a given period (year-to-date in the public ranking)
       2. Total Community indicator
-         - Number of people who made at least one commit in a one-day or one-month period
+         - Number of people who made at least one commit in a given period (year-to-date in the public ranking)
     - How to find people affiliated with companies
       - Identifies organizations using email domains of commit authors
     - Notes
@@ -9437,7 +9437,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
      - An indicator that calculates impact from reactions on SNS and so on
    - Tools
      1. `PyAltmetric`
-        - A Python library that fetches `Altmetrics` data
+        - A Python library that fetches `Altmetrics` data (API key required)
 2. Citation count
    - Explanation
      - Calculates contribution degree from citation count
@@ -9660,7 +9660,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
     - https://github.com/adobe/oss-contributors
     - https://github.com/amzn/oss-contribution-tracker
     - https://github.com/anuraghazra/github-readme-stats
-    - https://github.com/apache/incubator-devlake
+    - https://github.com/apache/devlake
     - https://github.com/apache/kibble
     - https://github.com/apache/kibble-scanners
     - https://github.com/bloombar/gitlogstats
@@ -9783,7 +9783,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 19. SourceCred
 20. Gitcoin
     - Explanation
-      - Gitcoin is a platform for financially supporting developers and contributors of open-source software
+      - Gitcoin is a platform for financially supporting developers and contributors of open-source software (in 2026, its Gitcoin Grants program began shifting into a new fund focused on areas such as local community activities)
       - Has a quadratic-funding mechanism
       - Bounty system (taken over by Buidlbox, which is now part of HackQuest)
         - Rewards are set for specific tasks, and developers earn rewards by solving them
@@ -9982,7 +9982,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - Imports data from GitHub/GitLab/Bitbucket and similar sources and visualizes contribution metrics in Grafana and elsewhere
       - For example, "Commit Count (commits within a period)" can be output by developer. GitHub integration steps and metric specifications are clear, making it convenient when analyzing multiple repositories at once
     - Reference
-      - [https://github.com/apache/incubator-devlake](https://github.com/apache/incubator-devlake)
+      - [https://github.com/apache/devlake](https://github.com/apache/devlake)
       - [https://devlake.apache.org/docs/Configuration/GitHub/](https://devlake.apache.org/docs/Configuration/GitHub/)
 58. **Augur**
     - Explanation
@@ -10182,10 +10182,10 @@ A society in which everyone can live a highly satisfying life even if they stumb
 
 1. APIs of each service
 2. Chrome history API
-   - Methods that handle files downloaded through [Google Takeout](https://takeout.google.com/settings/takeout?hl=ja) or History files saved locally by Google Chrome
-   - [https://takeout.google.com/settings/takeout?hl=ja](https://takeout.google.com/settings/takeout?hl=ja)
+   - Methods that handle files downloaded through [Google Takeout](https://takeout.google.com/settings/takeout?hl=en) or History files saved locally by Google Chrome
+   - [https://takeout.google.com/settings/takeout?hl=en](https://takeout.google.com/settings/takeout?hl=en)
    - Retrieve history with the `chrome.history` API
-   - [https://developer.chrome.com/docs/extensions/reference/api/history?hl=ja](https://developer.chrome.com/docs/extensions/reference/api/history?hl=ja)
+   - [https://developer.chrome.com/docs/extensions/reference/api/history?hl=en](https://developer.chrome.com/docs/extensions/reference/api/history?hl=en)
      - Use the `chrome.history` API to manipulate the browser's record of visited pages. You can add, remove, and query URLs in the browser history. — There is no official API generally provided for directly retrieving Google Chrome browsing history, for security and privacy reasons. — However, as a Chrome extension, with user permission, an API exists to retrieve browsing history. That is the Chrome History API
        - Add permissions to the extension manifest
          - In the manifest file (`manifest.json`), specify `"history"` in the `"permissions"` field
@@ -10457,7 +10457,7 @@ We want to draw on the methods below as references for the "right to non-interfe
 
 10. Dataiku
     - Reference
-      - [Dataiku](https://www.dataiku.com/ja/)
+      - [Dataiku](https://www.dataiku.com/)
       - [Link to an introductory article on Dataiku](https://techblitz.com/dataiku/)
     - Explanation
       - We want to use this as a reference for methods that let anyone perform data analysis
