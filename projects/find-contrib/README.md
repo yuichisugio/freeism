@@ -59,7 +59,7 @@ node src/calc-contrib/library-score/main.ts --month 2026-11 --target target.json
 node src/calc-contrib/library-distribution/main.ts --points src/calc-contrib/library-score/results/{実行日時}/result.json --weights weights.json
 ```
 
-世界中の論文の影響度を出す。全件の取得と計算で、1〜2時間（見込み）かかる。
+世界中の論文の影響度を出す。全件の取得と計算で、約1時間半かかる。
 
 ```shell
 pnpm install

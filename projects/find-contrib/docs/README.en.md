@@ -61,7 +61,7 @@ node src/calc-contrib/library-score/main.ts --month 2026-11 --target target.json
 node src/calc-contrib/library-distribution/main.ts --points src/calc-contrib/library-score/results/{timestamp}/result.json --weights weights.json
 ```
 
-Calculate the influence of the world’s papers. Fetching and calculating everything takes an estimated one to two hours.
+Calculate the influence of the world’s papers. Fetching and calculating everything takes about an hour and a half.
 
 ```shell
 pnpm install
