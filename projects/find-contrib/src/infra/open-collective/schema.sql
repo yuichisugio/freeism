@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS donations (
 ) STRICT;
 
 CREATE INDEX IF NOT EXISTS donations_created_at ON donations (created_at);
+CREATE INDEX IF NOT EXISTS donations_donor_id ON donations (donor_id);
 
 -- 寄付した人か団体。
 CREATE TABLE IF NOT EXISTS donors (

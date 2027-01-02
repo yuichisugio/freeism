@@ -193,6 +193,34 @@ describe("importDonations", () => {
     expect(donations().map(({ refunded }) => refunded)).toEqual([1]);
   });
 
+  it("アカウントの一覧にない人は、取得で本来のIDが分かったら、同じ人にまとめる", async () => {
+    await run([
+      row("a", "2015-12-15T00:00:00Z", { opposite_slug: "incognito-frank" }),
+      row("b", "2015-12-16T00:00:00Z", { opposite_slug: "gone" }),
+    ]);
+    const fromAccount = {
+      id: "frank-id",
+      slug: "incognito-frank",
+      isIncognito: false,
+      isGuest: false,
+      socialLinks: [],
+    };
+    const { fetch } = fakeOpenCollective({
+      donations: [donation("c", "2016-02-15T00:00:00Z", { fromAccount })],
+    });
+    await crawlOpenCollective({
+      db,
+      client: createClient({ requestsPerSecond: 1e6, fetch }),
+      period: { all: false, from: "2016-02", to: "2016-02" },
+      now: () => new Date("2016-03-05T00:00:00Z"),
+    });
+    expect(donations().map(({ donor_id }) => donor_id)).toEqual(["frank-id", "gone", "frank-id"]);
+    expect(db.prepare("SELECT id, incognito FROM donors ORDER BY id").all()).toEqual([
+      { id: "frank-id", incognito: 0 },
+      { id: "gone", incognito: 0 },
+    ]);
+  });
+
   it("途中で止まったら、確かめていない月を、取得の終わっていない期間に残す", async () => {
     const rows = [
       row("a", "2015-12-15T00:00:00Z"),
