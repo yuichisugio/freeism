@@ -666,7 +666,7 @@ This section explains the mechanisms that compose freeism.<br>
 
 29. **Incentives for providing goods to the winning bidder**
     1. **To obtain reference rewards through use**
-       - In freeism, if goods are not provided to the winning bidder, the supplier cannot tell "what changes occurred" because of the goods they provided to the winning bidder, so contribution cannot be judged
+       - In freeism, if goods are not provided to the winning bidder, the supplier has no way of knowing "what changes" their goods brought about for the winning bidder, so contribution cannot be judged
        - The person who provided the goods can receive part of the points obtained by the person who referenced them
     2. **To contribute to ecosystem development and receive rewards**
        - If goods are not provided to the winning bidder, one cannot contribute to the ecosystem. Therefore, one cannot receive points
@@ -1012,7 +1012,7 @@ Benefits related to reduction are explained in a little more detail below.
 3. **Taxes are unnecessary, and the benefits of taxation can still be utilized**
    - Explanation
      - Acts such as taking from a community and distributing like taxes need only issue evaluation-axis points through the "evaluation-axis mechanism," so there is no need to collect as taxes
-     - A problem of current tax revenue mechanisms is that consumption tax and so on tax things that should be promoted rather than restricted to obtain tax revenue, but that can also be solved
+     - A problem of current tax revenue mechanisms is that, in order to obtain tax revenue, taxes are imposed on things such as consumption that should be promoted rather than restricted, but that can also be solved
    - Examples of benefits
      - Budget problems for pensions and social security disappear
      - Funding for public services such as pensions and medical care becomes unnecessary
@@ -1041,7 +1041,7 @@ Benefits related to reduction are explained in a little more detail below.
    - As prices and service fees fall, services can be used more and efficiency can be increased
 
 7. **Damage from fraud can be reduced**
-   - Even if deceived into buying goods, no reward is given unless contributing to evaluation axes, so fraud decreases
+   - Even if someone is deceived into buying goods, the seller gets no reward unless the goods contribute to evaluation axes, so fraud decreases
    - Examples: spam email, pyramid schemes, network marketing, unscientific treatments
 
 8. **National procedures can be made more efficient**
@@ -1154,7 +1154,7 @@ Benefits related to improving social mechanisms for a better society are explain
     - For nurses, doctors, pharmaceutical companies, and so on, if evaluation-axis points replace taxes previously levied, sufficient rewards can be secured
 
 20. **Services that would be in demand if free can be made viable**
-    - There are services currently unavailable because of no money but with great demand if free, and everyone can receive them
+    - There are services that people currently cannot receive because they have no money, and services that would be in great demand if free, and in freeism everyone will become able to receive them
     - For example, poor people easily develop mental illness but cannot pay. Yet many people want such treatment
 
 21. **Situations where effort becomes business-meaningless due to other companies breaking ranks can be prevented**
@@ -1730,18 +1730,18 @@ The disadvantages and concerns summarized so far are explained in detail below.
 
 - Conclusion
   - As a rule of freeism, no upper limit on point issuance is set
-  - The method of "issuing points for contribution activities without upper limit with the same calculation basis" has incentive to evaluate properly for everyone because there is no point distribution
+  - The method of "issuing points for contribution activities without upper limit with the same calculation basis" gives an incentive to evaluate everyone properly, because there is no fixed total of points to divide among people
 
 - Caution
   - With "no issuance upper limit" and "not holding the same evaluation criteria," dissatisfaction accumulates on the evaluated side
-  - With "issuance upper limit" and "holding the same evaluation criteria," it becomes point distribution so fair evaluation for everyone is not done
+  - With "issuance upper limit" and "holding the same evaluation criteria," a limited total of points has to be divided among people, so fair evaluation for everyone is not done
   - **Therefore, choosing the method of "no issuance upper limit" and "holding the same evaluation criteria" is better**
   - We want to produce that through competition among evaluation axes
 
-**When there is no distribution mechanism, there is no incentive to become efficient**
+**When there is no fixed total of points to divide among the people involved, there is no incentive to become efficient**
 
 - Concern
-  - Problem that, because there is no distribution, there is no incentive to become efficient by reducing the number of people involved
+  - Problem that, because there is no fixed total of points to divide among the people involved, there is no incentive to become efficient by reducing the number of people involved
 
 - Conclusion
   - This is not a problem, because an incentive toward efficiency to obtain a larger amount in a shorter time still works
@@ -2162,7 +2162,7 @@ The disadvantages and concerns summarized so far are explained in detail below.
 
 - Examples
   1. Working voluntarily without pay because one can feel that one is contributing through volunteer work
-  2. At a Swiss nuclear radioactive waste disposal site in the 1990s, when a compensation payment was offered, the number accepting it decreased
+  2. In Switzerland in the 1990s, when compensation was offered for accepting a disposal site for radioactive waste from nuclear power, the number of people in favor of accepting the site decreased
      - [https://www.itmedia.co.jp/bizid/articles/1206/06/news079_4.html](https://www.itmedia.co.jp/bizid/articles/1206/06/news079_4.html)
 
 **Mechanism to promote correct decision-making**
@@ -2590,7 +2590,7 @@ Client services such as Points use Accounts information according to that specif
 
 - Explanation of the "compatibility mechanism"
   - A mechanism concerning relationships among evaluation-axis points
-  - Using this mechanism, one evaluation axis's evaluation can be substituted, or points can be exchanged for other points
+  - Using this mechanism, one evaluation axis's evaluation can be used in place of another's, or points can be exchanged for other points
   - Various forms of the "compatibility mechanism" are used together to make freeism work
 
 - Types of "compatibility mechanism"
@@ -4252,7 +4252,7 @@ evaluation-criteria-s -->|"3"| contributor-u
   - Also incorporate the idea of decomposing targets into **constituent elements** (scale, composition, manner of combination) and estimating evaluation-axis points
   - Operation can also be envisioned in which **names, ideas, know-how, technologies, source code**, and so on are registered in advance, and if something of the same kind appears later in another context, it is regarded as reference use
     - Coordination such as registering in advance with identifiers like part numbers or proper names given by developers, and treating it as a reference when others register know-how and so on under the same name
-    - If a registered name appears in one's own explanation, it is regarded as a reference
+    - If a name already registered by someone else appears in one's own explanation, it is regarded as a reference
     - In addition, combine a mechanism that regards it as a reference if the content of know-how, technology, or ideas is similar even when names do not match
   - Pass part of the referencing side's evaluation-axis points to the developers/registrants of each element according to its degree of use
   - Distribution is determined from the importance of elements; importance is obtained by measuring substitutability
@@ -4426,7 +4426,7 @@ evaluation-criteria-s -->|"3"| contributor-u
   1. Prevent hacking
      - With only one indicator, hacking becomes easier
   2. Evaluate from multiple perspectives
-     - In the "necessity mechanism," if contribution degree is measured only by whether an object exists and whether a similar thing can be made without it, contribution degree becomes the same even when the same thing could be developed without using it. In reality, however, development time and human efficiency may be impaired
+     - In the "necessity mechanism," if contribution degree is measured only by comparing how close a result can be made with and without the object, then whenever the same thing could be developed without using it, contribution degree comes out the same with or without the object. In reality, however, development time and human efficiency may have been impaired by not using it
 
 - **Composition of multiple evaluation axes**
   - The combination of multiple evaluation axes may be set by the official team that develops them
@@ -4736,7 +4736,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
      - Use the "substitutability mechanism" to negatively evaluate companies that caused provision of the same good
      - Negatively evaluate people who developed first but did not open know-how, or people who performed similar development even though another company had already opened it, and create incentives to share know-how as soon as development is done
      - Companies that developed first but did not open, and latecomers that developed the same content even though it was already opened, receive negative evaluation
-     - Negative evaluation is also considered when know-how sharing is missing. However, one-sided negative evaluation of latecomers only for providing the same good leads to monopoly, so easy point deductions should be avoided
+     - When know-how is not shared, it is better to give negative evaluation. However, if latecomers were given negative evaluation merely for providing the same good, monopoly would arise, so we want to avoid giving negative evaluation for that alone
 
 - **What we want to achieve**
   1. By setting it so that even reinventing the wheel yields little reward, we want to increase people who get ahead by opening information and doing new development
@@ -4786,7 +4786,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
      - A society where each person alters content so recipients can contribute to the "right to non-interference"
   5. Protect safety without deleting content
      - Mechanism to realize it
-       - Through the "mechanism to change show/hide per evaluation-axis mechanism one belongs to," show or hide content suited to the ideology of the evaluation-axis mechanism one belongs to without deleting content or posts themselves
+       - Through the "mechanism to change show/hide per evaluation-axis mechanism one belongs to," show or hide content in accordance with the ideology of the evaluation-axis mechanism one belongs to, without deleting content or posts themselves
      - What can be realized
        - Content is not canceled by arbitrary opinions of one community, nor deleted by stakeholders due to one ideology
        - Globally, defamation of any kind is not uniformly regulated or deleted. But in some evaluation-axis mechanisms, it may be hidden, or receive negative evaluation and be subject to penalties
@@ -4818,7 +4818,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
   - However, evaluation-axis clusters may appear that mainly adopt the "general-law mechanism" and treat current law supplementarily
 
 - **Penalties have several kinds.**
-  1.  Penalty of confiscation of evaluation-axis points just enough to stop the act that becomes negative from next time
+  1.  Penalty of confiscation of just enough evaluation-axis points to stop the person from repeating the act that received negative evaluation
   2.  Penalty of confiscation of evaluation-axis points equal to social damage from the act with negative evaluation
   3.  Penalty of isolation for a certain period so people living around are not harmed
 
@@ -5555,7 +5555,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
   4. Competition in sharing and cooperation
      - Promote sharing know-how
   5. Opening intellectual property rights
-  6. Making intellectual property rights more efficient and unnecessary
+  6. Making intellectual-property-rights procedures more efficient or unnecessary
   7. Eliminating information asymmetry
      - Automobile sales and real estate sales
   8. Operational burden
@@ -6004,14 +6004,14 @@ A society in which everyone can live a highly satisfying life even if they stumb
 3. Delegation
    - A mechanism in which one can choose to whom to delegate one's vote for each issue (various challenges)
 4. People whose answers are correct
-   - Candidates continue predictions in parallel with incumbent decision-making, and those can be verified afterward
+   - For a certain period, candidates make their own predictions in parallel with the decisions of the current decision makers, and whether those predictions and judgments were correct is checked afterward
    - Decision makers are determined in order from those whose predictions and judgments matched actual results
-   - In a prediction market, the person with the highest correct-answer rate; in a contribution service, the person who earns the most points in the prediction market when predicting with points allocated each year and each time
+   - The person who has a high correct-answer rate in prediction markets and who earns the most points there when predicting with the points that the contribution service allocates each year and each time
 5. People with high cumulative earned points
 6. The person who deposited the most evaluation-axis points of the evaluation axis the group wants to contribute to
    - A PoS-like selection method
 7. QV
-   - It would be good to make it so that the total cost imposed on others by an action resulting from a decision is borne and paid by each individual who exercised decision rights
+   - It would be good if the total cost that an action resulting from a decision imposes on others were shared and paid by the individuals who made that decision
 
 - **Conditions required for decision-making**
   - What freeism requires is:
@@ -6114,7 +6114,8 @@ A society in which everyone can live a highly satisfying life even if they stumb
   - Because training and expertise are required yet there is no reward, relying on volunteers easily leads to staff shortages and calls that do not get through
 
 - **Use evaluation-axis mechanisms differently by use case**
-  - One can participate in multiple evaluation-axis clusters simultaneously and freely choose services with different contribution-calculation rules by field, without needing anyone's permission <br> On the premise of not being bound to a single rule, choose the preferred regulations for each service
+  - We want to create a mechanism in which people can join any number of evaluation-axis clusters and are not bound to a single set of rules: for example, using one cluster's services in one field and services with different contribution-calculation rules in another
+    - This lets people choose the regulations they like for each service without being blocked by regulations they dislike, and freely choose different rules for each field without needing anyone's permission
   - Make it possible to reference the evaluation-axis clusters that others use for each scene. Once people set them, we want the system to switch automatically
     - We want people to be able to earn evaluation-axis points when others reference their evaluation-axis cluster settings
   - Apply only the convenient parts of an evaluation-axis cluster
@@ -6130,9 +6131,9 @@ A society in which everyone can live a highly satisfying life even if they stumb
   - Even now, law decides the rules, but with freeism we want to create a society in which terms of service are changed when customers want it
     - Because services can be forked, operators may need to adopt rules closer to what customers want. Otherwise, customers move elsewhere
   - With freeism, create a society in which terms of service no longer cause content one has posted or saved to be deleted. A society in which companies cannot delete even Google Drive files or notes
-  - On SNS, because regulating speech lowers operators' revenue, they tend to refrain from it
-  - In freeism, because rewards flow to acts effective for overall benefit, moderation aligned with evaluation-axis policy proceeds more easily
-  - Hiding hate posts and so on also faces less resistance from operators
+  - At present, SNS operators sometimes refrain from regulating speech because doing so lowers their profit
+  - In freeism, if acts that benefit the whole earn rewards, operators earn more by following the rules of the evaluation-axis mechanism
+  - So even when an evaluation-axis mechanism wants to hide hate posts, that aim can be achieved without resistance from service operators
   - Shift to a society in which evaluation-axis mechanisms, rather than service operators, decide the terms of service
 
 - **Rapid hypothesis testing**
@@ -6163,7 +6164,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 
 - Papers can be read for free
 - Specialized books can be read for free
-- Free posting anywhere
+- Papers can be published anywhere for free
 - A mechanism in which reviewers receive rewards
 - Higher rewards for postdocs
 - Free membership and participation fees for academic societies
@@ -6220,7 +6221,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 - **What we want to achieve with general laws**
 
 - The problem is less that provisions are complex than that outcomes are decided by knowledge gaps
-- In a general framework, permissible acts are judged on the basis of evaluation axes and are easy to handle even without specialized knowledge
+- Under the "general-law mechanism," whether an act is good is decided on the basis of evaluation axes, so we think the law will be easier to handle than it is now, even for people without much legal knowledge
   - When human interpretation enters the law, people with poor access to information cannot get advice about it, so they cannot make use of the law in their lives
   - If general laws determine whether something is allowed, even people with poor access to legal information may be able to make effective use of the law
   - Currently, people who know the law have too great an advantage, and the law is too complex for people to understand
@@ -6403,7 +6404,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
      - Calculates contribution according to the number of Issues or Jira tickets completed
 7. Contribution analysis
    - Explanation
-     - Contribution analysis is an analytical method that statistically or through machine learning identifies and visualizes which factors (segments, dimensions, campaigns, etc.) influenced increases or decreases in key metrics
+     - Contribution analysis is an analytical method that statistically or through machine learning identifies and visualizes which factors (segments, dimensions, campaigns, etc.) influenced increases or decreases in key metrics, and by how much
 8. Conjoint analysis
    - Explanation
      - A marketing analysis method that quantitatively reveals how much each element composing a product or service (price, color, features, etc.) affects consumer choice or evaluation
@@ -6483,7 +6484,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
      - Approaches include encrypting and embedding metadata at the production stage to prove authenticity
 5. Third-party evaluation
    - Explanation
-     - An approach to external evaluation such as publishing peer-reviewed paper lists, setting an r-index–like metric, adding or subtracting points for false positives and false negatives, and penalizing cases where incorrect results were allowed through
+     - Publish lists of peer-reviewed papers, create an r-index as an h-index–like metric, add points based on false positives or false negatives, and deduct points when incorrect results are allowed through
 6. Mechanisms for patent offices and copyright management
    - Explanation
      - Refers to mechanisms that manage intellectual property in a public or organizational manner, such as examination and registration by patent offices and rights management and license records for copyright
@@ -6497,7 +6498,8 @@ A society in which everyone can live a highly satisfying life even if they stumb
      - Refers to agents or business models that negotiate licenses, handle infringement, and collect and distribute usage fees on behalf of copyright holders
 9. Naming
    - Explanation
-     - A way of organizing matters so that when explaining new technology using names of existing technology, it can be judged that the named technology is being referenced as a baseline through that name
+     - When explaining new technology, use the names of existing technologies
+     - Based on the names that appear, judge that those existing technologies are being referenced
 10. Secondary certification business
     - Explanation
       - Memo only; body text not yet written
@@ -6660,7 +6662,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
     - Explanation
       - Formerly Ohloh
       - Not everything is OSS
-      - Web UI, API clients, parsing libraries, and so on can be fetched and built freely, but the main parsing database and infrastructure remain internal, so the entire site cannot be fully self-hosted at present
+      - Web UI, API clients, parsing libraries, and so on can be fetched and built freely, but the main analysis database and infrastructure remain internal, so the entire site cannot be fully self-hosted at present
       - Batch jobs that crawl commits and generate metrics are not published. Even if you run the UI locally, statistics are not generated
 
 35. `Apache/kibble-scanners`
@@ -6928,8 +6930,8 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - [https://twitter.com/AkioHoshi/status/1628265037466058753](https://twitter.com/AkioHoshi/status/1628265037466058753)
     - Explanation
       - Only humans can evaluate a lie as a lie
-      - Of course, judgment criteria also change depending on the degree of training
-      - The approach in the paper below is thought to be applicable to hallucination evaluation
+      - Of course, the criteria for judging lies also change depending on how well those humans are trained
+      - The research method in the paper below should serve as a useful reference
       - On the Origin of Hallucinations in Conversational Models: Is it the Datasets or the Models?
       - Humans also lie. For example, the NAIST paper listed under "References" takes up detection of "human lies"
 
@@ -7226,9 +7228,9 @@ A society in which everyone can live a highly satisfying life even if they stumb
        - Adopt only the second-question answers from people who answered the first question correctly
        - For the second question, register as the correct answer a candidate with 51% or more agreement among adopted answers, and present it as the first question to the next user
        - Because collective intelligence can converge on an answer, this can be repurposed for third-party detection or contribution calculation
-       - In a data-analysis version as well, pair a known verification problem with an undetermined problem and accumulate only the second-question outputs from people who answered the first question correctly
-       - Disguising this as a mandatory reCAPTCHA-type task makes it easier to involve people in analysis while authenticating
-       - Users complete authentication through operations requiring tacit knowledge while participating in analysis tasks in the background — a two-stage structure
+       - In the data analysis that calculates contribution degree as well, prepare a question whose answer is already known and one whose answer is not yet known, and create a mechanism that adopts only the answers to the second, unknown question from people who answered the known question correctly
+       - Furthermore, we want to apply this mechanism so that, as with reCAPTCHA, which people have to complete in order to use a service, people end up doing data analysis simply by trying to authenticate, without setting out to do data analysis. In this way, we want many people to be able to take part in data analysis
+       - For example, because data analysis requires actions based on what humans know tacitly, have users perform it as user authentication. We want a mechanism in which users perform those actions in order to authenticate, while on the freeism app they are also doing data analysis
        - Start with only a mechanism that prepares two questions, known and unknown, adopts only the data-analysis results of people who answered the known question correctly, and registers an answer as correct only when it accounts for a certain share or more of the adopted results, such as 50% or more of the total
 
 120. Causal relationships
@@ -7366,7 +7368,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
      - References
        - [https://wired.jp/article/the-regenerative-company-coordination-03/](https://wired.jp/article/the-regenerative-company-coordination-03/)
      - Explanation
-       - "Gaudiy Fanlink" is a platform for building an ecosystem in which fans' cross-platform activity data are recorded and accumulated and their contribution and enthusiasm are correctly evaluated and returned. It also serves to aggregate fan communities that have interacted with IP across previously separate platforms such as events, games, and manga apps
+       - "Gaudiy Fanlink" is a platform for building an ecosystem in which fans' cross-platform activity data are recorded and accumulated and their contribution and enthusiasm are correctly evaluated and rewarded. It also serves to aggregate fan communities that have interacted with IP across previously separate platforms such as events, games, and manga apps
 
 141. IMM
      - Explanation
@@ -7528,7 +7530,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 167. Using substitutability in contribution calculation
      - Explanation
        - The more alternative means there are to achieve an evaluation axis, the more weight is reduced by a coefficient
-       - Even if one likes baseball, if there are many choices other than watching games that raise happiness, it is regarded as "high substitutability," and a coefficient such as 0.9 is applied to points obtained
+         - Even if one likes a baseball player, if there are many ways to raise happiness other than watching that player's games, the player is regarded as substitutable, and the contribution points the player can obtain are multiplied by a coefficient such as 0.9
 
 168. Contingent valuation method (CVM)
      - Explanation
@@ -7877,7 +7879,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 
 39. carely
     - Explanation
-      - Uses "stress checks" and similar tools as references for emotion and happiness analysis
+      - Its "stress checks" and similar features can serve as a reference for emotion and happiness analysis
 
 40. Theory
     - Text
@@ -8027,7 +8029,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - [https://twitter.com/tmiyatake1/status/1657538967997218816](https://twitter.com/tmiyatake1/status/1657538967997218816)
     - Explanation
       - Online content written by an individual was provided to GPT-4, which was asked to impersonate that individual and take a personality diagnosis
-      - When the same personality diagnosis was requested of the person's girlfriend, GPT-4 was more accurate about the personality
+      - When the person's girlfriend was asked to do the same, GPT-4 was more accurate than she was about the person's personality
 
 54. "Mental Health" in iOS 17
     - References
@@ -8302,7 +8304,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 
 89. Calculating happiness through questionnaire surveys
     - Explanation
-      - Create a mechanism that can measure stress and happiness with the same level of accuracy as objective stress evaluation through interview surveys, conduct interviews or surveys with Google Forms and the like on a scale of millions of people, calculate that people with similar characteristics have the same happiness level, and evaluate stress for people who did not answer the survey
+      - Create a mechanism in which interview surveys can measure stress and happiness with the same level of accuracy as objective stress evaluation, conduct interviews or surveys with Google Forms and the like on a scale of millions of people, calculate that people with similar characteristics have the same happiness level, and evaluate stress for people who did not answer the survey
 
 90. KDDI Research joint research project on AI for understanding human psychology
     - References
@@ -8435,7 +8437,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 106.  Factors beyond questionnaire surveys
       - Explanation
         - At present, anxiety disorders, curiosity, and degree of depression also rely heavily on questionnaire surveys
-        - Other methods → for example, skin conductance, heart rate, sweat volume, eye movement, analysis of SNS and other text written by that person
+        - Other methods → for example, skin resistance, heart rate, sweat volume, eye movement, analysis of SNS and other text written by that person
 
 107.  Tweet analysis
       - References
@@ -8725,7 +8727,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - References
         - [https://twitter.com/Neron_Ngsk32/status/1624916875686862850](https://twitter.com/Neron_Ngsk32/status/1624916875686862850)
       - Explanation
-        - My understanding of subjective well-being is also broadly along these lines, and recent methods of evaluating it include the University of Pennsylvania's PERMA, Osaka University's patented resilience indicator, and BHQ, which uses MRI. BHQ is technology that measures brain size. It shrinks in situations of chronic stress such as the COVID pandemic, so environmental and economic factors (the latter have limits) are also related
+        - My understanding of subjective well-being is also broadly along these lines, and recent methods of evaluating it include the University of Pennsylvania's PERMA, Osaka University's patented resilience indicator, and BHQ, which uses MRI. BHQ is technology that measures brain size. The brain is said to shrink in situations of chronic stress such as the COVID pandemic, so environmental and economic factors (the latter have limits) are also related
 
 145.  ECG app
       - Explanation
@@ -8951,7 +8953,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - References
         - [https://prtimes.jp/main/html/rd/p/000000013.000049573.html](https://prtimes.jp/main/html/rd/p/000000013.000049573.html)
       - Explanation
-        - ARAYA announced the usefulness of an interface that supports cognitive processing while driving by measuring drivers' brain activity for accident-prevention technology
+        - ARAYA measured drivers' brain activity for accident-prevention technology and announced the usefulness of an interface that supports cognitive processing while driving
         - ARAYA Inc., jointly with Honda R&D, identified brain regions related to safe driving from brain activity while driving, compiled a series of results including a proof-of-concept experiment of a system that uses AI to notify drivers of risk factors in advance, and presented them at the 27th ESV International Conference (ESV2023)
 
 170.  Measuring respiration and heart rate from fine vibrations inside the ear
@@ -9025,9 +9027,9 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - Olive is a startup that provides "La Cause," a technology foundation that visualizes human emotions
         - It collects and accumulates biological data such as heart-rate information, body movement, and respiration from various sensors, and analyzes these data toward emotions and states with proprietary algorithms and AI
         - Emotion-estimation technology
-        - In a live proof-of-concept experiment, sensors for measuring audience emotions were installed in seats. There were also initiatives to obtain audience emotion data in real time in movie theaters and use it at events
+        - In a proof-of-concept experiment at a live show, sensors for measuring audience emotions were installed in the audience seats. There were also initiatives to obtain audience emotion data in real time in movie theaters and use it at events
         - Our most powerful and distinctive point is that we can collect data while subjects behave normally without wearing devices. In other words, we emphasize obtaining data without making subjects aware that measurement is occurring. For movies, for example, we placed infrared cameras behind seats and measured audience biological data
-        - Furthermore, by obtaining biological data, elements people cannot consciously control are reflected, eliminating noise such as forcing smiles in uninteresting situations or fearful expressions when not afraid. We watched the movie in advance and considered how emotions can be visualized concretely, what meaning that has for Shochiku, and what enjoyable experience it creates for audiences
+        - Furthermore, by obtaining biological data, elements people cannot consciously control are reflected, eliminating noise such as forcing smiles in uninteresting situations or fearful expressions when not afraid. We watched the movie in advance and considered how emotions can be visualized concretely, what meaning that has for Shochiku, and whether it would be an enjoyable experience for audiences
 
 179.  Monitoring blood pressure and sleep disorders
       - References
@@ -9751,7 +9753,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
     - Explanation
       - A decentralized protocol aimed at distributing rewards to OSS developers and maintainers
       - OpenFare license
-        - Similar to the MIT license, it can charge users defined as "commercial users" when conditions are met
+        - Similar to the MIT license, but it allows payment to be required from users who meet the conditions that define a "commercial user"
       - Payment plan defined in code
         - Developers define payment plans in the project as code and clearly set payment methods and amounts
       - Payment management tool
@@ -10466,7 +10468,7 @@ We want to draw on the methods below as references for the "right to non-interfe
 
 13. Use Sybil-attack resistance as a reference
     - Explanation
-      - To deter misconduct by people involved in contribution calculation, authenticate them with My Number, DIDs, and similar means rather than account login, so that no one comes back after being banned for misconduct and commits it again
+      - To deter misconduct by people involved in contribution calculation, authenticate them with Japan's national ID number ("My Number"), DIDs, and similar means rather than account login, so that no one comes back after being banned for misconduct and commits it again
       - Methods to prevent Sybil attacks are useful references
 
 14. We want more evaluation-axis points to be granted the more one wears devices that can collect data or provides that data
@@ -10482,7 +10484,7 @@ We want to draw on the methods below as references for the "right to non-interfe
   1. Zero marginal cost businesses
   2. Software-related
      - OSS development
-  3. Occupations whose prices are set by administration rather than market evaluation
+  3. Occupations that are not valued by the market and whose prices are set by the government
 
 - Strategy
   1. Provide in parallel with capitalism

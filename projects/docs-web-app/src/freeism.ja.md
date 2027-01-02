@@ -5201,7 +5201,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 31. 治験・承認の評価軸
     - 説明
       - 薬の国の承認に時間がかかる
-      - 治験費用も費用負担なく実施できる
+      - 治験も費用負担なく実施できる
 32. 種類別コンテンツモデレーションの評価軸
     - 説明
       - 各ルールが設定されたコンテンツモデレーションごとの評価軸
@@ -5608,7 +5608,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 #### 求人サービスのOSS化
 
-- **実現したい**
+- **実現したいこと**
   1. 応募者の利益に特化した求人サービス
      - 求人掲載する側の企業にとっては都合の悪い情報の表示
   2. 利用料無料
@@ -9789,7 +9789,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 27. **GitInspector**
     - 説明
-      - 作者別のコミット数・追加/削除行数・活力度タイムラインなどを HTML/テキストで一括出力
+      - 作者別のコミット数・追加/削除行数・活動量のタイムラインなどを HTML/テキストで一括出力
     - 参考
       - [https://github.com/ejwa/gitinspector](https://github.com/ejwa/gitinspector)
       - [https://manpages.ubuntu.com/manpages/focal/man1/gitinspector.1.html](https://manpages.ubuntu.com/manpages/focal/man1/gitinspector.1.html)
