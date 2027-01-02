@@ -38,6 +38,10 @@ export function stopAfter(client: Client, limit: number): Client {
       guard();
       return client.json<T>(url, gone);
     },
+    range: async (url, start, end) => {
+      guard();
+      return client.range(url, start, end);
+    },
     page: async <T>(url: string) => {
       guard();
       return client.page<T>(url);

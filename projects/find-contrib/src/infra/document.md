@@ -15,10 +15,12 @@
   - GitHubのPR、Issue、Discussion、コミット、リリースなどの活動と、公開された脆弱性の報告
   - GitHub Sponsorsの支援
   - ライブラリのスター数、直接の依存、13のパッケージの管理ツールのダウンロード数
+  - OpenAlexの文献と、文献どうしの引用
 
 ## 必要なもの
 
 - Node.js 22.23以上
+- OpenAlexの取得だけは、`pnpm install`で入れる依存パッケージと、約40GBの空き
 - サービスのトークンかキー。環境変数に入れる。
 
 | 環境変数               | 要るとき                                                                                   | なくても読める範囲     |
@@ -43,6 +45,7 @@
    - GitHub：`--target`を付けると、`repositories`と`translations`のリポジトリだけを読む。Honoなら、1か月分は約1分20秒かかる。`--min-stars`を付けると、その数以上のスターが付いたすべてのリポジトリを読む。時間は[スター数ごとの目安](../../docs/specification/v0.3/main.ja.md#スター数ごとの目安)を見て、大きい数から始める。
    - GitHub Sponsors：`--target`を付けると、`repositories`の所有者と、リポジトリが載せている支援先を読む。付けなければ、支援を受け取れるすべてのアカウントを読む。毎月1回動かす。終わった支援は、いつまで続いたかが分からないため。
    - スター数と依存、ダウンロード数：[ライブラリの点](../calc-contrib/library-score/document.md)に使う。`--target`は必須。
+   - OpenAlex：いつも全件を読む。約45分（見込み）かかる。`--files 20`を付けると、20ファイルだけで試せる。[論文の影響度](../calc-contrib/paper-openalex/document.md)に使う。
    - GitHubの脆弱性の報告：引数はない。いつも全件を読み、約12分かかる。
 
    ```shell
@@ -63,6 +66,7 @@
    node src/infra/github-sponsors/fetch.ts --target target.json
    node src/infra/github-dependencies/fetch.ts --target target.json
    node src/infra/package-registry/fetch.ts --month 2026-11 --target target.json
+   node src/infra/openalex/fetch.ts --all
    ```
 
 2. 記事には、はてなブックマークの件数も取得する。記事の取得が終わってから動かす。dev.toのタグだけを取得したときは、同じ`--target`を付ける。
@@ -86,6 +90,7 @@
    - [GitHubの脆弱性の報告](../calc-contrib/vulnerability-github/document.md)
    - [GitHubの翻訳](../calc-contrib/translation-github/document.md)
    - [ライブラリの点](../calc-contrib/library-score/document.md)と、[依存先への分配](../calc-contrib/library-distribution/document.md)
+   - [論文の影響度](../calc-contrib/paper-openalex/document.md)
 
    ```shell
    node src/calc-contrib/article-zenn/main.ts --month 2026-11

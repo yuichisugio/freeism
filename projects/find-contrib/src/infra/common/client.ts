@@ -25,6 +25,11 @@ export type Client = {
    */
   bytes(url: string, gone?: readonly number[]): Promise<Buffer | undefined>;
   json<T>(url: string, gone?: readonly number[]): Promise<T | undefined>;
+  /**
+   * startバイト目から、endバイト目の手前までを返す。
+   * 長さが足りなければ、読めなかったものとして取り直す。
+   */
+  range(url: string, start: number, end: number): Promise<ArrayBuffer>;
   /** 応答のヘッダーも要るときに、本文と一緒に返す。 */
   page<T>(url: string): Promise<{ body: T; headers: Headers }>;
   /**
@@ -191,8 +196,9 @@ export function createClient({
     read: (response: Response) => Promise<T>,
     {
       post,
+      range,
       splittable = false,
-    }: { post?: { method: "POST"; body: string }; splittable?: boolean } = {},
+    }: { post?: { method: "POST"; body: string }; range?: string; splittable?: boolean } = {},
   ): Promise<T | undefined> {
     for (let attempt = 1; ; attempt++) {
       await waitForTurn(url);
@@ -209,6 +215,7 @@ export function createClient({
           ...post,
           headers: {
             ...(post && { "Content-Type": "application/json" }),
+            ...(range && { Range: range }),
             ...headers(url),
             "User-Agent": USER_AGENT,
           },
@@ -261,6 +268,17 @@ export function createClient({
       request(url, gone, async (response) => Buffer.from(await response.arrayBuffer())),
     json: <T>(url: string, gone: readonly number[] = [404]) =>
       request(url, gone, async (response) => (await response.json()) as T),
+    range: async (url, start, end) =>
+      (await request(
+        url,
+        [],
+        async (response) => {
+          const body = await response.arrayBuffer();
+          if (body.byteLength !== end - start) throw new Error("本文の長さが、指定と違います");
+          return body;
+        },
+        { range: `bytes=${start}-${end - 1}` },
+      ))!,
     page: async <T>(url: string) =>
       (await request(url, [], async (response) => ({
         body: (await response.json()) as T,
