@@ -6756,7 +6756,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
       - [https://www.j-platpat.inpit.go.jp/c1800/PU/JP-2017-145765/BA957F94F1B09A16B4D67D90E3F1B2B985DED316FE45ED106FE19E07F9473CA2/19/ja](https://www.j-platpat.inpit.go.jp/c1800/PU/JP-2017-145765/BA957F94F1B09A16B4D67D90E3F1B2B985DED316FE45ED106FE19E07F9473CA2/19/ja)
 52. アイデア取引所
     - 参考
-      - [https://techable.jp/archives/185310](https://techable.jp/archives/185310)
+      - [https://techable.jp/archives/185310（アーカイブ）](https://web.archive.org/web/20240723091523/https://techable.jp/archives/185310)
     - 説明
       - アイデアを売買できる「アイデア取引所」オープン。Web 版と RPG のようなメタバース版を提供
       - 株式会社ワッピンギルドは、さまざまなアイデアを売買できる「アイデア取引所」β 版をブラウザおよびメタバースにてリリースしました
@@ -6876,7 +6876,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
       - [https://forbesjapan.com/articles/detail/64240](https://forbesjapan.com/articles/detail/64240)
     - 説明
       - 市場の変化から参考にしているかを検知する方法もある
-      - ACROVE（アクローブ）は、効果的な不正転売対策を確立するために、サイバーセキュリティー診断やコンサルティングを行う GMO サイバーセキュリティ by イエラエ（GMO イエラエ）と業務提携しました。値崩れしている店舗や商品を発見し、それがどの店舗から始まったか、どの業者が追随しているかなどを把握できます。ACROVE は、それを活用して不正転売の動きをいちはやく察知し対応することで、「顧客貢献性の高いサービス」を提供するとしています
+      - ACROVE（アクローブ）は、効果的な不正転売対策を確立するために、サイバーセキュリティー診断やコンサルティングを行う GMO サイバーセキュリティ by イエラエ（GMO イエラエ）と業務提携しました。GMO イエラエのツール「プライスサーチ」は、値崩れしている店舗や商品を発見し、それがどの店舗から始まったか、どの業者が追随しているかなどを把握できます。ACROVE は、それを活用して不正転売の動きをいちはやく察知し対応することで、「顧客貢献性の高いサービス」を提供するとしています
 
 72. AI が盗作しているかを判断する仕組み
     - 参考
@@ -7078,7 +7078,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 102. TrackerIQ
      - 参考
        - [https://prtimes.jp/main/html/rd/p/000000068.000017278.html](https://prtimes.jp/main/html/rd/p/000000068.000017278.html)
-       - [https://techable.jp/archives/221155](https://techable.jp/archives/221155)
+       - [https://techable.jp/archives/221155（アーカイブ）](https://web.archive.org/web/20240413120141/https://techable.jp/archives/221155)
      - 説明
        - 従業員による企業情報の持ち出しを防止！ イスラエル発“SaaS 特化”の内部不正検知プラットフォーム
        - 今回、企業で導入が進むクラウドアプリケーション内で“ユーザーが行う不審な振る舞い”を検知するアプリケーションディテクション＆レスポンス（ADR）製品である「TrackerIQ（トラッカー・アイキュー）」シリーズの販売を開始した
@@ -7117,7 +7117,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 109. SPWN CREW
      - 参考
        - [https://prtimes.jp/main/html/rd/p/000000055.000034713.html](https://prtimes.jp/main/html/rd/p/000000055.000034713.html)
-       - [https://techable.jp/archives/201138](https://techable.jp/archives/201138)
+       - [https://techable.jp/archives/201138（アーカイブ）](https://web.archive.org/web/20241201014415/https://techable.jp/archives/201138)
      - 説明
        - ファンの熱量・ファンの属性データを継続的に収集・活用でき、効果検証できるアプリ「SPWN CREW」
        - また、サイトへのアクセスや購買等の行動履歴データと、ファンの性別・年齢・居住地等の属性データを分析する。ファンのアーティストへの熱量が可視化されます
@@ -7133,7 +7133,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 111. Picaro.ai
      - 参考
        - [https://prtimes.jp/main/html/rd/p/000000001.000116959.html](https://prtimes.jp/main/html/rd/p/000000001.000116959.html)
-       - [https://techable.jp/archives/199432](https://techable.jp/archives/199432)
+       - [https://techable.jp/archives/199432（アーカイブ）](https://web.archive.org/web/20240419093307/https://techable.jp/archives/199432)
      - 説明
        - 株式会社 Picaro.ai は、アマゾン上での売上拡大を支援するツール「Picaro.ai（ピカロドットエーアイ）β 版」において、商品貢献度を分析しデータを正確に可視化する機能アップデートをリリースしました
 
@@ -7385,7 +7385,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 150. 組織図
      - 参考
-       - [会えていない営業先のキーマンを見える化！ moja、組織図自動作成ツールの先行予約開始 | Techable(テッカブル)](https://techable.jp/archives/178450)
+       - [会えていない営業先のキーマンを見える化！ moja、組織図自動作成ツールの先行予約開始 | Techable(テッカブル)（アーカイブ）](https://web.archive.org/web/20240422132104/https://techable.jp/archives/178450)
      - 説明
        - 組織図を作るサービスや Twitter でどの人間がどの人間をフォローして、誰同士がお互いにフォローしているか、などの組織図やクモの巣のような人間の関係性を可視化して、どの人間が誰と知り合いで、その人がどれだけ相手に影響を与えるか、なども全て数値化できるようにして、それを貢献度の算出に利用できるようにしたい
 
@@ -7532,7 +7532,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 174. GiveWell.org
      - 参考
-       - [https://forbesjapan.com/articles/detail/48598/3/1/1](https://forbesjapan.com/articles/detail/48598/3/1/1)
+       - [https://forbesjapan.com/articles/detail/48598/page2](https://forbesjapan.com/articles/detail/48598/page2)
      - 説明
        - GiveWell.org（ギブウェル）という、慈善団体の評価に取り組んでいる団体
 
@@ -7751,7 +7751,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
        - [https://webbigdata.jp/post-11973/](https://webbigdata.jp/post-11973/)
        - [https://cloud.watch.impress.co.jp/docs/news/1116199.html](https://cloud.watch.impress.co.jp/docs/news/1116199.html)
        - [https://www.jstage.jst.go.jp/article/jnlp/28/3/28_907/\_pdf/-char/ja](https://www.jstage.jst.go.jp/article/jnlp/28/3/28_907/_pdf/-char/ja)
-       - [https://zenn.dev/mnao46/articles/20240406-lyrics-sentiment-analytices](https://zenn.dev/mnao46/articles/20240406-lyrics-sentiment-analytices)
+       - [https://zenn.dev/mnao46/articles/20240406-lyrics-sentiment-analytices（アーカイブ）](https://web.archive.org/web/20250622120938/https://zenn.dev/mnao46/articles/20240406-lyrics-sentiment-analytices)
        - [https://zenn.dev/mizuiro\_\_sakura/articles/4226070bdd6309](https://zenn.dev/mizuiro__sakura/articles/4226070bdd6309)
        - [https://www.cloud-contactcenter.jp/blog/sentiment-analysis-in-business.html](https://www.cloud-contactcenter.jp/blog/sentiment-analysis-in-business.html)
        - [https://zenn.dev/tableau_misaki/articles/01a750badd8d5d](https://zenn.dev/tableau_misaki/articles/01a750badd8d5d)
@@ -7998,7 +7998,6 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
          - あわただしい観光スポットに遭遇すると、あなたの不安が心拍数を徐々に高めていく。その変化を検知したヘルスケアアプリは、もう一度あなたの気分を登録するよう促す
        - ヘルスケアアプリのユーザーは、PHQ-9 スクリーニングツール（うつ病リスクに関する質問票）と GAD-7 スクリーニングツール（不安障害リスクに関する質問票）を 24 時間利用できるようになった
        - 「自動感情日誌」になる
-       - PHQ-9 スクリーニングツール（うつ病リスクに関する質問票）と GAD-7 スクリーニングツール（不安障害リスクに関する質問票）
        - iOS の「ヘルスケア」アプリの「感情と気分を記録」「心の状態」機能で、その日の感情と気分を記録するように、毎日の気分を報告して、データ提供する
        - ヘルスケアのデータ取得ができる API がある。HealthKit
        - HealthKit は iPhone と Apple Watch によって収集されたヘルスデータ（心拍数や睡眠 etc.）とフィットネスデータ（ランニングや水泳 etc.）の読み書きを行うための API を提供しています
@@ -8231,7 +8230,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 86.  うつ病治療 VR 製品
      - 参考
-       - [https://techable.jp/archives/177646](https://techable.jp/archives/177646)
+       - [https://techable.jp/archives/177646（アーカイブ）](https://web.archive.org/web/20240419084720/https://techable.jp/archives/177646)
        - [ニュース原文はこちら](https://prtimes.jp/main/html/rd/p/000000014.000033812.html)
        - [BiPSEE ホームページはこちら](https://bipsee.co.jp/)
        - [Meiji Seika ファルマ ホームページはこちら](https://www.meiji-seika-pharma.co.jp/)
@@ -8244,7 +8243,6 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 87.  ミキワメウェルビーイング
      - 参考
        - [社員の適性見える化 SaaS「ミキワメ」](https://thebridge.jp/2022/12/leading-mark-jpy760m-round-funding)
-       - [https://thebridge.jp/2022/12/leading-mark-jpy760m-round-funding](https://thebridge.jp/2022/12/leading-mark-jpy760m-round-funding)
      - 説明
        - 2020 年 4 月にローンチした「ミキワメ適性検査」は、10 分間のアンケートに答えるだけで自社社員の性格特徴を見える化できる
        - 同社ではミキワメ適性検査を活用し、社員の心の**幸福度**を可視化・改善する「ミキワメウェルビーイング」を展開している
@@ -8433,7 +8431,6 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
      - 参考
        - [新卒の思考力を見極めるワークサンプルテスト「Worksamples」](https://thebridge.jp/2022/09/mpweeklynews_hrport-cyberagentcapital-insight)
-       - [https://thebridge.jp/2022/09/mpweeklynews_hrport-cyberagentcapital-insight](https://thebridge.jp/2022/09/mpweeklynews_hrport-cyberagentcapital-insight)
      - 説明
        - サービス概要：「ワークサンプルテスト」は、選考時の評価と実際の現場の評価の相関が高い手法として、海外で注目されている手法です
 
@@ -8465,7 +8462,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 113. パルスアイ
 
      - 参考
-       - [https://techable.jp/archives/185582](https://techable.jp/archives/185582)
+       - [https://techable.jp/archives/185582（アーカイブ）](https://web.archive.org/web/20240422054551/https://techable.jp/archives/185582)
      - 説明
        - 最短 1 クリックで厚労省準拠のストレスチェックを開始。組織診断サービス「パルスアイ」に新機能
        - 株式会社ジャンプスタートパートナーズが提供する「PULSE AI（パルスアイ）」は、従業員の本音を把握し退職リスクを可視化する組織診断サービス
@@ -8521,7 +8518,6 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
      - 参考
        - [ヘッドセットで正確な ADHD 診断を支援する「Dot Mind Unlocked」](https://thebridge.jp/2022/06/collision-2022-pitch-final)
-       - [https://thebridge.jp/2022/06/collision-2022-pitch-final](https://thebridge.jp/2022/06/collision-2022-pitch-final)
      - 説明
        - ヘッドセットを使って正確かつ迅速な ADHD（注意欠如・多動症）診断を支援する「Dot Mind Unlocked」
 
@@ -8546,7 +8542,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
      - 参考
        - [https://www.emotech-lab.co.jp/business/](https://www.emotech-lab.co.jp/business/)
-       - [https://techable.jp/archives/181285](https://techable.jp/archives/181285)
+       - [https://techable.jp/archives/181285（アーカイブ）](https://web.archive.org/web/20240806020227/https://techable.jp/archives/181285)
      - 説明
        - 株式会社エモテック・ラボは、感情 AI とオンライン面談によって社員のココロを可視化する心理的安全性組織診断「ESHA（イーエスエイチエー）」を提供している
        - 「ESHA」は、社員ひとりひとりのマインドを“機微力（人の気持ちを察する力）”に基づいてタイプ別に診断し、現在のココロの在り方を心理的安全性と不快指数の両面から測る診断ツールです
@@ -8572,7 +8568,6 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
      - 参考
        - [「幸せ」を追求するのはいいことなのか？──『ハッピークラシー――「幸せ」願望に支配される日常』](https://huyukiitoichi.hatenadiary.jp/entry/2022/11/14/080000)
        - [https://huyukiitoichi.hatenadiary.jp/entry/2022/11/14/080000#f-e4aef989](https://huyukiitoichi.hatenadiary.jp/entry/2022/11/14/080000#f-e4aef989)
-       - [https://huyukiitoichi.hatenadiary.jp/entry/2022/11/14/080000](https://huyukiitoichi.hatenadiary.jp/entry/2022/11/14/080000)
      - 説明
        - 心理科学はすでに「幸福」であるとはどのような状態なのかを定義し、人がより幸せな人生を送るために役立ついくつかの要素も発見している。ポジティブ心理学創設以降、幸せは曖昧な概念ではなく、誰もが追求し測定可能な目標となった
        - そもそも幸福は客観的に評価可能なのか、という問題がある。アンケート調査や尺度には数多くの種類がある。オックスフォード幸せ調査、人生満足感尺度、経験サンプリング法、一日再現法など。これらを用いて心理学者と経済学者は幸せには客観的な基軸があると主張したが[\*1](https://huyukiitoichi.hatenadiary.jp/entry/2022/11/14/080000#f-e4aef989)、これにはいまだに疑問が残る
@@ -8801,7 +8796,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
         - [https://twitter.com/AIBoom_net/status/1631489834283061251](https://twitter.com/AIBoom_net/status/1631489834283061251)
       - 説明
         - 発話から「疲労」を検出 深層学習で最大 92％
-        - 声に含まれる周波数や速度などの特徴から、人の疲れを予測できることが示唆された。深層学習アプローチを用いることにより、高精度で検出できるとのこと。中国の南通大学研究者らによる報告
+        - 声に含まれる周波数や速度などの特徴から、人の疲れを予測できることが示唆された。深層学習アプローチを用いることにより、高精度で検出できるとのこと。中国の南通理工学院の研究者らによる報告
 
 154.  主観的 QOL 計測
       - 参考
@@ -8896,7 +8891,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 164.  CyberneX
       - 参考
         - [https://prtimes.jp/main/html/rd/p/000000012.000086789.html](https://prtimes.jp/main/html/rd/p/000000012.000086789.html)
-        - [https://techable.jp/archives/200126](https://techable.jp/archives/200126)
+        - [https://techable.jp/archives/200126（アーカイブ）](https://web.archive.org/web/20240619222806/https://techable.jp/archives/200126)
       - 説明
         - イヤホン型脳波計でリラックス度を可視化
         - 株式会社 CyberneX（以下、CyberneX）はリラックス度を脳波から定量的に可視化し、比較できる「α Relax Analyzer」を提供している
@@ -8906,7 +8901,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 165.  腸内細菌
       - 参考
         - [https://prtimes.jp/main/html/rd/p/000001021.000017666.html](https://prtimes.jp/main/html/rd/p/000001021.000017666.html)
-        - [https://techable.jp/archives/200166](https://techable.jp/archives/200166)
+        - [https://techable.jp/archives/200166（アーカイブ）](https://web.archive.org/web/20241112082803/https://techable.jp/archives/200166)
       - 説明
         - ファンケルが、腸内細菌が心理社会的ストレスに対する脆弱性と関連している可能性があり、腸内環境を整えることがストレス対策につながるという結果を公表しました
         - また、今回の研究成果は、うつ病などの精神疾患を含むストレス関連疾患の早期発見や、腸内環境へのアプローチによる日常的なストレスの緩和、さらにはストレス関連疾患予防の貢献につながると考えられるといいます
@@ -8989,7 +8984,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 174.  光学式心拍センサー
       - 参考
-        - [https://techable.jp/archives/220874](https://techable.jp/archives/220874)
+        - [https://techable.jp/archives/220874（アーカイブ）](https://web.archive.org/web/20240919200206/https://techable.jp/archives/220874)
       - 説明
         - 感情の算出の参考にしたい
         - Polar Electro（本社：フィンランド、設立：1977 年、以下「ポラール」）は、1982 年に世界初とされるワイヤレス式心拍計モニター装置を開発した、心拍計測・分析のスペシャリストだ
