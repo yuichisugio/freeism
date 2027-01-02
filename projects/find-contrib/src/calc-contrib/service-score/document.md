@@ -9,7 +9,7 @@
 ## 必要なもの
 
 - Node.js 22.23以上、メモリ4GB
-- `src/infra/service-ranking`で取り込んだ`service-ranking.db`
+- Cloudflareのアカウント
 
 元データには非商用に限るものがあるため、結果も非商用でだけ使う。人に配るときは、出典（Cloudflare Radar、CrUX、DuckDuckGo Tracker Radar）を書き、CC BY-NC-SA 4.0と同じ条件にする。
 
@@ -17,19 +17,16 @@
 
 コマンドは、`projects/find-contrib`で動かす。
 
-1. 元データを、1つのフォルダにそろえる。
+1. Cloudflareの[APIトークン](https://dash.cloudflare.com/profile/api-tokens)を作る。カスタムトークンで、権限を`アカウント`、`Radar`、`読み取り`の1つだけにする。
 
-   | ファイル                     | 入手先                                                                                                                                                           |
-   | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-   | `radar/ranking_top_{数}.csv` | Cloudflare Radarの200から1,000,000までの12の区切り。ログインした`cf`で、`cf radar datasets get ranking_top_1000`のように1つずつ取る。見出しは`domain`の1列とする |
-   | `crux_{YYYYMM}.csv.gz`       | [crux-top-lists](https://github.com/zakird/crux-top-lists)の`data/global/{YYYYMM}.csv.gz`                                                                        |
-   | `public_suffix_list.dat`     | [Public Suffix List](https://publicsuffix.org/list/public_suffix_list.dat)                                                                                       |
-   | `domain_owner.json`          | `{"google.com": "Google LLC"}`のような、ドメインと所有会社の対応。[Tracker Radar](https://github.com/duckduckgo/tracker-radar)から会社の名前を抜き出す           |
-
-2. 取り込む。約7秒かかる。
+2. トークンを環境変数に入れてから、取得する。入力した文字は画面に出ない。取得は1分かからない。
 
    ```shell
-   node src/infra/service-ranking/import.ts --month 2026-11 --input {元データのフォルダ}
+   read -rs CLOUDFLARE_API_TOKEN && export CLOUDFLARE_API_TOKEN
+   ```
+
+   ```shell
+   node src/infra/service-ranking/fetch.ts --month 2026-11
    ```
 
 3. 点を付ける。約5秒かかる。
@@ -38,7 +35,20 @@
    node src/calc-contrib/service-score/main.ts --month 2026-11
    ```
 
-`--month`は、CrUXの月とする。
+`--month`は、CrUXの月とする。Radarは、その月の末日までに終わった、最新の週のものを使う。
+
+集めてあるファイルを使うときは、2の代わりに取り込む。トークンは要らない。
+
+```shell
+node src/infra/service-ranking/import.ts --month 2026-11 --input {元データのフォルダ}
+```
+
+| ファイル                     | 内容                                                                              |
+| ---------------------------- | --------------------------------------------------------------------------------- |
+| `radar/ranking_top_{数}.csv` | Cloudflare Radarの、200から1,000,000までの12の区切り。見出しは`domain`の1列とする |
+| `crux_{YYYYMM}.csv.gz`       | [crux-top-lists](https://github.com/zakird/crux-top-lists)の月ごとのファイル      |
+| `public_suffix_list.dat`     | [Public Suffix List](https://publicsuffix.org/list/public_suffix_list.dat)        |
+| `domain_owner.json`          | `{"google.com": "Google LLC"}`のような、ドメインと所有会社の対応                  |
 
 ## 式
 

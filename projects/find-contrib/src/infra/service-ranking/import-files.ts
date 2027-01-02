@@ -16,26 +16,17 @@ import { MISSING_TOLERANCE } from "../common/import.ts";
 import { parseSuffixes, registrableDomain } from "./suffixes.ts";
 
 /** Radarのファイルの区切り。大きい区切りは、小さい区切りのドメインを含む。 */
-const RADAR_BUCKETS = [
+export const RADAR_BUCKETS = [
   200, 500, 1_000, 2_000, 5_000, 10_000, 20_000, 50_000, 100_000, 200_000, 500_000, 1_000_000,
 ];
 
 /** 元データのフォルダの中の、ファイルの場所を返す。 */
-function inputPaths(input: string, month: string, radarBuckets: number[]) {
-  const paths = {
-    suffixes: join(input, "public_suffix_list.dat"),
-    owners: join(input, "domain_owner.json"),
-    crux: join(input, `crux_${month.replace("-", "")}.csv.gz`),
-    radar: radarBuckets.map((bucket) => join(input, `radar/ranking_top_${bucket}.csv`)),
-  };
-  const missing = Object.values(paths)
-    .flat()
-    .filter((path) => !existsSync(path));
-  if (missing.length > 0) {
-    throw new CommandError(`元データがありません: ${missing.join("、")}`);
-  }
-  return paths;
-}
+export const sourcePaths = (input: string, month: string, radarBuckets: number[]) => ({
+  suffixes: join(input, "public_suffix_list.dat"),
+  owners: join(input, "domain_owner.json"),
+  crux: join(input, `crux_${month.replace("-", "")}.csv.gz`),
+  radar: radarBuckets.map((bucket) => join(input, `radar/ranking_top_${bucket}.csv`)),
+});
 
 /**
  * Radarのドメインごとの、いちばん小さい区切りと、サフィックスの行を読む。
@@ -99,7 +90,13 @@ export async function importRanking({
   /** Radarのファイルの区切り。テストで小さくする。 */
   radarBuckets?: number[];
 }): Promise<number> {
-  const paths = inputPaths(input, month, radarBuckets);
+  const paths = sourcePaths(input, month, radarBuckets);
+  const missing = Object.values(paths)
+    .flat()
+    .filter((path) => !existsSync(path));
+  if (missing.length > 0) {
+    throw new CommandError(`元データがありません: ${missing.join("、")}`);
+  }
   const rules = parseSuffixes(await readFile(paths.suffixes, "utf8"));
   const owners = new Map<string, string>(
     Object.entries(JSON.parse(await readFile(paths.owners, "utf8"))),

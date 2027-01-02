@@ -109,10 +109,10 @@ describe("importRanking", () => {
 });
 
 describe("readDomains", () => {
-  it("取り込んでいない月なら、取り込みのコマンドを示す", async () => {
+  it("取得していない月なら、取得のコマンドを示す", async () => {
     await importAndRead("month", [first]);
     expect(() => readDomains(join(directory, "month.db"), "2026-10")).toThrow(
-      /2026-10[^]*node src\/infra\/service-ranking\/import\.ts --month 2026-10/,
+      /2026-10[^]*node src\/infra\/service-ranking\/fetch\.ts --month 2026-10/,
     );
   });
 });

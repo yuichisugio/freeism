@@ -70,10 +70,10 @@ node src/infra/openalex/fetch.ts --all
 node src/calc-contrib/paper-openalex/main.ts --all
 ```
 
-Estimate the users of the top one million services and score them. [service-score](../src/calc-contrib/service-score/document.md) (Japanese) explains how to prepare the source files.
+Estimate the users of the top one million services and score them. Fetching needs the environment variable `CLOUDFLARE_API_TOKEN`. [service-score](../src/calc-contrib/service-score/document.md) (Japanese) explains how to get one.
 
 ```shell
-node src/infra/service-ranking/import.ts --month 2026-11 --input {folder of the source files}
+node src/infra/service-ranking/fetch.ts --month 2026-11
 node src/calc-contrib/service-score/main.ts --month 2026-11
 ```
 

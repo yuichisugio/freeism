@@ -323,7 +323,7 @@ src/
 - 1つの単位だけが続けて失敗するときは、飛ばしてほかの単位を読む。最後に失敗した単位を表示して、エラーで終わり、回は終わったことにしない。5つの単位が続けて失敗したら、その場で止まる。
 - 1件ずつ読む取得で404が返ったら、見られないものとして記録し、その単位を終える。1件だけ非公開になったものが、全体を止めないようにするため。Zennの記事1件とユーザーのプロフィールの取得は、非公開の記事と凍結されたユーザーに403が返るため、403も同じに扱う。
 - User-Agentは`find-contrib/0.3`とする。
-- トークンは、環境変数（`GITHUB_TOKEN`、`QIITA_TOKEN`、`DEV_TO_API_KEY`、`STACK_EXCHANGE_KEY`、`OPENCOLLECTIVE_TOKEN`）で渡す。必要なものがなければ、始める前にエラーで終わる。
+- トークンは、環境変数（`GITHUB_TOKEN`、`QIITA_TOKEN`、`DEV_TO_API_KEY`、`STACK_EXCHANGE_KEY`、`OPENCOLLECTIVE_TOKEN`、`CLOUDFLARE_API_TOKEN`）で渡す。必要なものがなければ、始める前にエラーで終わる。
 
 `--target`を付けた取得は、次の範囲を読む。
 
@@ -721,8 +721,19 @@ node src/infra/openalex/fetch.ts --all
 | [Tracker Radar](https://github.com/duckduckgo/tracker-radar) | ドメインの所有会社                                  |               | CC BY-NC-SA 4.0（非商用、同じ条件） |
 | [Public Suffix List](https://publicsuffix.org)               | `co.jp`のような、ドメインの区切り                   |               | MPL 2.0                             |
 
-- 元データは、利用者が1つのフォルダにそろえ、`import.ts`で月ごとに取り込む。Radarの取得に、利用者のCloudflareのアカウントが要るため。
-- 月は、CrUXの月とする。Radarは、取り込むときの最新の週のものを使う。
+- `fetch.ts`が、4つの元データを取得し、`src/infra/service-ranking/results/source/{月}/`に置いてから、データベースに入れる。もう一度動かすと、すべてを取得し直す。
+
+  | 元データ           | 取得元                                                                                                                                                                                                                    |
+  | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | Cloudflare Radar   | APIの[`/radar/datasets/{alias}`](https://developers.cloudflare.com/api/resources/radar/subresources/datasets/methods/get/)。一覧から、月の末日までに終わった最新の週を選び、200から1,000,000までの12の区切りを1つずつ読む |
+  | CrUX               | GitHubの`zakird/crux-top-lists`の、月ごとのファイル                                                                                                                                                                       |
+  | Tracker Radar      | GitHubの`duckduckgo/tracker-radar`の`domain_map.json`。ドメインと会社の名前（`entityName`）だけを残す                                                                                                                     |
+  | Public Suffix List | 公式サイトの一覧                                                                                                                                                                                                          |
+
+- Radarの取得には、環境変数の`CLOUDFLARE_API_TOKEN`が要る。権限は、アカウントの`Radar`の読み取りだけでよい。トークンは、CloudflareのAPIにだけ送る。状態コードが400か403なら、値か権限の誤りとみなして、取り直さずに止まる。
+- 月は、CrUXの月とする。Radarも月末に合わせるため、あとで取得し直しても、同じ週のものになる。Tracker RadarとPublic Suffix Listは、いつも最新のものを使う。
+- CrUXの月のファイルがまだ公開されていなければ、その旨を表示して止まる。
+- 置いたファイルか、別に集めたファイルは、`import.ts`で取り込める。
 - `www.example.co.jp`と`shop.example.co.jp`は、登録できる単位の`example.co.jp`にまとめ、いちばんよい区切りを残す。
 - Radarは、`ne.jp`のようなサフィックスの全体を1行にまとめることがある。この行は、サービスではなくサフィックスとして保存する。
 - Radarのファイルのドメインの数が、区切りより1%を超えて少なければ、取得に失敗したファイルとみなして、取り込まずに止まる。
@@ -730,7 +741,8 @@ node src/infra/openalex/fetch.ts --all
 - 元データと、それから作った結果は、非商用でだけ使い、gitに入れない。
 
 ```shell
-node src/infra/service-ranking/import.ts --month 2026-11 --input {元データのフォルダ}
+node src/infra/service-ranking/fetch.ts --month 2026-11
+node src/infra/service-ranking/import.ts --month 2026-11 --input {元データのフォルダ}   # 集めたファイルから入れるとき
 ```
 
 ### クラウド環境での全件取得
@@ -1527,7 +1539,7 @@ TypeScriptのファイルと`node:sqlite`は、Node.js 22.23.1、24.14.1、24.18
 
 ### サービスの点の測定
 
-2027-01-02に、Radarの2026-12-21からの週と、CrUXの2026年11月の一覧で動かした。
+2027-01-02に、Radarの2026-12-21からの週と、CrUXの2026年11月の一覧を、`import.ts`で取り込んで動かした。
 
 | 測ったもの                 | 結果                                                           |
 | -------------------------- | -------------------------------------------------------------- |
@@ -1544,6 +1556,12 @@ TypeScriptのファイルと`node:sqlite`は、Node.js 22.23.1、24.14.1、24.18
 - 公表された数は、推定の約6倍（中央値）だった。10件は10倍を超え、最大はWeChatの約180倍だった。
 - 登録者が7,400万人のPayPayは、約65万人と推定された。
 - 33件は有名なサービスに偏るため、全体の誤差は分からない。
+
+Radarを、`fetch.ts`が選ぶ2026-11-23からの週に変えて比べた。
+
+- 1,530,712ドメインで、点の付いたサービスの数は同じ765,604件だった。
+- 両方の一覧にある886,128件のうち、点が10点より大きく動いたのは555件だった。
+- 元データの変動が大きいものがある。`tailscale.com`は、12月の週では上位500位以内、11月の週では100万位の外で、点は79.9から7.6になった。
 
 ## 見送るサービス
 

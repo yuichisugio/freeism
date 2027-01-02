@@ -68,10 +68,10 @@ node src/infra/openalex/fetch.ts --all
 node src/calc-contrib/paper-openalex/main.ts --all
 ```
 
-世界のサービスの利用者数と点を、100万位まで出す。元データのそろえ方は、[サービスの点](src/calc-contrib/service-score/document.md)に書く。
+世界のサービスの利用者数と点を、100万位まで出す。取得には、環境変数の`CLOUDFLARE_API_TOKEN`が要る。用意のしかたは、[サービスの点](src/calc-contrib/service-score/document.md)に書く。
 
 ```shell
-node src/infra/service-ranking/import.ts --month 2026-11 --input {元データのフォルダ}
+node src/infra/service-ranking/fetch.ts --month 2026-11
 node src/calc-contrib/service-score/main.ts --month 2026-11
 ```
 

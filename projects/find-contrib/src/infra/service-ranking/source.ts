@@ -23,10 +23,10 @@ export type Domain = {
 
 /**
  * monthのドメインを、名前の順に返す。
- * 取り込んでいなければ、取り込みのコマンドを示すエラーを投げる。
+ * 取得していなければ、取得のコマンドを示すエラーを投げる。
  */
 export function readDomains(database: string, month: string): Domain[] {
-  const command = `node src/infra/service-ranking/import.ts --month ${month} --input {元データのフォルダ}`;
+  const command = `node src/infra/service-ranking/fetch.ts --month ${month}`;
   const db = readDatabase(database, command);
   try {
     const rows = db
@@ -36,7 +36,7 @@ export function readDomains(database: string, month: string): Domain[] {
       )
       .all(month) as (Omit<Domain, "isSuffix"> & { isSuffix: number })[];
     if (rows.length === 0) {
-      throw new CommandError(`${month}の順位がありません。\n先に取り込んでください: ${command}`);
+      throw new CommandError(`${month}の順位がありません。\n先に取得してください: ${command}`);
     }
     return rows.map((row) => ({ ...row, isSuffix: row.isSuffix === 1 }));
   } finally {
