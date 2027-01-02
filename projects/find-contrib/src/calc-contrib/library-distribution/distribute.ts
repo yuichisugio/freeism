@@ -1,10 +1,10 @@
 /**
  * ライブラリの点を、本体と依存先に分ける。
  *
- * @see ../../docs/specification/v0.3/main.ja.md 「ライブラリの点」
+ * @see ../../../docs/specification/v0.3/main.ja.md 「ライブラリの点」
  * @see ./distribute.test.ts
  */
-import type { Dependency } from "../infra/github-dependencies/source.ts";
+import type { Dependency } from "../../infra/github-dependencies/source.ts";
 import config from "./config.json" with { type: "json" };
 
 export type Weights = {

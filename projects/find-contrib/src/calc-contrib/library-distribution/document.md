@@ -1,8 +1,8 @@
-# software-dependencies
+# library-distribution
 
 ## 概要
 
-- `github-oss-contrib`が付けたライブラリの点を、本体と、直接使っているライブラリに分ける。
+- `library-score`が付けたライブラリの点を、本体と、直接使っているライブラリに分ける。
 - 重みを変えた計算は、データベースだけを読むため、通信せずにやり直せる。
 
 ## 必要なもの
@@ -10,7 +10,7 @@
 - Node.js 22.23以上
 - 環境変数の`GITHUB_TOKEN`。依存の取得に使う。権限は要らない。`gh`を使っていれば、`export GITHUB_TOKEN=$(gh auth token)`で渡せる
 - `src/infra/github-dependencies`で取得した`github-dependencies.db`
-- `src/github-oss-contrib`が出した`result.json`
+- `src/calc-contrib/library-score`が出した`result.json`
 
 ## 使い方
 
@@ -19,16 +19,16 @@
    ```shell
    node src/infra/github-dependencies/fetch.ts --target target.json
    node src/infra/package-registry/fetch.ts --month 2026-11 --target target.json
-   node src/github-oss-contrib/main.ts --month 2026-11 --target target.json
+   node src/calc-contrib/library-score/main.ts --month 2026-11 --target target.json
    ```
 
 2. 分ける。
 
    ```shell
-   node src/software-dependencies/main.ts --points src/github-oss-contrib/results/{実行日時}/result.json --weights weights.json
+   node src/calc-contrib/library-distribution/main.ts --points src/calc-contrib/library-score/results/{実行日時}/result.json --weights weights.json
    ```
 
-- `--points {ファイル}`：`github-oss-contrib`の`result.json`。必須。
+- `--points {ファイル}`：`library-score`の`result.json`。必須。
 - `--weights {ファイル}`：重み。省くと、本体に半分を残し、依存先を同じ重みにする。
 
 取得は、今の月に読んだリポジトリを読み直さない。`--refresh YYYY-MM-DD`を付けると、その日付より前に読んだものを読み直す。

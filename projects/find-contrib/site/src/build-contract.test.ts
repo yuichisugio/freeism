@@ -161,7 +161,7 @@ describe("計算方法", () => {
   });
 
   it("ライブラリの点の表に、すべての管理ツールの基準値を出す", () => {
-    const rows = tableAfter("github-oss-contrib");
+    const rows = tableAfter("library-score");
     expect(rows.map(({ cells }) => Number(cells.at(-1)))).toEqual(
       Object.values(libraryConfig.downloads.baselines),
     );

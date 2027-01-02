@@ -1,10 +1,10 @@
 /**
  * distribution.csvを作る。
  *
- * @see ../../docs/specification/v0.3/main.ja.md 「ライブラリの点」
+ * @see ../../../docs/specification/v0.3/main.ja.md 「ライブラリの点」
  * @see ./csv.test.ts
  */
-import { textField } from "../infra/common/csv.ts";
+import { textField } from "../../infra/common/csv.ts";
 import type { Row } from "./distribute.ts";
 
 /**

@@ -4,15 +4,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vite-plus/test";
 
-import { openDatabase, upsert } from "../infra/common/database.ts";
-import { target } from "../infra/common/testing.ts";
+import { openDatabase, upsert } from "../../infra/common/database.ts";
+import { target } from "../../infra/common/testing.ts";
 import { evaluateLibrary } from "./evaluate.ts";
 
 const directory = mkdtempSync(join(tmpdir(), "find-contrib-library-"));
 const database = join(directory, "package-registry.db");
 afterAll(() => rmSync(directory, { recursive: true }));
 
-const db = openDatabase(database, new URL("../infra/package-registry/schema.sql", import.meta.url));
+const db = openDatabase(
+  database,
+  new URL("../../infra/package-registry/schema.sql", import.meta.url),
+);
 for (const [name, month, downloads, basis] of [
   ["npm:hono", "2026-11", 1_000_000, "month"],
   ["npm:hono", "2026-10", 5, "month"],

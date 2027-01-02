@@ -1,10 +1,10 @@
-# GitHub OSS Contribution
+# library-score
 
 ## 概要
 
 - ライブラリそのものに、月のダウンロード数とスター数で点を付ける
 - 人の点とは足さない。同じ活動を、`code-github`と二重に数えるため
-- 点を依存先へ分けるのは、`src/software-dependencies`
+- 点を依存先へ分けるのは、`src/calc-contrib/library-distribution`
 
 ## 必要なもの
 
@@ -33,7 +33,7 @@
 3. 点を付ける。
 
    ```shell
-   node src/github-oss-contrib/main.ts --month 2026-11 --target target.json
+   node src/calc-contrib/library-score/main.ts --month 2026-11 --target target.json
    ```
 
 - `--month YYYY-MM`：評価する月。UTCで区切り、終わった月だけを指定できる。

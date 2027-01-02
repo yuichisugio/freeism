@@ -74,7 +74,7 @@
         "ja": "計算する",
         "en": "Calculate"
       },
-      "command": "node src/github-oss-contrib/main.ts --month 2026-11 --target target.json"
+      "command": "node src/calc-contrib/library-score/main.ts --month 2026-11 --target target.json"
     }
   ],
   "rules": [

@@ -9,10 +9,8 @@ import { siteScripts, type Script } from "./scripts.ts";
 const packageRoot = fileURLToPath(new URL("../../../", import.meta.url));
 /** script.jsonを置いたフォルダの、src/からのパス。 */
 const folders = (
-  await Array.fromAsync(glob("{*,calc-contrib/*}/script.json", { cwd: join(packageRoot, "src") }))
+  await Array.fromAsync(glob("calc-contrib/*/script.json", { cwd: join(packageRoot, "src") }))
 ).map((path) => dirname(path));
-/** 共通の式で採点する評価のフォルダ。 */
-const evaluations = folders.filter((folder) => folder.startsWith("calc-contrib/"));
 
 const text = { ja: expect.stringMatching(/./), en: expect.stringMatching(/^[^ぁ-んァ-ヶ一-龠]+$/) };
 
@@ -31,6 +29,9 @@ const numbersIn = (config: object): string[] =>
 const readScript = async (folder: string) =>
   JSON.parse(await readFile(join(packageRoot, "src", folder, "script.json"), "utf8")) as Script;
 
+/** 人の貢献に、共通の式で点を付ける評価のフォルダ。 */
+const evaluations = folders.filter((folder) => !folder.startsWith("calc-contrib/library-"));
+
 describe("script.json", () => {
   it("算出する13のスクリプトを置く", async () => {
     const kinds = await Promise.all(
@@ -45,12 +46,12 @@ describe("script.json", () => {
       "calc-contrib/article-zenn": "score",
       "calc-contrib/code-github": "score",
       "calc-contrib/extension-chrome-web-store": "score",
+      "calc-contrib/library-distribution": "score",
+      "calc-contrib/library-score": "score",
       "calc-contrib/sponsor-github": "score",
       "calc-contrib/sponsor-open-collective": "score",
       "calc-contrib/translation-github": "score",
       "calc-contrib/vulnerability-github": "score",
-      "github-oss-contrib": "score",
-      "software-dependencies": "score",
     });
   });
 

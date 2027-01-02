@@ -1,8 +1,8 @@
 /**
  * ライブラリに点を付けるコマンド。
- * node src/github-oss-contrib/main.ts --month 2026-11 --target target.json
+ * node src/calc-contrib/library-score/main.ts --month 2026-11 --target target.json
  *
- * @see ../../docs/specification/v0.3/main.ja.md 「ライブラリの点」
+ * @see ../../../docs/specification/v0.3/main.ja.md 「ライブラリの点」
  * @see ./evaluate.test.ts
  */
 import { mkdir, writeFile } from "node:fs/promises";
@@ -10,11 +10,11 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
-import { CommandError, runCommand } from "../infra/common/command.ts";
-import { databasePath } from "../infra/common/database.ts";
-import { parsePeriod } from "../infra/common/period.ts";
-import { readTarget } from "../infra/common/target.ts";
-import { readRepositories } from "../infra/github-dependencies/source.ts";
+import { CommandError, runCommand } from "../../infra/common/command.ts";
+import { databasePath } from "../../infra/common/database.ts";
+import { parsePeriod } from "../../infra/common/period.ts";
+import { readTarget } from "../../infra/common/target.ts";
+import { readRepositories } from "../../infra/github-dependencies/source.ts";
 import { evaluateLibrary } from "./evaluate.ts";
 
 await runCommand(async () => {

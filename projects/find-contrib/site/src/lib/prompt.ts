@@ -10,7 +10,7 @@ export const commonSteps: Script["steps"] = [
   { name: { ja: "フォルダを開く", en: "Open the folder" }, command: "cd freeism/projects/find-contrib" },
   { name: { ja: "道具を入れる", en: "Install the tools" }, command: "brew install node gh" },
   { name: { ja: "ログインする", en: "Log in" }, command: "gh auth login" },
-  { name: { ja: "スクリプトを選ぶ", en: "Choose a script" }, command: "ls src src/calc-contrib" },
+  { name: { ja: "スクリプトを選ぶ", en: "Choose a script" }, command: "ls src/calc-contrib" },
 ];
 
 /**
