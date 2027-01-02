@@ -18,8 +18,8 @@
 
 ```shell
 pnpm install
-node src/infra/openalex/fetch.ts --all            # 約45分（20ファイルからの見込み）
-node src/calc-contrib/paper-openalex/main.ts --all   # 約30分（見込み）
+node src/infra/openalex/fetch.ts --all            # 約40分
+node src/calc-contrib/paper-openalex/main.ts --all   # 約55分
 ```
 
 - 取得は、いつ止めても、同じコマンドで続きから読む。
@@ -85,3 +85,4 @@ PageRank               = 0.15 + 0.85 × Σ(引用元のPageRank ÷ 引用元の�
 - 著者の点で、人の採用や評価を決めない。同じ人のIDが分かれていたり、別の人が1つのIDにまとまっていたりするため。
 - 年の新しい論文は、引用が集まる前なので、順位が大きく動く。
 - 自己引用は除いていない。
+- 引用の件数が、内容の割に多すぎる論文がある。例えば、2017年の小さな臨床試験（`W2607031541`）に29,507件の引用が付いている。OpenAlexが参考文献を別の論文に結び付けた誤りと思われる。上位の論文は、中身も見て確かめる
