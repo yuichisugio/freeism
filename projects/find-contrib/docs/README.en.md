@@ -19,13 +19,14 @@ The specifications are written in Japanese.
 `src/infra/` fetches the data, and `src/calc-contrib/` scores it.
 Each folder inside `src/infra/` and `src/calc-contrib/` is one fetcher or one evaluation.
 
-| Folder                                   | Role                                                               | Status                                                                                                                                                                                                                                |
-| ---------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/infra/`                             | Fetches service data into SQLite                                   | Supports Zenn, Qiita and dev.to articles, their Hatena Bookmark counts, Stack Overflow, Open Collective, the Chrome Web Store, GitHub, GitHub Sponsors and 13 package registries                                                      |
-| `src/calc-contrib/`                      | Calculates contribution scores from the fetched data               | Supports 19 kinds of GitHub activities, vulnerability reports, translations, GitHub Sponsors, Zenn, Qiita and dev.to articles, Stack Overflow answers, Open Collective donations and admins, Chrome extensions, and combining results |
-| `src/calc-contrib/library-score/`        | Scores a library itself                                            | Supports 13 package registries and GitHub stars                                                                                                                                                                                       |
-| `src/calc-contrib/library-distribution/` | Divides the score of a library among the libraries it depends on   | Supports the GitHub dependency graph. Weights can be changed in JSON                                                                                                                                                                  |
-| `site/`                                  | Website that shows how the scripts calculate, with example results | Covers the eleven evaluations of people and the two library calculations                                                                                                                                                              |
+| Folder                                   | Role                                                                | Status                                                                                                                                                                                                                                |
+| ---------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/infra/`                             | Fetches service data into SQLite                                    | Supports Zenn, Qiita and dev.to articles, their Hatena Bookmark counts, Stack Overflow, Open Collective, the Chrome Web Store, GitHub, GitHub Sponsors, 13 package registries and OpenAlex                                            |
+| `src/calc-contrib/`                      | Calculates contribution scores from the fetched data                | Supports 19 kinds of GitHub activities, vulnerability reports, translations, GitHub Sponsors, Zenn, Qiita and dev.to articles, Stack Overflow answers, Open Collective donations and admins, Chrome extensions, and combining results |
+| `src/calc-contrib/library-score/`        | Scores a library itself                                             | Supports 13 package registries and GitHub stars                                                                                                                                                                                       |
+| `src/calc-contrib/library-distribution/` | Divides the score of a library among the libraries it depends on    | Supports the GitHub dependency graph. Weights can be changed in JSON                                                                                                                                                                  |
+| `src/calc-contrib/paper-openalex/`       | Calculates the influence of the world’s papers from their citations | Supports the whole public snapshot of OpenAlex                                                                                                                                                                                        |
+| `site/`                                  | Website that shows how the scripts calculate, with example results  | Covers the eleven evaluations of people and the two library calculations                                                                                                                                                              |
 
 For the eleven evaluations of people and the two library calculations in `src/calc-contrib/`, `script.json` in each folder holds its name, evaluation axis, required tools, steps and a summary of the formula.
 
@@ -58,6 +59,14 @@ node src/infra/github-dependencies/fetch.ts --target target.json
 node src/infra/package-registry/fetch.ts --month 2026-11 --target target.json
 node src/calc-contrib/library-score/main.ts --month 2026-11 --target target.json
 node src/calc-contrib/library-distribution/main.ts --points src/calc-contrib/library-score/results/{timestamp}/result.json --weights weights.json
+```
+
+Calculate the influence of the world’s papers. Fetching and calculating everything takes an estimated one to two hours.
+
+```shell
+pnpm install
+node src/infra/openalex/fetch.ts --all
+node src/calc-contrib/paper-openalex/main.ts --all
 ```
 
 [Infra](../src/infra/document.md) (Japanese) describes how to fetch data for the other evaluations, import CSV files fetched earlier, and refresh the numbers.

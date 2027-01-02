@@ -1,0 +1,17 @@
+{
+  "damping": 0.85,
+  "yearlyDecay": 0.7722,
+  "tolerance": 0.0000001,
+  "firstYear": 1900,
+  "citingTypes": [
+    "article",
+    "conference-paper",
+    "review",
+    "preprint",
+    "book",
+    "book-chapter",
+    "dissertation"
+  ],
+  "scoredTypes": ["article", "conference-paper", "review"],
+  "authors": { "minAge": 3, "alphabeticalFields": [20, 26] }
+}

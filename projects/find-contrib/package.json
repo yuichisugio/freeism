@@ -12,6 +12,9 @@
     "site:deploy:staging": "pnpm run site:build && vp build --config site/staging/vite.config.ts --mode staging && cf deploy --prebuilt --mode staging --no-provision",
     "site:deploy:production": "pnpm run site:build && cf deploy site/dist --mode production --no-provision"
   },
+  "dependencies": {
+    "hyparquet": "1.35.3"
+  },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
     "@cloudflare/vite-plugin": "2.2.2",

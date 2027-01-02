@@ -222,6 +222,13 @@ describe("間隔と応答の扱い", () => {
     expect(body?.toString()).toBe("abc");
   });
 
+  it("本文の一部だけを、位置を指定して読む", async () => {
+    const { client, inits } = setup([reply("bcd", 206)]);
+    expect(Buffer.from(await client.range(url, 1, 4)).toString()).toBe("bcd");
+    expect(inits[0]!.headers).toMatchObject({ Range: "bytes=1-3" });
+    await expect(setup([reply("bc", 206)]).client.range(url, 1, 4)).rejects.toThrow(FetchError);
+  });
+
   it("goneに含めた状態コードは、再試行せずundefinedを返す", async () => {
     expect(await setup([reply("", 404)]).client.json(url)).toBeUndefined();
     expect(await setup([reply("", 403)]).client.json(url, [403, 404])).toBeUndefined();
