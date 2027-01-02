@@ -200,7 +200,7 @@ Here is a brief explanation of the benefits of freeism.
 1. **Alignment of incentives between demanders and suppliers**
    - In **capitalism**, suppliers aim to sell at high prices, while demanders aim to buy at low prices.<br>In **freeism**, suppliers aim to sell at low prices, and demanders aim to buy at low prices.<br>↓<br>**In freeism, incentives are aligned.**<br>
    - In capitalism, there are actions that benefit customers, but there is also an incentive to "sell at high prices," which goes against customers' interests.<br>↓<br>**freeism can solve that.**
-2. **Business models that cannot work under capitalism become possible, and a mechanism without cost burdens**
+2. **Business models that cannot work under capitalism become possible (a mechanism without cost burdens)**
    - Rewards for suppliers are determined not by "**whether beneficiaries have the ability to pay**," but by "**whether they contribute to an evaluation axis**"
    - In **capitalism**, the ability of those who enjoy a good or service, or of third parties, to pay fees is essential.<br>In **freeism**, even without the ability to pay fees, rewards can be obtained by contributing to each evaluation axis
      - Capitalism
@@ -224,7 +224,7 @@ Here is a brief explanation of the benefits of freeism.
        - Increase in Fediverse-like services
    - Optimization
      - A society optimized not only for maximizing profit under capitalism, but also for various indicators
-     - Various indicators are optimized through the "evaluation-axis mechanism"
+     - Through the "evaluation-axis mechanism," society is optimized for various indicators
      - Incentive design can be created more flexibly than under capitalism
    - Efficiency
      - Through marketization, increased competition, and optimization, society becomes more efficient
@@ -388,7 +388,7 @@ After `1.` through `4.`, repeat `5.` through `16.`.
      - Examples of evaluation axes: speed of security response, maintaining backward compatibility, carefulness in handling issues, health of the community, and so on
   2. Providing skills and surplus resources in local communities
      - Activities with limited people or goods, such as DIY consultation, PC troubleshooting, administrative work for neighborhood associations or NPOs, repair or lending of items, and so on
-     - Examples of evaluation axes: participation in watch activities, cooperation in waste reduction, familiarity with disaster contact networks, and so on
+     - Examples of evaluation axes: participation in activities to watch over community members, cooperation in waste reduction, familiarity with disaster contact networks, and so on
   3. Free publication in education, culture, and creative fields
      - Free publication of lecture materials, tutorial videos, recordings of performances or readings, illustration assets, and so on
      - Priority access to "supply limited physically or in time," such as correction slots, Q&A slots, workshop seats, and hand delivery of printed materials, by purchasing priority rights with evaluation-axis points
@@ -629,7 +629,7 @@ This section explains the mechanisms that compose freeism.<br>
     - Examples of being related: working together, one's research results being referenced, adapting something, creating and selling using parts made by another company, and so on
 
 23. **Contribution-detection mechanism**
-    - A mechanism that investigates and detects whether Mr. B was related to Mr. A's contribution when Mr. A contributed
+    - A mechanism that investigates and detects whether anyone was related to Mr. A's contribution when Mr. A contributed
 
 24. **General laws**
     - The idea of using evaluation by evaluation axes as law
@@ -683,7 +683,7 @@ This section explains the mechanisms that compose freeism.<br>
        - However, by listing, uses for evaluation-axis points increase and one contributes to development of that evaluation-axis ecosystem, so it is better to grant extra points on top of ordinary points
        - By preparing places to use points, an incentive structure to earn points can be created
     2. **A mechanism that evaluates evaluators' labor as contribution**
-       - Evaluators' incentive to grow an evaluation axis as an ecosystem is to increase evaluation from the ecosystem through evaluating and increase situations in which held points can be used
+       - Evaluators have two incentives to grow an evaluation axis as an ecosystem: to be evaluated by the ecosystem for their work of evaluating, and to increase the situations in which they can use the points they hold
     3. **Labor without listing**
 
 32. **freeism selection rate**
@@ -806,7 +806,7 @@ Details of the main ones are explained in the following paragraphs.
 - Large ideological divisions disappear
 - Because the evaluation-axis mechanism separates people by ideology, large debates with divided opinions become unnecessary
 - Hiding defamation and hiding opposing opinions
-- Relief of responsibility and provider stress toward free services
+- The sense of responsibility for free services, and the stress on those who provide them, are eased
 - Discrimination can be reduced
 - A society where recipients alter content can be created
 - Conflict disappears
@@ -938,7 +938,7 @@ Benefits related to openness and sharing are explained in a little more detail b
 
 23. **Compensation can be given even for failure**
     - Through the "contribution-detection mechanism," even if one fails, what was gained in the process can be opened and compensation can be obtained by being referenced
-    - If someone avoids failure cases or reuses them to succeed, they are contributing to that success
+    - If someone succeeds by avoiding or reusing failure cases, the person who failed is also contributing to that success
     - The successful side also builds strategy based on failure cases, and trials of those who failed contribute to others' success
 
 24. **A "competitive monopolistic market" can be created**
@@ -956,7 +956,7 @@ Benefits related to openness and sharing are explained in a little more detail b
     - When decline in well-being is found, data analysis is performed to investigate causes, but people who do not provide data necessary for cause identification receive negative evaluation as increasing analysts' work, and as a result more people open data
 
 27. **Information asymmetry decreases**
-    - Furthermore, if "reducing information asymmetry" is set as an evaluation axis, less inefficient economy remains
+    - Furthermore, if "reducing information asymmetry" is also set as an evaluation axis, even more economic inefficiency disappears
     - Automobile sales, real estate sales
 
 28. **Open data increases**
@@ -996,7 +996,7 @@ Benefits related to reduction are explained in a little more detail below.
      1. **Through "society that opens and shares," active information sharing reduces time and cost of accumulating know-how, and prices fall**
      2. **Through the "right to non-interference," not needing to deal with entrenched interests makes prices fall**
      3. **Because rational decision-making becomes easier, correct decisions for greater efficiency are more likely, and prices fall**
-     4. **Through the "contribution-detection mechanism," advice that was efficient but unrewarded and therefore not given is proposed, and prices fall**
+     4. **Through the "contribution-detection mechanism," advice that would improve efficiency but has not been given because it earns no reward also comes to be offered, and prices fall**
      5. **Through competition among evaluation-axis clusters, more optimal support measures and rule-making reduce necessary costs**
      6. **Prices fall because added value is not attached**
         - freeism points are used only to obtain "the right to purchase preferentially," so added value is not attached, and even if an additional price arises, it covers only the cost
@@ -1021,8 +1021,7 @@ Benefits related to reduction are explained in a little more detail below.
         - Correcting inequality by adjusting usable point amounts through the "quota mechanism"
         - If incentives are placed to deliver to everyone without monopolizing while contributing to evaluation axes, even with large inequality, everyone can obtain benefits without redistribution
         - Through mechanisms such as incentives for active information sharing, even with large inequality, overall prices fall and a high standard of living can be achieved on a low budget
-          - Price decline chains easily
-            - When prices fall, prices of provision using cheaper goods and services as materials also fall more easily
+          - When prices fall, prices of provision using cheaper goods and services as materials also fall more easily
      2. **Role of obtaining tax revenue**
         - In freeism, evaluation-axis points need only be issued without taking from anyone, so this becomes unnecessary
         - Examples: libraries, water supply, pensions, medical care, roads, education, police, firefighting, defense, and so on
@@ -1142,7 +1141,7 @@ Benefits related to improving social mechanisms for a better society are explain
     - Basically, raising the price does not increase the supplier's reward, so there is no benefit to price gouging
 
 17. **There are no upper or lower limits on rewards**
-    - There are no upper or lower limits on rewards to service providers, and under capitalism upper limits on rewards may arise from customers' ability to pay, but because payment is unnecessary, rewards can rise and fall according to demand and supply
+    - There are no upper or lower limits on rewards to service providers. Under capitalism, customers' ability to pay can put an upper limit on rewards, but in freeism payment is unnecessary, so rewards can rise and fall according to demand and supply
 
 18. **Excessive price-cutting competition and gradual impoverishment decrease**
     - Because customers do not need to bear costs, gradual impoverishment from price competition disappears
@@ -1212,14 +1211,14 @@ Benefits related to improving social mechanisms for a better society are explain
 
 33. **Abolition of systems that require people to apply for support**
     - Under capitalism, insurance and so on require application and claims, but insurers have incentives to make people forget because insurers benefit when claims are not made
-    - In freeism, because achieving consumers' evaluation axes earns one more compensation, teaching as much as possible and full automation of service enjoyment advance
+    - In freeism, because providers also earn compensation by achieving consumers' evaluation axes as fully as possible, they come to inform consumers as much as possible, and receiving services becomes fully automated
 
 34. **An "X to earn" mechanism can be created**
     - If one tries to create a learn-to-earn mechanism, learning has positive externalities, so one can earn by learning
 
 35. **Cartels do not occur**
     - Even without institutions monitoring and suppressing, cartels occur less than under capitalism
-    - Even if supply is suppressed or fees are raised, businesses lose unless they contribute to evaluation axes
+    - This is because even if businesses restrict supply or raise fees, they do not contribute to evaluation axes and only lose out
       - Raising fees does not benefit companies (projects) at all
       - Companies (projects) obtain compensation not from evaluation-axis points consumers use, but when they move quantity of provision and evaluation-axis indices in good directions
 
@@ -1247,13 +1246,13 @@ Benefits related to improving social mechanisms for a better society are explain
     - "Monopoly"
       - Through increased interoperability, even if each provides separately, the whole looks as if one monopolizes, so that state looks monopolistic but disadvantages of monopoly as market failure can be resolved
       - Even if monopolizing, rewards cannot be obtained unless contributing to evaluation axes
-      - Because everything becomes open source, disadvantages of monopoly are also resolved to that extent
+      - Because everything becomes open source, that alone resolves the disadvantages of monopoly to some extent
       - One can immediately migrate to other evaluation-axis mechanisms, and with service interoperability, monopoly problems disappear entirely
     - "Information asymmetry"
       - Problems decrease by opening information as much as possible
       - We want to eliminate bait properties in real estate and so on
     - "Public goods"
-      - If goods are non-excludable goods that everyone can obtain freely, create a mechanism that rewards people who provide public goods without using evaluation-axis points
+      - If goods are non-excludable and everyone can obtain them freely, create a mechanism that rewards the people who provide the public goods without demanders having to use evaluation-axis points
       - Goods with non-excludability and non-rivalry, or either
       - If a state is created in which someone can benefit, even people who do not pay can use the goods in the same way
       - As a result free-riding occurs, supply becomes insufficient, and beneficial public goods are hard to emerge
@@ -1290,7 +1289,7 @@ Benefits related to improving social mechanisms for a better society are explain
     - Because data on actions and sharing status is needed to obtain evaluation-axis points, DX toward contribution calculation advances easily
 
 48. **Exploitation decreases**
-    - Subcontractor profit comes not from client reward but from evaluation-axis points from the freeism app, so one is not asked at low prices by clients
+    - Subcontractors' profit comes not from the client's payment but from evaluation-axis points from the freeism app, so clients do not ask them to work at low prices either
     - Furthermore, if unreasonable deadline shortening and so on are made public, clients are denounced, are less likely to be regarded as contributing to evaluation axes, and rewards decrease, so unreasonable requests decrease easily
 
 49. **Behavior can be steered**
@@ -1335,7 +1334,7 @@ Benefits related to improving social mechanisms for a better society are explain
 
 57. **Problem of additional tasks given only for finishing early**
     - Even if work is finished early, burden may increase while salary does not rise
-    - Or one may be pressed to lower payment because work was finished early
+    - Or one may be pressed to accept lower payment because work was finished early
     - We want to reduce such distortions and shift toward a society that actively desires efficiency
     - In freeism, evaluation axes can judge, and indicators emphasizing outcomes over work time can be designed easily
     - Because there is no upper limit on rewards and demanders do not pay money, one is less likely to be told "cheap because fast"
@@ -1363,7 +1362,7 @@ Benefits related to improving social mechanisms for a better society are explain
     - That eases conditions where lemon markets easily arise
 
 63. **Working hours decrease**
-    - Under capitalism, even when productivity rises for profit, additional work is given accordingly and long hours beyond 8 hours are often forced
+    - Under capitalism, even when productivity rises, additional work is given accordingly for the sake of profit, and people are often forced to work long hours exceeding 8 hours
     - In freeism, through the evaluation axis "improvement of work environment," if well-being falls with fewer than 3 days off per week or work beyond 6 hours per day, design can shift toward not making people work beyond that
 
 64. **freeism becomes optimizationism for stated goals**
@@ -1379,7 +1378,7 @@ Benefits related to reducing opportunities to feel negative emotions and living 
       - Examples: "A gathering of people who want to promote science and technology," "A gathering of people who want to favor the elderly"
    2. Even if indifferent to others' actions, the idea of not wanting interference with oneself becomes easier to realize than today
       - Example: Regardless of elderly driving itself, it becomes easier to separate so they do not drive within one's living area
-   3. We want to avoid needing compromise solutions among people in conflict
+   3. There is no longer any need to prepare compromise solutions between people in conflict
       - When people with different ideologies live in the same class or town, conflict arises easily and solutions tend toward half-hearted compromise
       - We want to enable separate living through separation of residence
    4. **Live in different places**
@@ -1683,7 +1682,7 @@ The disadvantages and concerns summarized so far are explained in detail below.
 - Conclusion
   - In the long term, because the person who guided receives part of the reward earned by the guided person, it becomes greatly positive, so the problem is unlikely
 
-**Disclose held points?**
+**Disclose held points on the freeism app?**
 
 - Concern
   - Are point amounts held by each person disclosed?
@@ -1704,7 +1703,7 @@ The disadvantages and concerns summarized so far are explained in detail below.
 - **Choice to conceal the entire Points profile**
   - In addition to holding display per evaluation axis, **full profile concealment** is possible at account level—**not appearing in list search and not showing existence even on direct URL access** (e.g., conceal with response similar to not found)
 
-**Problem of not increasing interoperability and monopolizing**
+**Problem of monopolizing instead of increasing interoperability**
 
 - Concern
   - If each shares and creates goods and services to satisfy demand to the limit, incentive arises to develop everything as one's own service and lock in, where they previously cooperated
@@ -1794,17 +1793,17 @@ The disadvantages and concerns summarized so far are explained in detail below.
   - Even if how much original work was referenced cannot be determined, if it is similar, treat it as a reference and grant points
   - Similarity investigation methods are used differently depending on medium investigated
 
-**Is reporting of tasks without listing necessary?**
+**Is task reporting necessary for goods that are not listed?**
 
 - Concern
-  - Is reporting of tasks without listing necessary
+  - Is task reporting necessary for goods that are not listed?
   - For tasks registered on the freeism app,
     - (1) Is it better to be able to register all tasks performed by suppliers?
     - or
     - (2) Only when listing is necessary?
 
 - Conclusion
-  1. Task reporting for goods without listing is unnecessary
+  1. Task reporting is unnecessary for goods that are not listed
   2. In the first place, a design that registers all performed tasks is not realistic
      - So the mechanism should work even without saving them
 
@@ -1828,7 +1827,7 @@ The disadvantages and concerns summarized so far are explained in detail below.
 - Examples
   1. Firefighting
      - Concern
-       - In firefighting, when there is no work, judged as not contributing. But necessary when needed. How should reward be paid in that case?
+       - In firefighting, when there is no work, it is judged as not contributing. But it is essential in an emergency. How should reward be paid in that case?
      - Conclusion
        - "Reduction in occurrence count" and "improvement in response speed"
   2. Preventive medicine
@@ -1871,7 +1870,7 @@ The disadvantages and concerns summarized so far are explained in detail below.
 - Comparison by mechanism
   - Capitalism
     - In capitalism, paying reward (currency) is compensation (evaluation) for what one received
-    - Because it is a mechanism where compensation is paid by people who received services, currency exchange is necessary
+    - Because it is a mechanism where compensation is paid by people who received services, exchange using currency is necessary
   - freeism
     - In freeism, reward is paid by third parties who are evaluation axes
 
@@ -1881,7 +1880,7 @@ The disadvantages and concerns summarized so far are explained in detail below.
     2. Per evaluation axis
 
 - Reasons to prepare wide choices
-  1. In freeism specifications, we do not want to increase preconditions for making freeism work as much as possible in advance
+  1. In the freeism specifications, we want to avoid, as far as possible, adding preconditions in advance for making freeism work
      - Through various decisions and competition per evaluation axis, we want to enable searching for better mechanisms, so we do not design with few choices in advance
        - If design cannot work unless monetary role is prevented, because using points monetarily benefits personal interest, people who commit wrongdoing to give points a currency-like role at any cost will appear
          - So, make specifications freely selectable from the start and have competition by strategy per evaluation axis
@@ -1892,7 +1891,7 @@ The disadvantages and concerns summarized so far are explained in detail below.
 
 - Merits of making points transferable and giving them a currency-like role
   1. Making point compatibility easier
-     - (1) Points can be exchanged with others like exchange rates
+     - (1) Points can be exchanged for other kinds of points, as in foreign exchange
      - Even when made non-transferable, (2) by multiple evaluation axes evaluating one work, multiple points can be obtained, avoiding problem of obtaining only one kind of evaluation-axis points
      - By making points transferable, means to obtain multiple evaluation-axis points from one task can be increased besides the method above
      - (1) is exchange and (2) is doubling method, so both are necessary
@@ -1972,7 +1971,7 @@ The disadvantages and concerns summarized so far are explained in detail below.
 
 - Conclusion
   - If evaluators do not evaluate correctly, suppliers move to other evaluation axes
-    - As a result, value of points one holds falls easily, so incentives can be designed toward appropriate evaluation
+    - As a result, the value of the points the evaluators themselves hold tends to fall, which gives them an incentive to evaluate appropriately
   - For that, mechanism is needed where people holding many points can become evaluators preferentially
   - Same kind of mechanism as blockchain PoS
 
@@ -2077,11 +2076,11 @@ The disadvantages and concerns summarized so far are explained in detail below.
 
 - Causes of dissatisfaction
   1. Distrust of earning methods accompanied by fraud and unfairness easily worsens impression of currency itself
-  2. Or envy in scenes where competition results are grasped as correlation with ability
+  2. Envy in situations where competition results are seen as reflecting ability or talent
 
 - Conclusion
   1. In freeism, people doing good acts obtain points and gain priority rights, so dissatisfaction is less likely?
-  2. Method to resolve opposing opinions to selling priority rights from envy may be only making society where satisfaction rises from abundance of goods so envy does not arise?
+  2. Perhaps the only way to resolve envy-driven opposition to selling priority rights is to create a society where goods are so abundant that satisfaction rises and envy does not arise?
 
 **How to beat capitalism**
 
@@ -2108,7 +2107,7 @@ The disadvantages and concerns summarized so far are explained in detail below.
 
 1. **Because points can be obtained by good acts, criticism of selling goods decreases and purchase becomes possible**
    - In freeism, people doing good acts obtain many points and use those points to gain priority rights, so dissatisfaction should be less likely
-   - Money has a bad image because people earning money through fraud and unfair methods exist
+   - Under capitalism, money has a bad image because some people earn it through fraud or in ways that feel unfair
      - So there were cases where making goods purchasable with money was ethically unacceptable
      - In freeism, if good acts are evaluated and reward can be obtained, goods that did not appear on the market until now will appear
 2. **Acts of envy toward people with funds to obtain goods preferentially become negative evaluation and criticism decreases**
@@ -2352,7 +2351,7 @@ The [Accounts v0.1 specification](https://github.com/yuichisugio/freeism/blob/ma
 The [Accounts v0.1 specification](https://github.com/yuichisugio/freeism/blob/main/projects/accounts-web-app/docs/specification/v0.1/main.ja.md) defines external account registration, ownership verification, changes to account linkage, disclosure settings, and contributor matching.
 Client services such as Points use Accounts information according to that specification.
 
-**Methods**
+**Methods of Proof**
 
 1. **OIDC authentication**
    - Login authentication, Sign in with [provider]
@@ -2490,7 +2489,7 @@ Client services such as Points use Accounts information according to that specif
 - **Examples**
   1. **Bluesky**
      - Bluesky uses an approach of "if you want `example.com` as your handle (@example.com), put this TXT in DNS." Specifically, put your DID in a TXT record named `_atproto`. ([Bluesky](https://bsky.social/about/blog/4-28-2023-domain-handle-tutorial))
-     - Bluesky checks DNS and decides "the person with this DID can operate this domain = they are the principal of @example.com"
+     - Bluesky checks DNS and decides "the person with this DID can operate this domain = they are the owner of @example.com"
   2. Google Search Console uses exactly this idea, verifying ownership through multiple methods such as meta tags and (as one option) DNS. ([Google Help](https://support.google.com/webmasters/answer/9008080?hl=en))
   3. Google's site/domain verification presents multiple methods including DNS TXT, CNAME, HTML, and so on. ([Google Help](https://support.google.com/webmasters/answer/9008080?hl=en), [Google for Developers](https://developers.google.com/site-verification/v1/getting_started))
   4. GitHub organization domain verification (TXT record). ([GitHub Docs](https://docs.github.com/organizations/managing-organization-settings/verifying-or-approving-a-domain-for-your-organization))
@@ -2612,7 +2611,7 @@ Client services such as Points use Accounts information according to that specif
 - Explanation
   - The basic method of freeism
   - For each piece of work, evaluate it on all evaluation axes respectively and grant points for each evaluation axis
-  - Under capitalism, one company is generally evaluated with one evaluation metric and receives one currency as reward; in freeism, one piece of work is evaluated with multiple evaluation metrics, and points for each evaluation metric can be obtained as reward
+  - Under capitalism, people are generally evaluated with one evaluation metric at one company and receive one currency as reward; in freeism, one piece of work is evaluated with multiple evaluation metrics, and points for each evaluation metric can be obtained as reward
 
 - Advantages
   1. One piece of work can be evaluated from multiple value perspectives
@@ -2644,7 +2643,7 @@ Client services such as Points use Accounts information according to that specif
 - Use cases
   1. When one wants to use different evaluation-axis points
 
-- **How to calculate exchange-ratio coefficients**
+- **Examples of how to calculate exchange-ratio coefficients**
   1. **Cosine similarity of vectors**
      - When one wants to exchange B points to obtain A points, the exchange ratio is determined using, as a coefficient, the "cosine similarity between 'the evaluation direction of evaluation axis B' and 'the evaluation direction of evaluation axis A'" set by evaluation axis A
        - Cosine similarity takes a value in the range from -1 to 1
@@ -2662,19 +2661,16 @@ Client services such as Points use Accounts information according to that specif
 
 - Explanation
   - A mechanism in which an evaluation axis calculates similarity with another evaluation axis and substitutes task evaluation based on that similarity
-  - This assumes a situation in which evaluation axis C is fully occupied and cannot sufficiently evaluate task B
-  - Similarity between the evaluation directions of A and C is calculated in advance for evaluation axis C
-  - Multiply "evaluation result of task B by evaluation axis A" by "similarity between A and C calculated in advance," and evaluation axis C indirectly evaluates task B
-  - By using the mechanism above, points of both "evaluation axis A" and "evaluation axis C" can be obtained
-    - Other "compatibility mechanisms" such as "exchange at a specified exchange ratio" are `exchange`, so they yield points on only one side. With the "mechanism to substitute contribution evaluation," points on both sides can be obtained
+  - Other "compatibility mechanisms" such as "exchange at a specified exchange ratio" are `exchange`, so they yield points on only one side. With the "mechanism to substitute contribution evaluation," points on both sides can be obtained
 
-- Problems it can solve
+- Use cases and problems it can solve
   1. The problem that analyzing all tasks on all evaluation axes is difficult and evaluation cannot keep up
+     - Evaluation axis A has already evaluated task B. Meanwhile, evaluation axis C has a backlog of tasks and has not yet evaluated task B. In this case, evaluation axis C can calculate the similarity of its evaluation direction with that of evaluation axis A and indirectly evaluate task B
 
 - Necessity
   - As a premise of freeism, we want to realize a society in which all acts are evaluated on all evaluation axes
     - However, it is difficult for all evaluation axes to evaluate all acts
-    - Therefore, we want a mechanism that lets all evaluation axes, in effect, evaluate all acts by using similarity among evaluation axes at a larger scale
+    - Therefore, we want a mechanism that lets all evaluation axes, in effect, evaluate all acts by using similarity between more broadly defined evaluation axes
 
 - How to prevent hacks, cautions, and concerns
   1. Hack of underreporting
@@ -2711,7 +2707,7 @@ Client services such as Points use Accounts information according to that specif
           - Dividing by execution year-month seems just right
           - Dividing by execution year-month-day is too fine
           - Dividing by task is impossible because which tasks are evaluated differs by evaluation axis
-          - If year-month-day is used as the key, behavior may arise that concentrates point grants on execution date 1/25 by falsely recording as 1/25 the execution dates of multiple A evaluation-axis tasks actually performed on or before 1/24
+          - If year-month-day is used as the key, evaluation axis A may falsely record as 1/25 the execution dates of multiple tasks actually performed on or before 1/24, concentrating point grants on 1/25
             - That leads to a hack of choosing evaluation axis A mainly on 1/25
             - Evaluation axis A tries to gain popularity through that hack
             - To prevent that as well, use the year-month rather than the full date as the key, and choose either similarity or official evaluation for each month
@@ -2721,7 +2717,7 @@ Client services such as Points use Accounts information according to that specif
             - Official evaluation through 2025-12. Similarity for 2026-01 through 03
           - Contribution-degree uploads must include the `execution year-month`
             - Any number of evaluations can be added for the same year-month, and adjustments are made by adding the difference as a new evaluation
-          - For rewards on each evaluation axis, choose either similarity or official-evaluation points per year-month
+          - For rewards on each evaluation axis, choose per year-month either points based on similarity with one of the other evaluation axes or official-evaluation points
             - Have users record execution dates by UTC month
   3. Managing contribution degree per task is complex and burdensome
      - Explanation
@@ -2730,10 +2726,6 @@ Client services such as Points use Accounts information according to that specif
        1. Divide by task execution period
           - Instead of managing per task ID, calculate contribution degree in monthly units based on when the task was executed
           - Without period boundaries, points can be granted repeatedly for the same task
-
-- Use cases
-  1. Evaluation axis A has already evaluated task B. Meanwhile, evaluation axis C has a backlog of tasks and has not yet evaluated task B
-     - In this case, evaluation axis C can calculate similarity with evaluation axis A and indirectly evaluate task B
 
 - How to calculate similarity for the "mechanism to substitute contribution evaluation"
   1. Cosine similarity of vectors
@@ -2770,7 +2762,7 @@ Client services such as Points use Accounts information according to that specif
 
 - Negative balance and transfer
   - Even when holdings fall below zero due to negative evaluation and similar causes (negative ledger), rules may allow further subtraction (accumulation toward greater negativity)
-  - However, when in a negative-ledger state, **do not transfer points to others**
+  - However, the policy is that **points cannot be transferred to others** while in a negative-ledger state
 
 ### Purchase-Method Mechanism
 
@@ -2825,12 +2817,12 @@ Client services such as Points use Accounts information according to that specif
 
 #### Auction Requirements
 
-- **Positioning**
-  - Auction is one of the basic purchase methods when allocating limited goods through competition with evaluation-axis points
+- **Explanation**
+  - A purchase method that allocates limited goods through competition with evaluation-axis points
 
 - **Multi-unit**
   - Sales slots for multiple units and multiple people
-  - Allows setting multiple sales quantities per listing
+  - Allows the quantity for sale per listing to be set to more than one unit
 
 - **Conditions for selecting winning bidders**
   1.  For the same bid amount, prioritize earlier bid date and time (first come, first served)
@@ -2850,11 +2842,11 @@ Client services such as Points use Accounts information according to that specif
 - **Balance at bid time and at winning time**
   1.  At bid time, sufficient held points are not verified, and the bid amount is not locked (leaving room for points to arrive in the future)
   2.  Holdings are processed (consumed, deposited, and so on) only at winning confirmation
-  3.  If the payment amount cannot be met at winning confirmation, the bid rolls up to the next bidder
+  3.  If the payment amount cannot be met at winning confirmation, the win passes to the next-highest bidder
 
 - **Insufficient balance at winning time and trust records**
   1. No lock at bid time
-     - Insufficiency is verified only at winning confirmation; if insufficient, roll up
+     - Insufficiency is verified only at winning confirmation; if insufficient, the win passes to the next-highest bidder
   2. If one does not hold the payment amount, count insufficiency and non-performance counters similar to "blacklist behavior"
      - This applies only when operations or app automations count the situation where one's turn comes after winning confirmation but one does not hold the payment amount
 
@@ -2866,14 +2858,14 @@ Client services such as Points use Accounts information according to that specif
 - **Automatic bidding requirements**
   - A function in which participants set an upper limit on bid amount in advance, and the system bids automatically only when the current bid amount would drop them out of the winning slots
   - When dropped out of the winning slots, bid the minimum amount needed to get back into the winning slots, within the preset upper limit
-  - For automatic bidding as well, if holdings are insufficient at confirmation, treat it equivalently to roll-up, and such cases can also be recorded in trust records as above
+  - For automatic bidding as well, if holdings are insufficient at confirmation, the win passes to the next-highest bidder in the same way, and such cases are also recorded in the trust records as above
 
 - **Extensions to bidding methods**
   - For price determination when there are multiple winners, besides single-price, there are Pay-as-bid, VCG-type methods, and others
   - In freeism, evaluation axes are assumed to be able to choose the adopted method, and this will be implemented from freeism app v0.3 onward
 
 - **Time extension near the end**
-  - Required reason
+  - Why it is needed
     - Countermeasure against sniping
   - To suppress concentration of bids only at the end, products and evaluation axes may adopt rules such as **extending the end only when there is a new bid during the time band immediately before the end time**
   - As an example of reference specifications in the freeism app, the lister decides the remaining time that triggers an extension (seconds), the length of each extension (seconds), and the maximum number of extensions before the auction starts (values are decided per listing)
@@ -2897,7 +2889,7 @@ Client services such as Points use Accounts information according to that specif
        - Provide starting from people who meet more designated conditions
      - Example
        - Sell preferentially starting from people with more cumulative evaluation-axis points of the designated evaluation axis
-     - Required reason and use cases
+     - Why it is needed and use cases
        - When providing preferentially to consumers with many evaluation-axis points, the supplier tends to obtain larger distributed points through goods provision
        - That distributed amount is linked to the point-distribution mechanism via the contribution those consumers earned
        - Therefore, it is reasonable to view priority by the cumulative evaluation-axis points those people have earned
@@ -2961,7 +2953,7 @@ Client services such as Points use Accounts information according to that specif
 
 - Reasons for use
   - Many existing platforms are centered on legal tender, and there are few venues for reverse auctions using only evaluation-axis points
-  - In freeism, it fits well with design without beneficiary burden and can be used to let the market determine the level of reward to be paid in advance
+  - In freeism, it fits well with a design in which beneficiaries do not bear the cost, and can be used to let the market determine the level of reward to be paid in advance
 
 - How to receive reward (examples)
   1.  Point transfer accompanying winning from the buyer
@@ -3518,16 +3510,16 @@ evaluation-criteria-s -->|"3"| contributor-u
 
 2. **One perspective (KPI/goal) per evaluation axis**
    - Evaluation-axis design
-     1. Analyzing with one perspective (KPI/goal) per evaluation axis makes it easier to reuse evaluation toward evaluation axes with larger granularity
+     1. Analyzing with one perspective (KPI/goal) per evaluation axis makes it easier for evaluation axes with larger granularity to reuse the evaluations
      2. Evaluate all tasks with one perspective (goal/KPI/evaluation axis)
      3. The above design is not mandatory
 
    - Results obtained
      1. All tasks are evaluated on all evaluation axes, and there is no waste of all groups evaluating all tasks from scratch
-     2. Even with diverse combinations of evaluation axes, operation can suppress evaluation cost
+     2. Diverse combinations of evaluation axes can be used with little evaluation effort
         - We want to avoid different evaluation axes evaluating the same work from the same perspective
 
-   - Organization
+   - Summary
      - freeism document v2
        - A design in which evaluation axes mixing multiple perspectives evaluate all tasks per axis
          - Because each evaluation axis analyzes all tasks, the same analysis from the same perspective is executed as many times as there are evaluation axes, which is wasteful
@@ -3650,8 +3642,8 @@ evaluation-criteria-s -->|"3"| contributor-u
             - Changes proposed through platforms such as GitHub (pull requests), GitLab (merge requests), and Gerrit (change sets)
        7. Number of clones
        8. Number of forks
-       9. Total number of issue labels
-       10. Number of pull request labels
+       9. Total number of labels applied to issues
+       10. Number of labels applied to pull requests
        11. Total lines of code
            - Explanation
              - KLOC (Kilo Lines Of Code)
@@ -3727,9 +3719,9 @@ evaluation-criteria-s -->|"3"| contributor-u
        2. Issue completion rate
           - Explanation
             - Issue close rate
-       3. Creation-to-completion ratio
+       3. Completion-to-creation ratio
           - Explanation
-            - For each creation, the ratio of how many completions there are
+            - The number of completions per creation
             - In other words, an indicator of whether completions keep up with the number of issues and pull requests created
           - Reference
             - [https://chaoss.community/kb/metric-change-request-closure-ratio/](https://chaoss.community/kb/metric-change-request-closure-ratio/)
@@ -3848,7 +3840,7 @@ evaluation-criteria-s -->|"3"| contributor-u
 ##### "Development of the Entire OSS Industry" Package (Other than GitHub API)
 
 - Explanation
-  - When looking at contributions to the "development of the entire OSS industry," there are tasks that contribute to the "development of the entire OSS industry" even with data other than that obtainable via the GitHub API
+  - When looking at contributions to the "development of the entire OSS industry," there are also tasks that contribute to it but do not appear in the data obtainable via the GitHub API
   - Each item under `metrics` below becomes an evaluation axis
 
 - Metrics
@@ -3881,7 +3873,7 @@ evaluation-criteria-s -->|"3"| contributor-u
        - [https://dagstuhleas.github.io/SoftwareCreditRoles/doc/index-en.html](https://dagstuhleas.github.io/SoftwareCreditRoles/doc/index-en.html)
   8. `All Contributors`
      - Explanation
-       - A mechanism that manages and evaluates work other than what can be obtained via the GitHub API using the GitHub API
+       - A mechanism that uses the GitHub API to manage and evaluate work that cannot be obtained through the GitHub API
        - A specification for honoring "all contributions" in prominent places such as the README
        - Non-code work (planning, documentation, questions, translation, operations, and so on) is also made explicit with emoji contribution types
          1. Introducing `@all-contributors bot` (GitHub App) semi-automatically retrieves profiles from Issue/PR comments, updates the README, and creates a PR
@@ -3892,7 +3884,7 @@ evaluation-criteria-s -->|"3"| contributor-u
        - [https://allcontributors.org/](https://allcontributors.org/)
   9. `octohatrack`
      - Explanation
-       - A mechanism that manages and evaluates work other than what can be obtained via the GitHub API using the GitHub API
+       - A mechanism that uses the GitHub API to manage and evaluate work that cannot be obtained through the GitHub API
        - A CLI that generates a full contributor list including people involved in ways other than code for a specified repository
        - `pip install octohatrack` → `octohatrack owner/repo`
      - Reference
@@ -4262,11 +4254,11 @@ evaluation-criteria-s -->|"3"| contributor-u
     - Coordination such as registering in advance with identifiers like part numbers or proper names given by developers, and treating it as a reference when others register know-how and so on under the same name
     - If a registered name appears in one's own explanation, it is regarded as a reference
     - In addition, combine a mechanism that regards it as a reference if the content of know-how, technology, or ideas is similar even when names do not match
-  - Pass part of evaluation-axis points to developers/registrants according to the degree of use of each element
+  - Pass part of the referencing side's evaluation-axis points to the developers/registrants of each element according to its degree of use
   - Distribution is determined from the importance of elements; importance is obtained by measuring substitutability
 
 - **Third-party adjudication (when names differ)**
-  - In cases regarded as identical in content though the wording differs, first narrow down with **similarity of explanatory text**
+  - In cases that could be judged identical in content though the wording differs, first narrow down with **similarity of explanatory text**
   - Disputes of "very similar but no reference relationship" are judged by **third parties**
 
 - **Position in the freeism app (declaration similar to a patent)**
@@ -4344,7 +4336,7 @@ evaluation-criteria-s -->|"3"| contributor-u
   1. Used when executing the "contribution-detection mechanism" if "contribution to an evaluation axis, reference, or use as intermediate goods" is not explicitly disclosed as knowledge
 
 - Why the "similarity mechanism" is needed
-  - To grant contribution retroactively, information on what each contribution task referenced or used is indispensable
+  - To grant contribution by tracing back to what was referenced or used, information on what each contribution task referenced or used is indispensable
   - However, tools used are often unknown or reporting is often a hassle
   - Therefore, another route is needed to detect or infer tools and knowledge
 
@@ -4383,7 +4375,7 @@ evaluation-criteria-s -->|"3"| contributor-u
 
 - Explanation
   - When the "contribution-detection mechanism" detects a contribution, this mechanism calculates a reward amount for the "objects that contributed to the evaluation axis, were referenced, or were used" and grants the reward
-  - It traces back objects that were referenced and distributes rewards through the supply chain
+  - It traces back to all objects that were referenced and pays rewards along the supply chain
   - "Contribution reward" refers to the reward paid through the "contribution-reward mechanism"
 
 - Mechanisms for ensuring legitimacy
@@ -4451,7 +4443,7 @@ evaluation-criteria-s -->|"3"| contributor-u
 - **Concept of calculation**
   1.  When not using A, if the degree of contribution from contribution task B to goal C falls, A is necessary to B
       - Indispensability is calculated by how much the evaluation axis falls when that good is lost
-      - We want to evaluate work and tasks by how much they adversely affect the mechanism of that evaluation axis or an individual's evaluation axis, and how much trouble arises, when that work or task disappears
+      - We want to evaluate work and tasks by how much they adversely affect that evaluation-axis mechanism or an individual's evaluation axis, and how much trouble arises, when that work or task disappears
   2.  By comparing when A is used and when A is absent, "necessity (indispensability and complementarity)" can be investigated rather than "substitutability"
   3.  Compare with and without support measure A and see how much the numerical value of direct contribution B to the goal falls
   4.  When A disappears and B cannot achieve its purpose, A can be said to contribute to B
@@ -4472,7 +4464,7 @@ evaluation-criteria-s -->|"3"| contributor-u
     2. Calculate the "necessity (B)" of the good on the referenced or used side with the "necessity mechanism"
     3. Calculate the "point amount granted to the referenced or used side" as "A × B"
     4. Analyze the contribution degree to the good on the referenced or used side for each contributor
-    5. Reflect the product of "point amount granted to the referenced or used side (step 3)" and "necessity of contributors to that good (step 4)" in points
+    5. Grant points equal to the product of "point amount granted to the referenced or used side (step 3)" and "necessity of contributors to that good (step 4)"
        - When there is a "development of service A" evaluation axis, steps (2) and (4) need not be repeated; the evaluation result can be used directly as the service's contribution
   - Example
     - "A point amount on evaluation axis A received by React contributors when B, which uses React, contributes to evaluation axis A" =
@@ -4529,7 +4521,7 @@ evaluation-criteria-s -->|"3"| contributor-u
 - **Use top data analysts as "answers."**
   - Explanation
     - Analysis results for the same object by top participants in data-analysis competitions such as Kaggle are treated as having high legitimacy
-    - Until the verification of accuracy above is performed, closeness to other people's data analysis results is used as the criterion for deciding reward
+    - Until the accuracy verification above is performed, these results are used as the criterion for deciding rewards, based on how close other people's data analysis results are to them
     - Judgment is made by closeness between top people's data analysis results and the answers of ordinary data scientists who performed the data analysis to calculate evaluation-axis points
     - Whether to request analysis and answer calculation from top data scientists is completely random. Which data scientist is requested is also completely random
 
@@ -4543,12 +4535,12 @@ evaluation-criteria-s -->|"3"| contributor-u
    - Because evaluation starts from objects with advanced data publication, incentives arise to publish data early if one wants evaluation-axis points
 4. **Reference the slashing mechanism**
    - Prepare a mechanism to report when data analysis mistakes are found
-   - When a third party reports that analysis is wrong, prioritize confirmation. Give the reporter a share of the same amount as the fine imposed on the person performing wrong data analysis
+   - When a third party reports that analysis is wrong, prioritize confirmation. Give the reporter a reward equal to the fine imposed on the person performing wrong data analysis
    - When a third party discovers analysis that was not corrected because it was not picked up randomly even though the fact was already established by the trust calculation method above, correct it. Also pay reward to the reporter
    - In this way, third parties monitor for wrongdoing or mistakes, and if there is wrongdoing, a fine is imposed and that fine becomes the reporter's reward
 5. **Calculate contribution degree in the community one belongs to**
    - The idea that evaluation-axis points for a person can be calculated through the community or friendships to which that person belongs
-   - Have each person create multiple communities from which contribution is requested, or participate in multiple communities. Because each person seeks an environment with members who can earn evaluation-axis points more easily, they seek people smarter than themselves and try to join communities where smarter people gather
+   - Have each person create communities in which members are asked to contribute, or join such communities. Because each person seeks an environment with members who can earn more evaluation-axis points, they seek people smarter than themselves and try to join communities where smarter people gather
    - People who can join that community will likely be at the edge of the intelligence level they can join, so the community's standards rise step by step. By looking at that community, can each person's contribution degree be inferred to some extent?
    - As in Splatoon people try to raise rank as much as possible and rank indicates skill, in each community people try to join communities where higher intelligence gathers. The community one belongs to represents that person's intelligence and contribution degree
 6. **Impact degrees are summed**
@@ -4579,7 +4571,7 @@ evaluation-criteria-s -->|"3"| contributor-u
   - Distribution is executed automatically only when the user turns **automatic distribution on**
 
 - Flow of the "official-package mechanism"
-  1.  When good B contributes to evaluation axis A, if good B used good C as an intermediate good, part of evaluation-axis A points obtained by good B through the "contribution-reward mechanism" can also be received by good C
+  1.  When good B contributes to evaluation axis A, if good B used good C as an intermediate good, good C can also receive, through the "contribution-reward mechanism," part of the evaluation-axis A points that good B obtained
   2.  The "official-package mechanism" is used as the method to distribute points received by good C to parties who contributed to the existence of good C
       1. Evaluation-axis A points granted are distributed according to contribution degrees evaluated by evaluation axes composing the official package set by that good
 
@@ -4728,12 +4720,12 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
   2. Evaluation axes use it when they want to lower evaluation if substitutes exist, in order to have competition for more innovative goods and services
 
 - **Problems of the "substitutability mechanism"**
-  1.  When judged by whether substitution is possible, many competitors make non-contribution likely. On the other hand, even with competitors, if use continues and goals are achieved, it is contribution
+  1.  When judged by whether something can be substituted, it is counted as not contributing if there are many competitors. However, even with competitors, if the service is being used and goals are achieved, it is contributing
   2.  With "substitutability," if there are competitors, contribution degree falls
       - Even with competitors, one is still contributing to support for achieving that goal, so contribution degree should not be lowered
 
 - **Necessity of the "substitutability mechanism"**
-  1. Problem of not increasing interoperability and monopolizing
+  1. Problem of monopolizing instead of increasing interoperability
      - If each shares and creates goods and services and satisfies demand to the limit, incentive may arise to shift what they previously cooperated on to one's own service and lock in
      - By developing in-house what was previously provided by others and locking in, wasteful development arises
      - To prevent this, with the "substitutability mechanism," if a similar service already exists and the same kind is redeveloped, people in the same industry as a whole are prevented from obtaining evaluation-axis points
@@ -4749,7 +4741,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 - **What we want to achieve**
   1. By setting it so that even reinventing the wheel yields little reward, we want to increase people who get ahead by opening information and doing new development
   2. We want opening know-how to earn more than raising barriers to entry and monopolizing
-     - The way to earn the most evaluation-axis points is always to develop new technology and share that know-how
+     - The way to earn the most evaluation-axis points is to keep developing new technology and sharing that know-how
 
 - **How reward is decided when using the "substitutability mechanism"**
   - Reward is calculated as "substitutability value" × "degree of contribution to the evaluation axis"
@@ -4885,7 +4877,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 
 - Use cases
   1. Used when wanting to sell only to people who can make large contributions using the sold good
-     - Thereby, the seller obtains part of the reward from the amount the buyer earned
+     - Thereby, the seller obtains, as a reward, part of the amount the buyer earned
 
 ### freeism App Compatibility Mechanism
 
@@ -5090,7 +5082,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
     - Explanation
       - Evaluates on a per-task basis
     - Flow
-      1. The creator of the evaluation axis decides the reward to be distributed in advance to the person who completes the task and creates a Jira ticket
+      1. The creator of the evaluation axis decides in advance the reward to be distributed to the person who completes the task, and creates a Jira ticket
       2. Anyone can view the task and upload deliverables
       3. The task creator selects the submitter whose output is adopted and grants the reward
 13. Evaluation axis for calculating contribution through emoji
@@ -5327,7 +5319,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
      - Because people with differing opinions try to conform to the same rules in the same place, the result is half-baked and neither side is satisfied
      - Therefore, we want to create a state in which people with different ideologies live separately in different places under different rules
      - If they dislike it, they migrate to another community
-     - Groups optimized for each evaluation axis split people with different values respectively
+     - Through groups optimized for each evaluation axis, people are divided according to their different values
   2. Promote competition among nations
      - Competition to improve the quality of administrative services, politics, and law
      - If vested interests appear, we want to make it possible to fork the nation immediately and switch
@@ -5338,7 +5330,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 
 - **Panarchy**
   - To make rule design compete, create a mechanism by which one can belong to different nations on the same land
-  - Prepare mechanisms of multiple evaluation axes within the same land
+  - Prepare multiple evaluation-axis mechanisms within the same land
 
 #### Raising the Floor of Living Standards
 
@@ -5401,16 +5393,16 @@ A society in which everyone can live a highly satisfying life even if they stumb
 
 - **Problems with GDP**
   1. Actions outside the monetary economy are not included
-  2. If the focus shifts from prevention to treatment, GDP tends to grow greatly
+  2. Treatment makes GDP larger than prevention does
   3. GDP measures only what includes monetary exchange
      - It does not represent the real economy of assets such as air pollution, public safety, lifespan, and forest resources
   4. Even when negative externalities are addressed, they are added to GDP
   5. Unpaid labor is not included
-     - We want to leave room to incorporate into indicators good deeds such as housework, childcare, and unpaid labor not exchanged in markets
+     - We want to make it possible to also include housework, childcare, and good but unpaid work that are not currently exchanged in markets
 
 - **Problems with productivity**
   - Even when an added-value-based indicator appears stagnant, productivity may actually be rising as all kinds of costs fall
-  - If one pursues productivity indicators alone, numbers do not rise unless one buys even unnecessary goods
+  - If we pursue only productivity as it is currently measured, it cannot be raised unless people buy even unnecessary goods and services
   - Because of the IT industry, services can be enjoyed for free, so added-value figures do not increase, but convenience is increasing
 
 - **Real price**
@@ -5478,7 +5470,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
    - Live separately from people with differing opinions
 2. **Live in a separate community**
    - Do not impose one's own thinking on people whose thinking differs from one's own
-   - At present, exchange and discussion occur on the same SNS, but we want to move to a society with less interference
+   - At present, people interact and debate on the same SNS and so on, but we want a society in which they do not interfere with one another
    - We want communities with no internal diversity at all to coexist without interfering with each other, and as a result raise diversity in society as a whole
 3. **If the current community does not fit, migrate**
    - A society in which one moves to a community of ideology suited to oneself rather than fighting people of different ideology who are present there
@@ -5495,16 +5487,15 @@ A society in which everyone can live a highly satisfying life even if they stumb
      1. For each SNS app, join a server suited to the desired evaluation axis
      2. After joining, we want a state in which settings maximize contribution to that evaluation axis
 7. **Prevention of block economies and protectionism**
-   - Give negative evaluation as violating the "right to non-interference" evaluation axis when protectionism tries to interfere with the ideology of other nations
+   - Treat becoming protectionist as an attempt to interfere with the ideology of other nations, and give it a negative evaluation as violating the "right to non-interference" evaluation axis
 8. **A society in which interference is impossible**
-   - Create a mechanism by which people who want to prohibit things cannot interfere with mechanisms of other evaluation axes
+   - Create a mechanism by which people who want to prohibit things cannot interfere with other evaluation-axis mechanisms
 9. **Escaping a diversified society**
    - If you dislike something, alter it yourself rather than making the other person accommodate you
    - **A society where recipients alter content**. As described below, recipients rather than senders alter the content
    - A society where, like real-time translation, sentence endings, honorifics, and ways of speaking are altered in real time as you hear them
 10. **Because a diversified society feels suffocating, live separately**
-    - As diversification advances, accommodation and consideration are required in every situation
-    - You must live with anxiety about stepping on landmines, not knowing what to be considerate of and unable to keep up with understanding
+    - In today's diversified society, you have to accommodate and be considerate of everything, but you do not know what to be considerate of and cannot understand it all, so you have to live as if walking in the dark, where you might step on a landmine at any time
     - So we want people to be able to live separately, and to post without anxiety because their opinions are automatically hidden or altered on the other person's side when they do not suit that person
 11. **Preventing defamation**
     1. Hide defamation
@@ -5512,9 +5503,9 @@ A society in which everyone can live a highly satisfying life even if they stumb
 12. **How to decide criteria for hiding content**
     - Content judged by data analysis to have adverse impact above a certain level on an evaluation axis of the evaluation-axis mechanism side, or on an individual's evaluation axis, is automatically moved to hidden
     - Let people report content they want hidden with a single button, and if at least a certain number of people within an evaluation-axis mechanism report it, hide it or issue a warning
-    - If there are many reports after a warning is issued, move toward hiding
+    - If there are still many reports after a warning is issued, hide it
 13. **How to handle deepfakes**
-    - When troubling incidents occur with deepfakes, there are also cases where the only option is to promote spread, dilute scarcity, and relativize the problem
+    - When a deepfake causes trouble, the only option is to spread that deepfake even more widely so that it mostly stops being a problem
     - If you are shocked because your own face is used in a deepfake, then if there were countless faces online slightly similar to each person's own, wouldn't you be able to think it was a misunderstanding even when you saw your own face?
 14. **An "altering society" where each person alters content the way they want to see it**
     - We want to create a society where recipients live while altering every part of the people and things around them as they like
@@ -5528,13 +5519,12 @@ A society in which everyone can live a highly satisfying life even if they stumb
       7. Smell
       8. Taste
     - Alter what you do not want to see
-    - In AR, automatically hide what you do not want to see and leave it to the user's own filter
-    - Do not be swayed by the other person's self-presentation; decide the final display by altering it on the viewer's side
+    - Automatically hide, through an AR camera, what people do not want to see, and if there is something they do not want to see, have them apply a filter themselves
+    - Even if other people alter themselves before showing themselves to you, you can only see them in the way they think looks good. But if you alter others so that you see them the way you want to, you do not need to see how they have altered themselves, and we can have a society where viewers truly see things the way they want to see them
       - This is not a society where the people being viewed express their own preferences by altering how they look, but a society where viewers alter content the way they want to see it
-    - This is a policy to suppress discrimination
-      - Make it impossible to recognize the other person unless what one sees is always altered
-      - When someone views without altering, AI automatically pixelates the view
-      - Move toward interfaces where racial discrimination is less likely to occur
+    - To keep discrimination from arising, we want to make it impossible to recognize another person unless you always alter what you see
+      - If you view others without altering, AI automatically pixelates the view
+      - This way, racial discrimination is not allowed to happen either
     - As everyone comes to alter how they view others, people who view others without altering will be disliked, because they see the other person's real appearance
       - They will be seen like people who use peer pressure to make someone show their unmasked face, even though that person wears a mask because they have reasons for not wanting to be seen
     - Until now, Instagram has centered on photos altered by posters, but we want an era in which viewers use technologies such as deepfakes to alter other people's face photos to their liking
@@ -5652,12 +5642,12 @@ A society in which everyone can live a highly satisfying life even if they stumb
 
 - **Problems**
   1. How to determine that someone belongs to a company
-     - →If both can edit, solve with a method similar to "mutual links" that certifies belonging to the company. Information listed on the company website
+     - →Solve this with a method similar to "mutual links," which certifies that someone belongs to the company if they can edit both sides. Information listed on the company website
   2. How to implement interoperability
      - Want to use Bluesky as a reference
 
 - **How to spread it**
-  1. Increase the number of job postings from the start through embedding jobs on company websites
+  1. Increase the number of job postings from the start by embedding the job pages of company websites into the service
   2. Distribute Markdown summarizing anticipated questions
 
 - **Challenges for job seekers**
@@ -5880,7 +5870,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 
 - Problem
   - Wages are determined by four elements: "power, inertia, imitation, and fairness"
-  - Therefore, wages do not reflect one's own results or ability, and are decided by external factors alone
+  - Therefore, there is the problem that wages are not determined by a person's results or ability
 
 - What we want to achieve
   - A society where compensation is determined by "degree of contribution" and "supply and demand"
@@ -5898,7 +5888,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
      - Because there are few mechanisms for competing over wages, wage determination by the four elements above results
      - We want to intensify competition further
   2. A method of gradually raising compensation every day until job postings disappear, and paying the compensation amount at the time an offer is made
-     - **Create an evaluation axis that highly evaluates the contribution of services provided by companies paying compensation above that price**
+     - **Create an evaluation axis that highly evaluates the contribution of services provided by companies paying compensation at or above that price**
 
 #### Transition from Corporate "Planned Economy" to "Market Economy"
 
@@ -5908,7 +5898,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 - Problem
   - Because current corporate operation is planned-economy-like, management becomes inefficient
     - In capitalist companies this is hard to avoid because of funds and trade secrets, and we want to solve that with freeism
-    - Knowledge only the front line understands has difficulty reaching management, and as a result management tends to become inefficient
+    - There is knowledge that only the front line understands, but management cannot learn of it, so the company is run inefficiently
 
 - Solutions
   1. A mechanism where new initiatives can be started freely and voluntarily without permission
@@ -5953,8 +5943,8 @@ A society in which everyone can live a highly satisfying life even if they stumb
 
 - Flow of incentives to issue points and intensified competition through inflation
   1. Make evaluation criteria and evaluation results fair and convincing as evaluation methods for evaluation axes
-  2. Increase listed goods that can be purchased with these evaluation-axis points
-  3. Increase uses for these evaluation-axis points
+  2. The number of listed goods that can be purchased with these evaluation-axis points increases
+  3. The uses for these evaluation-axis points increase
   4. The price per good does not rise, and inflation can be reduced
 
 - **Conversely, when excluding something from evaluation targets or stopping point issuance in order to suppress inflation**
