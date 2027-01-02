@@ -24,6 +24,7 @@
 | `src/calc-contrib/library-score/`        | ライブラリそのものに点を付ける                   | 13のパッケージの管理ツールとGitHubのスター数に対応                                                                                                                                    |
 | `src/calc-contrib/library-distribution/` | ライブラリの点を、依存しているライブラリへ分ける | GitHubの依存関係の一覧に対応。重みをJSONで変えられる                                                                                                                                  |
 | `src/calc-contrib/paper-openalex/`       | 世界中の論文の影響度を、引用から出す             | OpenAlexの公開スナップショットの全件に対応                                                                                                                                            |
+| `src/calc-contrib/service-score/`        | 世界のサービスの利用者数と点を出す               | 100万位まで対応。公表された数のない利用者数は、順位からの推定                                                                                                                         |
 | `site/`                                  | スクリプトの計算方法と結果の例を見せるサイト     | 人の11の評価と、ライブラリの2つの計算を載せる                                                                                                                                         |
 
 `src/calc-contrib/`の、人の11の評価とライブラリの2つの計算は、各フォルダの`script.json`に、名前、評価軸、必要な道具、手順、式の要約を書く。
@@ -65,6 +66,13 @@ node src/calc-contrib/library-distribution/main.ts --points src/calc-contrib/lib
 pnpm install
 node src/infra/openalex/fetch.ts --all
 node src/calc-contrib/paper-openalex/main.ts --all
+```
+
+世界のサービスの利用者数と点を、100万位まで出す。取得には、環境変数の`CLOUDFLARE_API_TOKEN`が要る。用意のしかたは、[サービスの点](src/calc-contrib/service-score/document.md)に書く。
+
+```shell
+node src/infra/service-ranking/fetch.ts --month 2026-11
+node src/calc-contrib/service-score/main.ts --month 2026-11
 ```
 
 ほかの評価の取得の手順、取得済みのCSVの取り込み、数の読み直しは、[Infra](src/infra/document.md)に書く。

@@ -4,6 +4,8 @@
  * @see ./csv.test.ts
  */
 import { createReadStream } from "node:fs";
+import { pipeline } from "node:stream";
+import { createGunzip } from "node:zlib";
 
 // --------------------------------------------------
 // 書く
@@ -29,6 +31,16 @@ export const textField = (name: string) => quoteIfNeeded(asText(name));
 // --------------------------------------------------
 
 /**
+ * ファイルを文字列として開く。
+ * 名前が.gzで終われば、gzipの圧縮を解く。
+ */
+function openText(path: string): NodeJS.ReadableStream {
+  if (!path.endsWith(".gz")) return createReadStream(path, "utf8");
+  // 読み取りと解凍のエラーは、返したストリームを読むときに投げられる。
+  return pipeline(createReadStream(path), createGunzip(), () => {}).setEncoding("utf8");
+}
+
+/**
  * CSVを1行ずつ、見出しを項目の名前にして返す。
  * 引用符の中では、改行、カンマ、二重にした引用符も値として読む。
  */
@@ -40,7 +52,7 @@ export async function* readCsv(path: string): AsyncGenerator<Record<string, stri
   /** 引用符を閉じた直後か。続けて引用符が来たら、値の引用符とみなす。 */
   let hasClosed = false;
 
-  for await (const chunk of createReadStream(path, "utf8")) {
+  for await (const chunk of openText(path)) {
     for (const char of chunk as string) {
       if (isQuoted) {
         if (char === '"') [isQuoted, hasClosed] = [false, true];

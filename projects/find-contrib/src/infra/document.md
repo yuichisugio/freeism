@@ -16,6 +16,7 @@
   - GitHub Sponsorsの支援
   - ライブラリのスター数、直接の依存、13のパッケージの管理ツールのダウンロード数
   - OpenAlexの文献と、文献どうしの引用
+  - 世界のサービスのドメインの順位（Cloudflare RadarとCrUX）
 
 ## 必要なもの
 
@@ -30,6 +31,7 @@
 | `DEV_TO_API_KEY`       | `--target`を付けず、すべての記事を読むとき                                                 | タグを指定した記事     |
 | `STACK_EXCHANGE_KEY`   | 1日に300回より多く読むとき。`reactjs`のように、1年の質問が3万件を超えるタグには必須        | 1日に300回まで         |
 | `OPENCOLLECTIVE_TOKEN` | なくてもよい。あると、約7倍の速さで読める                                                  | すべて。7秒に1回で読む |
+| `CLOUDFLARE_API_TOKEN` | サービスの順位を読むとき。権限は、アカウントの`Radar`の読み取りだけでよい                  | なし                   |
 
 ## 使い方
 
@@ -46,6 +48,7 @@
    - GitHub Sponsors：`--target`を付けると、`repositories`の所有者と、リポジトリが載せている支援先を読む。付けなければ、支援を受け取れるすべてのアカウントを読む。毎月1回動かす。終わった支援は、いつまで続いたかが分からないため。
    - スター数と依存、ダウンロード数：[ライブラリの点](../calc-contrib/library-score/document.md)に使う。`--target`は必須。
    - OpenAlex：いつも全件を読む。約40分かかる。`--files 20`を付けると、20ファイルだけで試せる。[論文の影響度](../calc-contrib/paper-openalex/document.md)に使う。
+   - サービスの順位：月ごとに読む。1か月分は1分かからない。[サービスの点](../calc-contrib/service-score/document.md)に使う。
    - GitHubの脆弱性の報告：引数はない。いつも全件を読み、約12分かかる。
 
    ```shell
@@ -67,6 +70,7 @@
    node src/infra/github-dependencies/fetch.ts --target target.json
    node src/infra/package-registry/fetch.ts --month 2026-11 --target target.json
    node src/infra/openalex/fetch.ts --all
+   node src/infra/service-ranking/fetch.ts --month 2026-11
    ```
 
 2. 記事には、はてなブックマークの件数も取得する。記事の取得が終わってから動かす。dev.toのタグだけを取得したときは、同じ`--target`を付ける。
@@ -91,6 +95,7 @@
    - [GitHubの翻訳](../calc-contrib/translation-github/document.md)
    - [ライブラリの点](../calc-contrib/library-score/document.md)と、[依存先への分配](../calc-contrib/library-distribution/document.md)
    - [論文の影響度](../calc-contrib/paper-openalex/document.md)
+   - [サービスの点](../calc-contrib/service-score/document.md)。トークンの用意と、取得のコマンドも書く。
 
    ```shell
    node src/calc-contrib/article-zenn/main.ts --month 2026-11
