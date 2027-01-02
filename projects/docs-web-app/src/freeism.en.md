@@ -112,7 +112,7 @@ It is intended to be used as a mechanism that complements or replaces capitalism
       - [Pure Public Goods](#pure-public-goods)
       - [A Society Where Recipients Process Content](#a-society-where-recipients-process-content)
       - [Nations](#nations)
-      - [Raising the Standard of Living](#raising-the-standard-of-living)
+      - [Raising the Floor of Living Standards](#raising-the-floor-of-living-standards)
       - [Productivity and Economic Growth Indicators](#productivity-and-economic-growth-indicators)
       - [Right to Non-Interference](#right-to-non-interference)
       - [Openness](#openness)
@@ -912,8 +912,8 @@ Benefits related to openness and sharing are explained in a little more detail b
     - Through the "contribution-detection mechanism," the more an act benefits the whole, the more it is treated as being referenced and part of the reward can be obtained
 
 19. **Competition becomes fiercer**
-    - freeism is imitated more easily than capitalism, and customer movement is easier, so competition becomes fiercer than under capitalism
-      - High interoperability, contribution detection, culture of opening and sharing, and low prices overlap, creating an environment where anyone can challenge easily<br>One can release a small improved version based on shared know-how, switch in a short time using interoperability, and compete easily
+    - In freeism, products and know-how are imitated more easily than under capitalism, and customer movement is easier, so competition becomes fiercer than under capitalism
+      - High interoperability, contribution detection, culture of opening and sharing, and low prices overlap, creating an environment where anyone can easily take on new challenges<br>One can release a small improved version based on shared know-how, switch in a short time using interoperability, and compete easily
 
 20. **Compensation can be obtained even in areas where money did not intervene before**
     - In lending manga among friends, "manga artists" and "people who lent manga" earned nothing, but for the borrower it feels almost the same as purchasing the product, so it is regarded as contributing to an evaluation axis and evaluation-axis points can be earned in freeism
@@ -1038,7 +1038,7 @@ Benefits related to reduction are explained in a little more detail below.
 5. **Reduction of the time lag from problem occurrence to enforcement of law**
    - With the "general-law mechanism," if something becomes negative evaluation after a problem occurs, the same act is punished from the next time on, so there is no time lag waiting for legislation
 
-6. **Utilization of services that can be made efficient increases, and more can be made efficient**
+6. **Utilization of services that improve efficiency increases, and more can be made efficient**
    - As prices and service fees fall, services can be used more and efficiency can be increased
 
 7. **Damage from fraud can be reduced**
@@ -1087,7 +1087,7 @@ Benefits related to improving social mechanisms for a better society are explain
 6. **Starting groups (evaluation-axis clusters) becomes easier**
    - Time, labor, initial cost, and operating cost to start a group and decide rules can be reduced
      - Recognition is unnecessary. One can start just by registering on the freeism app
-   - Mechanisms can be created to challenge without anyone's permission
+   - Mechanisms can be created that let people take on challenges without anyone's permission
      - Without permission from entrenched interests, one can start a new nation specialized for a specific community
 
 7. **Entrenched interests decrease**
@@ -1133,7 +1133,7 @@ Benefits related to improving social mechanisms for a better society are explain
       - freeism is only one compromise for approaching a better economy
       - In improving the economy, reducing economic activity itself is more realistic than improving mechanisms
       - Gradually move toward making transactions and economic activity with others unnecessary
-      - Ultimately aim for a virtual-space society where each person lives separately in their ideal world and adjusts the ratio of good and bad events to maximize well-being<br>Approach a state where one hardware and one software suffice, and aim for economic activity to become almost unnecessary
+      - Ultimately aim for a virtual-space society where each person lives separately in their ideal world and adjusts the ratio of good and bad events to maximize well-being<br>Approach a state where one piece of hardware and one piece of software suffice, and aim for economic activity to become almost unnecessary
 
 15. **Mechanism that does not harm overall benefit even with dumping**
     - freeism can also address the problem of nearby restaurants becoming unprofitable because of restaurants that sell at very low prices out of charitable motives
@@ -1196,7 +1196,7 @@ Benefits related to improving social mechanisms for a better society are explain
 
 31. **In-company education can be activated**
     - Through the "contribution-detection mechanism," people who conduct in-company education receive part of evaluation-axis points when education outcomes are evaluated at other companies
-      - Close to the flow of acquiring personnel, value-up, and selling. Also related to mechanisms that distribute revenue from transfer destinations in soccer
+      - Close to the flow of acquiring personnel, increasing their value, and selling. Also related to mechanisms that distribute revenue from transfer destinations in soccer
 
 32. **Evaluation-axis points can be earned by actions such as the following**
     - Being friendly with friends
@@ -1393,7 +1393,7 @@ Benefits related to reducing opportunities to feel negative emotions and living 
       - Through "hiding opposing opinions," even if one wants to pick a fight, opponents are hard to find
    7. **Do not impose one's own views**
       - A society where one does not impose one's views and rules on others, but only moves to a place that suits oneself
-      - Currently people tend not to move and impose views on others
+      - Currently, rather than moving, people tend to impose their views on others
       - If dissatisfied, rather than forcing others, we want a society where one creates one's own place or moves to a place where like-minded people gather
 
 2. **Well-being and life satisfaction become easier to rise**
@@ -1408,7 +1408,7 @@ Benefits related to reducing opportunities to feel negative emotions and living 
    - Examples
      - Because companies that lock users in with proprietary standards or by removing export functions decrease
 
-4. **freeism is easy to handle even in an era of technological unemployment**
+4. **freeism can adapt easily even in an era of advancing technological unemployment**
    - In the future, polarization by asset ownership is likely to advance
    - Under capitalism, rule-making for distribution policy may not advance in some situations
    - In freeism, design can shift so delivering broadly earns compensation more easily than concentrating added value on a few, and safety nets can be created without relying on redistribution
@@ -1783,7 +1783,7 @@ The disadvantages and concerns summarized so far are explained in detail below.
      - Merit
        - Disadvantages of **method of separating "group evaluation axis" and "economic-sphere evaluation axis"** can be resolved
        - Economic-sphere points do not first pass to the company, and redistribution within the company is also unnecessary
-     - **The reason a "method to separate company and economic-sphere groups" was needed is that separation seems to allow applying evaluation methods optimized per industry as ways to measure contribution.**
+     - **The reason a "method to separate company and economic-sphere groups" was needed is that separation seems to allow applying evaluation methods optimized for each type of work and each industry as ways to measure contribution.**
 
 **Investigation methods for reference, citation, and dependency relationships**
 
@@ -1791,7 +1791,7 @@ The disadvantages and concerns summarized so far are explained in detail below.
   - How to investigate when reference, citation, and dependency relationships are not opened
 
 - Conclusion
-  - Even if how much original work was referenced cannot be determined, if similar, it seems OK to treat as reference source and grant points
+  - Even if how much original work was referenced cannot be determined, if it is similar, treat it as a reference and grant points
   - Similarity investigation methods are used differently depending on medium investigated
 
 **Is reporting of tasks without listing necessary?**
@@ -1918,9 +1918,7 @@ The disadvantages and concerns summarized so far are explained in detail below.
   - We want to make selectable point handling "per transaction and per evaluation axis"
   - If prohibited by evaluation axis, it is forcibly prohibited at transaction (listing) time as well
     - Priority: evaluation axis > transaction (listing)
-
-- Explanation
-  - Handling of points to obtain goods can keep design freedom high
+  - We want to keep a high degree of design freedom in how points are handled to obtain goods
 
 - Types of handling
   1. Deposit for a certain period and return afterward
@@ -1960,7 +1958,7 @@ The disadvantages and concerns summarized so far are explained in detail below.
   - Mechanism to forcibly provide goods after depositing points
 
 - Conclusion
-  - Method of not evaluating and not granting evaluation-axis points to people who do not provide seems good
+  - Do not evaluate people who do not provide, and do not grant them evaluation-axis points
   - Forcing provision seems difficult with physical methods
   - Use escrow service to eliminate false claims of non-delivery when the goods were actually provided
 
@@ -2262,15 +2260,16 @@ This section explains the mechanisms that make freeism work.
   - Needed to use "development of the freeism app" as an evaluation axis and penalize individuals and evaluation axes that hack and disrupt the mechanisms of freeism as a whole
   - When an act receives negative evaluation on the "freeism app evaluation axis," the exchange ratio for evaluation-axis points is set to an unfavorable ratio
 
-- **Mechanism for selecting freeism evaluators**
-  1. Method in which the evaluation-axis creator designates evaluators
-     - The default approach
-  2. Method that assigns evaluators preferentially from among people who hold many points
-     - A Proof-of-Stake (PoS) approach
-  3. Method that selects trustworthy evaluators in a Web-of-Trust style similar to OpenPGP
-     - People who flood low-quality AI-generated articles are, in principle, not trustworthy. Shared-list management is therefore also needed
-     - In that case, a model close to the Web of Trust in PGP or OpenPGP serves as a reference
-     - [https://x.com/nakayoshix/status/2007446888585540026](https://x.com/nakayoshix/status/2007446888585540026)
+**Mechanism for Selecting freeism Evaluators**
+
+1. Method in which the evaluation-axis creator designates evaluators
+   - The default approach
+2. Method that assigns evaluators preferentially from among people who hold many points
+   - A Proof-of-Stake (PoS) approach
+3. Method that selects trustworthy evaluators in a Web-of-Trust style similar to OpenPGP
+   - People who flood low-quality AI-generated articles are, in principle, not trustworthy. Shared-list management is therefore also needed
+   - In that case, a model close to the Web of Trust in PGP or OpenPGP serves as a reference
+   - [https://x.com/nakayoshix/status/2007446888585540026](https://x.com/nakayoshix/status/2007446888585540026)
 
 **Mechanism That Does Not Require Distributing Evaluation-Axis Points**
 
@@ -2838,7 +2837,7 @@ Client services such as Points use Accounts information according to that specif
   2.  For different bid amounts, prioritize higher bid amounts
 
 - **Winning bid price**
-  - Within the quantity that "was not won" (including the remaining desired quantity of people who won only part of it), the person with "the highest bid amount" and "the earliest bid time" is called the "barely-out bidder"
+  - Within the quantity that "was not won" (including the remaining desired quantity of people who won only part of it), the person with the earliest bid time among those with the highest bid amount is called the "barely-out bidder"
   - Winning bidders whose bid date and time are **earlier** than the "barely-out bidder" pay the same amount as the "barely-out bidder"
   - Winning bidders whose bid date and time are **later** than the "barely-out bidder" pay the "barely-out bidder's" bid amount plus one minimum unit defined by the evaluation axis (for bids combining multiple evaluation axes, the smallest increment that can be split according to their ratios)
   - A "barely-out bidder" who won only part of the desired quantity also pays the same amount as the "barely-out bidder's" bid
@@ -2915,7 +2914,7 @@ Client services such as Points use Accounts information according to that specif
     1. Contribute to the evaluation axis by providing
     2. Based on the goods provided, the recipient contributes, and the provider receives part of the reward through the "contribution-detection mechanism"
   - Caution
-    - The same achievement level must be determined within a certain range to some extent; rather than people with exactly the same evaluation-axis point value, provide preferentially to people with larger evaluation-axis points used from within top 5% increments of achievement level
+    - The range treated as the same contribution level must be set with a certain width; rather than limiting it to people with exactly the same evaluation-axis point value, provide preferentially to people who use more evaluation-axis points within each top-5% increment of contribution level
   - Design
     - Conduct an auction for each stage, and within that group provide starting from people with higher bid amounts
   - Example
@@ -2996,6 +2995,7 @@ Client services such as Points use Accounts information according to that specif
   - Explanation
     - The lister sets bidding to be possible only with specified evaluation-axis points
     - In that case, it may require bidding with points from multiple evaluation axes at each specified ratio, or it may be OK to set bidding possible with a single type of point only
+  - Why it is needed
     - Specifying combinations of multiple evaluation axes and their ratios every time is tedious, so we want packages such that specifying only that package is enough
     - For convenience, select a package and configure bidding to be possible by combining each evaluation-axis point included in that package
     - Points are not created per package
@@ -3752,7 +3752,7 @@ evaluation-criteria-s -->|"3"| contributor-u
      - List
        1. Number of lines of code changed within a certain period
           - Explanation
-            - The total number of lines increased or decreased by source code changes during a specific period
+            - The total number of lines changed (lines added plus lines removed) across all source code changes during a specific period
        2. Change lead time / deployment frequency
        3. Release frequency
           - Explanation
@@ -4066,7 +4066,7 @@ evaluation-criteria-s -->|"3"| contributor-u
 27. Frequency of exercise
 28. Diet
 29. Satisfaction with dietary life
-30. Physical rest / degree of physical rest (variant spellings exist; can be consolidated when organizing)
+30. Physical rest / degree of physical rest
 31. Suicide mortality rate
 32. Depression tendency rate
 33. Mental stability
@@ -4800,7 +4800,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
        - Globally, defamation of any kind is not uniformly regulated or deleted. But in some evaluation-axis mechanisms, it may be hidden, or receive negative evaluation and be subject to penalties
 
 - **Incentives to realize it**
-  1. Each evaluation axis works incentives not to interfere so one can contribute to the "right to non-interference," an evaluation axis of the freeism app
+  1. Each evaluation axis is given an incentive not to interfere, so that it can contribute to the "right to non-interference," an evaluation axis of the freeism app
 
 - **Mechanism where customers cannot be chosen**
   1. Some companies and people will likely refuse to provide to those who mainly earn certain evaluation-axis points, because they dislike them for their differing thoughts, so create a method to prevent that
@@ -5004,7 +5004,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 
 ### Intermediate Goals
 
-1. **Raising the standard of living**
+1. **Raising the floor of living standards**
    1. Realizing "a society in which everyone can obtain 'normal'"
       - Here, "normal" means "being able to live within a range in which one does not feel inferior"
    2. Improving fulfillment in "food, clothing, and shelter" and "human relationships"
@@ -5211,7 +5211,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 30. B Corp certification evaluation axis
 31. Clinical-trial and approval evaluation axis
     - Explanation
-      - Drug approval in a country takes time
+      - Government approval of drugs takes time
       - Clinical trials can also be conducted without cost burden
 32. Content-moderation-by-type evaluation axis
     - Explanation
@@ -5340,7 +5340,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
   - To make rule design compete, create a mechanism by which one can belong to different nations on the same land
   - Prepare mechanisms of multiple evaluation axes within the same land
 
-#### Raising the Standard of Living
+#### Raising the Floor of Living Standards
 
 - **A society that maintains rewards**
   - Lower prices of goods while maintaining rewards
@@ -5356,7 +5356,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
   - Every year, we want "labor time needed to obtain goods (productivity)" to decrease by 10%
 
 - **Provide a safety net**
-  - We want all of humanity—more than 7.5 billion people—to be able to live with dignity (using annual consumption of about 2.4 million yen in Japan in 2022 as a benchmark) with zero working hours no matter how harsh social evaluation or economic conditions become
+  - We want all of humanity—more than 7.5 billion people—to be able to live with dignity (using annual consumption of about 2.4 million yen in Japan in 2022 as a benchmark) with zero working hours, no matter how low their social standing or economic position is
 
 - **Reduction of limited goods**
   - Reduce goods whose quantity is limited
@@ -5763,7 +5763,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 
 - **How to realize it**
   1. First, we want to create libraries needed to spread Fediverse-like design
-  2. Create libraries in stages
+  2. Create two tiers of libraries
      1. A foundational Fediverse-type design library that can be placed on any service
         - Reference: ActivityPub and so on
      2. Fediverse-type libraries optimized for each service type
@@ -6119,7 +6119,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 
 - **Enable compensation for counselors and volunteers such as those at "Inochi-no-Denwa"**
   - "Inochi-no-Denwa" is volunteer work without reward. Training costs and transportation costs are self-paid
-  - Because training and expertise are required yet there is no reward, a volunteer premise easily leads to shortages and interruptions
+  - Because training and expertise are required yet there is no reward, relying on volunteers easily leads to staff shortages and calls that do not get through
 
 - **Use evaluation-axis mechanisms differently by use case**
   - One can participate in multiple evaluation-axis clusters simultaneously and freely choose services with different contribution-calculation rules by field, without needing anyone's permission <br> On the premise of not being bound to a single rule, choose the preferred regulations for each service
@@ -6335,7 +6335,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 
 - **We want to raise elasticity of demand and supply**
   - Raise elasticity on both demand and supply sides, keep substitutes always existing, and avoid dependence on a single source
-  - Flatten supply curves through open alternative parts and reduced entry costs
+  - To raise elasticity, prepare substitutes for all goods and services, open up know-how, and lower the cost of entry
   - Low elasticity, or being inelastic, indicates that people want to keep using a good or service even if its price rises and that there are no other substitutes or alternative options
     - Therefore, if lower substitutability earns more contribution points when calculating contribution degree, regard more inelastic goods as having lower substitutability and grant evaluation-axis points accordingly
     - **Would it be good to create a mechanism that grants more reward the more elastic things are made?**
@@ -6431,7 +6431,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 11. Game theory
     - Explanation
       - Example: reward distribution models that promote cooperation are used to avoid "The Tragedy of the Commons"
-12. Fureai Ticket
+12. Fureai Kippu
     - References
       - [https://www.sawayakazaidan.or.jp/chiikitsuka/](https://www.sawayakazaidan.or.jp/chiikitsuka/)
     - Explanation
@@ -7563,8 +7563,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 
 172. 360-degree evaluation
      - References
-       - [360° evaluation SaaS](https://thebridge.jp/2022/09/cbase-series-a-round-funding)
-       - [https://thebridge.jp/2022/09/cbase-series-a-round-funding](https://thebridge.jp/2022/09/cbase-series-a-round-funding)
+       - [CBASE, a 360° evaluation tool provider](https://thebridge.jp/2022/09/cbase-series-a-round-funding)
      - Explanation
        - What CBASE provides is a mechanism that collects multifaceted feedback from internal and external stakeholders
        - More than half a century has passed since the concept was first introduced to the Japanese market. It used to be used mostly for personnel training, but recently it is reportedly being used more and more for manager development and organizational engagement
@@ -7695,13 +7694,13 @@ A society in which everyone can live a highly satisfying life even if they stumb
      - [https://twitter.com/newstrendbot/status/564930790904320000](https://twitter.com/newstrendbot/status/564930790904320000)
    - Explanation
      - Technology for quantifying group happiness; Hitachi High-Tech develops a new wearable sensor to measure "organizational vitality" — internet.com
-6. Interim report on "Research on quantifying happiness" (pdf)
+6. Press release on the interim report of "Research on quantifying happiness" (pdf)
    - References
      - [http://www.kasseiken.jp/pdf/news/120516_press.pdf](http://www.kasseiken.jp/pdf/news/120516_press.pdf)
 7. Interim report on "Research on quantifying happiness"
    - References
      - [https://www.kasseiken.jp/pdf/library/guide/23fy-09.pdf](https://www.kasseiken.jp/pdf/library/guide/23fy-09.pdf)
-8. Research linking "actions that make one happy" with happiness prediction by AI (PACJPA)
+8. "What should we do to gain happiness today?: A trial of AI application to predicting happiness" (PACJPA)
    - References
      - [Paper page (J-STAGE)](https://www.jstage.jst.go.jp/article/pacjpa/82/0/82_3EV-009/_article/-char/en/)
 9. A method for measuring life satisfaction using the Life Satisfaction Index (LSI)
@@ -7796,7 +7795,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - [https://zenn.dev/koshin/articles/6b27acdf8bbe01](https://zenn.dev/koshin/articles/6b27acdf8bbe01)
       - [https://qiita.com/Mizuiro\_\_sakura/items/aa13593b239f91a51486](https://qiita.com/Mizuiro__sakura/items/aa13593b239f91a51486)
       - [https://note.com/daichi_mu/n/n7e91b9bbe038](https://note.com/daichi_mu/n/n7e91b9bbe038)
-      - [https://ja.getdocs.org/cs-sentiment-analysis-training-data](https://ja.getdocs.org/cs-sentiment-analysis-training-data)
+      - [https://ja.getdocs.org/cs-sentiment-analysis-training-data (archived)](https://web.archive.org/web/20241008052059/https://ja.getdocs.org/cs-sentiment-analysis-training-data)
       - [https://zenn.dev/robes/articles/a7ba6e172f3a14](https://zenn.dev/robes/articles/a7ba6e172f3a14)
       - [https://qiita.com/izaki_shin/items/2b4573ee7fbea5ec8ed6](https://qiita.com/izaki_shin/items/2b4573ee7fbea5ec8ed6)
       - [https://webbigdata.jp/post-11973/](https://webbigdata.jp/post-11973/)
@@ -7832,8 +7831,6 @@ A society in which everyone can live a highly satisfying life even if they stumb
 31. Empath
     - References
       - [https://webempath.com/](https://webempath.com/)
-      - [https://webempath.net/lp-jpn/](https://webempath.net/lp-jpn/) (Japanese site)
-      - [https://webempath.net/lp-eng/](https://webempath.net/lp-eng/) (English site)
     - Explanation
       - Analyzes physical characteristics of the voice (pitch, tone, speed, power) and detects emotions such as anger, joy, sadness, calmness, and vitality
       - Empath can detect emotions such as anger, joy, sadness, calmness, and vitality, and is available to developers through a paid Web API (the older free Web API was discontinued in October 2026)
@@ -8118,7 +8115,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 64. Empath
     - References
       - [https://chizaizukan.com/news/6YLvSXrfymWV13XKbB74fQ/](https://chizaizukan.com/news/6YLvSXrfymWV13XKbB74fQ/)
-      - [https://webempath.net/lp-jpn/](https://webempath.net/lp-jpn/)
+      - [https://webempath.com/](https://webempath.com/)
       - [https://chizaizukan.com/property/005](https://chizaizukan.com/property/005)
     - Explanation
       - Empath Inc. (renamed Poetics Inc. in May 2023) provides voice emotion analysis AI. "DeepEmo" is a technology that analyzes spoken lines with the company's voice emotion analysis AI "Empath" and generates emotion values that change every 0.32 seconds. It is an algorithm that uses deep learning, based on the emotionally expressive speech Empath holds, to estimate nine emotions (calm, anger, fear, disgust, joy, sadness, trust, interest, and surprise)
@@ -8420,7 +8417,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
 
 103.  Tweet analysis
       - References
-        - [SNS, Ukraine, mental health, Tohoku University](https://univ-journal.jp/tag/sns/)
+        - [List of related news (SNS)](https://univ-journal.jp/tag/sns/)
         - [【The Tohoku Journal of Experimental Medicine】Real-Time Prediction of Medical Demand and Mental Health Status in Ukraine under Russian Invasion Using Tweet Analysis](https://www.jstage.jst.go.jp/article/tjem/advpub/0/advpub_2022.J111/_article/-char/en)
         - [https://univ-journal.jp/203351/](https://univ-journal.jp/203351/)
       - Explanation
@@ -8460,8 +8457,8 @@ A society in which everyone can live a highly satisfying life even if they stumb
 
 108.  Analyzing SNS text
       - References
-        - [SNS, National Institute of Informatics, novel coronavirus, Japan Science and Technology Agency](https://univ-journal.jp/tag/sns/)
-        - [Overseas universities, the University of Tokyo, Chiba University of Commerce](https://univ-journal.jp/journaltag/%e6%b5%b7%e5%a4%96/)
+        - [List of related news (SNS)](https://univ-journal.jp/tag/sns/)
+        - [List of related news (overseas)](https://univ-journal.jp/journaltag/%e6%b5%b7%e5%a4%96/)
         - [【Journal of Medical Internet Research】Evolution of the public opinion on COVID-19 vaccination in Japan: Large-scale Twitter data analysis](https://www.jmir.org/2022/12/e41928)
         - [https://univ-journal.jp/203044/](https://univ-journal.jp/203044/)
         - [https://www.theguardian.com/science/shortcuts/2019/oct/15/why-the-uk-was-at-its-cheeriest-in-the-1920s](https://www.theguardian.com/science/shortcuts/2019/oct/15/why-the-uk-was-at-its-cheeriest-in-the-1920s)
@@ -8661,23 +8658,18 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - Predicting vascular aging with a smartphone — high accuracy through machine learning
         - A report that PPG※ obtainable with a smartphone and four variables (sex, height, weight, smoking status) analyzed by machine learning can distinguish younger people (18–38) from older people (60–79) with an AUC of about 95%, using age as a proxy for vascular aging. ※PPG: photoplethysmography. Used to measure blood oxygen saturation and the like
 
-134.  Facial expression
-      - References
-        - [https://nature.com/articles/s41467-022-29083-0](https://nature.com/articles/s41467-022-29083-0)
-      - Explanation
-        - Conversation even when unable to speak, with mask + AI
-
-135.  Analyzing movement of lip muscles
+134.  Analyzing movement of lip muscles
       - References
         - [https://nature.com/articles/s41467-022-29083-0](https://nature.com/articles/s41467-022-29083-0) (the Tsinghua University study)
         - [https://nature.com/articles/s41467-022-32231-1](https://nature.com/articles/s41467-022-32231-1) (the radar and Wi-Fi study)
         - [https://twitter.com/AIBoom_net/status/1623657972781154304](https://twitter.com/AIBoom_net/status/1623657972781154304)
       - Explanation
+        - Conversation even when unable to speak, with mask + AI
         - Developed by a research group at Tsinghua University. Lip language can be decoded with a neural network. It reportedly works by analyzing the movement of lip muscles. Applications such as support for people with disabilities and human-machine interfaces are expected
         - The challenge of "reading lip movement under a mask" is being tackled by multiple research groups
         - As separate research, there is also an approach that reads lips by analyzing radar signals and Wi-Fi signals with deep learning
 
-136.  Echocardiogram of the heart
+135.  Echocardiogram of the heart
       - References
         - [https://www.itmedia.co.jp/news/articles/2302/08/news054.html](https://www.itmedia.co.jp/news/articles/2302/08/news054.html)
         - [https://twitter.com/shiropen2/status/1623110045100638209](https://twitter.com/shiropen2/status/1623110045100638209)
@@ -8685,7 +8677,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - A skin patch that can capture echocardiograms of the heart — stamp-sized, measures all day even during intense exercise, developed by a U.S. team
         - When a patch 1.9 cm long, 2.2 cm wide, and 0.09 cm thick is applied to the skin, ultrasound images of the heart are obtained continuously in real time for 24 hours. Machine learning extracts blood volume the heart sends out in one beat, and so on
 
-137.  Wristband-type accelerometer
+136.  Wristband-type accelerometer
       - References
         - [https://www.asahi.com/articles/DA3S15547588.html](https://www.asahi.com/articles/DA3S15547588.html)
         - [https://twitter.com/Tatsu_Fujimoto/status/1622130025628827650](https://twitter.com/Tatsu_Fujimoto/status/1622130025628827650)
@@ -8693,19 +8685,19 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - We want to refer to acquiring data with a wristband-type accelerometer and calculating emotions
         - The University of Tokyo and RIKEN have started the "Children's Sleep Checkup Project" for elementary, junior high, and high school students. Professor Hiroki Ueda of the University of Tokyo leads the research. A wristband-type accelerometer records sleep or wakefulness from arm movement. "What worries us most is that even when they cannot sleep, they do not appear troubled. We need to communicate why sleep is important"
 
-138.  AiGROW
+137.  AiGROW
       - Explanation
         - Personality testing with the Big Five model using AiGROW
         - Mitsuru Kimura, Masahiro Fukuhara, Kotone Tashiro, "Development and Evaluation of GROW-IAT, a Five-Factor Personality Test Tool Using Implicit Association Measurement"
 
-139.  Fabric that can detect sweat components
+138.  Fabric that can detect sweat components
       - References
         - [https://monoist.itmedia.co.jp/mn/articles/2302/02/news080.html](https://monoist.itmedia.co.jp/mn/articles/2302/02/news080.html)
       - Explanation
         - A research team at Tohoku University developed a fabric that can detect sweat components. Usable for underwear, if worn constantly it may become possible to monitor health status from sweat components
         - The fabric developed this time enables detection of sweat components by weaving multifunctional fibers manufactured by a proprietary method. Results were published in _Analytical and Bioanalytical Chemistry_ on January 9. The team will continue developing fibers that can measure brain waves, heart rate, body temperature, and the like
 
-140.  MetaMe
+139.  MetaMe
       - References
         - [https://www.itmedia.co.jp/news/articles/2302/20/news103.html](https://www.itmedia.co.jp/news/articles/2302/20/news103.html)
       - Explanation
@@ -8715,18 +8707,18 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - MetaMe also incorporates technology developed by NTT. Technology that visualizes acquired brain waves as an aura worn by avatars to activate communication was also trial-implemented in MetaMe
         - Because the aura changes with what one is viewing, changes in the other person's and one's own emotions are visualized
 
-141.  Hormone secretion volume
+140.  Hormone secretion volume
       - Explanation
         - Calculating emotions from expressions and reactions, hormone secretion volume such as dopamine, oxytocin, and serotonin, and the like
 
-142.  Obesity measurement method
+141.  Obesity measurement method
       - References
         - [https://nature.com/articles/s41598-023-30434-0](https://nature.com/articles/s41598-023-30434-0)
       - Explanation
         - A new obesity measurement method to replace BMI — 3D scan + AI
         - From _Nature Scientific Reports_. Technology was announced that three-dimensionally measures the human body and classifies obesity categories with machine learning. It is said to be superior to BMI, which measures obesity with weight and height alone
 
-143.  Sleep mask
+142.  Sleep mask
       - References
         - [https://forbesjapan.com/articles/detail/49483](https://forbesjapan.com/articles/detail/49483)
       - Explanation
@@ -8734,24 +8726,24 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - Sensors that detect pressure on the user's temples during sleep, and sensors that detect humidity and temperature, can also grasp bedroom conditions
         - The AirPods Pro 3, released in 2025, added heart-rate measurement
 
-144.  Pain indicators
+143.  Pain indicators
       - References
         - [https://www.nature.com/articles/s41562-023-01539-3](https://www.nature.com/articles/s41562-023-01539-3)
       - Explanation
         - An opinion paper saying that pain indicators should also be incorporated when measuring well-being
         - Governments should measure pain when assessing societal wellbeing
 
-145.  BHQ
+144.  BHQ
       - References
         - [https://twitter.com/Neron_Ngsk32/status/1624916875686862850](https://twitter.com/Neron_Ngsk32/status/1624916875686862850)
       - Explanation
-        - My understanding of subjective well-being is also broadly along these lines, and recent methods of evaluating it include the University of Pennsylvania's PERMA, Osaka University's patented resilience indicator, and BHQ, which uses MRI. BHQ is technology that measures brain size. It shrinks in situations of chronic stress such as the COVID pandemic, so environmental and economic factors (the latter have limits) are also related (character count)
+        - My understanding of subjective well-being is also broadly along these lines, and recent methods of evaluating it include the University of Pennsylvania's PERMA, Osaka University's patented resilience indicator, and BHQ, which uses MRI. BHQ is technology that measures brain size. It shrinks in situations of chronic stress such as the COVID pandemic, so environmental and economic factors (the latter have limits) are also related
 
-146.  ECG app
+145.  ECG app
       - Explanation
         - Apple Watch ECG app
 
-147.  Theory of mind
+146.  Theory of mind
       - References
         - [https://arxiv.org/abs/2302.02083](https://arxiv.org/abs/2302.02083)
         - [https://arxiv.org/pdf/2302.02083](https://arxiv.org/pdf/2302.02083)
@@ -8766,7 +8758,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - OSF | Theory of Mind May Have Spontaneously Emerged in Large Language Models
         - Have AI that can solve theory-of-mind tasks infer emotions
 
-148.  COI site
+147.  COI site
       - References
         - [https://dhbr.diamond.jp/articles/-/9243](https://dhbr.diamond.jp/articles/-/9243)
       - Explanation
@@ -8778,7 +8770,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - In fact, in addition to the ultra-high-item Iwaki health checkups, we conduct "QOL (Quality of Life) health checkups." A compact checkup of about two hours narrows examination items to about 40 across four themes: "metabolic syndrome," "oral health," "locomotive syndrome," and "depression and dementia"
         - We are now working on development of "self-monitoring QOL health checkups" that can conduct QOL health checkups remotely. We aim for a world in which daily health data are collected and accumulated through self-monitoring, and health-future-prediction AI gives online advice suited to each individual
 
-149.  Predicting personality
+148.  Predicting personality
       - References
         - [https://linkinghub.elsevier.com/retrieve/pii/S0001691822002554](https://linkinghub.elsevier.com/retrieve/pii/S0001691822002554)
         - [https://doi.org/10.1016/j.actpsy.2022.103740](https://doi.org/10.1016/j.actpsy.2022.103740)
@@ -8787,14 +8779,14 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - AI predicts "personality" from 20 seconds of voice
         - Having a machine-learning model analyze voice suggested that Big Five personality traits (extraversion, agreeableness, conscientiousness, openness, neuroticism) can be predicted to some extent (voice explained about 11% of the variance on average). "Extraversion" in particular had higher prediction accuracy than other traits
 
-150.  Sentiment analysis from text with Google APIs and the like
+149.  Sentiment analysis from text with Google APIs and the like
       - References
         - [https://twitter.com/cumulo_autumn/status/1626129783892643841](https://twitter.com/cumulo_autumn/status/1626129783892643841)
       - Explanation
         - It seems sentiment analysis from text is also possible with Google APIs and the like, so we plan to try that going forward, but for now we use GPT-3 for sentiment analysis of conversation content
         - We analyze with prompts like "From the following conversation, express emotions numerically such as joy 0.7, sadness 0.1, anger 0.2"
 
-151.  Intellect
+150.  Intellect
       - References
         - [https://prtimes.jp/main/html/rd/p/000000007.000102702.html](https://prtimes.jp/main/html/rd/p/000000007.000102702.html)
       - Explanation
@@ -8802,11 +8794,11 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - By users answering 26 questions presented in "Intellect," mental status in 13 domains — "psychological well-being," "resilience," "building interpersonal relationships," "growth mindset," "self-awareness," "self-efficacy," "goal orientation," "purpose and meaning," "optimism," "emotion control," "stress management," "engagement promotion," and "work–life balance" — is quantified, and it becomes possible to instantly grasp which domains are in a well-being state
         - In Intellect, to let users grasp their daily changing mental condition themselves, we provide "Daily Check-in," which records users' "mood" from a "Mood" button displayed when launching the app
 
-152.  Circumplex model of emotion
+151.  Circumplex model of emotion
       - Explanation
         - Big Five, dimensions of the circumplex model of emotion, System 1 and 2
 
-153.  Self-monitoring
+152.  Self-monitoring
       - References
         - [https://wisdom.nec.com/ja/feature/healthcare/202302101/index.html](https://wisdom.nec.com/ja/feature/healthcare/202302101/index.html)
       - Explanation
@@ -8816,7 +8808,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - "FonesVisuas," an examination service that can grasp current body condition and predicted future disease risk by measuring about 7,000 kinds of proteins at once from a small amount of blood, is one example. In a dedicated app provided through medical institutions to people who received the examination, users can use diverse menus to improve lifestyle habits, record daily health data such as step count and calories burned, and set and manage goals for health improvement
         - The "Gait Sensing Wellness Solution" collects more than 20 items of data such as walking speed, stride, and ground-contact angle simply by putting dedicated insoles equipped with gait-analysis sensors of about 13 g into shoes. Proprietary gait-analysis AI technology estimates foot health and supports health promotion through walking
 
-154.  Detecting "fatigue" from speech
+153.  Detecting "fatigue" from speech
       - References
         - [https://doi.org/10.1088/1742-6596/2224/1/012023](https://doi.org/10.1088/1742-6596/2224/1/012023)
         - [https://iopscience.iop.org/article/10.1088/1742-6596/2224/1/012023](https://iopscience.iop.org/article/10.1088/1742-6596/2224/1/012023)
@@ -8825,13 +8817,13 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - Detecting "fatigue" from speech — up to 92% with deep learning
         - It was suggested that human fatigue can be predicted from features such as frequency and speed contained in voice. Using a deep-learning approach, detection with high accuracy is possible. This was reported by researchers at Nantong University in China
 
-155.  Subjective QOL measurement
+154.  Subjective QOL measurement
       - References
         - [https://www.ieice.org/publications/conferences/summary.php?id=FIT0000012963&expandable=2&ConfCd=F&session_num=109&lecture_number=A-9-6&year=2017&conf_type=F](https://www.ieice.org/publications/conferences/summary.php?id=FIT0000012963&expandable=2&ConfCd=F&session_num=109&lecture_number=A-9-6&year=2017&conf_type=F)
       - Explanation
         - Can artificial intelligence measure human happiness? — Exploring possibilities of pattern recognition and media-understanding technology in subjective QoL measurement
 
-156.  Diagnosing depression with wearable devices
+155.  Diagnosing depression with wearable devices
       - References
         - [https://www.cell.com/heliyon/fulltext/S2405-8440(20)30119-5](<https://www.cell.com/heliyon/fulltext/S2405-8440(20)30119-5>)
         - [https://twitter.com/_daichikonno/status/1634757593821507590](https://twitter.com/_daichikonno/status/1634757593821507590)
@@ -8839,7 +8831,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - A paper (2020) on "working toward diagnosing depression with wearable devices"
         - "Computational psychiatry," which diagnoses and treats mental illness based on objective data
 
-157.  Blood-glucose measurement
+156.  Blood-glucose measurement
       - References
         - [https://bloomberg.co.jp/news/articles/2023-02-22/RQHT1BT1UM0W01](https://bloomberg.co.jp/news/articles/2023-02-22/RQHT1BT1UM0W01)
         - [https://twitter.com/g7z5e/status/1628567288738897920](https://twitter.com/g7z5e/status/1628567288738897920)
@@ -8849,7 +8841,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - Technology under development that can continuously measure glucose in blood without puncture
         - We want to refer to measuring blood glucose for calculating emotions
 
-158.  Calculating emotions from muscle movement
+157.  Calculating emotions from muscle movement
       - References
         - [https://www.nature.com/articles/s42256-023-00616-6#Sec14](https://www.nature.com/articles/s42256-023-00616-6#Sec14)
         - [https://twitter.com/namchan_koushi/status/1633241319123599360](https://twitter.com/namchan_koushi/status/1633241319123599360)
@@ -8858,7 +8850,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - Research is advancing on speech recognition by applying only a thin patch to the throat. Sensors embedded in the patch sense muscle movement transmitted to the skin surface and vibration of sound, and convert them through an AI learning model into recognizable speech
         - The technology is useful not only in noisy environments but also for people who have had vocal cords removed
 
-159.  ChatGPT analyzing people's "personality"
+158.  ChatGPT analyzing people's "personality"
       - References
         - [https://doi.org/10.48550/arXiv.2303.01248](https://doi.org/10.48550/arXiv.2303.01248)
         - [https://arxiv.org/abs/2303.01248](https://arxiv.org/abs/2303.01248)
@@ -8866,7 +8858,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - Explanation
         - The possibility was suggested that ChatGPT can analyze people's "personality"
 
-160.  Divergent Association Task (DAT)
+159.  Divergent Association Task (DAT)
       - References
         - [https://karapaia.com/archives/52317371.html](https://karapaia.com/archives/52317371.html)
       - Explanation
@@ -8878,7 +8870,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - Main methods for measuring human creativity are the "Alternative Uses Task," in which one devises as many uses as possible for an object, and the "Bridge-the-Associative-Gap Task," in which one connects two words with a third
         - References: Measuring creativity, one word at a time | Newsroom - McGill University / written by hiroching / edited by / parumo
 
-161.  Difficulty mindset scale
+160.  Difficulty mindset scale
       - References
         - [https://buff.ly/3ZLaF45](https://buff.ly/3ZLaF45)
         - [https://journals.sagepub.com/doi/abs/10.1177/01461672231153680](https://journals.sagepub.com/doi/abs/10.1177/01461672231153680)
@@ -8886,11 +8878,11 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - Explanation
         - Mindsets toward difficulty have aspects of impossibility and importance, and also self-improvement. Using the difficulty mindset scale across multiple cultural spheres showed cultural differences in the degree to which difficulty is viewed as an opportunity for self-improvement. Associations with conscientiousness, virtue, meaning in life, and optimism were also shown (Yan et al., 2023, PSPB)
 
-162.  Subtle expressions formed from many muscles
+161.  Subtle expressions formed from many muscles
       - Explanation
         - Amazon's face recognition system can identify expressions of joy, sadness, anger, disgust, surprise, and fear from subtle expressions formed from many muscles (the provider states that it should not be used to determine a person's internal emotional state)
 
-163.  Sentiment analysis
+162.  Sentiment analysis
       - References
         - [https://github.com/rondinellimorais](https://github.com/rondinellimorais)
         - [@rondmorais](https://twitter.com/rondmorais)
@@ -8908,14 +8900,14 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - "Computational psychiatry," which diagnoses and treats mental illness based on objective data
         - We dug deeper into research on "diagnosing depression using wearable devices"
 
-164.  I'mbesideyou
+163.  I'mbesideyou
       - References
         - [https://forbesjapan.com/articles/detail/61733](https://forbesjapan.com/articles/detail/61733)
       - Explanation
         - I'mbesideyou, a Japan-origin startup
         - Based on human expressions, face direction, gaze, voice, and other states, it supports communication judged effective through integrated AI analysis
 
-165.  CyberneX
+164.  CyberneX
       - References
         - [https://prtimes.jp/main/html/rd/p/000000012.000086789.html](https://prtimes.jp/main/html/rd/p/000000012.000086789.html)
         - [https://techable.jp/archives/200126](https://techable.jp/archives/200126)
@@ -8925,7 +8917,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - We use CyberneX's brain-information utilization platform, including the earphone-type electroencephalograph "XHOLOS Ear Brain Interface" and "α Relax Analyzer," equipped with algorithms to store and interpret brain-wave data
         - The "relaxation score," an indicator for visualizing relaxation level in "α Relax Analyzer," is calculated by CyberneX's proprietary algorithm based on intensity of each spectrum of acquired brain-wave data and the like
 
-166.  Gut bacteria
+165.  Gut bacteria
       - References
         - [https://prtimes.jp/main/html/rd/p/000001021.000017666.html](https://prtimes.jp/main/html/rd/p/000001021.000017666.html)
         - [https://techable.jp/archives/200166](https://techable.jp/archives/200166)
@@ -8939,7 +8931,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - (3) Stress condition: performing mental arithmetic under psychosocial stress (including time limits)
         - PR TIMES: [https://prtimes.jp/main/html/rd/p/000001021.000017666.html](https://prtimes.jp/main/html/rd/p/000001021.000017666.html)
 
-167.  Using ChatGPT to estimate mental-health status
+166.  Using ChatGPT to estimate mental-health status
       - References
         - [https://doi.org/10.48550/arXiv.2303.15727](https://doi.org/10.48550/arXiv.2303.15727)
         - [https://arxiv.org/abs/2303.15727](https://arxiv.org/abs/2303.15727)
@@ -8948,7 +8940,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - ChatGPT is useful for estimating mental-health status
         - This is a report by psychology and AI researchers at Rice University in the United States. F1 scores for detection from SNS posts were 0.86 for depression, 0.73 for stress, and 0.37 for suicidality, indicating potential for use
 
-168.  Dialogue with AI
+167.  Dialogue with AI
       - References
         - [https://wisdom.nec.com/ja/feature/workstyle/2023033101/index.html](https://wisdom.nec.com/ja/feature/workstyle/2023033101/index.html)
       - Explanation
@@ -8958,23 +8950,23 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - First, through dialogue with an AI chatbot, we measure that person's well-being. After grouping state and type, we gave advice based on NEC's behavior-change proposal model
         - "Factor-analysis AI" that visualizes causal relationships. From questionnaire results on employee engagement conducted within NEC, work mood was expressed as weather, and we analyzed and visualized the causal structure affecting it. By grasping factors, we connected them to concrete improvement actions
 
-169.  hume
+168.  hume
       - References
-        - [https://hume.ai/products/](https://hume.ai/products/)
+        - [https://www.hume.ai/](https://www.hume.ai/)
         - [https://twitter.com/shota7180/status/1645867556006420482](https://twitter.com/shota7180/status/1645867556006420482)
       - Explanation
         - "hume," which analyzes all human emotions, feels impressive
         - A data platform that visualizes more than 30 human emotions
         - Datafication from facial expressions, voiceprints, and the like
 
-170.  Measuring brain activity
+169.  Measuring brain activity
       - References
         - [https://prtimes.jp/main/html/rd/p/000000013.000049573.html](https://prtimes.jp/main/html/rd/p/000000013.000049573.html)
       - Explanation
         - ARAYA announced the usefulness of an interface that supports cognitive processing while driving by measuring drivers' brain activity for accident-prevention technology
         - ARAYA Inc., jointly with Honda R&D, identified brain regions related to safe driving from brain activity while driving, compiled a series of results including a proof-of-concept experiment of a system that uses AI to notify drivers of risk factors in advance, and presented them at the 27th ESV International Conference (ESV2023)
 
-171.  Measuring respiration and heart rate from fine vibrations inside the ear
+170.  Measuring respiration and heart rate from fine vibrations inside the ear
       - References
         - [https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/20230097790](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/20230097790)
         - [https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/20230096953](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/20230096953)
@@ -8982,7 +8974,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - Explanation
         - Apple filed patent applications for technology that can measure respiration and heart rate from fine vibrations inside the ear and technology that can monitor hearing over the long term
 
-172.  Image reconstruction from brain activity (Meta)
+171.  Image reconstruction from brain activity (Meta)
       - References
         - [https://chizaizukan.com/news/YU41BmbgKEb2T31LxbG8v/](https://chizaizukan.com/news/YU41BmbgKEb2T31LxbG8v/)
       - Explanation
@@ -8990,7 +8982,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - Researchers at Meta Platforms announced on October 18, 2023, research that reconstructs the images people are viewing from their brain activity
         - From the brain activity of subjects inside an MEG (magnetoencephalography) scanner, which records magnetism emitted from the brain, it can generate images similar to what they are viewing. Models such as "DINOv2," a self-supervised foundation model released by the company, are used to extract image features
 
-173.  Heart-rate monitor function
+172.  Heart-rate monitor function
       - References
         - [https://daily-gadget.net/2023/11/02/post-63765/](https://daily-gadget.net/2023/11/02/post-63765/)
       - Explanation
@@ -9000,7 +8992,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - How it does this without additional sensors: it uses the ANC earphones' speakers and built-in microphone. Ultrasonic "probing signals" are emitted from the speakers, and reflections are measured with the microphone. Because the ear canal is surrounded by blood vessels, the heart's beat subtly changes internal volume and pressure, and heart rate can be known by measuring this fluctuation with the microphone
         - Because ultrasound is used, measurement is possible inaudibly even while music is playing
 
-174.  Affective change mechanism
+173.  Affective change mechanism
       - References
         - [https://digitalpr.jp/r/78494](https://digitalpr.jp/r/78494)
       - Explanation
@@ -9009,7 +9001,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - From the perspective of kansei brain science, which fuses kansei engineering and neuroscience, this research aims to clarify mechanisms and correlations
         - We begin research aiming to quantitatively measure affective change, newly define moved states, and unravel correlations with afterglow formation
 
-175.  Optical heart-rate sensor
+174.  Optical heart-rate sensor
       - References
         - [https://techable.jp/archives/220874](https://techable.jp/archives/220874)
       - Explanation
@@ -9017,11 +9009,11 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - Polar Electro (headquarters: Finland; founded in 1977; hereinafter "Polar") is a specialist in heart-rate measurement and analysis that in 1982 developed what is said to be the world's first wireless heart-rate monitor
         - The company's optical heart-rate sensor "Polar Verity Sense" has now been linked with the IoT platform of obniz Inc. (hereinafter "obniz")
 
-176.  UK Biobank
+175.  UK Biobank
       - Explanation
         - UK Biobank as training data for calculating happiness
 
-177.  Recording brain signals with AirPods
+176.  Recording brain signals with AirPods
       - References
         - [https://www.itmedia.co.jp/news/articles/2310/10/news023.html](https://www.itmedia.co.jp/news/articles/2310/10/news023.html)
       - Explanation
@@ -9030,7 +9022,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - An approach to obtain EEG signals non-invasively from inside the ear
         - This flexible sensor can sense not only EEG signals but also lactate from sweat
 
-178.  AI emotion inference
+177.  AI emotion inference
       - References
         - [https://seleck.cc/1616 (archived)](https://web.archive.org/web/20251112134416/https://seleck.cc/1616)
       - Explanation
@@ -9038,7 +9030,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - Second is inference from text information
         - Third is whether AI accurately recognizes what is being said
 
-179.  Emotion-visualization technology
+178.  Emotion-visualization technology
       - References
         - [https://thebridge.jp/2023/10/shochiku_olive-mugenlabo-magazine](https://thebridge.jp/2023/10/shochiku_olive-mugenlabo-magazine)
       - Explanation
@@ -9049,7 +9041,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - Our most powerful and distinctive point is that we can collect data while subjects behave normally without wearing devices. In other words, we emphasize obtaining data without making subjects aware that measurement is occurring. For movies, for example, we placed infrared cameras behind seats and measured audience biological data
         - Furthermore, by obtaining biological data, elements people cannot consciously control are reflected, eliminating noise such as forcing smiles in uninteresting situations or fearful expressions when not afraid. We watched the movie in advance and considered how emotions can be visualized concretely, what meaning that has for Shochiku, and what enjoyable experience it creates for audiences
 
-180.  Monitoring blood pressure and sleep disorders
+179.  Monitoring blood pressure and sleep disorders
       - References
         - [https://forbesjapan.com/articles/detail/67114](https://forbesjapan.com/articles/detail/67114)
       - Explanation
@@ -9058,14 +9050,14 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - As a future function of the Apple Watch series, the possibility of blood-pressure measurement using near-infrared spectroscopy has been discussed for some time
         - On the other hand, sleep apnea can be identified by analyzing elements such as blood oxygen concentration, activity level, respiration rate, snoring, and heart rate
 
-181.  Social context and emotion
+180.  Social context and emotion
       - References
         - [https://t.co/RBGkg9QxQ8](https://t.co/RBGkg9QxQ8)
       - Explanation
         - We want to refer to this for calculating emotions
         - Sixteen facial expressions occur in similar contexts worldwide
 
-182.  Tesla recognizing drivers' faces
+181.  Tesla recognizing drivers' faces
       - References
         - [https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/20230356721](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/20230356721)
         - [https://twitter.com/tmiyatake1/status/1728202847513420100](https://twitter.com/tmiyatake1/status/1728202847513420100)
@@ -9074,14 +9066,14 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - Tesla filed a patent application for technology that recognizes drivers' faces and provides a personalized experience
         - When getting in the car it may call you by name, adjust air conditioning and seats, and if you are unconscious or unresponsive, call an ambulance and autonomously drive to a nearby hospital
 
-183.  e-skin ECG
+182.  e-skin ECG
       - References
         - [https://chizaizukan.com/news/6Fq9WTyC0azPRPhQw2gWNH/](https://chizaizukan.com/news/6Fq9WTyC0azPRPhQw2gWNH/)
       - Explanation
         - We want to refer to this for calculating emotions
         - Keio University Hospital introduces "e-skin ECG," a mail-in Holter ECG examination service — Holter ECG examination now possible in comprehensive medical checkups
 
-184.  Facial color for emotions not clearly recognized consciously
+183.  Facial color for emotions not clearly recognized consciously
       - References
         - [https://univ-journal.jp/235496/](https://univ-journal.jp/235496/)
       - Explanation
@@ -9090,7 +9082,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - Psychophysical experiments were conducted using special expression images called "hybrid expressions." Hybrid expressions mix happy and neutral faces, or angry and neutral faces, at different spatial frequencies (hybrid happy expression and hybrid angry expression, respectively), and are one experimental stimulus often used in emotion research
         - Paper information: 【Cognition and Emotion】The effect of facial colour on implicit facial expressions
 
-185.  Oura Ring "Daytime Stress"
+184.  Oura Ring "Daytime Stress"
       - References
         - [https://chizaizukan.com/news/j1VQOVHxmHvxgqGoDHiwt/](https://chizaizukan.com/news/j1VQOVHxmHvxgqGoDHiwt/)
       - Explanation
@@ -9101,7 +9093,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
         - "Stress Resilience" (launched in January 2024 as "Resilience")
         - A function that evaluates users' stress resilience by tracking daytime stress load and recovery during the day and during sleep. It uses information obtained through "Daytime Stress" and also provides information for improving health
 
-186.  Oura Ring's new function for real-time tracking of daytime stress and recovery
+185.  Oura Ring's new function for real-time tracking of daytime stress and recovery
       - Explanation
         - We want to refer to Oura Ring's new function for real-time tracking of daytime stress and recovery, which measures heart-rate variability, heart rate, movement, and body temperature with the ring and measures physiological stress in real time, for measuring happiness and the like
 
@@ -9382,8 +9374,9 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - [https://e-words.jp/w/FP%E6%B3%95.html](https://e-words.jp/w/FP%E6%B3%95.html)
       - [https://qiita.com/okikusan-public/items/ee86340e60cfa4856a6c](https://qiita.com/okikusan-public/items/ee86340e60cfa4856a6c)
 
-19. Reference
-    - [https://arxiv.org/html/2411.05087v2](https://arxiv.org/html/2411.05087v2)
+19. Measuring Software Innovation with Open Source Software Development Data (paper)
+    - Reference
+      - [https://arxiv.org/html/2411.05087v2](https://arxiv.org/html/2411.05087v2)
 20. SonarQube
 21. Calculate Code Metrics feature in the Analyze menu of Visual Studio
 22. GitHub Insights / CodeQL
@@ -9880,7 +9873,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - Aggregates "contributions" from multiple sources, such as commits, changed files, changed lines, reviews, and bugs
     - Reference
       - [https://wiki.openstack.org/wiki/Stackalytics](https://wiki.openstack.org/wiki/Stackalytics)
-      - [https://stackalytics.io/](https://stackalytics.io/)
+      - [https://stackalytics.io/ (archived)](https://web.archive.org/web/20260901111940/https://www.stackalytics.io/)
 36. **Facade ("FOSS Anomaly Detector")**
     - Explanation
       - Crawls multiple repositories and aggregates and reports **lines added/deleted by author, patch counts, unique contributors**, and similar metrics
@@ -9916,11 +9909,8 @@ A society in which everyone can live a highly satisfying life even if they stumb
     - Explanation
       - Visualizes **individual activity volume and contribution tendencies** through "Contributor Insights / Repository Insights." Also suited to operating **contributor lists** at team scale
       - Development has ended, and the team now supports the Linux Foundation's LFX
-      - Git-who / gitwho / git-authorship — lightweight tools that quickly confirm **author ownership by tree**, owners of changed lines, author report generation, and similar metrics in TUI/HTML. Easy to integrate into operations
     - Reference
       - [https://github.com/open-sauced/docs/blob/main/docs/features/contributor-insights.md](https://github.com/open-sauced/docs/blob/main/docs/features/contributor-insights.md)
-      - [https://terminaltrove.com/git-who/](https://terminaltrove.com/git-who/)
-      - [https://github.com/flaviostutz/gitwho](https://github.com/flaviostutz/gitwho)
 
 41. `mntnr/name-your-contributors`
     - Explanation
@@ -10030,7 +10020,8 @@ A society in which everyone can live a highly satisfying life even if they stumb
     - Reference
       - [https://github.com/hypertrons/hypertrons-crx](https://github.com/hypertrons/hypertrons-crx)
 66. `hypertrons`
-    - [https://blog.frankzhao.cn/open_source_lighten_the_future/ (archived)](https://web.archive.org/web/20260421075309/https://blog.frankzhao.cn/open_source_lighten_the_future/)
+    - Reference
+      - [https://blog.frankzhao.cn/open_source_lighten_the_future/ (archived)](https://web.archive.org/web/20260421075309/https://blog.frankzhao.cn/open_source_lighten_the_future/)
       - [https://blog.frankzhao.cn/hypertrons_overview/ (archived)](https://web.archive.org/web/20251108040433/https://blog.frankzhao.cn/hypertrons_overview/)
 67. `amzn/oss-contribution-tracker`
     - Explanation
@@ -10050,6 +10041,12 @@ A society in which everyone can live a highly satisfying life even if they stumb
       - Can specify an organization and display that organization's repositories and contribution counts
     - Reference
       - [https://github.com/nokamoto/print-github-contrib](https://github.com/nokamoto/print-github-contrib)
+70. Git-who / gitwho / git-authorship
+    - Explanation
+      - Lightweight tools that quickly confirm **author ownership by tree**, owners of changed lines, author report generation, and similar metrics in TUI/HTML. Easy to integrate into operations
+    - Reference
+      - [https://terminaltrove.com/git-who/](https://terminaltrove.com/git-who/)
+      - [https://github.com/flaviostutz/gitwho](https://github.com/flaviostutz/gitwho)
 
 #### Data Sources
 
@@ -10186,7 +10183,7 @@ A society in which everyone can live a highly satisfying life even if they stumb
    - [https://takeout.google.com/settings/takeout?hl=en](https://takeout.google.com/settings/takeout?hl=en)
    - Retrieve history with the `chrome.history` API
    - [https://developer.chrome.com/docs/extensions/reference/api/history?hl=en](https://developer.chrome.com/docs/extensions/reference/api/history?hl=en)
-     - Use the `chrome.history` API to manipulate the browser's record of visited pages. You can add, remove, and query URLs in the browser history. — There is no official API generally provided for directly retrieving Google Chrome browsing history, for security and privacy reasons. — However, as a Chrome extension, with user permission, an API exists to retrieve browsing history. That is the Chrome History API
+     - Use the `chrome.history` API to manipulate the browser's record of visited pages. You can add, remove, and query URLs in the browser history. There is no official API generally provided for directly retrieving Google Chrome browsing history, for security and privacy reasons. However, as a Chrome extension, with user permission, an API exists to retrieve browsing history. That is the Chrome History API
        - Add permissions to the extension manifest
          - In the manifest file (`manifest.json`), specify `"history"` in the `"permissions"` field
 
@@ -10376,10 +10373,13 @@ We want to draw on the methods below as references for the "right to non-interfe
      - A paper by researchers at Binghamton University (USA) and Intel Labs proposes a deep learning model that converts specified faces in photos into fake faces that do not exist in reality (deepfakes)
 
 7. Bluesky
+   - Explanation
+     - Bluesky's user-side opt-in selection approach
+
+8. A society of division and non-interference for happiness
    - Reference
      - [https://slowinternet.jp/article/20210201/](https://slowinternet.jp/article/20210201/)
    - Explanation
-     - Bluesky's user-side opt-in selection approach
      - A society that divides in advance
 
 ### Legitimacy
@@ -10508,7 +10508,7 @@ We want to draw on the methods below as references for the "right to non-interfe
 - Reasons to transition
   1. Seeking opportunities to obtain reward
      - Because reward can also be obtained for provision to people without funds to pay fees, people move toward freeism where there are more opportunities to obtain reward
-     - To secure reward even as inequality widens and the buyer base for goods thins, a mechanism that reaches layers without room to pay fees in freeism becomes necessary
+     - To secure reward even as inequality widens and the buyer base for goods thins, a mechanism is needed that, under freeism, can also provide to people who have no money to pay fees
 
   2. Breaking ranks and the evaluation economy
      - Many suppliers try to remain on the capitalism side, but once customers begin to be taken through free sales in freeism, transition becomes unavoidable
@@ -10523,8 +10523,8 @@ We want to draw on the methods below as references for the "right to non-interfe
 
   4. Create transition incentives by solving market failure
      - Explanation
-       - Under capitalism there is market failure, and reward sometimes does not grow easily
-       - freeism reward fills that gap
+       - Under capitalism, market failure leaves some work under-rewarded; freeism makes reward available for that part as well
+       - By resolving market failure, freeism increases the number of people who transition
 
   5. Transition to prevent situations where everyone loses due to dumping
      - To prevent situations where everyone loses because of dumping or suppliers breaking ranks to provide for free what could be provided for a fee, a flow toward transitioning to freeism may arise
@@ -10541,9 +10541,9 @@ We want to draw on the methods below as references for the "right to non-interfe
 
   8. Turning point
      - Explanation
-       - Transition to freeism becomes easier mainly when the following recognition spreads
-       - Labor time to obtain the same goods or services is shorter in freeism
-       - The sense of security from the safety net is greater in freeism
+       - The incentive to transition to freeism takes effect when many people come to recognize both of the following
+         - Labor time to obtain the same goods or services is shorter in freeism
+         - The safety net is better provided in freeism
        - Until then, it is built by people moved by curiosity despite no benefit at all. Or they take it on from an investment perspective of wanting to be judged as contributing in the future
 
 ## Related Tools
