@@ -23,6 +23,18 @@ function githubUsername(links: Donation["fromAccount"]["socialLinks"]): string |
 }
 
 /**
+ * 取り込みで名前をIDの代わりにした人の寄付を、本来のIDに付け替える。
+ *
+ * @see ./import-csv.ts
+ */
+function replaceTemporaryId(db: DatabaseSync, { id, slug }: Donation["fromAccount"]): void {
+  if (id === slug) return;
+  const { changes } = db.prepare("DELETE FROM donors WHERE id = ?").run(slug);
+  if (changes === 0) return;
+  db.prepare("UPDATE donations SET donor_id = ? WHERE donor_id = ?").run(id, slug);
+}
+
+/**
  * 寄付と、寄付した人と寄付先を保存する。
  * トランザクションの中で呼ぶ。
  */
@@ -39,6 +51,7 @@ export function saveDonations(db: DatabaseSync, donations: Donation[], fetchedAt
       host: donation.host?.slug ?? null,
       fetched_at: fetchedAt,
     });
+    replaceTemporaryId(db, donor);
     upsert(db, "donors", {
       id: donor.id,
       slug: donor.slug,
