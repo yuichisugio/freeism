@@ -1,7 +1,7 @@
 /** @see ./distribute.ts */
 import { describe, expect, it } from "vite-plus/test";
 
-import type { Dependency } from "../infra/github-dependencies/source.ts";
+import type { Dependency } from "../../infra/github-dependencies/source.ts";
 import { DEFAULT_WEIGHTS, distribute, readWeights, type Weights } from "./distribute.ts";
 
 const library = { name: "hono", points: 100, repositories: ["honojs/hono"] };

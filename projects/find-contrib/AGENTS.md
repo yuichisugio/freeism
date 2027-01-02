@@ -6,11 +6,11 @@ These instructions apply to everything under `projects/find-contrib/`.
 
 ## Project Structure
 
-- `src/infra/` fetches data and stores it in SQLite databases. Any folder in `src/` may use it. The other folders directly under `src/` score the data, and deleting one must not break the others. Put only working scripts there.
-- `src/calc-contrib/` scores people's contributions, and its evaluation folders are independent of each other. `code-github` scores 19 kinds of GitHub activities.
-- Every script outside `src/infra/` and `src/calc-contrib/`, and every evaluation folder in `src/calc-contrib/`, has `script.json` (name, evaluation axis, tools, steps and rules for the site). `common/` and `combine/` do not. Scripts have `document.md` (requirements, procedure, formula, input and output); `src/infra/` has one for the whole folder, and each folder in `src/calc-contrib/` except `common/` has its own.
-- `src/github-oss-contrib/` scores a library itself from its downloads and stars. `src/software-dependencies/` divides that score among the libraries it depends on, with the weights in a JSON file.
-- `site/` is the Astro site. It shows the eleven evaluations and the two scripts whose `script.json` has the kind `score`, and reads the numbers of the formulas from their configuration files. `site/document.md` describes how to deploy it.
+- `src/infra/` fetches data and stores it in SQLite databases. Any folder in `src/` may use it.
+- `src/calc-contrib/` scores the data. Its evaluation folders are independent of each other, and deleting one must not break the others. Put only working scripts there. `code-github` scores 19 kinds of GitHub activities.
+- Every folder in `src/calc-contrib/` except `common/` and `combine/` has `script.json` (name, evaluation axis, tools, steps and rules for the site). Every folder there except `common/` has `document.md` (requirements, procedure, formula, input and output); `src/infra/` has one for the whole folder.
+- `src/calc-contrib/library-score/` scores a library itself from its downloads and stars. `src/calc-contrib/library-distribution/` divides that score among the libraries it depends on, with the weights in a JSON file.
+- `site/` is the Astro site. It shows the eleven evaluations of people and the two library calculations whose `script.json` has the kind `score`, and reads the numbers of the formulas from their configuration files. `site/document.md` describes how to deploy it.
 - `docs/specification/<version>/` holds the specification of each version.
 - `archive/` holds sample output and `document/` holds background references.
 - Generated output is written under `results/` directories. Do not commit it unless the task explicitly asks for it.
@@ -18,7 +18,7 @@ These instructions apply to everything under `projects/find-contrib/`.
 ## Development Commands
 
 - `node src/infra/github-dependencies/fetch.ts --target target.json` and `node src/infra/package-registry/fetch.ts --month 2026-11 --target target.json` fetch the stars, the dependencies and the downloads of a library in seconds. They call external services, and the former needs `GITHUB_TOKEN`.
-- `node src/github-oss-contrib/main.ts --month 2026-11 --target target.json` scores the library, and `node src/software-dependencies/main.ts --points {result.json} --weights weights.json` divides the score.
+- `node src/calc-contrib/library-score/main.ts --month 2026-11 --target target.json` scores the library, and `node src/calc-contrib/library-distribution/main.ts --points {result.json} --weights weights.json` divides the score.
 - `node src/infra/github-sponsors/fetch.ts --target target.json` fetches the sponsors of the listed repositories. Without `--target`, it reads every sponsorable account and runs for hours. It calls external services and needs `GITHUB_TOKEN`.
 - `node src/infra/zenn/fetch.ts --all` fetches Zenn into its database. It calls external services and runs for hours.
 - `node src/infra/qiita/fetch.ts --month 2026-11` fetches one month of Qiita into its database. It calls external services and needs `QIITA_TOKEN` to finish within the hour.

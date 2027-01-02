@@ -22,12 +22,12 @@ import {
 import { degree } from "../../../src/calc-contrib/common/score.ts";
 import extensionConfig from "../../../src/calc-contrib/extension-chrome-web-store/config.json" with { type: "json" };
 import { ratingRatio } from "../../../src/calc-contrib/extension-chrome-web-store/rating.ts";
+import libraryConfig from "../../../src/calc-contrib/library-score/config.json" with { type: "json" };
+import { libraryScore } from "../../../src/calc-contrib/library-score/score.ts";
 import githubSponsorConfig from "../../../src/calc-contrib/sponsor-github/config.json" with { type: "json" };
 import sponsorConfig from "../../../src/calc-contrib/sponsor-open-collective/config.json" with { type: "json" };
 import translationConfig from "../../../src/calc-contrib/translation-github/config.json" with { type: "json" };
 import vulnerabilityConfig from "../../../src/calc-contrib/vulnerability-github/config.json" with { type: "json" };
-import libraryConfig from "../../../src/github-oss-contrib/config.json" with { type: "json" };
-import { libraryScore } from "../../../src/github-oss-contrib/score.ts";
 import { formatNumber, roundPoints } from "./format.ts";
 import { speaker, type Locale } from "./locale.ts";
 

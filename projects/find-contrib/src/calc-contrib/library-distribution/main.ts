@@ -1,8 +1,8 @@
 /**
  * ライブラリの点を、依存先へ分けるコマンド。
- * node src/software-dependencies/main.ts --points {result.json} [--weights weights.json]
+ * node src/calc-contrib/library-distribution/main.ts --points {result.json} [--weights weights.json]
  *
- * @see ../../docs/specification/v0.3/main.ja.md 「ライブラリの点」
+ * @see ../../../docs/specification/v0.3/main.ja.md 「ライブラリの点」
  * @see ./distribute.test.ts
  */
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -10,9 +10,9 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
-import { CommandError, runCommand } from "../infra/common/command.ts";
-import { databasePath } from "../infra/common/database.ts";
-import { readDependencies } from "../infra/github-dependencies/source.ts";
+import { CommandError, runCommand } from "../../infra/common/command.ts";
+import { databasePath } from "../../infra/common/database.ts";
+import { readDependencies } from "../../infra/github-dependencies/source.ts";
 import { distributionCsv } from "./csv.ts";
 import { DEFAULT_WEIGHTS, distribute, type Library, readWeights } from "./distribute.ts";
 
@@ -25,11 +25,11 @@ async function readJson(path: string): Promise<unknown> {
   }
 }
 
-/** github-oss-contribのresult.jsonから、分ける点と、そのライブラリを読む。 */
+/** library-scoreのresult.jsonから、分ける点と、そのライブラリを読む。 */
 async function readLibrary(path: string): Promise<Library & { month: string }> {
   const result = (await readJson(path)) as (Library & { month: string }) | null;
   if (!Number.isFinite(result?.points) || !Array.isArray(result?.repositories)) {
-    throw new CommandError(`github-oss-contribのresult.jsonを指定してください: ${path}`);
+    throw new CommandError(`library-scoreのresult.jsonを指定してください: ${path}`);
   }
   const { name, month, repositories, points } = result;
   return { name, month, repositories, points };
@@ -50,7 +50,7 @@ await runCommand(async () => {
     options: { points: { type: "string" }, weights: { type: "string" } },
   });
   if (values.points === undefined) {
-    throw new CommandError("--pointsで、github-oss-contribのresult.jsonを指定してください。");
+    throw new CommandError("--pointsで、library-scoreのresult.jsonを指定してください。");
   }
   const library = await readLibrary(values.points);
   const weights =

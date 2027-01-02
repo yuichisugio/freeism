@@ -42,7 +42,7 @@
    - Chromeウェブストア：最初は`--all`で読む。`--target`を付けると、`chromeExtensions`の拡張機能だけを読む。拡張機能の公開者として登録している人は、動かす前にデベロッパー契約の4.4.2を確かめる。
    - GitHub：`--target`を付けると、`repositories`と`translations`のリポジトリだけを読む。Honoなら、1か月分は約1分20秒かかる。`--min-stars`を付けると、その数以上のスターが付いたすべてのリポジトリを読む。時間は[スター数ごとの目安](../../docs/specification/v0.3/main.ja.md#スター数ごとの目安)を見て、大きい数から始める。
    - GitHub Sponsors：`--target`を付けると、`repositories`の所有者と、リポジトリが載せている支援先を読む。付けなければ、支援を受け取れるすべてのアカウントを読む。毎月1回動かす。終わった支援は、いつまで続いたかが分からないため。
-   - スター数と依存、ダウンロード数：[ライブラリの点](../github-oss-contrib/document.md)に使う。`--target`は必須。
+   - スター数と依存、ダウンロード数：[ライブラリの点](../calc-contrib/library-score/document.md)に使う。`--target`は必須。
    - GitHubの脆弱性の報告：引数はない。いつも全件を読み、約12分かかる。
 
    ```shell
@@ -85,7 +85,7 @@
    - [GitHub Sponsorsの支援](../calc-contrib/sponsor-github/document.md)
    - [GitHubの脆弱性の報告](../calc-contrib/vulnerability-github/document.md)
    - [GitHubの翻訳](../calc-contrib/translation-github/document.md)
-   - [ライブラリの点](../github-oss-contrib/document.md)と、[依存先への分配](../software-dependencies/document.md)
+   - [ライブラリの点](../calc-contrib/library-score/document.md)と、[依存先への分配](../calc-contrib/library-distribution/document.md)
 
    ```shell
    node src/calc-contrib/article-zenn/main.ts --month 2026-11

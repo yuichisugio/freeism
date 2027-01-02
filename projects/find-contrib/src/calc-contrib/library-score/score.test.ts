@@ -1,7 +1,7 @@
 /** @see ./score.ts */
 import { describe, expect, it } from "vite-plus/test";
 
-import { REGISTRIES } from "../infra/package-registry/api.ts";
+import { REGISTRIES } from "../../infra/package-registry/api.ts";
 import config from "./config.json" with { type: "json" };
 import { libraryScore } from "./score.ts";
 

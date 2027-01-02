@@ -2,7 +2,7 @@
  * ライブラリの点の式。
  * サイトも読み込むため、データベースとファイルは読まない。
  *
- * @see ../../docs/specification/v0.3/main.ja.md 「ライブラリの点」
+ * @see ../../../docs/specification/v0.3/main.ja.md 「ライブラリの点」
  * @see ./score.test.ts
  */
 import config from "./config.json" with { type: "json" };

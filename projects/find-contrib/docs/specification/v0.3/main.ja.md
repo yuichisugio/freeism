@@ -194,8 +194,6 @@ src/
 │   ├── github-sponsors/                GitHub Sponsorsの支援
 │   ├── github-dependencies/            リポジトリのスター数と、直接の依存
 │   └── package-registry/               パッケージの管理ツールのダウンロード数
-├── github-oss-contrib/                 ライブラリそのものの点
-├── software-dependencies/              ライブラリの点を、依存先へ分ける
 └── calc-contrib/                       貢献度の計算
     ├── common/                         共通の式、順位、CSV
     ├── combine/                        複数の評価の合算
@@ -209,11 +207,13 @@ src/
     ├── answer-stack-overflow/          質問への回答
     ├── sponsor-open-collective/        寄付
     ├── admin-open-collective/          寄付の窓口の運営
-    └── extension-chrome-web-store/     Chrome拡張機能と作者
+    ├── extension-chrome-web-store/     Chrome拡張機能と作者
+    ├── library-score/                  ライブラリそのものの点
+    └── library-distribution/           ライブラリの点を、依存先へ分ける
 ```
 
-- 評価のフォルダは`{貢献の方法}-{サービス}`と名付け、`main.ts`、`config.json`、`script.json`、`document.md`、テストを置く。
-- `infra`は、`src`のどのフォルダからも使ってよい。`calc-contrib/common`は、`calc-contrib`のすべての評価の土台とする。評価のフォルダどうしは、互いに読み込まない。
+- 人の評価のフォルダは`{貢献の方法}-{サービス}`、ライブラリに点を付けるフォルダは`library-{内容}`と名付け、`main.ts`、`config.json`、`script.json`、`document.md`、テストを置く。
+- `infra`は、`src`のどのフォルダからも使ってよい。`calc-contrib/common`は、`calc-contrib`の人の評価の土台とする。評価のフォルダどうしは、互いに読み込まない。
 - 新しいコードはTypeScript（ESモジュール）で書き、`node {ファイル}.ts`で直接動かす。ビルドと依存パッケージの導入は要らない。
 - Node.jsは型を消すだけで動かすため、`enum`のように消すだけでは動かない書き方は使わない。`tsc`の`erasableSyntaxOnly`で確かめる。
 - データベースは`src/infra/{サービス}/results/{サービス}.db`に置く。`results/`はgitに入らない。
@@ -525,7 +525,7 @@ GitHubは、更新の新しい順に読めるため、変わった分だけで�
 - Homebrewのcaskは`homebrew:cask/{名前}`、Docker Hubの公式のイメージは`docker:{名前}`、condaは`conda-forge`のパッケージの名前で書く。
 - 見つからないパッケージがあれば、名前を表示してエラーで終わる。名前の間違いに気づけるようにするため。
 - GitHub Releases、Maven Central、Go、Swift、CocoaPodsは、月の数を読める公開のAPIが見つからないため、対象にしない。
-- 月の基準値は、`src/github-oss-contrib/config.json`に置く。npmの月100万は、ダウンロード数の順位で上から約0.4%に当たる。ほかの管理ツールは、[ecosyste.ms](https://packages.ecosyste.ms)の順位で同じ割合に当たるパッケージの数を2027-01-01に調べ、丸めた値とする。JSRは順位が分からないため、主なパッケージの数から決めた仮の値とする。
+- 月の基準値は、`src/calc-contrib/library-score/config.json`に置く。npmの月100万は、ダウンロード数の順位で上から約0.4%に当たる。ほかの管理ツールは、[ecosyste.ms](https://packages.ecosyste.ms)の順位で同じ割合に当たるパッケージの数を2027-01-01に調べ、丸めた値とする。JSRは順位が分からないため、主なパッケージの数から決めた仮の値とする。
 
 ### Zenn
 
@@ -853,7 +853,7 @@ Chrome拡張機能は、多く使われていて、評価も高いものを上�
 
 ### ライブラリの点
 
-`src/github-oss-contrib`が、ライブラリそのものに点を付け、`src/software-dependencies`が、その点を依存先へ分ける。
+`src/calc-contrib/library-score`が、ライブラリそのものに点を付け、`src/calc-contrib/library-distribution`が、その点を依存先へ分ける。
 人の点とは足さない。同じ活動を、`code-github`と二重に数えるため。
 
 ```text
@@ -898,14 +898,14 @@ node src/infra/github-dependencies/fetch.ts --target target.json
 node src/infra/package-registry/fetch.ts --month 2026-11 --target target.json
 
 # 2. ライブラリに点を付ける
-node src/github-oss-contrib/main.ts --month 2026-11 --target target.json
+node src/calc-contrib/library-score/main.ts --month 2026-11 --target target.json
 
 # 3. 依存先へ分ける
-node src/software-dependencies/main.ts --points src/github-oss-contrib/results/{実行日時}/result.json --weights weights.json
+node src/calc-contrib/library-distribution/main.ts --points src/calc-contrib/library-score/results/{実行日時}/result.json --weights weights.json
 ```
 
-`github-oss-contrib`は、`result.json`に、点と、計算に使った値（パッケージごとのダウンロード数、数え方、基準値、スター数）を出す。
-`software-dependencies`は、`result.json`と`distribution.csv`に、本体と依存先を点の高い順に出す。`distribution.csv`の列は、`rank`、`name`、`points`、`weight`、`manifests`（書かれているファイルの数）、`url`の順とする。
+`library-score`は、`result.json`に、点と、計算に使った値（パッケージごとのダウンロード数、数え方、基準値、スター数）を出す。
+`library-distribution`は、`result.json`と`distribution.csv`に、本体と依存先を点の高い順に出す。`distribution.csv`の列は、`rank`、`name`、`points`、`weight`、`manifests`（書かれているファイルの数）、`url`の順とする。
 
 ### 計算例
 
@@ -930,7 +930,7 @@ node src/software-dependencies/main.ts --points src/github-oss-contrib/results/{
 
 ## 出力
 
-評価のフォルダは、`results/{実行日時}/`に次のファイルを出す。
+人の評価のフォルダは、`results/{実行日時}/`に次のファイルを出す。
 実行日時は、`2026-12-31-09:08:07.045`のように、ミリ秒まで入れる。
 
 | ファイル       | 内容                                                               |
@@ -1016,13 +1016,13 @@ v0.2の2つのフォルダは、別々の式を持つ。
 掛け算を重ねるため、点の桁がそろわず、記事1本がPR約280件分になる。
 新しい式では、PRが100点、記事が最大100点になり、同じ尺度で足せる。
 
-| v0.2のフォルダ                                | v0.3での置き場所                                                                         |
-| --------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `github-developer-contrib`                    | 取得は`infra/github`と`infra/github-sponsors`、計算は`code-github`と`sponsor-github`     |
-| `article-writer-contrib`                      | `calc-contrib`の`article-zenn`、`article-qiita`、`article-dev-to`                        |
-| `github-oss-contrib`、`software-dependencies` | 同じフォルダのまま、TypeScriptで書く。取得は`infra`が行う                                |
-| `dependencies-oss-contrib`                    | `software-dependencies`の`weights.json`。17の項目の点は、依存先ごとの重み1つで表す       |
-| `oss-contributor-ranking`                     | OSSの重要さは`github-oss-contrib`、OSSへの貢献は`calc-contrib`で調べ、利用者が使い分ける |
+| v0.2のフォルダ                                | v0.3での置き場所                                                                               |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `github-developer-contrib`                    | 取得は`infra/github`と`infra/github-sponsors`、計算は`code-github`と`sponsor-github`           |
+| `article-writer-contrib`                      | `calc-contrib`の`article-zenn`、`article-qiita`、`article-dev-to`                              |
+| `github-oss-contrib`、`software-dependencies` | `calc-contrib`の`library-score`、`library-distribution`。TypeScriptで書き、取得は`infra`が行う |
+| `dependencies-oss-contrib`                    | `library-distribution`の`weights.json`。17の項目の点は、依存先ごとの重み1つで表す              |
+| `oss-contributor-ranking`                     | OSSの重要さは`library-score`、OSSへの貢献は人の評価で調べ、利用者が使い分ける                  |
 
 `github-developer-contrib`の17種類の活動と6つの評価軸は、次のとおりに引き継ぐ。
 
@@ -1054,7 +1054,7 @@ v0.2の2つのフォルダは、別々の式を持つ。
 
 ## サイト
 
-`calc-contrib`の11の評価と、`github-oss-contrib`、`software-dependencies`を、`script.json`の仕組みで掲載する。
+`calc-contrib`の、人の11の評価と、`library-score`、`library-distribution`を、`script.json`の仕組みで掲載する。
 日本語と英語の両方を用意する。
 ページの並び、見た目、ヘッダーとフッター、トップ、スクリプトのページ、使い方は、[v0.2の仕様書](../v0.2/scripts-and-site.ja.md#サイト)のとおりとする。
 スクリプトのページの結果は「結果の例」とし、すべてのスクリプトで、架空の名前と数を使う。
@@ -1076,12 +1076,12 @@ URLは`/scripts/{フォルダ}/`とし、次の順に並べる。
 | `sponsor-github`             | GitHub Sponsorsで支援した人 | 月数                                                             |
 | `admin-open-collective`      | Open Collectiveの管理者     | 月数                                                             |
 | `extension-chrome-web-store` | Chrome拡張機能の作者        | 利用者、星の平均、評価の件数                                     |
-| `github-oss-contrib`         | ライブラリの点              | 月のダウンロード数、管理ツール、スター数                         |
-| `software-dependencies`      | ライブラリの点の分配        | ライブラリの点、本体に残す割合、依存先の重み、重みの合計         |
+| `library-score`              | ライブラリの点              | 月のダウンロード数、管理ツール、スター数                         |
+| `library-distribution`       | ライブラリの点の分配        | ライブラリの点、本体に残す割合、依存先の重み、重みの合計         |
 
 - `script.json`は、フォルダに1つずつ置く。項目は[v0.2の仕様書](../v0.2/scripts-and-site.ja.md#scriptjson)のとおりとする。サイトに載せるのは`score`だけとする。
 - 使い方の手順は、`projects/find-contrib`を開き、`target.json`を作り、取得と評価を動かすまでとする。時間のかかる取得には、手順の名前に目安の時間を書く。
-- フォルダの一覧とテストは、`src/`の直下と`src/calc-contrib/`の直下の、`script.json`のあるフォルダを対象にする。`infra`、`common`、`combine`は、サイトに載せない。
+- フォルダの一覧とテストは、`src/calc-contrib/`の直下の、`script.json`のあるフォルダを対象にする。`common`、`combine`は、サイトに載せない。
 
 ### 計算を試すところ
 

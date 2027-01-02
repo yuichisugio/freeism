@@ -16,18 +16,18 @@ The specifications are written in Japanese.
 
 ## Folder Structure
 
-`src/infra/` fetches the data, and the other folders score it.
+`src/infra/` fetches the data, and `src/calc-contrib/` scores it.
 Each folder inside `src/infra/` and `src/calc-contrib/` is one fetcher or one evaluation.
 
-| Folder                       | Role                                                               | Status                                                                                                                                                                                                                                |
-| ---------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/github-oss-contrib/`    | Scores a library itself                                            | Supports 13 package registries and GitHub stars                                                                                                                                                                                       |
-| `src/software-dependencies/` | Divides the score of a library among the libraries it depends on   | Supports the GitHub dependency graph. Weights can be changed in JSON                                                                                                                                                                  |
-| `src/infra/`                 | Fetches service data into SQLite                                   | Supports Zenn, Qiita and dev.to articles, their Hatena Bookmark counts, Stack Overflow, Open Collective, the Chrome Web Store, GitHub, GitHub Sponsors and 13 package registries                                                      |
-| `src/calc-contrib/`          | Calculates people’s contribution scores from the fetched data      | Supports 19 kinds of GitHub activities, vulnerability reports, translations, GitHub Sponsors, Zenn, Qiita and dev.to articles, Stack Overflow answers, Open Collective donations and admins, Chrome extensions, and combining results |
-| `site/`                      | Website that shows how the scripts calculate, with example results | Covers eleven evaluations and two scripts                                                                                                                                                                                             |
+| Folder                                   | Role                                                               | Status                                                                                                                                                                                                                                |
+| ---------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/infra/`                             | Fetches service data into SQLite                                   | Supports Zenn, Qiita and dev.to articles, their Hatena Bookmark counts, Stack Overflow, Open Collective, the Chrome Web Store, GitHub, GitHub Sponsors and 13 package registries                                                      |
+| `src/calc-contrib/`                      | Calculates contribution scores from the fetched data               | Supports 19 kinds of GitHub activities, vulnerability reports, translations, GitHub Sponsors, Zenn, Qiita and dev.to articles, Stack Overflow answers, Open Collective donations and admins, Chrome extensions, and combining results |
+| `src/calc-contrib/library-score/`        | Scores a library itself                                            | Supports 13 package registries and GitHub stars                                                                                                                                                                                       |
+| `src/calc-contrib/library-distribution/` | Divides the score of a library among the libraries it depends on   | Supports the GitHub dependency graph. Weights can be changed in JSON                                                                                                                                                                  |
+| `site/`                                  | Website that shows how the scripts calculate, with example results | Covers the eleven evaluations of people and the two library calculations                                                                                                                                                              |
 
-For the scripts and the eleven evaluations in `src/calc-contrib/`, `script.json` in each folder holds its name, evaluation axis, required tools, steps and a summary of the formula.
+For the eleven evaluations of people and the two library calculations in `src/calc-contrib/`, `script.json` in each folder holds its name, evaluation axis, required tools, steps and a summary of the formula.
 
 ## Prerequisites
 
@@ -56,8 +56,8 @@ echo '{"name":"hono","repositories":["honojs/hono"],"packages":["npm:hono"]}' > 
 echo '{"own":0.5,"weights":{"evanw/esbuild":3}}' > weights.json
 node src/infra/github-dependencies/fetch.ts --target target.json
 node src/infra/package-registry/fetch.ts --month 2026-11 --target target.json
-node src/github-oss-contrib/main.ts --month 2026-11 --target target.json
-node src/software-dependencies/main.ts --points src/github-oss-contrib/results/{timestamp}/result.json --weights weights.json
+node src/calc-contrib/library-score/main.ts --month 2026-11 --target target.json
+node src/calc-contrib/library-distribution/main.ts --points src/calc-contrib/library-score/results/{timestamp}/result.json --weights weights.json
 ```
 
 [Infra](../src/infra/document.md) (Japanese) describes how to fetch data for the other evaluations, import CSV files fetched earlier, and refresh the numbers.

@@ -14,18 +14,18 @@
 
 ## フォルダ構造
 
-`src/infra/`が取得し、ほかのフォルダが点を付ける。
+`src/infra/`が取得し、`src/calc-contrib/`が点を付ける。
 `src/infra/`と`src/calc-contrib/`の中のフォルダ1つを、1つの取得か評価とする。
 
-| フォルダ                     | 役割                                             | 状態                                                                                                                                                                                  |
-| ---------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/github-oss-contrib/`    | ライブラリそのものに点を付ける                   | 13のパッケージの管理ツールとGitHubのスター数に対応                                                                                                                                    |
-| `src/software-dependencies/` | ライブラリの点を、依存しているライブラリへ分ける | GitHubの依存関係の一覧に対応。重みをJSONで変えられる                                                                                                                                  |
-| `src/infra/`                 | サービスのデータを取得してSQLiteに保存する       | Zenn、Qiita、dev.toの記事と、そのはてなブックマークの件数、Stack Overflow、Open Collective、Chromeウェブストア、GitHub、GitHub Sponsors、13のパッケージの管理ツールに対応             |
-| `src/calc-contrib/`          | 取得したデータから人の貢献度を算出する           | GitHubでの19種類の活動、脆弱性の報告、翻訳、GitHub Sponsorsの支援、Zenn、Qiita、dev.toの記事、Stack Overflowの回答、Open Collectiveの寄付と管理者、Chrome拡張機能の評価と、合算に対応 |
-| `site/`                      | スクリプトの計算方法と結果の例を見せるサイト     | 11の評価と、2つのスクリプトを載せる                                                                                                                                                   |
+| フォルダ                                 | 役割                                             | 状態                                                                                                                                                                                  |
+| ---------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/infra/`                             | サービスのデータを取得してSQLiteに保存する       | Zenn、Qiita、dev.toの記事と、そのはてなブックマークの件数、Stack Overflow、Open Collective、Chromeウェブストア、GitHub、GitHub Sponsors、13のパッケージの管理ツールに対応             |
+| `src/calc-contrib/`                      | 取得したデータから貢献度を算出する               | GitHubでの19種類の活動、脆弱性の報告、翻訳、GitHub Sponsorsの支援、Zenn、Qiita、dev.toの記事、Stack Overflowの回答、Open Collectiveの寄付と管理者、Chrome拡張機能の評価と、合算に対応 |
+| `src/calc-contrib/library-score/`        | ライブラリそのものに点を付ける                   | 13のパッケージの管理ツールとGitHubのスター数に対応                                                                                                                                    |
+| `src/calc-contrib/library-distribution/` | ライブラリの点を、依存しているライブラリへ分ける | GitHubの依存関係の一覧に対応。重みをJSONで変えられる                                                                                                                                  |
+| `site/`                                  | スクリプトの計算方法と結果の例を見せるサイト     | 人の11の評価と、ライブラリの2つの計算を載せる                                                                                                                                         |
 
-スクリプトと`src/calc-contrib/`の11の評価は、各フォルダの`script.json`に、名前、評価軸、必要な道具、手順、式の要約を書く。
+`src/calc-contrib/`の、人の11の評価とライブラリの2つの計算は、各フォルダの`script.json`に、名前、評価軸、必要な道具、手順、式の要約を書く。
 
 ## 前提条件
 
@@ -54,8 +54,8 @@ echo '{"name":"hono","repositories":["honojs/hono"],"packages":["npm:hono"]}' > 
 echo '{"own":0.5,"weights":{"evanw/esbuild":3}}' > weights.json
 node src/infra/github-dependencies/fetch.ts --target target.json
 node src/infra/package-registry/fetch.ts --month 2026-11 --target target.json
-node src/github-oss-contrib/main.ts --month 2026-11 --target target.json
-node src/software-dependencies/main.ts --points src/github-oss-contrib/results/{実行日時}/result.json --weights weights.json
+node src/calc-contrib/library-score/main.ts --month 2026-11 --target target.json
+node src/calc-contrib/library-distribution/main.ts --points src/calc-contrib/library-score/results/{実行日時}/result.json --weights weights.json
 ```
 
 ほかの評価の取得の手順、取得済みのCSVの取り込み、数の読み直しは、[Infra](src/infra/document.md)に書く。

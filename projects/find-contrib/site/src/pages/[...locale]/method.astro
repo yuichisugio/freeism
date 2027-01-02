@@ -53,8 +53,8 @@ const others = siteScripts.filter((script) => !evaluations.includes(script));
         others.map(({ folder, name }) => (
           <section>
             <h2 id={folder}>{name[locale]}</h2>
-            {folder === "github-oss-contrib" && <UsageMethod locale={locale} />}
-            {folder === "software-dependencies" && <DistributionMethod locale={locale} />}
+            {folder === "library-score" && <UsageMethod locale={locale} />}
+            {folder === "library-distribution" && <DistributionMethod locale={locale} />}
             <p>
               <a href={pagePath(locale, `scripts/${folder}`)}>
                 {say("数字を動かして試す", "Try it with your own numbers")}

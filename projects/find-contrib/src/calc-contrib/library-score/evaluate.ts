@@ -1,12 +1,12 @@
 /**
  * package-registry.dbを読んで、対象のライブラリに点を付ける。
  *
- * @see ../../docs/specification/v0.3/main.ja.md 「ライブラリの点」
+ * @see ../../../docs/specification/v0.3/main.ja.md 「ライブラリの点」
  * @see ./evaluate.test.ts
  */
-import type { Target } from "../infra/common/target.ts";
-import type { Downloads } from "../infra/package-registry/api.ts";
-import { readDownloads } from "../infra/package-registry/source.ts";
+import type { Target } from "../../infra/common/target.ts";
+import type { Downloads } from "../../infra/package-registry/api.ts";
+import { readDownloads } from "../../infra/package-registry/source.ts";
 import config from "./config.json" with { type: "json" };
 import { libraryScore } from "./score.ts";
 

@@ -60,11 +60,11 @@ const runWithInputs = async (
   return Promise.all(
     inputsOf(kind).map(async (values, index) => {
       const project = join(directory, `${folder}-${index}`);
-      await copyFolders(project, ["infra", "calc-contrib/common", folder]);
+      await copyFolders(project, ["infra", `calc-contrib/${folder}`]);
       await prepare(project, values);
       await runShell(command, project);
 
-      const results = join(project, "src", folder, "results");
+      const results = join(project, "src/calc-contrib", folder, "results");
       const [output] = await readdir(results);
       const result = JSON.parse(await readFile(join(results, output!, "result.json"), "utf8"));
       return { script: roundPoints(pointIn(result)), site: pointOf(kind, values) };
@@ -74,7 +74,7 @@ const runWithInputs = async (
 
 it("ライブラリの点：使い方のとおりに計算した点と一致する", async () => {
   const points = await runWithInputs(
-    "github-oss-contrib",
+    "library-score",
     "library",
     async (project, { registry, downloads, stars }) => {
       const name = `${registry}:hono`;
@@ -100,11 +100,11 @@ it("ライブラリの点：使い方のとおりに計算した点と一致す�
 
 it("ライブラリの点の分配：使い方のとおりに分けた依存先の点と一致する", async () => {
   const points = await runWithInputs(
-    "software-dependencies",
+    "library-distribution",
     "dependency",
     async (project, { points: library, own, weight, total }) => {
       saveHono(project, 0, ["a/a", "b/b"]);
-      const scored = join(project, "src/github-oss-contrib/results/library");
+      const scored = join(project, "src/calc-contrib/library-score/results/library");
       await mkdir(scored, { recursive: true });
       await writeFile(
         join(scored, "result.json"),

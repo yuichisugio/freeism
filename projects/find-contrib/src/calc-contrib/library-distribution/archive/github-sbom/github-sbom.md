@@ -19,7 +19,7 @@
 
 ## 使い方
 
-現在の取得の方法は、[software-dependencies](../../document.md#使い方)に書く。
+現在の取得の方法は、[library-distribution](../../document.md#使い方)に書く。
 
 ---
 

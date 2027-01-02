@@ -74,7 +74,7 @@
         "ja": "ライブラリに点を付ける",
         "en": "Score the library"
       },
-      "command": "node src/github-oss-contrib/main.ts --month 2026-11 --target target.json"
+      "command": "node src/calc-contrib/library-score/main.ts --month 2026-11 --target target.json"
     },
     {
       "name": {
@@ -88,7 +88,7 @@
         "ja": "分ける",
         "en": "Divide"
       },
-      "command": "node src/software-dependencies/main.ts --points \"$(ls -d src/github-oss-contrib/results/* | tail -1)/result.json\" --weights weights.json"
+      "command": "node src/calc-contrib/library-distribution/main.ts --points \"$(ls -d src/calc-contrib/library-score/results/* | tail -1)/result.json\" --weights weights.json"
     }
   ],
   "rules": [

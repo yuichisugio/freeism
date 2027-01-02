@@ -13,12 +13,12 @@ import articleZenn from "../../../src/calc-contrib/article-zenn/script.json" wit
 import { KINDS as activityKinds } from "../../../src/calc-contrib/code-github/factors.ts";
 import codeGithub from "../../../src/calc-contrib/code-github/script.json" with { type: "json" };
 import extensionChrome from "../../../src/calc-contrib/extension-chrome-web-store/script.json" with { type: "json" };
+import libraryDistribution from "../../../src/calc-contrib/library-distribution/script.json" with { type: "json" };
+import libraryScore from "../../../src/calc-contrib/library-score/script.json" with { type: "json" };
 import sponsorGithub from "../../../src/calc-contrib/sponsor-github/script.json" with { type: "json" };
 import sponsorOpenCollective from "../../../src/calc-contrib/sponsor-open-collective/script.json" with { type: "json" };
 import translationGithub from "../../../src/calc-contrib/translation-github/script.json" with { type: "json" };
 import vulnerabilityGithub from "../../../src/calc-contrib/vulnerability-github/script.json" with { type: "json" };
-import githubOss from "../../../src/github-oss-contrib/script.json" with { type: "json" };
-import softwareDependencies from "../../../src/software-dependencies/script.json" with { type: "json" };
 import type { KindId, Values } from "./kinds.ts";
 import type { Text } from "./locale.ts";
 
@@ -73,7 +73,7 @@ const articleIcon = '<path d="M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19zM13.5 7l3.5 3.5"
 const heartIcon =
   '<path d="M12 20c-5-3.5-8.5-6.8-8.5-10.8a4.6 4.6 0 0 1 8.5-2.4a4.6 4.6 0 0 1 8.5 2.4c0 4-3.5 7.3-8.5 10.8z"/>';
 
-/** 人の貢献に点を付ける評価。src/calc-contrib/に置く。 */
+/** 人の貢献に、共通の式で点を付ける評価。 */
 export const evaluations: SiteScript[] = [
   {
     ...load(codeGithub),
@@ -237,8 +237,8 @@ export const evaluations: SiteScript[] = [
 export const siteScripts: SiteScript[] = [
   ...evaluations,
   {
-    ...load(githubOss),
-    folder: "github-oss-contrib",
+    ...load(libraryScore),
+    folder: "library-score",
     icon: '<path d="M12 3.5v11M7.5 10.5l4.5 4.5l4.5-4.5M4 20h16"/>',
     kinds: ["library"],
     examples: [
@@ -255,8 +255,8 @@ export const siteScripts: SiteScript[] = [
     ],
   },
   {
-    ...load(softwareDependencies),
-    folder: "software-dependencies",
+    ...load(libraryDistribution),
+    folder: "library-distribution",
     icon: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5l8-4.5M12 12v9"/>',
     kinds: ["dependency"],
     examples: [
