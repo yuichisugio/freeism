@@ -1329,8 +1329,8 @@ flowchart TB
     - それにより懸賞で研究を後押しし、ほかの良い行動の支援もしやすい
     - InnoCentive（オンラインの問題共有プラットフォーム）を参考に、研究が促進されやすい仕組みへ近づけたい
       - 個人・企業・組織が困りごとの詳細を投稿し、クラウドソーシングで解決策へ懸賞金を付けられる
-    - マイケル・クレーマーが提唱した「事前買取制度」は、イノベーション向けに賞金を微調整する枠組みです
-    - 挑戦意欲が生まれる水準へ懸賞金が自動調整されるため、懸賞額が開発コストに見合わず挑戦が止まる問題を抑えられる
+    - マイケル・クレーマーが提唱した「事前買取制度（AMC）」は、開発に成功した製品を買い取る・補助することを、開発前に約束する枠組みです
+    - 買い取りの総額や単価が先に約束されるため、開発費を回収できる見込みがなく挑戦が止まる問題を抑えられる
 
 36. **税金・税制の仕組みが不要になり、脱税・節税など税金関連に費やす時間が不要になる**
     - でも税金のメリットは活かせる
@@ -2570,11 +2570,11 @@ Points などの連携サービスは、この仕様に従って Accounts の情
   4.  拒否リストの確認
       - 拒否リストに入っていたら、マッチしない
   5.  外部マッピングの取り込み
-      - プロジェクトや組織が管理する .mailmap / gitdm / Stackalytics / Eclipse/Mozilla のフォーマットを読んで既知の同一人物情報を一括反映
+      - プロジェクトや組織が管理する .mailmap / gitdm のフォーマットを読んで既知の同一人物情報を一括反映
   6.  API 情報の補助
       - GitHub の commit API から得られる「メール↔GitHub ユーザ ID」対応を**SortingHat に注入**して判断材料を増やす
   7.  人手のキュレーション
-      - UI（SortingHat 自身の新 UI/HatStall 系）で**手動マージ/分割**。作業用ワークスペース、ボットフラグ、ロックなど運用補助機能あり
+      - UI（SortingHat 自身の UI）で**手動マージ/分割**。作業用ワークスペース、ボットフラグ、ロックなど運用補助機能あり
 
 - ポイント
   1.  必要なら自前で**より攻めたアルゴリズム**（類似度/機械学習）を SortingHat の API の上に実装する運用も可能
@@ -2582,10 +2582,10 @@ Points などの連携サービスは、この仕様に従って Accounts の情
   3.  所属推定（Affiliation）のロジック
       - `affiliate` は、メールのドメインと domains↔organizations の対応を使って、個体に組織在籍（enrollment）を自動付与します。上位/下位ドメインの関係もモデリングされ、在籍期間（start/end）を持つ形で紐づく
   4.  プロファイル補完・Bot・フィルタ
-      - `autoprofile`：ツールから拾えた名前やメールで**プロフィールを自動補完**。`autogender`（genderize.io）などの補助もあります（利用は任意）
+      - `genderize`（genderize.io）：名前から性別を推定してプロフィールを補完する（利用は任意）
       - Bot 判定用のフラグ（`isBot`）やロック（`isLocked`）等で、ダッシュボードや UI での絞り込みが可能
   5.  **ブラックリスト**
-      - ブラックリストは新規挿入・更新時に毎回適用され、誤マージや不要エンティティ混入の抑止に使える
+      - ブラックリスト（除外リスト）は統合などの候補を出すときに適用され、誤マージの抑止に使える
 
 **「GrimoireLab」の「Hat Stall」**
 
@@ -2594,7 +2594,7 @@ Points などの連携サービスは、この仕様に従って Accounts の情
   - [https://github.com/chaoss/grimoirelab-hatstall/blob/master/docs/README.md](https://github.com/chaoss/grimoirelab-hatstall/blob/master/docs/README.md)
 
 - 説明
-  - Sorting Hat の Web UI
+  - Sorting Hat の旧 Web UI（現在は Sorting Hat 自身の UI に置き換わっている）
   - GUI で、以下が可能
     - アイデンティティの編集 ・リスト表示 ・複数アイデンティティの統合 ・統合解除 ・Sorting Hat への登録
 
@@ -3615,7 +3615,7 @@ evaluation-criteria-s -->|"3"| contributor-u
               - コードの分岐の複雑さを表す指標で、数値が高いほど複雑でテストが難しいコードであることを示唆します
               - コードを通る独立したパスの数
               - ファイルごとに平均化された循環的複雑度
-              - 分岐・ネスト・テストの分岐数の多さ、などで判断
+              - 分岐の数で判断
         5.  ファジングテスト
             - 説明
               - 様々な値を入力値として提供してバグらないかテストする
@@ -3626,7 +3626,7 @@ evaluation-criteria-s -->|"3"| contributor-u
               - [https://github.com/mizchi/similarity](https://github.com/mizchi/similarity)
         7.  CK 指標
             - 説明
-              - Java リポジトリについては 100 以上のメトリクスを生成し、ISO/IEC 25010 国際規格に基づいて 20 のメトリクスに集約する
+              - クラスごとの複雑さ・継承・結合度・凝集度を測る、オブジェクト指向設計の 6 つの指標（WMC、DIT、NOC、CBO、RFC、LCOM）
   2.  `Libyears`系
       - 説明
         - 現在の安定したリリースと比較して、プロジェクトの依存関係の古さはどれくらいか検証する
@@ -3927,7 +3927,7 @@ evaluation-criteria-s -->|"3"| contributor-u
   15. SNS の言及
   16. OSS のドキュメントの整備
   17. ブログで紹介
-      - Medium、Zenn、Qiita、などの API からデータ取得
+      - Zenn、Qiita、などからデータ取得
   18. コミュニティのチャットプラットフォームのメッセージ
       - 項目
         1.  アクティブなチャットルーム/グループの数
@@ -4050,7 +4050,7 @@ evaluation-criteria-s -->|"3"| contributor-u
 7. 友達の数
 8. 平均寿命
 9. **教育指数**
-   - 「成人識字率」×2/3 ＋「初・中・高等教育の総就学指数」×1/3
+   - 「平均就学年数 ÷ 15」と「予測就学年数 ÷ 18」の平均
 10. GDP 指数（購買力平価表示の 1 人当たり GDP）
 11. 環境破壊の被害額
 12. 労働時間
@@ -6651,7 +6651,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
       - [https://deepwiki.com/apache/kibble-scanners](https://deepwiki.com/apache/kibble-scanners)
       - [https://github.com/apache/kibble-scanners](https://github.com/apache/kibble-scanners)
     - 説明
-      - 各サービスごとのデータを同じ設定で取得して、Kibble シリーズ向けにデータフォーマットしてデータ出力するライブラリ
+      - 各サービスごとのデータを同じ設定で取得して、Kibble シリーズ向けにデータフォーマットしてデータ出力するライブラリ（リポジトリはアーカイブ済み）
 
 36. `Augur`
     - 参考
@@ -6693,7 +6693,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
     - 説明
       - あらゆるソフトウェアプロジェクトに関するデータを収集・集計・可視化するためのツール（2025 年 10 月に引退）
 
-40. `apache/incubator-devlake`
+40. `apache/devlake`
     - 参考
       - [https://deepwiki.com/apache/incubator-devlake](https://deepwiki.com/apache/incubator-devlake)
     - 説明
@@ -6710,7 +6710,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
     - 参考
       - [https://github.com/hypertrons/hypertrons-crx](https://github.com/hypertrons/hypertrons-crx)
     - 説明
-      - X-lab はブラウザプラグイン Hypercrx（発音は「ハイプ CRX」）を開発しました
+      - X-lab はブラウザプラグイン Hypercrx（発音は「ハイパー CRX」）を開発しました
       - OpenDigger メトリクススキームをベースに GitHub ページに複数の可視化コンポーネントを組み込みます
 
 43. `anvaka/pm`
@@ -7430,7 +7430,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
      - 説明
        - 反実仮想シミュレーションを使っている
        - 再販価格維持をやめて書店が自由に在庫と価格を決める制度に変化したらどうなるかを分析する論文を書きました
-       - 再販価格維持があるほうが消費者厚生も社会厚生も高いが書店の利益は低い、という結果になりました
+       - 2022 年の初版では、再販価格維持があるほうが消費者厚生も社会厚生も高いが書店の利益は低い、という結果でした。2026 年 8 月の改訂版では、今の取引の条件のもとでは、最低価格の維持は供給側の厚生を高める一方、消費者余剰を下げるという結果です
        - 米司法省の Jeff Qiu と科技大の学生 Yi Zhang との共著です
 
 157. 項目反応理論
@@ -7470,7 +7470,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
      - 参考
        - [https://hashhub-research.com/articles/2021-12-26-how-to-measure-contribution](https://hashhub-research.com/articles/2021-12-26-how-to-measure-contribution)
      - 説明
-       - どの程度『貢献』したかという指標を、譲渡不可能なポイントと譲渡可能なトークンの 2 つの指標を用いて測るツール「SourceCred」
+       - どの程度『貢献』したかという指標を、譲渡不可能なポイントと譲渡可能なトークンの 2 つの指標を用いて測るツール「SourceCred」（運営組織は 2022 年に解散を決め、コードは公開されているが、2022 年 7 月から更新がない）
 
 162. NGO の質的評価手法
      - 説明
@@ -7556,8 +7556,8 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
        - Wisdom of Crowds で、貢献度の算出を行う
        - 群衆の知恵は、一人の専門家の意見ではなく、独立した個人からなる多様なグループの集合的な意見です
        - この現象の説明は、個々の決定に関連する特異なノイズが存在し、多数の応答を平均化することで、このノイズの影響を打ち消すことができるというものです
-       - Napkin Labs のような企業は、消費者のフィードバックと顧客に対するブランドの印象を集約します
-       - 一方、Trada のような企業は、クライアントの要件に基づいて広告をデザインするために群衆を集めます
+       - Napkin Labs（2014 年に Chaordix が買収）のような企業は、消費者のフィードバックと顧客に対するブランドの印象を集約します
+       - 一方、Trada（2015 年に閉鎖）のような企業は、クライアントの要件に基づいて広告をデザインするために群衆を集めていました
 
 177. GitClear の「Diff Delta」
      - 参考
@@ -8014,7 +8014,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
      - 参考
        - [https://realsound.jp/tech/2023/05/post-1337515.html](https://realsound.jp/tech/2023/05/post-1337515.html)
      - 説明
-       - 電通サイエンスジャムの技術である「感性アナライザ」によって体験中の脳波を測定し、ハグ時の幸福度に関連する感情変化を計測・可視化する取り組みも行われており、ハグによって脳の働きが変化していく様子を視覚的にとらえることも可能だ
+       - 電通サイエンスジャム（2026 年 1 月に電通デジタルへ統合）の技術である「感性アナライザ」によって体験中の脳波を測定し、ハグ時の幸福度に関連する感情変化を計測・可視化する取り組みも行われており、ハグによって脳の働きが変化していく様子を視覚的にとらえることも可能だ
 
 57.  脈拍の変動
      - 説明
@@ -8050,7 +8050,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
        - Watch から直で感情ログ
        - そのまま音声入力で状況記録
        - アクティビティトラッカーで瞑想時間、睡眠時間、運動との相関も見られる
-       - ジャーナルアプリが出たら写真と感情の紐付けも
+       - 「ジャーナル」アプリ（2023 年 12 月に提供開始）で写真と感情の紐付けも
 
 62.  「非侵襲型」の血糖値計測
      - 参考
@@ -8071,8 +8071,8 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
        - [https://webempath.net/lp-jpn/](https://webempath.net/lp-jpn/)
        - [https://chizaizukan.com/property/005](https://chizaizukan.com/property/005)
      - 説明
-       - 音声感情解析 AI を提供する株式会社 Empath。「DeepEmo」は、同社の音声感情解析 AI「Empath」でセリフ音声を解析し、0.32 秒ごとに変化する感情値を生成する技術。Empath が保有する感情表出音声をもとに、ディープラーニングを使用して 9 つの感情（平常・怒り・恐怖・嫌悪・喜び・悲嘆・信頼・興味・驚き）を推定するアルゴリズムだ
-       - 株式会社 Empath
+       - 音声感情解析 AI を提供する株式会社 Empath（2023 年 5 月に株式会社 Poetics へ社名変更）。「DeepEmo」は、同社の音声感情解析 AI「Empath」でセリフ音声を解析し、0.32 秒ごとに変化する感情値を生成する技術。Empath が保有する感情表出音声をもとに、ディープラーニングを使用して 9 つの感情（平常・怒り・恐怖・嫌悪・喜び・悲嘆・信頼・興味・驚き）を推定するアルゴリズムだ
+       - 株式会社 Empath（現 株式会社 Poetics）
        - 商願 2014-35949：「Empath」
        - 特開 2019-28732：「音声等から気分を解析して動作を制御する装置」（特許出願中）
 
@@ -8080,7 +8080,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
      - 参考
        - [https://chizaizukan.com/news/70X32NHodyEdWWcAzg3x7P/](https://chizaizukan.com/news/70X32NHodyEdWWcAzg3x7P/)
      - 説明
-       - 「Hugtics」では、ハプティクスの研究者である髙橋宣裕氏とコラボレーション。電通サイエンスジャムが開発を推進する「感性アナライザ」を搭載し、利用者の脳波をセンシングして幸福度に関連する複数の感情変化を独自のアルゴリズムで可視化し、ベスト型ウェアに内蔵した LED に反映・感情に応じて LED の光が変化する
+       - 「Hugtics」では、ハプティクスの研究者である髙橋宣裕氏とコラボレーション。電通サイエンスジャム（2026 年 1 月に電通デジタルへ統合）が開発を推進していた「感性アナライザ」を搭載し、利用者の脳波をセンシングして幸福度に関連する複数の感情変化を独自のアルゴリズムで可視化し、ベスト型ウェアに内蔵した LED に反映・感情に応じて LED の光が変化する
 
 66.  アイトラッキング
      - 参考
@@ -8305,7 +8305,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
        - [https://zenn.dev/nameless_sn/articles/recommended_api_for_development（アーカイブ）](https://web.archive.org/web/20260213021614/https://zenn.dev/nameless_sn/articles/recommended_api_for_development)
      - 説明
        - Microsoft Face API
-       - 人間の顔認識に特化している顔認識の AI を活用し、顔の識別や特徴の分析などを取得できる（感情の分析は提供を終了）
+       - 人間の顔認識に特化している顔認識の AI を活用し、顔の識別や特徴の分析などを取得できる（感情の分析は提供を終了。顔の識別には Microsoft の審査が必要）
        - 顔認識をアプリケーションに組み込める
        - Facebook Graph API
        - Facebook のユーザや Facebook の情報の読み取り・更新など、Facebook を使った様々な処理を実装できる
@@ -8695,7 +8695,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
       - 参考
         - [https://www.itmedia.co.jp/news/articles/2302/20/news103.html](https://www.itmedia.co.jp/news/articles/2302/20/news103.html)
       - 説明
-        - ドコモのメタバースの新サービス MetaMe は 2 月 21 日に β 版の提供が開始される
+        - ドコモのメタバースのサービス MetaMe は、2023 年 2 月 21 日に β 版の提供を始めた
         - ドコモでは NTT グループの技術を活用しながら「超多人数接続技術」「価値観理解技術」「行動変容技術」という 3 つの技術の開発を進めている
         - 価値観理解技術は「発話した内容や他人との関係性、表情などから読み取った感情を元に、人の内面に焦点を当てて理解する技術」、行動変容技術は「価値観理解技術で解析した情報を基に、高精度マッチング・レコメンドを提供する技術」だという
         - MetaMe には、NTT が開発した技術も盛り込まれる。取得した脳波を、アバターがまとうオーラとして可視化し、コミュニケーションを活性化させる技術も、MetaMe には試験実装された
@@ -9312,9 +9312,9 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
       - [https://opensourceindex.io/](https://opensourceindex.io/)
     - 算出ロジック
       1. Active Contributors 指標
-         - 一日 or 1 か月の期間で、それぞれ 10 回以上のコミットを作成した人の数
+         - 一定の期間（公開ランキングは年初からの累計）に、10 回以上のコミットを作成した人の数
       2. Total Community 指標
-         - 一日 or 1 か月の期間に少なくとも 1 つのコミットを作成した人の数
+         - 一定の期間（公開ランキングは年初からの累計）に、少なくとも 1 つのコミットを作成した人の数
     - 会社所属の人を見つける方法
       - コミット作成者のメールドメインを使って組織を特定します
     - 注意
@@ -9423,7 +9423,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
      - SNS などの反応から影響度を算出する指標
    - ツール
      1. `PyAltmetric`
-        - `Altmetrics`のデータを取得する Python ライブラリ
+        - `Altmetrics`のデータを取得する Python ライブラリ（API キーが必要）
 2. 被引用数
    - 説明
      - 被引用数から貢献度を算出
@@ -9646,7 +9646,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
     - https://github.com/adobe/oss-contributors
     - https://github.com/amzn/oss-contribution-tracker
     - https://github.com/anuraghazra/github-readme-stats
-    - https://github.com/apache/incubator-devlake
+    - https://github.com/apache/devlake
     - https://github.com/apache/kibble
     - https://github.com/apache/kibble-scanners
     - https://github.com/bloombar/gitlogstats
@@ -9769,7 +9769,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
 19. SourceCred
 20. Gitcoin
     - 説明
-      - Gitcoin は、オープンソースソフトウェアの開発者や貢献者を資金的に支援するためのプラットフォーム
+      - Gitcoin は、オープンソースソフトウェアの開発者や貢献者を資金的に支援するためのプラットフォーム（助成プログラムの Gitcoin Grants は、地域の活動などを重視する新しい基金への移行が 2026 年に始まった）
       - クワドラティックファンディングの仕組みがある
       - バウンティ制度（Buidlbox へ引き継がれ、現在は HackQuest に統合）
         - 特定のタスクに報酬が設定され、開発者がそれを解決することで報酬を獲得
@@ -9968,7 +9968,7 @@ style P2-3 fill:#e0f7fa,stroke:#00838f,stroke-width:3px,color:#000
       - GitHub/GitLab/Bitbucket などからデータを取り込み、Grafana などで貢献メトリクスを可視化
       - たとえば「Commit Count（期間内コミット数）」は開発者別に出せます。GitHub 連携の手順とメトリクス仕様が明確で、複数リポを一括分析したいときに便利
     - 参考
-      - [https://github.com/apache/incubator-devlake](https://github.com/apache/incubator-devlake)
+      - [https://github.com/apache/devlake](https://github.com/apache/devlake)
       - [https://devlake.apache.org/docs/Configuration/GitHub/](https://devlake.apache.org/docs/Configuration/GitHub/)
 58. **Augur**
     - 説明
