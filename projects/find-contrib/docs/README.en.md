@@ -26,6 +26,7 @@ Each folder inside `src/infra/` and `src/calc-contrib/` is one fetcher or one ev
 | `src/calc-contrib/library-score/`        | Scores a library itself                                             | Supports 13 package registries and GitHub stars                                                                                                                                                                                       |
 | `src/calc-contrib/library-distribution/` | Divides the score of a library among the libraries it depends on    | Supports the GitHub dependency graph. Weights can be changed in JSON                                                                                                                                                                  |
 | `src/calc-contrib/paper-openalex/`       | Calculates the influence of the world’s papers from their citations | Supports the whole public snapshot of OpenAlex                                                                                                                                                                                        |
+| `src/calc-contrib/service-score/`        | Estimates the users of the world’s services and scores them         | Supports the top one million. Users without a published number are estimated from the rank                                                                                                                                            |
 | `site/`                                  | Website that shows how the scripts calculate, with example results  | Covers the eleven evaluations of people and the two library calculations                                                                                                                                                              |
 
 For the eleven evaluations of people and the two library calculations in `src/calc-contrib/`, `script.json` in each folder holds its name, evaluation axis, required tools, steps and a summary of the formula.
@@ -67,6 +68,13 @@ Calculate the influence of the world’s papers. Fetching and calculating everyt
 pnpm install
 node src/infra/openalex/fetch.ts --all
 node src/calc-contrib/paper-openalex/main.ts --all
+```
+
+Estimate the users of the top one million services and score them. [service-score](../src/calc-contrib/service-score/document.md) (Japanese) explains how to prepare the source files.
+
+```shell
+node src/infra/service-ranking/import.ts --month 2026-11 --input {folder of the source files}
+node src/calc-contrib/service-score/main.ts --month 2026-11
 ```
 
 [Infra](../src/infra/document.md) (Japanese) describes how to fetch data for the other evaluations, import CSV files fetched earlier, and refresh the numbers.

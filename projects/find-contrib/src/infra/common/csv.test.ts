@@ -2,6 +2,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { gzipSync } from "node:zlib";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { readCsv } from "./csv.ts";
@@ -14,10 +15,10 @@ afterEach(() => {
   rmSync(directory, { recursive: true });
 });
 
-/** 文字列をファイルに書いて、すべての行を読む。 */
-async function read(text: string) {
-  const path = join(directory, "input.csv");
-  writeFileSync(path, text);
+/** 内容をファイルに書いて、すべての行を読む。 */
+async function read(content: string | Uint8Array, name = "input.csv") {
+  const path = join(directory, name);
+  writeFileSync(path, content);
   const rows: Record<string, string>[] = [];
   for await (const row of readCsv(path)) rows.push(row);
   return rows;
@@ -48,5 +49,13 @@ describe("readCsv", () => {
     const rows = await read(`x,title,other\r\n${`1,${row}`.repeat(20_000)}`);
     expect(rows).toHaveLength(20_000);
     expect(rows.every(({ title, other }) => title === 'あ,"い"\r\n😀' && other === "b")).toBe(true);
+  });
+
+  it("gzipで圧縮したファイルも読み、壊れていればエラーを投げる", async () => {
+    const bytes = gzipSync("id,title\n1,記事\n");
+    expect(await read(bytes, "input.csv.gz")).toEqual([{ id: "1", title: "記事" }]);
+    await expect(read(bytes.subarray(0, 20), "input.csv.gz")).rejects.toThrow(
+      "unexpected end of file",
+    );
   });
 });

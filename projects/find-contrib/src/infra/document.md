@@ -16,6 +16,7 @@
   - GitHub Sponsorsの支援
   - ライブラリのスター数、直接の依存、13のパッケージの管理ツールのダウンロード数
   - OpenAlexの文献と、文献どうしの引用
+  - 世界のサービスのドメインの順位（Cloudflare RadarとCrUXのファイルからの取り込み）
 
 ## 必要なもの
 
@@ -91,6 +92,7 @@
    - [GitHubの翻訳](../calc-contrib/translation-github/document.md)
    - [ライブラリの点](../calc-contrib/library-score/document.md)と、[依存先への分配](../calc-contrib/library-distribution/document.md)
    - [論文の影響度](../calc-contrib/paper-openalex/document.md)
+   - [サービスの点](../calc-contrib/service-score/document.md)。元データのそろえ方と、取り込みのコマンドも書く。
 
    ```shell
    node src/calc-contrib/article-zenn/main.ts --month 2026-11

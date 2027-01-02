@@ -1,0 +1,17 @@
+# 同じサービスの別ドメイン。行の先頭が代表、後ろがまとめられる側(空白区切り)
+wechat.com weixin.com
+rakuten.co.jp rakuten.ne.jp
+x.com twitter.com t.co twimg.com
+whatsapp.com whatsapp.net
+threads.com threads.net
+line.me line-apps.com line-scdn.net
+youtube.com youtu.be youtube-nocookie.com
+facebook.com fb.com
+telegram.org t.me telegram.me
+notion.com notion.so
+vk.com vk.ru
+ozon.ru ozone.ru
+t-bank-app.ru tbank.ru tinkoff.ru
+zalo.me zaloapp.com
+apple.com apple.news
+shopee.com shopee.co.id shopee.com.br shopee.co.th shopee.ph shopee.vn shopee.com.my shopee.sg shopee.tw shopee.io shopee.com.co shopee.cl shopee.com.mx
